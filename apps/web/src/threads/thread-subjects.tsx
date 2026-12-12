@@ -5,7 +5,7 @@ import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { subjectTitle, type ThreadSubject } from './subjects';
-import { subjectHref } from '../subject/subject-href';
+import { subjectHref, subjectViewHref } from '../subject/subject-href';
 
 /** The subjects a thread is attached to, each as its cover frame and title linked to its page. */
 export function ThreadSubjects({ subjects }: { subjects: readonly ThreadSubject[] }) {
@@ -13,7 +13,13 @@ export function ThreadSubjects({ subjects }: { subjects: readonly ThreadSubject[
   const locale = getLocale();
   const titled = subjects.map((subject) => {
     const title = subjectTitle(subject, locale) ?? m.threads_untitled();
-    return { ...subject, title, href: subjectHref({ id: subject.id, label: title }, locale) };
+    const target = { id: subject.id, label: title };
+    return {
+      ...subject,
+      title,
+      href: subjectHref(target, locale).href,
+      questionsHref: subjectViewHref(target, locale, 'questions'),
+    };
   });
   const ratio = sharedRatio(titled);
   const labels = {
@@ -28,7 +34,16 @@ export function ThreadSubjects({ subjects }: { subjects: readonly ThreadSubject[
         <ContentItem
           key={subject.id}
           title={subject.title}
-          href={subject.href.href}
+          href={subject.href}
+          metadata={
+            <a
+              href={subject.questionsHref}
+              aria-description={subject.title}
+              className="min-h-7 rounded-sm text-primary underline underline-offset-4 pointer-coarse:min-h-11"
+            >
+              {m.thread_discussion_question_view()}
+            </a>
+          }
           headingLevel={2}
           className="min-h-14 max-w-full items-center py-2 sm:py-2 [overflow-wrap:anywhere] [&_[data-content-item-slot=title]]:line-clamp-none"
           visual={

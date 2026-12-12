@@ -25,6 +25,7 @@ const signedInPaths = [
   /^\/subjects\/[^/]+\/publish\/[^/]+\/[^/]+\/?$/,
   /^\/realms(?:\/?$|\/new(?:\/|$)|\/[^/]+\/(?:questions|claims|claim-requests|manage)(?:\/|$))/,
   /^\/my\/(?:contexts|footprints)(?:\/|$)/,
+  /^\/my\/withdrawn-proposals\/?$/,
   /^\/my\/communities\/(?:realm|space)\/[^/]+\/recovery\/?$/,
   /^\/editions\/?$/,
   /^\/editions\/new(?:\/|$)/,

@@ -95,6 +95,22 @@ export const SignedIn: Story = {
         name: m.following_reading_open({ title: followsRecording.follows[0]!.target.label }),
       }),
     ).toHaveAttribute('href', `/${getLocale()}/realms/by-address/quiet-novel-club`);
+    const title = 'Kokoro';
+    const row = within(await followRow(context.canvasElement, title));
+    const inspect = row.getByRole('button', { name: m.following_reading_inspect_target({ title }) });
+    const entry = row.getByRole('link', { name: m.following_reading_open({ title }) }).getAttribute('href');
+    inspect.focus();
+    await userEvent.keyboard('{Enter}');
+    const dialog = await canvas.findByRole('dialog', { name: title });
+    const links = within(await within(dialog).findByRole('navigation', { name: m.rwfollowdesk_links({ title }) }));
+    await expect(links.getByRole('link', { name: m.changes_title() })).toHaveAttribute('href', `${entry}/changes`);
+    await expect(links.getByRole('link', { name: m.subject_sources() })).toHaveAttribute('href', `${entry}/sources`);
+    await expect(links.getByRole('link', { name: m.subject_discussion() })).toHaveAttribute('href', `${entry}/discussion`);
+    const proposals = links.getByRole('link', { name: m.candidate_entry() });
+    await expect(proposals).toHaveAttribute('href', `${entry}/details#candidate-review`);
+    proposals.focus();
+    await userEvent.keyboard('{Escape}');
+    await expect(inspect).toHaveFocus();
   },
   render: () => FollowingStory(),
 };
@@ -121,6 +137,7 @@ export const AccountAndSubject: Story = {
     await userEvent.keyboard('{Enter}');
     const dialog = await within(article).findByRole('dialog', { name });
     await expect(within(dialog).getByRole('heading', { name })).toHaveFocus();
+    await expect(within(dialog).queryByRole('navigation', { name: m.rwfollowdesk_links({ title: name }) })).toBeNull();
     await userEvent.click(within(dialog).getByText(m.following_reading_details()));
     await expect(within(dialog).getByText(id)).toBeVisible();
     await expect(article.scrollWidth).toBeLessThanOrEqual(article.clientWidth + 1);

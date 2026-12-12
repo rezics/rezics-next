@@ -86,6 +86,11 @@ exact read. Refresh retains selection only if the fresh page still includes that
 an edited reason and keep the original target, report, action and reason together through uncertain retry,
 even when another report is inspected.
 
+The Catalogue review page can refresh a ready queue, including a sparse or empty page, or its
+exact report. Keep the current address and clear evidence while the fresh read is pending. An
+edited reason, an unresolved action or an open appeal detail prevents a general refresh. A
+confirmed or failed action uses the control on its own receipt. Recovery never resends a write.
+
 ## Workbench queue and scope
 
 An authorized signed-in moderator enters `/moderation/workbench`. The workbench reads one selected Board,
@@ -250,7 +255,9 @@ inspectable references as plain sections. Times use UTC. A missing review time o
 unavailable. The receipt retains the submitted target reference even when that exact response marks the target
 unavailable. History offers a separate target action only for a supplied public destination.
 
-An opening links to the localized opening Reader. For chapters, history supplies a publication release, occurrence
+An opening links to the localized opening Reader with the reported revision. A changed public introduction
+requires a separate action to open the new version. The link cannot retrieve a historical draft.
+For chapters, history supplies a publication release, occurrence
 and optional language but no body digest. Only activating Read chapter asks the Reader server function for current
 publication metadata, the frozen release when different and one occurrence. It reads no chapter body. The same
 signed-in reader and history page must still be current. The admitted release, occurrence, served language,

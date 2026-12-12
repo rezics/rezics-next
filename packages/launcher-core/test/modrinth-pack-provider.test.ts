@@ -25,7 +25,7 @@ function digest(content: Uint8Array, algorithm: 'sha1' | 'sha256' | 'sha512') {
   return createHash(algorithm).update(content).digest('hex');
 }
 
-async function setup() {
+async function setup(now?: () => number) {
   await mkdir(base, { recursive: true });
   const directory = await mkdtemp(join(base, 'modrinth-pack-provider-'));
   directories.push(directory);
@@ -87,7 +87,7 @@ async function setup() {
     return new Response('Invalid request', { status: 404 });
   }) as typeof fetch;
   const packs = new ModrinthPacks();
-  const provider = new ModrinthPackProvider(directory, new ModrinthRequests(fetcher, 'fixture'), packs);
+  const provider = new ModrinthPackProvider(directory, new ModrinthRequests(fetcher, 'fixture'), packs, now);
   return {
     directory,
     downloadRoot,
@@ -121,7 +121,8 @@ afterEach(async () => {
 });
 
 test('searches modpack projects and paginates public exact releases without downloading them', async () => {
-  const { provider, version, requests, setSearch, setVersions } = await setup();
+  let time = 0;
+  const { provider, version, requests, setSearch, setVersions } = await setup(() => time);
   const hit = { project_id: projectId, project_type: 'modpack', title: metadataName, description: 'Public summary' };
   setSearch((params) =>
     Response.json({
@@ -162,7 +163,9 @@ test('searches modpack projects and paginates public exact releases without down
     loaders: ['fabric'],
   });
   expect(first.nextCursor).toBe('25');
+  time = 29_999;
   const last = await provider.list(projectId, first.nextCursor!);
+  expect(requests.filter(({ url }) => url.pathname.endsWith('/version'))).toHaveLength(1);
   expect(last.items.map(({ id }) => id)).toEqual(['Version25', 'Version26']);
   expect(last.nextCursor).toBeNull();
   expect(requests.some(({ url }) => url.hostname === 'cdn.modrinth.com')).toBeFalse();
@@ -170,10 +173,120 @@ test('searches modpack projects and paginates public exact releases without down
     'false',
   );
 
+  // Hitting the cache for the next page must not extend its lifetime.
+  time = 30_000;
   setVersions(() => Response.json([{ ...version, project_id: 'Mismatched' }]));
   await expect(provider.list(projectId)).rejects.toThrow('different project');
   setSearch(() => Response.json({ hits: [{ ...hit, project_type: 'mod' }], offset: 0, total_hits: 1 }));
   await expect(provider.search('Public')).rejects.toThrow('invalid modpack metadata');
+});
+
+test('coalesces public pages per provider, isolates page mutations and never authorizes a stage from a listing', async () => {
+  const { provider, requests, setProject, setVersion, version, fetcher, packs, directory } = await setup();
+  const [first, again] = await Promise.all([provider.list(projectId), provider.list(projectId, '0')]);
+  first.items[0]!.gameVersions.push('other');
+  first.items[0]!.loaders.length = 0;
+  first.items[0]!.title = 'changed';
+  expect((await provider.list(projectId)).items).toEqual(again.items);
+  expect(again.items[0]).toMatchObject({ title: metadataName, loaders: ['fabric'], gameVersions: ['1.21.1'] });
+  expect(JSON.stringify(again)).not.toContain('cdn.modrinth.com');
+  await expect(provider.list(projectId, 'bad')).rejects.toThrow('cursor');
+  expect(requests).toHaveLength(2);
+  expect(requests.every(({ init }) => init?.credentials === 'omit')).toBeTrue();
+
+  const other = new ModrinthPackProvider(directory, new ModrinthRequests(fetcher, 'other'), packs);
+  await other.list(projectId);
+  expect(requests).toHaveLength(4);
+  setProject({ id: projectId, project_type: 'mod' });
+  await expect(provider.stage(projectId, versionId)).rejects.toThrow('invalid modpack metadata');
+  setProject({ id: projectId, project_type: 'modpack' });
+  setVersion(() => Response.json({ ...version, status: 'unlisted' }));
+  await expect(provider.stage(projectId, versionId)).rejects.toThrow('unavailable modpack release');
+  expect(requests.slice(4).map(({ url }) => url.pathname)).toEqual([
+    '/v2/project/' + projectId,
+    '/v2/project/' + projectId,
+    '/v2/version/' + versionId,
+  ]);
+});
+
+test('evicts by project and total display bytes and serves a valid oversized cache entry without retaining it', async () => {
+  const { version, packs, directory } = await setup();
+  const reads: string[] = [];
+  const fetcher = (async (input) => {
+    const [, , , key, list] = new URL(String(input)).pathname.split('/');
+    if (!list) return Response.json({ id: key, project_type: 'modpack' });
+    reads.push(key!);
+    const count = key === 'Huge' ? 1600 : key!.startsWith('Large') ? 800 : 1;
+    const game_versions = count > 1 ? Array(6).fill('x'.repeat(255)) : version.game_versions;
+    return Response.json(
+      Array.from({ length: count }, (_, i) => ({ ...version, project_id: key, id: 'V' + i, game_versions })),
+    );
+  }) as typeof fetch;
+  const provider = new ModrinthPackProvider(directory, new ModrinthRequests(fetcher, 'fixture'), packs);
+  for (const key of ['A', 'B', 'C', 'D', 'A', 'E', 'A', 'B']) await provider.list(key);
+  expect(reads).toEqual(['A', 'B', 'C', 'D', 'E', 'B']);
+  reads.length = 0;
+  for (const key of ['LargeA', 'LargeB', 'LargeB', 'LargeA', 'Huge', 'Huge', 'LargeA']) {
+    expect((await provider.list(key)).nextCursor).toBe('25');
+  }
+  expect(reads).toEqual(['LargeA', 'LargeB', 'LargeA', 'Huge', 'Huge']);
+});
+
+test('retains the catalog cutoffs, cancels oversized streams and retries after failures', async () => {
+  const { provider, setVersions, version, requests } = await setup();
+  let cancelled = false;
+  setVersions(
+    () =>
+      new Response(
+        new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(new Uint8Array(5_242_881));
+          },
+          cancel() {
+            cancelled = true;
+          },
+        }),
+      ),
+  );
+  await expect(provider.list(projectId)).rejects.toThrow(/5 MiB.*\.mrpack.*locally/u);
+  expect(cancelled).toBeTrue();
+  setVersions(() => Response.json(Array(4097).fill(version)));
+  await expect(provider.list(projectId)).rejects.toThrow(/4,096 releases.*\.mrpack/u);
+  setVersions(() => new Response(null, { status: 503 }));
+  await expect(provider.list(projectId)).rejects.toThrow('HTTP 503');
+  setVersions(() => Response.json([{ ...version, files: 'invalid' }]));
+  await expect(provider.list(projectId)).rejects.toThrow('invalid modpack metadata');
+  setVersions(() => Response.json([version]));
+  expect((await provider.list(projectId)).items[0]?.id).toBe(versionId);
+  expect(requests.filter(({ url }) => url.pathname.endsWith('/version'))).toHaveLength(5);
+});
+
+test('a cancelled version request cannot poison another caller or bypass an aborted signal on a hit', async () => {
+  const { provider, setVersions, version, requests } = await setup();
+  const controller = new AbortController();
+  const started = Promise.withResolvers<void>();
+  setVersions(
+    () =>
+      new Response(
+        new ReadableStream<Uint8Array>({
+          start(body) {
+            const signal = requests.at(-1)!.init!.signal!;
+            signal.addEventListener('abort', () => body.error(signal.reason), { once: true });
+            started.resolve();
+          },
+        }),
+      ),
+  );
+  const pending = provider.list(projectId, undefined, controller.signal);
+  await started.promise;
+  setVersions(() => Response.json([version]));
+  const browsing = provider.list(projectId);
+  controller.abort(new Error('Stopped browsing'));
+  await expect(pending).rejects.toThrow('Stopped browsing');
+  expect((await browsing).items[0]?.id).toBe(versionId);
+  await expect(provider.list(projectId, undefined, controller.signal)).rejects.toThrow('Stopped browsing');
+  expect((await provider.list(projectId)).items[0]?.id).toBe(versionId);
+  expect(requests).toHaveLength(4);
 });
 
 test('stages a hashed online archive through the same parser and releases its private lease', async () => {

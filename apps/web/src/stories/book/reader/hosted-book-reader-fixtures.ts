@@ -19,9 +19,13 @@ export function storyPassageBookmarks(unavailable: boolean): PassageBookmarkTran
   const observe = (chapter: PassageBookmarkChapter) => ({
     state: 'ready' as const,
     rows: readChapterPassageBookmarks({ state: 'ready', rows }, chapter) ?? [],
+    elsewhere: [],
     csrfToken: 'story-csrf-token',
   });
   return {
+    async resolve() {
+      return { state: 'unavailable' };
+    },
     async read({ data: { chapter }, signal }) {
       signal?.throwIfAborted();
       return unavailable ? { state: 'unavailable' } : observe(chapter);

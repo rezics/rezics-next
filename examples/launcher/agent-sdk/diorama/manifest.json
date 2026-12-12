@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "id": "example.diorama",
+  "version": "1.0.0",
+  "name": "Diorama Wardrobe",
+  "contributes": {
+    "resources": [
+      {
+        "id": "wardrobe",
+        "title": "Diorama outfits",
+        "game": "rezics.minecraft",
+        "modId": "diorama",
+        "folder": "config/diorama/wardrobe",
+        "format": "zip"
+      }
+    ],
+    "surfaces": [
+      {
+        "id": "guide",
+        "title": "Diorama wardrobe guide",
+        "slot": "models",
+        "mode": "extend",
+        "game": "rezics.minecraft",
+        "blocks": [
+          {
+            "kind": "text",
+            "text": "Enable Diorama in Mods before adding an outfit ZIP. Choose Diorama outfits as the resource provider."
+          },
+          { "kind": "open", "slot": "mods" }
+        ]
+      }
+    ]
+  }
+}

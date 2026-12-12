@@ -256,6 +256,7 @@ export function WorkbenchView({
     (queueScope?.kind === 'board' || queueScope?.kind === 'container') &&
     (search.queue === 'reports' || search.queue === 'resolved');
   const windowControls = isWindowQueue && !!onWindowMove;
+  const usesQueueRefresh = search.queue === 'appeals' || scope.kind === 'catalogue';
   const related = isWindowQueue && page.state === 'ready' ? relatedReportAnchors(page.cases) : undefined;
   const leaveFor = (
     event: MouseEvent<HTMLButtonElement>,
@@ -488,7 +489,7 @@ export function WorkbenchView({
               ) : null}
             </div>
           ) : null}
-          {!search.history && !search.case && search.queue === 'appeals' && onRefresh ? (
+          {!search.history && !search.case && usesQueueRefresh && onRefresh ? (
             <Button
               type="button"
               className={control}

@@ -82,6 +82,10 @@ The address `/{locale}/books/{catalogueId}/read?view=opening` selects the curren
 alone. Browser Back returns to the prior chapter or contents address. An older chapter release can
 therefore lead to a newer introduction.
 
+A link from **My reports** adds `openingRevision`. The reader compares it with the current public
+revision before displaying text or resolving images. When the two differ, the reader offers a
+separate link to the current opening. The Content request always asks for the public head alone.
+
 The route carries only the catalogue identity. The mounted reader requests the
 [published opening](../../../../../services/kernel/src/content/manuscript.md#read-a-published-opening)
 under the current session, checks the document and its digest, and reads illustrations for that version.
@@ -166,7 +170,8 @@ Canonical links use `/{locale}/books/{catalogueId}/read`. Their bounded search c
 | `bodyDocument` or `bodyPost`         | Exactly one source ID for a pinned chapter in this release and occurrence          |
 | `bodyRevision`, `bodySha256`         | Required revision and digest of that exact source                                  |
 | `bodyLanguage`                       | Optional selected language of the pinned body                                      |
-| `view`                               | `opening` alone, `chapter`, `contents` or Subject `catalogues`. The default without an occurrence is contents |
+| `view`                               | `opening`, `chapter`, `contents` or Subject `catalogues`. Without a view or occurrence the reader opens contents |
+| `openingRevision`                    | Optional current revision check. The only field that can accompany `view=opening` |
 | `subject`                            | Subject associated with the discovery link; native Library validates every save    |
 | `parent`, `cursor`                   | One bounded contents level and its opaque continuation                             |
 | `returnParent`, `returnCursor`       | Originating bounded contents position retained by a chapter link                   |
@@ -177,6 +182,10 @@ bodies have different occurrence links even when they share the same exact sourc
 current ancestors while an old frozen link retains its original body. Modified activation opens an ordinary native
 link. Normal activation uses the application Router; Back/Forward restores URL coordinates, prepares admission again
 and rereads through the native source. Reader state never stores a previous body or outline rows in browser history.
+
+If a chapter is no longer readable, the reader can open the root contents of that release or choose the
+current contents. Either action drops the failed chapter selection and its old page coordinates. The reader
+checks the chosen release again before showing any entries. The Books catalogue remains available as an exit.
 
 Both the standalone publication chooser and inline Subject Contents carry the discovery window into the chapter,
 including when the only publication opens automatically. Nested branches keep that window separate from their own
@@ -193,6 +202,14 @@ without a Subject. On activation, the reader rechecks the exact placement and as
 for access to the Post. Consent for inclusion in a Book alone cannot open a private conversation.
 The destination resolves the Post's position under the reader's session. An original chapter has no
 such source conversation.
+
+### Sharing a chapter or opening
+
+In an online chapter, **More actions** offers a link to the exact release, placement, source version,
+digest and displayed language. This works for an original chapter and a reused Post. The link omits
+the reader's language preferences, place in the contents, linked Subject and return history. A shared
+opening link follows the current published introduction. The recipient needs their own access on every
+visit. The share sheet uses a generic label so it carries no private title or excerpt.
 
 ### Reporting an original chapter or opening
 
@@ -286,8 +303,9 @@ These are destinations and disclosures. The reader has no peer tab strip. Embedd
 tab lists and input methods, keep their own arrow keys.
 
 Reading appearance, the served language, chapter search, admitted discussion and pinning share a wrapping row.
-Escape returns from an open disclosure to its summary without erasing edits. Account passage bookmarks describe the
-selected chapter. Device bookmarks describe the book on this device. The pinned region scrolls within a bounded
+Escape returns from an open disclosure to its summary without erasing edits. Account passage bookmarks group the
+selected chapter separately from other bookmarks in this edition. Device bookmarks describe the book on this
+device. The pinned region scrolls within a bounded
 height so an open list leaves text visible. At short viewport heights the controls move into the document flow.
 On narrow screens pinned chapter steps use arrows with full accessible names, and an unavailable step retains an
 explanation. The percentage describes the visible extent of this article. It changes neither the checkpoint nor
@@ -340,8 +358,13 @@ its requesting-row focus marker. The controls wrap and use a 44-pixel minimum ta
 
 ### Passage bookmarks
 
-The signed-in Reader offers separate account and device lists. The account list uses the installed private Library
-commands for the exact released chapter. The device list stores an explicitly supplied name and exact zero-offset
+The signed-in Reader offers separate account and device lists. A reader can save up to 32 account bookmarks
+per release, including for a Book without a Subject. The current chapter shows its own passages first.
+Other chapters and translations show only the reader's bookmark names. Selecting one rereads the private
+entry and checks present access to the exact frozen chapter and language before navigating. The block
+position stays in memory for that navigation. An inaccessible bookmark can still be removed by its owner.
+
+The device list stores an explicitly supplied name and exact zero-offset
 block address in one bounded browser bucket per account and catalogue. It retains up to 32 bookmarks across
 available releases. A saved quotation also carries its selected text offset, length and digest. The device stores
 no quoted text. Reopening requires the exact readable body, visible paragraph, and matching text at the saved
@@ -384,11 +407,15 @@ and restore its existing block identity together with its authored language and 
 article once, below the app header and any visible checkpoint controls, choosing the innermost block at the viewport's reading edge or
 the first visible block below it. It does not scan the global document or retain an anchor index. The initial private
 checkpoint observation may restore once, after the renderer mounts, only when the prepared viewer remains current,
-resume is available, catalogue, release, occurrence, source, revision and digest match the admitted body, and its anchor exists
+resume is available, catalogue, release, occurrence, language, source, revision and digest match the admitted body, and its anchor exists
 and is rendered. Restoration scrolls instantly below the header and any pinned checkpoint controls without focusing. User wheel, touch, pointer,
 scroll-key input or a changed viewport cancels the pending restoration; ordinary initial navigation focus settles
 before the restore frame. Missing/hidden anchors, old null positions and stale exact coordinates leave normal
 chapter navigation usable. No observer waits for a missing anchor and later readback never moves the reader.
+
+For a checkpoint saved without a language key, Library resolves the canonical language of that exact
+published occurrence. The reader only restores the position in that language, even if another translation
+uses identical bytes.
 
 Resume opens the same saved publication and occurrence through ordinary current Content admission. Library and
 Resume links contain only their existing public coordinates; private block IDs and offsets never enter a URL,

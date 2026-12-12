@@ -3,6 +3,7 @@ import { useRouter } from '@tanstack/react-router';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import {
+  BookMarked,
   BookOpen,
   ChevronRight,
   FilePlus2,
@@ -10,6 +11,7 @@ import {
   LibraryBig,
   ListChecks,
   MessagesSquare,
+  RotateCcw,
   TextQuote,
 } from 'lucide-react';
 import { useId, useRef, useState, type MouseEvent } from 'react';
@@ -192,12 +194,19 @@ function EntryLookup({
 function EditorialLinks({ locale, signedIn }: { locale: Locale; signedIn: boolean }) {
   const create = useOperation('subject.create');
   const review = useOperation('provider_review.list');
+  const following = useOperation('follow.list');
   const options = { locale };
   return (
     <nav
       className="grid min-w-0 content-start gap-0.5 border-t border-border pt-3 lg:border-s lg:border-t-0 lg:ps-5 lg:pt-0"
       aria-label={m.contribute_title({}, options)}
     >
+      {signedIn && following && (
+        <a className={action} href={`/${locale}/library/following?kind=subject`}>
+          <BookMarked aria-hidden="true" />
+          {m.rwfollowdesk_title({}, options)}
+        </a>
+      )}
       {signedIn && review && (
         <ShellPathLink className={action} href={`/${locale}/imports/review`} path="/imports/review">
           <ListChecks aria-hidden="true" />
@@ -215,6 +224,12 @@ function EditorialLinks({ locale, signedIn }: { locale: Locale; signedIn: boolea
         <ShellPathLink className={action} href={`/${locale}/my/contexts`} path="/my/contexts">
           <LibraryBig aria-hidden="true" />
           {m.ctxw_title({}, options)}
+        </ShellPathLink>
+      )}
+      {signedIn && (
+        <ShellPathLink className={action} href={`/${locale}/my/withdrawn-proposals`} path="/my/withdrawn-proposals">
+          <RotateCcw aria-hidden="true" />
+          {m.proposal_recovery_find({}, options)}
         </ShellPathLink>
       )}
       <ShellPathLink className={action} href={`/${locale}/catalogue/definitions`} path="/catalogue/definitions">

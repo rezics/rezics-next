@@ -1,3 +1,4 @@
+import { visualNovelEngineLabel } from './visual-novel-inspection';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { MetaLine } from '@rezics/ui/meta-line';
@@ -9,12 +10,23 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { ArrowLeft, FolderOpen } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Failure, Pending, useAction } from '../renderer/actions';
+import type { ImportCollection } from '../renderer/import-collection';
 import type { DesktopApi, DesktopVisualNovelScan, VisualNovelBatchResult } from '../shared/desktop';
 
 type ScanApi = Pick<DesktopApi, 'scanVisualNovelFolder' | 'discardVisualNovelScan' | 'importScannedVisualNovels'>;
 type Installation = DesktopVisualNovelScan['installations'][number];
 
-export function VisualNovelFolderImport({ api, back, done }: { api: ScanApi; back: () => void; done: () => void }) {
+export function VisualNovelFolderImport({
+  api,
+  back,
+  done,
+  collection,
+}: {
+  api: ScanApi;
+  back: () => void;
+  done: () => void;
+  collection?: ImportCollection;
+}) {
   const [request] = useState(() => crypto.randomUUID());
   const [scan, setScan] = useState<DesktopVisualNovelScan>();
   const [selection, setSelection] = useState(() => new Map<string, number>());
@@ -37,6 +49,7 @@ export function VisualNovelFolderImport({ api, back, done }: { api: ScanApi; bac
       if (!found) return;
       const defaults = new Map<string, number>();
       for (const installation of found.installations) {
+        if (installation.candidates.some((candidate) => candidate.instance)) continue;
         const recommended = installation.candidates.find(
           ({ executable }) => executable === installation.recommendedExecutable,
         );
@@ -76,6 +89,13 @@ export function VisualNovelFolderImport({ api, back, done }: { api: ScanApi; bac
           completed.push(directory);
         }
       }
+      await collection?.include(
+        [...received.values()].flatMap((result) =>
+          (result.status === 'imported' || result.status === 'existing') && result.instance.kind === 'visual-novel'
+            ? [{ id: result.instance.id, name: result.instance.name, existing: result.status === 'existing' }]
+            : [],
+        ),
+      );
       setOutcomes((previous) => new Map([...previous, ...received]));
       setSelection((previous) => {
         const next = new Map(previous);
@@ -85,6 +105,7 @@ export function VisualNovelFolderImport({ api, back, done }: { api: ScanApi; bac
     });
   }
 
+  if (collection?.recovery && !pending) return collection.recovery;
   const imported = [...outcomes.values()].filter(({ status }) => status === 'imported').length;
   return (
     <section className="stack" aria-labelledby="scan-heading">
@@ -96,6 +117,7 @@ export function VisualNovelFolderImport({ api, back, done }: { api: ScanApi; bac
           <ArrowLeft data-icon="inline-start" aria-hidden="true" /> Single game import
         </Button>
       </header>
+      {collection?.notice}
       <div className="actions">
         <Button variant="outline" disabled={pending} onClick={chooseFolder}>
           <FolderOpen data-icon="inline-start" aria-hidden="true" /> Choose folder
@@ -134,6 +156,7 @@ export function VisualNovelFolderImport({ api, back, done }: { api: ScanApi; bac
             <FolderRow
               key={installation.directory}
               installation={installation}
+              collection={collection}
               path={installation.directory.slice(scan.root.length).replace(/^[\\/]/u, '')}
               selected={selection.get(installation.directory)}
               outcome={outcomes.get(installation.directory)}
@@ -166,6 +189,7 @@ export function VisualNovelFolderImport({ api, back, done }: { api: ScanApi; bac
 
 function FolderRow({
   installation,
+  collection,
   path,
   selected,
   outcome,
@@ -173,6 +197,7 @@ function FolderRow({
   choose,
 }: {
   installation: Installation;
+  collection: ImportCollection;
   path: string;
   selected: number | undefined;
   outcome: VisualNovelBatchResult | undefined;
@@ -180,16 +205,25 @@ function FolderRow({
   choose: (id: number | undefined) => void;
 }) {
   const control = useId();
-  const choices = scanChoices(installation);
   const registration =
     installation.candidates.find(({ instance, archived }) => instance && !archived) ??
     installation.candidates.find(({ instance }) => instance);
-  const registered = outcome && 'instance' in outcome ? outcome.instance : registration?.instance;
-  const archived = outcome && 'instance' in outcome ? outcome.status === 'archived' : registration?.archived;
+  const choices = scanChoices(installation).filter(
+    ({ instance, archived }) =>
+      !registration || (instance?.kind === 'visual-novel' && !archived && collection?.canInclude(instance.id)),
+  );
+  const completed = outcome && 'instance' in outcome ? outcome : undefined;
+  const registered = completed?.instance ?? registration?.instance;
+  const archived = completed ? completed.status === 'archived' : registration?.archived;
   const selectedCandidate = choices.find(({ id }) => id === selected);
   const active = selectedCandidate ?? choices[0];
-  const title = registered?.name ?? active?.metadata.title ?? basename(installation.directory);
-  const metadata = active?.metadata;
+  const title =
+    completed?.instance.name ??
+    active?.instance?.name ??
+    registered?.name ??
+    active?.metadata.title ??
+    basename(installation.directory);
+  const metadata = active?.metadata ?? registration?.metadata;
   const items = [
     { value: 'skip', label: 'Skip' },
     ...choices.map(({ id, executable }) => ({ value: String(id), label: basename(executable) })),
@@ -204,13 +238,14 @@ function FolderRow({
       {metadata && (
         <MetaLine
           items={[
-            metadata.engine === 'renpy' ? 'Ren’Py' : 'KiriKiri',
+            visualNovelEngineLabel(metadata.engine),
             metadata.version,
             (choices.length === 1 || selectedCandidate) && active && basename(active.executable),
           ]}
         />
       )}
-      {!registered &&
+      {!completed &&
+        (!registered || choices.length > 0) &&
         (choices.length === 1 && active ? (
           <Field orientation="horizontal" data-disabled={disabled || undefined}>
             <Checkbox
@@ -219,7 +254,9 @@ function FolderRow({
               disabled={disabled}
               onCheckedChange={(checked) => choose(checked ? active.id : undefined)}
             />
-            <FieldLabel htmlFor={control}>Import {title}</FieldLabel>
+            <FieldLabel htmlFor={control}>
+              {registered && collection ? 'Add ' + title + ' to ' + collection.title : 'Import ' + title}
+            </FieldLabel>
           </Field>
         ) : choices.length > 1 ? (
           <Field data-disabled={disabled || undefined}>

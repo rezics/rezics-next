@@ -13,6 +13,8 @@ import {
 
 const control = 'h-auto min-h-7 max-w-full whitespace-normal text-start leading-snug [overflow-wrap:anywhere]';
 
+export type PrivateTransferState = 'retired' | 'unavailable' | 'ready' | 'busy' | 'command' | 'readback';
+
 /** The caller keys this entry by its complete reading lifetime, including source, session and locale. */
 export function KnowledgeTransferEntry({
   source,
@@ -27,6 +29,7 @@ export function KnowledgeTransferEntry({
   blocked = false,
   saver,
   onSourceLost,
+  onPrivateStateChange,
 }: {
   source: KnowledgeTransferSource;
   title: string;
@@ -40,6 +43,7 @@ export function KnowledgeTransferEntry({
   blocked?: boolean;
   saver?: KnowledgeTransferSaver;
   onSourceLost?: () => void;
+  onPrivateStateChange?: (state: PrivateTransferState) => void;
 }) {
   const [visit] = useState(() => new KnowledgeTransferVisit(source, operations, saver, binding, onSourceLost));
   const snapshot = useSyncExternalStore(visit.subscribe, visit.snapshot, visit.snapshot);
@@ -53,12 +57,26 @@ export function KnowledgeTransferEntry({
     action();
   };
   const options = { locale: locale as never };
-  const locked = ['preparing', 'pending', 'uncertain', 'readback', 'copied'].includes(snapshot.copyState);
+  const locked = ['preparing', 'pending', 'uncertain', 'readback', 'copied', 'dismissed'].includes(snapshot.copyState);
   const busy =
     snapshot.navigationState === 'preparing' ||
     snapshot.copyState === 'preparing' ||
     snapshot.copyState === 'pending' ||
     snapshot.copyState === 'readback';
+  const command = snapshot.copyState === 'pending' || snapshot.copyState === 'uncertain';
+  const awaitingReadback = !!snapshot.receipt && snapshot.copyState !== 'copied';
+  const exporting = snapshot.exportState === 'preparing';
+  function privateState(): PrivateTransferState {
+    if (blocked || (!canExport && !canCopy)) return 'unavailable';
+    if (snapshot.retired) return 'retired';
+    if (command) return 'command';
+    if (awaitingReadback) return 'readback';
+    return busy || exporting ? 'busy' : 'ready';
+  }
+  const state = privateState();
+  useLayoutEffect(() => {
+    onPrivateStateChange?.(state);
+  }, [onPrivateStateChange, state]);
   const page = snapshot.page;
   const parent = snapshot.parents.at(-1);
   const scopePage =
@@ -138,6 +156,14 @@ export function KnowledgeTransferEntry({
                   <bdi dir="ltr">{source.revisionId}</bdi>
                 </dd>
               </div>
+              {source.representation === 'authoring' ? (
+                <div>
+                  <dt className="font-medium">{m.knowledge_private_document_id({}, options)}</dt>
+                  <dd>
+                    <bdi dir="ltr">{source.documentId}</bdi>
+                  </dd>
+                </div>
+              ) : null}
               {publicPreview ? (
                 <div>
                   <dt className="font-medium">{m.knowledge_licence({}, options)}</dt>
@@ -166,7 +192,7 @@ export function KnowledgeTransferEntry({
               type="button"
               variant="outline"
               className={control}
-              disabled={snapshot.exportState === 'preparing'}
+              disabled={exporting || (source.representation === 'authoring' && (command || awaitingReadback))}
               onClick={() => void visit.exportFresh()}
             >
               {m.knowledge_transfer_export({}, options)}
@@ -381,6 +407,7 @@ export function KnowledgeTransferEntry({
                       <Button
                         type="button"
                         className={control}
+                        disabled={source.representation === 'authoring' && exporting}
                         onClick={(event) => destinationAction(event, () => visit.confirm())}
                       >
                         {m.knowledge_transfer_confirm({}, options)}
@@ -434,17 +461,38 @@ export function KnowledgeTransferEntry({
                     </a>
                   </div>
                 ) : null}
+                {snapshot.copyState === 'dismissed' ? (
+                  <p role="status">{m.knowledge_transfer_readback_dismissed({}, options)}</p>
+                ) : null}
                 {snapshot.receipt && snapshot.copyState === 'unavailable' ? (
                   <div className="space-y-3 border-t border-border pt-4">
-                    <p role="status">{m.knowledge_unavailable({}, options)}</p>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className={control}
-                      onClick={(event) => destinationAction(event, () => void visit.readCopied())}
-                    >
-                      {m.knowledge_private_retry({}, options)}
-                    </Button>
+                    <p role="status">
+                      {source.representation === 'authoring'
+                        ? m.knowledge_transfer_readback_failed({}, options)
+                        : m.knowledge_unavailable({}, options)}
+                    </p>
+                    <div className="flex flex-wrap gap-3">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className={control}
+                        onClick={(event) => destinationAction(event, () => void visit.readCopied())}
+                      >
+                        {source.representation === 'authoring'
+                          ? m.knowledge_transfer_readback_retry({}, options)
+                          : m.knowledge_private_retry({}, options)}
+                      </Button>
+                      {source.representation === 'authoring' ? (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          className={control}
+                          onClick={(event) => destinationAction(event, () => visit.dismissReadback())}
+                        >
+                          {m.knowledge_transfer_readback_dismiss({}, options)}
+                        </Button>
+                      ) : null}
+                    </div>
                   </div>
                 ) : null}
               </>

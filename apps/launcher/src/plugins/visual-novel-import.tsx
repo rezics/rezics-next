@@ -63,20 +63,21 @@ function VisualNovelImportFields({
 
   return (
     <>
-      {!saveDirectory && (current?.report?.engine !== 'kirikiri' || options.renpySaveName) && (
-        <Field data-disabled={disabled || undefined}>
-          <FieldLabel htmlFor={formId + '-save'}>Ren’Py save folder name (optional)</FieldLabel>
-          <Input
-            id={formId + '-save'}
-            name="renpySaveName"
-            value={options.renpySaveName ?? ''}
-            placeholder={current?.report?.saveName}
-            maxLength={120}
-            disabled={disabled}
-            onChange={(event) => onOptionsChange({ renpySaveName: event.target.value })}
-          />
-        </Field>
-      )}
+      {!saveDirectory &&
+        ([undefined, 'unknown', 'renpy'].includes(current?.report?.engine) || options.renpySaveName) && (
+          <Field data-disabled={disabled || undefined}>
+            <FieldLabel htmlFor={formId + '-save'}>Ren’Py save folder name (optional)</FieldLabel>
+            <Input
+              id={formId + '-save'}
+              name="renpySaveName"
+              value={options.renpySaveName ?? ''}
+              placeholder={current?.report?.saveName}
+              maxLength={120}
+              disabled={disabled}
+              onChange={(event) => onOptionsChange({ renpySaveName: event.target.value })}
+            />
+          </Field>
+        )}
       {executable && !current && <Pending>Inspecting the selected game…</Pending>}
       {current && (
         <InspectionSummary

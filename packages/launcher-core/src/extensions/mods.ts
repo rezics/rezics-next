@@ -1,19 +1,19 @@
-import {
-  isPortableFilename,
-  type ExtensionLoader,
-  type LoaderSelection,
-  type LoaderState,
-  type ModFile,
-  type ModRequest,
-  type ModReview,
-  type WorkbenchExtension,
+import type {
+  ExtensionLoader,
+  LoaderSelection,
+  LoaderState,
+  ModFile,
+  ModRequest,
+  ModReview,
+  WorkbenchExtension,
 } from '@rezics/launcher-contract';
-import { createHash, randomUUID } from 'node:crypto';
-import { constants, createReadStream } from 'node:fs';
-import { copyFile, link, mkdir, opendir, realpath, rename, unlink, writeFile } from 'node:fs/promises';
-import { basename, dirname, isAbsolute, join, relative } from 'node:path';
-import { pathOverlaps, type LocalInstance } from '../instances.ts';
+import { randomUUID } from 'node:crypto';
+import { link, open, rename, unlink } from 'node:fs/promises';
+import { basename, dirname, join } from 'node:path';
+import type { LocalInstance } from '../instances.ts';
 import { checkLocalDirectory, fileInfo, writeJson } from '../storage.ts';
+import { checkLoaderScopes, modDirectory, scan, sortMods, stale } from './mod-files.ts';
+import { digest, inspectImport, publishImport, recoverImport, sameFile } from './mod-import.ts';
 import { readBounded, revisionOf } from './registry.ts';
 import { evaluateProvider } from './runtime.ts';
 
@@ -24,57 +24,16 @@ export type LoaderAccess = {
   loader: ExtensionLoader;
   owner: WorkbenchExtension;
   targetRevision: string;
+  peers?: { id: string; loader: ExtensionLoader }[];
 };
 
 const stateLimit = 128 * 1024;
 const bom = '\uFEFF';
-const stale = 'The loader or its files changed. Review the change again.';
-
-async function modDirectory({ instance, loader, profile }: LoaderAccess) {
-  const game = dirname(instance.executable);
-  if (relative(game, await realpath(game)) !== '' || !(await fileInfo(instance.executable))?.isFile()) {
-    throw new Error('Locate the original game executable before managing its mods.');
-  }
-  let directory = game;
-  for (const segment of loader.directory.split('/')) {
-    directory = join(directory, segment);
-    await checkLocalDirectory(directory, 'mod');
-  }
-  if (
-    pathOverlaps(directory, await realpath(profile)) ||
-    (instance.saveDirectory && pathOverlaps(directory, instance.saveDirectory))
-  ) {
-    throw new Error('Keep mods separate from the Launcher profile and the save folder.');
-  }
-  return directory;
-}
-
-function supported(name: string, loader: ExtensionLoader) {
-  return isPortableFilename(name) && loader.extensions.some((ext) => name.toLowerCase().endsWith(ext));
-}
-
-async function scan(directory: string, loader: ExtensionLoader) {
-  const files: ModFile[] = [];
-  const names = new Set<string>();
-  if (!(await fileInfo(directory))) return files;
-  const entries = await opendir(directory);
-  for await (const entry of entries) {
-    const enabled = loader.strategy !== 'rename' || !entry.name.endsWith('.disabled');
-    const name = enabled ? entry.name : entry.name.slice(0, -'.disabled'.length);
-    if (!supported(name, loader)) continue;
-    if (names.has(name.toLowerCase())) throw new Error('Resolve the duplicate mod name ' + name + ' before editing.');
-    if (!entry.isFile() || !(await fileInfo(join(directory, entry.name)))?.isFile()) {
-      throw new Error('Only regular mod files can be managed.');
-    }
-    names.add(name.toLowerCase());
-    files.push({ name, enabled });
-    if (files.length > 1024) throw new Error('This mod folder exceeds 1024 files.');
-  }
-  return files.sort((a, b) => (a.name < b.name ? -1 : 1));
-}
 
 async function readState(path: string): Promise<string | null> {
-  if (!(await fileInfo(path))) return null;
+  const info = await fileInfo(path);
+  if (!info) return null;
+  if (!info.isFile() || info.nlink !== 1) throw new Error('Use a regular loader configuration without links.');
   const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(await readBounded(path, stateLimit));
   if (text.includes('\0')) throw new Error('Expected a UTF-8 loader configuration.');
   return text;
@@ -164,51 +123,113 @@ function editList(mods: ModFile[], change: Extract<ModRequest, { action: 'toggle
   return next;
 }
 
-async function digest(file: string) {
-  const info = await fileInfo(file);
-  if (!info?.isFile() || info.size > 1024 ** 3) throw new Error('Choose a regular mod file up to 1 GiB.');
-  const hash = createHash('sha256');
-  for await (const chunk of createReadStream(file)) hash.update(chunk);
-  return hash.digest('hex');
-}
-
-async function writeState(file: string, text: string | null) {
+async function writeState(
+  file: string,
+  text: string | null,
+  original: string | null,
+  checkSnapshot: () => Promise<void>,
+) {
+  await checkSnapshot();
   if (text === null) return unlink(file);
   const temporary = join(dirname(file), '.rezics-' + randomUUID() + '.tmp');
+  const handle = await open(temporary, 'wx', 0o600);
+  let owned;
   try {
-    await writeFile(temporary, text, { flag: 'wx', flush: true, mode: 0o600 });
-    await rename(temporary, file);
+    try {
+      owned = await handle.stat();
+      await handle.writeFile(text);
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
+    if (!(await sameFile(temporary, owned)) || (await readState(temporary)) !== text) throw new Error(stale);
+    await checkSnapshot();
+    if (original === null) await link(temporary, file);
+    else await rename(temporary, file);
   } finally {
-    await unlink(temporary).catch(() => {});
+    if (owned && (await sameFile(temporary, owned))) await unlink(temporary);
   }
 }
 
+type Backup = { key: string; before: string | null; after: string };
+
+async function backupFor(profile: string, key: string, state: string | null) {
+  const directory = join(profile, 'workbench');
+  await checkLocalDirectory(directory, 'workbench');
+  const checkpoint = join(directory, 'restore-' + key + '.json');
+  const pending = checkpoint + '.pending';
+  async function readBackup(path: string): Promise<Backup | undefined> {
+    if (!(await fileInfo(path))) return;
+    // Each of the two strings can expand to six times its byte length when JSON escaped.
+    try {
+      return JSON.parse((await readBounded(path, stateLimit * 12 + 256)).toString());
+    } catch {
+      throw new Error(
+        'The configuration backup is unreadable. Check ' + basename(path) + ' in the profile workbench folder.',
+      );
+    }
+  }
+  const staged = await readBackup(pending);
+  const committed = staged?.key === key && state !== null && staged.after === state;
+  const prior = committed ? staged : await readBackup(checkpoint);
+  function status(): NonNullable<LoaderState['restore']> {
+    if (!prior || prior.before === state) return 'missing';
+    if (
+      state === null ||
+      prior.key !== key ||
+      prior.after !== state ||
+      (prior.before !== null &&
+        (typeof prior.before !== 'string' ||
+          Buffer.byteLength(prior.before) > stateLimit ||
+          prior.before.includes('\0') ||
+          Buffer.from(prior.before).toString() !== prior.before))
+    )
+      return 'changed';
+    return 'available';
+  }
+  return { checkpoint, pending, committed, prior, status: status() };
+}
+
 export async function readLoader(access: LoaderAccess, selection: LoaderSelection) {
+  checkLoaderScopes(access, selection.loader);
   const directory = await modDirectory(access);
+  await recoverImport(access, directory);
   const { loader, owner, targetRevision } = access;
-  const files = await scan(directory, loader);
+  const { files, fingerprint } = await scan(directory, loader);
   const config = loader.strategy === 'rename' ? undefined : join(directory, loader.stateFile);
   const state = config ? await readState(config) : null;
   const mods = await decode(access, files, state ?? '');
   const key = revisionOf(selection.instanceId, selection.loader, directory, config);
+  const backup = config ? await backupFor(access.profile, key, state) : undefined;
   const view: LoaderState = {
     instanceId: selection.instanceId,
     loader: selection.loader,
     mods,
+    extensions: loader.extensions,
+    ...(backup && { restore: backup.status }),
     orderable: Boolean(config),
-    revision: revisionOf(key, owner.revision, targetRevision, files, state, mods),
+    revision: revisionOf(key, owner.activationRevision ?? owner.revision, targetRevision, fingerprint, state, mods),
   };
-  return { view, config, state, files, directory, key };
+  async function checkSnapshot() {
+    await modDirectory(access);
+    if (
+      (await scan(directory, loader)).fingerprint !== fingerprint ||
+      (config && (await readState(config)) !== state)
+    ) {
+      throw new Error(stale);
+    }
+  }
+  return { view, config, state, files, directory, key, backup, checkSnapshot };
 }
 
 export async function planModChange(access: LoaderAccess, request: LoaderRequest) {
-  const { view, config, state, files, directory, key } = await readLoader(access, request);
+  const { view, config, state, files, directory, key, backup, checkSnapshot } = await readLoader(access, request);
   const { loader } = access;
   function plan(
     change: string,
     mods: ModFile[],
     publish: () => Promise<void>,
-    diff?: { before: string; after: string },
+    diff?: Pick<ModReview, 'before' | 'after' | 'imports'>,
   ) {
     const review: ModReview = {
       ...view,
@@ -221,83 +242,54 @@ export async function planModChange(access: LoaderAccess, request: LoaderRequest
   }
 
   if (request.action === 'import') {
-    if (typeof request.file !== 'string' || !isAbsolute(request.file)) throw new Error('Select an absolute mod file.');
-    const name = basename(request.file);
-    if (!supported(name, loader) || files.some((mod) => mod.name.toLowerCase() === name.toLowerCase())) {
-      throw new Error('Choose a supported mod with a new file name.');
-    }
-    const sha = await digest(request.file);
-    const target = join(directory, name);
-    const next = [...files, { name, enabled: true }].sort((a, b) => (a.name < b.name ? -1 : 1));
-    if (next.length > 1024) throw new Error('This mod folder exceeds 1024 files.');
+    const { change, imports } = await inspectImport(request.file, loader, files);
+    const next = sortMods([...files, ...imports.map(({ name }) => ({ name, enabled: true }))]);
     const mods = await decode(access, next, state ?? '');
-    return plan('Copy ' + name + ' to ' + loader.directory + ' (SHA-256 ' + sha + ')', mods, async () => {
-      await mkdir(directory, { recursive: true });
-      await modDirectory(access);
-      const stage = join(directory, '.rezics-' + randomUUID() + '.tmp');
-      try {
-        await copyFile(request.file, stage, constants.COPYFILE_EXCL);
-        if ((await digest(stage)) !== sha) throw new Error(stale);
-        await link(stage, target);
-      } finally {
-        await unlink(stage).catch(() => {});
-      }
-    });
+    return plan(change, mods, () => publishImport(access, request.file, files, imports, checkSnapshot), { imports });
   }
 
-  const checkpoint = join(access.profile, 'workbench', 'restore-' + key + '.json');
-  const pending = checkpoint + '.pending';
-  async function readBackup(file: string): Promise<{ key: string; before: string | null; after: string }> {
-    // Each of the two strings can expand to six times its byte length when JSON escaped.
-    return JSON.parse((await readBounded(file, stateLimit * 12 + 256)).toString());
-  }
-  async function committedPending() {
-    if (state === null || !(await fileInfo(pending))) return;
-    const entry = await readBackup(pending);
-    if (entry.key === key && entry.after === state) return entry;
-  }
   if (request.action === 'restore') {
-    const prior = (await committedPending()) ?? ((await fileInfo(checkpoint)) && (await readBackup(checkpoint)));
-    if (!config || !prior) throw new Error('No loader configuration backup is available.');
-    if (
-      state !== prior.after ||
-      prior.key !== key ||
-      (prior.before !== null && (typeof prior.before !== 'string' || Buffer.byteLength(prior.before) > stateLimit))
-    ) {
+    if (!config || !backup?.prior) throw new Error('No loader configuration backup is available.');
+    if (backup.status !== 'available') {
       throw new Error('The loader configuration changed outside Launcher. Restore was stopped.');
     }
+    const { prior } = backup;
     const mods = await decode(access, files, prior.before ?? '');
     // Missing and empty files share a text diff. The reviewed action also binds the revision.
     const change =
       prior.before === null ? 'Remove ' + basename(config) + ' (originally absent)' : 'Restore ' + basename(config);
-    return plan(
-      change,
-      mods,
-      async () => {
-        if ((await readState(config)) !== state) throw new Error(stale);
-        await writeState(config, prior.before);
-      },
-      { before: state ?? '', after: prior.before ?? '' },
-    );
+    return plan(change, mods, () => writeState(config, prior.before, state, checkSnapshot), {
+      before: state ?? '',
+      after: prior.before ?? '',
+    });
   }
 
   if (request.action !== 'toggle' && request.action !== 'move') throw new Error('Choose a mod action.');
   const mods = editList(view.mods, request, view.orderable);
-  if (!config) {
+  if (!config || !backup) {
     if (request.action !== 'toggle') throw new Error('This loader does not support ordering.');
     const from = request.name + (request.enabled ? '.disabled' : '');
     const to = request.name + (request.enabled ? '' : '.disabled');
     const source = join(directory, from);
     const content = await digest(source);
     return plan('Rename ' + from + ' to ' + to + ' (SHA-256 ' + content + ')', mods, async () => {
+      await checkSnapshot();
       // Hard-link first so an existing destination can never be overwritten by a rename.
       const target = join(directory, to);
+      const original = await fileInfo(source);
+      if (!original?.isFile() || original.nlink !== 1) throw new Error(stale);
       await link(source, target);
       try {
-        if ((await digest(target)) !== content) throw new Error(stale);
+        if (
+          (await digest(target)) !== content ||
+          !(await sameFile(source, original)) ||
+          !(await sameFile(target, original))
+        ) {
+          throw new Error(stale);
+        }
         await unlink(source);
       } catch (error) {
-        await unlink(target).catch(() => {});
+        if (await sameFile(target, original)) await unlink(target);
         throw error;
       }
     });
@@ -307,14 +299,14 @@ export async function planModChange(access: LoaderAccess, request: LoaderRequest
     'Update ' + basename(config),
     check,
     async () => {
-      await mkdir(directory, { recursive: true });
+      const { pending, checkpoint, committed } = backup;
       await modDirectory(access);
+      await checkLocalDirectory(dirname(pending), 'workbench');
       // Keep one staged backup beside the last successful one until the game file is replaced.
-      if (await committedPending()) await rename(pending, checkpoint);
+      if (committed) await rename(pending, checkpoint);
       await writeJson(pending, { key, before: state, after: result });
       try {
-        if ((await readState(config)) !== state) throw new Error(stale);
-        await writeState(config, result);
+        await writeState(config, result, state, checkSnapshot);
       } catch (error) {
         await unlink(pending).catch(() => {});
         throw error;

@@ -173,6 +173,13 @@ and editorial Context at a time. A public entry and a provider suggestion have d
 
 `/catalogue` `/subjects/$id/$slug/changes` `/subjects/$id/$slug/sources` `/imports/review`
 
+### [Review my withdrawn proposals](../../apps/web/src/routes/my/withdrawn-proposals.tsx)
+
+Open the list from the encyclopedia, Account settings or a withdrawal receipt. Match a field and
+proposal, inspect its deadline and confirm a restore. Compare with current facts after a fresh read.
+
+`/my/withdrawn-proposals`
+
 ### [Create a Subject](../../apps/web/src/routes/catalogue/new.tsx)
 
 Choose a kind from the creation directory. Check required facts and the proposed target before publishing.

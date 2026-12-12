@@ -1,5 +1,23 @@
 # Host and local library evidence
 
+## Windows x64 with Ren'Py 8.5.3
+
+On 2026-12-12 the source CLI identified The Question 7.0 using a minimal fixture assembled from
+the [official SDK](https://www.renpy.org/release/8.5.3). The SDK archive matched the
+[published SHA-256](https://www.renpy.org/dl/8.5.3/checksums.txt). Discovery, inspection, repeat
+import, archive and restoration retained the installation ID across separate host processes.
+The inspection fixture used unmodified bootstrap and game metadata files. It did not run the sample.
+
+A second check used the unpacked Windows host, the verified engine and a small local project with
+its own save directory. The host imported the installation and launched the engine through
+`serve` and `start-game`. The project wrote a marker, initialized persistent data under the isolated
+save root and exited automatically. The host observed a live session, returned to idle and reported
+exit code 0 after restart. A repeat import returned the original ID. This test used dummy video and
+audio, software rendering and no Overlay. It leaves a patched commercial edition, visible presentation,
+GPU selection and restoration of an actual save slot unqualified.
+
+## Library and automation fixtures
+
 The [workbench checks](../goals/launcher.capabilities.md) cover current startup, offline and extension behavior.
 The earlier Linux fixture opened the configured Web Library and displayed linked and unlinked local games.
 The headless CLI read an authorized fixture shelf while the local profile was unavailable. The online page

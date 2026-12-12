@@ -76,7 +76,22 @@ again. To share without a network connection, send the file itself and use
 Select an asset explicitly when a release contains multiple `.rezext` files. Asset names start with an
 ASCII letter or digit and use letters, digits, dots, dashes and underscores. Tags accept `X.Y.Z` or
 `vX.Y.Z`. Private repositories, prereleases, drafts, query strings, arbitrary redirects and inline
-credentials are unsupported. For a GitHub rate limit, retry later or transfer the file directly.
+credentials are unsupported.
+
+### GitHub request limits
+
+GitHub assigns [separate quotas](https://docs.github.com/en/rest/rate-limit/rate-limit) to repository
+search and release requests. A successful search can still lead to a rate limit during release review.
+Launcher identifies the affected operation on HTTP 429 or HTTP 403 with zero requests remaining.
+Other HTTP 403 responses indicate denied access. For HTTP 404, check the public repository, release
+tag and filename. If a published release has no Launcher asset, ask the author for the `.rezext` file.
+
+For a rate limit, wait until the displayed UTC time before trying again. Launcher uses
+[GitHub's timing headers](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api#exceeding-the-rate-limit)
+when they specify a retry time within the next 24 hours. Otherwise it suggests trying later.
+Launcher makes no automatic retry. You can still review a trusted local `.rezext` file offline.
+
+### What Launcher verifies
 
 The [provider](../../packages/launcher-core/src/extensions/github.ts) resolves
 [release metadata](https://docs.github.com/en/rest/releases/releases#get-the-latest-release) and the

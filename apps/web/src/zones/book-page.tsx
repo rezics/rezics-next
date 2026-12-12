@@ -1,4 +1,12 @@
-import { MAX_BOOK_FILTERS, platformRegistry, walkStructuralContent, type CompositionNode } from '@rezics/composition';
+import {
+  bookFeedFilter,
+  MAX_BOOK_FILTERS,
+  platformRegistry,
+  walkStructuralContent,
+  type BookFeedRead,
+  type CompositionNode,
+} from '@rezics/composition';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
@@ -18,6 +26,8 @@ import { bookChapterReader, BookChapterTarget, BookReviewTarget } from './book-t
 import { isLocale, type Locale } from '../paraglide/runtime.js';
 import { Check, X } from 'lucide-react';
 import { bookFeedCaption } from './book-feed-caption';
+import { bookEditorialNames } from './book-editorial-names';
+import { useBookIndex } from './book-index';
 import { rememberBookOrigin, takeBookOrigin, type BookOrigin } from './book-origin';
 import { isZoneSubjectId } from './destinations';
 import type { ReceivedZonePage } from './receive';
@@ -102,6 +112,7 @@ export function BookPage({ context, children }: { context: BookContext; children
   const [missing, setMissing] = useState(false);
   const { visit, page } = context;
   const [withdrawn, setWithdrawn] = useState(false);
+  const index = useBookIndex(root, context.nodes, visit, withdrawn);
   useLayoutEffect(() => {
     setWithdrawn(false);
     const transition = (event: PageTransitionEvent) => {
@@ -126,6 +137,7 @@ export function BookPage({ context, children }: { context: BookContext; children
   if (withdrawn) return <PageReadState failure={{ status: 202 }} locale={visit.locale} href={zoneVisitHref(visit)} />;
   return (
     <Books.Provider value={context}>
+      {index}
       <div
         ref={root}
         tabIndex={-1}
@@ -152,17 +164,81 @@ function choiceClass(active: boolean) {
   );
 }
 
-function BookFilters({ context, node }: { context: BookContext; node: string }) {
+function BookFilterLimit({ context, node, locale }: { context: BookContext; node: string; locale: Locale }) {
+  const overview = useContext(OverviewContext);
+  const selected = new Set(context.visit.selection?.filters?.map((term) => term.node));
+  const options = { locale };
+  // The section plan includes only active tabs. Match BookList admission before naming a destination.
+  const targets: { id: string; title: string }[] = [];
+  for (const [id, slot] of overview?.sections ?? []) {
+    if (!selected.has(id) || !slot.ok) continue;
+    const list = context.nodes.get(id);
+    if (
+      list?.type !== 'TypeList' ||
+      !Array.isArray(list.props.types) ||
+      !list.props.types.includes('schema:Book') ||
+      !nativeTypeListPage(slot.read, slot.body, list.props)
+    )
+      continue;
+    const title = pageText(list.props.title, locale).text;
+    if (title.trim()) targets.push({ id, title });
+  }
+
+  // One jump per list cycles through the existing controls, including saved choices outside the shortcut window.
+  const index = targets.findIndex(({ id }) => id === node);
+  const next = targets[index + 1] ?? targets[0];
+  const link = cn(
+    buttonVariants({ variant: 'link', size: 'sm' }),
+    'h-auto min-h-11 min-w-0 max-w-full justify-start px-0 text-start whitespace-normal wrap-anywhere',
+  );
+  return (
+    <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 text-sm">
+      <p id={'book-filter-limit-' + node} className="wrap-anywhere">
+        {m.bd_chips_limit({ limit: MAX_BOOK_FILTERS }, options)}
+      </p>
+      {next && next.id !== node && (
+        <a href={'#book-filters-' + next.id} className={link}>
+          {m.bd_chips_review({ title: next.title }, options)}
+        </a>
+      )}
+      {targets.length < selected.size && (
+        <a href="?" className={link}>
+          {m.book_filter_reset_view({}, options)}
+        </a>
+      )}
+    </div>
+  );
+}
+
+function BookFilters({ context, node, title }: { context: BookContext; node: string; title: string }) {
   const { visit, page } = context;
   const selected = visit.selection?.filters?.filter((term) => term.node === node) ?? [];
   const locale: Locale = isLocale(visit.locale) ? visit.locale : 'en';
   const options = { locale };
   const terms = page.classifications?.filter((term) => term.node === node) ?? [];
   if (!terms.length && !selected.length) return null;
+  const atLimit = visit.selection?.filters?.length === MAX_BOOK_FILTERS;
   return (
-    <div data-zone-filters className="@container min-w-0 border-y border-border py-2">
+    <div
+      id={'book-filters-' + node}
+      data-zone-filters
+      tabIndex={-1}
+      role="group"
+      aria-label={m.bd_scope_controls({ title }, options)}
+      aria-describedby={atLimit ? 'book-filter-limit-' + node : undefined}
+      className="@container min-w-0 scroll-mt-24 border-y border-border py-2"
+    >
+      {atLimit && <BookFilterLimit context={context} node={node} locale={locale} />}
       {(['schema:keywords', 'schema:genre'] as const).map((property) => {
         const group = terms.filter((term) => term.property === property);
+        const displayKey = (value: string) => value.trim().replace(/\s+/g, ' ').normalize();
+        const byLabel = new Map<string, typeof group>();
+        for (const term of group) {
+          const key = displayKey(term.label);
+          const peers = byLabel.get(key);
+          if (peers) peers.push(term);
+          else byLabel.set(key, [term]);
+        }
         // A valid saved selection can fall outside the current shortcut window.
         // Let the reader undo it without inventing a name or reusing an old label.
         const unlisted = selected.filter(
@@ -196,26 +272,46 @@ function BookFilters({ context, node }: { context: BookContext; node: string }) 
               ))}
               {group.map((term) => {
                 const active = selected.some((filter) => matchesBookFilter(filter, term));
-                if (!active && visit.selection?.filters?.length === MAX_BOOK_FILTERS)
-                  return (
-                    <span
-                      key={term.scheme + term.concept}
-                      aria-disabled="true"
-                      className={cn(choiceClass(false), 'opacity-60')}
-                    >
-                      {term.label}
+                const key = term.scheme + term.concept;
+                const peers = byLabel.get(displayKey(term.label));
+                const ambiguous = peers && peers.length > 1;
+                const name = ambiguous
+                  ? m.bd_names_choice({ label: term.label, position: peers.indexOf(term) + 1 }, options)
+                  : term.label;
+                const choice =
+                  !active && atLimit ? (
+                    <span key={key} aria-disabled="true" className={cn(choiceClass(false), 'opacity-60')}>
+                      {name}
                     </span>
+                  ) : (
+                    <a
+                      key={key}
+                      href={bookFilterHref(visit, node, term)}
+                      aria-current={active ? 'true' : undefined}
+                      aria-label={active && ambiguous ? m.bd_names_remove({ name }, options) : undefined}
+                      className={choiceClass(active)}
+                    >
+                      {active && <Check className="size-4 shrink-0" aria-hidden="true" />}
+                      {name}
+                    </a>
                   );
+                if (!ambiguous) return choice;
                 return (
-                  <a
-                    key={term.scheme + term.concept}
-                    href={bookFilterHref(visit, node, term)}
-                    aria-current={active ? 'true' : undefined}
-                    className={choiceClass(active)}
-                  >
-                    {active && <Check className="size-4 shrink-0" aria-hidden="true" />}
-                    {term.label}
-                  </a>
+                  <div key={key} className="min-w-0 max-w-full">
+                    {choice}
+                    <NativeDisclosure
+                      className="px-2 text-muted-foreground wrap-anywhere"
+                      label={
+                        <>
+                          {m.bd_names_ids({}, options)}
+                          <span className="sr-only"> {name}</span>
+                        </>
+                      }
+                    >
+                      <p>{m.bd_names_scheme({ id: term.scheme }, options)}</p>
+                      <p>{m.bd_names_concept({ id: term.concept }, options)}</p>
+                    </NativeDisclosure>
+                  </div>
                 );
               })}
             </div>
@@ -296,7 +392,7 @@ function BookList(props: Record<string, unknown>) {
       className="min-w-0 scroll-mt-24 space-y-4"
     >
       {current.ok && nativeTypeListPage(current.read, current.body, props) && (
-        <BookFilters context={context} node={node} />
+        <BookFilters context={context} node={node} title={heading.text} />
       )}
       <TypeListContext.Provider
         value={{
@@ -370,7 +466,7 @@ function BookEditorial(props: Record<string, unknown>) {
   const { visit } = context;
   if (!slot.ok) return <PageReadState failure={slot} locale={visit.locale} href={zoneVisitHref(visit)} />;
   const { entries } = slot.body;
-  if (slot.read.kind !== 'bookEditorial' || !Array.isArray(entries)) return null;
+  if (slot.read.kind !== 'bookEditorial' || slot.read.section !== props.section || !Array.isArray(entries)) return null;
   const declared = slot.read.entries;
   if (entries.length > slot.read.limit) return null;
   const cards = entries.map((row) => {
@@ -482,6 +578,7 @@ function BookEditorial(props: Record<string, unknown>) {
       tabIndex={-1}
       data-book-section={node}
       data-book-editorial={props.section}
+      aria-label={bookEditorialNames[isLocale(visit.locale) ? visit.locale : 'en'][slot.read.section]}
       className={cn(
         'grid min-w-0 scroll-mt-24 gap-5',
         props.section === 'themed'
@@ -506,21 +603,63 @@ function serialOpening(row: Record<string, unknown>, workId: string, locale: Loc
     chapter.releasedAt !== row.startedAt
   )
     return;
-  const reader = bookChapterReader(chapter, locale);
-  if (!reader) return;
-  return {
-    occurrence: reader.selection.occurrenceId,
-    link: (
+  return bookChapterReader(chapter, locale);
+}
+
+function BookFeedScope({ context, node, read }: { context: BookContext; node: string; read: BookFeedRead }) {
+  const overview = useContext(OverviewContext);
+  const { page, visit, nodes } = context;
+  const selected = visit.selection?.filters?.filter((term) => term.node === read.source);
+  if (!selected?.length) return null;
+  const source = nodes.get(read.source);
+  const slot = overview?.sections.get(read.source);
+  if (
+    source?.type !== 'TypeList' ||
+    !slot?.ok ||
+    slot.read.kind !== 'search' ||
+    !nativeTypeListPage(slot.read, slot.body, source.props)
+  )
+    return null;
+
+  // Resolve the independent list under the same rules as the feed. A saved visit alone cannot prove a refinement.
+  let filter;
+  try {
+    filter = bookFeedFilter(page.document, read);
+  } catch {
+    return null;
+  }
+  if (!('and' in filter) || JSON.stringify(filter) !== JSON.stringify(slot.read.body.filter)) return null;
+  // selectBookPage appends the reader's choices after any configured restrictions.
+  const choices = selected.map(({ property, concept, scheme }) => ({
+    statement: { property, in: [concept], concept: { scheme } },
+  }));
+  if (JSON.stringify(filter.and.slice(-choices.length)) !== JSON.stringify(choices)) return null;
+
+  const locale = visit.locale as Locale;
+  const title = pageText(source.props.title, locale).text;
+  if (!title.trim()) return null;
+  const link = cn(
+    buttonVariants({ variant: 'link', size: 'sm' }),
+    'h-auto min-h-11 min-w-0 max-w-full justify-start px-0 text-start whitespace-normal wrap-anywhere',
+  );
+  return (
+    <div className="flex min-w-0 flex-wrap items-baseline gap-x-4">
       <a
-        href={reader.href}
-        data-book-target={reader.targetKey}
-        className="mt-1 min-h-11 flex-col justify-center gap-0.5 rounded-sm text-primary underline-offset-4 hover:underline"
+        id={'book-scope-' + node}
+        href={'#book-filters-' + read.source}
+        className={cn(link, 'underline underline-offset-4')}
       >
-        <span className="text-xs font-medium">{m.book_reader_open_chapter({}, { locale })}</span>
-        <bdi className="line-clamp-2 max-w-full">{reader.title}</bdi>
+        {m.bd_scope_applied({ title }, { locale })}
       </a>
-    ),
-  };
+      <a
+        href={bookFilterHref(visit, read.source, undefined, node)}
+        aria-describedby={'book-scope-' + node}
+        className={link}
+      >
+        {m.collection_filter_clear({}, { locale })}
+      </a>
+    </div>
+  );
 }
 
 function BookFeed(props: Record<string, unknown>) {
@@ -535,7 +674,17 @@ function BookFeed(props: Record<string, unknown>) {
   if (!slot.ok) return <PageReadState failure={slot} locale={locale} href={zoneVisitHref(visit)} />;
   const { entries } = slot.body;
   const { read } = slot;
-  if (read.kind !== 'bookFeed' || read.order !== props.order || !Array.isArray(entries) || entries.length > read.limit)
+  if (
+    read.kind !== 'bookFeed' ||
+    read.order !== props.order ||
+    read.source !== props.source ||
+    read.limit !== props.limit ||
+    !Number.isInteger(read.limit) ||
+    read.limit < 1 ||
+    read.limit > 12 ||
+    !Array.isArray(entries) ||
+    entries.length > read.limit
+  )
     return <PageReadState failure={{}} locale={locale} href={zoneVisitHref(visit)} />;
   const caption = bookFeedCaption(read.order, locale);
   const rows = entries
@@ -594,12 +743,12 @@ function BookFeed(props: Record<string, unknown>) {
       const opening = read.order === 'newSerials' ? serialOpening(row, work.workId, locale) : undefined;
       if (read.order === 'newSerials' && !opening) return null;
       return (
-        <li key={work.workId} data-book-row={opening?.occurrence} className="min-w-0">
+        <li key={work.workId} data-book-row={opening?.selection.occurrenceId} className="min-w-0">
           <CoverCard
             secondary={
               <>
                 {evidence}
-                {opening?.link}
+                {opening && <BookChapterTarget onCover reader={opening} workTitle={work.title} />}
               </>
             }
             href={workHref(context, node, work.workId)}
@@ -627,6 +776,7 @@ function BookFeed(props: Record<string, unknown>) {
       <SectionHeading id={node + '-title'} lang={title.lang}>
         {title.text}
       </SectionHeading>
+      {rows.length === entries.length && <BookFeedScope context={context} node={node} read={read} />}
       {rows.length !== entries.length ? (
         <PageReadState failure={{}} locale={locale} href={zoneVisitHref(visit)} />
       ) : rows.length ? (

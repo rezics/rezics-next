@@ -7,7 +7,7 @@ import type { CoverSummary } from '@rezics/ui/cover';
 import type { ThreadSubject } from '../src/threads/subjects';
 import { sharedRatio } from '@rezics/ui/cover';
 import { coverSrc } from '../src/media/cover-src';
-import { subjectHref } from '../src/subject/subject-href';
+import { subjectHref, subjectViewHref } from '../src/subject/subject-href';
 import { m } from '../src/paraglide/messages.js';
 import { setLocale, type Locale } from '../src/paraglide/runtime.js';
 import recorded from '../src/kernel/recorded/subject.json';
@@ -216,10 +216,10 @@ test('Finish the related thread subjects shared-family list', async () => {
         expect(await title.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
         expect(await title.evaluate((element) => getComputedStyle(element).webkitLineClamp)).toBe('none');
 
-        // Visit each primary link once; reveal remains an independent keyboard target in each instance.
+        // Visit the Subject and Questions links once each. Reveal has its own keyboard target.
         await page.locator('#start').focus();
         const visited: string[] = [];
-        for (let step = 0; step < dense.length * 2 + 2; step++) {
+        for (let step = 0; step < dense.length * 4 + 2; step++) {
           await page.keyboard.press('Tab');
           const focus = await page.evaluate(() => ({
             href: document.activeElement?.getAttribute('href'),
@@ -228,9 +228,10 @@ test('Finish the related thread subjects shared-family list', async () => {
           if (focus.href) visited.push(focus.href);
           else expect(focus.tag).toBe('BUTTON');
         }
-        const destinations = dense.map(
-          (subject, index) => subjectHref({ id: subject.id, label: titles[index]! }, 'en').href,
-        );
+        const destinations = dense.flatMap((subject, index) => {
+          const target = { id: subject.id, label: titles[index]! };
+          return [subjectHref(target, 'en').href, subjectViewHref(target, 'en', 'questions')];
+        });
         expect(visited).toEqual([...destinations, ...destinations]);
 
         const reveal = lists.first().getByRole('button', { name: m.thread_cover_reveal() });

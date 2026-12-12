@@ -4,7 +4,7 @@ import type {
   Instance,
   InstalledOverlayExtension,
   InstalledPackage,
-  MinecraftLoader,
+  MinecraftSelection,
   MinecraftModStatePreview,
   ModrinthProject,
   PackageKind,
@@ -24,6 +24,10 @@ import type { DesktopApi } from '../shared/desktop';
 import { Failure, Pager, Pending, useAction, useCatalogueRead, usePaging, useRemote } from './actions';
 import { InstalledReleaseCatalogue } from './installed-release-catalogue';
 import { useOnlineCatalogue } from './launcher-mode';
+import { ConfirmAction } from './confirm-action';
+import { allMods, modInventory, ModDetails, ModFilters } from './minecraft-mod-inventory';
+import { MinecraftJarImport } from './minecraft-jar-review';
+import { ModUpdates } from './minecraft-mod-updates';
 import { MinecraftModFolderPanel } from './minecraft-mod-folder';
 import { OpenSourceReleaseReview, openSourceTarget, type OpenSourceReviewApi } from './open-source-release-review';
 import { CatalogInstallReview, ModrinthInstallReview } from './package-install-review';
@@ -54,7 +58,9 @@ export type PackagesApi = Pick<
   | 'onModFolderChanged'
   | 'onExtensionsChanged'
   | 'repairMod'
-  | 'importMod'
+  | 'previewMinecraftJar'
+  | 'confirmMinecraftJar'
+  | 'cancelMinecraftJar'
 >;
 
 type PackagesProps = { api: PackagesApi } & (
@@ -62,13 +68,20 @@ type PackagesProps = { api: PackagesApi } & (
   | {
       instanceId: string;
       running?: boolean;
-      minecraft: { version: string; loader: Exclude<MinecraftLoader, 'vanilla'>; prepared: boolean };
+      target?: string;
+      instanceName: string;
+      minecraft: Exclude<MinecraftSelection, { loader: 'vanilla' }> & { prepared: boolean };
     }
 );
 type ListedPackage = InstalledPackage &
   Partial<Pick<InstalledOverlayExtension, 'revision' | 'orderRevision' | 'visible'>>;
 
 export function Packages(props: PackagesProps) {
+  const { instanceId, minecraft } = props;
+  return <PackageList key={JSON.stringify([instanceId, minecraft?.version, minecraft?.loader])} {...props} />;
+}
+
+function PackageList(props: PackagesProps) {
   const { api, instanceId, minecraft } = props;
   const online = useOnlineCatalogue();
   const load = useCallback(
@@ -93,15 +106,27 @@ export function Packages(props: PackagesProps) {
       if (changedInstanceId === instanceId) refreshInstalled();
     });
   }, [api, instanceId, refreshInstalled]);
-  const action = useAction();
   const reorder = useAction();
   const loaded = installed.data ?? [];
   const orderRevision = loaded[0]?.orderRevision;
   const outsideOverlay = new Set(
     loaded.filter(({ enabled, fileIssue, visible }) => enabled && !fileIssue && visible === false).map(({ id }) => id),
   );
-  const editable = !instanceId || minecraft?.prepared === true;
-  const locked = 'running' in props && props.running === true;
+  const [browse, setBrowse] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [filter, setFilter] = useState(allMods);
+  const [notice, setNotice] = useState('');
+  const browsing = browse && online.visible;
+  const inventory = modInventory(loaded, folder.data, filter);
+  const target = minecraft ? (props.target ?? `Minecraft ${minecraft.version} · ${minecraft.loader}`) : undefined;
+  const locked = !!instanceId && (props.running === true || installed.pending || !!installed.error);
+  const checks = inventory.managed.filter((item) => item.source !== 'rezics' || minecraft?.loader === 'fabric');
+
+  function installedMod() {
+    setFilter(allMods);
+    setNotice('Installed the reviewed release in ' + target + '.');
+    refreshInstalled();
+  }
 
   function moveOverlay(index: number, offset: -1 | 1) {
     const target = index + offset;
@@ -121,9 +146,10 @@ export function Packages(props: PackagesProps) {
     <ModrinthBrowser
       api={api}
       instanceId={instanceId}
+      target={target}
       installed={loaded}
       locked={locked}
-      onInstall={refreshInstalled}
+      onInstall={installedMod}
     />
   );
   const catalog = (
@@ -132,72 +158,122 @@ export function Packages(props: PackagesProps) {
       kind={instanceId ? 'minecraft-mod' : 'overlay-panel'}
       instanceId={instanceId}
       gameVersion={minecraft?.version}
+      target={target}
       installed={loaded}
       locked={locked}
-      onInstall={refreshInstalled}
+      onInstall={instanceId ? installedMod : refreshInstalled}
     />
   );
 
   return (
     <div className="stack">
-      {instanceId && (
-        <MinecraftModFolderPanel
-          folder={folder.data}
-          error={folder.error}
-          pending={folder.pending}
-          running={props.running ?? false}
-          rescan={folder.reload}
-          open={() => api.openMinecraftModFolder(instanceId)}
-          setEnabled={(name, enabled, revision) =>
-            api.setMinecraftManualModEnabled(instanceId, name, enabled, revision)
-          }
-        />
-      )}
-      {editable && (instanceId || online.visible || online.open) && (
-        <section className="stack" aria-labelledby="browse-packages">
-          <div className="section-heading">
-            <h2 id="browse-packages">{instanceId ? 'Browse mods' : 'Browse Overlay panels'}</h2>
-            {instanceId && (
-              <div className="actions">
-                <Button
-                  variant="outline"
-                  disabled={action.pending}
-                  onClick={() =>
-                    void action.run(async () => {
-                      if (await api.importMod(instanceId)) refreshInstalled();
-                    })
-                  }
-                >
-                  <Download aria-hidden="true" data-icon="inline-start" /> Import JAR
-                </Button>
-              </div>
+      {instanceId && minecraft ? (
+        <section className="grid min-w-0 gap-3" aria-label="Add mods">
+          <div className="actions">
+            <Button
+              aria-expanded={browsing}
+              disabled={importing || (!online.visible && !online.open)}
+              onClick={() => {
+                if (!online.visible) online.open?.();
+                setNotice('');
+                setBrowse(!browsing);
+                setImporting(false);
+              }}
+            >
+              <Search aria-hidden="true" />
+              {browsing ? 'Close mod browser' : online.visible ? 'Find mods' : 'Browse mods online'}
+            </Button>
+            <Button
+              variant="outline"
+              disabled={locked || importing}
+              aria-expanded={importing}
+              onClick={() => {
+                setNotice('');
+                setImporting(true);
+                setBrowse(false);
+              }}
+            >
+              <Download aria-hidden="true" /> Import JAR
+            </Button>
+            {!online.visible && !online.open && (
+              <span className="muted">Reconnect for provider releases and repairs.</span>
             )}
           </div>
-          <Failure error={action.error} />
-          {action.pending && <Pending>Importing mod…</Pending>}
-          {!online.visible && online.open && (
-            <Button variant="outline" className="self-start" onClick={online.open}>
-              {instanceId ? 'Browse mods online' : 'Browse Overlay panels online'}
-            </Button>
+          {notice && (
+            <div className="actions">
+              <p role="status" className="muted wrap-anywhere">
+                {notice}
+              </p>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setNotice('');
+                  setBrowse(false);
+                  document.getElementById('installed-packages')?.focus();
+                }}
+              >
+                View installed mods
+              </Button>
+            </div>
           )}
-          {online.visible && !instanceId && catalog}
-          {online.visible && minecraft?.loader === 'fabric' && (
-            <Tabs defaultValue="rezics">
-              <TabsList aria-label="Mod source">
-                <TabsTrigger value="rezics">REZICS</TabsTrigger>
-                <TabsTrigger value="modrinth">Modrinth</TabsTrigger>
-              </TabsList>
-              <TabsContent value="rezics">{catalog}</TabsContent>
-              <TabsContent value="modrinth">{modrinth}</TabsContent>
-            </Tabs>
+          {importing && (
+            <MinecraftJarImport
+              api={api}
+              locked={locked}
+              minecraft={minecraft}
+              instanceId={instanceId}
+              instanceName={props.instanceName}
+              close={() => setImporting(false)}
+              installed={(review) => {
+                setImporting(false);
+                setNotice('Installed and enabled ' + review.title + ' ' + review.version + ' in ' + target + '.');
+                setFilter(allMods);
+                refreshInstalled();
+              }}
+            />
           )}
-          {online.visible && minecraft && minecraft.loader !== 'fabric' && modrinth}
+          {browsing && (
+            <section className="grid min-w-0 gap-3 border-b pb-4" aria-labelledby="browse-packages">
+              <h2 id="browse-packages">
+                Find mods for <bdi>{target}</bdi>
+              </h2>
+              {minecraft.loader === 'fabric' ? (
+                <Tabs defaultValue="modrinth">
+                  <TabsList aria-label="Mod source">
+                    <TabsTrigger value="modrinth">Modrinth</TabsTrigger>
+                    <TabsTrigger value="rezics">REZICS</TabsTrigger>
+                  </TabsList>
+                  <TabsContent value="modrinth">{modrinth}</TabsContent>
+                  <TabsContent value="rezics">
+                    <p className="muted">Check each Fabric release for Minecraft {minecraft.version}.</p>
+                    {catalog}
+                  </TabsContent>
+                </Tabs>
+              ) : (
+                modrinth
+              )}
+            </section>
+          )}
         </section>
+      ) : (
+        (online.visible || online.open) && (
+          <section className="stack" aria-labelledby="browse-packages">
+            <h2 id="browse-packages">Browse Overlay panels</h2>
+            {!online.visible && online.open && (
+              <Button variant="outline" className="self-start" onClick={online.open}>
+                Browse Overlay panels online
+              </Button>
+            )}
+            {online.visible && catalog}
+          </section>
+        )
       )}
-      {!editable && <p className="muted">Prepare this instance to add mods.</p>}
       <section className="stack" aria-labelledby="installed-packages">
         <div className="section-heading">
-          <h2 id="installed-packages">{instanceId ? 'Installed mods' : 'Installed Overlay panels'}</h2>
+          <h2 id="installed-packages" tabIndex={-1}>
+            {instanceId ? 'Installed mods' : 'Installed Overlay panels'}
+          </h2>
           <Button variant="ghost" disabled={installed.pending} onClick={refreshInstalled}>
             Refresh
           </Button>
@@ -210,19 +286,42 @@ export function Packages(props: PackagesProps) {
             Overlay shows the first {overlayPanelLimit} usable enabled panels. Move a panel up to show it earlier.
           </p>
         )}
-        {installed.data && installed.data.length === 0 && (
+        {instanceId && inventory.total > 0 && <ModFilters inventory={inventory} filter={filter} change={setFilter} />}
+        {instanceId && minecraft && target && online.visible && !installed.pending && !installed.error && (
+          <ModUpdates
+            key={JSON.stringify(checks.map(({ id, releaseId, enabled }) => [id, releaseId, enabled]))}
+            api={api}
+            instanceId={instanceId}
+            target={target}
+            gameVersion={minecraft.version}
+            items={checks}
+            locked={locked}
+            done={installedMod}
+          />
+        )}
+        {installed.data && !inventory.total && !folder.pending && !folder.error && (
           <EmptyState
             density="compact"
             headingLevel={3}
-            title={instanceId ? 'Nothing installed yet.' : 'No Overlay panels installed yet.'}
+            title={
+              instanceId
+                ? 'No mods yet. Find a compatible release or import a JAR.'
+                : 'No Overlay panels installed yet.'
+            }
           />
         )}
         <ul className="rows">
-          {loaded.map((item, index) => (
+          {(instanceId ? inventory.managed : loaded).map((item, index) => (
             <InstalledRow
               api={api}
-              key={item.id}
+              key={
+                instanceId
+                  ? JSON.stringify([item.id, item.releaseId, item.version, item.enabled, item.fileIssue])
+                  : item.id
+              }
               item={item}
+              installed={loaded}
+              target={target}
               instanceId={instanceId}
               gameVersion={minecraft?.version}
               outsideOverlay={outsideOverlay.has(item.id)}
@@ -255,13 +354,27 @@ export function Packages(props: PackagesProps) {
                   </>
                 )
               }
-              editable={editable}
+              editable={!instanceId || online.visible}
               locked={locked}
               onChange={refreshInstalled}
             />
           ))}
         </ul>
       </section>
+      {instanceId && (
+        <MinecraftModFolderPanel
+          visibleFiles={inventory.files}
+          folder={folder.data}
+          error={folder.error}
+          pending={folder.pending}
+          running={props.running ?? false}
+          rescan={folder.reload}
+          open={() => api.openMinecraftModFolder(instanceId)}
+          setEnabled={(name, enabled, revision) =>
+            api.setMinecraftManualModEnabled(instanceId, name, enabled, revision)
+          }
+        />
+      )}
     </div>
   );
 }
@@ -269,6 +382,8 @@ export function Packages(props: PackagesProps) {
 function InstalledRow({
   api,
   item,
+  installed,
+  target,
   instanceId,
   gameVersion,
   outsideOverlay,
@@ -279,6 +394,8 @@ function InstalledRow({
 }: {
   api: PackagesApi;
   item: ListedPackage;
+  installed: ListedPackage[];
+  target: string | undefined;
   instanceId: string | undefined;
   gameVersion: string | undefined;
   outsideOverlay: boolean;
@@ -294,6 +411,16 @@ function InstalledRow({
   const [versionsOpen, setVersionsOpen] = useState(false);
   const overlayRevision = instanceId === undefined ? item.revision : undefined;
   const toggle = useRef<HTMLButtonElement>(null);
+  const active = useRef(false);
+  useEffect(() => {
+    active.current = !locked;
+    return () => {
+      active.current = false;
+    };
+  }, [locked]);
+  useEffect(() => {
+    if (!editable) setVersionsOpen(false);
+  }, [editable]);
 
   function closeReview() {
     setReview(undefined);
@@ -307,6 +434,7 @@ function InstalledRow({
         await api.setPackageEnabled(item.id, enabled);
       } else {
         const preview = await api.previewModState(instanceId, item.id, enabled);
+        if (!active.current) return;
         if (preview.changes.length > 1) {
           setReview(preview);
           return;
@@ -345,6 +473,7 @@ function InstalledRow({
           {editable && item.source !== 'local' && (
             <Button
               variant="outline"
+              aria-label={instanceId ? 'Versions for ' + item.title : undefined}
               aria-expanded={versionsOpen}
               disabled={pending || !!review}
               onClick={() => setVersionsOpen((previous) => !previous)}
@@ -355,7 +484,13 @@ function InstalledRow({
           {instanceId && item.fileIssue && (
             <Button
               variant="outline"
-              disabled={locked || pending || !!review || item.fileIssue === 'unavailable'}
+              disabled={
+                locked ||
+                pending ||
+                !!review ||
+                item.fileIssue === 'unavailable' ||
+                (!editable && item.source !== 'local')
+              }
               onClick={() =>
                 void repair.run(async () => {
                   if (await api.repairMod(instanceId, item.id, item.source === 'local')) onChange();
@@ -381,26 +516,46 @@ function InstalledRow({
           )}
           <Button
             ref={toggle}
+            aria-label={instanceId ? (item.enabled ? 'Disable ' : 'Enable ') + item.title : undefined}
             variant="outline"
             disabled={locked || pending || !!review || (!item.enabled && Boolean(item.fileIssue))}
             onClick={togglePackage}
           >
             {item.enabled ? 'Disable' : 'Enable'}
           </Button>
-          <Button
-            variant="ghost"
-            disabled={locked || pending || !!review}
-            onClick={() =>
-              void action.run(async () => {
+          {instanceId ? (
+            <ConfirmAction
+              label="Uninstall"
+              title={`Uninstall ${item.title} ${item.version}?`}
+              description={`Remove this managed mod from ${target}. Other instances and manual files stay in place.`}
+              destructive
+              disabled={locked || pending || !!review}
+              confirm={async () => {
+                if (!active.current) throw new Error('Wait for the game to close and refresh the mod list.');
                 await api.uninstallPackage(item.id, instanceId);
                 onChange();
-              })
-            }
-          >
-            Uninstall
-          </Button>
+              }}
+            />
+          ) : (
+            <Button
+              variant="ghost"
+              disabled={locked || pending || !!review}
+              onClick={() =>
+                void action.run(async () => {
+                  await api.uninstallPackage(item.id, instanceId);
+                  onChange();
+                })
+              }
+            >
+              Uninstall
+            </Button>
+          )}
         </div>
       </div>
+      {instanceId && <ModDetails item={item} installed={installed} />}
+      {instanceId && item.fileIssue && item.source !== 'local' && !editable && (
+        <p className="muted">Connect and open the mod browser to repair the installed release.</p>
+      )}
       {item.fileIssue === 'unavailable' && (
         <p className="muted">Check the mod file’s permissions and remove any file link before repairing.</p>
       )}
@@ -412,6 +567,7 @@ function InstalledRow({
             api,
             instanceId,
             gameVersion,
+            target,
             installed: [item],
             locked: locked || pending,
             onInstall: onChange,
@@ -422,6 +578,7 @@ function InstalledRow({
         <ModrinthVersions
           api={api}
           instanceId={instanceId}
+          target={target}
           project={{ id: item.id.slice('modrinth:'.length), title: item.title }}
           installedReleaseId={item.releaseId}
           locked={locked || pending}
@@ -437,6 +594,7 @@ function InstalledRow({
           instanceId={instanceId}
           packageId={item.id}
           initial={review}
+          target={target}
           locked={locked}
           cancel={closeReview}
           done={() => {
@@ -451,6 +609,7 @@ function InstalledRow({
 
 function ModStateReview({
   api,
+  target,
   instanceId,
   packageId,
   initial,
@@ -462,6 +621,7 @@ function ModStateReview({
   instanceId: string;
   packageId: string;
   initial: MinecraftModStatePreview;
+  target: string | undefined;
   locked: boolean;
   cancel: () => void;
   done: () => void;
@@ -485,6 +645,11 @@ function ModStateReview({
       <h4 className="text-sm font-semibold" id={heading} ref={headingRef} tabIndex={-1}>
         {review.enabled ? 'Review enabling required mods' : 'Review disabling dependent mods'}
       </h4>
+      {target && (
+        <p className="muted wrap-anywhere">
+          <bdi>{target}</bdi>
+        </p>
+      )}
       <ul className="divide-y divide-border text-sm" aria-label="Affected mods">
         {review.changes.map(({ id, title, version }) => (
           <li key={id} className="py-1.5 wrap-anywhere">
@@ -532,6 +697,7 @@ type CatalogBrowserProps =
       api: PackagesApi;
       instanceId: string | undefined;
       gameVersion: string | undefined;
+      target?: string | undefined;
       installed: InstalledPackage[];
       locked: boolean;
       onInstall: () => void;
@@ -592,7 +758,13 @@ function CatalogBrowser(props: CatalogBrowserProps) {
 
   return (
     <>
-      <SearchField key={kind} search={search} placeholder={catalogSearchLabel[kind]} />
+      <SearchField
+        key={kind}
+        search={search}
+        placeholder={catalogSearchLabel[kind]}
+        suggestions={kind === 'minecraft-mod'}
+      />
+      {kind === 'minecraft-mod' && packages.pending && !packages.data && <Pending>Searching REZICS…</Pending>}
       <Failure error={packages.error} retry={packages.reload} />
       {!packages.error && packages.data?.items.length === 0 && (
         <EmptyState density="compact" headingLevel={3} title="No packages found." />
@@ -608,10 +780,14 @@ function CatalogBrowser(props: CatalogBrowserProps) {
                     {item.publisher}
                     {item.summary && ` · ${item.summary}`}
                   </span>
+                  {props.kind === 'minecraft-mod' && props.installed.some(({ id }) => id === item.id) && (
+                    <Badge variant="secondary">Installed here</Badge>
+                  )}
                 </div>
                 <Button
                   variant="outline"
                   aria-expanded={selected?.id === item.id}
+                  aria-label={kind === 'minecraft-mod' ? 'Versions for ' + item.title : undefined}
                   disabled={packages.pending}
                   onClick={() => setSelected((current) => (current?.id === item.id ? undefined : item))}
                 >
@@ -677,8 +853,10 @@ function ReleaseVersions({ browser, packageId }: { browser: CatalogBrowserProps;
           {items.map((release) => {
             const incompatible =
               browser.kind === 'minecraft-mod' &&
-              release.compatibility.kind === 'minecraft-mod' &&
-              release.compatibility.gameVersion !== browser.gameVersion;
+              (release.packageId !== packageId ||
+                release.compatibility.kind !== 'minecraft-mod' ||
+                release.compatibility.loader !== 'fabric' ||
+                release.compatibility.gameVersion !== browser.gameVersion);
             const installed = installedReleaseIds.has(release.id);
             return (
               <li key={release.id} className="row-item">
@@ -687,10 +865,18 @@ function ReleaseVersions({ browser, packageId }: { browser: CatalogBrowserProps;
                     <strong>{release.version}</strong>
                     <span className="muted">{requirements(release)}</span>
                     {release.id !== release.version && <span className="muted">{release.id}</span>}
+                    {browser.kind === 'minecraft-mod' && release.requires.length > 0 && (
+                      <span className="muted">Required releases · {release.requires.length}</span>
+                    )}
                   </div>
                   <Button
                     variant="outline"
                     ref={selected === release.id ? returnFocus : undefined}
+                    aria-label={
+                      browser.kind === 'minecraft-mod' && !installed && !incompatible
+                        ? 'Review release ' + release.id
+                        : undefined
+                    }
                     aria-expanded={selected === release.id}
                     aria-disabled={selected === release.id || undefined}
                     disabled={
@@ -717,6 +903,7 @@ function ReleaseVersions({ browser, packageId }: { browser: CatalogBrowserProps;
                   ) : (
                     <CatalogInstallReview
                       api={browser.api}
+                      target={browser.target}
                       instanceId={browser.instanceId}
                       packageId={packageId}
                       releaseId={release.id}
@@ -761,6 +948,7 @@ function requirements(release: CatalogRelease): string {
 }
 
 function ModrinthBrowser({
+  target,
   api,
   instanceId,
   installed,
@@ -769,6 +957,7 @@ function ModrinthBrowser({
 }: {
   api: PackagesApi;
   instanceId: string;
+  target: string | undefined;
   installed: InstalledPackage[];
   locked: boolean;
   onInstall: () => void;
@@ -782,12 +971,14 @@ function ModrinthBrowser({
     <>
       <SearchField
         placeholder="Search Modrinth"
+        suggestions
         search={(next) => {
           setSelected(undefined);
           if (query === next) mods.reload();
           else setQuery(next);
         }}
       />
+      {mods.pending && !mods.data && <Pending>Finding compatible Modrinth projects…</Pending>}
       <Failure error={mods.error} retry={mods.reload} />
       {!mods.error && mods.data?.length === 0 && (
         <EmptyState density="compact" headingLevel={3} title="No compatible mods found." />
@@ -800,10 +991,14 @@ function ModrinthBrowser({
                 <div className="row-text">
                   <strong>{mod.title}</strong>
                   <span className="muted">{mod.summary}</span>
+                  {installed.some(({ id }) => id === 'modrinth:' + mod.id) && (
+                    <Badge variant="secondary">Installed here</Badge>
+                  )}
                 </div>
                 <Button
                   variant="outline"
                   aria-expanded={selected?.id === mod.id}
+                  aria-label={'Versions for ' + mod.title}
                   disabled={mods.pending}
                   onClick={() => setSelected((current) => (current?.id === mod.id ? undefined : mod))}
                 >
@@ -814,6 +1009,7 @@ function ModrinthBrowser({
                 <ModrinthVersions
                   api={api}
                   instanceId={instanceId}
+                  target={target}
                   project={mod}
                   installedReleaseId={installed.find(({ id }) => id === `modrinth:${mod.id}`)?.releaseId}
                   locked={locked}
@@ -830,6 +1026,7 @@ function ModrinthBrowser({
 
 function ModrinthVersions({
   api,
+  target,
   instanceId,
   project: { id: projectId, title: projectTitle },
   installedReleaseId,
@@ -838,6 +1035,7 @@ function ModrinthVersions({
 }: {
   api: PackagesApi;
   instanceId: string;
+  target: string | undefined;
   project: Pick<ModrinthProject, 'id' | 'title'>;
   installedReleaseId: string | undefined;
   locked: boolean;
@@ -845,6 +1043,9 @@ function ModrinthVersions({
 }) {
   const load = useCallback(() => api.modVersions(instanceId, projectId), [api, instanceId, projectId]);
   const versions = useCatalogueRead(load);
+  const [stableOnly, setStableOnly] = useState(false);
+  const matches = versions.data?.filter((release) => release.projectId === projectId);
+  const releases = matches?.filter((release) => !stableOnly || release.channel === 'release');
   const [selected, setSelected] = useState<string>();
   const returnFocus = useRef<HTMLButtonElement>(null);
   function closeReview() {
@@ -854,19 +1055,46 @@ function ModrinthVersions({
   return (
     <div className="version-list">
       <Failure error={versions.error} retry={versions.reload} />
-      {versions.data?.length === 0 && <EmptyState density="compact" headingLevel={4} title="No compatible releases." />}
+      {versions.pending && <Pending>Checking compatible versions…</Pending>}
+      {matches?.some((release) => release.channel && release.channel !== 'release') && (
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={!!selected}
+          aria-pressed={stableOnly}
+          onClick={() => setStableOnly(!stableOnly)}
+        >
+          Stable releases only
+        </Button>
+      )}
+      {releases?.length === 0 && (
+        <EmptyState
+          density="compact"
+          headingLevel={4}
+          title={stableOnly ? 'No stable release in these results.' : 'No compatible releases.'}
+        />
+      )}
       <ul className="rows" aria-busy={versions.pending || undefined}>
-        {versions.data?.map((release) => (
+        {releases?.map((release) => (
           <li key={release.id} className="row-item">
             <div className="row-content">
               <div className="row-text">
                 <strong>{release.title}</strong>
                 {release.title !== release.version && <span className="muted">{release.version}</span>}
+                <span className="muted">
+                  Release ID · <code>{release.id}</code>
+                </span>
+                {release.channel && (
+                  <Badge variant={release.channel === 'release' ? 'outline' : 'secondary'}>
+                    {release.channel === 'release' ? 'Stable' : release.channel === 'beta' ? 'Beta' : 'Alpha'}
+                  </Badge>
+                )}
                 {release.id === installedReleaseId && <Badge variant="secondary">Installed</Badge>}
               </div>
               <Button
                 variant="outline"
                 ref={selected === release.id ? returnFocus : undefined}
+                aria-label={'Review release ' + release.id}
                 aria-expanded={selected === release.id}
                 aria-disabled={selected === release.id || undefined}
                 disabled={locked || (selected !== undefined && selected !== release.id)}
@@ -880,6 +1108,8 @@ function ModrinthVersions({
                 api={api}
                 instanceId={instanceId}
                 versionId={release.id}
+                target={target}
+                projectId={projectId}
                 projectTitle={projectTitle}
                 locked={locked}
                 cancel={closeReview}
@@ -896,7 +1126,15 @@ function ModrinthVersions({
   );
 }
 
-function SearchField({ placeholder, search }: { placeholder: string; search: (query: string) => void }) {
+function SearchField({
+  placeholder,
+  search,
+  suggestions,
+}: {
+  placeholder: string;
+  search: (query: string) => void;
+  suggestions?: boolean;
+}) {
   const fieldId = useId();
   const [query, setQuery] = useState('');
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -923,6 +1161,38 @@ function SearchField({ placeholder, search }: { placeholder: string; search: (qu
           <Search aria-hidden="true" data-icon="inline-start" /> Search
         </Button>
       </FieldGroup>
+      {suggestions && (
+        <div className="actions mt-2" aria-label="Suggested mod searches" role="group">
+          <span className="muted">Try</span>
+          {['Performance', 'Map', 'Inventory', 'Building'].map((term) => (
+            <Button
+              key={term}
+              type="button"
+              variant="outline"
+              size="xs"
+              onClick={() => {
+                setQuery(term);
+                search(term);
+              }}
+            >
+              {term}
+            </Button>
+          ))}
+          {!!query && (
+            <Button
+              variant="ghost"
+              size="xs"
+              type="button"
+              onClick={() => {
+                setQuery('');
+                search('');
+              }}
+            >
+              Clear search
+            </Button>
+          )}
+        </div>
+      )}
     </form>
   );
 }

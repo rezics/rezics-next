@@ -2,7 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { getRequest } from '@tanstack/react-start/server';
 import { notFound } from '@tanstack/react-router';
 import { locales } from '../../paraglide/runtime.js';
-import { subjectKernelClient } from './subject-queries';
+import { subjectKernelClient, subjectVerification } from './subject-queries';
 import {
   readSubjectDiscussion,
   subjectCommunityCursors,
@@ -38,5 +38,8 @@ export const readSubjectDiscussionVisit = createServerFn({ method: 'GET', strict
       true,
     );
     const reading = await readSubjectDiscussion(client, data, authorization, signal);
-    return { ...reading, reader };
+    const reporting =
+      reading.feed.state === 'ready' &&
+      reading.feed.items.some((item) => item.kind !== 'quotation' && item.thread.actions?.overflow);
+    return { ...reading, reader, verification: reporting ? await subjectVerification() : undefined };
   });

@@ -77,22 +77,50 @@ test('review subject and historical citation preserve exact keys, destinations a
 
 test('reply and parent destinations stay separate; hidden text, missing context and concealed rows stay truthful', () => {
   const { page, row } = pageFor('posts');
+  if (!('revisionId' in row)) throw new Error('Expected a recorded reply');
   const html = renderToStaticMarkup(performanceAmbientTree(app(page)));
   expect(html).toContain(`?post=${row.id}#post-${row.id}`);
   expect(html).toContain('data-profile-conversation');
   expect(html).toContain('post=prepared-parent#post-prepared-parent');
   expect(html).toContain('prepared-parent-revision');
+  expect(html).toContain(`href="/en/posts/${row.id}/revisions/${row.revisionId}"`);
+  expect(html).toContain(m.rwprofilereply_revision({}, { locale: 'en' }));
   expect(html).not.toContain('Prepared concealed parent ending');
   const body = Object.values(page.reads).find((entry) => isRecord(entry.body) && Array.isArray(entry.body.posts))!.body;
   if (!isRecord(body) || !Array.isArray(body.posts) || !isRecord(body.posts[0])) throw new Error('Missing posts');
   delete body.posts[0].parentContext;
-  expect(renderToStaticMarkup(performanceAmbientTree(app(page)))).toContain('data-profile-context="unavailable"');
+  const missing = renderToStaticMarkup(performanceAmbientTree(app(page)));
+  expect(missing).toContain('data-profile-context="unavailable"');
+  expect(missing).toContain(m.rwprofilereply_parent({}, { locale: 'en' }));
+  expect(missing).not.toContain(m.profile_contribution_context_unavailable({}, { locale: 'en' }));
+  expect(missing).not.toContain('post=prepared-parent');
   body.posts[0].visibility = 'private';
   expect(renderToStaticMarkup(performanceAmbientTree(app(page)))).not.toContain(`?post=${row.id}`);
   expect(contributionDestination({ id: 'post', thread: { title: 'Not a locator' } }, 'reply', 'en')).toBeUndefined();
   expect(
     contributionDestination({ id: 'post', threadId: 'actual', thread: { id: 'other', title: 'Wrong' } }, 'reply', 'ja'),
   ).toBe('/ja/threads/actual?post=post#post-post');
+});
+
+test('sparse reply rows do not infer a parent, and explicit withholding never reveals a destination', () => {
+  const { page, row } = pageFor('posts');
+  const post: Record<string, unknown> = row;
+  delete post.parentContext;
+  delete post.parentId;
+  delete post.revisionId;
+  const sparse = renderToStaticMarkup(performanceAmbientTree(app(page)));
+  expect(sparse).toContain(`?post=${row.id}#post-${row.id}`);
+  expect(sparse).toContain('data-profile-conversation');
+  expect(sparse).not.toContain('data-profile-context="unavailable"');
+  expect(sparse).not.toContain('data-feed-parent-context');
+  expect(sparse).not.toContain(m.rwprofilereply_revision({}, { locale: 'en' }));
+  post.parentContext = { kind: 'reply', parent: { state: 'withheld' } };
+  const withheld = renderToStaticMarkup(performanceAmbientTree(app(page)));
+  expect(withheld).toContain('data-feed-parent-context="withheld"');
+  expect(withheld).toContain(m.thread_reply_parent_unavailable({}, { locale: 'en' }));
+  expect(withheld).not.toContain('prepared-parent');
+  expect(withheld).not.toContain('Prepared concealed parent ending');
+  expect(withheld).toContain(`?post=${row.id}#post-${row.id}`);
 });
 
 test('Discussion publication follows Posts independently of Reviews, including missing profile refusal', () => {

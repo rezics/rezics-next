@@ -6,35 +6,31 @@ Electron fetches its pinned runtime on first use. Closing the window leaves the 
 [Native debugging and hot reload](../../docs/launcher/debugging.md) ·
 [Agent and extension commands](../../docs/launcher/commands.md) · [Publish on GitHub](../../docs/launcher/github-releases.md)
 
-Build the Windows x64 Overlay with `bun run --cwd apps/overlay build` before packaging the Launcher. Run
-`bun run --cwd apps/launcher package:windows` for an NSIS installer under `apps/launcher/.temp/installers`.
-Use `bun run --cwd apps/launcher package:windows --unpacked` for a Windows fixture directory.
-Packaging includes the companion Overlay executable beside the application resource archive. In development,
-the Launcher starts the sibling Overlay build for each game session. The active game panel offers the default
-**Ctrl+Shift+Space** and two alternate shortcuts. The Overlay uses the Microsoft Edge WebView2 Runtime.
-The Overlay build stages the x64 `WebView2Loader.dll` beside its Windows output. Keep both files together when
-supplying an Overlay override. The packager checks the executable's import table and includes the DLL when
-the executable imports it. An MSVC build with a statically linked loader packages the Overlay executable alone.
+[Local library](../../docs/launcher/library.md) · [Visual novels](../../docs/launcher.md#visual-novels) ·
+[Minecraft Java](../../docs/launcher/minecraft.md) · [Command palette](../../docs/launcher/command-palette.md) ·
+[Workbench](../../docs/launcher/workbench.md#delivery-stages) · [Marketplace](../../docs/launcher/marketplace.md) ·
+[Author kit](../../docs/launcher/agent-sdk.md)
 
-| Setting                      | Purpose                                                                                                                                       |
-| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `REZICS_CATALOG_URL`         | Kernel origin or API base URL. Defaults to `https://api.rezics.com`.                                                                          |
-| `REZICS_AUTH_URL`            | Issuer origin for headless device authorization. Defaults to `https://auth.rezics.com`.                                                       |
-| `REZICS_WEB_URL`             | Web origin for linked game pages. Defaults to `https://rezics.com`.                                                                           |
-| `REZICS_MINECRAFT_CLIENT_ID` | Approved Microsoft public application ID for Minecraft sign-in. Set it when starting development Launcher or when creating a Windows package. |
-| `REZICS_OVERLAY_PATH`        | Override the Overlay executable for development or packaging. Desktop checks can point Launcher at a protocol fixture with this setting.      |
+Run `bun run --cwd apps/launcher check` for formatting, types and tests. The
+[native checks](../../docs/launcher/native-checks.md) use separate profiles.
+`bun run --cwd apps/launcher build` bundles Electron main, sandboxed preload and the production renderer.
+Main validates sender frames and arguments, owns file pickers and exchanges bounded JSON lines with
+the Overlay. Microsoft accounts use OS-backed encryption when available.
 
-The renderer calls the isolated preload API. Main checks the sender frame and validates method arguments.
-Game and Java executables, save folders, JARs and `.mrpack` archives enter through native pickers. Main and the independently
-running Overlay exchange bounded JSON lines over child-process pipes. On Electron hosts with OS-backed
-credential encryption, the Launcher Core stores the Minecraft account using Electron's encrypted storage.
+For Windows x64, build the Overlay with `bun run --cwd apps/overlay build`. Keep a dynamically
+linked `WebView2Loader.dll` beside any override. The Overlay needs the Edge WebView2 Runtime.
+Its default shortcut is **Ctrl+Shift+Space**. Run `bun run --cwd apps/launcher package:windows`
+for the NSIS installer in `apps/launcher/.temp/installers`. Append `--unpacked` to skip NSIS.
+Run `bun run --cwd apps/launcher verify:package` before installation.
 
-Run `bun run --cwd apps/launcher check` for TypeScript, formatting and pipe fixture checks. Run
-`bun run --cwd apps/launcher build` to build the Electron main, sandbox preload and production renderer.
+- `REZICS_CATALOG_URL` sets the Kernel API base, default `https://api.rezics.com`.
+- `REZICS_AUTH_URL` sets the device issuer, default `https://auth.rezics.com`.
+- `REZICS_WEB_URL` sets the linked game origin, default `https://rezics.com`.
+- `REZICS_MINECRAFT_CLIENT_ID` takes an approved public Microsoft client ID at development startup or packaging.
+- `REZICS_OVERLAY_PATH` overrides the Overlay executable in development, checks or packaging.
 
-Use **Library** → **Import game** → **Scan a visual novel folder** → **Choose folder**.
-Review the suggestions and choose one executable per game. Import unknown titles individually.
-Settings can link a local copy to a REZICS Subject.
+Import novels from **Visual novels → +**. Review scan suggestions or choose one executable.
+Settings can link an installation to a REZICS Subject.
 
 ## Headless Launcher host
 

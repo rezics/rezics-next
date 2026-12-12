@@ -122,6 +122,20 @@ export const Confirmation: Story = {
       await expect(local).toBeVisible();
       await expect(local).toHaveFocus();
       await expect(within(local).getByRole('heading', { name: title })).toBeVisible();
+      await expect(local).toHaveTextContent(candidateFieldLabel(candidateProperty));
+      await expect(local).toHaveTextContent(m.context_global());
+      if (trigger === adopt) {
+        await expect(local).toHaveTextContent(m.candidate_confirm_replace());
+        await expect(local).toHaveTextContent(m.rwreviewevidence_selection_rank());
+        await expect(local).toHaveTextContent(m.candidate_rank_preferred());
+        await expect(local).not.toHaveTextContent(m.rwreviewevidence_proposed_rank());
+      } else {
+        await expect(local).toHaveTextContent(trigger === accept ? m.rwreviewoutcome_accept() : m.rwreviewoutcome_reject());
+        await expect(local).toHaveTextContent(m.rwreviewevidence_proposed_rank());
+        await expect(local).toHaveTextContent(m.candidate_rank_normal());
+        await expect(local).toHaveTextContent('https://www.wikidata.org/wiki/Q25338');
+        await expect(local).not.toHaveTextContent(m.candidate_rank_preferred());
+      }
       await expect(canvas.getAllByRole('button', { name: m.candidate_cancel() })).toHaveLength(1);
       await expect(trigger === adopt ? trigger.nextElementSibling : trigger.parentElement!.nextElementSibling).toBe(
         local,
@@ -249,6 +263,10 @@ export const RankedSelection: Story = {
   args: { scenario: 'multiple' },
   play: async ({ canvasElement }) => {
     const canvas = await rankedDraft(canvasElement);
+    const selection = canvas.getByRole('region', { name: m.candidate_confirm_title({ action: m.candidate_adopt() }) });
+    await expect(within(selection).getAllByText(m.rwreviewevidence_selection_rank())).toHaveLength(3);
+    await expect(within(selection).getAllByText(m.candidate_rank_normal())).toHaveLength(2);
+    await expect(within(selection).getByText(m.candidate_rank_preferred())).toBeVisible();
     await userEvent.click(confirmationButton(canvasElement, m.candidate_adopt()));
     await canvas.findByText(m.candidate_selection_confirmed());
     expect(canvas.getByRole('link', { name: m.candidate_view_public() })).toBeTruthy();

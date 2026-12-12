@@ -20,7 +20,7 @@ export function useContributions(api: ContributionsApi, instanceId?: string) {
   return { context: pending || error ? undefined : data, previous: data, pending, error, reload };
 }
 
-function Command({
+export function WorkbenchCommand({
   api,
   command,
   instanceId,
@@ -108,7 +108,7 @@ export function Contributions({
         <section className="grid min-w-0 gap-1 border-t border-border py-4 wrap-anywhere">
           <h2>Extension commands</h2>
           {context.commands.map((command) => (
-            <Command key={command.id} api={api} instanceId={instanceId} command={command} />
+            <WorkbenchCommand key={command.id} api={api} instanceId={instanceId} command={command} />
           ))}
         </section>
       )}

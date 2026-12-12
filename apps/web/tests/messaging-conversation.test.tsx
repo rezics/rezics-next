@@ -86,6 +86,104 @@ const history: ChatHistoryProps = {
   state: 'ready',
 };
 
+test('history find follows confirmed body offsets and retires them on redaction or replacement', async () => {
+  const dom = installPostReadingDom();
+  const { window } = dom;
+  const previousObserver = Object.getOwnPropertyDescriptor(globalThis, 'IntersectionObserver');
+  Object.defineProperty(globalThis, 'IntersectionObserver', { configurable: true, value: window.IntersectionObserver });
+  const { createRoot } = await import('react-dom/client');
+  const { ChatHistory } = await import('../src/messaging/conversation');
+  const { m } = await import('../src/paraglide/messages.js');
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(host);
+  const options = { locale: history.locale };
+  const originalAddress = window.location.href;
+  const reads: string[] = [];
+  let loads = 0;
+  const messages = [
+    ...history.messages,
+    { id: 'plan', senderAccountId: 'sam', body: '📚 [A+B] and [a+b].', createdAt: null },
+  ];
+  const render = (changes: Partial<ChatHistoryProps> = {}) =>
+    act(async () =>
+      root.render(
+        <ChatHistory
+          {...history}
+          messages={messages}
+          hasOlder
+          onLoadOlder={() => loads++}
+          onReadThrough={(id) => reads.push(id)}
+          {...changes}
+        />,
+      ),
+    );
+  const open = async () => {
+    const button = [...host.querySelectorAll('button')].find(
+      (element) => element.textContent === m.rwdmfind_label({}, options),
+    );
+    await act(async () => button!.click());
+    const input = host.querySelector<HTMLInputElement>('input[type="search"]')!;
+    expect(document.activeElement).toBe(input);
+    expect(input.value).toBe('');
+    return input;
+  };
+  const type = (input: HTMLInputElement, value: string) =>
+    act(async () => {
+      Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(input, value);
+      input.dispatchEvent(new window.Event('input', { bubbles: true }));
+    });
+  try {
+    await render();
+    const input = await open();
+    const plan = host.querySelector('[data-message-id="plan"]')!;
+    const enter = (shiftKey = false, isComposing = false) =>
+      act(async () => {
+        const event = new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, shiftKey });
+        if (isComposing) Object.defineProperty(event, 'isComposing', { value: true });
+        input.dispatchEvent(event);
+      });
+    const deleted = m.messaging_chat_deleted_message({}, options);
+    for (const absent of ['Private failed attempt', 'sam', 'Private title', deleted]) {
+      await type(input, absent);
+      expect(host.textContent).toContain(m.rwdmfind_empty({}, options));
+    }
+    await type(input, '[a+b]');
+    expect(host.textContent).toContain(m.rwdmfind_count({ count: 2 }, options));
+    await enter(false, true);
+    expect(host.querySelector('mark')).toBeNull();
+    await enter();
+    expect(plan.querySelector('mark')?.textContent).toBe('[A+B]');
+    await enter(true);
+    expect(plan.querySelector('mark')?.textContent).toBe('[a+b]');
+    expect(document.activeElement).toBe(input);
+    expect(reads).toEqual([]);
+    expect(loads).toBe(0);
+    expect(window.location.href).toBe(originalAddress);
+
+    await render({ messages: messages.map((row) => (row.id === 'plan' ? { ...row, body: null } : row)) });
+    expect(host.querySelector('[data-message-id="plan"]')).toBe(plan);
+    expect(host.querySelector('mark')).toBeNull();
+    expect(host.textContent).toContain(m.rwdmfind_empty({}, options));
+    expect(host.textContent).not.toContain('[A+B]');
+    await render();
+    expect(host.querySelector('mark')).toBeNull();
+    await render({ conversationId: 'other' });
+    expect(host.querySelector('input[type="search"]')).toBeNull();
+    await type(await open(), 'Private');
+    await render({ conversationId: 'other', viewerAccountId: 'other-reader' });
+    expect(host.querySelector('input[type="search"]')).toBeNull();
+    await open();
+    await render({ conversationId: 'other', viewerAccountId: 'other-reader', state: 'unavailable' });
+    expect(host.querySelector('input[type="search"]')).toBeNull();
+    expect(host.textContent).not.toContain(m.rwdmfind_label({}, options));
+  } finally {
+    await act(async () => root.unmount());
+    if (previousObserver) Object.defineProperty(globalThis, 'IntersectionObserver', previousObserver);
+    else Reflect.deleteProperty(globalThis, 'IntersectionObserver');
+    await dom.restore();
+  }
+});
+
 test('a reader retries the original attempt and reads visible history until their conversation is retired', async () => {
   const dom = installPostReadingDom();
   const { window } = dom;

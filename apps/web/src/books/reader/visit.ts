@@ -11,7 +11,7 @@ import { sameBookBody, type BookAddress, type BookContentsAddress, type BookSele
 
 export type HostedBookVisit =
   | HostedFailure
-  | Readonly<{ state: 'opening'; catalogueId: string }>
+  | Readonly<{ state: 'opening'; catalogueId: string; openingRevision?: string }>
   | Readonly<{ state: 'catalogues'; page: HostedDiscoveryPage; sessionReader?: string }>
   | Readonly<{
       state: 'ready';
@@ -26,6 +26,15 @@ export type HostedBookVisit =
       admission: Extract<NativeHostedBookAdmission, { state: 'current' }>;
     }>;
 
+/** An optional revision is an equality guard for a report, never a private version lookup. */
+export function openingVisit({ catalogueId, search }: HostedBookVisitInput): HostedBookVisit {
+  return {
+    state: 'opening',
+    catalogueId,
+    ...(search.openingRevision ? { openingRevision: search.openingRevision } : {}),
+  };
+}
+
 /**
  * The internal host trusts the prepared viewer and generated native observations. Route operands choose only
  * what to ask Content for; the current public release and every selected target still require native disclosure.
@@ -38,7 +47,7 @@ export async function observeHostedBookVisit(
   printOffer?: string,
 ): Promise<HostedBookVisit> {
   const { catalogueId, search } = input;
-  if (search.view === 'opening') return { state: 'opening', catalogueId };
+  if (search.view === 'opening') return openingVisit(input);
   const preference = bookPreferenceFromSearch(search);
   const preferenceAddress = preference ? { languagePreference: preference } : {};
   const current = await api.catalogue(catalogueId, { kind: 'publication', includeTitle: '1' });

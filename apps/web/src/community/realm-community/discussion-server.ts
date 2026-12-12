@@ -23,7 +23,11 @@ function inputOf(input: Input): Input {
   )
     throw new Error('Invalid Realm discussion request');
   const filters = discussionFilters(input);
-  if (filters.query !== input.query || filters.questionStatus !== input.questionStatus)
+  if (
+    filters.query !== input.query ||
+    filters.questionStatus !== input.questionStatus ||
+    filters.questionsOnly !== input.questionsOnly
+  )
     throw new Error('Invalid Realm discussion filter');
   const { realmId, subject, locale, sort, cursor } = input;
   return { realmId, subject, locale, sort, ...(cursor ? { cursor } : {}), ...filters };

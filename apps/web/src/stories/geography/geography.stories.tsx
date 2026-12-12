@@ -62,6 +62,7 @@ type GeographyStoryControls = {
   getAddress: () => string;
   goBack: () => void;
   replaceReader: (reader: Reader) => void;
+  reviseVenue: () => void;
   revoke: () => void;
   queries: GeoQuery[];
   denyCount: () => number;
@@ -75,6 +76,7 @@ function GeographyExample() {
   const [reader, setReader] = useState<Reader>('with-grant');
   const [denied, setDenied] = useState(false);
   const gate = useRef({ granted: true, denies: 0 });
+  const venueVersion = useRef(venueId);
   const hold = useRef<Promise<void> | undefined>(undefined);
   const queries = useRef<GeoQuery[]>([]);
   const deny = useCallback(() => {
@@ -99,10 +101,25 @@ function GeographyExample() {
           (!q || row.label.toLowerCase().includes(q.toLowerCase())) &&
           insideVisibleWindow(row, query.window),
       );
-      return { state: 'ready', data: { items, next: null } };
+      return {
+        state: 'ready',
+        data: {
+          items: items.map((row) => (row.subjectId === venueSubject ? { ...row, id: venueVersion.current } : row)),
+          next: null,
+        },
+      };
     },
-    async details() {
+    async details(row) {
       if (!gate.current.granted) return { state: 'denied' };
+      if (row.subjectId === venueSubject) {
+        return {
+          state: 'ready',
+          data: {
+            areas: [{ subjectId: citySubject, label: cityLabel }],
+            sources: [{ label: 'Venue directory', href: 'https://example.org/venue' }],
+          },
+        };
+      }
       return {
         state: 'ready',
         data: {
@@ -113,11 +130,13 @@ function GeographyExample() {
     },
   }));
   const url = new URL(href, 'https://geography.example');
-  const openSubject = (event: MouseEvent) => {
+  const openDestination = (event: MouseEvent) => {
     if (!(event.target instanceof Element)) return;
     const link = event.target.closest('a[href]');
     const destination = link && new URL(link.getAttribute('href') ?? '', url);
-    if (!destination || destination.origin !== url.origin || !/\/subjects\//u.test(destination.pathname)) return;
+    if (!destination || destination.origin !== url.origin) return;
+    if (!destination.pathname.includes('/subjects/') && !destination.pathname.endsWith('/geography/subscriptions'))
+      return;
     event.preventDefault();
     history.push(destination.pathname + destination.search + destination.hash);
   };
@@ -129,12 +148,15 @@ function GeographyExample() {
   return (
     <div
       data-geography-story
-      onClickCapture={openSubject}
+      onClickCapture={openDestination}
       ref={(node) => {
         if (!node) return;
         storyControls.set(node, {
           getAddress: () => history.location.href,
           goBack: () => history.back(),
+          reviseVenue: () => {
+            venueVersion.current = '0192f3a0-6c1e-7b2a-9d4e-000000000006';
+          },
           replaceReader: (next) => {
             gate.current.granted = next === 'with-grant';
             setReader(next);
@@ -156,7 +178,12 @@ function GeographyExample() {
         });
       }}
     >
-      {url.pathname.includes('/subjects/') ? (
+      {url.pathname.endsWith('/geography/subscriptions') ? (
+        <main>
+          <h1>{m.geo_subscription_heading()}</h1>
+          <p>{url.searchParams.get('area')}</p>
+        </main>
+      ) : url.pathname.includes('/subjects/') ? (
         <main>
           <h1>{url.pathname.includes(citySubject) ? cityLabel : venueLabel}</h1>
         </main>
@@ -232,7 +259,7 @@ async function changeLayer(canvas: ReturnType<typeof within>, layer: GeoSearch['
 }
 
 async function openSources(canvas: ReturnType<typeof within>) {
-  await userEvent.click(await canvas.findByText(m.geography_sources(), { selector: 'summary' }));
+  await userEvent.click(await canvas.findByText(m.rwgeoarea_sources({ place: cityLabel }), { selector: 'summary' }));
   return canvas.findByRole('link', { name: 'City source record' });
 }
 
@@ -338,6 +365,8 @@ export const BrowseAndReturn: Story = {
     await userEvent.click(await canvas.findByRole('button', { name: m.geography_view_area() }));
     await waitFor(() => expect(controls.queries.at(-1)?.search.area).toBe(citySubject));
     const follow = await canvas.findByRole('link', { name: m.rw_geography_follow() });
+    expect(follow).toHaveAccessibleDescription(m.geo_subscription_fixed_area() + ' ' + cityLabel);
+    await waitFor(() => expect(follow).toHaveFocus());
     expect(follow.getAttribute('href')).toContain('area=' + citySubject);
     expect(currentSearch()).toEqual({ area: citySubject });
     controls.goBack();
@@ -354,6 +383,54 @@ export const BrowseAndReturn: Story = {
     await canvas.findByRole('heading', { name: m.geography_title() });
     expect(controls.getAddress()).toBe(visit);
     await mapContains(canvas, 1);
+    expect(canvas.getByRole('button', { name: cityResult, pressed: true })).toHaveFocus();
+  },
+};
+
+export const FollowAreaFromVenue: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const controls = activeControls(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: venueResult }));
+    await userEvent.click(await canvas.findByRole('button', { name: cityLabel }));
+    const follow = await canvas.findByRole('link', { name: m.rw_geography_follow() });
+    await userEvent.click(await canvas.findByRole('button', { name: venueResult }));
+    const sources = m.rwgeoarea_sources({ place: venueLabel });
+    await userEvent.click(await canvas.findByText(sources, { selector: 'summary' }));
+    expect(await canvas.findByRole('link', { name: 'Venue directory' })).toHaveAttribute(
+      'href',
+      'https://example.org/venue',
+    );
+    expect(follow).toHaveAccessibleDescription(m.geo_subscription_fixed_area() + ' ' + cityLabel);
+    const visit = controls.getAddress();
+    expect(visit).toContain('selected=' + venueId);
+    await userEvent.click(follow);
+    await canvas.findByRole('heading', { name: m.geo_subscription_heading() });
+    expect(canvas.getByText(citySubject)).toBeVisible();
+    controls.goBack();
+    const restored = await canvas.findByRole('button', { name: venueResult, pressed: true });
+    await waitFor(() => expect(restored).toHaveFocus());
+    expect(controls.getAddress()).toBe(visit);
+    await canvas.findByText(sources, { selector: 'summary' });
+    await userEvent.click(canvas.getByRole('link', { name: m.geography_open_subject() }));
+    await canvas.findByRole('heading', { name: venueLabel });
+    controls.reviseVenue();
+    controls.goBack();
+    await canvas.findByText(m.rwgeoarea_missing());
+    expect(canvas.getByRole('button', { name: venueResult, pressed: false })).toBeVisible();
+    expect(canvas.getByRole('button', { name: cityResult, pressed: false })).toBeVisible();
+    expect(canvas.queryByRole('link', { name: m.geography_open_subject() })).toBeNull();
+    expect(canvas.queryByText(sources)).toBeNull();
+    await changeLayer(canvas, 'places');
+    await mapContains(canvas, 1);
+    expect(canvas.queryByRole('button', { name: cityResult })).toBeNull();
+    await waitFor(() =>
+      expect(canvas.getByRole('link', { name: m.rw_geography_follow() })).toHaveAccessibleDescription(
+        m.geo_subscription_fixed_area() + ' ' + cityLabel,
+      ),
+    );
+    const root = canvasElement.ownerDocument.documentElement;
+    expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
   },
 };
 

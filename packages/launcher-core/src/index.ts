@@ -63,6 +63,15 @@ import { OpenSourceGames } from './open-source-release/verified-artifact.ts';
 import { overlayExtensionRevision, overlayExtensionViews, Packages, selectOverlayPanels } from './packages.ts';
 import { createRezicsLibraryReader } from './rezics-library.ts';
 import { Workbench } from './extensions/workbench.ts';
+import { GameLibraryStore } from './library.ts';
+import { MinecraftFolders } from './plugins/minecraft-folder.ts';
+import { MinecraftContent } from './plugins/minecraft-content.ts';
+import { MinecraftModels } from './plugins/minecraft-models.ts';
+import { MinecraftJarReviews } from './plugins/minecraft-jar-review.ts';
+import { VisualNovelJournalStore } from './plugins/visual-novel-journal.ts';
+import { createVisualNovelCatalog } from './plugins/visual-novel-catalog.ts';
+import { createVisualNovelPresets } from './plugins/visual-novel-presets.ts';
+import { createLibraryImport } from './library-import.ts';
 import { createBuiltinPlugins, prepareGameSession } from './plugins/builtin-plugins.ts';
 import { createMinecraftPreparation, type MinecraftPreparationJob } from './plugins/minecraft-preparation.ts';
 import { visualNovelSettingsRevision } from './plugins/visual-novel-plugin.ts';
@@ -103,6 +112,13 @@ export type LauncherOptions = {
 type AutomaticBackupResult = { snapshot: Snapshot } | { snapshot: null; priorFailure: string | null };
 
 export type Launcher = LauncherApi & {
+  library: GameLibraryStore;
+  libraryImport: ReturnType<typeof createLibraryImport>;
+  minecraftFolders: MinecraftFolders;
+  minecraftContent: MinecraftContent;
+  minecraftModels: MinecraftModels;
+  minecraftJars: MinecraftJarReviews;
+  visualNovelJournal: VisualNovelJournalStore;
   workbench: Workbench;
   previewModrinthPackRollback(
     instanceId: string,
@@ -210,6 +226,7 @@ async function waitForMinecraftExit(child: ChildProcess, signal: AbortSignal) {
 export { openOverlayPreferences } from './overlay-preferences.ts';
 export { syncPreferences } from './preference-sync.ts';
 export { packExtension, validateExtensionFile } from './extensions/registry.ts';
+export { searchMarketplace } from './extensions/marketplace.ts';
 export type { LoaderRequest } from './extensions/mods.ts';
 
 export function createLauncher(options: LauncherOptions): Launcher {
@@ -231,6 +248,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
     fetch: options.fetch,
     packages,
     modrinth,
+    localGames: { instances, dataDir: root },
     visualNovels: {
       instances,
       endpoint: options.catalogUrl,
@@ -251,6 +269,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
     'launch-diagnostics': diagnostics,
     'visual-novel': visualNovels,
     'game-footprints': footprints,
+    'local-game': localGames,
   } = plugins;
   const extensions = new InstalledStore(join(root, 'extensions'));
   const locks = new Locks();
@@ -294,6 +313,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
     if (session?.instanceId === id) throw new Error('Close the game before changing this instance.');
   }
 
+  const novelPresets = createVisualNovelPresets(root, instances, locks, closed);
   let contributedPanels: OverlayPanel[] = [];
   const workbench = new Workbench({
     profile: root,
@@ -328,6 +348,8 @@ export function createLauncher(options: LauncherOptions): Launcher {
         notify({ ...session, panels: [...latestEditedPanels, ...panels].slice(0, overlayPanelLimit) });
       }),
   });
+
+  const library = new GameLibraryStore(root, instances, workbench);
 
   function diagnosticInstance(id: string) {
     return instances.find(id).catch(() => {
@@ -867,6 +889,65 @@ export function createLauncher(options: LauncherOptions): Launcher {
         backupObservers.delete(listener);
       };
     },
+    library,
+    minecraftFolders: new MinecraftFolders(root, instances, minecraftVersions),
+    visualNovelJournal: new VisualNovelJournalStore(
+      root,
+      (id, work) => locks.run(instanceLock(id), async () => work(await instances.visualNovel(id))),
+      footprints.status,
+    ),
+    ...createVisualNovelCatalog(instances, locks, fetcher),
+    ...novelPresets.api,
+    minecraftJars: new MinecraftJarReviews({
+      instances,
+      modStore,
+      committedModNames,
+      withInstanceMods,
+      readClosed: (id, work, signal) =>
+        locks.run(
+          instanceLock(id),
+          async () => {
+            closed(id);
+            return work();
+          },
+          signal,
+        ),
+    }),
+    minecraftModels: new MinecraftModels(
+      root,
+      async (id, work) => {
+        if (preparation.active(id)) throw new Error('Wait for Minecraft preparation to finish.');
+        return editMinecraftInstance(id, async () => {
+          if (preparation.active(id)) throw new Error('Wait for Minecraft preparation to finish.');
+          const game = instances.gamePath(id);
+          const instance = await requireMinecraft(id);
+          return work(game, instance.minecraft.loader, async () => {
+            const pack = await modrinthPacks.current(instances.directory(id), game);
+            await modStore(id).recover();
+            return pack;
+          });
+        });
+      },
+      (id, provider) => workbench.resourceProvider(id, provider),
+    ),
+    minecraftContent: new MinecraftContent(
+      root,
+      async (id, work) => {
+        if (preparation.active(id)) throw new Error('Wait for Minecraft preparation to finish.');
+        return editMinecraftInstance(id, async () => {
+          if (preparation.active(id)) throw new Error('Wait for Minecraft preparation to finish.');
+          const game = instances.gamePath(id);
+          const instance = await requireMinecraft(id);
+          return work(game, () => modrinthPacks.current(instances.directory(id), game), instance.minecraft);
+        });
+      },
+      modrinth,
+    ),
+    libraryImport: createLibraryImport({
+      dataDir: root,
+      installations: () => instances.libraryInstallations(),
+      withLibraryImport: (work, signal) => instances.withLibraryImport(work, signal),
+    }),
     workbench,
     listInstances: () => instances.list(),
     listArchivedInstances: () => instances.listArchivedInstances(),
@@ -883,6 +964,14 @@ export function createLauncher(options: LauncherOptions): Launcher {
     setFootprintRecording: footprints.enable,
     exportFootprints: footprints.export,
     importInstance: (input) => instances.local(input),
+    readLocalGameSettings: localGames.settings,
+    updateLocalGameSettings: (id, patch, revision) =>
+      locks.run(instanceLock(id), async () => {
+        closed(id);
+        const { current, next, pathsChanged } = await localGames.edit(id, patch, revision);
+        const persist = () => instances.write(next);
+        return pathsChanged ? withSaveFolders(savesFor(current), current, true, persist) : persist();
+      }),
     inspectVisualNovel: visualNovels.inspect,
     discoverVisualNovels: (directory, signal) => instances.discoverVisualNovels(directory, signal),
     searchVisualNovelSubjects: visualNovels.search,
@@ -985,6 +1074,8 @@ export function createLauncher(options: LauncherOptions): Launcher {
     },
     instanceFolder(id) {
       return locks.run(instanceLock(id), async () => {
+        const instance = await instances.find(id);
+        if (instance.kind === 'local') return localGames.folder(instance);
         await requireMinecraft(id);
         const directory = instances.gamePath(id);
         const info = await fileInfo(directory);
@@ -1204,6 +1295,8 @@ export function createLauncher(options: LauncherOptions): Launcher {
     cancelMinecraftSignIn: () => auth.cancelSignIn(),
     minecraftAccount: () => auth.account(),
     minecraftAccounts: () => auth.accounts(),
+    createMinecraftOfflineProfile: (input) => auth.createOffline(input),
+    editMinecraftOfflineProfile: (id, input) => auth.editOffline(id, input),
     async selectMinecraftAccount(id) {
       await auth.select(id);
     },
@@ -1312,9 +1405,16 @@ export function createLauncher(options: LauncherOptions): Launcher {
               } else {
                 try {
                   if (instance.openSource) await openSource.verify(instance);
-                  child = spawn(instance.executable, [], {
-                    cwd: instance.workingDirectory,
-                    stdio: ['ignore', 'pipe', 'pipe'],
+                  const preset = instance.kind === 'visual-novel' ? await novelPresets.launch(instance) : undefined;
+                  const args =
+                    preset?.args ??
+                    (instance.kind === 'local' && !instance.openSource
+                      ? await localGames.launchArguments(instance)
+                      : []);
+                  child = spawn(preset?.executable ?? instance.executable, args, {
+                    shell: false,
+                    cwd: preset?.workingDirectory ?? instance.workingDirectory,
+                    stdio: args.length ? 'ignore' : ['ignore', 'pipe', 'pipe'],
                     windowsHide: false,
                   });
                 } catch {
@@ -1383,6 +1483,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
               throw new Error('The game exited during startup.');
             }
             activeProcess = { sessionId, child, stopped: recording.stopped };
+            trackGameWork(library.recordLaunch(id, startedAt).catch(() => {}));
             notify(current);
             return current;
           }),

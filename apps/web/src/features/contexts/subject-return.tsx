@@ -1,4 +1,5 @@
 import { useRouter, type AnyRouter } from '@tanstack/react-router';
+import { useLayoutEffect } from 'react';
 import { isLocale } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
 import { ordinaryContextClick, type DirectoryScope } from './directory-return';
@@ -12,6 +13,7 @@ type Origin = {
   subject: string;
   reviewKey: string;
   keyboard: boolean;
+  confirmed?: boolean;
 };
 
 // A single pair of actual history entries. No chooser data or directory coordinates travel with the review.
@@ -63,16 +65,28 @@ export function ContextSubjectReturn({
   const router = useRouter({ warn: false });
   const origin = origins.get(scope.key);
   const href = detailHref(locale, context);
-  if (
-    !router ||
-    !isLocale(locale) ||
-    !origin ||
-    origin.version !== scope.version ||
-    origin.detail !== href ||
-    origin.subject !== subject ||
-    origin.reviewKey !== router.history.location.state.__TSR_key
-  )
-    return null;
+  const paired =
+    origin &&
+    origin.version === scope.version &&
+    origin.detail === href &&
+    origin.subject === subject &&
+    origin.reviewKey === router?.history.location.state.__TSR_key;
+  useLayoutEffect(() => {
+    if (!router || !paired || !origin) return;
+    // Only a mounted, admitted review can confirm the direct return, including browser Back.
+    return router.subscribe('onBeforeNavigate', ({ fromLocation, toLocation }) => {
+      if (origins.get(scope.key) !== origin || toLocation.state.__TSR_key === origin.reviewKey) return;
+      if (
+        live() &&
+        fromLocation?.state.__TSR_key === origin.reviewKey &&
+        toLocation.state.__TSR_key === origin.detailKey &&
+        toLocation.publicHref === href
+      )
+        origin.confirmed = true;
+      else origins.delete(scope.key);
+    });
+  }, [router, paired, origin, scope.key, live, href]);
+  if (!router || !paired || !origin || !isLocale(locale)) return null;
   return (
     <ContextReturnLink
       locale={locale}
@@ -98,7 +112,12 @@ export function ContextSubjectReturn({
   );
 }
 
-export function restoreSubjectChooser(router: AnyRouter, scope: DirectoryScope, detail: string, section: HTMLElement) {
+export function restoreSubjectChooser(
+  router: AnyRouter,
+  scope: DirectoryScope,
+  detail: string,
+  section: HTMLElement | null,
+) {
   const origin = origins.get(scope.key);
   if (
     !origin ||
@@ -108,8 +127,10 @@ export function restoreSubjectChooser(router: AnyRouter, scope: DirectoryScope, 
   )
     return;
   origins.delete(scope.key);
+  if (!section || router.history.location.href !== detail) return;
   const document = section.ownerDocument;
   const active = document.activeElement;
   if (origin.keyboard && (!active || active === document.body || active === document.getElementById('main-content')))
     section.querySelector<HTMLInputElement>('input[role="combobox"]')?.focus();
+  return origin.confirmed ? origin.subject : undefined;
 }

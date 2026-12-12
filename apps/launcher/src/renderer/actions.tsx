@@ -41,7 +41,10 @@ export function useRemote<T>(load: () => Promise<T>, scope?: object) {
       mounted = false;
     };
   }, [read]);
-  return { ...read.result, reload };
+  const accept = useCallback((data: T) => {
+    setRead((current) => ({ ...current, result: { data, pending: false } }));
+  }, []);
+  return { ...read.result, reload, accept };
 }
 
 /** Catalogue reads are foreground work. Event-driven reads keep using useRemote. */

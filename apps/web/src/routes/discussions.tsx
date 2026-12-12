@@ -1,15 +1,16 @@
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { queryOptions, useQuery } from '@tanstack/react-query';
+import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, useLinkProps, useLocation } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest } from '@tanstack/react-start/server';
 import { ActivityIcon, ArrowLeftIcon, ArrowRightIcon, ClockIcon, FlameIcon, GlobeIcon, HistoryIcon } from 'lucide-react';
-import { useContext, useEffect, useRef } from 'react';
+import { useContext, useEffect, useRef, useSyncExternalStore } from 'react';
 import { kernelClient } from '../kernel/client';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
+import { browserObservation, browserSessionOwner, readerSessionSource, useReaderVisit } from '../reader/lifetime';
 import { reportVerificationConfig } from '../report/verification-config';
 import { pageHead } from '../shell/head';
 import { pageHeadContext } from '../shell/head-context';
@@ -50,7 +51,7 @@ const discussionQuery = (search: DiscussionSearch) =>
   });
 
 export const Route = createFileRoute('/discussions')({
-  staticData: { readingWindowSearch: /^(sort|query|questionStatus|cursor)$/ },
+  staticData: { readingWindowSearch: /^(sort|query|questionStatus|questionsOnly|cursor)$/ },
   validateSearch: discussionSearch,
   loaderDeps: ({ search }) => search,
   loader: async ({ context, deps }) => ({
@@ -117,19 +118,57 @@ function GlobalWindow() {
   // Keep the rows, filters and order on the committed window until the new loader settles.
   const { search, result } = Route.useLoaderData();
   const updating = useContext(ReadingUpdateContext);
-  const { data = result, refetch, isFetching, isError } = useQuery(discussionQuery(search));
+  const client = useQueryClient();
+  const options = discussionQuery(search);
+  const { data = result, dataUpdatedAt, refetch, isFetching, isError } = useQuery(options);
   const page = data.page;
   const locale = getLocale();
   const sort = search.sort ?? 'new';
   const filters = discussionFilters(search);
-  const filtered = !!(filters.query || filters.questionStatus);
+  const filtered = !!(filters.query || filters.questionStatus || filters.questionsOnly);
   const firstPage = { sort, ...filters };
   const state = isError ? 'unavailable' : page.state;
   const retrying = isFetching && state === 'unavailable';
   useLoadingFeedback(retrying);
-  const hash = useLocation({ select: (location) => location.hash.replace(/^#/, '') });
+  const location = useLocation();
+  const hash = location.hash.replace(/^#/, '');
   const region = useRef<HTMLElement>(null);
   const returnHref = discussionWindowHref(locale, search);
+  // The public window and both row groups share one browser observation. No personal row reads on mount.
+  const owner = useSyncExternalStore(
+    browserSessionOwner.subscribe,
+    browserSessionOwner.getSnapshot,
+    browserSessionOwner.getServerSnapshot,
+  );
+  const readers = browserObservation(client);
+  const reader = readers.getSnapshot();
+  const session = readerSessionSource(client).read();
+  const viewer = reader.state === 'signed-in' ? reader.observation : undefined;
+  const identified = viewer
+    ? session?.state === 'signed-in' && session.subject === viewer.subject && !!session.csrfToken
+    : reader.state === 'signed-out' && session?.state === 'signed-out';
+  const key = JSON.stringify([returnHref, location.state.__TSR_key, dataUpdatedAt, owner.revision, viewer?.id]);
+  const visit = useReaderVisit(key, locale, getLocale);
+  const isCurrent = () => {
+    if (
+      updating ||
+      state !== 'ready' ||
+      !identified ||
+      owner.client !== client ||
+      browserSessionOwner.getSnapshot() !== owner ||
+      readers.getSnapshot() !== reader ||
+      !visit.isCurrent()
+    )
+      return false;
+    const active = client.getQueryState(options.queryKey);
+    return (
+      active?.status === 'success' &&
+      active.fetchStatus === 'idle' &&
+      !active.isInvalidated &&
+      active.data === data &&
+      active.dataUpdatedAt === dataUpdatedAt
+    );
+  };
   const trail = useDiscussionTrail(
     discussionWindowHref(locale, firstPage),
     search.cursor,
@@ -254,7 +293,13 @@ function GlobalWindow() {
                 {emptyResults(search, trail.next)}
               </p>
             ) : (
-              <DiscussionRows key={returnHref} page={page} returnHref={returnHref} verification={data.verification} />
+              <DiscussionRows
+                key={returnHref}
+                page={page}
+                returnHref={returnHref}
+                verification={data.verification}
+                actions={isCurrent() ? { reader: viewer?.subject ?? null, origin: { key, isCurrent } } : null}
+              />
             )}
             {trail.next || search.cursor ? (
               <nav

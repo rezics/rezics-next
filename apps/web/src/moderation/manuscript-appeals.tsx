@@ -9,6 +9,7 @@ export type ManuscriptAppealsProps = {
   documentId: string;
   readerOrigin: PrivateReaderOrigin | null | undefined;
   onUnresolvedChange?: (locked: boolean) => void;
+  onDetailChange?: (selected: boolean) => void;
 };
 
 const Panel = lazy(() => import('./manuscript-appeal-panel'));

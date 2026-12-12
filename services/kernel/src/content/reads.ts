@@ -1245,14 +1245,19 @@ export async function selectBoardThreadCandidates(
   context: ReadContext,
   decisions: ReadDecisions,
   query = '',
+  questionsOnly?: 'yes',
 ): Promise<SelectionRound> {
   if (!threadIds.length) return { survivors: [], revisions: new Map(), anchors: [] };
   const selected = await batchSnapshot(dependencies, threadIds, context, async (client) => {
-    const threads = await batchRows(
+    const candidates = await batchRows(
       client,
       'thread',
       threadIds.map((id) => batchKey(id)),
     );
+    const threads =
+      questionsOnly === 'yes'
+        ? candidates.filter((row) => row.question === true && row.availability === 'available')
+        : candidates;
     const threadById = new Map(threads.map((row) => [row.id, row]));
     const posts = await batchRows(
       client,
@@ -1326,6 +1331,7 @@ export async function selectBoardThreadCandidates(
         !post ||
         !revision ||
         thread.board_id !== boardId ||
+        (questionsOnly === 'yes' && tombstones.get(post.id)) ||
         !decisionAllowed(thread, threadAccess[id], context.actor, tombstones.get(id) ?? false) ||
         !decisionAllowed(post, postAccess[post.id], context.actor, tombstones.get(post.id) ?? false) ||
         revision.revision_restriction === 'hard'

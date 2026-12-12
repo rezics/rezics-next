@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 1,
+  "id": "example.starlight-workspace",
+  "version": "1.0.0",
+  "name": "Starlight travel kit",
+  "description": "Offer a detachable Starlight collection, a backup checklist, a download reminder and a travel view for REZICS online.",
+  "contributes": {
+    "games": [
+      {
+        "id": "game",
+        "title": "Starlight",
+        "executable": "Starlight.exe",
+        "collection": true
+      }
+    ],
+    "surfaces": [
+      {
+        "id": "checklist",
+        "title": "Travel checklist",
+        "game": "example.starlight-workspace/game",
+        "slot": "saves",
+        "mode": "replace",
+        "blocks": [
+          {
+            "kind": "text",
+            "text": "Pin a known good backup before testing a new mod."
+          },
+          {
+            "kind": "default"
+          },
+          {
+            "kind": "open",
+            "slot": "logs"
+          }
+        ]
+      },
+      {
+        "id": "reminder",
+        "title": "Before going offline",
+        "slot": "downloads",
+        "mode": "extend",
+        "blocks": [
+          {
+            "kind": "text",
+            "text": "Finish active installations and test your games before disconnecting."
+          }
+        ]
+      },
+      {
+        "id": "travel-shelf",
+        "title": "Travel shelf",
+        "slot": "online",
+        "mode": "replace",
+        "blocks": [
+          {
+            "kind": "text",
+            "text": "Before travelling, check which games on your shelf are installed on this device."
+          },
+          { "kind": "default" },
+          {
+            "kind": "text",
+            "text": "Open each game locally once before switching to offline mode."
+          }
+        ]
+      },
+      {
+        "id": "loadout",
+        "title": "Travel loadout",
+        "game": "example.starlight/game",
+        "slot": "mods",
+        "mode": "replace",
+        "blocks": [
+          {
+            "kind": "text",
+            "text": "Back up your save, then choose a loader to prepare your offline mods."
+          },
+          {
+            "kind": "open",
+            "slot": "saves"
+          },
+          {
+            "kind": "default"
+          }
+        ]
+      }
+    ]
+  }
+}

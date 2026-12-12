@@ -117,8 +117,10 @@ Pin advice and writes use the current publication place. The [publication contro
 
 ## Accepted answers
 
-`CONTENT_ACCEPTED_ANSWER_PLACE_ID` selects the routed UUID of Global or an authorized Realm. The opening author
-can select, replace or clear an answer when the current Thread supplies that action. The command uses the exact
+`CONTENT_ACCEPTED_ANSWER_PLACE_ID` selects the routed UUID of Global or an authorized Realm. The signed-in reading
+page indicates whether the place supports answer selection. Only there does the client request a private
+selection witness. An opening author or moderator can select, replace or clear an answer only when that
+witness supplies `canChange` for the same opening revision, security revision and answer selection. The command uses the exact
 reply revision and current selection. Conflicts and permission changes require a fresh Thread read. The confirmed
 selection links to the exact revision. The [Content owner](../../../../services/kernel/src/content/README.md)
 defines admission and moderation.
@@ -135,9 +137,21 @@ Global keeps the committed rows and selection together while loading. Its anonym
 first-page pins and twenty ordinary results with one batched identity read. Ranking time belongs to Active and
 Hot. Reply counts belong to the admitted Thread activity read.
 
+Global, Realm and Subject discussion rows offer Save and Watch from the current reading window. The
+first personal read belongs to opening the corresponding control. A Subject quotation has its own
+destination and never inherits a Thread action. A report requires the source's report admission and
+verification configuration. Sharing uses the canonical discussion address, without the caller's list
+or account coordinates. A visitor can share the public conversation they are reading.
+
+The byline lets a signed-in reader open an author's follow control. A fresh public lookup must match
+the visible handle and account, rule out a move, and supply that account's own Subject. The account
+ID itself never becomes the follow target.
+
 Both lists and the Thread header identify a readable question from the opening's explicit question flag.
 A question can belong to a place without answer selection. Only the configured place's separate status
-observation supplies the answer badge and filter.
+observation supplies the answer badge and filter. Select **Questions only** to restrict results and pins
+to explicit questions at any place, with or without text or an answer status. The native reader applies
+this before paging. Selecting an answer status alone retains all qualifying discussions.
 
 Previous follows up to eight known cursor steps for the same locale, place, filters, order and reader.
 The router keeps only coordinates for nine history entries. Direct visits do not guess a predecessor. Previous
@@ -152,6 +166,15 @@ exact post locator. A matching Subject or Realm home return still belongs to its
 Read the opening before the accepted answer preview. The preview links to the selected revision even when the
 reply is on another page. Only a matching readable post and revision get the local jump and marker. First and
 last reply refer to this page. Jumps reveal collapsed ancestors in native order without reading another page.
+For an explicit question, the reader can copy two distinct exact links together. One opens the question
+revision currently displayed, the other opens the reply revision originally accepted. The pair never implies
+that the question was unchanged at acceptance. A reader may also select visible prose in a single post and
+copy a short quotation with its revision link. Spoilers and interactive content cannot enter that selection.
+
+After a confirmed submission, the current writer can open or copy a direct link to their reply even if it
+landed beyond this page. The writer stays in place. Previous follows real visits through up to eight known
+reply windows, including an exact post that led to the next page.
+
 Following the answer or a parent retains a keyboard return to the source link. Resume writing focuses the single
 admitted editor and keeps its selected parent. Pin controls stay with place navigation, separate from personal
 watch, favorite and reading position actions. Test a guest, the question author and a withdrawn answer in
@@ -701,7 +724,8 @@ and pending uploads suspend replacement. During uncertainty a confirmed replacem
 retaining the original request and key; a file never changes that request or establishes its outcome.
 
 Exports contain only the currently identified editable body, using installed canonical `serializeDocument` or
-`documentText`, with the same media/component/link repairs and notices. They never include command metadata, receipts,
+`documentText`, with the same media/component/link repairs and notices. An account mention becomes a literal `@`
+with a repair notice. Handwritten text stays intact. Exports never include command metadata, receipts,
 credentials, session state, upload capabilities, titles, private fetched context or publication choices. Plain text
 is a projection and loses formatting. An editable confirmed snapshot remains exportable during an uncertain command;
 this does not establish the command outcome. Pending snapshots cannot be exported as current writing. A failed editor

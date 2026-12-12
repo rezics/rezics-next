@@ -17,6 +17,7 @@ export type BoardCursorBinding = {
   boardId: string;
   query: string;
   sort: BoardCursorSort;
+  questionsOnly?: 'yes';
   questionStatus?: BoardQuestionStatus;
   /** Decimal board-home pin-set counter, read with the candidate range. */
   pinRevision: string;
@@ -61,6 +62,7 @@ function coreBinding(binding: BoardCursorBinding): CursorBinding {
       boardId: binding.boardId,
       query: normalizeBoardQuery(binding.query),
       sort: binding.sort,
+      ...(binding.questionsOnly === undefined ? {} : { questionsOnly: binding.questionsOnly }),
       ...(binding.questionStatus === undefined ? {} : { questionStatus: binding.questionStatus }),
       viewer,
       representation: 'pinned-cohort-v2',

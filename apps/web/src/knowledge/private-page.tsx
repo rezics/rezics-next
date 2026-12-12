@@ -10,6 +10,7 @@ import { KnowledgeReferenceBody } from './reference-view';
 import { admitReferenceManifest, referenceIssues, type KnowledgeReference } from './reference-model';
 import type { ReferenceInspector } from './reference-read';
 import { KnowledgeTransferCaller } from './transfer-caller';
+import type { PrivateTransferState } from './transfer-panel';
 import { useKnowledgeLifecycle } from './lifecycle-controller';
 import { KnowledgeLifecyclePanel } from './lifecycle-panel';
 import type { KnowledgeLifecycleOperations } from './lifecycle';
@@ -19,7 +20,7 @@ import type { EditorEditPosition, EditorEditPositionRestorer, RichTextEditorLabe
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Label } from '@rezics/ui/shadcn/label';
-import { ArrowLeft, Eye, Pencil } from 'lucide-react';
+import { ArrowLeft, ArrowUp, Eye, Pencil } from 'lucide-react';
 import { Link, useLocation } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -734,6 +735,25 @@ function PrivateKnowledgeEditor({
   const [documentCreateState, setDocumentCreateState] = useState('idle');
   const [documentReceipt, setDocumentReceipt] = useState<KnowledgeDocumentReceipt | null>(null);
   const [preview, setPreview] = useState(false);
+  const workspace = useRef<HTMLDivElement>(null);
+  const writingField = useRef<HTMLElement | null>(null);
+  const backToDocument = useRef<HTMLButtonElement>(null);
+  const [jump, setJump] = useState<{ panel: 'knowledge-revisions' | 'knowledge-publication' } | null>(null);
+  useLayoutEffect(() => {
+    if (!jump || !active.current) return;
+    const panel = workspace.current?.querySelector<HTMLElement>(`#${jump.panel}`);
+    if (!panel) return;
+    if (jump.panel === 'knowledge-publication') {
+      const tools = panel.closest('details');
+      if (tools) tools.open = true;
+    }
+    // Moving to a section must never activate a read, review or confirmation.
+    const target =
+      panel.querySelector<HTMLElement>('h2[tabindex="-1"]') ?? panel.querySelector<HTMLElement>('button:enabled');
+    if (!target) panel.tabIndex = -1;
+    (target ?? panel).focus({ preventScroll: true });
+    backToDocument.current?.scrollIntoView({ block: 'start' });
+  }, [jump]);
   const [head, setHead] = useState<KnowledgePrivateHead | null>(null);
   const [headLifecycleRevision, setHeadLifecycleRevision] = useState(0);
   const [editorPending, renderEditorPending] = useState(false);
@@ -766,6 +786,26 @@ function PrivateKnowledgeEditor({
   const [pending, setPending] = useState(false);
   const commandInFlight = useRef(false);
   const [publicationBusy, setPublicationBusy] = useState(false);
+  const [transferState, setTransferState] = useState<PrivateTransferState>('unavailable');
+  const transferPending = transferState === 'command' || transferState === 'readback';
+  const transferLocked = transferState === 'busy' || transferPending;
+  const [transferSelection, setTransferSelection] = useState<
+    Pick<KnowledgeHistoryRevision, 'revisionId' | 'title'> | 'lost' | null
+  >(null);
+  useLayoutEffect(() => {
+    if (transferState === 'retired' && transferSelection && transferSelection !== 'lost') setTransferSelection('lost');
+  }, [transferState, transferSelection]);
+  const transferTarget = useRef<HTMLDivElement>(null);
+  const focusTransfer = useRef(false);
+  useLayoutEffect(() => {
+    if (!focusTransfer.current) return;
+    focusTransfer.current = false;
+    const target = transferTarget.current;
+    if (!active.current || !target?.isConnected) return;
+    const tools = target.closest('details');
+    if (tools) tools.open = true;
+    target.focus();
+  }, [transferSelection]);
   const [retirementState, setRetirementState] = useState<'retired' | 'denied' | 'signed-out'>('retired');
   const [placementChoice, setPlacementChoice] = useState<KnowledgePlacementChoice>(
     childAddress ? 'existing-notebook' : 'new-notebook',
@@ -937,6 +977,7 @@ function PrivateKnowledgeEditor({
     readSequence.current += 1;
     setBinding(null);
     setHead(null);
+    setTransferSelection(null);
     setDraft(null);
     setEditorPending(false);
     setReviewHead(null);
@@ -1472,7 +1513,8 @@ function PrivateKnowledgeEditor({
 
   async function submitRevision(event?: FormEvent<HTMLFormElement>) {
     event?.preventDefault();
-    if (commandInFlight.current || publicationBusy || !active.current || revisionIntentRef.current) return;
+    if (commandInFlight.current || publicationBusy || transferLocked || !active.current || revisionIntentRef.current)
+      return;
     const intent = startRevisionIntent();
     if (!intent) return;
     setVersionRestored(false);
@@ -1604,10 +1646,13 @@ function PrivateKnowledgeEditor({
     revisionReceipt,
     unresolved,
     pending,
+    transferPending,
   ]);
+  const commandUnresolved =
+    unresolved || pending || lifecycle.unresolved || lifecycle.pending || transferPending;
   useAuthoringDeparture(
-    createDirty || resumeDirty || unresolved || pending || lifecycle.unresolved || lifecycle.pending,
-    unresolved || pending || lifecycle.unresolved || lifecycle.pending,
+    createDirty || resumeDirty || commandUnresolved,
+    commandUnresolved,
     departureSignature,
     discardDraft,
     retire,
@@ -1625,7 +1670,7 @@ function PrivateKnowledgeEditor({
     );
 
   const lifecycleBlocked =
-    resumeDirty || pending || !!revisionIntent || readBusy || requiresHeadReview || publicationBusy;
+    resumeDirty || pending || !!revisionIntent || readBusy || requiresHeadReview || publicationBusy || transferLocked;
   const lifecyclePanel = (
     <KnowledgeLifecyclePanel
       controller={lifecycle}
@@ -2062,7 +2107,35 @@ function PrivateKnowledgeEditor({
 
   const dirty = !sameDraft(draft, copyDraft(head));
   const revisionBusy = pending && revisionState === 'pending';
-  const formLocked = !!revisionIntent || revisionBusy || lifecycle.locked || access.revise !== 'available';
+  const formLocked =
+    !!revisionIntent || revisionBusy || lifecycle.locked || transferLocked || access.revise !== 'available';
+  const transferBlocked =
+    dirty ||
+    editorPending ||
+    pending ||
+    !!revisionIntent ||
+    readBusy ||
+    requiresHeadReview ||
+    publicationBusy ||
+    lifecycle.locked ||
+    (!!revisionReceipt && readbackState !== 'ready');
+  const transferSource = transferSelection === 'lost' ? null : (transferSelection ?? head);
+  function selectTransfer(revision: Pick<KnowledgeHistoryRevision, 'revisionId' | 'title'> | null) {
+    if (
+      !active.current ||
+      !head ||
+      transferLocked ||
+      transferBlocked ||
+      commandInFlight.current ||
+      readBusyRef.current ||
+      editorPendingRef.current ||
+      !sameDraft(draftRef.current, copyDraft(head))
+    )
+      return;
+    focusTransfer.current = true;
+    // Keep only the exact saved identity and label, never a second copy of the compared document.
+    setTransferSelection(revision && { revisionId: revision.revisionId, title: revision.title });
+  }
   const canSave =
     !formLocked &&
     !editorPending &&
@@ -2075,6 +2148,43 @@ function PrivateKnowledgeEditor({
     (!revisionReceipt || readbackState === 'ready');
   const canReplay = !!revisionIntent && !pending && !publicationBusy && !lifecycle.locked;
   const showRevisionFailure = !['idle', 'pending', 'acknowledged'].includes(revisionState);
+  const showHistory =
+    !access.collaborationRole || !!(requiresHeadReview && reviewHead && head.revisionId !== reviewHead.revisionId);
+  function returnToDocument() {
+    const form = workspace.current?.querySelector('form');
+    if (!form || !active.current) return;
+    setJump(null);
+    const previous = writingField.current;
+    const editable = !preview && !formLocked && !editorPendingRef.current;
+    if (editable) {
+      const field =
+        previous && form.contains(previous) && previous.matches('input:enabled, [contenteditable="true"]')
+          ? previous
+          : form.querySelector<HTMLElement>('[contenteditable="true"]');
+      if (field) {
+        field.focus();
+        // Reveal the mounted editor's selection without replacing it with a new caret.
+        if (field.isContentEditable) {
+          const block = field.ownerDocument.getSelection()?.focusNode?.parentElement;
+          if (block && field.contains(block)) block.scrollIntoView({ block: 'nearest' });
+        }
+        return;
+      }
+    }
+    form.querySelector<HTMLElement>(preview ? 'article h1' : 'h1')?.focus();
+  }
+  const returnControl = (
+    <Button
+      ref={backToDocument}
+      type="button"
+      variant="link"
+      className={`${controlClass} scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] px-0`}
+      onClick={returnToDocument}
+    >
+      <ArrowUp aria-hidden />
+      {m.rwkbactions_return({}, options)}
+    </Button>
+  );
   const canRestoreVersion =
     !dirty &&
     !editorPending &&
@@ -2121,8 +2231,16 @@ function PrivateKnowledgeEditor({
       role={access.collaborationRole}
       navigation={workspaceNavigation}
     >
-      <div className="min-w-0 space-y-8">
-        <form className="min-w-0 space-y-5" onSubmit={(event) => void submitRevision(event)}>
+      <div ref={workspace} className="min-w-0 space-y-8">
+        <form
+          className="min-w-0 space-y-5"
+          onSubmit={(event) => void submitRevision(event)}
+          onFocusCapture={({ target }) => {
+            if (target instanceof HTMLElement && (target.id === ids.documentTitle || target.isContentEditable)) {
+              writingField.current = target;
+            }
+          }}
+        >
           <div className="flex min-w-0 flex-wrap items-center gap-2 border-b border-border pb-3">
             <p role="status" className={`min-w-0 flex-auto text-sm ${dirty ? 'font-medium' : 'text-muted-foreground'}`}>
               {revisionBusy
@@ -2161,6 +2279,32 @@ function PrivateKnowledgeEditor({
                   ? m.knowledge_private_review_before_save({}, options)
                   : m.knowledge_private_save({}, options)}
             </Button>
+            {showHistory && (
+              <div className="flex min-w-0 flex-wrap gap-x-4">
+                <Button
+                  type="button"
+                  variant="link"
+                  className={`${controlClass} px-0`}
+                  aria-controls="knowledge-revisions"
+                  onClick={() => setJump({ panel: 'knowledge-revisions' })}
+                >
+                  {access.collaborationRole
+                    ? m.knowledge_history_comparison({}, options)
+                    : m.knowledge_history_heading({}, options)}
+                </Button>
+                {!access.collaborationRole && (
+                  <Button
+                    type="button"
+                    variant="link"
+                    className={`${controlClass} px-0`}
+                    aria-controls="knowledge-publication"
+                    onClick={() => setJump({ panel: 'knowledge-publication' })}
+                  >
+                    {m.knowledge_publication_heading({}, options)}
+                  </Button>
+                )}
+              </div>
+            )}
           </div>
           {access.revise !== 'available' ? <FailureNotice state={access.revise} locale={locale} /> : null}
           {requiresHeadReview ? (
@@ -2257,7 +2401,7 @@ function PrivateKnowledgeEditor({
               className="mx-auto min-w-0 max-w-prose space-y-6 py-3 text-lg leading-relaxed"
               lang={draft.language ?? undefined}
             >
-              <PageHeading>{draft.title || m.knowledge_private_default_document({}, options)}</PageHeading>
+              <PageHeading tabIndex={-1}>{draft.title || m.knowledge_private_default_document({}, options)}</PageHeading>
               <KnowledgeReferenceBody
                 inspectable={false}
                 document={draft.body}
@@ -2311,8 +2455,8 @@ function PrivateKnowledgeEditor({
             <IdentityValue label={m.knowledge_private_revision({}, options)} value={head.revisionId} exact />
           </dl>
         </KnowledgeDetails>
-        {(!access.collaborationRole ||
-          (requiresHeadReview && reviewHead && head.revisionId !== reviewHead.revisionId)) && (
+        {showHistory && jump?.panel === 'knowledge-revisions' && returnControl}
+        {showHistory && (
           <KnowledgeHistoryPanel
             address={{ notebookId: head.notebookId, documentId: head.documentId }}
             binding={binding}
@@ -2340,21 +2484,28 @@ function PrivateKnowledgeEditor({
             isCurrent={() => active.current}
             onRetire={retire}
             onRestore={canRestoreVersion && !access.collaborationRole ? restoreVersion : undefined}
+            onTransfer={
+              !access.collaborationRole && !transferBlocked && transferState === 'ready' ? selectTransfer : undefined
+            }
             workingRevisionId={head.revisionId}
           />
         )}
         {!access.collaborationRole && (
           <KnowledgeDetails
             label={m.knowledge_workspace_tools({}, options)}
-            locked={lifecycle.locked || publicationBusy}
+            locked={lifecycle.locked || publicationBusy || transferLocked}
           >
             <nav aria-label={m.knowledge_workspace_tools({}, options)} className="flex flex-wrap gap-x-6 gap-y-2 pb-2">
               <a href="#knowledge-revisions" className={linkClass}>
                 {m.knowledge_history_heading({}, options)}
               </a>
-              <a href="#knowledge-publication" className={linkClass}>
-                {m.knowledge_publication_heading({}, options)}
-              </a>
+              {jump?.panel === 'knowledge-publication' ? (
+                returnControl
+              ) : (
+                <a href="#knowledge-publication" className={linkClass}>
+                  {m.knowledge_publication_heading({}, options)}
+                </a>
+              )}
             </nav>
             <KnowledgePublicationPanel
               head={reviewHead ?? head}
@@ -2362,7 +2513,7 @@ function PrivateKnowledgeEditor({
               admission={access.publication}
               {...(access.publicationPreview === undefined ? {} : { previewAdmission: access.publicationPreview })}
               locale={locale}
-              blocked={pending || !!revisionIntent || readBusy || lifecycle.locked}
+              blocked={pending || !!revisionIntent || readBusy || lifecycle.locked || transferLocked}
               operations={operations}
               onRetire={retire}
               onBusyChange={setPublicationBusy}
@@ -2377,28 +2528,54 @@ function PrivateKnowledgeEditor({
                 }
               }}
             />
-            <KnowledgeTransferCaller
-              source={{
-                representation: 'authoring',
-                accountId: access.viewer,
-                notebookId: head.notebookId,
-                documentId: head.documentId,
-                revisionId: head.revisionId,
-              }}
-              title={head.title}
-              locale={locale}
-              binding={binding}
-              lifetime={access.owner}
-              blocked={
-                dirty ||
-                pending ||
-                !!revisionIntent ||
-                readBusy ||
-                requiresHeadReview ||
-                publicationBusy ||
-                lifecycle.locked
-              }
-            />
+            <div
+              ref={transferTarget}
+              tabIndex={-1}
+              className="min-w-0 scroll-mt-6 space-y-3 focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              {transferSelection ? (
+                <div className="space-y-2 text-sm [overflow-wrap:anywhere]">
+                  {transferSelection === 'lost' ? (
+                    <p role="alert">{m.knowledge_unavailable({}, options)}</p>
+                  ) : (
+                    <>
+                      <p role="status">{m.knowledge_transfer_selected({}, options)}</p>
+                      {transferBlocked && (
+                        <p>
+                          {transferSelection.title} · <bdi dir="ltr">{transferSelection.revisionId}</bdi>
+                        </p>
+                      )}
+                    </>
+                  )}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className={controlClass}
+                    disabled={transferLocked || transferBlocked}
+                    onClick={() => selectTransfer(null)}
+                  >
+                    {m.knowledge_transfer_current({}, options)}
+                  </Button>
+                </div>
+              ) : null}
+              {transferSource && (
+                <KnowledgeTransferCaller
+                  source={{
+                    representation: 'authoring',
+                    accountId: access.viewer,
+                    notebookId: head.notebookId,
+                    documentId: head.documentId,
+                    revisionId: transferSource.revisionId,
+                  }}
+                  title={transferSource.title}
+                  locale={locale}
+                  binding={binding}
+                  lifetime={access.owner}
+                  blocked={transferBlocked}
+                  onPrivateStateChange={setTransferState}
+                />
+              )}
+            </div>
             {lifecyclePanel}
           </KnowledgeDetails>
         )}
@@ -2469,7 +2646,7 @@ function DocumentDraftFields({
       id={ids.documentTitle}
       className={
         heading
-          ? 'h-auto min-w-0 rounded-sm border-transparent bg-transparent px-1 py-2 text-2xl font-semibold tracking-tight shadow-none hover:border-border md:text-3xl dark:bg-transparent'
+          ? 'peer col-start-1 row-start-1 h-full min-h-11 min-w-0 rounded-sm border-transparent bg-transparent px-1 py-2 text-2xl font-semibold tracking-tight text-transparent shadow-none transition-none placeholder:text-transparent hover:border-border focus:h-auto focus:text-foreground focus:placeholder:text-muted-foreground md:text-3xl dark:bg-transparent'
           : inputClass
       }
       value={draft.title}
@@ -2483,11 +2660,25 @@ function DocumentDraftFields({
   return (
     <div className="min-w-0 space-y-5">
       {heading ? (
-        <PageHeading aria-label={draft.title || m.knowledge_private_default_document({}, options)}>
+        <PageHeading
+          tabIndex={-1}
+          aria-label={draft.title || m.knowledge_private_default_document({}, options)}
+          className="grid grid-cols-[minmax(0,1fr)] text-2xl sm:text-2xl md:text-3xl"
+        >
           <Label htmlFor={ids.documentTitle} className="sr-only">
             {m.knowledge_private_document_title({}, options)}
           </Label>
           {title}
+          {/* Keep one labelled, single-line field. Its resting title can use as many lines as it needs. */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none col-start-1 row-start-1 flex min-w-0 items-start gap-2 px-1 py-2 peer-focus:hidden"
+          >
+            <bdi className="min-w-0 whitespace-pre-wrap wrap-anywhere">
+              {draft.title || m.knowledge_private_default_document({}, options)}
+            </bdi>
+            {!disabled && <Pencil className="mt-1.5 size-4 shrink-0 text-muted-foreground" />}
+          </span>
         </PageHeading>
       ) : (
         <Field id={ids.documentTitle} label={m.knowledge_private_document_title({}, options)}>

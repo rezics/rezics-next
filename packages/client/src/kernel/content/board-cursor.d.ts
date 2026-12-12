@@ -12,6 +12,7 @@ export type BoardCursorBinding = {
     boardId: string;
     query: string;
     sort: BoardCursorSort;
+    questionsOnly?: 'yes';
     questionStatus?: BoardQuestionStatus;
     /** Decimal board-home pin-set counter, read with the candidate range. */
     pinRevision: string;

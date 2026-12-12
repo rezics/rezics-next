@@ -23,6 +23,7 @@ import { editorConfig, fromComposition, publishErrors, toComposition, type PageE
 import { PageLocaleProvider } from './data';
 import { m } from '../../paraglide/messages.js';
 import { withBookEditorialEditor } from '../../zones/book-editorial-editor';
+import { BookFeedDraft, BookListDraft, BookTabDraft } from './book-canvas';
 import { presentationEditorDictionary, presentationMessageOptions } from './curate-view-editor-messages';
 import type { CorrectionTarget } from './curate-view-editor-state';
 
@@ -199,10 +200,27 @@ function editorConfiguration(
     const baseComponent = (base.components as Record<string, Record<string, unknown>>)[definition.type]!;
     const layout = (layoutComponents as Record<string, ComponentType<RenderProps>>)[definition.type];
     // Keep insertion-time defaults live when installing the canvas renderer.
-    const renderer = definition.type === 'BookTabs' ? layoutComponents.Stack : layout;
-    baseComponent.render = renderer
-      ? layoutRenderer(renderer, definition.slots)
-      : dataPlaceholder(definition.type, locale);
+    if (definition.type === 'BookTabs') {
+      const slots = layoutRenderer(layoutComponents.Stack, definition.slots);
+      baseComponent.render = (input: RenderProps) => (
+        <BookTabDraft locale={locale} input={input}>
+          {slots(input)}
+        </BookTabDraft>
+      );
+    } else if (definition.type === 'BookFeed') {
+      baseComponent.render = (input: RenderProps) => (
+        <BookFeedDraft locale={locale} input={input} registry={registry} />
+      );
+    } else if (definition.type === 'TypeList') {
+      const placeholder = dataPlaceholder(definition.type, locale);
+      baseComponent.render = (input: RenderProps) => (
+        <BookListDraft locale={locale} input={input} fallback={placeholder()} />
+      );
+    } else {
+      baseComponent.render = layout
+        ? layoutRenderer(layout, definition.slots)
+        : dataPlaceholder(definition.type, locale);
+    }
     components[definition.type] = baseComponent;
   }
 

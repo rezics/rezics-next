@@ -1,0 +1,143 @@
+.appearance {
+  container-type: inline-size;
+  max-width: 48rem;
+  margin-bottom: 6px;
+}
+.appearance-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 56%);
+  align-items: center;
+  gap: 14px;
+  padding-block: 13px;
+  border-bottom: 1px solid var(--line);
+}
+.appearance-row h3,
+.appearance-row [data-slot='field-label'] {
+  font-size: 14px;
+  font-weight: 650;
+}
+.appearance p {
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.appearance [role='status'] {
+  margin-top: 10px;
+  color: var(--foreground);
+}
+.appearance-row [data-slot='switch'] {
+  justify-self: end;
+}
+.appearance-row [data-slot='radio-group'] {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.appearance-row label {
+  cursor: pointer;
+}
+.appearance-row [data-slot='radio-group'] label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  padding: 7px 5px;
+  font-size: 12px;
+  font-weight: 620;
+  background: var(--top);
+}
+.appearance-row [data-slot='radio-group'] label:hover {
+  border-color: var(--tint);
+}
+.appearance-row [data-slot='radio-group'] label:has([data-checked]) {
+  color: var(--tint);
+  border-color: var(--tint);
+  background: var(--soft);
+}
+.appearance-row [data-slot='radio-group'] label:has(:focus-visible) {
+  outline: 2px solid var(--tint);
+  outline-offset: 2px;
+}
+.appearance-row [data-slot='radio-group-item'][data-checked] {
+  border-color: var(--tint);
+  background: var(--tint);
+}
+.theme-sample {
+  --split: 50%;
+  display: flex;
+  align-items: center;
+  gap: 5%;
+  flex-basis: 100%;
+  height: 43px;
+  border-radius: 4px;
+  padding: 8px 7% 2px 29%;
+  box-shadow: inset 0 0 0 1px #10172020;
+  background:
+    linear-gradient(to right, #1a579f3b 22%, transparent 22%),
+    linear-gradient(to bottom, #38578f35 6px, transparent 6px),
+    linear-gradient(115deg, #fcfdff var(--split), #1b2431 var(--split));
+}
+.theme-sample[data-theme-preview='light'] {
+  --split: 100%;
+}
+.theme-sample[data-theme-preview='dark'] {
+  --split: 0%;
+}
+.theme-sample > span {
+  position: relative;
+  flex: 1;
+  aspect-ratio: 2 / 3;
+  max-height: 26px;
+  overflow: hidden;
+  border-radius: 2px;
+}
+@container (width < 540px) {
+  .appearance-row:not([data-slot='field']) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .appearance-row[data-slot='field'] {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+@container (width < 300px) {
+  .appearance-row [data-slot='radio-group'] {
+    grid-template-columns: 1fr;
+  }
+  .appearance-row [data-slot='radio-group'] label {
+    justify-content: start;
+    padding-inline: 12px;
+  }
+  .theme-sample {
+    display: none;
+  }
+}
+
+/* Standard uses the library's own responsive tracks. Lists keep their row heights. */
+:root[data-cover-size='small'] :is(.library-grid[data-layout='grid'], .collection-grid) {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, clamp(96px, 10.5vw, 180px)), 1fr));
+  gap: clamp(10px, 1.1vw, 20px);
+}
+:root[data-cover-size='small'] :is(.library-grid[data-layout='grid'] .game-description, .collection-caption) {
+  padding: clamp(7px, 0.8vw, 14px);
+  gap: 3px;
+}
+:root[data-cover-size='small'] :is(.library-grid[data-layout='grid'] .game-description, .collection-caption) strong {
+  font-size: clamp(13px, 1.05vw, 18px);
+  -webkit-line-clamp: 2;
+}
+:root[data-cover-size='large'] :is(.library-grid[data-layout='grid'], .collection-grid) {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, clamp(204px, 17.5vw, 310px)), 1fr));
+}
+@media (width <= 820px) {
+  :root[data-cover-size='large'] :is(.library-grid[data-layout='grid'], .collection-grid) {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 175px), 1fr));
+  }
+}
+:root[data-reduce-motion] :is(.game-tile, .collection-cover, .collection-new) {
+  transition: none;
+  transform: none;
+}

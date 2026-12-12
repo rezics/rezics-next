@@ -25,7 +25,7 @@ export type Activity =
       lastActivityAt: string | null;
     }
   | { state: 'withheld' };
-export type Conversation = { id: string; title: string | null; activity: Activity };
+export type Conversation = { id: string; title: string | null; publishedAt?: string; activity: Activity };
 export type Observation = {
   kind: 'ready';
   selection: Selection;

@@ -1,6 +1,7 @@
-import { useEffect, useId, useRef, useState, type MouseEvent, type Ref } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type Ref } from 'react';
 import { Bookmark, ChevronDown, LockKeyhole, MessageCircle, MessagesSquare, Unlink } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
+import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@rezics/ui/shadcn/collapsible';
 import { Input } from '@rezics/ui/shadcn/input';
 import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
@@ -17,6 +18,7 @@ import {
   type FavoriteEntry,
   type FavoriteSort,
 } from './contract';
+import type { FavoriteMoveBatch } from './current';
 
 const controlClass = 'h-auto min-h-11 max-w-full whitespace-normal sm:min-h-9';
 
@@ -24,6 +26,9 @@ export type FavoriteFilters = { text: string; kind: 'all' | 'discussion' | 'post
 const allEntries: FavoriteFilters = { text: '', kind: 'all' };
 
 export function FavoritesList({
+  recovery,
+  refresh,
+  moves,
   initialFilters,
   returnEntry,
   onVisit,
@@ -43,6 +48,14 @@ export function FavoritesList({
   onNext,
   onCommand,
 }: {
+  recovery?: ReactNode;
+  refresh?: () => void;
+  moves?: {
+    visit: object;
+    progress: FavoriteMoveBatch | null;
+    submit: (ids: string[], done: () => void) => void;
+    dismiss: () => void;
+  } | undefined;
   initialFilters?: FavoriteFilters | undefined;
   returnEntry?: string | undefined;
   onVisit?: (event: MouseEvent<HTMLAnchorElement>, id: string, filters: FavoriteFilters) => void;
@@ -63,10 +76,14 @@ export function FavoritesList({
   onCommand: (command: FavoriteCommand, onSuccess?: () => void) => void;
 }) {
   const [filters, setFilters] = useState(initialFilters ?? allEntries);
-  const [editor, setEditor] = useState<string | null>(null);
-  const editing = canUpdate && entries.some((entry) => entry.id === editor);
-  useEffect(() => {
-    if (!editing) setEditor(null);
+  // A refresh can replace every row. Keep only the local edit, never a former source projection.
+  const [draft, setDraft] = useState<{ id: string; text: string | null } | null>(null);
+  const editor = canUpdate ? draft?.id : undefined;
+  const editing = editor !== undefined;
+  useLayoutEffect(() => {
+    if (!canUpdate) setDraft(null);
+  }, [canUpdate]);
+  useLayoutEffect(() => {
     onEditing?.(editing);
     return () => onEditing?.(false);
   }, [editing, onEditing]);
@@ -78,12 +95,17 @@ export function FavoritesList({
     const kind = !target ? 'unavailable' : target.postId ? 'post' : 'discussion';
     return (filters.kind === 'all' || filters.kind === kind) && (!needle || (note && fold(note).includes(needle)));
   });
+  const [selected, setSelected] = useState<string[]>([]);
+  const progress = moves?.progress;
+  useLayoutEffect(() => {
+    setSelected((previous) => (previous.length ? [] : previous));
+  }, [moves?.visit, entries, filters, editing, updating]);
   const sortId = useId();
   const textId = useId();
   const kindId = useId();
   const returning = useRef(returnEntry);
   useEffect(() => {
-    if (!loading || !returning.current) return;
+    if (recovery || !loading || !returning.current) return;
     const cancel = () => {
       returning.current = undefined;
     };
@@ -95,13 +117,13 @@ export function FavoritesList({
       document.removeEventListener('keydown', cancel, true);
       document.removeEventListener('wheel', cancel, true);
     };
-  }, [loading]);
+  }, [loading, recovery]);
   const row = useRef<HTMLLIElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const moving = useRef(false);
   const savedEntry = useRef<string | null>(null);
   useEffect(() => {
-    if (loading || updating) return;
+    if (loading || updating || recovery) return;
     if (returning.current) {
       returning.current = undefined;
       const active = document.activeElement;
@@ -120,7 +142,44 @@ export function FavoritesList({
     if (!moving.current) return;
     moving.current = false;
     heading.current?.focus();
-  }, [loading, updating, textId, visible]);
+  }, [loading, updating, recovery, textId, visible]);
+  const detached = editing && draft && !entries.some((entry) => entry.id === editor) ? (
+    <section className="mx-auto max-w-3xl space-y-2 py-4 text-sm">
+      <p role="status">{m.favorites_draft_detached()}</p>
+      {draft.text !== null && (
+        <Textarea
+          aria-label={m.favorites_private_note()}
+          data-favorite-editor=""
+          readOnly
+          value={draft.text}
+          autoComplete="off"
+        />
+      )}
+      <div className="flex flex-wrap gap-2">
+        {!recovery && refresh && (
+          <Button type="button" className={controlClass} disabled={loading || updating} onClick={refresh}>
+            {m.status_retry()}
+          </Button>
+        )}
+        <Button
+          type="button"
+          variant="outline"
+          className={controlClass}
+          disabled={updating}
+          onClick={() => setDraft(null)}
+        >
+          {draft.text !== null ? m.favorites_draft_discard() : m.action_cancel()}
+        </Button>
+      </div>
+    </section>
+  ) : null;
+  if (recovery)
+    return (
+      <>
+        {detached}
+        {recovery}
+      </>
+    );
   const date = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'long', timeZone: 'UTC' });
   return (
     <div className="mx-auto w-full min-w-0 max-w-3xl space-y-4 pb-8 wrap-anywhere">
@@ -149,6 +208,7 @@ export function FavoritesList({
           </NativeSelect>
         </div>
       </div>
+      {detached}
       {entries.length || hasPrevious || hasNext || filtered ? (
         <fieldset disabled={editing || updating || loading} className="min-w-0 space-y-2 text-sm">
           <legend className="font-medium">{m.favorites_filter_page()}</legend>
@@ -218,9 +278,24 @@ export function FavoritesList({
               <FavoriteRow
                 key={entry.id}
                 entry={entry}
+                selection={
+                  moves && !progress
+                    ? {
+                        checked: selected.includes(entry.id),
+                        number: index + 1,
+                        toggle: () =>
+                          setSelected((ids) =>
+                            ids.includes(entry.id) ? ids.filter((id) => id !== entry.id) : [...ids, entry.id],
+                          ),
+                      }
+                    : undefined
+                }
                 rowRef={returnEntry === entry.id ? row : undefined}
                 onVisit={(event) => onVisit?.(event, entry.id, filters)}
-                onEdit={(open) => setEditor(open ? entry.id : null)}
+                draft={editor === entry.id ? (draft?.text ?? entry.note ?? '') : null}
+                onEdit={(text) =>
+                  setDraft(text === null ? null : { id: entry.id, text: text === (entry.note ?? '') ? null : text })
+                }
                 day={
                   sort === 'manual'
                     ? null
@@ -266,6 +341,44 @@ export function FavoritesList({
           </p>
         )}
       </div>
+      {moves && (progress || selected.length > 0) && (
+        <div className="sticky bottom-[var(--bottom-nav-height,0px)] z-10 flex flex-wrap items-center gap-2 border-t border-border bg-background py-3 text-sm">
+          {progress && (
+            <p role={progress.phase === 'moving' ? 'status' : 'alert'}>
+              {m.favorites_batch_progress({ count: progress.confirmed, total: progress.ids.length })}{' '}
+              {progress.phase === 'uncertain' && m.favorites_batch_uncertain()}
+              {progress.phase === 'stopped' && m.favorites_batch_stopped()}
+            </p>
+          )}
+          {(!progress || progress.phase === 'uncertain') && (
+            <Button
+              type="button"
+              className={controlClass}
+              disabled={loading || editing}
+              onClick={() =>
+                moves.submit(selected, () => {
+                  moving.current = true;
+                })
+              }
+            >
+              {progress ? m.favorites_batch_resume() : m.favorites_batch_move({ count: selected.length })}
+            </Button>
+          )}
+          {progress?.phase !== 'moving' && (
+            <Button
+              type="button"
+              variant="outline"
+              className={controlClass}
+              onClick={() => {
+                if (progress) moves.dismiss();
+                else setSelected([]);
+              }}
+            >
+              {progress ? m.favorites_batch_finish() : m.action_cancel()}
+            </Button>
+          )}
+        </div>
+      )}
       {hasPrevious || hasNext ? (
         <div className="flex min-w-0 flex-wrap gap-2">
           <Button
@@ -299,8 +412,10 @@ export function FavoritesList({
 }
 
 function FavoriteRow({
+  selection,
   rowRef,
   onVisit,
+  draft,
   onEdit,
   entry,
   day,
@@ -311,9 +426,11 @@ function FavoriteRow({
   canRemove,
   onCommand,
 }: {
+  selection: { checked: boolean; number: number; toggle: () => void } | undefined;
   rowRef: Ref<HTMLLIElement> | undefined;
   onVisit: (event: MouseEvent<HTMLAnchorElement>) => void;
-  onEdit: (open: boolean) => void;
+  draft: string | null;
+  onEdit: (text: string | null) => void;
   entry: FavoriteEntry;
   day: string | null;
   manual: boolean;
@@ -330,7 +447,6 @@ function FavoriteRow({
   const [removing, setRemoving] = useState(false);
   const remove = useRef<HTMLButtonElement>(null);
   const edit = useRef<HTMLButtonElement>(null);
-  const [draft, setDraft] = useState<string | null>(null);
   const open = canUpdate && draft !== null;
   const saved = useRef(false);
   useEffect(() => {
@@ -339,12 +455,12 @@ function FavoriteRow({
       if (document.activeElement === document.body) edit.current?.focus();
     }
   }, [busy, open]);
+  const selectId = useId();
   const noteId = useId();
   const note = draft?.trim() ? draft : null;
   useEffect(() => {
     if (!canRemove) setRemoving(false);
-    if (!canUpdate) setDraft(null);
-  }, [canUpdate, canRemove]);
+  }, [canRemove]);
   const target = entry.target;
   const Icon = !target ? Unlink : target.postId ? MessageCircle : MessagesSquare;
   const title = target?.title || m.threads_untitled();
@@ -388,11 +504,19 @@ function FavoriteRow({
           onOpenChange={(next) => {
             if (open && draft !== (entry.note ?? '')) return;
             if (next) setRemoving(false);
-            onEdit(next);
-            setDraft(next ? (entry.note ?? '') : null);
+            onEdit(next ? (entry.note ?? '') : null);
           }}
         >
           <div className="flex min-w-0 flex-wrap items-center gap-2">
+            {canMove && selection && (
+              <div className="inline-flex items-center gap-2">
+                <Checkbox id={selectId} checked={selection.checked} disabled={busy} onCheckedChange={selection.toggle} />
+                <label htmlFor={selectId} className="inline-flex min-h-11 items-center text-sm sm:min-h-9">
+                  {m.favorites_batch_select({ number: selection.number })}
+                  <span className="sr-only"> {target ? title : m.favorites_content_unavailable()}</span>
+                </label>
+              </div>
+            )}
             {canUpdate ? (
               <CollapsibleTrigger
                 className={controlClass}
@@ -469,8 +593,7 @@ function FavoriteRow({
                   if (busy) return;
                   onCommand({ kind: 'annotate', id: entry.id, note }, () => {
                     saved.current = true;
-                    onEdit(false);
-                    setDraft(null);
+                    onEdit(null);
                   });
                 }}
               >
@@ -484,7 +607,7 @@ function FavoriteRow({
                   value={draft}
                   disabled={busy}
                   maxLength={favoriteNoteLimit}
-                  onChange={(event) => setDraft(event.currentTarget.value)}
+                  onChange={(event) => onEdit(event.currentTarget.value)}
                 />
                 <p className="text-sm text-muted-foreground">{m.favorites_finish_edit()}</p>
                 <Button type="submit" size="sm" disabled={busy || note === entry.note} className={controlClass}>
@@ -497,8 +620,7 @@ function FavoriteRow({
                   disabled={busy}
                   className={controlClass}
                   onClick={() => {
-                    onEdit(false);
-                    setDraft(null);
+                    onEdit(null);
                     edit.current?.focus();
                   }}
                 >

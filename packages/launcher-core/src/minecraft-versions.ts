@@ -18,6 +18,7 @@ const manifestUrl = 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.
 const fabricBase = 'https://meta.fabricmc.net/v2/versions/loader/';
 const fabricLibraryRepositories = new Set(['https://maven.fabricmc.net/', 'https://libraries.minecraft.net/']);
 const forgeMetadata = 'https://files.minecraftforge.net/net/minecraftforge/forge/maven-metadata.json';
+const forgePromotions = 'https://files.minecraftforge.net/net/minecraftforge/forge/promotions_slim.json';
 const neoForgeMetadata = 'https://maven.neoforged.net/api/maven/versions/releases/net/neoforged/neoforge';
 const firstModernForge = '1.18';
 const firstNeoForge = '1.20.2';
@@ -26,6 +27,7 @@ const forgeId = /^(?:0|[1-9]\d{0,5})(?:\.(?:0|[1-9]\d{0,5})){2}$/u;
 const neoForgeBuild = /^(0|[1-9]\d{0,5})(-beta)?$/u;
 const neoForgeId = /^(?:0|[1-9]\d{0,5})(?:\.(?:0|[1-9]\d{0,5})){2,3}(?:-beta)?$/u;
 const ForgeCatalogue = v.record(v.string(), v.unknown());
+const ForgePromotions = v.object({ promos: v.record(v.string(), v.unknown()) });
 const ForgeReleases = v.pipe(v.array(v.string()), v.maxLength(1024));
 const NeoForgeCatalogue = v.object({ versions: v.pipe(v.array(v.string()), v.maxLength(8192)) });
 const sha1Pattern = /^[a-f\d]{40}$/u;
@@ -109,6 +111,7 @@ export class MinecraftVersions {
   private readonly games = new Map<string, CacheEntry<GameMetadata[]>>();
   private readonly fabric = new Map<string, CacheEntry<FabricLoaderVersion[]>>();
   private readonly forge = new Map<string, CacheEntry<v.InferOutput<typeof ForgeCatalogue>>>();
+  private readonly promotions = new Map<string, CacheEntry<v.InferOutput<typeof ForgePromotions>>>();
   private readonly neoForge = new Map<string, CacheEntry<v.InferOutput<typeof NeoForgeCatalogue>>>();
 
   constructor(private readonly fetcher: typeof fetch) {}
@@ -177,6 +180,23 @@ export class MinecraftVersions {
   }
 
   async listForgeVersions(version: string, signal?: AbortSignal): Promise<MinecraftLoaderVersion[]> {
+    const builds = await this.forgeBuilds(version, signal);
+    if (!builds.length) return builds;
+    const load = async () => {
+      const limit = AbortSignal.timeout(3500);
+      return v.parse(
+        ForgePromotions,
+        await this.resourceJson(forgePromotions, signal ? AbortSignal.any([signal, limit]) : limit),
+      );
+    };
+    // A missing promotion does not invalidate the list of installable releases.
+    const promotions = await (signal ? load() : cached(this.promotions, 'recommended', load)).catch(() => undefined);
+    signal?.throwIfAborted();
+    const recommended = promotions?.promos[version + '-recommended'];
+    return builds.map((build) => (build.id === recommended ? { ...build, recommended: true } : build));
+  }
+
+  private async forgeBuilds(version: string, signal?: AbortSignal): Promise<MinecraftLoaderVersion[]> {
     if (isEarlierMinecraftRelease(requireGameVersion(version), firstModernForge)) return [];
     const load = async () => v.parse(ForgeCatalogue, await this.resourceJson(forgeMetadata, signal));
     const catalogue = await (signal ? load() : cached(this.forge, 'releases', load));
@@ -292,11 +312,15 @@ export class MinecraftVersions {
         throw new Error(`Select a valid ${label} loader version.`);
       }
       const available = await (isForge
-        ? this.listForgeVersions(version, signal)
+        ? this.forgeBuilds(version, signal)
         : this.listNeoForgeVersions(version, signal));
       const selected = requested
         ? available.find(({ id }) => id === requested)
         : available.find(({ stable }) => stable);
+      if (!requested && available.length && !selected)
+        throw new Error(
+          `Only pre-release ${label} builds are available for Minecraft ${version}. Select an exact build or choose another Minecraft version.`,
+        );
       if (!selected) throw new Error(`The selected Minecraft release does not have this ${label} loader.`);
       if (version !== defaultMinecraftVersion) await this.gameMetadata(version, signal);
       return isForge
@@ -315,6 +339,10 @@ export class MinecraftVersions {
     if (version !== defaultMinecraftVersion) await this.gameMetadata(version, signal);
     const available = await this.loaderEntries(version, signal);
     const selected = requested ? available.find(({ id }) => id === requested) : available.find(({ stable }) => stable);
+    if (!requested && available.length && !selected)
+      throw new Error(
+        `Only pre-release Fabric builds are available for Minecraft ${version}. Select an exact build or choose another Minecraft version.`,
+      );
     if (!selected) throw new Error('The selected Minecraft release does not have this Fabric loader.');
     return { version, loader: 'fabric', fabricVersion: selected.id };
   }

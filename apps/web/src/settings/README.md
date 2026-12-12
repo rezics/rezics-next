@@ -36,7 +36,9 @@ confirmed Reading choices disabled with read-only guidance.
 The [Accounts directory](../accounts/management/pages.tsx) owns organization and responsibility lists.
 Personal Account opens no inventory. Direct `?managedAccount=` destinations still check their own target and
 return to the localized directory with the remaining query context. Account security opens the configured Auth
-destination. Payment methods, contribution progress and withdrawn proposals keep their own access checks.
+destination. Payment methods and contribution progress keep their own access checks. An author opens
+[withdrawn proposals](../features/catalogue/README.md#returning-to-a-recovered-proposal) on the same private
+page as the encyclopedia. Settings never loads the author's proposal list.
 
 ## Settings capabilities
 
@@ -314,6 +316,13 @@ advice.
 
 Removal uses the generated watch ID delete operation with the owner-supplied kind, expected revision, JSON-string idempotency key and the caller authorization on that same DELETE. KernelClient default authorization remains the inventory credential; an injected client still receives the selected removal credential on the explicit request headers. A confirmed removal applies only to that subscription episode; creating a later watch has a new identity. An uncertain result retains the original command, credential, idempotency key, expected revision and kind, and retries that episode rather than authority from a later render, row, session or kind selection. A refused replay also retains that original and its response-time retry deadline, but withdraws the current page disclosure and advice. A later deliberate read can reacquire advice without settling the original, even when the row is absent, present or revised; only its validated receipt settles it. Transient read failures retry the same kind and cursor; an invalid or expired cursor offers a deliberate first-page restart. Denied advice and native problem metadata stay visible. Refresh may update the visible page but never claims the command succeeded. Original retry requires current native removal advice plus the current session and its captured Retry-After deadline; read recovery has a separate captured deadline. The existing dirty-departure recovery guards a pending removal. Session, account or route retirement clears rows, unresolved intent and callbacks before another visit can act.
 
+For several removals, select individual subscriptions or all removable rows on the current page. Review the
+ordered list and confirm before sending anything. Changing the page, kind or Settings section clears the
+selection. Each selected subscription gets a separate key and the revision from that page. Send one DELETE
+at a time while the same viewer, credential, advice and visit remain current. Stop at the first missing or
+negative receipt. Show confirmed and unsent counts separately. Only the unresolved command can be retried,
+with its original key. Neither refresh nor retry resumes the remaining selection.
+
 Keep the existing thread watch toggle on the thread page. Settings does not add a second subscription inventory, board toggle, watcher census or producer.
 
 **Decision:** Settings removes the exact current thread or board subscription, including when its target is withheld; opening, returning or starting a later subscription does not acknowledge or replay that removal. The credential selected for that episode travels on the DELETE itself; factory defaults cannot replace it, and retirement drops the unresolved intent before another viewer can retry it.
@@ -328,7 +337,7 @@ Keep the existing thread watch toggle on the thread page. Settings does not add 
 
 **Decision:** Same-tab return keeps the current address, up to eight prior addresses and exact subscription ID, kind and revision in the Settings history entry. Return rereads that window; keyboard focus goes to its current disclosed stop control only after an exact native match and only if focus has not moved, while pointer return never changes focus. Missing, changed or withheld rows leave the current watches region available without scanning.
 
-**Cost:** One accepted page is limited to 20 rows and 262,144 UTF-8 JSON bytes. The active cursor and next cursor are each at most 4,096 UTF-16 code units; the previous-address stack retains at most eight such cursor strings (65,536 UTF-16 payload bytes), and the private same-tab return receipt is capped at 65,536 UTF-8 JSON bytes. Each page action makes at most one native request with limit 20. One controller keeps one active read, one accepted page and one unresolved original command; no earlier page bodies or background requests are retained. Native SQL and history growth are owned by Content. Browser growth coverage varies unrelated watches across 1, 10 and 100 sequential visits while checking request counts, retained rows and bytes, active controller release and command attempts.
+**Cost:** One accepted page is limited to 20 rows and 262,144 UTF-8 JSON bytes. The active cursor and next cursor are each at most 4,096 UTF-16 code units; the previous-address stack retains at most eight such cursor strings (65,536 UTF-16 payload bytes), and the private same-tab return receipt is capped at 65,536 UTF-8 JSON bytes. Each page read makes one native request with limit 20. A confirmed selection sends at most 20 sequential removals and never traverses a cursor. One controller keeps one active read, one accepted page and one unresolved original command; no earlier page bodies or background requests are retained. Native SQL and history growth are owned by Content. Browser growth coverage varies unrelated watches across 1, 10 and 100 sequential visits while checking request counts, retained rows and bytes, active controller release and command attempts.
 
 ## Muted discussions
 

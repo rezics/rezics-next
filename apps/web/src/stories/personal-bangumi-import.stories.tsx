@@ -328,6 +328,30 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 export const ReviewedSetNeedsConsent: Story = {};
 
+export const JumpToEditedTarget: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const sample = JSON.stringify({ format: BANGUMI_FORMAT, collections });
+    await userEvent.upload(
+      await canvas.findByLabelText(m.library_bangumi_file_label()),
+      new File([sample], 'collections.json', { type: 'application/json' }),
+    );
+    await userEvent.click(canvas.getByRole('button', { name: m.library_bangumi_upload() }));
+    const findTitle = () => canvas.getByRole('searchbox', { name: m.rwimportjump_find() });
+    const target = await canvas.findByLabelText(m.library_bangumi_target_id());
+    await userEvent.type(findTitle(), 'Momo');
+    const replacement = '0192f3a0-6c1e-7b2a-9d4e-00000000dddd';
+    await userEvent.type(target, replacement);
+    await userEvent.keyboard('{Backspace}');
+    const jump = canvas.getByRole('button', { name: m.rwimportjump_next() });
+    jump.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(canvas.getByRole('heading', { level: 3, name: collections[1]!.subject.name })).toHaveFocus();
+    await expect(findTitle()).toHaveValue('Momo');
+    await expect(canvas.getByLabelText(m.library_bangumi_target_id())).toHaveValue(replacement.slice(0, -1));
+  },
+};
+
 export const ObservedPreviousAndFirst: Story = { args: { navigation: 'observed' } };
 export const FailedPreviousExactRetry: Story = { args: { navigation: 'failed-previous' } };
 export const RetainedEdgeFirst: Story = { args: { navigation: 'retained-edge' } };

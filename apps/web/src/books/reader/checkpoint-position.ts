@@ -27,6 +27,7 @@ export type ReaderPassagePosition = CheckpointPosition & {
   revealQuotation: (blockId: string, target: QuotationTarget, controls: HTMLElement | null) => Promise<QuotationReveal>;
 };
 
+/** Address compatibility alone cannot distinguish translations that share a canonical source. */
 export function matchesCheckpointChapter(address: CheckpointAddress, page: BookPage): boolean {
   return (
     page.kind === 'chapter' &&
@@ -36,6 +37,16 @@ export function matchesCheckpointChapter(address: CheckpointAddress, page: BookP
     // An omitted key selects the canonical default; the complete body tuple still binds this position.
     (address.bodyLanguage === undefined || address.bodyLanguage === page.address.selection.bodyLanguage) &&
     sameBookBody(checkpointBody(address), page.address.selection.body)
+  );
+}
+
+/** Position transfers also need the language resolved for this exact saved address. */
+export function matchesResolvedCheckpoint(checkpoint: Extract<CheckpointView, { state: 'saved' }>, page: BookPage) {
+  return (
+    page.kind === 'chapter' &&
+    checkpoint.resume.availability === 'available' &&
+    (checkpoint.address.bodyLanguage ?? checkpoint.resume.canonicalLanguage) === page.address.selection.bodyLanguage &&
+    matchesCheckpointChapter(checkpoint.address, page)
   );
 }
 
@@ -249,9 +260,8 @@ export function createCheckpointPosition(
         !page ||
         moved ||
         checkpoint.state !== 'saved' ||
-        checkpoint.resume.availability !== 'available' ||
         !checkpoint.address.documentPosition ||
-        !matchesCheckpointChapter(checkpoint.address, page)
+        !matchesResolvedCheckpoint(checkpoint, page)
       )
         return;
       const anchor = checkpointAnchor(body, checkpoint.address.documentPosition.blockId);

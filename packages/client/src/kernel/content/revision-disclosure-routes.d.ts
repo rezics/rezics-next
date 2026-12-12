@@ -15109,6 +15109,7 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                                     position: string;
                                 } | null;
                                 hasPoll?: true;
+                                answerSelectionEnabled?: true;
                                 reviewContext?: {
                                     source: {
                                         threadId: string;
@@ -16518,6 +16519,7 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                             limit?: string | number;
                             sort?: "active" | "hot" | "newest" | "oldest";
                             query?: string;
+                            questionsOnly?: "yes";
                             questionStatus?: "answered" | "no-public-replies" | "unaccepted";
                             kind: "discussion" | "review";
                         };
@@ -18623,6 +18625,11 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                                     postId: string;
                                     revisionId: string;
                                 } | null;
+                                canChange?: true;
+                                writerOpening?: {
+                                    revisionId: string;
+                                    securityRevision: string;
+                                };
                                 canClear?: true;
                             };
                             400: Response | {

@@ -161,8 +161,13 @@ test('actual zero and a long formatted count retain native control order, exact 
   expect(scalars()).toEqual(['0', String(Number.MAX_SAFE_INTEGER)]);
   expect(targetRegion().textContent).toContain(new Intl.NumberFormat('en').format(Number.MAX_SAFE_INTEGER));
   const links = [...host.querySelectorAll<HTMLAnchorElement>('a')];
-  expect(links.map((link) => link.getAttribute('href'))).toEqual(['/en/library', '/en/library/following']);
-  expect(links.map((link) => link.textContent)).toEqual([m.nav_library(), m.library_nav_following()]);
+  const expected = ['/en/library', '/en/library/following', `/en/collections/${target.targetId}`];
+  expect(links.map((link) => link.getAttribute('href'))).toEqual(expected);
+  expect(links.map((link) => link.textContent)).toEqual([
+    m.nav_library(),
+    m.library_nav_following(),
+    m.rw_collections_back(),
+  ]);
   const destinations: string[] = [];
   for (const link of links) {
     link.addEventListener(
@@ -175,7 +180,7 @@ test('actual zero and a long formatted count retain native control order, exact 
     );
     link.click();
   }
-  expect(destinations).toEqual(['/en/library', '/en/library/following']);
+  expect(destinations).toEqual(expected);
   expect(reload().textContent).toBe(m.library_follow_counts_reload());
   expect(reload().classList.contains('h-auto')).toBe(true);
   await focusAndResize();
@@ -194,6 +199,7 @@ test('actual zero and a long formatted count retain native control order, exact 
   });
   expect(reload().disabled).toBe(true);
   expect(scalars()).toEqual([]);
+  expect(targetRegion().querySelector('a')).toBeNull();
   expect(outgoingRegion().getAttribute('aria-busy')).toBe('true');
   await act(async () => {
     reload().click();
@@ -205,8 +211,60 @@ test('actual zero and a long formatted count retain native control order, exact 
     await tick();
   });
   expect(scalars()).toEqual(['0', String(Number.MAX_SAFE_INTEGER)]);
+  expect(targetRegion().querySelector('a')?.getAttribute('href')).toBe(expected[2]);
   expect(reload().disabled).toBe(false);
   expect(calls).toHaveLength(4);
+});
+
+test('a matched Realm zero returns to management independently of outgoing follows and membership', async () => {
+  locale = 'de';
+  const realm = { targetType: 'realm' as const, targetId: target.targetId };
+  const href = `/de/library/follow-counts?targetType=realm&targetId=${realm.targetId}`;
+  context = realm;
+  window.document.documentElement.lang = locale;
+  window.history.replaceState(null, '', href);
+  router.history.replace(href);
+  await router.load();
+  reply = (outgoing) => (outgoing ? response(true, 7) : Response.json({ ...realm, followerCount: 0 }));
+  await paint();
+  expect(scalars(outgoingRegion())).toEqual(['7']);
+  expect(scalars(targetRegion())).toEqual(['0']);
+  expect(targetRegion().querySelector('h2')?.textContent).toBe(m.rwrealmcounts_followers());
+  expect(targetRegion().textContent).toContain(m.rwcountback_membership());
+  const link = targetRegion().querySelector('a')!;
+  expect(link.textContent).toBe(m.rw_realm_manage());
+  expect(link.getAttribute('href')).toBe(`/de/realms/${realm.targetId}/manage`);
+  expect(link.closest('details')).toBeNull();
+  await focusAndResize();
+
+  // A cached anchor can still receive a click before React paints the invalidation.
+  let blocked = false;
+  host.addEventListener(
+    'click',
+    (event) => {
+      blocked = event.defaultPrevented;
+      event.preventDefault();
+    },
+    { once: true },
+  );
+  await act(async () => {
+    void client.invalidateQueries({ queryKey: ['library-private-follow-counts'], refetchType: 'none' });
+    link.click();
+    await tick();
+  });
+  expect(blocked).toBe(true);
+  expect(targetRegion().querySelector('a')).toBeNull();
+
+  // The same ID under a different target type cannot authorize either return destination.
+  reply = (outgoing) => response(outgoing, 5);
+  await act(async () => {
+    reload().click();
+    await tick();
+  });
+  expect(scalars(outgoingRegion())).toEqual(['5']);
+  expect(scalars(targetRegion())).toEqual([]);
+  expect(targetRegion().querySelector('a')).toBeNull();
+  expect(targetRegion().textContent).not.toContain(m.rwcountback_membership());
 });
 
 for (const status of [404, 503]) {
@@ -216,6 +274,7 @@ for (const status of [404, 503]) {
     await paint();
     expect(scalars(outgoingRegion())).toEqual(['0']);
     expect(scalars(targetRegion())).toEqual([]);
+    expect(targetRegion().querySelector('a')).toBeNull();
     const alert = targetRegion().querySelector('[role="alert"]')!;
     expect(alert.getAttribute('aria-labelledby')).toBe('target-count-heading');
     expect(alert.textContent).toContain(
@@ -234,6 +293,7 @@ test('outgoing unavailability preserves target zero and exact date guidance; mal
   await paint();
   expect(scalars(outgoingRegion())).toEqual([]);
   expect(scalars(targetRegion())).toEqual(['0']);
+  expect(targetRegion().querySelector('a')?.getAttribute('href')).toBe(`/en/collections/${target.targetId}`);
   const formatted = new Intl.DateTimeFormat('en', { dateStyle: 'short', timeStyle: 'short' }).format(Date.parse(date));
   expect(outgoingRegion().textContent).toContain(m.library_follow_counts_retry_at({ value: formatted }));
   await focusAndResize();
@@ -306,7 +366,15 @@ test('invalid target context keeps outgoing zero, gives context guidance and dis
   expect(targetRegion().querySelector('details')).toBeNull();
   expect(calls).toHaveLength(1);
   expect(new URL(calls[0]!.url).pathname).toBe('/v1/followCounts/outgoing');
+  const field = targetRegion().querySelector<HTMLInputElement>('input[name="targetId"]')!;
+  field.value = target.targetId;
   await focusAndResize();
+  expect(field.value).toBe(target.targetId);
+  await act(async () => {
+    client.setQueryData(sessionQuery.queryKey, { state: 'signed-out', subject: null, csrfToken: null });
+  });
+  expect(field.isConnected).toBe(false);
+  expect(host.querySelector<HTMLInputElement>('input[name="targetId"]')?.value ?? '').toBe('');
 });
 
 test('admission withdrawal retires private output and reload, including late responses; sign-out preserves both exact return links', async () => {

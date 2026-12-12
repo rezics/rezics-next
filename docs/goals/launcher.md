@@ -7,15 +7,19 @@ The same workbench handles demanding games such as Minecraft Java. Players can r
 workspace and add a new game's loader without waiting for a Launcher upgrade. A person or agent can build,
 test, share and improve that support. Another player can use it without an agent or developer tools.
 
-The [Launcher owner contract](../launcher.md) defines shared UI, plugins, supported Minecraft lanes, data
-custody and distribution. The [Minecraft source comparison](../research/minecraft-launcher-maturity-codex.md)
-records the upstream evidence for the supported journey and provider boundaries.
+The [Launcher owner contract](../launcher.md) defines shared UI, plugins, game support, data custody and
+distribution. [The six stages](../launcher/workbench.md#delivery-stages) connect local use to community
+distribution. [Visual novels](../research/launcher-visual-novels.md) and [Minecraft Java](../research/launcher-minecraft-capabilities.md)
+exercise the first two game families.
 
 ## Done when
 
 - A fresh profile offers sign-in and offline mode. Development uses a clearly labeled mock. Restart, loss of
   connectivity, sign-out and switching modes preserve local installations, settings, mods and backups.
   Explicit online actions explain their requirements. Game-specific authorization remains separate.
+- A local player can keep the game list visible, filter and sort a cover grid, import Steam and standalone
+  games, and create manual or dynamic collections. A provider's collection can offer its own actions.
+  Detaching an instance survives restart without changing launchability, save history or other memberships.
 - An independent author can use the [SDK](../launcher/extension-sdk.md) to add game support. A second author
   can target that game with a separate loader, change its rules, test on fixtures and ship a portable package.
   A player can review the source, change an enabled mod, reorder a list, recover a configuration and disable
@@ -23,6 +27,9 @@ records the upstream evidence for the supported journey and provider boundaries.
 - Players can replace the default library view, invoke contributed commands and inspect game and Overlay
   contributions. Agent and desktop operations enforce the same review and file boundaries. The stock game
   integrations migrate to public extension points as those contracts gain equivalent capability.
+- A missing, inactive, incompatible or cyclic requirement explains which extension is waiting and why.
+  Resolving a blocker restores eligible contributions. Updating a transitive provider invalidates stale
+  file reviews. Optional integrations remain optional.
 - An author can publish a reviewed package on GitHub Releases and share its URL directly. The client pins
   the repository and release, detects a replaced asset and retains the installed version offline. The same
   package works through file transfer. REZICS discovery can refer to the external release.
@@ -41,8 +48,13 @@ records the upstream evidence for the supported journey and provider boundaries.
   or import, progress and cancellation, file repair, world entry and a second launch. A player's exact
   compatible mods and pack state survive interruption and retry. The Launcher explains an incompatible
   selection or failed process using its actual evidence.
-- A local VN shows available metadata for the chosen install and can link to a selected REZICS Subject.
+- Two editions of a visual novel can share a Subject while retaining different local catalog records,
+  launch presets, routes, private notes and saves. A reader can import several recognized engines,
+  filter by progress, revise a save location or restore an archived edition with the same identity.
   A fixture and a representative Ren'Py installation exercise known and unknown metadata paths.
+- Two Minecraft instances can use different player profiles, change their own mods and manage resource
+  and shader ZIPs independently. A mod-owned resource manager must verify the target mod and grant
+  before changing data. An offline player cannot bypass ownership checks or inherit a Microsoft token.
 - A curator can publish an exact open-source game release with a source commit and declared licence.
   A player reviews and installs the compatible executable, starts it, then repairs a failed start and
   resumes the same save in the original instance. Reject a same-size invalid artifact before publication.
@@ -78,5 +90,7 @@ and input. Licensed Minecraft qualification also needs the REZICS public-client 
 Services and a licensed Java account to verify sign-in, world entry and a second launch. Provider integrations
 follow their own approval and distribution rules.
 
-The desktop opens the REZICS Web Library for sign-in. The Host's authorized shelf read was exercised against
-a local Kernel. A live interoperability check requires a provisioned REZICS CLI or MCP session.
+The distribution build opens the REZICS Web Library for sign-in. [Desktop shelf authorization](../launcher/rezics-shelf.md)
+is an explicit, short-lived read. Production preference grants and service-side publishing extensions remain
+in the [cloud](../launcher/cloud-sync.md#rezics-service-responsibilities) and [marketplace](../launcher/marketplace.md#rezics-catalogue-boundary)
+inventories.

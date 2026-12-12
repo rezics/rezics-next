@@ -31,6 +31,7 @@ test('Explain why a currently selected value is being read through existing curr
   expect(view).toContain(m.context_global());
   expect(view).toContain('/sources');
   expect(view).toContain('/changes');
+  expect(view).not.toContain('/changes?revision=');
   expect(view).toContain('candidateField=schema%3Aisbn');
   expect(view).not.toContain('UNSELECTED PRIVATE ALTERNATIVE');
   expect(JSON.stringify(result)).not.toContain('PRIVATE SOURCE');
@@ -184,6 +185,38 @@ test('current unresolved, concealed, changed and unknown values remain different
     reader: { spoilerLevel: 1, suitability: 'blur' },
   });
   expect(html(revealed)).toContain('9780156012195');
+});
+
+test('the recorded change links to the selected proposal revision, never the decision or latest revision', async () => {
+  const fixture = valueExplanationFixture('recorded');
+  const result = await fixture.transport();
+  if (result.kind !== 'ready' || result.page.change?.kind !== 'ready') throw new Error('Expected a recorded change');
+  const { page } = result;
+  const { detail } = result.page.change;
+  if (detail.summary.kind !== 'candidate') throw new Error('Expected the proposal for the selected statement');
+  const before = fixture.calls.length;
+  const view = html(result);
+  expect(view).toContain(`href="${page.href}/changes?revision=2"`);
+  expect(view).toContain(m.rwhistref_link({ revision: '2' }));
+  expect(view).toContain(`href="${page.href}/changes"`);
+  expect(view).not.toContain('/changes?revision=6');
+  expect(view).not.toContain('/changes?revision=99');
+  expect(fixture.calls.filter((call) => call.path.includes('/revisions/'))).toHaveLength(1);
+  for (const mismatch of [
+    { ...detail, id: crypto.randomUUID() },
+    { ...detail, revision: 99 },
+    { ...detail, summary: { ...detail.summary, candidate: crypto.randomUUID() } },
+    { ...detail, summary: { ...detail.summary, property: 'schema:name' } },
+    { ...detail, summary: { ...detail.summary, context: crypto.randomUUID() } },
+    { ...detail, summary: { kind: 'limited' as const } },
+  ]) {
+    const limited = html({ ...result, page: { ...page, change: { kind: 'ready', detail: mismatch } } });
+    expect(limited).not.toContain('/changes?revision=');
+    expect(limited).toContain(`href="${page.href}/changes"`);
+    if (mismatch.summary.kind === 'limited') expect(limited).toContain(m.changes_limited());
+  }
+  expect(html({ ...result, page: { ...page, href: `${page.href}?via=private` } })).not.toContain('revision=2');
+  expect(fixture.calls).toHaveLength(before);
 });
 
 test('documents use only the current authorized representation and the existing renderer; safe details must match the selected origin', async () => {

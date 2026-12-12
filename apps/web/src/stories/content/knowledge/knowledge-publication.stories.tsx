@@ -31,6 +31,7 @@ const notebookId = '0192f3a0-6c1e-7b2a-9d4e-000000000010';
 const revisionB = '0192f3a0-6c1e-7b2a-9d4e-000000000011';
 const viewer = '0192f3a0-6c1e-7b2a-9d4e-000000000099';
 const csrfToken = 'illustrative-publication-session';
+const documentTitle = 'How a promise at the station changes the last scene of the journey';
 const access: Extract<KnowledgePrivatePageAccess, { state: 'ready' }> = {
   state: 'ready',
   viewer,
@@ -53,12 +54,16 @@ function illustrativeOperations(scenario: Scenario): KnowledgePrivateOperations 
     documentId: knowledgeDocumentId,
     revisionId: knowledgeRevisionId,
     publicationId: scenario === 'Withdrawn' ? knowledgePublicationId : null,
-    title: 'How a character changes across a scene',
+    title: documentTitle,
     language: 'en',
     licence: 'CC-BY-SA-4.0',
     subjectIds: [knowledgeSubjectId],
     body: knowledgeBody(
-      'The scene begins with an avoided decision. A small promise changes what the character is willing to risk. This saved analysis can be reviewed independently of later private notes.',
+      [
+        'At the station, Mira says she will wait until the last train. It sounds like a way to put off a decision. She keeps one hand on the handle of her case.',
+        'The clock above the ticket window is broken. Each time a train arrives, she has to ask someone on the platform how late it is. By the third train she knows the porter by name.',
+        'The final scene repeats the opening image of an empty bench. This time the case is under it, and Mira has gone to meet the train. The promise has changed what she is willing to risk.',
+      ].join('\n\n'),
     ),
   };
   return {
@@ -165,7 +170,11 @@ type Story = StoryObj<typeof meta>;
 
 async function review(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
-  await userEvent.click(await canvas.findByText(m.knowledge_workspace_tools(), { selector: 'summary' }));
+  const shortcut = await canvas.findByRole('button', { name: m.knowledge_publication_heading() });
+  shortcut.focus();
+  await userEvent.keyboard('{Enter}');
+  await expect(canvas.getByRole('heading', { level: 2, name: m.knowledge_publication_heading() })).toHaveFocus();
+  await expect(canvas.queryByRole('button', { name: m.knowledge_publication_confirm() })).toBeNull();
   const button = await canvas.findByRole('button', { name: m.knowledge_publication_review() });
   await userEvent.click(button);
   await expect(await canvas.findByText(m.knowledge_publication_private_review())).toBeVisible();
@@ -175,6 +184,19 @@ async function review(canvasElement: HTMLElement) {
 export const Review: Story = {
   args: { scenario: 'Review' },
   play: async ({ canvasElement }) => {
+    const visit = within(canvasElement);
+    const heading = await visit.findByRole('heading', { level: 1, name: documentTitle });
+    await expect(within(heading).getByText(documentTitle, { selector: 'bdi' })).toBeVisible();
+    const title = within(heading).getByLabelText(m.knowledge_private_document_title(), { selector: 'input' });
+    await userEvent.click(title);
+    await userEvent.click(visit.getByRole('button', { name: m.knowledge_history_heading() }));
+    const history = visit.getByRole('region', { name: m.knowledge_history_heading() });
+    await expect(history).toHaveFocus();
+    await expect(within(history).getByRole('button', { name: m.knowledge_history_open() })).toBeDisabled();
+    await expect(visit.queryByRole('button', { name: m.knowledge_publication_review() })).toBeNull();
+    await userEvent.click(visit.getByRole('button', { name: m.rwkbactions_return() }));
+    await expect(title).toHaveFocus();
+    await expect(title).toHaveValue(documentTitle);
     const canvas = await review(canvasElement);
     const confirm = canvas.getByRole('button', { name: m.knowledge_publication_confirm() });
     await expect(confirm).toBeEnabled();

@@ -1,10 +1,12 @@
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
+import { ListRow } from '@rezics/ui/list-row';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type RefObject } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { useSettingsSessionOwner } from '../../settings/settings-session-owner';
 import { candidateSession, useCatalogueLifetime } from '../../subject/candidate-lifetime';
 import type { NativeOperationAvailability } from '../../subject/candidate-contract';
 import { subjectHref } from '../../subject/subject-href';
+import { usePageVisitHost } from '../pages/visit-host-port';
 import { changeOwnContribution, rereadOwnContribution } from './contribution-lifecycle-actions';
 import { ContributionLifecycle } from './contribution-lifecycle-view';
 import type { ContributionAddress, ContributionAvailability, ContributionTransport } from './contribution-lifecycle';
@@ -29,12 +31,71 @@ type LiveProposal = {
 };
 const actionClass = 'h-auto min-h-9 max-w-full whitespace-normal wrap-anywhere max-md:min-h-11 pointer-coarse:min-h-11';
 
-/** Settings supplies the own-account entry. Every private read stays on that prepared browser observation. */
-export const ProposalRecoverySettings = candidateSession(function ProposalRecoverySettings(props: OwnAccount) {
+type DirectoryVisit = OwnAccount & {
+  owner: ReturnType<typeof useSettingsSessionOwner>;
+  opened: RefObject<number | null>;
+  region: RefObject<HTMLElement | null>;
+};
+
+function ReopenDirectory({ locale }: { locale: string }) {
+  const o = { locale: locale as never };
+  return (
+    <>
+      <p role="status">{m.rwdirectoryfix_unavailable({}, o)}</p>
+      <a
+        className={buttonVariants({ variant: 'outline', className: actionClass })}
+        href={`/${encodeURIComponent(locale)}/my/withdrawn-proposals`}
+      >
+        {m.shell_client_reload({}, o)}
+      </a>
+    </>
+  );
+}
+
+/** The visit outlives candidate boundary remounts. A replacement reader must reopen the page. */
+export function ProposalRecoveryDirectory(props: OwnAccount) {
   const { accountId, csrfToken, locale } = props;
   const owner = useSettingsSessionOwner(csrfToken, accountId);
+  const [entry] = useState(() => ({ accountId, csrfToken, locale, owner }));
+  const opened = useRef<number | null>(null);
+  const region = useRef<HTMLElement>(null);
+  const sameVisit =
+    entry.owner === owner && entry.accountId === accountId && entry.csrfToken === csrfToken && entry.locale === locale;
+  return (
+    <section
+      ref={region}
+      aria-label={m.proposal_recovery_title({}, { locale: locale as never })}
+      tabIndex={-1}
+      className="min-w-0 scroll-mt-24 space-y-4 focus-visible:outline-2 focus-visible:outline-ring"
+    >
+      {sameVisit ? (
+        <DirectoryReader {...entry} opened={opened} region={region} />
+      ) : (
+        <ReopenDirectory locale={locale} />
+      )}
+    </section>
+  );
+}
+
+const DirectoryReader = candidateSession(function DirectoryReader(props: DirectoryVisit) {
+  const { accountId, csrfToken, locale, owner, opened } = props;
   const work = useCatalogueLifetime(JSON.stringify(['withdrawn-proposals', accountId, locale, csrfToken]));
-  return <Recovery key={work.generation} {...props} owner={owner} work={work} />;
+  const host = usePageVisitHost();
+  const [mounted, setMounted] = useState(false);
+  // The first render can see a populated query before either browser subscription is installed.
+  useEffect(() => setMounted(true), []);
+  if (!mounted) return <p role="status">{m.contribution_loading({}, { locale: locale as never })}</p>;
+  if (
+    !csrfToken ||
+    owner?.subject !== accountId ||
+    owner.credential() !== csrfToken ||
+    host.captureBrowserObservation().reader !== accountId ||
+    work.reader !== accountId ||
+    !work.live() ||
+    (opened.current !== null && opened.current !== work.generation)
+  )
+    return <ReopenDirectory locale={locale} />;
+  return <Recovery key={work.generation} {...props} work={work} />;
 });
 
 function Recovery({
@@ -42,9 +103,10 @@ function Recovery({
   csrfToken,
   locale,
   owner,
+  opened,
+  region,
   work,
-}: OwnAccount & {
-  owner: ReturnType<typeof useSettingsSessionOwner>;
+}: DirectoryVisit & {
   work: ReturnType<typeof useCatalogueLifetime>;
 }) {
   const [read, setRead] = useState<ListRead>({ kind: 'idle' });
@@ -53,25 +115,43 @@ function Recovery({
   const [available, setAvailable] = useState<LiveProposal | null>(null);
   const latest = useRef<LiveProposal | null>(null);
   const rowHeading = useRef<HTMLHeadingElement>(null);
+  const returnRow = useRef<WithdrawnProposal | null>(null);
   const pending = useRef(false);
   const selected = useRef<ContributionAddress | null>(null);
   const currentRead = useRef(read);
   const session = useRef<string | undefined>(undefined);
-  const heading = useRef<HTMLHeadingElement>(null);
   const headingId = useId();
   const o = { locale: locale as never };
   const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' });
-  const credential = () =>
-    work.reader === accountId && work.live() && owner?.subject === accountId && owner.credential() === csrfToken
-      ? csrfToken
-      : null;
-  function setList(next: ListRead) {
+  const credential = useCallback(
+    () =>
+      work.reader === accountId && work.live() && owner?.subject === accountId && owner.credential() === csrfToken
+        ? csrfToken
+        : null,
+    [accountId, csrfToken, owner, work],
+  );
+  const setList = useCallback((next: ListRead) => {
     currentRead.current = next;
     setRead(next);
-  }
+  }, []);
   useLayoutEffect(() => {
     if (selection) rowHeading.current?.focus();
   }, [selection]);
+  useLayoutEffect(() => {
+    const previous = returnRow.current;
+    if (!previous || read.kind !== 'observed') return;
+    returnRow.current = null;
+    const panel = region.current;
+    if (!panel || panel.ownerDocument.activeElement !== panel || !credential() || read.result.kind !== 'ready') return;
+    const sameRow = read.result.proposals.some(
+      (row) =>
+        row.candidate === previous.candidate &&
+        row.subject === previous.subject &&
+        row.property === previous.property &&
+        row.deletedAt === previous.deletedAt,
+    );
+    if (sameRow) panel.ownerDocument.getElementById(`${headingId}-${previous.candidate}-review`)?.focus();
+  }, [credential, headingId, read, region]);
 
   function clearReturn() {
     latest.current = null;
@@ -111,30 +191,39 @@ function Recovery({
     setAvailable(latest.current);
   }
 
-  async function load(request: ProposalRecoveryRequest = {}) {
-    const token = credential();
-    if (!token || pending.current || selected.current) return;
-    pending.current = true;
-    heading.current?.focus();
-    setList({ kind: 'pending', request });
-    try {
-      let result: ProposalRecoveryRead;
+  const load = useCallback(
+    async (request: ProposalRecoveryRequest = {}) => {
+      const token = credential();
+      if (!token || pending.current || selected.current) return;
+      pending.current = true;
+      if (currentRead.current.kind !== 'idle') region.current?.focus();
+      setList({ kind: 'pending', request });
       try {
-        result = await readOwnWithdrawnProposals({
-          data: { ...request, expectedReader: accountId },
-          headers: { 'X-CSRF-Token': token },
-        });
-      } catch {
-        result = { kind: 'unavailable' };
+        let result: ProposalRecoveryRead;
+        try {
+          result = await readOwnWithdrawnProposals({
+            data: { ...request, expectedReader: accountId },
+            headers: { 'X-CSRF-Token': token },
+          });
+        } catch {
+          result = { kind: 'unavailable' };
+        }
+        if (credential() !== token) return;
+        if (result.kind === 'ready') session.current = result.session;
+        if (result.kind === 'denied') session.current = undefined;
+        setList({ kind: 'observed', request, result });
+      } finally {
+        pending.current = false;
       }
-      if (credential() !== token) return;
-      if (result.kind === 'ready') session.current = result.session;
-      if (result.kind === 'denied') session.current = undefined;
-      setList({ kind: 'observed', request, result });
-    } finally {
-      pending.current = false;
-    }
-  }
+    },
+    [accountId, credential, region, setList],
+  );
+
+  useEffect(() => {
+    if (opened.current !== null || !credential()) return;
+    opened.current = work.generation;
+    void load();
+  }, [credential, load, opened, work]);
 
   function open(proposal: WithdrawnProposal) {
     if (!credential() || pending.current || selected.current || currentRead.current !== read) return;
@@ -223,22 +312,14 @@ function Recovery({
     );
   }
 
-  if (!credential()) return null;
+  if (!credential()) return <ReopenDirectory locale={locale} />;
   const result = read.kind === 'observed' ? read.result : undefined;
   return (
-    <section aria-labelledby={headingId} className="min-w-0 space-y-3 border-t border-border pt-4">
-      <h2 ref={heading} id={headingId} tabIndex={-1} className="scroll-mt-24 text-lg font-semibold">
-        {m.proposal_recovery_title({}, o)}
-      </h2>
-      {read.kind === 'idle' && (
-        <Button type="button" variant="outline" className={actionClass} onClick={() => void load()}>
-          {m.proposal_recovery_find({}, o)}
-        </Button>
-      )}
-      {read.kind === 'pending' && <p role="status">{m.contribution_loading({}, o)}</p>}
+    <>
+      {read.kind !== 'observed' && <p role="status">{m.contribution_loading({}, o)}</p>}
       {read.kind === 'observed' && result && result.kind !== 'ready' && (
-        <>
-          <p role="status">
+        <div className="flex flex-wrap gap-2">
+          <p role="status" className="basis-full">
             {result.kind === 'denied'
               ? m.proposal_recovery_denied({}, o)
               : result.kind === 'invalid'
@@ -255,7 +336,7 @@ function Recovery({
               {m.contribution_retry({}, o)}
             </Button>
           )}
-          {result.kind !== 'denied' && read.request.cursor && (
+          {(result.kind === 'invalid' || (result.kind === 'unavailable' && read.request.cursor)) && (
             <Button
               type="button"
               variant="outline"
@@ -265,7 +346,7 @@ function Recovery({
               {m.settings_managed_first_page({}, o)}
             </Button>
           )}
-        </>
+        </div>
       )}
       {read.kind === 'observed' && result?.kind === 'ready' && (
         <>
@@ -275,119 +356,138 @@ function Recovery({
             </p>
           )}
           {result.proposals.length > 0 && (
-            <ul className="min-w-0 divide-y">
+            <ul className="min-w-0 space-y-3">
               {result.proposals.map((proposal) => {
                 const address = selection?.candidate === proposal.candidate ? selection : null;
                 const live = available?.address === address ? available : null;
                 const rowId = `${headingId}-${proposal.candidate}`;
+                const showDates = !address || withdrawn;
+                const description = [`${rowId}-summary`, showDates && `${rowId}-times`, `${rowId}-identity`]
+                  .filter(Boolean)
+                  .join(' ');
                 return (
-                  <li key={proposal.candidate} className="min-w-0 space-y-3 py-3">
-                    <h3
-                      id={rowId}
-                      ref={address ? rowHeading : undefined}
-                      tabIndex={-1}
-                      aria-describedby={`${rowId}-identity`}
-                      className="scroll-mt-24 font-semibold wrap-anywhere focus-visible:outline-2 focus-visible:outline-ring"
-                    >
-                      <bdi>{proposal.subjectLabel ?? proposal.subject}</bdi>
-                    </h3>
+                  <ListRow
+                    key={proposal.candidate}
+                    className="grid min-w-0 gap-x-6 gap-y-3 py-3 wrap-anywhere md:grid-cols-[minmax(0,1fr)_minmax(0,40%)]"
+                  >
+                    <div className="min-w-0 space-y-1">
+                      <h2
+                        id={rowId}
+                        ref={address ? rowHeading : undefined}
+                        tabIndex={-1}
+                        aria-describedby={description}
+                        className="scroll-mt-24 text-lg font-semibold focus-visible:outline-2 focus-visible:outline-ring"
+                      >
+                        <bdi>{proposal.subjectLabel ?? proposal.subject}</bdi>
+                      </h2>
+                      <p id={`${rowId}-summary`} className="text-sm">
+                        <span className="text-muted-foreground">{m.candidate_field({}, o)}</span>{' '}
+                        <bdi className="font-medium">{proposal.property}</bdi>
+                      </p>
+                    </div>
+                    {showDates && (
+                      <dl
+                        id={`${rowId}-times`}
+                        className="grid min-w-0 grid-cols-[minmax(0,auto)_minmax(0,1fr)] content-start gap-x-3 gap-y-1 text-sm tabular-nums"
+                      >
+                        <dt className="font-medium">{m.proposal_recovery_deadline({}, o)}</dt>
+                        <dd className="font-medium">
+                          <time dateTime={proposal.purgeAfter}>{date.format(new Date(proposal.purgeAfter))}</time>
+                        </dd>
+                        <dt className="text-muted-foreground">{m.proposal_recovery_withdrawn({}, o)}</dt>
+                        <dd className="text-muted-foreground">
+                          <time dateTime={proposal.deletedAt}>{date.format(new Date(proposal.deletedAt))}</time>
+                        </dd>
+                      </dl>
+                    )}
                     <dl
                       id={`${rowId}-identity`}
-                      className="grid min-w-0 grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm wrap-anywhere [&>dt]:text-muted-foreground"
+                      className="grid min-w-0 grid-cols-[minmax(0,auto)_minmax(0,1fr)] content-center gap-x-3 gap-y-1 text-xs text-muted-foreground md:col-start-1"
                     >
-                      <dt>{m.candidate_field({}, o)}</dt>
-                      <dd className="font-medium" dir="auto">
-                        {proposal.property}
-                      </dd>
+                      <dt>{m.rwproposalback_id({}, o)}</dt>
+                      <dd dir="ltr">{proposal.candidate}</dd>
                       {proposal.subjectLabel && (
                         <>
                           <dt>{m.creator_editions_subject({}, o)}</dt>
                           <dd dir="ltr">{proposal.subject}</dd>
                         </>
                       )}
-                      <dt>{m.rwproposalback_id({}, o)}</dt>
-                      <dd dir="ltr">{proposal.candidate}</dd>
-                      {(!address || withdrawn) && (
-                        <>
-                          <dt>{m.proposal_recovery_withdrawn({}, o)}</dt>
-                          <dd>
-                            <time dateTime={proposal.deletedAt}>{date.format(new Date(proposal.deletedAt))}</time>
-                          </dd>
-                          <dt>{m.proposal_recovery_deadline({}, o)}</dt>
-                          <dd>
-                            <time dateTime={proposal.purgeAfter}>{date.format(new Date(proposal.purgeAfter))}</time>
-                          </dd>
-                        </>
-                      )}
                     </dl>
                     {address ? (
-                      <ContributionLifecycle
-                        address={address}
-                        locale={locale}
-                        restoreOnly
-                        transport={point(address)}
-                        onClear={() => {
-                          if (clearSelection(address)) {
-                            heading.current?.focus();
+                      <div className="min-w-0 space-y-3 md:col-span-full">
+                        <ContributionLifecycle
+                          address={address}
+                          locale={locale}
+                          restoreOnly
+                          transport={point(address)}
+                          onClear={() => {
+                            if (!clearSelection(address)) return;
+                            region.current?.focus();
                             session.current = undefined;
                             setList({ kind: 'observed', request: read.request, result: { kind: 'denied' } });
-                          }
-                        }}
-                        onClose={() => {
-                          if (clearSelection(address))
+                          }}
+                          onClose={() => {
+                            if (!clearSelection(address)) return;
+                            returnRow.current = proposal;
                             void load({
                               ...(read.request.cursor ? { cursor: read.request.cursor } : {}),
                               ...(session.current ? { session: session.current } : {}),
                             });
-                        }}
-                      />
+                          }}
+                        />
+                        {live && returnActions(proposal, live)}
+                      </div>
                     ) : (
                       <Button
+                        id={`${rowId}-review`}
                         type="button"
                         variant="outline"
-                        className={actionClass}
-                        aria-describedby={`${rowId} ${rowId}-identity`}
+                        className={`${actionClass} scroll-mt-24 md:justify-self-start`}
+                        aria-describedby={`${rowId} ${description}`}
                         disabled={selection !== null}
                         onClick={() => open(proposal)}
                       >
                         {m.proposal_recovery_review({}, o)}
                       </Button>
                     )}
-                    {live && returnActions(proposal, live)}
-                  </li>
+                  </ListRow>
                 );
               })}
             </ul>
           )}
-          {result.next && (
-            <Button
-              type="button"
-              variant="outline"
-              className={actionClass}
-              disabled={selection !== null}
-              onClick={() => {
-                if (currentRead.current === read && result.next)
-                  void load({ cursor: result.next, ...(result.session ? { session: result.session } : {}) });
-              }}
-            >
-              {m.proposal_recovery_next({}, o)}
-            </Button>
-          )}
-          {read.request.cursor && (
-            <Button
-              type="button"
-              variant="outline"
-              className={actionClass}
-              disabled={selection !== null}
-              onClick={() => {
-                if (currentRead.current === read) void load(result.session ? { session: result.session } : {});
-              }}
-            >
-              {m.settings_managed_first_page({}, o)}
-            </Button>
+          {(result.next || read.request.cursor) && (
+            <div className="flex flex-wrap gap-2">
+              {result.next && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className={actionClass}
+                  disabled={selection !== null}
+                  onClick={() => {
+                    if (currentRead.current === read && result.next)
+                      void load({ cursor: result.next, ...(result.session ? { session: result.session } : {}) });
+                  }}
+                >
+                  {m.proposal_recovery_next({}, o)}
+                </Button>
+              )}
+              {read.request.cursor && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className={actionClass}
+                  disabled={selection !== null}
+                  onClick={() => {
+                    if (currentRead.current === read) void load(result.session ? { session: result.session } : {});
+                  }}
+                >
+                  {m.settings_managed_first_page({}, o)}
+                </Button>
+              )}
+            </div>
           )}
         </>
       )}
-    </section>
+    </>
   );
 }

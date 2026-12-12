@@ -186,7 +186,9 @@ with one inspection. Keep the Account and Realm references available for review.
 ban actions only on their own advice. Escape cancels an open add or remove review first. Closing an inspection
 restores the original roster coordinate and a still-current trigger or the roster heading.
 
-Refresh on the first page and explicit cursor moves keep the current rows visible and inactive while waiting.
+Refresh this page rereads the current roster address, including an empty continuation, and keeps the
+predecessor history. First and command readback still start at the cursor-free address. Refresh and
+explicit cursor moves keep the current rows visible and inactive while waiting.
 The visit clears its selection index before dispatch. A failure drops the old display and retries the staged
 address. Denial or retirement removes all private rows, advice, receipts and the management return. Test these
 transitions with delayed reads, long names, duplicate names, a sparse page and an accepted but unconfirmed change.

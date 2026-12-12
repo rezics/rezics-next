@@ -66,6 +66,7 @@ available. A network failure never substitutes defaults for remote data.
 | Use the same preferences on two PCs | Explicit host review, push, field pull and clear for Overlay and favorites.                                        | Add desktop review, real account consent and revocation for preference scopes. Verify sign-out and account switching with two independent sessions.                                                                 |
 | Reconnect after offline changes     | Local play continues. Manual review compares the two copies and detects intervening writes.                        | Add an opt-in queue per account with base revisions, visible retry state and explicit resolution for simultaneous edits. Demonstrate restart while queued without cross-account delivery.                           |
 | Find a game from another device     | The online Library can join local installations by Subject. Unlinked local games remain private.                   | Add reviewed associations and portable instance metadata. Demonstrate two installations of one Subject without collapsing their identities.                                                                         |
+| Carry collections and reading progress | [Local groups](library.md) and [portable journals](visual-novel-journal.md) keep installations distinct. The existing [device grant](rezics-shelf.md) only reads shelves. | Define an opt-in device association for editions and portable collection rules, independent progress revisions and conflict choices. Keep notes and covers private by default. Prove that two editions of one Subject stay separate across devices. |
 | Reproduce a modded installation     | Local extension management, game adapters and Minecraft pack tools. Favorites provide hints only.                  | Define portable game, loader, dependency and mod selections with exact versions and digests. Resolve licenses and review each missing artifact before downloading. Test a withdrawn source and a missing loader.    |
 | Restore extension preferences       | Ordered favorites can be pulled without installing code.                                                           | Require an opt-in schema per extension, versioned data, quotas, removal and a preview. Validate that unknown fields and grants cannot enter the profile.                                                            |
 | Resume a save or Minecraft world    | Local backups, export, import and restore preview.                                                                 | Build private, quota-limited save storage with checksums, generations, retention and deletion. Keep diverging saves until reviewed. Prove interruption recovery and a restore that leaves sibling worlds untouched. |
@@ -75,6 +76,23 @@ Executable paths, device roots, JVM paths, local process IDs, tokens, credential
 extension grants and enabled states stay on the device. Sync never uploads an entire profile, game
 directory, plugin folder or log. A future save transfer must enumerate only the player's reviewed save
 roots. Deleting a cloud copy must never delete a local game or save.
+
+## REZICS service responsibilities
+
+The [account preference contract](#wire-contract) already stores portable account settings. The desktop
+needs an account grant for the chosen preference operations, with expiry, revocation and account switching.
+Reusing a Library grant or the development mock for writes would exceed its scope. A user can give the
+standalone host an authorized credential for a single operation today.
+
+The [Subject and shelf join](rezics-shelf.md) can identify a work. It cannot determine which edition,
+mod set or local save should receive an update. Keep an explicit mapping and a separate revision for
+that choice. The first conflict test needs two installations under one Subject on two devices.
+Only private file storage needs binary transfer. Reuse the preference API for settings within its declared
+schema. The proposed mapping and save objects need owner authorization, bounded writes and erasure tests.
+
+Plugin packages stay independently downloadable. [Community listing and withdrawal](marketplace.md#rezics-catalogue-boundary)
+are separate from both the account preferences service and the private file store. GitHub does not need
+any player data for these operations.
 
 ## Acceptance
 

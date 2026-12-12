@@ -3,13 +3,18 @@ import { randomUUID } from 'node:crypto';
 import type { DesktopVisualNovelCandidate, DesktopVisualNovelScan, Picker } from '../../shared/desktop';
 import type { PluginDesktopCommand } from '../../shared/desktop-commands';
 import type { LauncherHost } from '../host';
-import type { DesktopPluginEntries, PickOpenPath } from '../rpc-types';
+import type { DesktopPluginEntries, PickOpenPath, PickSavePath } from '../rpc-types';
+import type { Launcher } from '@rezics/launcher-core';
+import { visualNovelJournalDesktop } from './visual-novel-journal';
+import { visualNovelCatalogDesktop } from './visual-novel-catalog';
+import { visualNovelPresetsDesktop } from './visual-novel-presets';
 import { optionalText, record, text, visualNovelSettingsPatch, visualNovelSettingsReview } from '../rpc-values';
 
 type VisualNovelPort = Pick<
   LauncherApi,
   Extract<PluginDesktopCommand<'visual-novel'>, keyof LauncherApi> | 'discoverVisualNovels'
->;
+> &
+  Pick<Launcher, 'visualNovelJournal'>;
 
 export function visualNovelDesktop(
   core: VisualNovelPort,
@@ -17,7 +22,9 @@ export function visualNovelDesktop(
   clearPaths: () => void,
   pick: PickOpenPath,
   importVisualNovels: LauncherHost['importVisualNovels'],
+  savePath: PickSavePath,
 ): DesktopPluginEntries['visual-novel'] {
+  const catalog = visualNovelCatalogDesktop(core);
   const subjectSearches = new Map<string, AbortController>();
   let pendingScan: { id: string; controller: AbortController } | undefined;
   let scan:
@@ -25,6 +32,9 @@ export function visualNovelDesktop(
     | undefined;
   return {
     handlers: {
+      ...visualNovelJournalDesktop(core, pick, savePath),
+      ...catalog.handlers,
+      ...visualNovelPresetsDesktop(core, chosen, clearPaths),
       async searchVisualNovelSubjects(query, request) {
         const input = text(query, maxVisualNovelSubjectQueryLength);
         const id = optionalText(request, 64) ?? randomUUID();
@@ -123,6 +133,7 @@ export function visualNovelDesktop(
       },
     },
     abandonRendererRequests() {
+      catalog.abandonRendererRequests();
       for (const search of subjectSearches.values()) search.abort();
       pendingScan?.controller.abort();
       scan = undefined;

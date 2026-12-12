@@ -19,6 +19,7 @@ import { count, dates } from '../format';
 import { DurationSelector, PeriodLabel } from '../period';
 import { participationHref, type Filters } from './address';
 import { compareDiscussions, type Observation, type Result } from './contract';
+import { usePeriodQuestions } from './period-questions';
 
 const subtle = 'text-sm text-muted-foreground';
 const control = 'h-auto min-h-10 max-w-full whitespace-normal text-start pointer-coarse:min-h-11';
@@ -52,7 +53,7 @@ function FollowUp({ page }: { page: Observation }) {
                 key={questionStatus}
                 data-history-return-key={questionStatus}
                 className={outline}
-                href={realmDiscussionsHref(locale, realmId, 'active', undefined, { questionStatus })}
+                href={realmDiscussionsHref(locale, realmId, 'active', undefined, { questionStatus, questionsOnly: 'yes' })}
               >
                 {questionStatus === 'no-public-replies'
                   ? m.board_question_no_public_replies()
@@ -82,13 +83,20 @@ function plainClick(event: MouseEvent) {
   );
 }
 
-function DiscussionList({ page, filters, onFilter, busy, replacing }: Controls & { page: Observation; busy: boolean }) {
+function DiscussionList({
+  owner,
+  page,
+  filters,
+  onFilter,
+  busy,
+  replacing,
+}: Controls & { owner: string; page: Observation; busy: boolean }) {
   const listId = useId();
   const { days, window } = filters;
   const { realmId, locale, cursor } = page.selection;
   const comparison = compareDiscussions(page, days);
   const selected = comparison[window];
-  const questions = new Map(page.questions?.map(({ threadId, status }) => [threadId, status] as const));
+  const { control: questionFilter, rowsId, rows, statusFor, remember } = usePeriodQuestions(owner, page, selected, busy);
   const scale = selected.count.partial ? 0 : Math.max(comparison.current.count.value, comparison.previous.count.value);
   const paged = !!cursor || !!page.next;
 
@@ -154,17 +162,22 @@ function DiscussionList({ page, filters, onFilter, busy, replacing }: Controls &
         {!selected.count.partial && <p>{m.rw_insights_covered()}</p>}
       </div>
       <div id={listId} className="min-w-0">
-        {selected.rows.length ? (
+        {questionFilter}
+        {rows.length ? (
           <FeedRows
+            id={rowsId}
             aria-label={dates(selected.period, locale)}
             aria-disabled={replacing || undefined}
             className="aria-disabled:opacity-60 aria-disabled:[&_a]:cursor-wait"
             onClick={(event) => {
-              if (replacing && plainClick(event)) event.preventDefault();
+              if (!plainClick(event)) return;
+              if (replacing) return event.preventDefault();
+              const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href]') : null;
+              if (link?.dataset.contentItemLink) remember(link.dataset.contentItemLink);
             }}
           >
-            {selected.rows.map((row) => {
-              const status = questions.get(row.id);
+            {rows.map((row) => {
+              const status = statusFor(row.id);
               return (
                 <ContentItem
                   key={row.id}
@@ -322,6 +335,7 @@ export function ParticipationView({
           <div onClick={navigation.visit} onAuxClick={navigation.guard} onContextMenu={navigation.guard}>
             <FollowUp page={page} />
             <DiscussionList
+              owner={owner}
               page={page}
               busy={busy}
               replacing={replacing}

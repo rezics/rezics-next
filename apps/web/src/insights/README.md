@@ -17,7 +17,12 @@ loaded page. Choosing another kind starts at its first page. A sparse page can s
 `/insights/conversations` accepts an optional `kind=discussion|review` and an opaque `cursor`.
 The server takes the author from its prepared session and reads one authenticated page of up to 20
 openings via `author_threads.list`. It returns titles, Thread IDs, the observation time and the public
-reply observations the reader may see. The response and private reader binding are specific to that
+reply observations the reader may see. A supplied Thread publication date narrows the loaded rows to the most recent
+7 or 28 complete UTC days or the preceding equal period. Undated openings remain available separately.
+Never infer publication from creation or last activity. The reply status is observed now, so this filter cannot
+count replies made during the chosen dates. Back from an opening can restore the filters after a fresh admission
+of the same row. A status change reveals the row under All and a new UTC period retires the old date filter.
+The response and private reader binding are specific to that
 visit. Leaving the page, changing account or restoring a saved browser page requires a fresh read.
 
 A positive lower bound confirms replies. Only an exact zero confirms no public replies. A zero lower

@@ -15,7 +15,7 @@ import { exactRevisionHref, exactRevisionRoute } from './exact-revision-href';
 import { PostHistory } from './post-history';
 import type { ConversationReplyCount } from './activity';
 import { ReplyIcon } from 'lucide-react';
-import { FeedActionBar, feedFeedbackEntries } from '../features/feed/action-bar';
+import { FeedActionBar } from '../features/feed/action-bar';
 import { Byline } from './byline';
 import type { VerificationConfig } from '../report/turnstile';
 import { ResourceMoreActions } from '../report/content-actions';
@@ -71,6 +71,11 @@ import type { ThreadPageObservation } from './thread-page';
 import { ClosedErrorPage } from '../shell/closed';
 import { isThreadPageCursorError } from './thread-page-errors';
 import { ThreadPageError } from './thread-page-error';
+import { admittedPollDirectoryReturn } from '../community/realm-community/polls-address';
+import { PostQuoteCopy } from './post-quote-copy';
+import { PostAuthorFollow } from './post-author-follow';
+import { isMentionHandle } from '../kernel/mention-handles';
+import { ThreadMuteEntry } from './thread-mute-entry';
 import { ThreadWatch } from './thread-watch';
 import { PageHeading } from '../shell/page-heading';
 import { AuthoringDepartureProvider } from './authoring-departure';
@@ -115,6 +120,7 @@ export function ThreadReadingHeader({
   title,
   watch,
   placeReturn,
+  pollReturn,
   publicationReturn,
   publicationReturnCurrent = true,
   isCurrent,
@@ -123,6 +129,7 @@ export function ThreadReadingHeader({
   title: string | null;
   watch?: ReactNode;
   placeReturn?: string | undefined;
+  pollReturn?: string | undefined;
   publicationReturn?: string | undefined;
   publicationReturnCurrent?: boolean;
   isCurrent?: () => boolean;
@@ -131,6 +138,10 @@ export function ThreadReadingHeader({
   const origin =
     publicationReturnCurrent && publication
       ? publicationReturnForPlace(placeReturn, publication.id, getLocale())
+      : undefined;
+  const directoryReturn =
+    publicationReturnCurrent && page.hasPoll
+      ? admittedPollDirectoryReturn(pollReturn, { locale: getLocale(), realmId: page.realm?.id ?? null })
       : undefined;
   const subjectReturn = publicationReturnCurrent
     ? subjectPublicationReturn(publicationReturn, page.thread.subjectIds, getLocale(), page.thread.id)
@@ -196,7 +207,12 @@ export function ThreadReadingHeader({
           {page.thread.availability === 'available' && page.thread.firstPost.availability === 'available' ? (
             <FavoriteButton />
           ) : null}
-          <DiscussionPositionEntry thread={{ id: page.thread.id, title }} placeReturn={origin} />
+          <DiscussionPositionEntry
+            thread={{ id: page.thread.id, title }}
+            placeReturn={origin}
+            pollReturn={directoryReturn}
+            subjectReturn={subjectReturn}
+          />
           {publicationReturnCurrent ? (
             <SavedDiscussions returnFor={(id) => (id === page.thread.id ? origin : undefined)} />
           ) : null}
@@ -454,9 +470,13 @@ export function ThreadPage() {
     if (isCallbackCurrent()) setPostIds(page.posts.posts.map((post) => post.id));
   }, [page.posts, callbackRevision, caller?.connectionTicket]);
 
+  const restoredLocation = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (isCallbackCurrent() && !location.hash.replace(/^#/, '')) window.scrollTo?.(0, 0);
-  }, [location]);
+    const visit = JSON.stringify([location.state.__TSR_key, location.href]);
+    if (restoredLocation.current === visit || currentPageUnavailable || !isCallbackCurrent()) return;
+    restoredLocation.current = visit;
+    if (!location.hash.replace(/^#/, '')) window.scrollTo?.(0, 0);
+  }, [location, callbackRevision, currentPageUnavailable]);
 
   async function refreshThreadQueries() {
     if (!isCallbackCurrent()) throw new ThreadPageCallerRetired();
@@ -695,39 +715,58 @@ export function ThreadPage() {
                 page={visiblePage}
                 title={title}
                 placeReturn={placeReturn}
+                pollReturn={pollReturn}
                 publicationReturn={search.subjectReturn}
                 isCurrent={isCallbackCurrent}
                 publicationReturnCurrent={!currentPageUnavailable}
                 watch={
-                  <ThreadWatch
-                    key={JSON.stringify([visiblePage.thread.id, subject ?? null, callbackRevision])}
-                    threadId={visiblePage.thread.id}
-                    session={session}
-                    sessionKnown={session !== 'unknown'}
-                    viewerId={subject ?? undefined}
-                    sessionStamp={callbackRevision}
-                    readAuthority={readScope}
-                    admitted={
-                      binding.current &&
-                      !currentPageUnavailable &&
-                      (session !== 'signed-in' ||
-                        (!!caller && caller.personalSessionReady() && caller.isConnectedCurrent()))
-                    }
-                    {...(visiblePage.composed && threadPageViewerMatches(visiblePage.composed, subject)
-                      ? {
-                          observation: visiblePage.composed,
-                          ...(visiblePage.composed.currentness.watch === 'current' &&
-                          visiblePage.composed.watch.state === 'current'
-                            ? { initialWatching: visiblePage.composed.watch.watching }
-                            : {}),
-                        }
-                      : {})}
-                    returnTo={returnTo}
-                    isCurrent={isCallbackCurrent}
-                    refreshAdvice={async () => {
-                      await refreshThreadPage();
-                    }}
-                  />
+                  <>
+                    <ThreadWatch
+                      key={JSON.stringify([visiblePage.thread.id, subject ?? null, callbackRevision])}
+                      threadId={visiblePage.thread.id}
+                      session={session}
+                      sessionKnown={session !== 'unknown'}
+                      viewerId={subject ?? undefined}
+                      sessionStamp={callbackRevision}
+                      readAuthority={readScope}
+                      admitted={
+                        binding.current &&
+                        !currentPageUnavailable &&
+                        (session !== 'signed-in' ||
+                          (!!caller && caller.personalSessionReady() && caller.isConnectedCurrent()))
+                      }
+                      {...(visiblePage.composed && threadPageViewerMatches(visiblePage.composed, subject)
+                        ? {
+                            observation: visiblePage.composed,
+                            ...(visiblePage.composed.currentness.watch === 'current' &&
+                            visiblePage.composed.watch.state === 'current'
+                              ? { initialWatching: visiblePage.composed.watch.watching }
+                              : {}),
+                          }
+                        : {})}
+                      returnTo={returnTo}
+                      isCurrent={isCallbackCurrent}
+                      refreshAdvice={async () => {
+                        await refreshThreadPage();
+                      }}
+                    />
+                    {session === 'signed-in' &&
+                    subject &&
+                    binding.current &&
+                    !currentPageUnavailable &&
+                    caller?.personalSessionReady() &&
+                    caller.isConnectedCurrent() &&
+                    visiblePage.thread.firstPost.availability === 'available' &&
+                    visiblePage.composed &&
+                    threadPageViewerMatches(visiblePage.composed, subject) ? (
+                      <ThreadMuteEntry
+                        key={JSON.stringify(['mute', visiblePage.thread.id, subject, callbackRevision])}
+                        threadId={visiblePage.thread.id}
+                        viewerId={subject}
+                        isCurrent={isCallbackCurrent}
+                      />
+                    ) : null}
+                  </>
                 }
               />
             )}
@@ -780,7 +819,6 @@ export function ThreadReadingPost({
   value,
   signedIn,
   sessionKnown = true,
-  returnTo,
   verification,
   onMutation,
   onPageRefresh,
@@ -1248,19 +1286,38 @@ export function ThreadReadingPost({
     );
   }
 
+  const author = authorId === undefined ? undefined : authors?.[authorId];
   return (
     <PostReadingFrame
       anchorId={anchorId}
       itemRef={itemElement}
       byline={
         <Byline
-          author={authorId === undefined ? undefined : authors?.[authorId]}
+          author={author}
           createdAt={post.createdAt}
           revisedAt={post.revisedAt}
           now={now}
           showAuthor={authors !== null && authorId !== undefined}
           className="min-h-8 min-w-0 flex-1 basis-40"
-        />
+        >
+          {signedIn &&
+          personalReady &&
+          !editing &&
+          viewerId &&
+          authorId &&
+          !ownsPost &&
+          author?.id === authorId &&
+          author.state !== 'deleted' &&
+          isMentionHandle(author.handle) ? (
+            <PostAuthorFollow
+              key={lifetime.id}
+              authorId={authorId}
+              handle={author.handle}
+              viewerId={viewerId}
+              isCurrent={() => commandReady()}
+            />
+          ) : null}
+        </Byline>
       }
       details={
         editing ? null : (
@@ -1326,7 +1383,7 @@ export function ThreadReadingPost({
       actions={
         <FeedActionBar
           locale={getLocale()}
-          {...(signedIn ? { publicShareHref: shareHref } : {})}
+          {...(sessionKnown ? { publicShareHref: shareHref } : {})}
           href={actionHref}
           title={threadTitle ?? m.threads_untitled()}
           signedIn={signedIn}
@@ -1374,15 +1431,14 @@ export function ThreadReadingPost({
                 }}
                 ownsContent
                 triggerRef={menuButton}
-                extraEntries={feedFeedbackEntries(getLocale(), signedIn, returnTo)}
               />
             ) : (
               <ResourceMoreActions
                 target={target}
                 {...(post.revisionId ? { revisionId: post.revisionId } : {})}
                 canonicalHref={shareHref}
+                sourceIsCurrent={() => current()}
                 verification={verification}
-                extraEntries={feedFeedbackEntries(getLocale(), signedIn, returnTo)}
               />
             )
           }
@@ -1508,6 +1564,15 @@ export function ThreadReadingPost({
             readerIdentity={lifetime}
             isReaderCurrent={() => current()}
           />
+          {post.revisionId && !titleReadbackCurrent ? (
+            <PostQuoteCopy
+              key={lifetime.id}
+              postId={post.id}
+              revisionId={post.revisionId}
+              frame={itemElement}
+              isCurrent={() => current()}
+            />
+          ) : null}
         </>
       )}
     </PostReadingFrame>

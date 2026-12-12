@@ -37,9 +37,12 @@ const searchSchema = v.pipe(
     (input) =>
       typeof input === 'object' &&
       input !== null &&
-      (!('view' in input) || input.view !== 'opening' || Object.keys(input).length === 1),
+      ('view' in input && input.view === 'opening'
+        ? Object.keys(input).every((key) => key === 'view' || key === 'openingRevision')
+        : !('openingRevision' in input)),
   ),
   v.object({
+    openingRevision: v.optional(hostedId),
     release: v.optional(hostedId),
     bodyLanguage: v.optional(language),
     bodyPost: v.optional(hostedId),
@@ -92,6 +95,10 @@ export const hostedBookVisitSchema = v.pipe(
     search: searchSchema,
   }),
   v.check(({ catalogueId, search }) => search.bodyDocument !== catalogueId),
+  v.check(
+    ({ catalogueId, search }) =>
+      !search.openingRevision || catalogueId.slice(24, 28) === search.openingRevision.slice(24, 28),
+  ),
 );
 export type HostedBookVisitInput = v.InferOutput<typeof hostedBookVisitSchema>;
 
@@ -169,6 +176,16 @@ export function parseCanonicalChapterHref(href: string) {
     return { input: visit.output, release: chapter.search.release, selection: chapter.selection };
 }
 
+/** Keep the active Book's preference for future chapters, independently of the exact body being opened. */
+export function hostedBookLanguageSearch(address: BookAddress, catalogueId = address.publication.id) {
+  const preference = address.languagePreference;
+  if (!preference || catalogueId !== address.publication.id) return {};
+  return {
+    language: preference.language ?? 'automatic',
+    ...(preference.preferredLanguages.length ? { preferred: preference.preferredLanguages.join(',') } : {}),
+  };
+}
+
 export function hostedBookSearch(address: BookAddress, contentsReturn?: BookContentsAddress | null): HostedBookSearch {
   const release = address.publication.releaseRevisionId;
   const occurrence = address.selection?.occurrenceId;
@@ -178,14 +195,7 @@ export function hostedBookSearch(address: BookAddress, contentsReturn?: BookCont
         ...bodySearch(address.selection.body),
       }
     : {};
-  const languagePreference = address.languagePreference
-    ? {
-        language: address.languagePreference.language ?? 'automatic',
-        ...(address.languagePreference.preferredLanguages.length
-          ? { preferred: address.languagePreference.preferredLanguages.join(',') }
-          : {}),
-      }
-    : {};
+  const languagePreference = hostedBookLanguageSearch(address);
   if (address.kind === 'contents')
     return {
       release,

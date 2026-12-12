@@ -4,7 +4,7 @@ import { ImportBatchItem, ImportBatchList } from '../../features/import-review/b
 import { ImportDeparture } from '../../features/import-review/departure';
 import { useRouter } from '@tanstack/react-router';
 import { ImportAction as Button } from '../../features/import-review/controls';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { PageHeading } from '../../shell/page-heading';
 import {
@@ -21,6 +21,7 @@ import {
   ImportUploadPanel,
   ReviewedChoices,
 } from '../personal-list-import/presentation';
+import { ImportReviewJump } from '../personal-list-import/review-jump';
 import { usePersonalImportVisit, type VndbVisit } from '../personal-list-import/visit';
 import { GOODREADS_CSV_BYTES, GOODREADS_MAX_ROWS } from './limits';
 import type { GoodreadsOutcome, GoodreadsPreview, GoodreadsReply, GoodreadsRequest, GoodreadsRow } from './native';
@@ -109,6 +110,7 @@ export function GoodreadsImportPage({ visit }: { visit?: VndbVisit | null }) {
 }
 
 function GoodreadsSession({ visit }: { visit: VndbVisit }) {
+  const reviewListId = useId();
   const port = useGoodreadsPort();
   const router = useRouter({ warn: false });
   const source = useRef<string | null>(null);
@@ -434,7 +436,19 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
           ) : null}
           {failedAfter !== null ? <ImportPageReadRecovery busy={busy} onRetry={() => read(failedAfter)} /> : null}
           {page.rows.length === 0 ? <ImportEmpty /> : null}
-          <ul className="divide-y border-y">
+          <ImportReviewJump
+            key={revision}
+            listId={reviewListId}
+            busy={busy}
+            rows={page.rows.map((row) => {
+              const disposition = dispositions.get(row.ordinal);
+              return {
+                title: row.title || m.library_goodreads_untitled(),
+                reviewed: reviews.has(row.ordinal) || disposition === 'skipped' || disposition === 'retained',
+              };
+            })}
+          />
+          <ul id={reviewListId} className="divide-y border-y">
             {page.rows.map((row) => (
               <GoodreadsReviewRow
                 key={`${revision}:${row.ordinal}`}

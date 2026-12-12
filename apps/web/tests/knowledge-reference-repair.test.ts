@@ -3,6 +3,7 @@ import { fromPlainText } from '@rezics/document';
 import type { KnowledgePrivateHead } from '../src/knowledge/private-knowledge';
 import {
   replaceReferenceTarget,
+  sameExactReferenceTarget,
   selectedSourceReference,
   type ReferenceRepairSelection,
 } from '../src/knowledge/reference-repair-selection';
@@ -57,7 +58,25 @@ test('replaces only the selected reference when two references cite the same exa
   expect(head.references[1]).toEqual(second);
 });
 
+test('the source owns the cited block even when two occurrences have the same role and source block', () => {
+  const previous = { ...selection.target, blockId: 'statement' };
+  const selected = { ...second, target: previous };
+  const sibling = { ...selected, id: first.id };
+  const references = [sibling, selected];
+  const occurrence = selectedSourceReference(selection, viewer, { ...head, references });
+  expect(occurrence).toBe(selected);
+  expect(sameExactReferenceTarget(occurrence!.target, previous)).toBe(true);
+  expect(sameExactReferenceTarget(occurrence!.target, selection.target)).toBe(false);
+  const replacement = { ...previous, blockId: 'proof' };
+  expect(sameExactReferenceTarget(occurrence!.target, replacement)).toBe(false);
+  const repaired = replaceReferenceTarget(references, occurrence!.id, replacement);
+  expect(repaired).toEqual([sibling, { ...selected, target: replacement }]);
+  expect(repaired[0]).toBe(sibling);
+  expect(selected.target.blockId).toBe('statement');
+});
+
 test('rejects a stale source head and an edge with changed provenance', () => {
+  expect(selectedSourceReference(selection, viewer, { ...head, accountId: address.documentId })).toBeNull();
   expect(selectedSourceReference(selection, viewer, { ...head, revisionId: selection.target.revisionId })).toBeNull();
   expect(selectedSourceReference(selection, viewer, { ...head, sha256: selection.target.sha256 })).toBeNull();
   expect(

@@ -1,3 +1,5 @@
+import { VisualNovelCollection } from './visual-novel-collection';
+import { VisualNovelPresetsPanel } from './visual-novel-presets';
 import {
   visualNovelPlugin,
   type Instance,
@@ -15,6 +17,8 @@ import { useOfflineMode } from '../renderer/launcher-mode';
 import type { DesktopApi, Picker } from '../shared/desktop';
 import { visualNovelImport, VisualNovelSubjectPicker } from './visual-novel-import';
 import { InspectionSummary } from './visual-novel-inspection';
+import { VisualNovelJournalPanel } from './visual-novel-journal';
+import { VisualNovelCatalogPanel } from './visual-novel-catalog';
 
 type SettingsApi = Pick<
   DesktopApi,
@@ -206,12 +210,16 @@ function VisualNovelForm({
         <PathField
           name="Save folder (optional)"
           path={save}
-          fallback={detectedSaveFolder ?? 'Detected save folders'}
+          fallback={
+            settings.metadata?.engine === 'tyrano' || settings.metadata?.engine === 'nscripter'
+              ? 'Choose a save folder to enable backups'
+              : (detectedSaveFolder ?? 'Detected save folders')
+          }
           disabled={locked}
           pick={() => pick('saveDirectory')}
           clear={() => update({ saveDirectory: null })}
         />
-        {!save && (settings.metadata?.engine !== 'kirikiri' || settings.renpySaveName) && (
+        {!save && ([undefined, 'unknown', 'renpy'].includes(settings.metadata?.engine) || settings.renpySaveName) && (
           <Field>
             <FieldLabel htmlFor={fields + '-save'}>Ren’Py save folder name (optional)</FieldLabel>
             <Input
@@ -270,9 +278,13 @@ function VisualNovelForm({
 
 export const visualNovelFrontend = {
   manifest: visualNovelPlugin,
+  collectionSummary: VisualNovelCollection,
   localImport: visualNovelImport,
   panels: {
     overview: { label: 'Overview', Component: VisualNovelOverview },
+    journal: { label: 'Reading journal', Component: VisualNovelJournalPanel },
+    catalog: { label: 'Catalog', Component: VisualNovelCatalogPanel },
+    presets: { label: 'Launch presets', Component: VisualNovelPresetsPanel },
     settings: { label: 'Settings', Component: VisualNovelSettingsPanel },
   },
   instance: {

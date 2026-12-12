@@ -1,4 +1,5 @@
 import { expect, mock, test } from 'bun:test';
+import { MAX_BOOK_FILTERS, parseBookSelection, selectBookPage } from '@rezics/composition';
 import { act } from 'react';
 import { createPortal } from 'react-dom';
 import { Window } from 'happy-dom';
@@ -9,6 +10,7 @@ import { disclosedZoneListReturn, parseZoneVisit, zoneVisitHref, type ZoneVisit 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { ZoneComposedPage } = await import('../src/zones/page');
 const { BookPage, bookPageContext, restoreBookFocus } = await import('../src/zones/book-page');
+const { bookIndexEntries } = await import('../src/zones/book-index');
 
 const zoneId = '0192f3a0-6c1e-7b2a-9d4e-000000000040';
 const work = '0192f3a0-6c1e-7b2a-9d4e-000000000041';
@@ -84,6 +86,23 @@ test('a localized Zone term refines its own native list, with a current-page and
   expect(document.activeElement?.getAttribute('data-book-section')).toBe('works');
 });
 
+test('homonyms are numbered only within one property and still toggle the exact scheme', () => {
+  const other = { ...tag, scheme: genre.scheme };
+  const document = render({
+    ...page,
+    classifications: [tag, other, genre].map((term) => ({ ...term, label: '家庭' })),
+  });
+  const filters = document.querySelector('[data-zone-filters]')!;
+  const ids = filters.querySelectorAll('details');
+  expect(ids).toHaveLength(2);
+  expect(ids[0]!.textContent).toContain(tag.scheme);
+  expect(ids[1]!.textContent).toContain(other.scheme);
+  const choices = [...filters.querySelectorAll(':scope > [role="group"] a')];
+  expect(choices.map((choice) => choice.textContent)).toEqual(['家庭（選項 1）', '家庭（選項 2）', '家庭']);
+  expect(parseZoneVisit(choices[0]!.getAttribute('href')!)?.selection).toBeUndefined();
+  expect(parseZoneVisit(choices[1]!.getAttribute('href')!)?.selection?.filters).toEqual([tag, other]);
+});
+
 test('More transfers only the exact preview filters to a disclosed full list and starts at its first page', () => {
   const section = {
     type: 'Section',
@@ -132,7 +151,7 @@ test('a reader can undo one filter outside the shortcut window without losing th
     current,
   );
   const filters = document.querySelector('[data-zone-filters]')!;
-  const links = [...filters.querySelectorAll('[role="group"] a')];
+  const links = [...filters.querySelectorAll(':scope > [role="group"] a')];
   expect(links.map((link) => link.textContent)).toEqual(['移除標籤篩選條件 1', '家庭', '移除類型篩選條件 1']);
   for (const value of [tag.scheme, tag.concept, second.scheme]) expect(filters.textContent).not.toContain(value);
   const remaining = links.map((link) => parseZoneVisit(link.getAttribute('href')!)!);
@@ -161,8 +180,65 @@ test('an empty shortcut window keeps separate removal links for two saved tags',
   ]);
 });
 
+test('at the page limit, unselected lists lead to admitted filters and exact removal keeps the other choices', () => {
+  const tabs = { shelf: 'works' };
+  const other = Array.from({ length: MAX_BOOK_FILTERS - 3 }, (_, i) => ({
+    ...tag,
+    node: 'other',
+    concept: concept.slice(0, -2) + String(50 + i),
+  }));
+  const second = { ...tag, scheme: genre.scheme };
+  const selection = parseBookSelection({ tabs, filters: [tag, second, genre, ...other] });
+  const current = { ...visit, selection, focus: 'browse' };
+  const group = {
+    type: 'BookTabs',
+    props: { id: 'shelf', title: 'Shelf', active: 'first', children: [list('first', 'First'), list('works', 'Books')] },
+  };
+  const configured = { ...page.document, content: [group, list('other', 'Other'), list('browse', 'Browse')] };
+  const empty = { status: 200, body: { subjects: [], next: null } };
+  const input = {
+    ...page,
+    document: selectBookPage(configured, selection),
+    classifications: [...page.classifications, { ...tag, node: 'browse', label: '旅行' }],
+    reads: { r0: empty, r1: empty, r2: empty },
+  };
+  const document = render(input, current);
+  const browse = document.getElementById('book-filters-browse')!;
+  const message = document.getElementById(browse.getAttribute('aria-describedby')!)!;
+  expect(message.textContent).toContain(String(MAX_BOOK_FILTERS));
+  expect(browse.querySelector('[aria-disabled="true"]')?.textContent).toBe('旅行');
+  expect(browse.querySelector('a')?.getAttribute('href')).toBe('#book-filters-works');
+  expect(document.querySelector('#book-filters-works a[href="#book-filters-other"]')).not.toBeNull();
+  expect(document.querySelector('#book-filters-other a[href="#book-filters-works"]')).not.toBeNull();
+  expect(document.querySelector('[data-zone-filters] a[href="?"]')).toBeNull();
+
+  const remove = document.querySelector('#book-filters-works a[aria-current="true"]')!;
+  const target = parseZoneVisit(remove.getAttribute('href')!)!;
+  expect(target).toEqual({
+    locale: visit.locale,
+    zoneId,
+    target: visit.target,
+    selection: parseBookSelection({ tabs, filters: [second, genre, ...other] }),
+    focus: 'works',
+  });
+  const next = render({ ...input, document: selectBookPage(configured, target.selection) }, target);
+  expect(next.querySelector('#book-filters-browse [aria-disabled]')).toBeNull();
+  expect(next.querySelector('#book-filters-browse a')?.textContent).toBe('旅行');
+
+  const denied = { status: 403, body: null };
+  const malformed = { status: 200, body: { subjects: [{ id: work }], next: null } };
+  const closed = render({ ...input, reads: { r0: denied, r1: malformed, r2: empty } }, current);
+  const recovery = closed.getElementById('book-filters-browse')!;
+  expect(recovery.querySelector('a')?.getAttribute('href')).toBe('?');
+  expect(recovery.querySelector('a[href^="#"]')).toBeNull();
+  for (const value of ['Books', 'Other', concept, scheme]) expect(recovery.textContent).not.toContain(value);
+});
+
 test('a denied slot cannot advertise terms, row destinations or navigation from an old window', () => {
-  const document = render({ ...page, reads: { r0: { status: 403, body: null } } });
+  const input = { ...page, reads: { r0: { status: 403, body: null } } };
+  const document = render(input);
+  const context = bookPageContext(receiveZonePage(input)!, visit)!;
+  expect(bookIndexEntries(document.body as unknown as HTMLElement, context.nodes, visit.locale)).toEqual([]);
   expect(document.body.textContent).not.toContain('家庭');
   expect(document.querySelector('[data-zone-filters]')).toBeNull();
   expect(document.querySelector('a[data-slot="cover-card-title"]')).toBeNull();
@@ -176,10 +252,14 @@ test('only the admitted tab list renders, preserving the other tab selection on 
     props: { id, title: { en: id }, active, children: [list(active, active), list(id + '-other', 'Next ' + id)] },
   });
   const current: ZoneVisit = { ...visit, selection: { tabs: { shelf: 'works', second: 'other' } } };
-  const document = render(
-    { ...page, document: { root: { props: {} }, content: [group('shelf', 'works'), group('second', 'other')] } },
-    current,
-  );
+  const input = {
+    ...page,
+    document: { root: { props: {} }, content: [group('shelf', 'works'), group('second', 'other')] },
+  };
+  const document = render(input, current);
+  const context = bookPageContext(receiveZonePage(input)!, current)!;
+  const index = bookIndexEntries(document.body as unknown as HTMLElement, context.nodes, current.locale);
+  expect(index.map(({ id }) => id)).toEqual(['shelf', 'second']);
   expect(document.querySelectorAll('[data-slot="type-list"]')).toHaveLength(2);
   const shelf = document.querySelector('[data-book-section="shelf"] nav')!;
   expect(shelf.querySelectorAll('a[aria-current="page"]')).toHaveLength(1);
@@ -208,6 +288,7 @@ test('only approved editorial targets and notes survive a page reread', () => {
   const editorial = (entries: unknown[]) =>
     render({ ...page, document, reads: { r0: { status: 200, body: { entries } } } });
   const visible = editorial([{ ...entry, summary }]);
+  expect(visible.querySelector('[data-book-section="editors"]')?.getAttribute('aria-label')).toBe('精選作品');
   expect(visible.body.textContent).toContain('安靜的結局');
   expect(visible.querySelector('[data-book-row="guide"] a')?.getAttribute('href')).toContain('/subjects/' + work);
   for (const entries of [[], [{ ...entry, summary: null }], [{ ...entry, summary: { ...summary, id: concept } }]]) {
@@ -284,6 +365,67 @@ test('the guide binds a manuscript chapter to its declared catalogue and preserv
   }
 });
 
+test('an empty feed points to its own filters and clearing them returns to that feed without the cursor', () => {
+  const feed = {
+    type: 'BookFeed',
+    props: { id: 'updates', title: 'Updates', order: 'latestChapters', limit: 3, source: 'works' },
+  };
+  const group = {
+    type: 'BookTabs',
+    props: { id: 'activity', title: 'Activity', active: 'more', children: [list('more', 'More'), feed] },
+  };
+  const tabs = { activity: 'updates' };
+  const other = { ...genre, node: 'other' };
+  const current = { ...visit, selection: { tabs, filters: [other, tag] }, focus: 'works.' + work };
+  const configured = { ...page.document, content: [group, list('other', 'Other'), list('works', 'Books')] };
+  const empty = { status: 200, body: { subjects: [], next: null } };
+  const input = {
+    ...page,
+    document: selectBookPage(configured, current.selection),
+    classifications: [],
+    reads: { r0: { status: 200, body: { entries: [] } }, r1: empty, r2: empty },
+  };
+  const document = render(input, current);
+  const section = document.querySelector('[data-book-section="updates"]')!;
+  const [source, clear] = section.querySelectorAll('a');
+  expect(source!.textContent).toBe('已套用「Books」的篩選條件');
+  const controls = document.getElementById(source!.getAttribute('href')!.slice(1))!;
+  expect(controls.hasAttribute('data-zone-filters')).toBe(true);
+  expect(controls.getAttribute('tabindex')).toBe('-1');
+  expect(controls.closest('[data-book-section]')?.getAttribute('data-book-section')).toBe('works');
+  expect(clear!.getAttribute('aria-describedby')).toBe(source!.id);
+  const cleared = parseZoneVisit(clear!.getAttribute('href')!)!;
+  expect(cleared).toEqual({
+    locale: visit.locale,
+    zoneId,
+    target: visit.target,
+    selection: { tabs, filters: [other] },
+    focus: 'updates',
+  });
+  const next = render({ ...input, document: selectBookPage(configured, cleared.selection) }, cleared);
+  expect(restoreBookFocus(next.body as unknown as HTMLElement, cleared)).toBe(false);
+  expect(next.activeElement?.getAttribute('data-book-section')).toBe('updates');
+  expect(next.querySelector('[data-book-section="updates"] a')).toBeNull();
+});
+
+test('a stale visit, unavailable list or invalid feed row cannot claim a filtered source', () => {
+  const feed = {
+    type: 'BookFeed',
+    props: { id: 'chart', title: 'Chart', order: 'new', limit: 3, source: 'works' },
+  };
+  const configured = { ...page.document, content: [...page.document.content, feed] };
+  const document = selectBookPage(configured, visit.selection);
+  const reads = { ...page.reads, r1: { status: 200, body: { entries: [] } } };
+  for (const input of [
+    { document: configured, reads },
+    { document, reads: { ...reads, r0: { status: 403, body: null } } },
+    { document, reads: { ...reads, r0: { status: 200, body: { subjects: [{ id: work }], next: null } } } },
+    { document, reads: { ...reads, r1: { status: 200, body: { entries: [{}] } } } },
+  ]) {
+    expect(render({ ...page, ...input }).querySelector('[data-book-section="chart"] a[href^="#"]')).toBeNull();
+  }
+});
+
 test('a BookFeed tab renders the exact review alongside its independent scoped Work destination', () => {
   const feed = {
     type: 'BookFeed',
@@ -303,9 +445,10 @@ test('a BookFeed tab renders the exact review alongside its independent scoped W
   };
   const document = render({
     ...page,
-    document: { ...page.document, content: [...page.document.content, group] },
+    document: selectBookPage({ ...page.document, content: [...page.document.content, group] }, visit.selection),
     reads: { ...page.reads, r1: { status: 200, body: { entries: [entry] } } },
   });
+  expect(document.querySelector('[data-book-section="reviews"] a[href="#book-filters-works"]')).not.toBeNull();
   const row = document.querySelector('[data-book-row="' + concept + '"]')!;
   expect(row.textContent).toContain(entry.excerpt);
   const links = row.querySelectorAll('a');
@@ -377,6 +520,20 @@ test('Book cards keep first listing, main-story start and completion dates disti
   ]);
   const cards = serial.querySelectorAll('[data-slot="cover-card-secondary"]');
   expect(cards).toHaveLength(2);
+  for (const [index, card] of [...cards].entries()) {
+    const row = card.closest('[data-book-row]')!;
+    const occurrence = index === 0 ? concept : work;
+    expect(row.getAttribute('data-book-row')).toBe(occurrence);
+    expect(row.querySelectorAll('a[data-slot="cover-card-title"]')).toHaveLength(1);
+    expect(card.querySelectorAll('a')).toHaveLength(1);
+    expect(card.querySelectorAll('button')).toHaveLength(1);
+    expect(card.querySelector('button')?.textContent).toContain('The crossing');
+    expect(card.querySelector('a button, button a')).toBeNull();
+    const link = card.querySelector('a[data-book-target]')!;
+    const origin = { section: 'chart', row: occurrence, target: link.getAttribute('data-book-target')! };
+    expect(restoreBookFocus(serial.ownerDocument.body as unknown as HTMLElement, visit, origin)).toBe(false);
+    expect(serial.ownerDocument.activeElement).toBe(link);
+  }
   expect(cards[0]!.textContent).toContain('開始連載');
   expect(cards[0]!.querySelector('time')?.getAttribute('datetime')).toBe(startedAt);
   expect(cards[0]!.textContent).toContain('1,234 章');
@@ -441,7 +598,11 @@ test('invalid evidence cannot turn a partial Book order into a successful chart 
 });
 
 test('a Books page with no eligible terms retires links and sample portals before a persisted return', async () => {
-  const scoped = receiveZonePage({ ...page, classifications: [] })!;
+  const scoped = receiveZonePage({
+    ...page,
+    document: { ...page.document, content: [list('works', 'Books'), list('later', 'Read later')] },
+    classifications: [],
+  })!;
   const first: ZoneVisit = { locale: 'zh-Hant', zoneId, target: { kind: 'route', route: '' } };
   expect(bookPageContext(scoped, first)).toBeDefined();
   const current = { ...visit, focus: 'works.' + work };
@@ -468,11 +629,24 @@ test('a Books page with no eligible terms retires links and sample portals befor
     await act(async () => {
       root.render(
         <BookPage context={context}>
-          <a href="/old-review">Old review</a>
+          <div data-book-section="works" tabIndex={-1}>
+            <a href="/old-review">Old review</a>
+          </div>
+          <div data-book-section="later" tabIndex={-1}>
+            Read later
+          </div>
           {createPortal(<p>Old sample</p>, portal)}
         </BookPage>,
       );
     });
+    const menu = host.querySelector<HTMLDetailsElement>('[data-book-index] details')!;
+    const jump = menu.querySelectorAll('a')[1]!;
+    expect(parseZoneVisit(jump.getAttribute('href')!)).toEqual({ ...current, focus: 'later' });
+    menu.open = true;
+    act(() => jump.click());
+    expect(menu.open).toBe(false);
+    expect(document.activeElement?.getAttribute('data-book-section')).toBe('later');
+    expect(window.location.pathname + window.location.search).toBe(zoneVisitHref(current));
     act(() => {
       dispatch('pagehide', false, true);
       dispatch('pageshow', false, true);
@@ -484,6 +658,7 @@ test('a Books page with no eligible terms retires links and sample portals befor
     expect(reloads).toBe(0);
     act(() => {
       dispatch('pagehide', true, true);
+      expect(host.querySelector('[data-book-index]')).toBeNull();
       expect(host.querySelector('a[href="/old-review"]')).toBeNull();
       expect(portal.textContent).toBe('');
     });

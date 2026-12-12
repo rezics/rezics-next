@@ -6,6 +6,7 @@ import { useSubjectPersonalReader } from '../../features/pages/subject-personal-
 import { isView, literaryReaderType, type PageContinuation, type View } from '@rezics/composition';
 import { useQuery } from '@tanstack/react-query';
 import { useContext } from 'react';
+import { useReaderVisit } from '../../reader/lifetime';
 import { ReadingUpdateContext, bookReviewWindowSearch } from '../../shell/reading-continuity';
 import { createFileRoute, notFound, redirect, useLocation, useRouter } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
@@ -455,10 +456,23 @@ function SubjectCommunityRoute({ data }: { data: Extract<SubjectRouteData, { kin
   const locale = getLocale();
   const currentReader = subjectReaderPartition(data.frame.id, data.read.reader, session);
   const admitted = useSubjectReaderRefresh(data.read.reader, currentReader);
+  const location = useLocation();
+  const visitKey = JSON.stringify([location.state.__TSR_key, location.publicHref, data.read.reader, data.read.now]);
+  const visit = useReaderVisit(visitKey, locale, getLocale);
+  const identified = session.state === 'signed-in' || session.state === 'signed-out';
   if (!admitted) return <PendingPage />;
   return (
     <SubjectDiscussionView
       read={data.read}
+      rowActions={
+        identified && visit.isCurrent()
+          ? {
+              reader: data.read.reader,
+              origin: { key: visitKey, isCurrent: visit.isCurrent },
+              verification: data.read.verification,
+            }
+          : undefined
+      }
       view={data.view}
       base={data.href}
       visitHref={data.visitHref}

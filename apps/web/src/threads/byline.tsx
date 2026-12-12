@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import type { PageAuthor } from '../identity/read';
+import { isMentionHandle } from '../kernel/mention-handles';
 import { coverSrc } from '../media/cover-src';
 import { fullDateTime, timeText } from './byline-time';
 export { fullDateTime, timeText } from './byline-time';
@@ -51,15 +52,16 @@ export function Byline({
   const options = { locale: locale as never };
   // A deleted account is known by `state` and `kind` alone; whatever else the read carries is not shown.
   const deleted = author?.state === 'deleted';
-  const unknown = showAuthor && !deleted && (!author || (!author.displayName && !author.handle));
-  const person = deleted || !author?.handle ? null : `/${locale}/@${encodeURIComponent(author.handle)}`;
+  const handle = !deleted && author && isMentionHandle(author.handle) ? author.handle : null;
+  const unknown = showAuthor && !deleted && !author?.displayName && !handle;
+  const person = handle ? `/${encodeURIComponent(locale)}/@${encodeURIComponent(handle)}` : null;
   // Only a summary supplied by the existing identity batch can supply an image. Never read a profile per row.
   const avatar = !deleted && !unknown && author && 'avatar' in author ? author.avatar : null;
   const variant = avatar?.variants.find((item) => item.format === 'webp' && item.width >= 48) ?? avatar?.variants[0];
   const identityTitle =
     deleted || unknown
       ? undefined
-      : [author?.displayName, author?.handle ? `@${author.handle}` : null].filter(Boolean).join(' ');
+      : [author?.displayName, handle ? `@${handle}` : null].filter(Boolean).join(' ');
 
   return (
     <div className={cn('flex min-w-0 items-center gap-2.5 text-sm text-muted-foreground', className)}>
@@ -69,7 +71,7 @@ export function Byline({
             <AvatarImage src={coverSrc(avatar.media, variant.format, variant.width)} alt="" loading="lazy" />
           ) : null}
           <AvatarFallback>
-            {deleted || unknown ? '?' : initials(author?.displayName ?? author?.handle ?? '')}
+            {deleted || unknown ? '?' : initials(author?.displayName ?? handle ?? '')}
           </AvatarFallback>
         </Avatar>
       ) : null}
@@ -96,15 +98,18 @@ export function Byline({
                       <span className="font-medium text-foreground">{author.displayName}</span>
                     )
                   ) : null}
-                  {author?.displayName && author.handle ? ' ' : null}
-                  {author?.handle ? (
-                    !author.displayName && person ? (
+                  {author?.displayName && handle ? ' ' : null}
+                  {handle ? (
+                    !author?.displayName && person ? (
                       <a className={cn('font-medium text-foreground', personLink)} href={person}>
-                        @{author.handle}
+                        @{handle}
                       </a>
                     ) : (
-                      <span>@{author.handle}</span>
+                      <span>@{handle}</span>
                     )
+                  ) : null}
+                  {author && 'automated' in author && author.automated === true ? (
+                    <span> · {m.home_card_automated({}, options)}</span>
                   ) : null}
                 </>
               )}

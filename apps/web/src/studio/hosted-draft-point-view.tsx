@@ -6,18 +6,27 @@ import { HostedPointOccurrence, HostedPointPin, HostedPointVersion } from './hos
 import { m } from '../paraglide/messages.js';
 import { localizeHref, type Locale } from '../paraglide/runtime.js';
 import { HostedDraftPickerView } from './hosted-draft-picker-view';
-import { draftPointReady, type DraftPointAnchor, type HostedDraftPointVisit } from './hosted-draft-points';
+import { draftPointReady, type DraftRemovalAnchor, type HostedDraftPointVisit } from './hosted-draft-points';
 import type { HostedOutlineWindow } from './hosted-outline-window';
 import { HostedHistoryDisclosure } from './hosted-history-view';
 import type { HostedHistoryBinding } from './hosted-history';
 import './studio.css';
 
-function Anchor({ anchor, fallback, locale }: { anchor: DraftPointAnchor | null; fallback: string; locale: Locale }) {
+function Anchor({ anchor, fallback, locale }: { anchor: DraftRemovalAnchor | null; fallback: string; locale: Locale }) {
   const options = { locale };
   return anchor ? (
     <div className="studio-stack gap-1">
-      <span>{anchor.item.title}</span>
-      {anchor.item.kind === 'chapter' ? <HostedPointPin item={anchor.item} locale={locale} /> : null}
+      {anchor.item.availability === 'unavailable' ? (
+        <>
+          <span>{m.studio_book_history_chapter_unavailable({}, options)}</span>
+          <span>{m.studio_draft_point_position({ position: anchor.item.position.toLocaleString(locale) }, options)}</span>
+        </>
+      ) : (
+        <>
+          <span>{anchor.item.title}</span>
+          {anchor.item.kind === 'chapter' ? <HostedPointPin item={anchor.item} locale={locale} /> : null}
+        </>
+      )}
       <span className="studio-help break-all">{anchor.item.occurrenceId}</span>
       <span className="studio-help break-all">
         {m.studio_draft_point_observed({ revisionId: anchor.revisionId }, options)}
@@ -47,6 +56,8 @@ function Outline({
   const options = { locale };
   const choice = command.kind === 'active' ? command.choice : null;
   const parentId = choice?.parent?.item.occurrenceId ?? null;
+  const moveId = choice?.move?.item.occurrenceId;
+  const destinationLocked = locked || choice?.kind === 'update' || choice?.kind === 'remove';
   const pagingLocked = locked && !(command.kind === 'active' && command.phase === 'acknowledged');
   const positions = new Intl.NumberFormat(locale);
   const outlineId = useId();
@@ -118,7 +129,7 @@ function Outline({
                       <Button
                         type="button"
                         variant="outline"
-                        disabled={locked}
+                        disabled={destinationLocked || moveId === item.occurrenceId}
                         aria-pressed={choice?.parent?.item.occurrenceId === item.occurrenceId}
                         onClick={() => visit.observe(item.occurrenceId, 'parent')}
                       >
@@ -128,7 +139,7 @@ function Outline({
                     <Button
                       type="button"
                       variant="outline"
-                      disabled={locked || item.parentId !== parentId}
+                      disabled={destinationLocked || moveId === item.occurrenceId || item.parentId !== parentId}
                       aria-pressed={choice?.before?.item.occurrenceId === item.occurrenceId}
                       onClick={() => visit.observe(item.occurrenceId, 'before')}
                     >
@@ -153,6 +164,19 @@ function Outline({
                       onClick={() => visit.observe(item.occurrenceId, 'removal')}
                     >
                       {m.studio_draft_point_use_remove({ title: item.title }, options)}
+                    </Button>
+                  </div>
+                ) : item.kind === 'chapter' ? (
+                  <div className="studio-action-row">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={locked}
+                      aria-describedby={`${outlineId}-position-${item.occurrenceId} ${outlineId}-id-${item.occurrenceId}`}
+                      aria-pressed={choice?.removal?.item.occurrenceId === item.occurrenceId}
+                      onClick={() => visit.observe(item.occurrenceId, 'removal')}
+                    >
+                      {m.studio_draft_point_remove({}, options)}
                     </Button>
                   </div>
                 ) : null}
@@ -251,6 +275,7 @@ export function HostedDraftPointView({
   const manuscript = choice.update?.item.kind === 'chapter' && 'documentId' in choice.update.item.target;
   const body = intent?.request.body;
   const update = choice.update?.item;
+  const withheld = choice.removal?.item.availability === 'unavailable' ? choice.removal : null;
   const version = choice.manuscript?.view ?? selection?.revision;
   const feedbackTitle =
     phase === 'acknowledged'
@@ -320,7 +345,7 @@ export function HostedDraftPointView({
           </div>
           {choice.kind === 'remove' ? (
             <>
-              <p>{m.studio_draft_point_subtree({}, options)}</p>
+              <p>{withheld ? m.arc_point_remove_unavailable({}, options) : m.studio_draft_point_subtree({}, options)}</p>
               <Anchor
                 anchor={choice.removal}
                 fallback={m.studio_draft_point_choose_remove({}, options)}
@@ -494,7 +519,9 @@ export function HostedDraftPointView({
               ) : (
                 <>
                   <dt>{m.studio_draft_point_occurrence({}, options)}</dt>
-                  <dd>{body.occurrenceId}</dd>
+                  <dd>
+                    {withheld ? <Anchor anchor={withheld} fallback="" locale={locale} /> : body.occurrenceId}
+                  </dd>
                 </>
               )}
               {intent!.request.kind === 'move' ? (
@@ -529,6 +556,7 @@ export function HostedDraftPointView({
               ) : null}
             </dl>
           ) : null}
+          {body && withheld ? <p>{m.arc_point_remove_unavailable({}, options)}</p> : null}
           {phase === 'uncertain' ? <p role="alert">{m.studio_draft_point_replay_help({}, options)}</p> : null}
           {phase === 'stale' ? <p role="alert">{m.studio_draft_point_stale_help({}, options)}</p> : null}
           {phase === 'acknowledged' ? (

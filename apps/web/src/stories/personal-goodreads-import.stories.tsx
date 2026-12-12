@@ -152,6 +152,13 @@ export const ChooseSource: Story = {
   },
 };
 
+async function jumpToFirstMissingChoice(canvasElement: HTMLElement, name: string) {
+  const canvas = within(canvasElement);
+  canvas.getByRole('button', { name: m.rwimportjump_next() }).focus();
+  await userEvent.keyboard('{Enter}');
+  await expect(canvas.getByRole('heading', { level: 3, name })).toHaveFocus();
+}
+
 async function review(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
   await userEvent.upload(
@@ -168,6 +175,8 @@ async function review(canvasElement: HTMLElement) {
   await expect(canvas.getByRole('button', { name: m.library_anilist_continue_confirm() })).toBeDisabled();
   await userEvent.selectOptions(first.getByRole('combobox'), edition);
   await userEvent.selectOptions(first.getByRole('combobox', { name: m.library_goodreads_state() }), 'completed');
+  await jumpToFirstMissingChoice(canvasElement, title);
+  await expect(first.getByRole('combobox', { name: m.library_goodreads_state() })).toHaveValue('completed');
   await userEvent.click(first.getByRole('button', { name: m.library_goodreads_review_choice() }));
   await expect(await first.findByRole('button', { name: m.library_goodreads_reviewed() })).toBeDisabled();
   await expect(canvas.getByText(m.rw_portability_reviewed({ count: 1 }))).toBeVisible();
@@ -176,6 +185,7 @@ async function review(canvasElement: HTMLElement) {
 export const PreviewAndConfirm: Story = {
   play: async ({ canvasElement }) => {
     await review(canvasElement);
+    await jumpToFirstMissingChoice(canvasElement, unmatched);
     await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth + 1);
   },
 };

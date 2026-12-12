@@ -221,7 +221,8 @@ export async function listHostedChapterLanguages(
       });
     }
   }
-  anchors.push((await admitted.selected.finish()).anchor);
+  const final = await admitted.selected.finishChapters(items.map((item) => item.target));
+  anchors.push(final.anchor);
   const last = rows.slice(0, limit).at(-1);
   const nextCursor =
     rows.length > limit && last
@@ -231,7 +232,15 @@ export async function listHostedChapterLanguages(
           issuedAt: decoded?.issuedAt ?? deps.clock().getTime(),
         })
       : null;
-  return { value: { ...admitted.selected.view, occurrenceId, items, nextCursor }, anchors };
+  return {
+    value: {
+      ...admitted.selected.view,
+      occurrenceId,
+      items: items.filter((item) => final.admits(item.target)),
+      nextCursor,
+    },
+    anchors,
+  };
 }
 
 /** Direct calls count every raw alternative key in the existing request work budget.

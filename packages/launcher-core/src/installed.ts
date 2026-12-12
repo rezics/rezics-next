@@ -67,11 +67,24 @@ function installedView(record: Installed, fileIssue?: FileIssue): InstalledPacka
     source,
     enabled,
     ...(source !== 'local' && { releaseId }),
+    ...(record.integrity && {
+      modDetails: {
+        requires: record.requires,
+        conflicts: record.conflicts,
+        jarIds: record.jarIds ?? (record.jarId ? [record.jarId] : []),
+        fileName: jarFile(record),
+        integrity: {
+          size: record.integrity.size,
+          algorithm: record.integrity.algorithm,
+          digest: record.integrity.digest,
+        },
+      },
+    }),
     ...(fileIssue && { fileIssue }),
   };
 }
 
-function jarFile(record: Installed) {
+export function jarFile(record: Installed) {
   const hash = createHash('sha256').update(record.id).digest('hex');
   return `rezics-${hash}.jar${record.enabled ? '' : '.disabled'}`;
 }
@@ -340,7 +353,14 @@ export class InstalledStore {
   }
 
   async edit(
-    work: (current: Installed[], staging: string) => Promise<{ next: Installed[]; artifacts: Map<string, string> }>,
+    work: (
+      current: Installed[],
+      staging: string,
+    ) => Promise<{
+      next: Installed[];
+      artifacts: Map<string, string>;
+      validateStaged?: (directory: string) => Promise<void>;
+    }>,
     control?: PackageInstallControl,
   ) {
     const signal = control?.signal;
@@ -349,11 +369,12 @@ export class InstalledStore {
     signal?.throwIfAborted();
     await mkdir(this.stage, { recursive: true });
     try {
-      const { next, artifacts } = await work(current, this.stage);
+      const { next, artifacts, validateStaged } = await work(current, this.stage);
       verifyInstalled(next);
       const id = randomUUID();
       reportPackageInstall(control, { phase: 'staging' });
       const changes = await this.prepareChanges(current, next, artifacts, signal);
+      if (validateStaged) await validateStaged(join(this.stage, 'next'));
       signal?.throwIfAborted();
       control?.beginCommit?.();
       reportPackageInstall(control, { phase: 'publishing' });

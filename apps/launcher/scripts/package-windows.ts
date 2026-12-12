@@ -1,10 +1,10 @@
 import { mkdir, stat, writeFile } from 'node:fs/promises';
 import { basename, resolve } from 'node:path';
-import { Arch, build, Platform } from 'electron-builder';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { minecraftClientResource, parseMinecraftClientId } from '../src/shared/minecraft-client';
 import { readWindowsOverlayFiles } from './windows-overlay';
 
-const target = process.argv.includes('--unpacked') ? 'dir' : 'nsis';
 const overlay = resolve(process.env.REZICS_OVERLAY_PATH ?? '../overlay/target/release/rezics-overlay.exe');
 const overlayFile = await stat(overlay).catch(() => undefined);
 if (!overlayFile?.isFile() || !basename(overlay).toLowerCase().endsWith('.exe')) {
@@ -36,24 +36,19 @@ const host = await Bun.build({
 if (!host.success) throw new AggregateError(host.logs, 'Could not build the Windows Launcher host.');
 await writeFile(`${resources}/rezics-overlay.exe`, overlayFiles.executable);
 await writeFile(resolve(resources, minecraftClientResource), `${minecraftClient ?? ''}\n`);
-const files = ['rezics-overlay.exe', minecraftClientResource];
 if (overlayFiles.loader) {
   await writeFile(`${resources}/WebView2Loader.dll`, overlayFiles.loader);
-  files.push('WebView2Loader.dll');
 }
-await build({
-  targets: Platform.WINDOWS.createTarget(target, Arch.x64),
-  config: {
-    appId: 'com.rezics.launcher',
-    productName: 'REZICS Launcher',
-    nsis: { include: resolve('scripts/windows-installer.nsh') },
-    directories: { output: '.temp/installers' },
-    files: ['.temp/app/**/*', 'package.json'],
-    extraResources: [{ from: resources, to: '.', filter: files }],
-    extraFiles: [
-      { from: resources, to: '.', filter: [hostCommand] },
-      { from: 'THIRD_PARTY_NOTICES.md', to: 'Launcher Host Notices.md' },
-    ],
-    npmRebuild: false,
-  },
-});
+// electron-builder uses process.execPath for its icon converter. Run it on Node,
+// keeping Bun's native compiler for the host binary above.
+const installer = spawn(
+  'node',
+  [
+    'scripts/windows-installer.ts',
+    ...(process.argv.includes('--unpacked') ? ['--unpacked'] : []),
+    ...(overlayFiles.loader ? ['--webview-loader'] : []),
+  ],
+  { stdio: 'inherit' },
+);
+const [code] = await once(installer, 'exit');
+if (code !== 0) throw new Error('Windows installer build failed.');

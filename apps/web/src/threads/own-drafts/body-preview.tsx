@@ -38,6 +38,7 @@ export function OwnDraftBodyPreview({
       </div>
     ) : null;
   }
+  // Fragment navigation retires the private draft visit. Keep footnote jumps inside this source.
   return (
     <PostReadingBody
       key={sourceVisit}
@@ -47,6 +48,7 @@ export function OwnDraftBodyPreview({
       readerIdentity={sourceVisit}
       visitKey={sourceVisit}
       wideVisitKey={sourceVisit}
+      returnFromFootnotes
       tableContextLabel={sourceLabels[source]({}, { locale })}
       isReaderCurrent={current}
     />

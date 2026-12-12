@@ -15119,6 +15119,7 @@ export declare function contentRoutes(app: ReturnType<typeof definitionRoutes>, 
                                     position: string;
                                 } | null;
                                 hasPoll?: true;
+                                answerSelectionEnabled?: true;
                                 reviewContext?: {
                                     source: {
                                         threadId: string;
@@ -16528,6 +16529,7 @@ export declare function contentRoutes(app: ReturnType<typeof definitionRoutes>, 
                             limit?: string | number;
                             sort?: "active" | "hot" | "newest" | "oldest";
                             query?: string;
+                            questionsOnly?: "yes";
                             questionStatus?: "answered" | "no-public-replies" | "unaccepted";
                             kind: "discussion" | "review";
                         };
@@ -18633,6 +18635,11 @@ export declare function contentRoutes(app: ReturnType<typeof definitionRoutes>, 
                                     postId: string;
                                     revisionId: string;
                                 } | null;
+                                canChange?: true;
+                                writerOpening?: {
+                                    revisionId: string;
+                                    securityRevision: string;
+                                };
                                 canClear?: true;
                             };
                             400: Response | {

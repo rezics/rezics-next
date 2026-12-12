@@ -246,6 +246,10 @@ Unknown and unauthorized sections stay closed, including on a direct visit.
   Publishing before configuration gets a Settings link. Roster, resource access, setup, publishing and
   lifecycle keep their own operation checks. Setup starts only inside an admitted Settings visit.
   Opening a menu starts no editor.
+- The schedule editor retains up to twelve unsaved removals in the current form. Undo restores
+  the meeting ID, date, selected Edition and reading text in place. Removed meetings do not count
+  toward the twelve scheduled meetings. Sending the edit clears Undo, including when the delivery
+  outcome is unknown. A retry reuses the original command.
 - The current reader's exact Realm advice independently admits bans through `realm:ban` with `realm.bans`,
   and queues through `moderation:read_reports`. The `realm.reports` operation opens reports about the Realm.
   The `publication_place.reports` operation opens discussion moderation and Insights for that place. The
@@ -254,6 +258,10 @@ Unknown and unauthorized sections stay closed, including on a direct visit.
   a confirmed empty rules selection and the next scheduled reading by UTC date. An available empty schedule
   offers an add action. A missing observation supplies no work count. Managers can inspect
   [discussion openings](../insights/participation/README.md) independently of discussion-report access.
+  The same manager can open the [private follower count](../../../../docs/private-follow-counts.md)
+  from Insights. Pass only the current Realm ID and target type. The link starts no read until opened.
+  Library checks the exact target again. A missing count does not imply zero, and the count does not
+  describe membership or readership.
   The Overview and shell menu expose the same admitted links, including on narrow screens.
 
 The optional `from` coordinate accepts this locale and this Realm's public addresses with validated reading

@@ -15296,6 +15296,7 @@ export declare function knowledgeRoutes(app: ReturnType<typeof hostedChapterRout
                                     position: string;
                                 } | null;
                                 hasPoll?: true;
+                                answerSelectionEnabled?: true;
                                 reviewContext?: {
                                     source: {
                                         threadId: string;
@@ -16705,6 +16706,7 @@ export declare function knowledgeRoutes(app: ReturnType<typeof hostedChapterRout
                             limit?: string | number;
                             sort?: "active" | "hot" | "newest" | "oldest";
                             query?: string;
+                            questionsOnly?: "yes";
                             questionStatus?: "answered" | "no-public-replies" | "unaccepted";
                             kind: "discussion" | "review";
                         };
@@ -18810,6 +18812,11 @@ export declare function knowledgeRoutes(app: ReturnType<typeof hostedChapterRout
                                     postId: string;
                                     revisionId: string;
                                 } | null;
+                                canChange?: true;
+                                writerOpening?: {
+                                    revisionId: string;
+                                    securityRevision: string;
+                                };
                                 canClear?: true;
                             };
                             400: Response | {

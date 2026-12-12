@@ -5,6 +5,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CircleHelp, Quote, UsersRound } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
 import { subjectCompanionHref } from '../../subject/subject-href';
+import { DiscussionRowActions } from '../../threads/discussion-row-actions';
+import type { VerificationConfig } from '../../report/turnstile';
 import { threadLocation } from '../../threads/thread-href';
 import { FeedRows } from '../feed/feed-results';
 import { CommunityNativeByline, CommunityNativePresentation } from './subject-community-card-view';
@@ -145,8 +147,15 @@ function WindowStatus({
   );
 }
 
+type RowActions = {
+  reader: string | null;
+  origin: { key: string; isCurrent(): boolean };
+  verification?: VerificationConfig | undefined;
+};
+
 function DiscussionRow({
   item,
+  rowActions,
   authors,
   now,
   locale,
@@ -154,6 +163,7 @@ function DiscussionRow({
   questionAnchor,
 }: {
   item: DiscussionItem;
+  rowActions?: RowActions | undefined;
   authors: SubjectDiscussionRead['authors'];
   now: string;
   locale: string;
@@ -177,7 +187,18 @@ function DiscussionRow({
   }
   const { kind, thread, place } = item;
   const href = threadLocation(locale, thread, undefined, undefined, undefined, undefined, undefined, returnHref);
-  const author = authors?.[thread.authorId];
+  const author = thread.nativeCard?.author === null ? undefined : authors?.[thread.authorId];
+  const watch = thread.actions?.watch;
+  const actions = rowActions ? (
+    <DiscussionRowActions
+      thread={{ id: thread.id, title: thread.title, revisionId: thread.postRevisionId ?? null }}
+      href={href}
+      reader={rowActions.reader}
+      origin={rowActions.origin}
+      verification={thread.postRevisionId && thread.actions?.overflow ? rowActions.verification : undefined}
+      watch={!thread.actions || watch?.state === 'current' || watch?.state === 'sign_in_required'}
+    />
+  ) : null;
   const kindLabel =
     kind === 'review'
       ? m.conversation_review({}, options)
@@ -207,7 +228,7 @@ function DiscussionRow({
           locale={locale}
           now={now}
           details={source}
-          actions={null}
+          actions={actions}
           headingLevel={2}
         />
       </li>
@@ -216,6 +237,7 @@ function DiscussionRow({
     <ContentItem
       data-feed-kind={kind}
       id={questionAnchor}
+      actions={actions}
       {...(questionAnchor ? { primaryLinkDataSlot: 'subject-question' } : {})}
       className={
         questionAnchor
@@ -253,6 +275,7 @@ function DiscussionRow({
 
 export function SubjectDiscussionView({
   read,
+  rowActions,
   view,
   base,
   visitHref,
@@ -264,6 +287,7 @@ export function SubjectDiscussionView({
   onRetry,
 }: {
   read: SubjectDiscussionRead;
+  rowActions?: RowActions | undefined;
   view: SubjectDiscussionView;
   base: string;
   visitHref: string;
@@ -287,24 +311,35 @@ export function SubjectDiscussionView({
     read.realmFailure?.state === 'denied' && read.realmFailure.id !== selectedRealm ? undefined : read.realmFailure;
   const returnHref = `${visitHref}#${feedAnchor}`;
   const section = useRef<HTMLElement>(null);
+  const [missingFrom, setMissingFrom] = useState<string>();
   useEffect(() => {
-    if (!questions || !section.current) return;
-    const { ownerDocument: document } = section.current;
-    const hash = document.location.hash;
-    if (!hash.startsWith('#subject-question-') || !subjectCommunityVisitReturn(visitHref + hash, locale)) return;
-    const active = document.activeElement;
-    if (active && active !== document.body && active !== document.documentElement && active.id !== 'main-content')
-      return;
-    // Resolve only inside the freshly admitted window. A missing question must never focus its neighbour.
-    const row = document.getElementById(hash.slice(1));
-    const link =
-      row && section.current.contains(row)
-        ? row.querySelector<HTMLAnchorElement>(':scope > a[data-content-item-link="subject-question"]')
-        : null;
-    const target = link ?? section.current;
-    target.focus({ preventScroll: true });
-    (link && row ? row : section.current).scrollIntoView({ block: 'start', inline: 'nearest' });
-  }, [questions, visitHref, locale]);
+    const region = section.current;
+    if (!region) return;
+    const document = region.ownerDocument;
+    const restore = () => {
+      const hash = document.location.hash;
+      if (!hash.startsWith('#subject-question-') || !subjectCommunityVisitReturn(visitHref + hash, locale)) {
+        setMissingFrom(undefined);
+        return;
+      }
+      // Only a question in this admitted window can receive the returning reader's focus.
+      const row = document.getElementById(hash.slice(1));
+      const link =
+        row && region.contains(row)
+          ? row.querySelector<HTMLAnchorElement>(':scope > a[data-content-item-link="subject-question"]')
+          : null;
+      setMissingFrom(!link && feed.state === 'ready' ? visitHref : undefined);
+      const active = document.activeElement;
+      if (active && active !== document.body && active !== document.documentElement && active.id !== 'main-content')
+        return;
+      const target = link ?? region;
+      target.focus({ preventScroll: true });
+      (link && row ? row : region).scrollIntoView({ block: 'start', inline: 'nearest' });
+    };
+    restore();
+    document.defaultView?.addEventListener('hashchange', restore);
+    return () => document.defaultView?.removeEventListener('hashchange', restore);
+  }, [feed, visitHref, locale]);
   const publishHref = authoring
     ? subjectPublicationHref({
         locale,
@@ -377,24 +412,38 @@ export function SubjectDiscussionView({
         <section
           ref={section}
           id={feedAnchor}
-          tabIndex={questions ? -1 : undefined}
+          tabIndex={-1}
           aria-label={feedTitle}
           className={sectionClass}
         >
+          {feed.state === 'ready' && missingFrom === visitHref && (
+            <p role="status" className="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
+              {m.subject_question_return_missing({}, options)}
+              {new URL(visitHref, 'https://rezics.invalid').searchParams.has('communityCursor') && (
+                <a
+                  className={destinationClass}
+                  href={communityWindowHref(visitHref, 'communityCursor', null, feedAnchor)}
+                >
+                  {m.subject_discussion_first_page({}, options)}
+                </a>
+              )}
+            </p>
+          )}
           {feed.state === 'ready' && feed.items.length > 0 && (
             <FeedRows as="ol">
               {feed.items.map((item) => {
-                const anchor =
-                  questions && item.kind === 'question' ? subjectQuestionAnchor(item.thread.id) : undefined;
+                const anchor = item.kind === 'question' ? subjectQuestionAnchor(item.thread.id) : undefined;
+                const origin = anchor && subjectCommunityVisitReturn(`${visitHref}#${anchor}`, locale);
                 return (
                   <DiscussionRow
                     key={item.kind === 'quotation' ? item.id : item.thread.id}
                     item={item}
                     authors={read.authors}
+                    rowActions={rowActions}
                     now={read.now}
                     locale={locale}
                     questionAnchor={anchor}
-                    returnHref={anchor ? `${visitHref}#${anchor}` : returnHref}
+                    returnHref={origin ?? returnHref}
                   />
                 );
               })}

@@ -96,6 +96,11 @@ exact revision IDs across pages; explicit comparison reads one oriented `leftRev
 holds at most those two saved bodies. Canonical source is retained losslessly; the existing Document renderer
 shows each side with block-identity difference labels and supplied references, without target hydration. Native
 response admission rejects mismatched document/revision identities, digests and oversized metadata pages.
+Within a disclosed pair, rows follow the left revision with right-only blocks last. Each side shows the
+original block position. First and next difference skip matching rows and include one-sided blocks, changes
+to saved blocks and reversals in the relative order of shared IDs. An insertion alone does not reorder the
+shared blocks. Matching blocks leave metadata and reference differences open. Jumps and the return to comparison
+controls stay in the current view without another read, a URL fragment or a change to the selected revisions.
 Conflict review can compare the saved base with the explicitly observed current head beside the retained local
 writing, which is never labeled a saved revision. Reading changes neither publication selection nor save basis.
 The existing adopt-current-head action admits that basis, followed by deliberate Save; uncertain retries keep their
@@ -105,7 +110,7 @@ An explicitly compared revision can be copied into a clean working draft with it
 head and publication stay selected until a separate conditional save or publication command.
 Consumer work is O(P + B + R), for P ≤ 20 metadata rows, two bodies of at most 2 MiB each and at most 64 supplied
 references per body; block comparison uses a linear identity map, not edit-distance alignment. Content owns native
-query and authorization cost. Five History stories illustrate these states; native two-editor/history, accessibility and visual proof remain required.
+query and authorization cost. History stories illustrate these states. Native two-editor/history, accessibility and visual proof remain required.
 
 Every saved document revision fixes its validated canonical document bytes, SHA-256 digest, title, language,
 references, authorship and licence. A publication is an immutable record selecting one exact document revision and
@@ -397,7 +402,16 @@ block-ID projection derived from canonical Document child nodes checks exact blo
 unavailable and never falls back to a nearby block.
 
 Decision: Web transfer pins the admitted public or saved authoring revision. An unsaved editor must save first;
-public actions retain the public representation even for the author. Export captures the native canonical JSON
+public actions retain the public representation even for the author. An owner can select a history row or either
+side of a saved comparison in the same transfer panel. Selecting a source changes no draft, save basis or
+publication. The panel identifies the document and revision before the owner requests export or reviews a copy.
+The selection survives closing history. Losing that source requires an explicit choice to use the current saved
+version. Pending and uncertain copies lock the source and keep the original retry available on uncertainty.
+After acknowledgement the owner can retry reading the exact copy without sending the command again. If that
+read fails, the source stays locked until the read succeeds or the owner explicitly gives up opening the copy.
+Giving up releases the receipt and leaves the created document in its destination notebook.
+
+Export captures the native canonical JSON
 response unchanged, keeps bytes and a revocable download URL only in this visit, and distinguishes another local
 save from a fresh admitted export. Signing in from public reuse returns to the displayed revision, source digest
 and publication, with the cited block and Subject return when present. The exact reader rechecks disclosure

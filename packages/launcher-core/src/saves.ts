@@ -25,6 +25,7 @@ import {
 import { inspectRestoreTargets, planSaveRestore, restoreReviewChanged } from './save-restore-plan.ts';
 import {
   confirmRestoreDirectory,
+  confirmRestoreContents,
   moveRestoreDirectory,
   recoverSaveRestore,
   restoreDirectory,
@@ -419,7 +420,7 @@ export class Saves {
     const liveRoots: SaveRoot[] = [];
     const operation = randomUUID();
     const journal: SaveRestoreJournal = {
-      version: 2,
+      version: 3,
       operation,
       phase: 'staging',
       items: [],
@@ -441,17 +442,23 @@ export class Saves {
         if (originalParent) await confirmRestoreDirectory(dirname(stage), originalParent);
         await mkdir(dirname(stage), { recursive: true });
         await mkdir(stage);
+        const parent = await restoreDirectory(dirname(stage));
+        const stagingDirectory = await restoreDirectory(stage);
+        if (!parent || !stagingDirectory) throw new Error('The save staging directory could not be verified.');
+        item.parent = parent;
+        item.stagingDirectory = stagingDirectory;
+        await writeJson(this.journal, journal);
         const next = join(stage, 'next');
         const copied = await copySaveTree(join(this.snapshotPath(id), pathnameId(saved.id)), next);
+        const incoming = await restoreDirectory(next);
+        if (!incoming) throw new Error('The staged save could not be verified.');
+        item.incoming = incoming;
+        item.incomingSha256 = copied.sha256;
+        await writeJson(this.journal, journal);
         if (!matchesSaveTree(saved, copied)) {
           throw new Error('This backup is damaged. Your current saves were kept. Choose another backup.');
         }
-        const parent = await restoreDirectory(dirname(stage));
-        const incoming = await restoreDirectory(next);
-        if (!parent || !incoming) throw new Error('The staged save could not be verified.');
         await confirmRestoreDirectory(item.target, item.before);
-        item.parent = parent;
-        item.incoming = incoming;
       }
       if (record.minecraft && context?.version) {
         const actual = await newestMinecraftWorldVersion(
@@ -466,20 +473,32 @@ export class Saves {
       await confirmDestinations();
       if (liveRoots.length) {
         const recovery = await this.create(liveRoots, context, 'Before restore', record.selection);
-        if (review) {
-          const { roots: recovered } = await this.read(recovery.id);
-          const digests = new Map(recovered.map(({ id, sha256 }) => [id, sha256]));
-          if (checked.some(({ target, current }) => current && digests.get(target.id) !== current.sha256)) {
-            throw new Error(restoreReviewChanged);
-          }
+        const { roots: recovered } = await this.read(recovery.id);
+        const digests = new Map(recovered.map(({ id, sha256 }) => [id, sha256]));
+        for (const [index, item] of journal.items.entries()) {
+          if (!item.before) continue;
+          const digest = digests.get(item.rootId);
+          const { current } = checked[index]!;
+          if (!digest || (current && digest !== current.sha256)) throw new Error(restoreReviewChanged);
+          item.beforeSha256 = digest;
         }
         await confirmDestinations();
+      }
+      // Bind the displaced trees to the independently stored Before restore snapshot.
+      for (const [index, item] of journal.items.entries()) {
+        const stage = copies[index]!;
+        await confirmRestoreDirectory(dirname(stage), item.parent!);
+        await confirmRestoreDirectory(stage, item.stagingDirectory!);
+        await confirmRestoreContents(join(stage, 'next'), item.incoming!, item.incomingSha256!);
+        if (item.before) await confirmRestoreContents(item.target, item.before, item.beforeSha256!);
+        else await confirmRestoreDirectory(item.target, null);
       }
       await writeJson(this.journal, { ...journal, phase: 'moving' });
       for (const [index, item] of journal.items.entries()) {
         const stage = copies[index]!;
         const next = join(stage, 'next');
         await confirmRestoreDirectory(dirname(stage), item.parent!);
+        await confirmRestoreDirectory(stage, item.stagingDirectory!);
         await confirmRestoreDirectory(next, item.incoming!);
         await confirmRestoreDirectory(item.target, item.before);
         if (item.before) {

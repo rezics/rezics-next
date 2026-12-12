@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { nativeBodyTarget } from './languages';
-import { bodySearch, hostedBookHref } from './address';
+import { bodySearch, hostedBookHref, hostedBookLanguageSearch } from './address';
 import { HostedBookCheckpointControls } from './checkpoint-controls';
 import {
   readNativeHostedCheckpoint,
@@ -28,7 +28,7 @@ import {
   type CheckpointTransport,
 } from './checkpoint-intent';
 import type { BookPage } from './source';
-import { matchesCheckpointChapter, sameCheckpointPosition, type CheckpointPosition } from './checkpoint-position';
+import { matchesResolvedCheckpoint, sameCheckpointPosition, type CheckpointPosition } from './checkpoint-position';
 
 const nativeTransport: CheckpointTransport = {
   read: (request) => readNativeHostedCheckpoint(request),
@@ -51,8 +51,7 @@ type Reading = {
 function needsDeviceReview(local: DeviceCheckpoint, server: CheckpointView, page: BookPage): boolean {
   return (
     server.state !== 'saved' ||
-    server.resume.availability !== 'available' ||
-    !matchesCheckpointChapter(server.address, page) ||
+    !matchesResolvedCheckpoint(server, page) ||
     !sameCheckpointPosition(server.address.documentPosition, local)
   );
 }
@@ -296,6 +295,7 @@ export function HostedBookCheckpoint({
             occurrence: value.address.occurrenceId,
             ...(value.address.bodyLanguage === undefined ? {} : { bodyLanguage: value.address.bodyLanguage }),
             ...bodySearch(checkpointBody(value.address)),
+            ...hostedBookLanguageSearch(page.address, value.address.catalogueId),
             view: 'chapter',
           }),
           title: value.resume.title,
@@ -319,7 +319,7 @@ export function HostedBookCheckpoint({
           ? { ...previous, device: { state: 'ready', position: null }, choice: null }
           : previous,
       );
-      if (resume && value?.state === 'saved' && !matchesCheckpointChapter(value.address, page)) {
+      if (resume && value?.state === 'saved' && !matchesResolvedCheckpoint(value, page)) {
         navigate?.(resume.href);
       }
     } catch {
@@ -405,9 +405,8 @@ export function HostedBookCheckpoint({
           if (
             choice === 'server' &&
             server.state === 'saved' &&
-            server.resume.availability === 'available' &&
             server.address.documentPosition &&
-            matchesCheckpointChapter(server.address, page)
+            matchesResolvedCheckpoint(server, page)
           ) {
             position.reveal(server.address.documentPosition, controls.current);
           }

@@ -1,0 +1,369 @@
+import type {
+  Instance,
+  VisualNovelCatalogDesktopApi,
+  VisualNovelCatalogDetails,
+  VisualNovelCatalogEntry,
+} from '@rezics/launcher-contract';
+import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
+import { Button } from '@rezics/ui/shadcn/button';
+import { Checkbox } from '@rezics/ui/shadcn/checkbox';
+import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
+import { Input } from '@rezics/ui/shadcn/input';
+import { Search } from 'lucide-react';
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { Failure, Pending, useAction, useRemote } from '../renderer/actions';
+import { ConfirmAction } from '../renderer/confirm-action';
+import { useConnection } from '../renderer/launcher-mode';
+import { CoverEditor, GameArt } from '../renderer/library-covers';
+
+type Details = VisualNovelCatalogDetails;
+type Props = { api: VisualNovelCatalogDesktopApi; instance: Instance };
+const empty: Details = { title: '', originalTitle: '', developer: '', released: '', vndbId: '', developerIds: '' };
+const fields = [
+  ['title', 'Catalog title', 300, 'Required'],
+  ['originalTitle', 'Original title', 300, 'Original script'],
+  ['developer', 'Developer', 600, 'Studio or creator'],
+  ['released', 'Release date', 10, 'YYYY, YYYY-MM, YYYY-MM-DD or TBA'],
+  ['vndbId', 'VNDB ID', 13, 'v17'],
+  ['developerIds', 'VNDB developer IDs', 480, 'p1, p2'],
+] as const;
+
+function Review({
+  match,
+  draft,
+  apply,
+  cancel,
+}: {
+  match: Details;
+  draft: Details;
+  apply: (details: Details) => void;
+  cancel: () => void;
+}) {
+  const [selected, setSelected] = useState(
+    () => new Set(fields.map(([key]) => key).filter((key) => !draft[key] && match[key])),
+  );
+  return (
+    <div className="grid gap-3">
+      <h3>
+        Review {match.title} · {match.vndbId}
+      </h3>
+      <p className="muted">Choose which fields to copy into the draft. Existing values are unchecked.</p>
+      {fields.map(
+        ([key, label]) =>
+          match[key] && (
+            <label key={key} className="flex cursor-pointer items-start gap-3 text-sm wrap-anywhere">
+              <Checkbox
+                checked={selected.has(key)}
+                disabled={draft[key] === match[key]}
+                onCheckedChange={(checked) => {
+                  const next = new Set(selected);
+                  if (checked) next.add(key);
+                  else next.delete(key);
+                  setSelected(next);
+                }}
+              />
+              <span>
+                <strong>{label}</strong> · {match[key]}
+                {draft[key] && (
+                  <span className="muted block">
+                    {draft[key] === match[key] ? 'Already in draft' : 'Replaces “' + draft[key] + '”'}
+                  </span>
+                )}
+              </span>
+            </label>
+          ),
+      )}
+      <div className="actions">
+        <Button
+          type="button"
+          size="sm"
+          disabled={!selected.size}
+          onClick={() => {
+            const next = { ...draft };
+            for (const key of selected) next[key] = match[key];
+            apply(next);
+          }}
+        >
+          Copy selected fields
+        </Button>
+        <Button type="button" size="sm" variant="ghost" onClick={cancel}>
+          Back to matches
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function Lookup({
+  api,
+  draft,
+  apply,
+  disabled,
+}: {
+  api: VisualNovelCatalogDesktopApi;
+  draft: Details;
+  apply: (value: Details) => void;
+  disabled: boolean;
+}) {
+  const id = useId();
+  const [query, setQuery] = useState('');
+  const [matches, setMatches] = useState<Details[]>();
+  const [match, setMatch] = useState<Details>();
+  const [error, setError] = useState<string>();
+  const [pending, setPending] = useState(false);
+  const request = useRef<string | null>(null);
+  useLoadingFeedback(pending, 'activity');
+  const cancel = useCallback(() => {
+    const key = request.current;
+    request.current = null;
+    if (key) void api.cancelVisualNovelCatalogSearch(key).catch(() => {});
+  }, [api]);
+  useEffect(() => cancel, [cancel]);
+
+  async function search(event: FormEvent) {
+    event.preventDefault();
+    if (request.current || disabled || !query.trim()) return;
+    const key = crypto.randomUUID();
+    request.current = key;
+    setPending(true);
+    setError(undefined);
+    setMatches(undefined);
+    setMatch(undefined);
+    try {
+      const results = await api.searchVisualNovelCatalog(query.trim(), key);
+      if (request.current === key) setMatches(results);
+    } catch (reason) {
+      if (request.current === key) setError(reason instanceof Error ? reason.message : 'Could not reach VNDB.');
+    } finally {
+      if (request.current === key) {
+        request.current = null;
+        setPending(false);
+      }
+    }
+  }
+
+  return (
+    <fieldset className="grid min-w-0 gap-3 border-y border-border py-4" disabled={disabled}>
+      <form className="grid gap-2" onSubmit={search}>
+        <FieldLabel htmlFor={id}>Find a title on VNDB</FieldLabel>
+        <div className="actions">
+          <Input
+            type="search"
+            id={id}
+            name="catalogQuery"
+            placeholder="Title or VNDB ID"
+            maxLength={120}
+            className="min-w-0 flex-1 basis-48"
+            value={query}
+            disabled={pending}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setMatch(undefined);
+              setMatches(undefined);
+              setError(undefined);
+            }}
+          />
+          {pending ? (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                cancel();
+                setPending(false);
+              }}
+            >
+              Cancel search
+            </Button>
+          ) : (
+            <Button type="submit" variant="outline" disabled={!query.trim()}>
+              <Search aria-hidden="true" />
+              Search VNDB
+            </Button>
+          )}
+        </div>
+        <p className="muted">Only the text above is sent to VNDB when you search. For non-commercial use.</p>
+      </form>
+      <Failure error={error} />
+      {matches?.length === 0 && (
+        <p role="status" className="muted">
+          No matches. Try the original title or enter details below.
+        </p>
+      )}
+      {match ? (
+        <Review
+          key={JSON.stringify(draft)}
+          match={match}
+          draft={draft}
+          cancel={() => setMatch(undefined)}
+          apply={(next) => {
+            apply(next);
+            setMatch(undefined);
+            setMatches(undefined);
+          }}
+        />
+      ) : (
+        matches?.map((item) => (
+          <div key={item.vndbId} className="row-content">
+            <div className="row-text">
+              <strong>
+                {item.title} · {item.vndbId}
+              </strong>
+              <span className="muted">
+                {[item.originalTitle !== item.title && item.originalTitle, item.developer, item.released]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </span>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              aria-label={'Review ' + item.vndbId}
+              onClick={() => setMatch(item)}
+            >
+              Review
+            </Button>
+          </div>
+        ))
+      )}
+    </fieldset>
+  );
+}
+
+function Editor({
+  api,
+  instance,
+  entry,
+  accept,
+  reload,
+}: Props & {
+  entry: VisualNovelCatalogEntry;
+  accept: (value: VisualNovelCatalogEntry) => void;
+  reload: () => void;
+}) {
+  const id = useId();
+  const online = useConnection();
+  const action = useAction();
+  const [draft, setDraft] = useState(entry.details ?? empty);
+  const [message, setMessage] = useState('');
+  const dirty = fields.some(([key]) => draft[key] !== (entry.details ?? empty)[key]);
+  function edit(next: Details) {
+    setMessage('');
+    setDraft(next);
+  }
+  async function save(value: Details | null) {
+    const saved = await api.saveVisualNovelCatalog(instance.id, value, entry.revision);
+    accept(saved);
+    setDraft(saved.details ?? empty);
+    setMessage(saved.details ? 'Catalog details saved on this device.' : 'Catalog details cleared.');
+  }
+  return (
+    <>
+      {online ? (
+        <Lookup
+          api={api}
+          draft={draft}
+          disabled={action.pending}
+          apply={(next) => {
+            edit(next);
+            setMessage('Review your draft and save to keep these changes.');
+          }}
+        />
+      ) : (
+        <p className="muted">Offline · You can edit all catalog fields without a connection.</p>
+      )}
+      <form
+        className="stack"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (dirty && draft.title.trim()) void action.run(() => save(draft));
+        }}
+      >
+        <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr))]">
+          {fields.map(([key, label, length, placeholder]) => (
+            <Field key={key} className="min-w-0 gap-1">
+              <FieldLabel htmlFor={id + key}>{label}</FieldLabel>
+              <Input
+                id={id + key}
+                name={key}
+                value={draft[key]}
+                required={key === 'title'}
+                maxLength={length}
+                placeholder={placeholder}
+                disabled={action.pending}
+                onChange={(event) => edit({ ...draft, [key]: event.target.value })}
+              />
+            </Field>
+          ))}
+        </div>
+        <div className="actions">
+          <Button type="submit" disabled={!dirty || !draft.title.trim() || action.pending}>
+            Save catalog details
+          </Button>
+          {dirty && (
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={action.pending}
+              onClick={() => edit(entry.details ?? empty)}
+            >
+              Discard draft
+            </Button>
+          )}
+          {entry.details && (
+            <ConfirmAction
+              label="Clear catalog details"
+              title="Clear this catalog entry?"
+              destructive
+              description="This removes only the saved catalog fields. Your game, cover, saves and REZICS link stay in place."
+              disabled={action.pending || dirty}
+              confirm={() => save(null)}
+            />
+          )}
+        </div>
+        {message && (
+          <p role="status" className="muted">
+            {message}
+          </p>
+        )}
+        <Failure error={action.error} />
+        {action.error && (
+          <Button type="button" variant="outline" className="self-start" onClick={reload}>
+            Discard draft and reload
+          </Button>
+        )}
+      </form>
+    </>
+  );
+}
+
+export function VisualNovelCatalogPanel({ api, instance }: Props) {
+  const id = useId();
+  const entry = useRemote(useCallback(() => api.readVisualNovelCatalog(instance.id), [api, instance.id]));
+  return (
+    <section aria-labelledby={id} className="stack max-w-3xl pt-4">
+      <div className="flex flex-wrap items-center gap-4">
+        <span className="edit-cover portrait">
+          <GameArt game={instance} />
+        </span>
+        <div className="grid min-w-0 flex-1 basis-52 gap-2">
+          <h2 id={id}>Visual novel catalog</h2>
+          <p className="muted">Local details for this installation. The library name and REZICS link stay separate.</p>
+          <CoverEditor id={instance.id} />
+        </div>
+      </div>
+      {entry.pending && <Pending>Reading catalog details…</Pending>}
+      <Failure error={entry.error} retry={entry.reload} />
+      {entry.data && !entry.pending && (
+        <Editor
+          key={instance.id}
+          instance={instance}
+          api={api}
+          entry={entry.data}
+          accept={entry.accept}
+          reload={entry.reload}
+        />
+      )}
+    </section>
+  );
+}

@@ -2,6 +2,9 @@ import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Button } from '@rezics/ui/shadcn/button';
+import { Checkbox } from '@rezics/ui/shadcn/checkbox';
+import { AccountConfirmationDialog } from '../accounts/confirmation-dialog';
+import { useWatchSelection } from './watch-selection';
 import {
   ContentSection,
   ContentSectionBody,
@@ -102,7 +105,11 @@ function OwnedWatches({
   onVisitTarget?: WatchesSectionProps['onVisitTarget'];
 }) {
   const state = useSyncExternalStore(controller.subscribe, controller.snapshot, controller.snapshot);
+
+  const reviewButton = useRef<HTMLButtonElement>(null);
+  const progress = useRef<HTMLParagraphElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const selection = useWatchSelection(controller, state, heading);
   const pendingStatus = useRef<HTMLParagraphElement>(null);
   const returnStop = useRef<HTMLButtonElement>(null);
   const retryOriginal = useRef<HTMLButtonElement>(null);
@@ -245,6 +252,15 @@ function OwnedWatches({
       : state.write === 'conflict'
         ? m.settings_watches_conflict()
         : m.settings_watches_rejected();
+  const pending = state.batch && state.command;
+  const pendingRow = pending
+    ? state.rows.find(
+        (row) =>
+          row.subscriptionId === pending.watchId &&
+          row.kind === pending.kind &&
+          row.revision === pending.expectedRevision,
+      )
+    : undefined;
   const confirmedBoard =
     state.read === 'ready' && state.kind === 'publication' && (state.write === 'removed' || state.write === 'removed_current')
       ? boardConfirmation.current
@@ -299,6 +315,20 @@ function OwnedWatches({
           ) : state.returnOutcome ? (
             <p role="status">{m.settings_watches_return_missing()}</p>
           ) : null}
+          {state.batch ? (
+            <p ref={progress} role="status" tabIndex={-1} className="text-sm font-medium">
+              {m.settings_watches_batch_progress({
+                confirmed: state.batch.confirmed,
+                total: state.batch.total,
+                unsent: state.batch.total - state.batch.attempted,
+              })}
+              {pendingRow ? (
+                <bdi className="block wrap-anywhere">
+                  {pendingRow.target?.title || m.settings_watches_target_unavailable()}
+                </bdi>
+              ) : null}
+            </p>
+          ) : null}
           {state.write === 'sending' ? (
             <p
               ref={pendingStatus}
@@ -309,7 +339,7 @@ function OwnedWatches({
               {m.settings_watches_stopping()}
             </p>
           ) : null}
-          {state.write === 'removed' || state.write === 'removed_current' ? (
+          {(!state.batch && state.write === 'removed') || state.write === 'removed_current' ? (
             <p role="status">
               {state.write === 'removed' ? m.settings_watches_removed() : m.settings_watches_removed_current()}
               {confirmedBoard ? (
@@ -403,7 +433,7 @@ function OwnedWatches({
                   <Button
                     className={controlClass}
                     variant="outline"
-                    disabled={readWaiting}
+                    disabled={readWaiting || state.write === 'sending'}
                     onClick={(event) => {
                       rememberWindowFocus(event);
                       void controller.first();
@@ -415,7 +445,7 @@ function OwnedWatches({
                   <Button
                     className={controlClass}
                     variant="outline"
-                    disabled={readWaiting}
+                    disabled={readWaiting || state.write === 'sending'}
                     onClick={(event) => {
                       rememberWindowFocus(event);
                       void controller.refresh();
@@ -434,6 +464,28 @@ function OwnedWatches({
           ) : null}
           {state.read === 'ready' ? (
             <>
+              {selection.available && state.rows.length > 0 ? (
+                <div className="flex flex-wrap items-center gap-3">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className={controlClass}
+                    onClick={() => selection.choose(selection.selected.length ? [] : state.rows)}
+                  >
+                    {selection.selected.length ? m.settings_watches_batch_clear() : m.settings_watches_batch_all()}
+                  </Button>
+                  <Button
+                    type="button"
+                    ref={reviewButton}
+                    variant="outline"
+                    className={controlClass}
+                    disabled={!selection.selected.length}
+                    onClick={() => selection.review(true)}
+                  >
+                    {m.settings_watches_batch_review({ count: selection.selected.length })}
+                  </Button>
+                </div>
+              ) : null}
               {state.rows.length === 0 ? (
                 <p role="status">
                   {state.next !== null
@@ -444,7 +496,7 @@ function OwnedWatches({
                 </p>
               ) : (
                 <ul className="divide-y divide-border">
-                  {state.rows.map((row) => {
+                  {state.rows.map((row, index) => {
                     const target = row.target;
                     const place = row.kind === 'publication' ? admittedBoardPlace(target) : undefined;
                     const placeLabel = place === undefined ? null : boardPlaceLabel(place);
@@ -456,6 +508,17 @@ function OwnedWatches({
                         key={row.subscriptionId}
                         className="flex min-w-0 flex-wrap items-center justify-between gap-3 py-4"
                       >
+                        {selection.available && row.remove === 'available' ? (
+                          <Checkbox
+                            checked={selection.selected.includes(row)}
+                            onCheckedChange={(checked) => selection.toggle(row, checked)}
+                            aria-label={m.settings_watches_batch_select({
+                              number: index + 1,
+                              title: target?.title || m.settings_watches_target_unavailable(),
+                            })}
+                            aria-describedby={placeLabel === null ? undefined : placeId}
+                          />
+                        ) : null}
                         <div className="min-w-0 flex-1 basis-48 space-y-1 break-words">
                           <p className="text-xs text-muted-foreground">
                             {row.kind === 'thread' ? m.settings_watches_thread() : m.settings_watches_board()}
@@ -553,7 +616,7 @@ function OwnedWatches({
                 <Button
                   className={controlClass}
                   variant="outline"
-                  disabled={readWaiting}
+                  disabled={readWaiting || state.write === 'sending'}
                   onClick={(event) => {
                     rememberWindowFocus(event);
                     void controller.refresh();
@@ -565,7 +628,7 @@ function OwnedWatches({
                   <Button
                     className={controlClass}
                     variant="outline"
-                    disabled={readWaiting}
+                    disabled={readWaiting || state.write === 'sending'}
                     onClick={(event) => {
                       rememberWindowFocus(event);
                       void controller.previous();
@@ -578,7 +641,7 @@ function OwnedWatches({
                   <Button
                     className={controlClass}
                     variant="outline"
-                    disabled={readWaiting}
+                    disabled={readWaiting || state.write === 'sending'}
                     onClick={(event) => {
                       rememberWindowFocus(event);
                       void controller.next();
@@ -591,7 +654,7 @@ function OwnedWatches({
                   <Button
                     className={controlClass}
                     variant="outline"
-                    disabled={readWaiting}
+                    disabled={readWaiting || state.write === 'sending'}
                     onClick={(event) => {
                       rememberWindowFocus(event);
                       void controller.first();
@@ -603,6 +666,37 @@ function OwnedWatches({
               </div>
             </>
           ) : null}
+          <AccountConfirmationDialog
+            open={selection.reviewing}
+            title={m.settings_watches_batch_title({ count: selection.selected.length })}
+            description={m.settings_watches_batch_scope()}
+            cancelLabel={m.action_cancel()}
+            confirmLabel={m.settings_watches_stop()}
+            onCancel={() => selection.review(false)}
+            finalFocus={() => (selection.selected.length ? reviewButton.current : progress.current) ?? false}
+            onConfirm={() => {
+              boardConfirmation.current = null;
+              selection.confirm();
+            }}
+          >
+            <ol className="list-decimal space-y-2 ps-6 text-sm">
+              {selection.selected.map((row) => {
+                const place = row.kind === 'publication' ? admittedBoardPlace(row.target) : undefined;
+                return (
+                  <li key={row.subscriptionId} value={state.rows.indexOf(row) + 1}>
+                    <bdi>{row.target?.title || m.settings_watches_target_unavailable()}</bdi>
+                    <span className="block text-muted-foreground">
+                      {place
+                        ? boardPlaceLabel(place)
+                        : row.kind === 'thread'
+                          ? m.settings_watches_thread()
+                          : m.settings_watches_board()}
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+          </AccountConfirmationDialog>
         </ContentSectionBody>
       </ContentSection>
     </section>

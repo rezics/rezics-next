@@ -1,5 +1,27 @@
 # Minecraft qualification evidence
 
+## Windows provider and content checks
+
+On 2026-12-12 the [public metadata check](native-checks.md#optional-public-provider-checks) used
+the host's own readers for Mojang, Fabric, Forge, NeoForge and Modrinth. It resolved Java 21 for
+1.21.1 and Java 25 for 26.4. The 1.21.1 Forge recommendation differed from the newest stable
+release. NeoForge for 26.4 offered a beta without a stable default. Searches and exact version
+selection succeeded for mods, packs, resource packs and shaders. This run downloaded only metadata.
+
+The [offline desktop check](native-checks.md) used two disposable instances with distinct players.
+It exercised the per-instance selector, local JAR review, isolated mod details, reviewed resource
+and shader ZIPs, and a YSM resource toggle. It verified the selected files after a reload. The
+fixtures contain no playable client or model. Licensed gameplay, renderers and real model loading
+are separate checks.
+
+The Windows host test uses a local process fixture for Java and synthetic authorization responses.
+It verifies that a player without an owner cannot launch, a linked offline identity can start and
+stop a prepared installation, and public results and logs exclude the synthetic credentials.
+The packaged desktop recovered a synthetic encrypted value after restarting the process with the
+same disposable Windows profile. Neither operation used a real Microsoft credential.
+
+## Preparation and repair
+
 The packaged Linux Launcher restored five interrupted preparations to its activity sidebar after the
 process stopped during an official Vanilla 26.3 asset check. Opening the interrupted install from Extensions
 focused its retry controls, and the retry completed. Separate interruptions after the atomic instance write

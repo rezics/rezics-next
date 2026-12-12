@@ -82,6 +82,8 @@ export function createCatalogueReportsJourney({
   let reports = initial.result.state === 'loaded' ? initial.result.reports : [];
   let next = initial.result.state === 'loaded' ? initial.result.next : null;
   let selectedId = reports[0]?.id ?? null;
+  // A failed refresh can retry the same queue. Only a fresh result may select this ID again.
+  let retrySelection: string | null = null;
   let subject: CatalogueSubjectState = { state: 'idle' };
   let account: CatalogueAccountState = { state: 'idle' };
   let manuscript: CatalogueManuscriptState = { state: 'idle' };
@@ -108,6 +110,7 @@ export function createCatalogueReportsJourney({
     reports = [];
     next = null;
     selectedId = null;
+    retrySelection = null;
     subject = { state: 'idle' };
     account = { state: 'idle' };
     manuscript = { state: 'idle' };
@@ -254,11 +257,14 @@ export function createCatalogueReportsJourney({
     if (owner.owns(ticket) && attempt === selectionGeneration) publish();
   }
 
-  async function reload(cursor = initial.cursor ?? undefined) {
-    if (!owner.isCurrent() || actionState.state === 'sending' || actionState.state === 'uncertain') return;
+  async function reload() {
+    if (!owner.isCurrent() || pageRecoveryLoading) return;
+    if (actionState.state === 'sending' || actionState.state === 'uncertain') return;
+    const cursor = initial.cursor ?? undefined;
     const attempt = ++pageGeneration;
     const ticket = owner.ticket();
-    const retainedReportId = selectedId;
+    const retainedReportId = selectedId ?? retrySelection;
+    retrySelection = retainedReportId;
     selectionGeneration++;
     selectedId = null;
     subject = { state: 'idle' };
@@ -285,6 +291,7 @@ export function createCatalogueReportsJourney({
       )
         return owner.retire();
       if (!owner.owns(ticket) || attempt !== pageGeneration) return;
+      if (page.result.state !== 'error') retrySelection = null;
       clearPage(page.result, retainedReportId);
     } catch {
       if (owner.owns(ticket) && attempt === pageGeneration) {
@@ -373,12 +380,18 @@ export function createCatalogueReportsJourney({
     },
     isCurrent: () => !retired && owner.isCurrent(),
     select,
-    retryPage: () => reload(initial.cursor ?? undefined),
-    refresh: () => reload(initial.cursor ?? undefined),
+    retryPage: () => (result.state === 'error' ? reload() : Promise.resolve()),
+    refresh(receipt: CatalogueReportsCommandContext | null = null) {
+      // A queue control rendered before a draft or command cannot consume the newer state.
+      if (result.state !== 'loaded' || receipt !== commandContext || (!receipt && reason.length > 0))
+        return Promise.resolve();
+      return reload();
+    },
     retrySubject: () => (selectedId ? select(selectedId) : Promise.resolve()),
     changeReason(value: string) {
       if (
         retired ||
+        result.state !== 'loaded' ||
         actionState.state === 'sending' ||
         actionState.state === 'uncertain' ||
         actionState.state === 'confirmed' ||

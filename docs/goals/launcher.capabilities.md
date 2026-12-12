@@ -1,25 +1,35 @@
 # Launcher capability acceptance inventory
 
-The [Launcher goal](launcher.md) covers the stock desktop and independently distributed extensions.
-The [workbench contract](../launcher/workbench.md) owns behavior and the remaining platform work.
-This inventory identifies the checks that a maintainer can repeat. Source fixtures are versioned with
-their tests. Record the exact commit, package digest, OS and runtime alongside each run. The sample games
-and provider responses here have no released-game or public-service provenance.
+The [goal](launcher.md) and [workbench](../launcher/workbench.md) define the player journeys. Record
+the commit, package digest, OS and runtime for every release check. Local fixtures never prove a service
+or game vendor accepted a real account.
 
 ## Desktop jobs
 
-Run the following selectors at the repository root after installing the locked dependencies.
-The [native verification guide](../launcher/native-checks.md) describes captured evidence and limits.
-Keep the two desktop commands sequential because both replace the build directory.
+Run `bun run --cwd apps/launcher <selector>` from the root after installing locked dependencies.
+Run [desktop checks](../launcher/native-checks.md) sequentially. They share a build directory.
 
-| User job and actor | Source fixture and observable result | Executable selector | Remaining release evidence |
-| --- | --- | --- | --- |
-| Start without an account, switch modes and restart as a local player | A new Electron profile shows exactly two actions. The mock expires without losing imports. The local game process reads the reviewed load order, exits successfully and plays again after the host restarts offline. | `bun run --cwd apps/launcher verify:desktop` and `bun test ./apps/launcher/src/renderer/launcher-mode.test.tsx` | Disconnect a clean installed Windows machine from first launch. Check a real game, save restore, account switch and reconnect. |
-| Add a game and independently supply a new loader as two authors | The [examples](../../examples/launcher/extensions/README.md) include the Starlight executable match, independent list, rename and script loaders, a library layout and a Minecraft command. Validate the schema, reject expanded authority during live editing and transfer a packed file to a player profile. | `bun test ./packages/launcher-contract/src/workbench-examples.test.ts ./apps/launcher/src/main/extension-dev.test.ts ./apps/launcher/src/main/automation-workbench.test.ts` | Repeat from only the published SDK and packaged host. The public loader contract currently covers manually imported local games. |
-| Manage a modded game as a player | Temporary mod files, Windows lists and JSON settings verify ordering, enablement, unknown settings, stale previews, broken providers, concurrent changes, restart and recovery. Safe mode returns to the stock library. | `bun test ./packages/launcher-core/test/workbench.test.ts ./apps/launcher/src/renderer/workbench.test.tsx` and `verify:desktop` | Physical file locks, interrupted writes, large collections and real loader interoperability need independent qualification. |
-| Share or update support directly through GitHub | Recorded release metadata and bytes cover repository, tag, asset, digest, redirect, ambiguous selection and changed installation. The [author workflow](../../examples/launcher/github/publish-extension.yml) belongs in the author's repository. | `bun test ./packages/launcher-core/test/extension-github.test.ts` | Verify a public release and update in an authorized test repository, then disconnect. No live publication is part of the fixture. |
-| Move portable preferences as an authorized owner | Two profiles, explicit preview, version and request key. A loopback service exercises caller conflict handling. The Access suite uses separate authenticated account owners and account erasure. | `bun test ./apps/launcher/src/main/automation-workbench.test.ts ./packages/client/tests/launcher-preferences.test.ts` and the Access command below | Run the database-backed route, client generation, packaged caller and two-device journey against an admitted REZICS service. No desktop grant for these writes is available yet. |
-| Diagnose and edit a running window as a developer | Electron toggles docked DevTools through input events. Vite updates actual CSS and a React heading in a hidden window. A draft URL survives both edits. Unrelated HTTP clients cannot load the development source. | `bun run --cwd apps/launcher verify:desktop` and `bun run --cwd apps/launcher verify:live` | Physical key delivery, focus and a debugger attached to a packaged diagnostic build are outside these tests. |
+| Actor and fixture | Selector | Remaining evidence |
+| --- | --- | --- |
+| A player chooses offline or mock sign-in, launches twice with a reviewed load order and keeps the library after mock expiry. | `verify:desktop` and `src/renderer/launcher-mode.test.tsx` | Installed Windows game, save restore, account switch and reconnect. |
+| A new user starts the unpacked production executable offline twice and opens the Minecraft add menu. | `verify:package` after `package:windows` | Installer, shortcuts, protocol registration and removal. |
+| A player organizes games, detaches instances, switches layout, runs a contributed command and recovers a disabled provider. | `verify:library` | Personal library and Steam artwork cache at scale. |
+| A reader imports two novels, edits routes, catalog and launch presets, backs up and restores saves. | `verify:novels` | Patched edition, external saves and real process lifetime. |
+| A player creates isolated instances, selects an account and manages local JARs, ZIPs and YSM. | `verify:minecraft` | Licensed play, packs, shader renderer and model loading in-game. |
+| A developer opens docked DevTools and edits CSS and React while retaining a draft. Unrelated HTTP clients cannot load source. | `verify:desktop` and `verify:live` | Physical keys and focus on Windows. |
+
+## Host and author jobs
+
+Run `bun test` with the repository-relative selectors below. See the [native guide](../launcher/native-checks.md)
+for packaged CLI runs and opt-in public metadata checks.
+
+| Task and observation | Test files | Remaining evidence |
+| --- | --- | --- |
+| Two authors share a game and independent loader. The player edits a real list in a second profile. Watch mode rejects unreviewed grants. | `packages/launcher-contract/src/workbench-examples.test.ts`, `apps/launcher/src/main/extension-dev.test.ts`, `apps/launcher/src/main/automation-workbench.test.ts` | Repeat on two disconnected PCs with the distributed SDK. |
+| An agent generates a package and tests fixtures through scoped MCP. Required dependencies block activation and recover after installation. | `apps/launcher/scripts/extension-author.test.ts`, `apps/launcher/scripts/mcp.test.ts`, `packages/launcher-core/test/dependency-activation.test.ts` | Independent loaders beyond local games. |
+| A player orders mods, keeps unknown fields and rejects stale changes. Safe mode restores the stock library. | `packages/launcher-core/test/workbench.test.ts`, `apps/launcher/src/renderer/workbench.test.tsx` | Physical locks, interrupted writes and third-party loaders. |
+| A publisher uses the [workflow](../../examples/launcher/github/publish-extension.yml). Recorded metadata exercises tags, repository, digest, redirects, ambiguity and changed installs. | `packages/launcher-core/test/extension-github.test.ts` | Public .rezext release, update and offline reuse. |
+| A player previews a transfer between two profiles and handles a conflicting revision on loopback. | `apps/launcher/src/main/automation-workbench.test.ts`, `packages/client/tests/launcher-preferences.test.ts` and Access checks below | Database, client generation, account erasure, desktop write grant and two devices. |
 
 ### Access and generated contracts
 
@@ -38,11 +48,11 @@ or replay. The [sync inventory](../launcher/cloud-sync.md) tracks each remaining
 | Surface | In scope | Open evidence or reason for exclusion |
 | --- | --- | --- |
 | Electron renderer and main | Library, Extensions, game details, IPC, first use, Overlay settings, DevTools and isolated profiles | Installed Windows package and actual OS focus remain open. |
-| Host CLI and agents | Discovery, import, inspection, development watch, file review, command execution, mod changes and explicit sync | A dedicated MCP interface remains open. No agent is required for player operations. |
+| Host CLI and agents | Discovery, import, inspection, development watch, file review, command execution, mod changes and explicit sync | The stdio MCP surface only handles author fixtures. It cannot execute arbitrary host commands. |
 | Overlay | Contributed panels, existing bridge and settings | The [Windows qualification script](../../apps/overlay/tools/qualify-windows.ps1) needs a visible native window, WebView2 and real shortcuts. Hidden checks leave the sidecar off. |
 | Kernel and typed client | Account preferences only for this workbench slice | Settings are private. There is no anonymous or administrator write journey. Local game operations need no Kernel route. |
 | REZICS Web and mobile | Web Library handoff and the existing shared preferences wire | No new extension management or mobile UI ships here. Public discovery of external plugin releases remains open. |
-| External providers | Recorded GitHub metadata and fixtures for existing game sources | Live GitHub, Microsoft, Minecraft, Modrinth and account service acceptance requires provisioned access. |
+| External providers | Recorded fixtures and anonymous metadata probes | GitHub publication, Microsoft sign-in, gameplay and REZICS account operations require separate evidence. |
 
 ## Stock game qualification
 

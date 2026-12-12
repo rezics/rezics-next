@@ -42,7 +42,17 @@ export type InspectionOutlineEntry = Readonly<{
   ordinal: number;
 }>;
 export type InspectionIssue = Readonly<{
-  kind: 'empty' | 'title-empty' | 'title-size' | 'images' | 'upload' | 'attachment' | 'refusal' | 'unknown' | 'sending';
+  kind:
+    | 'empty'
+    | 'title-empty'
+    | 'title-size'
+    | 'images'
+    | 'upload'
+    | 'attachment'
+    | 'unused-footnote'
+    | 'refusal'
+    | 'unknown'
+    | 'sending';
   id: string | null;
   detail?: string;
   count?: number;
@@ -205,7 +215,15 @@ export function projectWriting(candidate: unknown, title: string | null, facts: 
   let mentions = 0;
   let links = 0;
   const attachmentNodes = new Map<string, string>();
-  type Work = { node: DocumentNode; top: Entry | null; heading: Entry | null; topLevel: boolean; concealed: boolean };
+  const cited = new Set<string>();
+  type Work = {
+    node: DocumentNode;
+    top: Entry | null;
+    heading: Entry | null;
+    topLevel: boolean;
+    concealed: boolean;
+    inNote?: boolean;
+  };
   const stack: Work[] = [{ node: body.doc, top: null, heading: null, topLevel: false, concealed: false }];
   while (stack.length) {
     const work = stack.pop()!;
@@ -213,7 +231,11 @@ export function projectWriting(candidate: unknown, title: string | null, facts: 
     nodes++;
     let top = work.top;
     let heading = work.heading;
-    if (work.topLevel || node.type === 'heading') {
+    // Definitions live behind reader disclosure, or are absent if never cited.
+    // Count their contents without creating excerpts or jumps to unmounted blocks.
+    const inNote = work.inNote || node.type === 'footnoteDefinition';
+    if (node.type === 'footnoteReference') cited.add(String(node.attrs?.label));
+    if (!inNote && (work.topLevel || node.type === 'heading')) {
       const ordinal = ++outlineTotal;
       // Reserve room for later sections without retaining every paragraph in a long draft.
       const isHeading = node.type === 'heading';
@@ -271,7 +293,7 @@ export function projectWriting(candidate: unknown, title: string | null, facts: 
     }
     const children = node.content ?? [];
     for (let n = children.length - 1; n >= 0; n--)
-      stack.push({ node: children[n]!, top, heading, topLevel: node.type === 'doc', concealed });
+      stack.push({ node: children[n]!, top, heading, topLevel: node.type === 'doc', concealed, inNote });
   }
   const outline = [...blocks, ...headings].sort((a, b) => a.ordinal - b.ordinal);
   const issues: InspectionIssue[] = [];
@@ -291,6 +313,18 @@ export function projectWriting(candidate: unknown, title: string | null, facts: 
   for (const attachment of facts.attachmentIssues) {
     if (attachment.state === 'available') continue;
     issue({ kind: 'attachment', id: attachmentNodes.get(attachment.id) ?? null, detail: attachment.state });
+  }
+  // A reference can occur after its definition, including inside a list or table.
+  for (const block of body.doc.content ?? []) {
+    if (block.type !== 'footnoteDefinition') continue;
+    const label = String(block.attrs?.label);
+    if (!cited.has(label)) {
+      issue({
+        kind: 'unused-footnote',
+        id: typeof block.attrs?.id === 'string' ? block.attrs.id : null,
+        detail: label,
+      });
+    }
   }
   return {
     ok: true,
