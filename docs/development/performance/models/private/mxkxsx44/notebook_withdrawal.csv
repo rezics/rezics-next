@@ -1,0 +1,13 @@
+arm,step,viewer,expected,ackToStopMs
+siblings-first,after,reader,404,3.247
+siblings-first,projected-citation,guest,200,18.658
+siblings-first,anonymous-exact,guest,404,21.398
+siblings-first,anonymous-live,guest,404,23.035
+siblings-first,read-head,writer,200,26.994
+siblings-first,read-personal,reader,200,31.321
+history-first,after,reader,404,4.635
+history-first,projected-citation,guest,200,27.518
+history-first,anonymous-exact,guest,404,31.728
+history-first,anonymous-live,guest,404,34.108
+history-first,read-head,writer,200,39.459
+history-first,read-personal,reader,200,44.201

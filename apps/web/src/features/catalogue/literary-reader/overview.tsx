@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { cn } from '@rezics/ui/utils';
 import { useLiteraryVisitLocation } from '../literary-visit/location';
 import { literaryFocusId } from '../literary-visit/navigation';
@@ -6,9 +6,65 @@ import type { SelectedContext } from '@rezics/composition';
 import { m } from '../../../paraglide/messages.js';
 import { literaryAddress } from './navigation';
 import { literaryStyle } from './style';
-import { BookShelfLink } from '../../../books/catalogue/shelf-link';
 import { formatCount } from '../../count';
 import type { ViewTab } from '../../pages/views';
+
+/** Keep literary return addresses and translator focus independent of navigation. */
+export function LiteraryOverviewFocus({
+  restoreCredit,
+  subject,
+  label,
+  locale,
+  context,
+  source,
+}: {
+  subject: string;
+  label: string;
+  locale: string;
+  context?: SelectedContext | null | undefined;
+  source: object;
+  restoreCredit: RefObject<((id: string) => boolean) | null>;
+}) {
+  const visit = useLiteraryVisitLocation();
+  const heading = useRef<HTMLSpanElement>(null);
+  const requestedFocus = !visit.invalid ? visit.focus : undefined;
+  const contextMatches = !visit.hasContext || visit.context === context?.id;
+  const [missingFocus, setMissingFocus] = useState(false);
+  useEffect(() => {
+    if (!requestedFocus) {
+      setMissingFocus(false);
+      return;
+    }
+    const id = literaryFocusId(requestedFocus);
+    const row = contextMatches ? document.getElementById(id) : null;
+    const target = row?.closest('[data-slot="edition-translator-credit"]') ? row : null;
+    if (
+      !target &&
+      contextMatches &&
+      requestedFocus.startsWith('direct:schema:translator:') &&
+      document.activeElement === document.body &&
+      restoreCredit.current?.(id)
+    ) {
+      setMissingFocus(false);
+      return;
+    }
+    setMissingFocus(!target);
+    if (document.activeElement === document.body) (target ?? heading.current)?.focus();
+  }, [requestedFocus, contextMatches, subject, source, restoreCredit]);
+  const o = { locale: locale as never };
+  return (
+    <>
+      <span id="literary-reader" className="sr-only">
+        <span id="literary-reader-title" role="group" aria-label={label} ref={heading} tabIndex={-1} />
+      </span>
+      {requestedFocus && missingFocus && (
+        <p role="status" className={literaryStyle.muted}>
+          {m.literary_visit_currentness({}, o)}
+        </p>
+      )}
+    </>
+  );
+}
 
 /** Fresh destinations deliberately omit preview node/cursor: the full view owns its native plan. */
 export function LiteraryOverviewDestinations({
@@ -19,9 +75,6 @@ export function LiteraryOverviewDestinations({
   series = false,
   context,
   realm,
-  anchor = false,
-  shelfType,
-  source,
 }: {
   subject: string;
   label: string;
@@ -30,25 +83,7 @@ export function LiteraryOverviewDestinations({
   series?: boolean;
   context?: SelectedContext | null | undefined;
   realm?: string | undefined;
-  anchor?: boolean;
-  shelfType?: string | undefined;
-  source?: object;
 }) {
-  const visit = useLiteraryVisitLocation();
-  const heading = useRef<HTMLHeadingElement>(null);
-  const requestedFocus = anchor && !visit.invalid ? visit.focus : undefined;
-  const contextMatches = !visit.hasContext || visit.context === context?.id;
-  const [missingFocus, setMissingFocus] = useState(false);
-  useEffect(() => {
-    if (!requestedFocus) {
-      setMissingFocus(false);
-      return;
-    }
-    const row = contextMatches ? document.getElementById(literaryFocusId(requestedFocus)) : null;
-    const target = row?.closest('[data-slot="edition-translator-credit"]') ? row : null;
-    setMissingFocus(!target);
-    if (document.activeElement === document.body) (target ?? heading.current)?.focus();
-  }, [requestedFocus, contextMatches, subject, source]);
   const o = { locale: locale as never };
   const destinations = [
     { view: 'contents', title: series ? m.book_contents_published_volumes({}, o) : m.subject_contents({}, o) },
@@ -58,33 +93,15 @@ export function LiteraryOverviewDestinations({
     const tab = views.find(({ view }) => view === destination.view);
     return tab ? [{ ...destination, count: formatCount(tab.count, locale) }] : [];
   });
-  if (!destinations.length && !requestedFocus && !shelfType) return null;
+  if (!destinations.length) return null;
   return (
     <nav
-      id={anchor ? 'literary-reader' : undefined}
       data-slot="literary-overview-destinations"
       aria-label={m.literary_reader_explore({}, o)}
       className={literaryStyle.separator}
     >
-      <h2
-        ref={heading}
-        id={anchor ? 'literary-reader-title' : undefined}
-        tabIndex={-1}
-        className={literaryStyle.heading}
-      >
-        {m.literary_reader_explore({}, o)}
-      </h2>
-      {requestedFocus && missingFocus && (
-        <p role="status" className={literaryStyle.muted}>
-          {m.literary_visit_currentness({}, o)}
-        </p>
-      )}
+      <h2 className={literaryStyle.heading}>{m.literary_reader_explore({}, o)}</h2>
       <ul className="divide-y divide-border">
-        {shelfType && (
-          <li className="flex flex-wrap gap-x-6">
-            <BookShelfLink locale={locale} type={shelfType} />
-          </li>
-        )}
         {destinations.map(({ view, title, count }) => (
           <li key={view}>
             <a

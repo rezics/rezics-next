@@ -362,15 +362,8 @@ test('one selected occurrence keeps its original inverse holder, qualifiers and 
     property: { id: 'schema:description', data_type: 'string' },
     value: { type: 'value', content: text },
   });
-  const first = inverseRow(volumeOneId, 'Repeated volume', 'schema:PublicationVolume', 'schema:isPartOf', 'first', '1');
-  const second = inverseRow(
-    volumeOneId,
-    'Repeated volume',
-    'schema:PublicationVolume',
-    'schema:isPartOf',
-    'second',
-    '2',
-  );
+  const first = inverseRow(chapterId, 'Repeated chapter', 'schema:Chapter', 'schema:isPartOf', 'first', '1');
+  const second = inverseRow(chapterId, 'Repeated chapter', 'schema:Chapter', 'schema:isPartOf', 'second', '2');
   const rows = [
     first,
     {
@@ -415,19 +408,19 @@ test('one selected occurrence keeps its original inverse holder, qualifiers and 
     expect(buttons.map((button) => button.getAttribute('aria-expanded'))).toEqual(['false', 'true', 'false']);
     const evidence = host.querySelector('[data-slot="manga-occurrence-evidence"]')!;
     expect(evidence.textContent).toContain(m.manga_reader_inverse({}, { locale: 'en' }));
-    expect(evidence.querySelector('dd')?.textContent).toBe('Repeated volume');
+    expect(evidence.querySelector('dd')?.textContent).toBe('Repeated chapter');
     expect(evidence.querySelector(`a[href^="/en/subjects/${seriesId}/"]`)?.textContent).toBe('The Harbour Atlas');
     expect(evidence.querySelectorAll('[data-reference]')).toHaveLength(2);
     expect(evidence.querySelector('[data-reference="source-a"]')?.textContent).toContain('Same group detail');
     expect(evidence.querySelector('[data-reference="source-a"]')?.textContent).not.toContain('Second citation');
     const correction = evidence.querySelector<HTMLAnchorElement>('a[href*="/relation-edit"]')!;
     const correctionUrl = new URL(correction.href);
-    expect(correctionUrl.pathname).toBe(`/en/subjects/${volumeOneId}/repeated-volume/relation-edit`);
+    expect(correctionUrl.pathname).toBe(`/en/subjects/${chapterId}/repeated-chapter/relation-edit`);
     const origin = new URL(correctionUrl.searchParams.get('via')!, 'https://rezics.test');
     expect(origin.searchParams.get('node')).toBe('parts');
     expect(origin.searchParams.get('cursor')).toBe('opaque');
     expect(origin.hash).toContain('statement=second');
-    expect(origin.hash).toContain(`holder=${volumeOneId}`);
+    expect(origin.hash).toContain(`holder=${chapterId}`);
     expect([...correctionUrl.searchParams.keys()]).toEqual(['via']);
     await act(async () => buttons[2]!.click());
     expect(host.querySelectorAll('[data-slot="manga-occurrence-evidence"]')).toHaveLength(1);

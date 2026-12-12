@@ -13,6 +13,7 @@ import { m } from '../../../paraglide/messages.js';
 import { toggleSubjectDisclosure } from '../../subjects/open-view';
 import { chooseSelectOptionByName } from '../../support/select-option';
 import { ClassicBookStory, classicBookReady, frontPageClassic } from '../../support/classic-book-story';
+import { revealRows } from '../../support/book-catalogue-story';
 import { atView, openBookDetails, visit } from '../../support/book-showcase-story';
 
 const openingReview = 'A family seen from inside its household';
@@ -138,8 +139,14 @@ export const BookReading: Story = {
       'true',
     );
     await waitFor(() =>
-      expect(context.canvasElement.querySelectorAll('[data-slot="hosted-contents-branch"] a')).toHaveLength(20),
+      expect(context.canvasElement.querySelectorAll('[data-slot="hosted-contents-branch"] a')).toHaveLength(8),
     );
+    const branch = context.canvasElement.querySelector<HTMLElement>('[data-slot="hosted-contents-branch"]')!;
+    const first = branch.querySelector('a');
+    await revealRows(branch, 16);
+    await revealRows(branch, 24);
+    await expect(branch.querySelector('a')).toBe(first);
+    await revealRows(branch, 8, true);
     await userEvent.click(await canvas.findByRole('link', { name: m.book_reader_checkpoint_resume() }));
     await expect(await canvas.findByText(/^Reading sample for chapter 2\./)).toBeVisible();
   },
@@ -307,12 +314,10 @@ export const OverviewDetailsAndDiscussion: Story = {
     const canvas = within(context.canvasElement);
     const toggle = context.canvasElement.querySelector('[data-slot="book-more-actions"] button')!;
     const details = await openBookDetails(context);
-    const full = within(details).getByRole('link', { name: m.subject_details() });
+    await expect(within(details).queryByRole('link', { name: m.subject_details() })).toBeNull();
     const facts = details.querySelector('[data-slot="subject-facts"]')!;
-    await expect(full).toBeVisible();
     await expect(facts).toBeVisible();
     await expect(facts).toHaveTextContent('1791');
-    await expect(full).toHaveAttribute('href', expect.stringContaining('/details'));
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(toggle).toHaveFocus());
     const discussion = canvas.getByRole('navigation', { name: m.subject_book_community_join() });
@@ -456,9 +461,11 @@ export const Contents: Story = {
   render: () => <ClassicBookStory view="contents" />,
   play: async (context) => {
     await atView(context, 'contents');
-    const outline = context.canvasElement.querySelector('[data-slot="literary-window"]');
+    const outline = context.canvasElement.querySelector<HTMLElement>('[data-slot="literary-window"]')!;
     await expect(outline).toBeVisible();
-    await expect(outline?.querySelectorAll('li[data-statement-id]')).toHaveLength(12);
+    await expect(outline.querySelectorAll('li[data-statement-id]')).toHaveLength(8);
+    await revealRows(outline, 16);
+    await revealRows(outline, 8, true);
   },
 };
 

@@ -16,6 +16,7 @@ type DetailsPanel = {
   finalFocus?: (() => HTMLElement | false) | undefined;
   open: boolean;
   onOpenChange(open: boolean): void;
+  onOpenChangeComplete?: ((open: boolean) => void) | undefined;
 };
 
 export function ResourceDetailsDialog({
@@ -27,11 +28,13 @@ export function ResourceDetailsDialog({
   finalFocus,
   open,
   onOpenChange,
+  onOpenChangeComplete,
 }: DetailsPanel) {
   return (
     <ResponsiveDialog
       open={open}
       onOpenChange={onOpenChange}
+      {...(onOpenChangeComplete ? { onOpenChangeComplete } : {})}
       title={label}
       description={null}
       closeLabel={m.post_sections_close({}, locale ? { locale: locale as Locale } : undefined)}
@@ -55,8 +58,9 @@ export function ResourceDetails({
   triggerRef: externalTrigger,
   open: controlled,
   onOpenChange,
+  onOpenChangeComplete,
   renderMenu,
-}: Pick<DetailsPanel, 'label' | 'locale' | 'children' | 'className' | 'finalFocus'> & {
+}: Pick<DetailsPanel, 'label' | 'locale' | 'children' | 'className' | 'finalFocus' | 'onOpenChangeComplete'> & {
   id?: string | undefined;
   triggerLabel?: string | undefined;
   triggerRef?: DetailsPanel['triggerRef'];
@@ -98,6 +102,7 @@ export function ResourceDetails({
           finalFocus={finalFocus}
           open={open}
           onOpenChange={change}
+          onOpenChangeComplete={onOpenChangeComplete}
         >
           {children}
         </ResourceDetailsDialog>

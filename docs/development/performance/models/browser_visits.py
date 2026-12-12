@@ -69,7 +69,14 @@ def schedules():
 def recorded(path):
     rows = defaultdict(deque)
     returns = {}
+    feed = False
     for line in path.read_text(errors='replace').splitlines():
+        # The independent Home visit reuses the Following interaction. Its four
+        # return marks belong to its own anchor ledger, even in the same host log.
+        if line.startswith('feed-visit-plan '):
+            feed = True
+        elif line.startswith(('feed-visit-totals ', 'tests/native/')):
+            feed = False
         if not (match := EVENT.search(line)):
             continue
         tag, value = match.groups()
@@ -89,6 +96,8 @@ def recorded(path):
             r['ok'] = r['correct'] and r['structuredKey'] and r['statuses'] == [204 if r['action'] == 'clear' else 200]
             r['ms'] = r['acknowledgementMs']
         elif tag == 'linked-reading-return':
+            if feed:
+                continue
             k = (r['device'], r['visit'])
             if k in returns:
                 raise ValueError('Unmatched duplicate position')

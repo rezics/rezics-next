@@ -1,0 +1,2 @@
+setupMs,endMs,totalMs,applicationSql,authSql,workerSql,diagnosticSql,planned,issued,correct,timely,concealments,plannedTasks,completeTasks,completedPairs,completeProbes,outside_applicationSql,outside_authSql,outside_diagnosticSql,foregroundMs,citationPremium_p50,citationPremium_p95,citationPremium_p99,closed,qualifiedEvidence
+18281.469,31162.742,31367.182,26874,3472,1445,431,602,602,602,602,68,28,28,144,45,0,0,1,9845.281,8.79,15.384,27.273,1,1

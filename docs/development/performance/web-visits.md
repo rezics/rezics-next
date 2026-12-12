@@ -471,6 +471,58 @@ The eliminated calls did not remove equivalent serial time. The same
 must remove actual waiting between current admission, immutable selection and
 rendering while preserving independent current access on the body.
 
+#### Does a faster Part path help the reader?
+
+The production Web offer on A at `63ca37d2cc536` kept two independent changes
+apart. Both arms used current release admission and an independently authorized
+exact body. The second replaced separate ancestor rank lookups with a bounded
+set on the same publication. A fresh reader repeated the comparison in reverse.
+[All four sessions failed](models/private/63ca37d/part/manifest.csv) on the last
+changed-publication visit. In each, 49/50 moves were valid and 48/49 submitted
+Part lookups had matching proof. The denied visit consumed no Part lookup.
+Do not qualify either change from this offer.
+
+* The historical return kept the old text. The path observer expected the old
+  publication even when that occurrence was present in the new placement. Require
+  a positive current placement on the retained occurrence and a positive omission
+  on the removed occurrence before pricing their respective paths.
+* The changed publication returned the requested bytes. A second bare head arrived after
+  withdrawal with no signed reader attribution. Saved-position recovery can request
+  the public catalogue anonymously. The last visit needs proof of unavailable saved
+  metadata, the recovery link, seven authenticated operations and the separate anonymous
+  request. The anonymous read can never supply the signed closing observation.
+
+All 80 ordinary Next moves had seven confirmed Kernel requests apiece. The
+[Part receipt](models/private/63ca37d/part/path_price.csv) saved exactly 72 SQL
+submissions on every Next. In each order its total fell from 1,940 to 500 across
+20 movements. The following [measured components](models/private/63ca37d/wall/components.csv)
+are conditional on these moves. Each time cell gives p50/p95/p99 in ms.
+
+| Order and path | Part handler | First paragraph | Stable | First / stable within 500 of 20 |
+| --- | ---: | ---: | ---: | ---: |
+| First, scalar | 112/127/182 | 514/595/646 | 558/639/690 | 8 / 1 |
+| First, grouped | 76/95/100 | 550/613/649 | 592/676/708 | 4 / 1 |
+| Second, grouped | 81/112/132 | 561/695/708 | 594/721/741 | 5 / 0 |
+| Second, scalar | 112/150/169 | 534/633/712 | 577/674/742 | 7 / 0 |
+
+[Subtracting the entire Part handler from each observation](models/private/63ca37d/wall/sensitivity.csv)
+would leave stable p95 of 508, 597, 627 and 552 ms. This gives full credit for
+work that overlaps two other reads. At fixed admission, rendering and settlement the
+entire body interval needs a uniform reduction of 45%, 52%, 55% and 55% respectively
+to bring 19/20 within 500. Keep separate intervals for the guard, both neighbours,
+ancestor path, final current publication and private position before moving any of
+them. A neighbour closing before the target opens would miss a consent change
+without moving the current head.
+
+[Resume](models/private/63ca37d/resume.csv) separately returned to the exact saved
+paragraph on phone and desktop in 962 and 1,000 ms from Continue. The link itself
+took 1,617 and 24,092 ms including startup. Both visits and Contents passed.
+
+Use [chapter_path.py](models/chapter_path.py) with a combined host log and
+`--out` pointing to a new folder for all four ledgers, including unissued moves.
+Use [chapter_wall.py](models/chapter_wall.py) with that log and another new
+directory to price the repeated moves separately.
+
 ## J5 and J6 · Author and guest observations
 
 B `mxjmtyg6-68d36905` completed three of seven mounted cases. Keep four Studio and prepublished
@@ -814,6 +866,53 @@ step. All 16 explicit Following requests returned 200. A credential alone
 does not prove identity, and a 200 does not prove complete discovery.
 Keep the closed setup, then separately cover admitted Home with its
 actual producers, exact stream selection and ordered rows.
+
+### Which reply is in view?
+
+On A at `63ca37d2cc536`, [all 96 discussion text stops](models/private/63ca37d/matched.csv)
+still succeeded, with 514 calls and [15 late responses](models/private/63ca37d/settled.csv).
+The member route required a signed observation which was still pending when the visitor
+followed the parent on the public rendering. All eight signed visits still loaded
+two new documents apiece. The [four-step sequence](models/private/63ca37d/navigation.csv)
+used 276 calls. The member Next and final Back pair cost 4,814/5,082/5,082 ms, up
+from 3,972/4,751/4,751. The [wait before Next](models/private/63ca37d/waits.csv)
+alone reached 1,884/2,049/2,049. This treatment earns no navigation saving.
+
+[Check the exact row at the same stop](models/private/63ca37d/locations.csv).
+All eight signed final returns were in view and focused. All eight guest final
+returns had the correct focused row **outside the viewport**. Its top was
+−4,114 CSS pixels on desktop and −4,685 on phone. Two earlier guest parent
+visits were also offscreen. First Back kept the row visible for both viewers
+but retained focus on only six guest and four signed visits. A positive text
+lookup and matching URL do not prove a successful return. Repair only the
+current, exact, disclosed target. Give new input priority over any delayed scroll.
+
+### Switching to Following while Home loads
+
+The connected offer still recorded four credentialed Home refusals and 16/16
+successful Following calls in [its own ledger](models/private/63ca37d/feed.csv).
+A separate fixture with a real Continue entry, two pages of Threads and public
+Discovery gave [50 completed of 56 planned steps](models/private/63ca37d/home/feed_offer.csv).
+It charged 39 Feed requests, including one extra anonymous Home taking 284 ms
+between visits. Its setup used 128 probes in 45.28 s. Preparing the sparse case
+took 214 more in 180.05 s and failed, leaving six steps unissued. A second
+adoption can add a Subject activity to Following. To isolate removal, publish one
+unrelated, untagged Thread in the spare Realm before withdrawing the other follow.
+Keep exact page order, card count, focus and history checks.
+
+On four full member visits [ready Home to Following](models/private/63ca37d/home/feed_actions.csv)
+took 283/323/323 ms. Next took 359/379/379 and Previous 263/288/288. Both returns
+to the same Thread succeeded. The [immediate switch](models/private/63ca37d/home/feed_steps.csv)
+took 2,365 ms on phone and 2,354 ms on desktop. The control spent 1,077 and
+1,006 ms disabled after it first appeared. The selected ready frame followed
+the click by 192 and 221 ms. Admit an explicit choice during the initial unfiltered
+member Home load. Charge an abandoned request even if it settles after the switch
+and prevent its late result from replacing Following.
+
+[reply_address.py](models/reply_address.py) accepts the host log with optional
+`--summary`. [feed_visits.py](models/feed_visits.py) accepts the same log and a
+new destination directory. It keeps the additional Following interactions distinct
+from those of the connected visit.
 
 ## Cost model and next decisions
 

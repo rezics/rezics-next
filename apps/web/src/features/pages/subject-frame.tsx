@@ -177,7 +177,7 @@ export function SubjectFrame({
     returnTo,
     zoneListReturn,
     labels: tabLabels,
-    tabs: withCurrent(tabs, view),
+    tabs: withCurrent(book ? tabs.filter(({ view }) => view !== 'details') : tabs, view),
   };
   const questions = activeTab === 'questions';
   const toolsLabel = m.rw_subject_nav_tools({}, { locale: locale as never });
@@ -258,7 +258,7 @@ export function SubjectFrame({
             {facts.length > 0 && <MetaLine items={facts} />}
           </div>
         )}
-        {!navigation && !(book && (view === 'contents' || view === 'reviews')) && (
+        {!navigation && !(book && (view === 'contents' || view === 'reviews' || view === 'relations')) && (
           <SubjectViewDirectory {...destinations} active={activeTab ?? view} />
         )}
         {libraryActions}

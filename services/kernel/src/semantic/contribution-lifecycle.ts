@@ -4,7 +4,7 @@ import { partitionOf, routeOf } from '../route/route.ts';
 import { noEffect, runCommand, type CommandAuthorization, type CommandEvent } from '../command/command.ts';
 import type { AccountActor, Resource } from '../request/access.ts';
 import { subjectPageSlot, recordSubjectPageDiff } from './subject-page-publication-native.ts';
-import { expandSlot, slotView } from './slots.ts';
+import { candidateVisibilityStart, expandSlot, slotView } from './slots.ts';
 import { readContextDefaults, type ContextRecord } from './context.ts';
 import { moderationLinks } from './moderation.ts';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-values.ts';
@@ -15,7 +15,6 @@ import { reserveSelectedFollowsCandidateRestore } from './selected-follows-adopt
 import readSubject from './moderation-read-subject.sql';
 import readState from './contribution-lifecycle-read-state.sql';
 import bumpSecurity from './moderation-bump-security.sql';
-import listRelationContexts from './relation-context-list.sql';
 import { RECORD_DELETED, RECORD_RESTORED } from './events.ts';
 import { revisionResource } from './authorship.ts';
 import readLocator from './contribution-lifecycle-read-locator.sql';
@@ -115,24 +114,26 @@ async function changeContribution(
         release,
         input.routeKey,
       );
-      const before = (await slotView(tx, input.subject, located.property, GLOBAL_CONTEXT, {}, located.slot_id)).facts;
+      const { before, registrations } = await candidateVisibilityStart(
+        tx,
+        input.subject,
+        located.property,
+        located.slot_id,
+        input.candidate,
+        located.relation,
+      );
       const contexts = new Map<
         string,
         { defaults: ContextRecord['defaults']; before: typeof before; after: typeof before }
       >();
-      if (located.relation)
-        for (const { context_id } of await listRelationContexts.run(tx, {
-          route,
-          subject_id: input.subject,
-          slot_id: located.slot_id,
-        })) {
-          const defaults = await readContextDefaults(tx, context_id);
-          contexts.set(context_id, {
-            defaults,
-            before: (await slotView(tx, input.subject, located.property, context_id, defaults, located.slot_id)).facts,
-            after: [],
-          });
-        }
+      for (const { context_id } of registrations) {
+        const defaults = await readContextDefaults(tx, context_id);
+        contexts.set(context_id, {
+          defaults,
+          before: (await slotView(tx, input.subject, located.property, context_id, defaults, located.slot_id)).facts,
+          after: [],
+        });
+      }
       // Physical expansion preserves each original assertion's revision, acceptance and selection.
       await expandSlot(tx, input.subject, located.property, transactionId, located.slot_id, located.relation);
       try {

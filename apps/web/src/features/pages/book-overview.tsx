@@ -1,5 +1,12 @@
-import { useContext, useRef, type ComponentProps, type ReactNode } from 'react';
-import { ChevronRight } from 'lucide-react';
+import {
+  useContext,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type RefObject,
+  type ComponentProps,
+  type ReactNode,
+} from 'react';
 import { cn } from '@rezics/ui/utils';
 import { ResourceDetails } from '../../resource-details';
 import { m } from '../../paraglide/messages.js';
@@ -151,38 +158,58 @@ export function BookOverviewLead({
 }
 
 export function BookDetails({
+  restoreCredit,
   locale,
-  href,
   children,
   renderMenu,
 }: {
   locale: string;
-  href: string | undefined;
   children?: ReactNode;
   renderMenu?: ComponentProps<typeof ResourceDetails>['renderMenu'];
+  restoreCredit: RefObject<((id: string) => boolean) | null>;
 }) {
   const facts = useContext(OverviewContext)?.about?.facts;
   const fallbackTrigger = useRef<HTMLButtonElement>(null);
-  if (!href && !facts && !children) return renderMenu?.([], fallbackTrigger) ?? null;
+  const [open, setOpen] = useState(false);
+  const pendingCredit = useRef<string | null>(null);
+  const [missingCredit, setMissingCredit] = useState(false);
+  useImperativeHandle(
+    restoreCredit,
+    () => (id: string) => {
+      if (!facts || open) return false;
+      pendingCredit.current = id;
+      setMissingCredit(false);
+      setOpen(true);
+      return true;
+    },
+    [facts, open],
+  );
+  if (!facts && !children) return renderMenu?.([], fallbackTrigger) ?? null;
   const options = { locale: locale as never };
   return (
     <ResourceDetails
       label={m.subject_details({}, options)}
       locale={locale}
       className="space-y-5"
+      open={open}
+      onOpenChange={(next) => {
+        pendingCredit.current = null;
+        setMissingCredit(false);
+        setOpen(next);
+      }}
+      onOpenChangeComplete={(visible) => {
+        const id = pendingCredit.current;
+        if (!visible || !id) return;
+        pendingCredit.current = null;
+        const target = document.getElementById(id);
+        if (target?.closest('[data-slot="edition-translator-credit"]')) target.focus();
+        else setMissingCredit(true);
+      }}
       {...(renderMenu ? { renderMenu } : {})}
     >
+      {missingCredit && <p role="status">{m.literary_visit_currentness({}, options)}</p>}
       {facts}
       {children}
-      {href && (
-        <a
-          className="inline-flex ui-touch-target min-h-9 items-center gap-2 rounded-sm text-sm font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-          href={href}
-        >
-          {m.subject_details({}, options)}
-          <ChevronRight aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
-        </a>
-      )}
     </ResourceDetails>
   );
 }

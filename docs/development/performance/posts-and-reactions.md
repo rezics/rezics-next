@@ -855,6 +855,102 @@ Rebuild the counts with `python3 voting_counts.py` in the models directory.
 The [latency comparison](decision-model.md#an-independent-voting-offer)
 uses the earlier fraction without fitting it to these results.
 
+### Live policy and action decisions
+
+The [first A offer](models/forum_actions_rejected.csv) on `mxksrhkz-cf155728` lost
+141 of 324 comparisons despite HTTP success. The Global resource was checked against
+a nonexistent Account, reducing the signed result from 127,740 to 25,160 bytes. The
+policy branch also lost its marker at the bounded query wrapper. Retain five rejected
+instrumented calls, 72 solo timings and 64 simultaneous arrivals. They supply no speed
+estimate. Fix both selecting the real Global resource and enrolling only the specific
+bounded decision in its live read snapshot before measuring again.
+
+The B calibration `mxktl41v-61538a50` used the same four arms on `cdb3143d4867f`.
+[All 324 calls](models/private/mxktl41v/coverage.csv) matched. The member trace kept
+127,762 bytes, 42 independent buyer observations and two watches throughout. Policy
+activated 20 grouped reads and saved 19 statements net. Two grouped advice reads
+saved another 16. The return saved 24 and 16. Guest, point and locator statement counts
+were constant. The [solo member](models/private/mxktl41v/visits.csv) went from
+222/283/283 to 163/190/190 ms at p50/p95/p99. The return went from 177/224/224
+to 131/157/157. The slowest observation sets both tails with 12 visits.
+
+[Joint member](models/private/mxktl41v/simultaneous.csv) p50/p95/p99 went from
+312/395/406 to 278/324/330 ms. Timely visits went from 0 to 5 of 32. The eight guests
+went from 138/181/181 to 150/183/183. Only three of eight improved. The paired
+[release totals](models/private/mxktl41v/resources.csv) give 3,059 → 2,528 process CPU
+ms and 11,087 → 9,534 connection ms at 9,144 checkouts in each arm with a peak of
+five of ten connections and no acquisition waits. [Individual SQL](models/private/mxktl41v/sql.csv)
+covers 104 ms of the combined signed sample. These are calibration measurements.
+Keep [A transfer](decision-model.md#can-cheaper-page-decisions-cross-hosts) separate.
+
+### A comparison with the full current actions
+
+On `mxkx5tvs-4a5f9e05` the [four arms on A](models/private/mxkx5tvs/coverage.csv)
+closed all 324 originals, including the separately instrumented calls. Use
+the [same combined native receipt](character-journeys.md#independent-two-order-confirmation-on-a)
+as the preceding Character work. Neither measurement ran during the release campaign.
+The signed page retained 127,762 bytes, 42 live buyer observations, current Realm
+and Post eligibility, the complete action decisions, Watch checks and totals.
+The 20 compact policy resolutions removed 19 statements net. Two action reads
+removed another 16. On return the respective savings were 24 and 16.
+[Full SQL observations](models/private/mxkx5tvs/sql.csv) kept the guest at
+298, point at 231 and locator at 119.
+
+| Reader | Originals per arm | Control p50 / p95 / p99 ms | Both changes p50 / p95 / p99 ms | Within 250 ms |
+| --- | ---: | --- | --- | ---: |
+| Member alone | 12 | 305 / 405 / 405 | 228 / 294 / 294 | 2 → 9 |
+| Guest alone | 12 | 122 / 166 / 166 | 123 / 178 / 178 | 12 → 12 |
+| Return | 12 | 256 / 346 / 346 | 199 / 289 / 289 | 4 → 11 |
+| Four members alongside one guest | 32 | 469 / 542 / 547 | 357 / 484 / 490 | 0 → 0 |
+| The accompanying guest | 8 | 226 / 290 / 290 | 194 / 291 / 291 | 7 → 7 |
+
+The [solo](models/private/mxkx5tvs/visits.csv) and
+[simultaneous](models/private/mxkx5tvs/simultaneous.csv) members improved in
+11/12 and 31/32 pairs. Guest solo p95 regressed and only five improved.
+The [eight releases](models/private/mxkx5tvs/resources.csv) took 4,108 → 3,385
+process CPU ms and 16,073 → 12,869 connection ms, still 9,144 checkouts with
+peak five of ten and no acquisition waits. Keep the smaller same-snapshot
+decisions. Do not grant a deadline pass, browser result or voting rate from
+these calls. The changed path needs a further 48.37% reduction in joint p95.
+
+### How much does observing a release cost?
+
+B `mxkuxe6b-825db6a3` used the ordinary signed page on `cdb3143d4867f`. Each
+[release](models/private/mxkuxe6b/releases.csv) started four members and one guest
+together. Trace off, on, on, off, then the reverse. Each matched the original
+Watch and vote states, full visible page, and action catalogue. Use the same
+receipt clock from common due time for every [visit](models/private/mxkuxe6b/visits.csv).
+With four releases per mode the nearest-rank p95 and p99 are the respective maxima.
+
+| Mode | Members within 250 | Member p50 / p95 ms | Guests within 250 | Guest p50 / p95 ms | Release CPU p50 / p95 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Plain | 1/16 | 275 / 323 | 4/4 | 118 / 144 | 333 / 369 |
+| Driver tracing | 0/16 | 333 / 419 | 4/4 | 165 / 211 | 510 / 706 |
+
+All eight releases took 1,143 checkouts, with peak five occupied and zero sampled
+waiters. The instrumented releases recorded 3,006 submissions each. Process CPU includes
+other runtime work and excludes database CPU. Keep the plain arm for timing. Never
+subtract an assumed tracing tax from another trial. Use the instrumented arm for
+statement counts and the [non-overlapping cost](models/private/mxkuxe6b/phases.csv)
+inside that observation. Per traced member the 42 direct decisions, buyer work,
+clocks and inverses cover 252 of 677 submissions. Deleting their exclusive SQL
+intervals gives a **328 ms** p95 at the observed prices. Even deleting the full
+continuous blocks including intervening local work gives 315 ms. Both sensitivities
+keep the other intervals fixed. They do not estimate the effect of releasing CPU
+for the other visitors. The private choice and public total together occupy only
+1.752 ms of exclusive SQL at p95.
+
+All [twelve writes](models/private/mxkuxe6b/ack.csv) were confirmed, six on a shared
+target and six distributed, including four clears. Acknowledgement p50/p95/p99 was
+28/74/74 ms and the full confirmed change took 121/198/198 ms. The confirmation
+interval is additional to acknowledgement. These are separate native checks and
+cannot establish local input feedback, relay convergence or a concurrent write rate.
+
+Use [forum_instrument.py](models/forum_instrument.py) with the private
+`f2-joint-stage.jsonl` and a new output directory. It requires all eight releases,
+the slot schedule, exact keys for each operation group, twelve confirmations
+and the closing receipt. Reject a partial ledger or a changed schedule.
+
 ## J7 participation and return
 
 The [17 first-public cases](../../../apps/web/scripts/first-public-journeys-paths.ts) still require

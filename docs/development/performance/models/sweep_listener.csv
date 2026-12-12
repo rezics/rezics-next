@@ -1,0 +1,13 @@
+arm,window,period,http,errors,last_error_start,redirects,statements,checkouts,sql_ms,held_ms,slow_intervals,excess_ms,gap_p50,gap_p95,gap_p99
+deferred,control,opening,153,8,2162.09,15,19041,7681,95691.71,97588.85,3,1178.75,340.663,578.149,578.149
+deferred,control,later,1714,0,,172,214753,86584,201439.71,218410.2,0,0,,,
+settled,control,opening,152,12,2846.0,15,18825,7583,116662.9,118741.61,3,1254.01,367.912,631.519,631.519
+settled,control,later,1713,0,,172,214650,86538,177441.01,193639.15,0,0,,,
+types,control,opening,154,0,,15,19646,7913,23127.54,24897.12,0,0,,,
+types,control,later,1714,0,,172,214751,86584,149601.23,163532.9,0,0,,,
+accounts,control,opening,154,0,,15,19646,7913,28190.6,30063.07,0,0,,,
+accounts,control,later,1714,0,,172,214752,86584,172980.62,188619.0,0,0,,,
+packet,control,opening,154,0,,15,19280,7913,22651.84,24394.76,0,0,,,
+packet,control,later,1713,0,,172,210522,86538,149494.72,163103.8,0,0,,,
+alias,control,opening,154,0,,15,19285,7913,28167.2,30075.07,0,0,,,
+alias,control,later,1713,0,,172,210522,86538,155151.17,169394.33,0,0,,,

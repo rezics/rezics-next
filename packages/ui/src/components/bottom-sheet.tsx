@@ -64,7 +64,7 @@ export function DrawerPanel({
         id={id}
         className={
           sidebar
-            ? 'h-dvh w-[min(22rem,90vw)] rounded-none border-0 border-r border-foreground/40 dark:border-foreground/25 [--drawer-inset:0px] pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)]'
+            ? 'h-dvh w-[min(22rem,90vw)] rounded-none border-0 border-r border-black/20 dark:border-white/25 [--drawer-inset:0px] pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)]'
             : 'max-h-[85dvh]'
         }
         finalFocus={finalFocus}

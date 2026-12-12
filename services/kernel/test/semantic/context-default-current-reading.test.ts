@@ -45,6 +45,7 @@ import { pendingRelationRanges, settleRelationReceiver } from '../../src/semanti
 import { subjectTarget } from '../../src/semantic/subject.ts';
 import { prepareRecordPurgeAuthority } from '../../src/semantic/record-purge-authority.ts';
 import { readSemanticRecordSourceSet } from '../../src/semantic/record-source-set.ts';
+import { readCandidateDisclosure } from '../../src/semantic/disclosure.ts';
 import { createDeletionFixture } from './support/deletion-fixture.ts';
 
 const f = await createDeletionFixture();
@@ -368,9 +369,51 @@ test('persisted Context defaults agree across correction readings and rebuilt re
     [routeOf(target), target, subject, property, f.accounts.owner, overridden.id, original, suppressed.id, replacement],
   );
   expect(custody.rows.map((row) => row.context)).toEqual([overridden.id, suppressed.id].sort());
+  // The previous Global selection is now pinned only by the replacement
+  // Context. Its suppression of the new Global selection must survive.
+  const localPath = `${candidatePath}/${original}`;
+  const localKey = `"${randomUUID()}"`;
+  const currentLocal = () => readCandidateDisclosure(f.admin, { subject, candidate: original });
+  const selector = () => scopes.filter((sql) => sql.includes('semantic.relation_context_slot'));
+  const localOnly = async (visible: boolean) => {
+    await layer(visible ? selectedLayer : selectedLayer.filter((row) => row !== local));
+    const query = new URLSearchParams({ property, context: overridden.id });
+    const forward = await request('GET', `/v1/subjects/${subject}/relations?${query}`);
+    const inverse = await request('GET', `/v1/subjects/${target}/links?${query}`);
+    expect(forward.relations.map((row: { statement: { id: string } }) => row.statement.id))
+      .toEqual(visible ? [original] : []);
+    expect(inverse.links.filter((row: { subject: string }) => row.subject === subject)
+      .map((row: { statement: string }) => row.statement)).toEqual(visible ? [original] : []);
+  };
+  scopes.length = 0;
+  const deleted = await withQueryAccounting(accounting, () => f.call('DELETE', localPath, 'owner', undefined, localKey));
+  expect(deleted.status).toBe(200);
+  expect(selector()).toHaveLength(1);
+  expect(selector()[0]).toContain('semantic.adoption');
+  const hidden = await currentLocal();
+  expect(hidden?.disclosed).toBe(false);
+  expect((await f.call('DELETE', localPath, 'owner', undefined, localKey)).status).toBe(200);
+  expect(await currentLocal()).toEqual(hidden);
+  await localOnly(false);
+  await request('POST', `${localPath}:restoreDeleted`, {});
+  expect((await currentLocal())?.disclosed).toBe(true);
+  await localOnly(true);
+  await request('POST', `${localPath}:takedown`, {
+    notice: { complaint: 'Local contribution review', received_at: f.clock().toISOString(), scope: '/' },
+  }, 'platform');
+  expect((await currentLocal())?.disclosed).toBe(false);
+  await localOnly(false);
+  await request('POST', `${localPath}:restore`, { reason: 'Local review completed' }, 'platform');
+  await localOnly(true);
+
   await request('DELETE', `${candidatePath}/${replacement}`);
   await layer([local]);
-  await request('POST', `${candidatePath}/${replacement}:restoreDeleted`, {});
+  // It is hidden from the disclosed before view but still in the raw Global
+  // selection. All suppressions must be reinstalled on restore.
+  scopes.length = 0;
+  await withQueryAccounting(accounting, () => request('POST', `${candidatePath}/${replacement}:restoreDeleted`, {}));
+  expect(selector()).toHaveLength(1);
+  expect(selector()[0]).not.toContain('semantic.adoption');
   await layer(selectedLayer);
 
   const notice = { notice: { complaint: 'Contribution review', received_at: f.clock().toISOString(), scope: '/' } };

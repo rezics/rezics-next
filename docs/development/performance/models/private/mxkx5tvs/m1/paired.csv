@@ -1,0 +1,29 @@
+order,phase,release,baseline,candidate,planned,common_proved,before_timely,after_timely,comparable,paired_queued_ms_delta_sum,paired_ack_ms_delta_sum,paired_readback_ms_delta_sum,paired_arrival_ms_delta_sum,paired_sql_delta_sum,paired_action_sql_delta_sum
+forward,vote,False,point,joined,12,12,11,11,True,1.609838,21.540113,-218.278055,-181.382325,-432,-432
+forward,vote,False,list,point,12,12,11,11,True,0.041423,-105.823981,-265.201234,-305.593838,-106,-106
+forward,concentrated votes,False,point,joined,12,12,12,12,True,0.010398,36.422722,-216.774372,-129.665413,-432,-432
+forward,concentrated votes,False,list,point,12,12,12,12,True,-0.026204,-14.035732,-27.667924,-41.420742,-108,-108
+forward,unrelated votes,False,point,joined,12,12,12,12,True,0.153705,91.248466,-77.405984,13.96232,-432,-434
+forward,unrelated votes,False,list,point,12,12,12,12,True,0.024712,23.417546,-259.898407,-236.347026,-108,-106
+forward,shared,False,point,joined,12,12,12,12,True,0.562933,196.825533,50.053711,283.951466,-432,-431
+forward,shared,False,list,point,12,12,12,12,True,0.16336,126.172279,-144.81034,-71.613582,-110,-111
+forward,independent,False,point,joined,12,12,12,12,True,-0.071291,124.621056,-162.92968,-37.242283,-432,-432
+forward,independent,False,list,point,12,12,12,12,True,0.212589,90.712685,-121.537628,-28.769842,-108,-108
+forward,shared release,True,point,joined,12,12,8,10,True,0.596853,-58.85789,-413.333746,-445.566492,-432,-432
+forward,shared release,True,list,point,12,12,9,8,True,0.396585,136.030337,-193.824909,-58.587606,-603,-603
+forward,independent release,True,point,joined,12,12,12,12,True,-0.662921,19.213299,-257.487669,-238.842815,-432,-489
+forward,independent release,True,list,point,12,12,12,12,True,0.897341,43.736807,-91.227411,-45.564203,-108,-51
+reverse,vote,False,point,joined,12,12,10,11,True,0.073124,11.579093,-428.55747,-483.295575,-432,-434
+reverse,vote,False,list,point,12,12,11,10,True,0.075807,-149.216142,-303.538649,-282.170976,-106,-104
+reverse,concentrated votes,False,point,joined,12,12,12,12,True,-0.215116,-285.359135,-686.535819,-958.740905,-432,-432
+reverse,concentrated votes,False,list,point,12,12,12,12,True,-0.052781,110.628141,-201.825976,-92.965254,-108,-108
+reverse,unrelated votes,False,point,joined,12,12,12,12,True,-0.339568,-162.459626,-548.495057,-713.99977,-432,-432
+reverse,unrelated votes,False,list,point,12,12,11,12,True,0.209679,87.320897,-48.805356,-8.389631,-108,-110
+reverse,shared,False,point,joined,12,12,12,12,True,-30.938885,-43.399442,-482.504273,-611.369008,-432,-432
+reverse,shared,False,list,point,12,12,8,12,True,30.797286,-175.612133,-273.017878,-388.303976,-108,-110
+reverse,independent,False,point,joined,12,12,12,11,True,0.47308,309.793212,-321.964101,-10.694295,-432,-429
+reverse,independent,False,list,point,12,12,12,12,True,0.331087,115.385291,-66.710791,49.901103,-108,-108
+reverse,independent release,True,point,joined,12,12,9,8,True,1.33432,-110.864904,-214.400283,-328.287532,-432,-489
+reverse,independent release,True,list,point,12,12,9,9,True,-1.604441,183.648154,-259.622235,-67.567313,-108,-51
+reverse,shared release,True,point,joined,12,12,12,11,True,0.258719,343.050993,-125.600288,215.692749,-432,-432
+reverse,shared release,True,list,point,12,12,9,12,True,0.320522,-68.633572,-412.781828,-478.793359,-548,-548

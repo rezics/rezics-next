@@ -19,7 +19,6 @@ import changePartitionSubjectCount from './change-partition-subject-count.sql';
 import { factDataTypes, SubjectInputError, type FactRow, type Violation } from './item.ts';
 import { holderFacts } from './link-keys.ts';
 import { contextLinkChanges, linkChangeEvents, linkChanges } from './link-changes.ts';
-import listRelationContexts from './relation-context-list.sql';
 import moderationBumpSecurity from './moderation-bump-security.sql';
 import moderationDeleteHidden from './moderation-delete-hidden.sql';
 import moderationHasLiveCandidate from './moderation-has-live-candidate.sql';
@@ -33,7 +32,7 @@ import moderationUpsertHidden from './moderation-upsert-hidden.sql';
 import readRedirect from './read-redirect.sql';
 import readVisibility from './read-visibility.sql';
 import { recordPrivacyReduction } from './public-filter-source.ts';
-import { expandSlot, slotView } from './slots.ts';
+import { candidateVisibilityStart, expandSlot, slotView } from './slots.ts';
 import { readContextDefaults, type ContextRecord } from './context.ts';
 import { reserveSelectedFollowsCandidateRestore } from './selected-follows-adoption-reservation.ts';
 
@@ -391,21 +390,19 @@ export async function moderateStatement(
         current.visibility === 'visible'
           ? await subjectPageSlot(tx, options.subject, property, slot, publicationRelease, options.routeKey)
           : new Map();
-      const before = current.visibility === 'visible' ? await shownFacts(tx, options.subject, property, slot) : [];
+      const { before, registrations } =
+        current.visibility === 'visible'
+          ? await candidateVisibilityStart(tx, options.subject, property, slot, options.candidate, located.relation)
+          : { before: [], registrations: [] };
       const contexts = new Map<string, { defaults: ContextRecord['defaults']; before: FactRow[]; after: FactRow[] }>();
-      if (located.relation && current.visibility === 'visible')
-        for (const { context_id } of await listRelationContexts.run(tx, {
-          route,
-          subject_id: options.subject,
-          slot_id: slot,
-        })) {
-          const defaults = await readContextDefaults(tx, context_id);
-          contexts.set(context_id, {
-            defaults,
-            before: (await slotView(tx, options.subject, property, context_id, defaults, slot)).facts,
-            after: [],
-          });
-        }
+      for (const { context_id } of registrations) {
+        const defaults = await readContextDefaults(tx, context_id);
+        contexts.set(context_id, {
+          defaults,
+          before: (await slotView(tx, options.subject, property, context_id, defaults, slot)).facts,
+          after: [],
+        });
+      }
       await expandSlot(tx, options.subject, property, transactionId, slot, located.relation);
       const updated = await moderationBumpSecurity.run(tx, {
         route,

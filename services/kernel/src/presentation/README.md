@@ -96,6 +96,16 @@ for subject, reaction or account identity, and the validated native limit for li
 plan before any dispatch. Dispatch still runs at most four reads at once, forwards only authorization and session
 credentials, retains public statement hydration, and merges all observed session tokens with the caller's token.
 
+A Global Subject Overview already requiring a separate closing Subject read may predeclare four distinct,
+equal-size, unfiltered initial inverse properties in one mounted public `subject:read`. The Subject, credentials,
+language, session minimum and deadline are fixed before that operation starts. The operation authenticates,
+resolves every property on the current effective release and waits for coverage before preparing its own check.
+The first raw page and three [ordered range proofs](../semantic/global-empty-inverse-peers.sql) use that same
+authorized snapshot. Only a complete, covered empty set can discharge the four admitted reads. The original
+closing Subject GET checks the same authenticated viewer, current authority and identical body before publication.
+A type declaration predicts cost only. A present key, missing proof or non-empty response leaves the other
+descriptors on fresh native dispatches. All slots, aliases, session forwarding and absolute deadlines remain.
+
 A subject `308` can follow once, using the same GET operation, to an exact canonical same-origin
 `/v1/subjects/<id>` Location (root-relative or absolute). Credentials in the URL, query strings, fragments, encoded
 or normalized path variants and other operations are refused. A refused redirect or the second response is returned

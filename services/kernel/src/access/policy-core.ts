@@ -110,6 +110,15 @@ export function uniqueNativePolicyResourceType(catalogue: PolicyCatalogue, actio
   return types?.length === 1 ? types[0] : undefined;
 }
 
+/** Only ordinary advice for an authenticated direct resource, with no qualified benefit. */
+export function directViewerPolicy(catalogue: PolicyCatalogue) {
+  return (action: string, resourceType: string, facts: PolicyFacts) => decidePolicy(
+    catalogue,
+    { action, resourceType, mode: 'ordinary', anonymous: false, hasPrincipal: false, authenticatedBenefit: false },
+    facts,
+  );
+}
+
 /** Evaluate ordinary and explicit forms from distinct SQL branches. `allowed` is intentionally absent. */
 export function decideNativePermission(
   catalogue: PolicyCatalogue,

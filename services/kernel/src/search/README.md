@@ -2346,6 +2346,14 @@ Successful comparison renews native keep-alive. Every logical member still expir
 from its own conservative dispatch time. A search response must identify the identical PIT and
 one complete shard. No successor spelling can acquire ownership outside that group.
 
+The HTTP server enables this comparison on a configured or default single primary
+with the [packaged receiver](../../db/search/opensearch/Dockerfile). That receiver
+registers the Discovery route independently of signed Book ranking. The live shard
+proof remains mandatory. A missing receiver or malformed response aborts the borrow.
+An explicit multi-primary configuration keeps independent openings. The
+[public visit comparison](../../../../docs/development/performance/shared-subject-journeys.md#preparing-public-lists-before-the-first-request)
+prices initial compilation, release and application CPU separately.
+
 The [membership statements](discovery-reader-lease.ts) reserve a donor with a durable, expiring
 reference. Retention validates that reference against the original observation, open state and
 locator in the same transaction that enrolls the member. First-window handoff schedules its claim
@@ -2367,8 +2375,19 @@ Once Book moves, a continuation from the predecessor requires restart. [Discover
 After grace, [Discovery retirement](runner.ts) holds the physical writer lock through confirmation
 of removal and one ordered 100-key locator page. It locks the matching, still unbound retiring row
 for the statement. A busy row yields no progress. A page free of Accounts uses one keyed delete.
-A page with an Account keeps the ordered per-key erasure protocol outside the physical lock.
-Retirement still needs a new empty observation and a final transaction that proves no copies remain.
+Keep the lower and upper bounds of the selected tuples on the delete target as well as the exact
+join. A page with any Account vetoes this clean delete. Release physical custody before processing
+the selected keys in their original order.
+
+Every Account retains its own erasure-status observation, required late-item registration and resolution
+before its own deletion. Split contiguous runs between Accounts into groups of at most 16. A 17-key
+tail uses 15 and 2 so only a genuine singleton needs the scalar operation. For a larger group lock only
+the exact tuples in page order. A missing or locked tuple withholds that whole group. Keep the committed
+prefix. Leave the group and later keys for an ordinary retry with a fresh observation.
+No row lock spans an Access operation. A lost response resumes on the next remaining page. Neither a
+partial claim nor a fully consumed mixed page proves retirement. Retirement still needs a new empty
+observation and a final transaction that proves no copies remain.
+[Mixed page evidence](../../../../docs/development/performance/shared-placement.md#retiring-mixed-pages-in-order)
 
 The [removal trigger](../../db/search/migrations/20261212183459_group_discovery_removal_cut.sql)
 uses the deleted rows of **one statement**. Group by the exact physical index and the existing

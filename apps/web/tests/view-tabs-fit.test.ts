@@ -90,7 +90,9 @@ test('Subject navigation separates reading tasks from admitted destinations, inc
     'overview',
     'appearances',
   ]);
-  expect(promoted(renderBar(rich, 'overview', true))).toEqual(['overview', 'contents', 'reviews']);
+  const richBook = renderBar(rich, 'overview', true);
+  expect(promoted(richBook)).toEqual(['overview', 'contents', 'reviews', 'relations']);
+  expect(destinations(richBook)).not.toContain('details');
   const book = renderBar(['overview', 'works', 'discussion'], 'overview', true);
   expect(promoted(book)).toEqual(['overview']);
   expect(destinations(book)).toEqual(['overview', 'works', 'discussion']);

@@ -5081,7 +5081,12 @@ Web consumes its generated response. Native/rendered acceptance stays with the c
 For an unmetered reading page, the driver names the fixed chain statement and the four
 kind-specific batch statements on each physical connection. Only the SQL plan can survive
 the checkout. Each read still sends its own parameters, reads current rows and pays for
-each authorization. Realm-root and metered reads keep their existing query protocol.
+each authorization. Inside each Content repeatable-read snapshot, a signed direct reader can
+verify a containing Realm's current head and lifecycle in one eligibility statement. The
+prepared lifecycle, protected ban, Realm grant and each independent source disclosure remain
+mandatory. A head consumer and metered work retain the separate statements. With an empty
+group inverse and no Global, delegated or explicit branch, the ordinary root and Realm
+checks use the same direct point formula at their own authorization times.
 
 Personal data is bounded to the current actor and this page. One deduplicated Accounts summary call admits at most 21
 author identities. Existing viewer-reaction and reaction-count readers receive at most 22 targets (thread, opening,

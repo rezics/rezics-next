@@ -1,5 +1,7 @@
 import { preparedStatementClient } from '../database/native-source-query.ts';
 import globalInboundLinksByProperty from './global-inbound-links-by-property.sql';
+import globalEmptyInversePeers from './global-empty-inverse-peers.sql';
+import { takePublicInverseSet } from './public-inverse.ts';
 import globalOutboundLinksByProperty from './global-outbound-links-by-property.sql';
 import {
   linksUnaffected,
@@ -40,10 +42,10 @@ import {
   type SummaryDependencies,
 } from './summaries.ts';
 import { matchesTarget } from './targets.ts';
-import { withReadTransaction } from './read.ts';
+import { currentReadSnapshot, withReadTransaction } from './read.ts';
 import type { Pool, PoolClient } from 'pg';
 import { runCommand, type CommandTransaction } from '../command/command.ts';
-import { partitionReadClients, withConnection } from '../database/pool.ts';
+import { hasQueryAccounting, partitionReadClients, withConnection } from '../database/pool.ts';
 import { partitionReadClientObservation } from '../database/read-snapshot.ts';
 import { projectBatch, type Envelope } from '../events/log.ts';
 import type { Relay } from '../events/relays.ts';
@@ -1705,6 +1707,7 @@ export async function listSubjectLinks(
     subject: string;
     context?: string;
     property: string | null;
+    inverse?: Parameters<typeof takePublicInverseSet>[0];
     limit: number;
     filter?: string;
     qualifier?: { property: string; value: string };
@@ -1750,6 +1753,20 @@ export async function listSubjectLinks(
     if (!validAfter(decoded.after, options.property)) throw new PageCursorError('invalid');
     cursor = decoded;
   }
+  const peers =
+    options.inverse &&
+    context === GLOBAL_CONTEXT &&
+    options.property !== null &&
+    options.caughtUp !== undefined &&
+    !cursor &&
+    options.qualifier === undefined &&
+    options.filter === undefined &&
+    options.type === undefined &&
+    !currentReadSnapshot(pool) &&
+    !hasQueryAccounting(pool)
+      ? takePublicInverseSet(options.inverse, options.subject, options.property, options.limit)
+      : undefined;
+  let emptyPeers = false;
   let coverage = options.caughtUp ?? (await waitForRelatedSubjectLinks(pool, options.seen, options.subject, deadline));
   const readPage = async (refreshAuthorization = true) => {
     if (refreshAuthorization) await refreshStatementReaderAuthorization();
@@ -1801,6 +1818,22 @@ export async function listSubjectLinks(
             after_statement: afterStatement,
             page_limit: (options.type ? 4 * options.limit : options.limit) + 1,
           });
+          if (peers && !refreshAuthorization && caughtUp && rows.length === 0) {
+            // The first raw range and each of its predeclared peers are empty
+            // on the same authorized snapshot. Never infer this from display rows.
+            const empty = await globalEmptyInversePeers.run(client, {
+              route,
+              subject_id: options.subject,
+              context_id: GLOBAL_CONTEXT,
+              filter_value: NIL_UUID,
+              after_order: '',
+              after_source: afterSource,
+              after_statement: afterStatement,
+              properties: peers.peers,
+            });
+            emptyPeers =
+              empty.length === peers.peers.length && peers.peers.every((p) => empty.some((row) => row.property === p));
+          }
         } else {
           const projected = (await listInboundLinksByProperty.run(client, {
             context_id: context,
@@ -2108,6 +2141,7 @@ export async function listSubjectLinks(
           })
         : { state: 'unavailable' as const }
       : undefined;
+  if (emptyPeers && page.freshness.caught_up && !snapshot.scannedMembers.length) peers?.observe();
   return { ...page, links, ...(workReleaseCards ? { workReleaseCards } : {}) };
 }
 

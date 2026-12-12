@@ -164,6 +164,92 @@ for stage counts. To score, supply `--native-exit` with the recorded exit
 instead. The default output includes growth comparisons, failed positions and
 private and public costs. Require the exit and all slot proofs together.
 
+### Growing a private notebook around a public citation
+
+B `mxkwesn2-e6d6394f` used `cdb3143d4867` and an isolated mounted observer.
+The command exited zero. The transport failed on cleanup. The terminal receipt and
+a byte-identical recovery of the bound artifact established completion. The outer run
+cost 146.84 CPU seconds in 466.37 s with 6,241 MiB peak memory, including preparation.
+Do not charge that interval to a reader.
+
+All [602 original requests](models/private/mxkwesn2/notebook_slots.csv) completed
+correctly within 250 ms at 14.44 / 33.94 / 77.66 ms. This includes 553 reads,
+49 writes and 68 expected concealments. The [request groups](models/private/mxkwesn2/notebook_groups.csv)
+paid 9.85 s foreground service and 4.97 process CPU seconds, 25,945 application
+and 335 Auth submissions. Reweighting the previous A means predicted 11.8 s,
+8.46 CPU seconds, 25,628 and 307 respectively. The submission estimate missed by
+1.22% on the application alone. The CPU price did not transfer.
+[Whole-run counts](models/private/mxkwesn2/notebook_totals.csv) include 26,874
+application, 3,472 Auth, 1,445 worker and 431 diagnostic submissions. The native
+observation took 31.37 s including 18.28 s of setup. Worker time can overlap.
+
+Every one of [144 pairs](models/private/mxkwesn2/notebook_pairs.csv) in both orders
+added 32 submissions and two exact checks with the same single public body lookup.
+The citing minus plain differences were 8.79 / 15.38 / 27.27 ms. Keep the original
+citation, the selected public bytes and the last visibility decision. After withdrawal
+the very next exact access was denied in 3.58 / 3.10 ms and the citation was
+[redacted by 18.65 / 36.28 ms](models/private/mxkwesn2/notebook_withdrawal.csv).
+These serial clocks include intervening reads.
+
+The population fixture adds private rows with constraints active, then uses five
+mounted append commands and six private saves. A synthetic structural baseline
+cannot price thousands of individual edits. At visible limit one, outline still
+requests up to 129 child candidates. Only 65 were available at 64 siblings.
+For the other order hold siblings at 128. Each observation below returned 129
+candidates and paid 11 application submissions. Medians use three visits after a
+separate calibration. The [45 plan probes](models/private/mxkwesn2/notebook_plans.csv)
+replayed observed binds after each cell. Root buffers include descendants. A fresh
+custom plan cannot prove which prepared plan served an earlier request.
+
+| Retained revisions | Median outline ms | Outline blocks | Execution ms | Exact history rows |
+| ---: | ---: | ---: | ---: | ---: |
+| 64 | 5.363 | 670 | 0.386 | 2 |
+| 128 | 5.323 | 803 | 0.444 | 2 |
+| 512 | 6.376 | 1,601 | 1.008 | 2 |
+| 4,096 | 9.249 | 9,045 | 4.094 | 2 |
+
+The opposite order at 128 revisions gave 5.90, 5.94 and 5.82 ms for 128, 512 and
+4,096 siblings. At 4,096 of both, 5.76 ms and 535 blocks. Both 128/128 controls
+matter. History-dependent work can hide behind a fixed query count and zero
+sequential scans. Test an exact current-head lookup per placement while keeping
+the outer page limit after the joins. Reject lost titles, premature truncation,
+incorrect continuation or a similar slope on the new query.
+
+All [28 auxiliary actions](models/private/mxkwesn2/notebook_preparation.csv)
+completed. The small third account took 1,560 ms for deletion and 108 ms for
+Knowledge disposition with 21 pages including a replay and 62 units found. The
+surviving public bytes, detached authors and independent notebook remained correct.
+This covers neither erasure at the largest population nor the full site workflow.
+Reproduce with `python3 notebook_growth.py ARTIFACTS/j8-growth.json OUT`.
+Require the native receipt, teardown and deadlines in addition to capture coverage.
+
+### Rejecting a forced join order for every notebook
+
+B `mxkxsx44-b1d9d960` forced a document lookup and then the exact current
+revision lookup for each placement. The [same 602 originals](models/private/mxkxsx44/notebook_groups.csv)
+passed within 250 ms, including all 68 concealments. p50 / p95 / p99 were
+15.63 / 39.39 / 64.88 ms compared with 14.44 / 33.94 / 77.66. The 144
+citation pairs still added 32 calls. All [49 writes](models/private/mxkxsx44/notebook_writes.csv)
+completed but foreground attribution changed from 3,212 to 3,042 application
+and 74 to 69 Auth calls. Give the read change no credit for that movement.
+The [whole observation](models/private/mxkxsx44/notebook_totals.csv) charged
+26,712 application, 3,600 Auth, 1,660 worker and 557 diagnostic submissions,
+including 126 added probes. The wrapper used 150.27 CPU s over 470.72 s
+and peaked at 6,236 MiB.
+
+Compare the [two plans](models/private/mxkxsx44/notebook_comparisons.csv)
+in both orders on the same snapshot per cell. At 128 siblings and 4,096
+revisions, lookup work fell from about 8,703 to 387 rows examined.
+The [paired saving](models/private/mxkxsx44/notebook_deltas.csv) was 8,506 blocks
+and 3.44 / 3.33 ms of execution. Yet the mounted median only changed from
+9.25 to 9.14 ms across the two runs. At the earlier 128/128 cell, the new
+[document scan](models/private/mxkxsx44/notebook_scans.csv) discarded 8,643 rows
+across 129 loops. Overall work grew from 523 to 9,030 rows and 22 to 611 blocks.
+Keep the original implementation. A smaller dense prefix with one lookahead
+and the existing sparse resume rule remains unmeasured. No production query or
+write was changed. To reproduce, run the growth reducer above first, followed
+by `python3 notebook_prices.py ARTIFACTS/j8-growth.json OUT --baseline-slots private/mxkwesn2/notebook_slots.csv`.
+
 ## Equal-rate interference around a shared Subject
 
 The [mounted schedule](../../../services/kernel/test/performance/shared-subject-http.test.ts)
@@ -426,10 +512,56 @@ unique-key errors still occurred. These runs are too few to attribute the small
 cost differences to compilation.
 
 Keep preparation selective in the HTTP host. Measure the combined listener
-startup with the other list validators separately. Next price the personal
-read following a vote and the reader's chapter access during a warm release.
+startup with the other list validators separately. Price chapter access during
+a warm release independently.
 The [onset](models/release_onset.py) and [stage](models/compile_stages.py)
 reducers both use `--prepared` and retain the incomplete arm.
+
+### Confirming the reader's vote on one Post
+
+Keep the existing signed Post read. On A, `mxkx5tvs-4a5f9e05` at
+`cdb3143d4867f` compared [six isolated runs](models/private/mxkx5tvs/m1/arms.csv)
+in the order below. The list confirms through a full discussion page. The point
+reads one Post as Web can do after a vote. Joined uses that same point and a
+single fresh closing check after attribution, the viewer's choice and the
+projected totals. Only point and joined promise the same result. All three
+retain ordinary Thread pages, Following, reading, cited edits and both releases.
+
+[Read SQL](models/private/mxkx5tvs/m1/vote_cost.csv) counts the 84 confirmations.
+Vote p95 includes waiting from the original due time, writing and reading.
+The last four columns count on-time actions. Each [release](models/private/mxkx5tvs/m1/phases.csv)
+includes the three writers. Shared ran first in forward order and second in reverse.
+
+| Run | Read SQL | Read p95 ms | Vote p95 ms | Votes / 84 | Shared / 51 | Independent / 51 | All / 294 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| List forward | 12,005 | 175 | 245 | 80 | 45 | 49 | 285 |
+| Point forward | 10,754 | 165 | 255 | 79 | 43 | 49 | 283 |
+| Joined forward | 7,730 | 129 | 231 | 81 | 44 | 51 | 284 |
+| Joined reverse | 7,730 | 151 | 278 | 77 | 42 | 38 | 267 |
+| Point reverse | 10,754 | 163 | 301 | 79 | 47 | 41 | 276 |
+| List reverse | 11,948 | 234 | 335 | 72 | 46 | 42 | 270 |
+
+All 1,764 actions returned correctly. All [504 confirmations](models/private/mxkx5tvs/m1/votes.csv)
+matched the voter, Post, revision and choice. All [126 full-page checks](models/private/mxkx5tvs/m1/convergence.csv)
+after drain passed, including guest omission. Every voting phase ended with
+both choices cleared. This establishes convergence to zero in this schedule.
+
+Each [paired point](models/private/mxkx5tvs/m1/paired.csv) saved 36 submissions.
+Both point variants delivered 158 of 168 votes on time. Joined improved the
+two releases together from 92 to 95 on time forward and fell from 88 to 80
+in reverse. In reverse, six fewer [resumes](models/private/mxkx5tvs/m1/actions.csv),
+two fewer votes and one fewer publication met their budgets during releases.
+One more discussion page met its budget. This misses the requirement to improve
+both orders without shifting delays to other readers. One comparison per order
+cannot identify the cause of those delays.
+
+Across both orders, phase submissions fell from 97,867 to 92,283 while fixture
+CPU rose from 30.61 to 31.44 seconds. These include drain and settlement.
+Each run separately spent 410 submissions on saved-reading withdrawal and
+resume. The counters exclude independent worker SQL and worker and database
+CPU. The enclosing command shared resources with other journeys. Its samples
+cannot establish M1 memory demand or sustainable throughput. Reproduce with
+`python3 release_confirmation.py ARTIFACTS --out NEW_DIRECTORY` in the models directory.
 
 ## Capacity controls
 
@@ -914,6 +1046,52 @@ including preparation and publication with peak memory of 7,300 MiB. See the
 [HTTP work](models/retire_routes.csv), [completion periods](models/retire_pressure.csv),
 [inner costs](models/retire_phases.csv), [listener periods](models/retire_listener.csv),
 [page work](models/retire_pages.csv) and [identity counts](models/retire_identity.csv).
+
+### Preparing public lists before the first request
+
+A `mxkuyy3i-7b2f1986` restored the same seed for each listener at
+`32c29d0557f3a` with diagnostic overlays. Six 120 s offers at 12 visits/s
+used fresh independent publication. The runner exited zero. All six issuers
+failed their thresholds. Count 100 ms per ordinary visit and 200 ms for the
+two-page journey, including redirects. Never infer a successful mix from the
+[per-route samples](models/sweep_visits.csv).
+
+| Cumulative change | Correct / offered | Timely | Home / direct Subject / two pages, valid p95 ms | Listener CPU s |
+| --- | ---: | ---: | --- | ---: |
+| Deferred validation | 1,432 / 1,441 | 245 | 326 / 63 / 516 | 87.95 |
+| Prefer an older donor | 1,428 / 1,440 | 296 | 503 / 42 / 564 | 87.19 |
+| Prepare three lists | 1,441 / 1,441 | 358 | 201 / 21 / 373 | 74.66 |
+| Group Account mappings | 1,441 / 1,441 | 283 | 234 / 24 / 431 | 81.91 |
+| Group Account sources | 1,440 / 1,440 | 373 | 224 / 49 / 382 | 73.82 |
+| Physical alias | 1,440 / 1,440 | 362 | 237 / 22 / 426 | 76.48 |
+
+The two deferred arms had eight and twelve [503s](models/sweep_failures.csv)
+and the first had one incomplete Home. Their first three response compiler
+intervals totalled 1.14 and 1.24 s. In the other four arms those
+[compilations](models/sweep_sites.csv) took 0.81–0.92 s before admission.
+All 960 direct Subject visits there met 100 ms. The remaining routes still
+missed most deadlines. Keep preparation. Neither a donor preference nor
+the alias established a consistent advantage. This three-validator offer
+cannot price additional routes in the current server.
+
+All arms used the [single-primary comparison](../../../services/kernel/src/search/README.md).
+The [engine](models/sweep_contexts.csv) reported zero capacity rejections.
+The [last observations](models/sweep_leases.csv) showed 922 or 923 successful
+comparisons per arm, no remaining owned member and one release. The aggregate
+engine gauge still ended at one through six across the six successive arms.
+Do not infer complete engine reclamation from ledger settlement. All
+[listener shutdowns](models/sweep_shutdown.csv) completed. Initial and next
+pages were independently correct and changed languages were [refused](models/sweep_replay.csv).
+Although identities and order matched, the separate publications produced
+different whole-hit digests. They do not give an identical-output Account
+latency comparison.
+
+The outer job cost 7,688 CPU seconds across 3,431 s and peaked at 8,192 MiB.
+[Listener samples](models/sweep_resources.csv) and [SQL](models/sweep_routes.csv)
+exclude publisher startup. Preserve the [initial intervals](models/sweep_onset.csv),
+[listener periods](models/sweep_listener.csv), [stalls](models/sweep_stalls.csv),
+[phase times](models/sweep_phases.csv) and [physical samples](models/sweep_pressure.csv)
+with the unsuccessful attempts.
 
 ### A fixed mix below the target
 

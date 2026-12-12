@@ -3,6 +3,7 @@ import type { AccessWorkAccounting } from './work.ts';
 import type { Pool } from 'pg';
 import { Compile } from 'typebox/compile';
 import type { Static, TSchema } from 'typebox';
+import { directViewerReader } from './direct-viewer-policy.ts';
 import { deadlineClient } from './deadline.ts';
 import { withViewerActionsReadSnapshot } from './viewer-actions-read-connection.ts';
 import { viewerActionReadTime } from './read-bindings.ts';
@@ -335,8 +336,17 @@ export async function readViewerActions(
               .map(({ action }) => action),
           ]),
         ].sort();
-        const allowed = new Map<string, Readonly<Record<string, { allowed: boolean }>>>();
+        // Only the ordinary projection consumes this packet. Keep the source, container,
+        // gate, account and native eligibility decisions on their existing boundaries.
+        const reader =
+          !deps.work && selected.size === 2 && selected.get('content.thread')?.length === 1 &&
+          selected.has('content.post') && !bindings.get(type)?.some((b) => b.fixedResourceId !== undefined)
+            ? directViewerReader(decisions)
+            : undefined;
+        const packet = reader?.(client, { type, ids, readAction: owner.readAction, eligibility, time, actions: candidates });
+        const allowed = packet ? await packet : new Map<string, Readonly<Record<string, { allowed: boolean }>>>();
         for (const action of candidates) {
+          if (allowed.has(action)) continue;
           const actionIds =
             action === owner.readAction
               ? ids

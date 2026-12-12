@@ -307,7 +307,7 @@ export const PermissionLimitedInteraction: Story = {
     rating.focus();
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(canvas.getAllByText(m.subject_rating_control_error())).toHaveLength(2));
-    await visit(context, 'details');
+    await visit(context, 'editions');
     await visit(context, 'overview');
     await expect(await coverActions(context).findByText(bookRatingText(8.5, getLocale()))).toBeVisible();
   },
@@ -333,7 +333,7 @@ export const MemberReadbackInteraction: Story = {
     rating.focus();
     await userEvent.keyboard('{Enter}');
     await expect(await coverActions(context).findByText(bookRatingText(8, getLocale()))).toBeVisible();
-    await visit(context, 'details');
+    await visit(context, 'editions');
     await visit(context, 'overview');
     await expect(await coverActions(context).findByText(bookRatingText(8, getLocale()))).toBeVisible();
     await expectSelectValue(

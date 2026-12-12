@@ -26,6 +26,7 @@ import {
   type ContentPostBuyerFact,
   type ContentPostBuyerFactReader,
 } from './authenticated-benefit.ts';
+import { installDirectViewerReader, ordinaryViewerActions } from './direct-viewer-policy.ts';
 import { memoizedValue } from '../memoized.ts';
 import { accessEvidence, throwEvidenceFailure, throwMissingEvidenceRelation } from './evidence.ts';
 import { ACCESS_EVIDENCE_TTL_MS, accessEvidenceDeadline } from './evidence-deadline.ts';
@@ -75,6 +76,7 @@ import {
 import { MEMBERSHIP_LIMIT, type MembershipPrincipal } from './membership-inverse.ts';
 import { routeOf as readRoute } from '../route/route.ts';
 import { deadlineClient, within } from './deadline.ts';
+import { isDiscussionReadSnapshot } from './discussion-read.ts';
 import inverseRead from './permission-inverse.sql';
 import candidatesRead from './permission-candidates.sql';
 import selfReadDecision from './permission-self-read.sql';
@@ -105,6 +107,7 @@ import { kindOriginalFormulaPlan } from './kind-audience-formula.ts';
 import { readExposure, GLOBAL_CONTEXT } from './gates/catalogue.ts';
 import {
   compileNativePolicyCatalogue,
+  directViewerPolicy,
   decideNativePermission,
   hasNativePolicyProfile,
   uniqueNativePolicyResourceType,
@@ -647,11 +650,18 @@ async function checkPreparedPermission(
     const source = !facts.anonymous && !facts.roles.length ? permissionReadTransport(client) : client;
     // The inverse has already been read. Only this direct actor and active accounts can
     // supply grant keys. The current snapshot still decides all three grant operands.
+    // An ordinary root or Realm sampled its own permission time and verified its
+    // floor above. Keep the same instant and check each exact resource separately.
+    const discussionRoot =
+      (action === 'thread:read' || action === 'post:read' || action === 'realm:read') &&
+      facts.time === time &&
+      !facts.buyerEvidence &&
+      facts.verifyFloor !== undefined &&
+      isDiscussionReadSnapshot(client);
     const discussionPoint =
-      (action === 'post:read' || action === 'thread:read') &&
+      (discussionRoot || (time !== undefined && (action === 'post:read' || action === 'thread:read'))) &&
       actor.kind === 'account' &&
       actor.requestedBy === null &&
-      time !== undefined &&
       !facts.anonymous &&
       facts.principalId === null &&
       facts.assignmentRequestId === null &&
@@ -1865,6 +1875,39 @@ export function createAccess(config: PermissionConfig): NativePermissionAccess {
             });
           },
         });
+        if (
+          typeActions && !context.work && !candidate && !context.time && !input.time &&
+          identity.kind === 'account' && identity.requestedBy === null && account?.operatorAccountId === null &&
+          principalId === null && assignmentRequestId === null && members.length === 1 && roles.length === 0 &&
+          !compiledPermissionChecks.getStore() && !kindOriginalInvocation.getStore()
+        ) {
+          installDirectViewerReader(handle, (client, request) => {
+            const { type, ids, readAction } = request;
+            if (
+              request.time !== time || hasLiveCommandTransaction(client) ||
+              (type !== 'content.thread' && type !== 'content.post') ||
+              readAction !== (type === 'content.post' ? 'post:read' : 'thread:read') ||
+              !ids.length || ids.length > 21 || new Set(ids).size !== ids.length ||
+              ids.some((id) => readRoute(id) === null || id === GLOBAL_CONTEXT.id) ||
+              request.actions.length > 16 || new Set(request.actions).size !== request.actions.length
+            ) return;
+            // The original loop handles every ineligible profile. A dispatched packet is never retried.
+            const selected = request.actions.flatMap((action) => {
+              const grants = grantRolesByAction.get(action);
+              if (
+                !grants || !admitted.has(action) || !typeActions.get(type)?.has(action) ||
+                actions.get(action)?.authority === 'own-account' ||
+                grants.includes('semantic.subject.classification_ballot_standing') ||
+                !hasNativePolicyProfile(policyCatalogue, action, type)
+              ) return [];
+              return [{ action, grant_roles: grants, reach: isGlobalReachAction(action) }];
+            });
+            if (selected.length < 2) return;
+            return ordinaryViewerActions(
+              client, request, selected, directViewerPolicy(policyCatalogue), identity.accountId, identity.scopes, deadline, databaseDeadline,
+            );
+          });
+        }
         if (anonymousSubjectBatch) installAnonymousSubjectRead(handle, policyCatalogue, deadline, databaseDeadline);
         readEvidence.set(handle, {
           time,

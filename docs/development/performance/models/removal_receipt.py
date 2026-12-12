@@ -8,6 +8,7 @@ from retirement_projection import paid_turns
 
 
 SEQUENCE = ['row', 'statement', 'statement', 'row']
+RANGE = ['ordered', 'range', 'range', 'ordered']
 SHAPES = [('clean', 2500, -1), ('mixed', 300, 149), ('small', 800, -1), ('long', 6400, -1)]
 WORK = ('sql', 'sqlFailures', 'sqlMs', 'checkouts', 'checkoutMs', 'gets', 'missing', 'deletes', 'acknowledged',
         'engineMs', 'deleteMs', 'getMs', 'locks', 'heldMs', 'pages', 'selected', 'mixed', 'empty', 'removed', 'single',
@@ -76,18 +77,18 @@ def reduce_trial(r):
     return out
 
 
-def read(path):
+def read(path, sequence=SEQUENCE):
     data = [json.loads(line) for line in path.read_text().splitlines()]
-    need(len(data) == 2 + len(SHAPES)*len(SEQUENCE)*2)
+    need(len(data) == 2 + len(SHAPES)*len(sequence)*2)
     plan = data[0]
-    need(plan['tag'] == 'plan' and plan['version'] == 1 and plan['sequence'] == SEQUENCE and plan['waitMs'] == 100)
-    need(plan['control'] == 'cdb3143d4867f' and plan['candidate'] == 'statement')
+    need(plan['tag'] == 'plan' and plan['version'] == 1 and plan['sequence'] == sequence and plan['waitMs'] == 100)
+    need(plan['control'] == 'cdb3143d4867f' and plan['candidate'] == sequence[1])
     need([(s['name'], s['rows'], s['account']) for s in plan['shapes']] == SHAPES)
     need(plan['service'] == 'native-pg-opensearch' and data[-1] == {'tag': 'complete', 'complete': True})
     cases, pairs = [], []
     for shape, rows, _ in SHAPES:
         by_slot = {}
-        for slot, arm in enumerate(SEQUENCE):
+        for slot, arm in enumerate(sequence):
             j = 1 + 2*len(cases)
             begin, trial = data[j:j+2]
             for entry, tag in [(begin, 'start'), (trial, 'trial')]:

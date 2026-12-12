@@ -11,7 +11,9 @@ import { ACCESS_EVIDENCE_TTL_MS } from '../../src/access/evidence-deadline.ts';
 import pageSubjectThreads from '../../src/content/page-subject-threads.sql';
 import { prepareSubjectThreadContext } from '../../src/content/subject-threads-context.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
-import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import { GLOBAL_CONTEXT, GLOBAL_CONTEXT_RESOURCE } from '../../src/semantic/contract/global-context.ts';
+import { installIdentityGrants } from '../support/trusted-grants.ts';
+import { nativeGrantor } from './support/native-system.ts';
 import { subjectPagePublicationFor } from '../../src/semantic/subject-page-publication.ts';
 import { createReactionRelayBase } from './reaction-relay-convergence-fixture.ts';
 import { observeSql } from './support/sql-observer.ts';
@@ -149,6 +151,22 @@ test('an empty Global first page proves the same range on the later Subject cut 
       1,
     );
 
+    // Governance can manage grants but must itself hold the action on the exact parent.
+    // Give the ordinary author a native grant before creating the concealed Global openings.
+    const grantor = nativeGrantor(world.system);
+    await installIdentityGrants(pool, GLOBAL_CONTEXT, grantor.actor.accountId, ['thread:create']);
+    await world.command(
+      'POST',
+      '/v1/grants',
+      {
+        resource: GLOBAL_CONTEXT_RESOURCE,
+        subject: { kind: 'account', id: world.author.accountId },
+        actions: ['thread:create'],
+        valid: '(,)',
+      },
+      { bearer: grantor.bearer, expectedStatus: 201 },
+    );
+
     const opening = async () => {
       const created = await world.command('POST', '/v1/threads', {
         title: 'Unpublished discussion',
@@ -157,6 +175,15 @@ test('an empty Global first page proves the same range on the later Subject cut 
         visibility: 'draft',
         licence: 'MIT',
         body: fromPlainText('Unpublished opening'),
+      });
+      expect(created.thread).toMatchObject({
+        authorId: world.author.accountId,
+        placeId: GLOBAL_CONTEXT,
+        boardId,
+        kind: 'discussion',
+        visibility: 'draft',
+        subjectIds: [subjectId],
+        firstPost: { visibility: 'draft' },
       });
       return created.thread.firstPost.id as string;
     };

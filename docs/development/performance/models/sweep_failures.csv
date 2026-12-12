@@ -1,0 +1,11 @@
+arm,journey,reason,detail,count,first_end,last_end
+deferred,home,wrong_result,home_preparing,1,2585.68,2585.68
+deferred,kind,http_503,,2,2322.67,2959.17
+deferred,page,http_503,,1,2374.13,2374.13
+deferred,pagination,http_503,,1,2528.75,2528.75
+deferred,text,http_503,,4,2407.34,4236.36
+settled,home,http_503,,1,2922.55,2922.55
+settled,kind,http_503,,2,2328.21,2936.62
+settled,page,http_503,,1,2325.98,2325.98
+settled,pagination,http_503,,2,2482.06,3488.7
+settled,text,http_503,,6,2429.09,4910.1

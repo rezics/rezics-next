@@ -1,0 +1,7 @@
+arm,gap,start,end,wall,covered,other,sites,longest,longest_ms,compile_ms,samples,typebox_leaf,typebox_stack
+deferred,1,608.34,949,340.66,313.68,26.98,4,content/authorPostsResponse-345,312.05,313.1,90,79,90
+deferred,2,949.06,1269,319.94,290.15,29.79,2,content/authorThreadsResponse-329,290.15,289.83,87,78,87
+deferred,3,1641.85,2220,578.15,542.05,36.1,2,content/subjectThreadsResponse-310,542.05,540.32,209,177,207
+settled,1,534.09,902,367.91,342.04,25.87,3,content/authorPostsResponse-345,341.04,340.7,93,82,93
+settled,2,987.42,1302,314.58,292.05,22.52,2,content/authorThreadsResponse-329,292.05,291.58,94,84,94
+settled,3,1703.48,2335,631.52,603.46,28.05,2,content/subjectThreadsResponse-310,603.46,602.11,263,228,259

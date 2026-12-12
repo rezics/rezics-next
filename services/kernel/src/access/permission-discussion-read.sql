@@ -1,4 +1,4 @@
--- One ordinary non-delegated Post or Thread check with complete empty group evidence.
+-- One ordinary non-delegated Post, Thread or containing Realm check with complete empty group evidence.
 -- Keep assignment and role initialization dependencies even with no corresponding operand.
 WITH input AS MATERIALIZED (
   SELECT :route::integer AS route, target.ids[1] AS id, :action::text AS action,

@@ -1,0 +1,2 @@
+pinned,receipt_bound,ordered,source_sha256,receipt_sha256,exit_code,wall_ms,samples,missing_usage,sampled_ms,sampled_cpu_us,peak_bytes,complete_cost
+1,1,1,c3516446ac3dc220b179fd4f4746486dd821e5dfe48ac59c5ffa41a2ed4e15cc,98eccb25c17eea2822c08da2916b5e7893aef1ebe202b3e555b35efed42ce3cc,1,529224.821995005,106,0,525566.9616749883,511005008,5308989440,1

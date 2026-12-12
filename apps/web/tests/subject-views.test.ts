@@ -89,7 +89,7 @@ test("each subject view is its own server-rendered URL under the subject's addre
   const title = subjectPageTitle(result.overview, 'en');
   expect(overview.querySelector('h1')?.textContent).toBe(title);
   const details = subjectViewHref({ id: kokoro, label: title }, 'en', 'details');
-  expect(overview.querySelector(`nav a[href="${details}"]`)?.textContent).toContain(viewTabLabels().names.details);
+  expect(overview.querySelector(`nav a[href="${details}"]`)).toBeNull();
   expect(result.page.template).toEqual({ scope: 'base', key: 'schema:CreativeWork' });
   expect((await loaded(nikujaga, 'relations')).template).toEqual({ scope: 'type', key: 'schema:Recipe' });
   expect((await loaded(potato, 'relations')).template).toEqual({ scope: 'generic', key: null });
@@ -106,11 +106,13 @@ test('the book leads with its reading, keeps secondary views and counts in More,
   expect(more.open).toBe(false);
   expect(more.querySelector('summary')?.textContent?.trim()).toBeTruthy();
   const primary = [...nav.querySelectorAll('[role="tab"]')];
-  expect(primary.map((tab) => tab.getAttribute('data-view'))).toEqual(['overview', 'contents', 'reviews']);
+  expect(primary.map((tab) => tab.getAttribute('data-view'))).toEqual(['overview', 'contents', 'reviews', 'relations']);
   expect(primary.every((tab) => !tab.hasAttribute('href'))).toBe(true);
   expect(nav.querySelectorAll('[aria-selected="true"]')).toHaveLength(1);
   expect(primary[0]?.getAttribute('aria-selected')).toBe('true');
-  for (const view of ['editions', 'relations', 'discussion', 'lists', 'details'] as const) {
+  expect(nav.querySelector('[role="tab"] [data-slot="count"]')).toBeNull();
+  expect(more.querySelector('[data-view="relations"], [data-view="details"]')).toBeNull();
+  for (const view of ['editions', 'discussion', 'lists'] as const) {
     const destination = more.querySelector(`a[href="${subjectViewHref(book, 'en', view)}"]`)!;
     expect(destination.textContent).toContain(labels.names[view]);
   }
@@ -131,7 +133,7 @@ test('the book leads with its reading, keeps secondary views and counts in More,
   expect(nav.compareDocumentPosition(sources) & 4).toBeTruthy();
   expect(sources.querySelector(`a[href="${bookSource}"]`)).not.toBeNull();
   expect(sources.textContent).toContain('Lantern Quay editorial collective');
-  expect(sources.querySelector(`a[href="${subjectViewHref(book, 'en', 'details')}"]`)).not.toBeNull();
+  expect(sources.querySelector(`a[href="${subjectViewHref(book, 'en', 'details')}"]`)).toBeNull();
   expect(document.querySelector(`a[href="${subjectViewHref(book, 'en', 'sources')}"]`)?.textContent).toBe(
     m.sources_open_detail(),
   );
@@ -162,7 +164,7 @@ test('incomplete edition counts, concealed community reads and a restricted temp
     expect(restricted.querySelector(`[data-slot="${slot}"]`)).toBeNull();
   }
   const links = restricted.querySelectorAll('nav[data-slot="view-tabs"] a');
-  expect([...links].map((link) => link.getAttribute('href'))).toEqual([subjectViewHref(book, 'en', 'details')]);
+  expect([...links].map((link) => link.getAttribute('href'))).toEqual(['/en/library?type=schema%3ABook']);
 });
 
 test('screen navigation retains Relations without suggesting undisclosed discussion or questions', async () => {

@@ -97,7 +97,9 @@ export async function atView(context: Context, view: View) {
         context.canvasElement.querySelector(
           view === 'reviews'
             ? '[data-slot="review-list"]'
-            : '[data-slot="book-contents-formats"], [data-slot="hosted-subject-contents"]',
+            : view === 'relations'
+              ? '[data-slot="relation-stream"]'
+              : '[data-slot="book-contents-formats"], [data-slot="hosted-subject-contents"]',
         ),
       ).toBeVisible();
     }
@@ -127,6 +129,7 @@ export async function bookReady(context: Context) {
   const menu = context.canvasElement.querySelector<HTMLElement>('[data-slot="book-more-actions"]')!;
   await expect(menu.querySelector('[data-slot="content-action-trigger"]')).toBeVisible();
   await expect(menu.querySelector('[data-slot="subject-facts"]')).toBeNull();
+  await expect(context.canvasElement.querySelector('[data-slot="literary-overview-destinations"]')).toBeNull();
   await expect(context.canvasElement).not.toHaveTextContent(/unlabelled/i);
 }
 

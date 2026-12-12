@@ -1,0 +1,13 @@
+ordinal,hot,clear,status,confirmed,ack_ms,after_ack_ms,total_ms
+0,True,False,200,True,44.439,127.98,172.419
+1,True,False,200,True,28.118,92.183,120.302
+2,True,False,200,True,73.869,123.631,197.5
+3,True,False,200,True,26.064,103.16,129.223
+4,True,True,204,True,30.386,116.007,146.392
+5,True,True,204,True,30.859,91.052,121.911
+6,False,False,200,True,31.78,106.032,137.812
+7,False,False,200,True,21.998,59.735,81.733
+8,False,False,200,True,29.835,91.403,121.238
+9,False,False,200,True,18.066,77.64,95.706
+10,False,True,204,True,26.371,87.876,114.248
+11,False,True,204,True,19.456,48.6,68.056

@@ -69,4 +69,4 @@ export const pageRenderBinding: SemanticRenderPort = {
   },
 };
 
-export { LiteraryOverviewDestinations, LiteraryOverviewGaps } from './literary-reader/overview';
+export { LiteraryOverviewFocus, LiteraryOverviewGaps } from './literary-reader/overview';

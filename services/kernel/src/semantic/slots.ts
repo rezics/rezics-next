@@ -1,5 +1,7 @@
 import { jsonParameter } from '../database/json.ts';
-import { collectSemanticRecordFacts } from './record-source-set.ts';
+import { collectSemanticRecordFacts, currentSemanticRecordSourceSet } from './record-source-set.ts';
+import listRelationContexts from './relation-context-list.sql';
+import listRelationReplacements from './relation-context-replacements.sql';
 import { AccessUnavailableError } from '../access/unavailable.ts';
 import type { CommandTransaction } from '../command/command.ts';
 import { routeOf } from '../route/route.ts';
@@ -267,9 +269,46 @@ async function disclosedSlotView(
     context === GLOBAL_CONTEXT
       ? { facts: await globalSlotView(tx, subject, property, slot, head) }
       : await readContextSlot(tx, subject, property, context, defaults, slot, head, purpose);
+  return discloseSlotFacts(tx, subject, view);
+}
+
+async function discloseSlotFacts(tx: CommandTransaction, subject: string, view: SlotView): Promise<SlotView> {
   const facts = await omitHidden(tx, subject, view.facts);
   await collectSemanticRecordFacts(tx, subject, facts);
   return { ...view, facts };
+}
+
+/** A one-candidate visibility transition never edits a selection or an acceptance.
+ * Test its raw Global input here, before hidden or deleted statements are removed.
+ * A restore can add back a Global statement missing from the disclosed view.
+ */
+export async function candidateVisibilityStart(
+  tx: CommandTransaction,
+  subject: string,
+  property: string,
+  slot: string,
+  candidate: string,
+  relation: boolean | null | undefined,
+) {
+  const head = await readSlotHead(tx, subject, slot);
+  const raw = await globalSlotView(tx, subject, property, slot, head);
+  const { facts: before } = await discloseSlotFacts(tx, subject, { facts: raw });
+  if (!relation) return { before, registrations: [] };
+  const address = { route: routeOf(subject)!, subject_id: subject, slot_id: slot };
+  const key = candidate.toLowerCase();
+  // Keep the full walk on compact expansion and whenever a caller is collecting
+  // source provenance for every Context it reads.
+  const localOnly =
+    head?.operation === 'expand' &&
+    !currentSemanticRecordSourceSet(tx) &&
+    !raw.some((fact) => fact.statement_id?.toLowerCase() === key);
+  if (!localOnly) return { before, registrations: await listRelationContexts.run(tx, address) };
+  const replacements = await listRelationReplacements.run(tx, { ...address, candidate_id: candidate });
+  const registrations = replacements.map(({ context_id }) => {
+    if (!context_id) throw new Error('Missing relation Context');
+    return { context_id };
+  });
+  return { before, registrations };
 }
 
 export async function slotView(

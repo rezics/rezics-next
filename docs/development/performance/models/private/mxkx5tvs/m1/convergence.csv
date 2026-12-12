@@ -1,0 +1,43 @@
+ordinal,mode,order,position,phase,release,target,current,verified,failure,upvotes,downvotes,unknown,checks,rejected,calls,attributed_sql,ms,user_us,system_us,sql
+1,list,forward,4,vote,False,opening,True,True,none,0,0,0,3,0,3,413,120.724,76939,13917,413
+1,list,forward,5,concentrated votes,False,opening,True,True,none,0,0,0,3,0,3,413,107.667985,79312,7470,413
+1,list,forward,6,unrelated votes,False,foreign,True,True,none,0,0,0,3,0,3,413,98.289668,78480,4665,413
+1,list,forward,7,shared,False,opening,True,True,none,0,0,0,3,0,3,413,103.711406,88228,8897,413
+1,list,forward,8,independent,False,foreign,True,True,none,0,0,0,3,0,3,413,105.708921,65137,5461,413
+1,list,forward,9,shared release,True,opening,True,True,none,0,0,0,3,0,3,524,153.406436,86304,19069,524
+1,list,forward,10,independent release,True,foreign,True,True,none,0,0,0,3,0,3,413,105.434194,59114,15592,413
+2,point,forward,4,vote,False,opening,True,True,none,0,0,0,3,0,3,413,119.820171,91807,5170,413
+2,point,forward,5,concentrated votes,False,opening,True,True,none,0,0,0,3,0,3,413,94.438855,90460,5994,413
+2,point,forward,6,unrelated votes,False,foreign,True,True,none,0,0,0,3,0,3,413,93.827869,72893,3177,413
+2,point,forward,7,shared,False,opening,True,True,none,0,0,0,3,0,3,413,94.122707,52144,2740,413
+2,point,forward,8,independent,False,foreign,True,True,none,0,0,0,3,0,3,413,107.145955,49376,16728,413
+2,point,forward,9,shared release,True,opening,True,True,none,0,0,0,3,0,3,524,210.383175,132281,20548,524
+2,point,forward,10,independent release,True,foreign,True,True,none,0,0,0,3,0,3,413,94.89423,41900,11020,413
+3,joined,forward,4,vote,False,opening,True,True,none,0,0,0,3,0,3,413,145.109842,142766,4220,413
+3,joined,forward,5,concentrated votes,False,opening,True,True,none,0,0,0,3,0,3,413,107.957265,62022,16956,413
+3,joined,forward,6,unrelated votes,False,foreign,True,True,none,0,0,0,3,0,3,413,134.217773,101383,8567,413
+3,joined,forward,7,shared,False,opening,True,True,none,0,0,0,3,0,3,413,193.085946,146391,13550,413
+3,joined,forward,8,independent,False,foreign,True,True,none,0,0,0,3,0,3,413,159.140223,110212,15835,413
+3,joined,forward,9,shared release,True,opening,True,True,none,0,0,0,3,0,3,524,150.880373,80448,12581,524
+3,joined,forward,10,independent release,True,foreign,True,True,none,0,0,0,3,0,3,413,109.136094,65222,1943,413
+4,joined,reverse,4,vote,False,opening,True,True,none,0,0,0,3,0,3,413,127.315876,94141,35191,413
+4,joined,reverse,5,concentrated votes,False,opening,True,True,none,0,0,0,3,0,3,413,135.432804,107729,13258,413
+4,joined,reverse,6,unrelated votes,False,foreign,True,True,none,0,0,0,3,0,3,413,98.837062,73239,4092,413
+4,joined,reverse,7,shared,False,opening,True,True,none,0,0,0,3,0,3,413,158.600837,83249,20105,413
+4,joined,reverse,8,independent,False,foreign,True,True,none,0,0,0,3,0,3,413,130.648519,74482,11508,413
+4,joined,reverse,9,independent release,True,foreign,True,True,none,0,0,0,3,0,3,413,178.253204,120945,9963,413
+4,joined,reverse,10,shared release,True,opening,True,True,none,0,0,0,3,0,3,524,184.140831,122149,1342,524
+5,point,reverse,4,vote,False,opening,True,True,none,0,0,0,3,0,3,413,142.067703,91642,10860,413
+5,point,reverse,5,concentrated votes,False,opening,True,True,none,0,0,0,3,0,3,413,114.380114,59293,13646,413
+5,point,reverse,6,unrelated votes,False,foreign,True,True,none,0,0,0,3,0,3,413,147.161999,79576,13199,413
+5,point,reverse,7,shared,False,opening,True,True,none,0,0,0,3,0,3,413,154.023063,65043,31869,413
+5,point,reverse,8,independent,False,foreign,True,True,none,0,0,0,3,0,3,413,161.132224,94868,7863,413
+5,point,reverse,9,independent release,True,foreign,True,True,none,0,0,0,3,0,3,413,115.443513,80775,3623,413
+5,point,reverse,10,shared release,True,opening,True,True,none,0,0,0,3,0,3,524,193.000255,97318,21533,524
+6,list,reverse,4,vote,False,opening,True,True,none,0,0,0,3,0,3,413,164.488614,99557,26454,413
+6,list,reverse,5,concentrated votes,False,opening,True,True,none,0,0,0,3,0,3,413,148.867416,131447,12388,413
+6,list,reverse,6,unrelated votes,False,foreign,True,True,none,0,0,0,3,0,3,413,109.250164,78195,13848,413
+6,list,reverse,7,shared,False,opening,True,True,none,0,0,0,3,0,3,413,135.803173,117906,533,413
+6,list,reverse,8,independent,False,foreign,True,True,none,0,0,0,3,0,3,413,132.412437,108525,6954,413
+6,list,reverse,9,independent release,True,foreign,True,True,none,0,0,0,3,0,3,413,123.00173,96924,6393,413
+6,list,reverse,10,shared release,True,opening,True,True,none,0,0,0,3,0,3,524,168.230847,78853,13842,524

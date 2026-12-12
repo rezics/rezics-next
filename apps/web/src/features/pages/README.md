@@ -253,8 +253,8 @@ pages. A missing or mismatched context withholds the dependent region. Realm mem
 identity/context with Semantic, and disclosure/action authority with Content.
 
 Review previews use up to six lines. Collapse blank lines between paragraphs and preserve the full
-document when expanded. Show more opens the review. An up chevron at the start of the expanded
-action row collapses it and returns focus to Show more. Place the More menu immediately before Save.
+document when expanded. Show more opens the review. An up chevron at the far edge of the review,
+separate from the reaction bar, collapses it and returns focus to Show more. Place the More menu immediately before Save.
 
 The installed `GET /v1/subjects/:id/threads` operation remains public `subject:read`.
 `SubjectThreadsResponseSchema` and `listSubjectThreads` add required current `context` and `reactionsAsOf`, while the
@@ -570,8 +570,7 @@ membership, publication or access authority; the destination performs its ordina
 
 The [Subject page owner](../../../../../docs/subject-pages.md#reading-first-overview) defines the shared policy.
 `reading-overview.tsx` owns the presentation, review sections and mounted Subject views and actions for Book,
-Game and Screen. The Book lead’s More menu opens a Details dialog with facts, editions and the link to the
-complete Details page. `book-overview.tsx` retains the literary consumer exports.
+Game and Screen. The Book lead’s More menu opens a Details dialog with facts and edition previews. `book-overview.tsx` retains the literary consumer exports.
 `SubjectPage` selects the domain from its admitted readers and binds compact Game/Screen extensions without extra
 reads. Identity keeps native cover/media, creator and Library actions. The public figure retains its own count;
 imported scores and personal votes never substitute for an aggregate.

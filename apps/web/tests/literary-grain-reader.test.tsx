@@ -160,12 +160,13 @@ test('Contents and Editions retain only their own exact native page, order, retu
       continuation: { node: 'edition-inverse', cursor: 'edition page + 2' },
     };
     await render();
-    const books = new URL(host.querySelector<HTMLAnchorElement>('footer a[href*="/books/"]')!.href);
-    expect(books.pathname).toBe(`/ja/books/${input.work.id}/read`);
-    expect(books.searchParams.get('view')).toBe('catalogues');
-    const editionReturn = books.searchParams.get('workReturn');
+    const shelf = new URL(host.querySelector<HTMLAnchorElement>('footer a[href*="/library?"]')!.href);
+    expect(shelf.pathname).toBe('/ja/library');
+    expect(shelf.searchParams.get('type')).toBe(input.work.type);
+    const edition = host.querySelector<HTMLAnchorElement>('[data-slot="literary-window"] li[data-statement-id] a')!;
+    const editionReturn = new URL(edition.href).searchParams.get('via');
     expect(subjectVisitReturn(editionReturn, 'ja')).toBe(editionReturn);
-    const editionAddress = new URL(editionReturn!, books.origin);
+    const editionAddress = new URL(editionReturn!, shelf.origin);
     expect(editionAddress.pathname).toMatch(/\/editions$/);
     expect(editionAddress.hash).toBe('#literary-reader');
     expect(Object.fromEntries(editionAddress.searchParams)).toMatchObject({
@@ -274,7 +275,7 @@ test('Contents and Editions retain only their own exact native page, order, retu
     expect(window.document.activeElement?.id).toBe('literary-reader-title');
     expect(host.textContent).toContain(m.literary_grain_stream_missing({}, { locale: 'en' }));
     expect(
-      new URL(host.querySelector<HTMLAnchorElement>('footer a[href*="/books/"]')!.href).searchParams.has('workReturn'),
+      new URL(host.querySelector<HTMLAnchorElement>('footer a[href*="/library?"]')!.href).searchParams.has('via'),
     ).toBe(false);
     const recovery = [...host.querySelectorAll<HTMLAnchorElement>('a')].find((link) =>
       link.textContent?.includes('Read the current Subject again'),

@@ -25,6 +25,7 @@ import {
   createResourcePublicEligibility,
   readNativeAccessTime,
   withDeadlineClientOrigin,
+  withDiscussionReadSnapshot,
 } from './access-port.ts';
 import { authoritativeTimeValue, releaseOperationalTime } from '../command/command.ts';
 import { realmReadEligibility } from '../community/realm.ts';
@@ -340,7 +341,11 @@ export async function snapshot<T>(
         : await readPartition(client, partitionNo);
       if (!partition) throw new CommandUnavailableError('deadline', partitionNo);
       if (partition.writeState === 'moved') throw new CommandUnavailableError('moved', partitionNo, partition.movedTo);
-      const value = await work(client);
+      // Each mounted unmetered observation still owns its own read-only repeatable-read snapshot.
+      const value =
+        readingPagePlans.getStore() && !context.work
+          ? await withDiscussionReadSnapshot(client, () => work(client))
+          : await work(client);
       await realmSubjectCommit(client);
       beginAttempted = false;
       return { value, anchor: { partition, epoch: partition.epoch, position: partition.position } };

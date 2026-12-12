@@ -68,8 +68,26 @@ export function exactTarget(link: HTMLElement) {
 }
 
 export async function openPublishedChapters(canvas: Canvas, label: string) {
-  const volume = await canvas.findByRole('link', { name: label });
-  const row = volume.closest('li')!;
-  await userEvent.click(await within(row).findByText(m.book_contents_volume_chapters(), { selector: 'summary' }));
-  return within(row);
+  const volume = await canvas.findByRole('button', { name: label, exact: true });
+  const row = within(volume.closest('li')!);
+  const book = row.getByRole('link', { name: label, exact: true });
+  await expect(book).toHaveAttribute('data-slot', 'volume-cover');
+  await expect(book.getBoundingClientRect().width).toBeGreaterThan(0);
+  await userEvent.click(volume);
+  await expect(volume).toHaveAttribute('aria-expanded', 'true');
+  return row;
+}
+
+export async function revealRows(root: HTMLElement, count: number, less = false) {
+  const hosted = root.matches('[data-slot="hosted-contents-branch"]');
+  const footer = root.querySelector<HTMLElement>(
+    hosted ? ':scope > [data-slot="hosted-contents-disclosure"]' : '[data-slot="native-contents-disclosure"]',
+  )!;
+  const rows = hosted ? ':scope > ol > li[data-occurrence]' : ':scope > ul > li[data-statement-id]';
+  await userEvent.click(
+    within(footer).getByRole('button', {
+      name: less ? m.disclosure_show_less() : m.disclosure_show_more(),
+    }),
+  );
+  await waitFor(() => expect(root.querySelectorAll(rows)).toHaveLength(count));
 }

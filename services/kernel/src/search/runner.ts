@@ -928,6 +928,7 @@ const discoveryRetirementDue = `SELECT (activated_at IS NULL OR EXISTS (
     AND NOT search.discovery_book_view_bound(prefix,generation,index_uuid,incarnation)`;
 
 const RETIREMENT_PAGE_SIZE = 100;
+const MIXED_RETIREMENT_LIMIT = 16;
 const RETIREMENT_PAGES_PER_TURN = 24;
 const RETIREMENT_DISPATCH_MS = 100;
 type RetirementPage = {
@@ -936,8 +937,8 @@ type RetirementPage = {
   mixed: { route: number; id: string; kind: string }[] | null;
 };
 
-// A page containing any Account keeps the ordered Access path in full. A concurrent
-// placement change or a busy generation cannot produce an empty-page observation.
+// An Account vetoes the whole clean deletion. A concurrent placement change or
+// a busy generation cannot produce an empty-page observation.
 const retireDiscoveryLocators = `WITH admitted AS MATERIALIZED (
     ${discoveryRetirementDue} FOR SHARE SKIP LOCKED
   ), page AS MATERIALIZED (
@@ -947,6 +948,14 @@ const retireDiscoveryLocators = `WITH admitted AS MATERIALIZED (
   ), removed AS (
     DELETE FROM search.discovery_copy c USING page p
     WHERE c.prefix=$1 AND c.generation=$2 AND c.kind<>'account'
+      -- Give discovery_copy_generation both scan bounds even if the join reads c first.
+      -- The exact key still decides membership, including after a concurrent row change.
+      AND (c.route,c.source_id,c.kind) >= (
+        SELECT route,source_id,kind FROM page ORDER BY route,source_id,kind LIMIT 1
+      )
+      AND (c.route,c.source_id,c.kind) <= (
+        SELECT route,source_id,kind FROM page ORDER BY route DESC,source_id DESC,kind DESC LIMIT 1
+      )
       AND (c.route,c.source_id,c.kind)=(p.route,p.source_id,p.kind)
       AND (SELECT due FROM admitted)
       AND NOT EXISTS (SELECT FROM page WHERE kind='account')
@@ -959,6 +968,28 @@ const retireDiscoveryLocators = `WITH admitted AS MATERIALIZED (
                            ORDER BY route,source_id,kind) FROM page
          ) END AS mixed
   FROM admitted WHERE due`;
+
+// These bounds help discovery_copy_generation on both the lock and the delete.
+// Only members of the original ordered run qualify, including on a concurrent change.
+const mixedRetirementKey = `c.prefix=$1 AND c.generation=$2 AND c.kind<>'account'
+    AND (c.route,c.source_id,c.kind)=(p.route,p.source_id,p.kind)
+    AND (c.route,c.source_id,c.kind) >= (($3::integer[])[1],($4::uuid[])[1],($5::text[])[1])
+    AND (c.route,c.source_id,c.kind) <= (
+      ($3::integer[])[$6::integer],($4::uuid[])[$6::integer],($5::text[])[$6::integer]
+    )`;
+
+// Physical custody has ended. A competing worker can own some of these keys.
+// Lock the exact run in page order and leave the entire run for a fresh turn
+// if one key is busy or gone. No row lock crosses an Account operation.
+const retireMixedRun = `WITH mixed_keys AS MATERIALIZED (
+    SELECT c.route,c.source_id,c.kind
+    FROM search.discovery_copy c, unnest($3::integer[],$4::uuid[],$5::text[]) AS p(route,source_id,kind)
+    WHERE ${mixedRetirementKey}
+    ORDER BY c.route,c.source_id,c.kind FOR UPDATE OF c SKIP LOCKED
+  )
+  DELETE FROM search.discovery_copy c USING mixed_keys p
+  WHERE ${mixedRetirementKey}
+    AND (SELECT count(*) FROM mixed_keys)=$6::integer`;
 
 /** Internal worker step. Even a complete last page needs another, fresh empty observation. */
 export async function retireDiscovery(
@@ -1045,7 +1076,8 @@ export async function retireDiscovery(
       }
       // Release the session and lock before Access can acquire its own connection.
       const copies = page.mixed ?? [];
-      for (const copy of copies) {
+      for (let start = 0; start < copies.length; ) {
+        const copy = copies[start]!;
         if (copy.kind === 'account') {
           const status = await withSearchConnection(pool, (client) => readErasureStatus(client, copy.id));
           if (status) {
@@ -1057,6 +1089,34 @@ export async function retireDiscovery(
               ),
             );
           }
+        } else {
+          let end = start + 1;
+          const cap = Math.min(copies.length, start + MIXED_RETIREMENT_LIMIT);
+          while (end < cap && copies[end]!.kind !== 'account') end++;
+          // Avoid an extra scalar tail that would wait on an otherwise skippable final key.
+          if (
+            end - start === MIXED_RETIREMENT_LIMIT &&
+            end < copies.length &&
+            copies[end]!.kind !== 'account' &&
+            (end + 1 === copies.length || copies[end + 1]!.kind === 'account')
+          )
+            end--;
+          if (end > start + 1) {
+            const run = copies.slice(start, end);
+            const removed = await withSearchConnection(pool, (client) =>
+              client.query(retireMixedRun, [
+                target.prefix,
+                target.generation,
+                run.map((key) => key.route),
+                run.map((key) => key.id),
+                run.map((key) => key.kind),
+                run.length,
+              ]),
+            );
+            if (removed.rowCount !== run.length) return;
+            start = end;
+            continue;
+          }
         }
         await withSearchConnection(pool, (client) =>
           client.query(
@@ -1064,6 +1124,7 @@ export async function retireDiscovery(
             [copy.route, copy.id, target.prefix, target.generation, copy.kind],
           ),
         );
+        start++;
       }
       if (copies.length) return;
       await withSearchConnection(pool, async (client) => {
