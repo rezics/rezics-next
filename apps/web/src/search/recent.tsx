@@ -218,6 +218,7 @@ export function RecentHistoryView(props: NativeViewProps | (RecentHistory & { hi
             type="button"
             variant="ghost"
             size="sm"
+            className="ui-touch-target"
             onClick={(event) => {
               if (!onClear) return;
               focus.requestClear(event.currentTarget, m.search_history_management_cleared());
@@ -228,7 +229,7 @@ export function RecentHistoryView(props: NativeViewProps | (RecentHistory & { hi
             {m.search_history_clear()}
           </Button>
         ) : (
-          <a href={`/${locale}/search/history`} className={buttonVariants({ variant: 'link', size: 'sm' })}>
+          <a href={`/${locale}/search/history`} className={buttonVariants({ variant: 'link', size: 'sm', className: 'ui-touch-target' })}>
             {m.search_history()}
             <ChevronRight aria-hidden="true" />
           </a>
@@ -244,6 +245,7 @@ export function RecentHistoryView(props: NativeViewProps | (RecentHistory & { hi
               type="button"
               variant="ghost"
               size="sm"
+              className="ui-touch-target"
               onClick={(event) => {
                 retry.requestReloadFocus(event.currentTarget);
                 onReload();
@@ -306,6 +308,7 @@ export function RecentHistoryView(props: NativeViewProps | (RecentHistory & { hi
               <Button
                 type="button"
                 size="icon"
+                className="ui-touch-target"
                 variant="ghost"
                 aria-label={m.search_history_remove({ name })}
                 data-history-action=""
@@ -327,7 +330,7 @@ export function RecentHistoryView(props: NativeViewProps | (RecentHistory & { hi
         })}
       </ul>
       {history && next && (
-        <Button type="button" variant="outline" onClick={onMore}>
+        <Button type="button" variant="outline" className="ui-touch-target" onClick={onMore}>
           {m.search_more()}
         </Button>
       )}

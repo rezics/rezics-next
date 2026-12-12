@@ -12,15 +12,18 @@ entry opens the full-screen composer on phones. The header waits
 for active search and keyboard focus to leave before switching layouts. Submitting opens results in the same panel
 over the current host page. The query form, the existing filter form and result controls occupy sibling regions.
 
-The desktop query form paints one border, background and shadow around its query row and details.
-Its header slot and query row keep the same geometry as the lower row expands and contracts. Closing makes
+The desktop form reserves one line in the header. The installed Maia InputGroup paints one border around
+the query and details. At the default font size the closed pill measures 36 px including the border,
+centred in a 40 px slot. The open panel has 18 px corners. Suggestions, recent queries and trending terms
+use a 4 px inset, 14 px corners and a 36 px minimum row height. Frequent targets grow to at least 44 px
+on coarse pointers and below 768 px. The input centre and header height stay fixed during expansion. Closing makes
 the lower row inert, keeps it mounted for the exit transition and then releases it. Reduced-motion readers
 get immediate opening and closing. The phone and results surfaces contain the same query field.
 Query errors appear in the associated message, and buttons keep their own keyboard focus rings.
 The query input and compact entry have no style transitions on dismissal.
 Keyboard-activated suggestion Retry
 restores that input when loading removes the action; the intent retires on close,
-unmount, owner change, or a reader who has moved. Official Mira tokens and danger styling retain their existing meaning.
+unmount, owner change, or a reader who has moved.
 
 The results panel and phone composer contain focus, return it on dismissal and lock background scrolling.
 Safe-area padding and the active visual viewport bound the surface while its discovery/results region scrolls.
