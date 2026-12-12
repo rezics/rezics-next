@@ -352,6 +352,10 @@ function AlbumCorrectionWorkspaceLive({
   const running = useRef(false);
   const surface = useRef<HTMLFormElement>(null);
   const batchReview = useFactBatchReview(drafts, current);
+  const factsHeading = useRef<HTMLHeadingElement>(null);
+  const creditsHeading = useRef<HTMLHeadingElement>(null);
+  const classificationHeading = useRef<HTMLHeadingElement>(null);
+  const summaryHeading = useRef<HTMLHeadingElement>(null);
   const wasVisible = useRef(visible);
   if (wasVisible.current !== visible) {
     wasVisible.current = visible;
@@ -371,6 +375,15 @@ function AlbumCorrectionWorkspaceLive({
   const title = pickText(subject.labels, locale).text;
   const href = subjectHref({ id: subject.id, label: title }, locale).href;
   const label = subject.labels;
+  const classifications = classificationFields(current.release, albumType, fields.classifications);
+  const sections = [
+    { name: m.album_facts({}, o), ref: factsHeading },
+    { name: m.album_credits_parts({}, o), ref: creditsHeading },
+    ...((enabled ? classifications : fields.classifications).length
+      ? [{ name: m.album_classification({}, o), ref: classificationHeading }]
+      : []),
+    ...(fields.authored.length ? [{ name: m.album_summary({}, o), ref: summaryHeading }] : []),
+  ];
   // Inclusion selects a batch, not which private assertions the contributor wants to keep.
   // Observe the whole assertion without validating or preparing a new command.
   const unfinished = drafts.some((draft) => !draft.result?.ok && factChanged(draft) && albumDraftPopulated(draft));
@@ -453,10 +466,7 @@ function AlbumCorrectionWorkspaceLive({
   return (
     <div className="space-y-8" aria-busy={busy}>
       {visible && (
-        <section
-          aria-label={m.album_identity({}, o)}
-          className="min-w-0 max-w-full whitespace-normal break-words [overflow-wrap:anywhere] space-y-4"
-        >
+        <section aria-label={m.album_identity({}, o)} className="min-w-0 max-w-full space-y-2 [overflow-wrap:anywhere]">
           <h2
             className="min-w-0 max-w-full whitespace-normal break-words [overflow-wrap:anywhere] font-sans text-2xl font-semibold"
             lang={pickText(label ?? {}, locale).lang ?? undefined}
@@ -467,7 +477,7 @@ function AlbumCorrectionWorkspaceLive({
             <DefinitionMeaning values={current.release.types[subject!.type]?.labels} locale={locale} />
           </p>
           <p className="text-sm font-medium">{m.specialist_identity_scope({}, o)}</p>
-          <p className="text-muted-foreground">{m.album_grain({}, o)}</p>
+          <p className="text-sm text-muted-foreground">{m.album_grain({}, o)}</p>
           <p className="text-sm text-muted-foreground">{m.album_scope({}, o)}</p>
           <nav
             className="flex min-w-0 max-w-full flex-wrap items-start gap-3 [&>a]:h-auto [&>a]:min-h-7 [&>a]:max-w-full [&>a]:whitespace-normal [&>a]:break-words [&>a]:[overflow-wrap:anywhere]"
@@ -480,12 +490,39 @@ function AlbumCorrectionWorkspaceLive({
             <DefinitionGuideLink locale={locale} address={{ type: subject!.type, returnTo: `${href}/album` }} />
           </nav>
           <CorrectionIdentityDetails subject={subject} locale={locale} />
+          <nav
+            aria-label={m.album_edit({}, o)}
+            data-slot="album-section-navigation"
+            className="flex min-w-0 flex-wrap gap-x-4 gap-y-1 border-y border-border py-2"
+          >
+            {sections.map(({ name, ref }) => (
+              <Button
+                key={name}
+                type="button"
+                variant="link"
+                className="h-auto min-h-10 max-w-full whitespace-normal px-0 py-1 text-start underline [overflow-wrap:anywhere]"
+                onClick={() => {
+                  if (!lifetime.active() || !visible) return;
+                  ref.current?.focus();
+                  ref.current?.scrollIntoView?.({ block: 'start' });
+                }}
+              >
+                {name}
+              </Button>
+            ))}
+          </nav>
         </section>
       )}
       <form ref={surface} className="space-y-5" onSubmit={(event) => event.preventDefault()}>
         {visible && (
           <>
-            <h2 className="text-xl font-semibold">{m.album_facts({}, o)}</h2>
+            <h2
+              ref={factsHeading}
+              tabIndex={-1}
+              className="scroll-mt-24 text-xl font-semibold focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              {m.album_facts({}, o)}
+            </h2>
             <p className="text-sm text-muted-foreground">
               {m.facts_intro({}, o)} {m.facts_separate_results({}, o)}
             </p>
@@ -580,7 +617,13 @@ function AlbumCorrectionWorkspaceLive({
       <section className="space-y-4" aria-label={visible ? m.album_credits_parts({}, o) : undefined}>
         {visible && (
           <>
-            <h2 className="text-xl font-semibold">{m.album_credits_parts({}, o)}</h2>
+            <h2
+              ref={creditsHeading}
+              tabIndex={-1}
+              className="scroll-mt-24 text-xl font-semibold focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              {m.album_credits_parts({}, o)}
+            </h2>
             <p className="text-sm text-muted-foreground">{m.album_credits_help({}, o)}</p>
             {fields!.relations
               .filter((id) => ['credit', 'membership'].includes(current.release.properties[id]!.relation!.group))
@@ -619,8 +662,16 @@ function AlbumCorrectionWorkspaceLive({
       </section>
       {enabled ? (
         <ClassificationRecovery
-          title={<h2 className="text-xl font-semibold">{m.album_classification({}, o)}</h2>}
-          properties={classificationFields(current.release, albumType, fields!.classifications)}
+          title={
+            <h2
+              ref={classificationHeading}
+              tabIndex={-1}
+              className="scroll-mt-24 text-xl font-semibold focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              {m.album_classification({}, o)}
+            </h2>
+          }
+          properties={classifications}
           read={current}
           locale={locale}
           search={search}
@@ -631,7 +682,13 @@ function AlbumCorrectionWorkspaceLive({
         visible &&
         !!fields!.classifications.length && (
           <section className="space-y-4">
-            <h2 className="text-xl font-semibold">{m.album_classification({}, o)}</h2>
+            <h2
+              ref={classificationHeading}
+              tabIndex={-1}
+              className="scroll-mt-24 text-xl font-semibold focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              {m.album_classification({}, o)}
+            </h2>
             {fields!.classifications.map((property) => (
               <div key={property} className="space-y-2">
                 <h3 className="font-medium">
@@ -651,8 +708,14 @@ function AlbumCorrectionWorkspaceLive({
         )
       )}
       {visible && !!fields!.authored.length && (
-        <section className="space-y-3 border-t border-border pt-4 sm:p-5">
-          <h2 className="text-xl font-semibold">{m.album_summary({}, o)}</h2>
+        <section className="space-y-3 border-t border-border pt-4">
+          <h2
+            ref={summaryHeading}
+            tabIndex={-1}
+            className="scroll-mt-24 text-xl font-semibold focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            {m.album_summary({}, o)}
+          </h2>
           <p className="text-sm text-muted-foreground">{m.album_summary_help({}, o)}</p>
           <AuthoredFieldEntry id={subject!.id} title={title} locale={locale} />
         </section>

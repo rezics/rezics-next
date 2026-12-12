@@ -530,8 +530,12 @@ test('unadmitted, unsupported, hidden and exact-empty pages keep their native me
       expect(host.textContent).toContain(message);
       expect(host.textContent).toContain(role);
       expect(reads).toBe(0);
-      if (key === 'not-concept') expect(host.querySelector('#concept-narrower-heading')).toBeNull();
-      else {
+      if (key === 'not-concept') {
+        expect(host.querySelector('#concept-narrower-heading')).toBeNull();
+        expect(host.querySelector('button[aria-controls="concept-membership-heading"]')).toBeNull();
+        expect(host.querySelector('#concept-work-property')).toBeNull();
+        expect(host.querySelector('#concept-actions-heading')).toBeNull();
+      } else {
         expect(links(hierarchy(host))).toEqual([]);
         expect(hierarchy(host).textContent).not.toContain(target);
       }
@@ -608,7 +612,17 @@ test('mounted membership pages genre and keywords independently, continues spars
     expect(host.querySelector('[data-concept-membership-property="schema:genre"]')?.textContent).toContain(
       'Genre work',
     );
-    expect(host.querySelector('[data-membership-state="sparse"]')).toBeTruthy();
+    expect(host.querySelector('[data-membership-state="sparse"]')?.textContent).toContain(en.rw_works_sparse);
+    expect(host.querySelector('[data-concept-membership-property="schema:genre"] h3')?.textContent).toBe(
+      en.rw_works_genre,
+    );
+    expect(host.querySelector('[data-concept-membership-property="schema:keywords"] h3')?.textContent).toBe(
+      en.rw_works_keywords,
+    );
+    const works = host.querySelector<HTMLButtonElement>('button[aria-controls="concept-membership-heading"]')!;
+    await act(async () => works.click());
+    expect(document.activeElement).toBe(host.querySelector('#concept-membership-heading'));
+    expect(pending.calls).toHaveLength(1);
     const genreNext = [...host.querySelectorAll('[data-slot="concept-membership-stream"]')]
       .find((node) => node.getAttribute('data-concept-membership-property') === 'schema:genre')!
       .querySelectorAll('button');
@@ -740,9 +754,12 @@ test('a terminal empty membership window with unknown or inexact count does not 
           transport: { read: async () => initial },
         }),
       );
-      expect(
-        host.querySelector(`[data-concept-membership-property="schema:genre"][data-membership-state="${state}"]`),
-      ).toBeTruthy();
+      const genre = host.querySelector(
+        `[data-concept-membership-property="schema:genre"][data-membership-state="${state}"]`,
+      );
+      expect(genre).toBeTruthy();
+      expect(genre?.textContent).toContain(state === 'unknown' ? en.rw_works_unknown : en.rw_works_empty);
+      if (state === 'unknown') expect(genre?.textContent).not.toContain(en.rw_works_empty);
     }
   });
 });

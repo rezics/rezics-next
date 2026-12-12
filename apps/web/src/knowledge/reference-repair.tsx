@@ -91,7 +91,7 @@ export function KnowledgeReferenceRepairRoute({ address, token }: { address: Kno
   const revise = useOperationAdmission('knowledge_document.revise');
   const locale = getLocale();
   const options = { locale };
-  const viewer = session.state === 'signed-in' ? session.subject : null;
+  const viewer = session.state === 'signed-in' ? (session.subject ?? null) : null;
   const csrfToken = session.state === 'signed-in' ? session.csrfToken : null;
   const version = referenceRepairExposure(client, viewer);
   const visit = useMemo<Visit | null>(() => {

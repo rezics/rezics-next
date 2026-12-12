@@ -1,3 +1,4 @@
+import { PageHeading } from '../../shell/page-heading';
 import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { useLocation, useRouter } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
@@ -44,7 +45,6 @@ export function PrivateDiaryPage({
   const router = useRouter();
   const location = useLocation();
   const allowed = useOperation('progress_session.list');
-  const [yearInput, setYearInput] = useState(address.year === undefined ? '' : String(address.year));
   const live = useRef(true);
   useEffect(() => {
     live.current = true;
@@ -293,12 +293,18 @@ export function PrivateDiaryPage({
   const routeNavigationAvailable = !closing && !activeCloseRetry && !activeReplacementRetry;
 
   return (
-    <main className="mx-auto w-full max-w-4xl space-y-6 px-4 py-6">
+    <main className="@container/diary mx-auto w-full min-w-0 max-w-6xl space-y-5 px-4 py-6 [overflow-wrap:anywhere]">
       <header className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-2xl font-semibold">{m.library_diary_heading()}</h1>
+          <PageHeading>{m.library_diary_heading()}</PageHeading>
           <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" disabled={closing} onClick={() => void closeDiary()}>
+            <Button
+              type="button"
+              variant="outline"
+              className="h-auto min-h-11 max-w-full whitespace-normal"
+              disabled={closing}
+              onClick={() => void closeDiary()}
+            >
               {closing
                 ? m.library_diary_closing()
                 : activeCloseRetry
@@ -326,10 +332,12 @@ export function PrivateDiaryPage({
 
       {authenticated && !retired && routeNavigationAvailable ? (
         <form
-          className="flex flex-wrap items-end gap-3"
+          action={`/${getLocale()}/library/history`}
+          method="get"
+          className="flex min-w-0 flex-wrap items-end gap-3 border-b pb-4"
           onSubmit={(event) => {
             event.preventDefault();
-            const selection = diarySearch({ year: yearInput });
+            const selection = diarySearch({ year: new FormData(event.currentTarget).get('year') });
             if (selection.year !== undefined)
               void router.navigate({
                 to: '/library/history',
@@ -337,30 +345,23 @@ export function PrivateDiaryPage({
               });
           }}
         >
+          <input type="hidden" name="returnTo" value={currentReturn} />
           <label className="block">
             <span className="mb-1 block text-sm font-medium">{m.library_diary_year_select()}</span>
             <Input
-              className="w-32"
+              key={address.year ?? 'all'}
+              className="min-h-11 w-28"
+              name="year"
               inputMode="numeric"
-              pattern="[0-9]{1,4}"
+              pattern="(?!0+$)[0-9]{1,4}"
+              title={m.library_insights_invalid_year()}
               required
-              value={yearInput}
-              onChange={(event) => setYearInput(event.currentTarget.value)}
+              defaultValue={address.year ?? ''}
             />
           </label>
-          <Button type="submit" variant="outline">
+          <Button type="submit" className="h-auto min-h-11 max-w-full whitespace-normal">
             {m.library_diary_year_show()}
           </Button>
-          <Link
-            className={buttonVariants({
-              variant: 'outline',
-              className: 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]',
-            })}
-            to="/library/history"
-            search={{ returnTo: currentReturn }}
-          >
-            {m.library_diary_all_time()}
-          </Link>
         </form>
       ) : null}
       {!authenticated ? (
@@ -379,22 +380,10 @@ export function PrivateDiaryPage({
                   reportedYear={authorizedLoad.reportedYear}
                   retry={() => void router.invalidate()}
                 />
-                {address.year !== undefined ? (
-                  <details
-                    className={[
-                      'min-w-0 [&_h2]:sr-only [&_dl]:min-w-0 [&_dt]:[overflow-wrap:anywhere]',
-                      '[&_dd]:min-w-0 [&_dd]:[overflow-wrap:anywhere] [&_a]:min-w-0 [&_a]:max-w-full',
-                      '[&_a]:whitespace-normal [&_a]:[overflow-wrap:anywhere] [&_p]:[overflow-wrap:anywhere]',
-                    ].join(' ')}
-                  >
-                    <LibraryDisclosureSummary
-                      className={buttonVariants({
-                        variant: 'outline',
-                        className:
-                          'h-auto min-h-7 max-w-full cursor-pointer whitespace-normal [overflow-wrap:anywhere]',
-                      })}
-                    >
-                      {m.library_diary_year_heading({ year: address.year })}
+                {address.year !== undefined && yearSummary?.kind !== 'closed' && yearSummary?.kind !== 'denied' ? (
+                  <details className="min-w-0 [&_h2]:sr-only">
+                    <LibraryDisclosureSummary className="text-sm font-medium text-primary">
+                      {m.rw_progress_compare_months()}
                     </LibraryDisclosureSummary>
                     <div className="mt-3 min-w-0">
                       <ReportedYearPanel
@@ -416,10 +405,11 @@ export function PrivateDiaryPage({
                   id="library-diary-occurrences"
                   ref={occurrencesHeading}
                   tabIndex={-1}
-                  className="h-auto min-w-0 text-lg font-semibold [overflow-wrap:anywhere]"
+                  className="h-auto min-w-0 text-xl font-semibold [overflow-wrap:anywhere]"
                 >
                   {m.library_diary_occurrences()}
                 </h2>
+                <p className="text-sm text-muted-foreground">{m.library_diary_period_order()}</p>
                 {visiblePage.occurrences.length === 0 ? (
                   <EmptyState
                     title={m.library_diary_page_empty()}

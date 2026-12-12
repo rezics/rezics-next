@@ -1,0 +1,508 @@
+import { maxExtensionBytes, type ExtensionManifest } from '@rezics/launcher-contract';
+import { afterEach, expect, test } from 'bun:test';
+import { mkdir, mkdtemp, readFile, readdir, rename, rm, symlink, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { planModChange } from '../src/extensions/mods.ts';
+import { evaluateProvider } from '../src/extensions/runtime.ts';
+import { createLauncher, type Launcher } from '../src/index.ts';
+import { Instances } from '../src/instances.ts';
+
+const roots: string[] = [];
+const local = (file: string) => ({ kind: 'file' as const, file });
+const sample = (name: string) =>
+  local(join(import.meta.dir, '../../../examples/launcher/extensions', name, 'manifest.json'));
+const text = (path: string) => readFile(path, 'utf8');
+const manifest = async (name: string): Promise<ExtensionManifest> => JSON.parse(await text(sample(name).file));
+
+afterEach(async () => {
+  for (const path of roots.splice(0)) await rm(path, { recursive: true, force: true });
+});
+
+async function install(workbench: Launcher['workbench'], source: ReturnType<typeof local>) {
+  const { revision } = await workbench.preview(source);
+  await workbench.install(source, revision);
+}
+
+async function fixture(extensions: string[] = [], saves = 'Saves') {
+  const temp = join(import.meta.dir, '../.temp');
+  await mkdir(temp, { recursive: true });
+  const root = await mkdtemp(join(temp, 'workbench-'));
+  roots.push(root);
+  const profile = join(root, 'profile');
+  const game = join(root, 'game');
+  const executable = join(game, 'Starlight.exe');
+  const saveDirectory = join(game, saves);
+  await mkdir(saveDirectory, { recursive: true });
+  await writeFile(executable, 'offline fixture');
+  const offline = async (): Promise<never> => {
+    throw new Error('Unexpected network or browser request');
+  };
+  const open = () =>
+    createLauncher({
+      dataDir: profile,
+      catalogUrl: 'https://catalog.example.invalid',
+      webUrl: 'https://rezics.example.invalid',
+      launcherVersion: '0.1.0',
+      openExternal: offline,
+      fetch: Object.assign(offline, { preconnect: offline }),
+    });
+  const launcher = open();
+  const { workbench } = launcher;
+  const { id: instanceId } = await launcher.importInstance({
+    name: 'Starlight',
+    kind: 'local',
+    executable,
+    saveDirectory,
+  });
+  for (const name of extensions) await install(workbench, sample(name));
+  return {
+    open,
+    workbench,
+    root,
+    profile,
+    game,
+    instanceId,
+    skins: { instanceId, loader: 'example.starlight-folders/skins' },
+    packs: { instanceId, loader: 'example.starlight-folders/packs' },
+    mods: { instanceId, loader: 'example.starlight-loader/mods' },
+  };
+}
+
+test('local reviews bind the bytes and installation, including racing updates and disabled settings', async () => {
+  const { root, workbench, open } = await fixture(['starlight-loader']);
+  const [original] = (await workbench.list()).extensions;
+  const { id } = original.manifest;
+  const configured = await workbench.edit({
+    action: 'configure',
+    id,
+    revision: original.revision,
+    key: 'details',
+    value: false,
+  });
+  await expect(workbench.edit({ action: 'remove', id, revision: original.revision })).rejects.toThrow('changed');
+  const source = local(join(root, 'update.rezext'));
+  const update = { ...original.manifest, version: '1.1.0' };
+  await writeFile(source.file, JSON.stringify(update));
+  const first = await workbench.preview(source);
+  expect(first.replaces).toBe('1.0.0');
+  await writeFile(source.file, JSON.stringify({ ...update, version: '1.2.0' }));
+  await expect(workbench.install(source, first.revision)).rejects.toThrow('Review it again');
+  const second = await workbench.preview(source);
+  await workbench.edit({ action: 'disable', id, revision: configured.extensions[0].revision });
+  await expect(workbench.install(source, second.revision)).rejects.toThrow('Review it again');
+  const approved = await workbench.preview(source);
+  const cancelled = AbortSignal.abort(new Error('Cancelled local review'));
+  await expect(workbench.install(source, approved.revision, cancelled)).rejects.toThrow('Cancelled local review');
+  const results = await Promise.allSettled([
+    workbench.install(source, approved.revision),
+    workbench.install(source, approved.revision),
+  ]);
+  expect(results.map((result) => result.status).sort()).toEqual(['fulfilled', 'rejected']);
+  expect((await open().workbench.list()).extensions).toMatchObject([
+    { manifest: { id, version: '1.2.0' }, enabled: false, settings: { details: false } },
+  ]);
+});
+
+test('game contributions resolve across extensions and disappear with the game provider', async () => {
+  const { profile, workbench, instanceId, root } = await fixture(['shelves', 'minecraft-info']);
+  // Put the dependent provider first in both installation and registry sort order.
+  const source = local(join(root, 'loader.rezext'));
+  const provider = { ...(await manifest('starlight-loader')), id: 'adapter.starlight-loader' };
+  await writeFile(source.file, JSON.stringify(provider));
+  await install(workbench, source);
+  const mods = { instanceId, loader: provider.id + '/mods' };
+  const instances = new Instances(profile);
+  const instance = await instances.find(instanceId);
+  const command = { instanceId, command: provider.id + '/help' };
+  expect((await workbench.context()).libraries.map((layout) => layout.layout)).toEqual(['grid', 'compact']);
+  expect((await workbench.context(instanceId)).loaders).toEqual([]);
+  await expect(workbench.invoke(command)).rejects.toThrow('unavailable');
+  await install(workbench, sample('starlight'));
+  expect((await workbench.context(instanceId)).loaders.map((loader) => loader.id)).toEqual([mods.loader]);
+  expect(await workbench.invoke(command)).toContain('Mods/loader.json');
+  expect(await workbench.panels(instance)).toMatchObject([{ id: 'workbench:example.starlight/guide' }]);
+  const mc = await instances.minecraft(
+    { name: 'Local world', loader: 'vanilla' },
+    { version: '1.21.1', loader: 'vanilla' },
+  );
+  expect(await workbench.invoke({ instanceId: mc.id, command: 'example.minecraft-info/release' })).toBe(
+    'Local world: Minecraft 1.21.1 (vanilla)',
+  );
+  expect((await workbench.context(mc.id)).loaders).toEqual([]);
+  await expect(workbench.readMods({ ...mods, instanceId: mc.id })).rejects.toThrow('unavailable');
+  await workbench.edit({ action: 'safe-mode', enabled: true });
+  expect((await workbench.context()).libraries).toEqual([]);
+  expect(await workbench.panels(instance)).toEqual([]);
+  await expect(workbench.readMods(mods)).rejects.toThrow('unavailable');
+  const state = await workbench.edit({ action: 'safe-mode', enabled: false });
+  const id = 'example.starlight';
+  const revision = state.extensions.find((entry) => entry.manifest.id === id)!.revision;
+  const disabled = await workbench.edit({ action: 'disable', id, revision });
+  await expect(workbench.invoke(command)).rejects.toThrow('unavailable');
+  const enabled = await workbench.edit({
+    action: 'enable',
+    id,
+    revision: disabled.extensions.find((entry) => entry.manifest.id === id)!.revision,
+  });
+  expect(await workbench.invoke(command)).toContain('Mods/loader.json');
+  await workbench.edit({
+    action: 'remove',
+    id,
+    revision: enabled.extensions.find((entry) => entry.manifest.id === id)!.revision,
+  });
+  expect(await workbench.panels(instance)).toEqual([]);
+  await expect(workbench.readMods(mods)).rejects.toThrow('unavailable');
+});
+
+test('favorites use a separate compare-and-set without installing extensions or changing safe mode', async () => {
+  const { workbench, open } = await fixture();
+  await workbench.edit({ action: 'safe-mode', enabled: true });
+  const ids = ['example.missing'];
+  expect(await workbench.syncFavorites(ids, [])).toEqual(ids);
+  await expect(workbench.syncFavorites(['example.other'], [])).rejects.toThrow('Local favorites changed');
+  await expect(workbench.syncFavorites([...ids, ...ids], ids)).rejects.toThrow('distinct');
+  const tooMany = Array.from({ length: 101 }, (_, i) => 'example.favorite-' + i);
+  await expect(workbench.syncFavorites(tooMany, ids)).rejects.toThrow('100');
+  await expect(workbench.syncFavorites(['../other'], ids)).rejects.toThrow('extension ID');
+  expect(await open().workbench.list()).toMatchObject({ safeMode: true, extensions: [], favorites: ids });
+});
+
+test('registry corruption isolates one bad extension and unreadable preferences suspend the rest', async () => {
+  const { workbench, profile, instanceId } = await fixture(['starlight', 'shelves']);
+  const folder = join(profile, 'workbench');
+  await writeFile(join(folder, 'extension-example.shelves.json'), '{');
+  const instance = await new Instances(profile).find(instanceId);
+  expect(await workbench.panels(instance)).toHaveLength(1);
+  expect((await workbench.list()).issues[0]).toContain('example.shelves');
+  await writeFile(join(folder, 'preferences.json'), '{');
+  expect((await workbench.list()).safeMode).toBe(true);
+  expect(await workbench.panels(instance)).toEqual([]);
+  await expect(workbench.favorites()).rejects.toThrow();
+});
+
+test('repair backs up only reviewed damage and never activates an extension on preference reset', async () => {
+  const { workbench, profile, open } = await fixture(['starlight', 'shelves']);
+  const folder = join(profile, 'workbench');
+  const record = join(folder, 'extension-example.shelves.json');
+  const settings = join(folder, 'preferences.json');
+  const original = await text(record);
+  await writeFile(record, 'broken');
+  await writeFile(settings, 'broken preferences');
+  const { repairs } = await workbench.list();
+  const damaged = repairs!.find(({ id }) => id === 'example.shelves')!;
+  const preferences = repairs!.find(({ id }) => id === 'preferences')!;
+  expect(damaged).toBeDefined();
+  expect(preferences).toBeDefined();
+  await writeFile(record, original);
+  await expect(workbench.edit({ action: 'quarantine', ...damaged })).rejects.toThrow('changed');
+  expect(await text(record)).toBe(original);
+  await writeFile(record, 'new damage');
+  await expect(workbench.edit({ action: 'quarantine', ...damaged })).rejects.toThrow('changed');
+  const refreshed = (await workbench.list()).repairs!.find(({ id }) => id === damaged.id)!;
+  await workbench.edit({ action: 'quarantine', ...refreshed });
+  const repaired = await workbench.edit({ action: 'quarantine', ...preferences });
+  expect(repaired.issues).toEqual([]);
+  expect(repaired.safeMode).toBe(true);
+  expect(repaired.extensions.map(({ manifest }) => manifest.id)).toEqual(['example.starlight']);
+  const backups = (await readdir(folder)).filter((name) => name.endsWith('.bak'));
+  expect((await Promise.all(backups.map((name) => text(join(folder, name))))).sort()).toEqual([
+    'broken preferences',
+    'new damage',
+  ]);
+  await install(workbench, sample('shelves'));
+  expect((await open().workbench.list()).safeMode).toBe(true);
+  expect((await workbench.edit({ action: 'safe-mode', enabled: false })).extensions).toHaveLength(2);
+});
+
+test('review rejects invalid files, unsafe loader paths and script syntax before install', async () => {
+  const { root, workbench } = await fixture();
+  const source = local(join(root, 'review.rezext'));
+  await expect(workbench.preview(local('relative.json'))).rejects.toThrow('absolute');
+  await writeFile(source.file, new Uint8Array([0xff]));
+  await expect(workbench.preview(source)).rejects.toThrow('UTF-8');
+  await writeFile(source.file, new Uint8Array(maxExtensionBytes + 1));
+  await expect(workbench.preview(source)).rejects.toThrow('size limit');
+  const extension = await manifest('starlight-loader');
+  const loader = extension.contributes.loaders![0];
+  for (const change of [
+    { directory: '../Saves' },
+    { directory: 'C:/Mods' },
+    { extensions: ['.exe'] },
+    { stateFile: 'mod.pak' },
+  ]) {
+    await writeFile(
+      source.file,
+      JSON.stringify({ ...extension, contributes: { loaders: [{ ...loader, ...change }] } }),
+    );
+    await expect(workbench.preview(source)).rejects.toThrow('manifest');
+  }
+  extension.contributes.commands![0].script = '() =>';
+  await writeFile(source.file, JSON.stringify(extension));
+  await expect(workbench.preview(source)).rejects.toThrow('syntax');
+  expect((await workbench.list()).extensions).toEqual([]);
+});
+
+test('commands receive only portable data, with independent guests and bounded text', async () => {
+  const { root, workbench, instanceId } = await fixture();
+  const source = local(join(root, 'commands.rezext'));
+  const scripts = {
+    inspect:
+      'input => JSON.stringify({ input, host: [typeof process, typeof Bun, typeof require, typeof fetch, typeof module] })',
+    fresh: '() => { const old = globalThis.marker; globalThis.marker = true; return typeof old; }',
+    large: '() => "x".repeat(16385)',
+    object: '() => ({ value: true })',
+  };
+  await writeFile(
+    source.file,
+    JSON.stringify({
+      schemaVersion: 1,
+      id: 'example.test',
+      name: 'Commands',
+      version: '1.0.0',
+      contributes: {
+        commands: Object.entries(scripts).map(([id, script]) => ({ id, script, title: id, game: 'rezics.local' })),
+      },
+    } satisfies ExtensionManifest),
+  );
+  await install(workbench, source);
+  const invoke = (name: string, argument = '') =>
+    workbench.invoke({ instanceId, command: 'example.test/' + name, argument });
+  expect(JSON.parse(await invoke('inspect', 'line\n"quote"'))).toEqual({
+    input: { instance: { name: 'Starlight', kind: 'local' }, argument: 'line\n"quote"', settings: {} },
+    host: Array(5).fill('undefined'),
+  });
+  expect(await invoke('fresh')).toBe('undefined');
+  expect(await invoke('fresh')).toBe('undefined');
+  await expect(invoke('inspect', 'x'.repeat(4097))).rejects.toThrow('4096');
+  await expect(invoke('large')).rejects.toThrow('16384');
+  await expect(invoke('object')).rejects.toThrow('text');
+});
+
+test('script errors and interrupts cover serialization and leave the next provider usable', async () => {
+  await expect(evaluateProvider('() => { throw Error("guest diagnostics"); }', {})).rejects.toThrow(
+    /^The extension failed\./u,
+  );
+  await expect(evaluateProvider('() => undefined', {})).rejects.toThrow('JSON value');
+  await expect(evaluateProvider('() => 1', 'x'.repeat(512 * 1024))).rejects.toThrow('input is too large');
+  await expect(evaluateProvider('() => "x".repeat(512 * 1024)', {})).rejects.toThrow('output is too large');
+  await expect(evaluateProvider('() => { while (true) {} }', {})).rejects.toThrow('time limit');
+  await expect(evaluateProvider('() => ({ get data() { while (true) {} } })', {})).rejects.toThrow('time limit');
+  expect(await evaluateProvider('({ value }) => value', { value: 'recovered' })).toBe('recovered');
+});
+
+const folders = ['starlight-folders', 'starlight'];
+
+test('rename loader binds approval to the imported and renamed bytes without overwriting a destination', async () => {
+  const { workbench, game, root, skins } = await fixture(folders);
+  const folder = join(game, 'Skins');
+  const file = join(root, 'gold.skin');
+  const copy = { ...skins, action: 'import', file } as const;
+  await writeFile(file, 'old');
+  await expect(workbench.previewMods({ ...copy, file: 'gold.skin' })).rejects.toThrow('absolute');
+  await expect(workbench.previewMods({ ...copy, file: join(root, 'gold.exe') })).rejects.toThrow('supported');
+  const previous = await workbench.previewMods(copy);
+  await writeFile(file, 'new');
+  await expect(workbench.applyMods(copy, previous.revision)).rejects.toThrow('plan has changed');
+  expect(await readdir(game)).not.toContain('Skins');
+  const copied = await workbench.applyMods(copy, (await workbench.previewMods(copy)).revision);
+  expect(copied).toMatchObject({ orderable: false, mods: [{ name: 'gold.skin', enabled: true }] });
+  await expect(workbench.previewMods(copy)).rejects.toThrow('new file name');
+  const toggle = { ...skins, action: 'toggle', name: 'gold.skin', enabled: false } as const;
+  const before = await workbench.previewMods(toggle);
+  const active = join(folder, 'gold.skin');
+  const disabled = active + '.disabled';
+  expect(await text(active)).toBe('new');
+  await writeFile(active, 'mod');
+  await expect(workbench.applyMods(toggle, before.revision)).rejects.toThrow('plan has changed');
+  await workbench.applyMods(toggle, (await workbench.previewMods(toggle)).revision);
+  expect(await readdir(folder)).toEqual(['gold.skin.disabled']);
+  expect(await text(disabled)).toBe('mod');
+  const enable = { ...toggle, enabled: true };
+  const review = await workbench.previewMods(enable);
+  await writeFile(active, 'different');
+  await expect(workbench.applyMods(enable, review.revision)).rejects.toThrow('duplicate');
+  expect(await text(active)).toBe('different');
+  expect(await text(disabled)).toBe('mod');
+});
+
+async function packsFixture() {
+  const fixtureData = await fixture(folders);
+  const { packs, game } = fixtureData;
+  const folder = join(game, 'Packs');
+  const config = join(folder, 'enabled.txt');
+  await mkdir(folder);
+  for (const name of ['a.pak', 'b.pak', 'c.pak', 'ignored.dat']) await writeFile(join(folder, name), name);
+  const move = { ...packs, action: 'move', direction: 'up', name: 'b.pak' } as const;
+  const restore = { ...packs, action: 'restore' } as const;
+  return { ...fixtureData, config, move, restore };
+}
+
+test('list loader moves only enabled files, preserves BOM and CRLF and restores exact bytes after restart', async () => {
+  const { workbench, config, move, restore, open } = await packsFixture();
+  const original = '\uFEFFa.pak\r\nb.pak\r\n';
+  await writeFile(config, original);
+  await expect(workbench.previewMods({ ...move, name: 'c.pak' })).rejects.toThrow('enabled mod');
+  await expect(workbench.previewMods({ ...move, name: 'a.pak' })).rejects.toThrow('further');
+  const review = await workbench.previewMods(move);
+  expect(review).toMatchObject({ before: original, after: '\uFEFFb.pak\r\na.pak\r\n', orderable: true });
+  expect(await text(config)).toBe(original);
+  const result = await workbench.applyMods(move, review.revision);
+  expect(result.mods).toEqual([
+    { name: 'b.pak', enabled: true },
+    { name: 'a.pak', enabled: true },
+    { name: 'c.pak', enabled: false },
+  ]);
+  expect(await text(config)).toBe(review.after!);
+  const reopened = open().workbench;
+  const undo = await reopened.previewMods(restore);
+  expect(undo.after).toBe(original);
+  await reopened.applyMods(restore, undo.revision);
+  expect(await text(config)).toBe(original);
+});
+
+test('an interrupted backup promotion is readable and the next edit leaves one checkpoint', async () => {
+  const { workbench, config, move, restore, packs, open, profile } = await packsFixture();
+  const folder = join(profile, 'workbench');
+  const backups = async () => (await readdir(folder)).filter((name) => name.startsWith('restore-'));
+  await writeFile(config, 'a.pak\nb.pak\n');
+  await workbench.applyMods(move, (await workbench.previewMods(move)).revision);
+  const [name] = await backups();
+  const checkpoint = join(folder, name);
+  const firstBackup = await text(checkpoint);
+  const first = await text(config);
+  const enable = { ...packs, action: 'toggle', name: 'c.pak', enabled: true } as const;
+  await workbench.applyMods(enable, (await workbench.previewMods(enable)).revision);
+  const second = await text(config);
+  // Simulate a stop after replacing the configuration but before promoting the staged backup.
+  await rename(checkpoint, checkpoint + '.pending');
+  await writeFile(checkpoint, firstBackup);
+  const reopened = open().workbench;
+  expect((await reopened.previewMods(restore)).after).toBe(first);
+  const disable = { ...enable, enabled: false };
+  await reopened.applyMods(disable, (await reopened.previewMods(disable)).revision);
+  expect(await backups()).toEqual([name]);
+  const undo = await reopened.previewMods(restore);
+  expect(undo.after).toBe(second);
+  await reopened.applyMods(restore, undo.revision);
+  expect(await text(config)).toBe(second);
+});
+
+test('a stale final write leaves the last successful loader backup restorable after restart', async () => {
+  const { workbench, config, move, restore, packs, open, profile } = await packsFixture();
+  const original = 'a.pak\nb.pak\n';
+  await writeFile(config, original);
+  await workbench.applyMods(move, (await workbench.previewMods(move)).revision);
+  const current = await text(config);
+  const instance = await new Instances(profile).find(packs.instanceId);
+  if (instance.kind !== 'local') throw new Error('Expected a local game.');
+  const { extensions } = await workbench.list();
+  const owner = extensions.find((entry) => entry.manifest.id === 'example.starlight-folders')!;
+  const loader = owner.manifest.contributes.loaders!.find((entry) => entry.id === 'packs')!;
+  const targetRevision = extensions.find((entry) => entry.manifest.id === 'example.starlight')!.revision;
+  const next = await planModChange(
+    { profile, instance, loader, owner, targetRevision },
+    { ...packs, action: 'toggle', name: 'c.pak', enabled: true },
+  );
+  // Change the file after the plan has been revalidated but before the final publish check.
+  await writeFile(config, 'c.pak\n');
+  await expect(next.publish()).rejects.toThrow('files changed');
+  expect(await text(config)).toBe('c.pak\n');
+  expect((await readdir(join(profile, 'workbench'))).some((name) => name.endsWith('.pending'))).toBe(false);
+  await writeFile(config, current);
+  const reopened = open().workbench;
+  const undo = await reopened.previewMods(restore);
+  expect(undo.after).toBe(original);
+  await reopened.applyMods(restore, undo.revision);
+  expect(await text(config)).toBe(original);
+});
+
+test('a reviewed list change is invalidated by a game adapter update and external edits block restore', async () => {
+  const { root, workbench, config, move, restore, packs } = await packsFixture();
+  const original = 'a.pak\nb.pak\n';
+  await writeFile(config, original);
+  const stale = await workbench.previewMods(move);
+  const source = local(join(root, 'updated-game.rezext'));
+  await writeFile(source.file, JSON.stringify({ ...(await manifest('starlight')), version: '2.0.0' }));
+  await install(workbench, source);
+  await expect(workbench.applyMods(move, stale.revision)).rejects.toThrow('plan has changed');
+  expect(await text(config)).toBe(original);
+  await workbench.applyMods(move, (await workbench.previewMods(move)).revision);
+  const undo = await workbench.previewMods(restore);
+  await writeFile(config, 'c.pak\n');
+  await expect(workbench.applyMods(restore, undo.revision)).rejects.toThrow('changed outside');
+  expect(await text(config)).toBe('c.pak\n');
+  for (const invalid of ['a.pak\na.pak\n', 'missing.pak\n']) {
+    await writeFile(config, invalid);
+    await expect(workbench.readMods(packs)).rejects.toThrow('one installed mod name');
+  }
+});
+
+test('script loader preserves unrelated settings and distinguishes an absent configuration from an empty file', async () => {
+  const { game, workbench, mods } = await fixture(['starlight', 'starlight-loader']);
+  const folder = join(game, 'Mods');
+  const config = join(folder, 'loader.json');
+  await mkdir(folder);
+  await writeFile(join(folder, 'a.pak'), 'a');
+  const enable = { ...mods, action: 'toggle', name: 'a.pak', enabled: true } as const;
+  const restore = { ...mods, action: 'restore' } as const;
+  let previousRestore: string | undefined;
+  for (const before of [undefined, '', '{"theme":"dark","enabled":[]}', '\uFEFF{"theme":"light","enabled":[]}']) {
+    if (before !== undefined) await writeFile(config, before);
+    const review = await workbench.previewMods(enable);
+    expect(review.before).toBe(before ?? '');
+    const bom = before?.startsWith('\uFEFF') ? '\uFEFF' : '';
+    const expected = { ...JSON.parse(before?.slice(bom.length) || '{}'), enabled: ['a.pak'] };
+    expect(review.after).toBe(bom + JSON.stringify(expected, null, 2) + '\n');
+    await workbench.applyMods(enable, review.revision);
+    expect(await text(config)).toBe(review.after!);
+    const undo = await workbench.previewMods(restore);
+    expect(undo.change).toBe(before === undefined ? 'Remove loader.json (originally absent)' : 'Restore loader.json');
+    if (previousRestore)
+      await expect(workbench.applyMods(restore, previousRestore)).rejects.toThrow('plan has changed');
+    previousRestore = undo.revision;
+    await workbench.applyMods(restore, undo.revision);
+    if (before === undefined) expect(await readdir(folder)).toEqual(['a.pak']);
+    else expect(await text(config)).toBe(before);
+  }
+});
+
+test('invalid provider results cannot replace the configuration or invent mod files', async () => {
+  const { root, game, workbench, mods } = await fixture(['starlight']);
+  const folder = join(game, 'Mods');
+  const config = join(folder, 'loader.json');
+  await mkdir(folder);
+  await writeFile(join(folder, 'a.pak'), 'a');
+  await writeFile(config, '{}');
+  const source = local(join(root, 'provider.rezext'));
+  const extension = await manifest('starlight-loader');
+  const loader = extension.contributes.loaders![0];
+  if (loader.strategy !== 'script') throw new Error('Expected script loader fixture.');
+  const toggle = { ...mods, action: 'toggle', name: 'a.pak', enabled: true } as const;
+  for (const [script, error] of [
+    ['() => []', 'each file once'],
+    ['() => [{ name: "other.pak", enabled: false }]', 'invalid or duplicate'],
+    ['({ mods }) => mods ? "{}" : [{ name: "a.pak", enabled: false }]', 'requested load order'],
+    ['({ mods }) => mods ? "x".repeat(131073) : [{ name: "a.pak", enabled: false }]', 'bounded UTF-8'],
+  ]) {
+    loader.script = script;
+    await writeFile(source.file, JSON.stringify(extension));
+    await install(workbench, source);
+    await expect(workbench.previewMods(toggle)).rejects.toThrow(error);
+    expect(await text(config)).toBe('{}');
+  }
+});
+
+test('a loader cannot traverse a linked folder, treat directories as mods or manage a save folder', async () => {
+  const { workbench, game, root, skins, packs } = await fixture(folders, 'Packs');
+  await expect(workbench.readMods(packs)).rejects.toThrow('save folder');
+  const folder = join(game, 'Skins');
+  const outside = join(root, 'outside');
+  await mkdir(outside);
+  await writeFile(join(outside, 'gold.skin'), 'untouched');
+  await symlink(outside, folder, 'junction');
+  await expect(workbench.readMods(skins)).rejects.toThrow('link');
+  expect(await text(join(outside, 'gold.skin'))).toBe('untouched');
+  const second = await fixture(folders);
+  await mkdir(join(second.game, 'Skins', 'folder.skin'), { recursive: true });
+  await expect(second.workbench.readMods(second.skins)).rejects.toThrow('regular mod files');
+});

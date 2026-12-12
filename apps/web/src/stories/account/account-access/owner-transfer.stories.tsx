@@ -14,17 +14,19 @@ function Example({
   scenario?: 'current' | 'lost' | 'denied' | 'long' | 'unresolved' | 'deleted';
 }) {
   const [setup] = useState(() => {
+    const actions = ['realm:read', 'realm:manage', 'access:grant'];
     const page: AccessSnapshot = {
       ...structuredClone(snapshot),
       resource: { ...snapshot.resource, type: 'community.realm' },
-      roles: [{ id: realmOwnerRole, actions: ['realm:read', 'realm:manage', 'access:grant'], delegable: true }],
+      actions,
+      roles: [{ id: realmOwnerRole, actions, delegable: true }],
       grants: [
         {
           ...snapshot.grants[0]!,
           kind: 'role',
           role: realmOwnerRole,
           subject: { kind: 'account', id: managerId },
-          actions: ['realm:read', 'realm:manage', 'access:grant'],
+          actions,
         },
       ],
     };
@@ -71,7 +73,11 @@ function Example({
     };
     return { initial, io };
   });
-  return <ResourceAccessPage initial={setup.initial} io={setup.io} />;
+  return (
+    <div className="px-4 py-5 sm:px-8">
+      <ResourceAccessPage initial={setup.initial} io={setup.io} />
+    </div>
+  );
 }
 const meta = {
   title: 'Account/Account Access/Resource Access Ownership',
@@ -87,8 +93,9 @@ async function confirm(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
   await userEvent.click(canvas.getByRole('button', { name: m.access_grant_actions() }));
   await userEvent.click(await screen.findByText(m.access_transfer_owner(), { selector: '[role="menuitem"], button' }));
-  await userEvent.type(canvas.getByLabelText(m.access_handle()), 'aki');
-  await userEvent.click(canvas.getByRole('button', { name: m.access_find_account() }));
+  const handle = canvas.getByLabelText(m.access_handle());
+  await userEvent.type(handle, 'aki{Enter}');
+  await waitFor(() => expect(canvas.getByRole('button', { name: m.access_transfer_owner() })).toBeEnabled());
   await userEvent.click(canvas.getByRole('button', { name: m.access_transfer_owner() }));
   const dialog = within(await screen.findByRole('alertdialog'));
   await waitFor(() => expect(dialog.getByRole('button', { name: m.access_cancel() })).toHaveFocus());
@@ -128,8 +135,9 @@ async function review({ canvasElement }: { canvasElement: HTMLElement }) {
   const canvas = within(canvasElement);
   await userEvent.click(canvas.getByRole('button', { name: m.access_grant_actions() }));
   await userEvent.click(await screen.findByText(m.access_transfer_owner(), { selector: '[role="menuitem"], button' }));
-  await userEvent.type(canvas.getByLabelText(m.access_handle()), 'aki');
-  await userEvent.click(canvas.getByRole('button', { name: m.access_find_account() }));
+  const handle = canvas.getByLabelText(m.access_handle());
+  await userEvent.type(handle, 'aki{Enter}');
+  await waitFor(() => expect(canvas.getByRole('button', { name: m.access_transfer_owner() })).toBeEnabled());
   await userEvent.click(canvas.getByRole('button', { name: m.access_transfer_owner() }));
   const element = await screen.findByRole('alertdialog');
   const dialog = within(element);
@@ -142,7 +150,7 @@ async function review({ canvasElement }: { canvasElement: HTMLElement }) {
     readerId,
     snapshot.grants[0]!.valid,
   ]) {
-    const exact = dialog.getByText(value, { exact: true, selector: 'dd' });
+    const exact = dialog.getAllByText(value, { exact: true, selector: 'dd' })[0]!;
     await expect(exact).toBeVisible();
     await expect(exact.closest('details')).toBeNull();
     await expect(exact).toHaveClass('select-all', 'break-all');

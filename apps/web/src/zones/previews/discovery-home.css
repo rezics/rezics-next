@@ -1,10 +1,11 @@
 .zone-sample-content:has(> .zone-discovery-home) {
-  padding-block-start: clamp(1rem, 3cqi, 1.75rem);
+  padding-block-start: 0;
 }
 
 .zone-discovery-home {
   display: grid;
-  gap: clamp(1.6rem, 3cqi, 2.5rem);
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(1.25rem, 3cqi, 2.5rem);
 }
 
 .zone-discovery-carousel {
@@ -29,11 +30,12 @@
 .zone-sample a.zone-discovery-slide {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  height: var(--hero-height);
+  height: 100%;
+  min-height: var(--hero-height);
   min-width: 0;
   gap: 1.25rem;
   overflow: hidden;
-  padding-inline: clamp(2.9rem, 6cqi, 5.5rem);
+  padding: 1.25rem clamp(2.9rem, 6cqi, 5.5rem);
   background: var(--feature-light, var(--muted));
   color: var(--feature-light-text, var(--foreground));
 }
@@ -287,9 +289,7 @@
   align-content: center;
   min-width: 0;
   gap: 0.75rem;
-  border-radius: 0.9rem;
-  padding: clamp(1rem, 2cqi, 1.55rem);
-  background-color: var(--sample-card, var(--muted));
+  padding-block: 0.5rem;
 }
 
 .zone-discovery-home :is(.zone-discovery-daily, .zone-discovery-promotion, .zone-discovery-shelf) h2 {
@@ -415,10 +415,9 @@
   gap: clamp(0.8rem, 1.5cqi, 1.25rem);
   min-width: 0;
   height: 100%;
-  min-height: 7.35rem;
-  padding: clamp(0.9rem, 1.7cqi, 1.25rem);
-  border-radius: 0.9rem;
-  background-color: var(--discovery-card-surface, var(--sample-card, var(--muted)));
+  padding: 0.875rem 0.25rem;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
 }
 
 .zone-discovery-card [data-content-item-slot='preview'] {
@@ -466,22 +465,16 @@
 
 .zone-discovery-spotlight,
 .zone-discovery-collection {
-  --discovery-card-surface: var(--sample-feature-card, var(--sample-card, var(--muted)));
   --discovery-card-text: color-mix(in oklab, var(--foreground) 60%, var(--muted-foreground));
   display: grid;
   min-width: 0;
   gap: clamp(0.95rem, 2.8cqi, 2.2rem);
-  padding: clamp(1.15rem, 4cqi, 3rem);
-  border-radius: 1.15rem;
+  padding-block: clamp(1rem, 2.5cqi, 2rem);
+  border-block: 1px solid var(--border);
 }
 
 .zone-discovery-spotlight {
   --discovery-columns: 2;
-  background: var(--sample-highlight, var(--muted));
-}
-
-.zone-discovery-collection {
-  background: var(--sample-collection, var(--muted));
 }
 
 .zone-discovery-spotlight-heading,
@@ -514,10 +507,10 @@
 }
 
 .zone-discovery-home :is(.zone-discovery-spotlight-heading, .zone-discovery-collection-heading) h2 {
-  font-size: clamp(1.9rem, 4.65cqi, 3.75rem);
-  font-weight: 850;
-  line-height: 1.01;
-  letter-spacing: -0.052em;
+  font-size: clamp(1.5rem, 3cqi, 2rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
   text-wrap: balance;
 }
 
@@ -574,6 +567,14 @@
 @container (max-width: 655px) {
   .zone-discovery-leads {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .zone-discovery-daily {
+    border-block-start: 1px solid var(--border);
+  }
+
+  .zone-discovery-feature-marks {
+    display: none;
   }
 }
 
@@ -683,5 +684,26 @@
 @container (min-width: 72rem) {
   [data-discovery-paged='covers'] {
     --discovery-grid-columns: 10;
+  }
+}
+
+@container (min-width: 65rem) {
+  .zone-discovery-home {
+    grid-template-columns: minmax(0, 2fr) minmax(18rem, 1fr);
+    column-gap: 2rem;
+  }
+
+  .zone-discovery-home > :not(.zone-discovery-carousel, .zone-discovery-leads) {
+    grid-column: 1 / -1;
+  }
+
+  .zone-discovery-leads {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+  }
+
+  .zone-discovery-daily {
+    border-block-start: 1px solid var(--border);
+    padding-block-start: 1rem;
   }
 }

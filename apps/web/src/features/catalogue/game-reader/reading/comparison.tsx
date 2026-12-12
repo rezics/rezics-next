@@ -1,8 +1,10 @@
+import { spoilerLevel } from '../../../pages/shared';
+import { SpoilerGate } from '../../../pages/values';
 import type { SubjectRead } from '@rezics/client';
 import { m } from '../../../../paraglide/messages.js';
 import type { WorkReadingLink } from '../../work-reading-port';
 import type { GameReaderReady } from '../model';
-import { GameFact } from './evidence';
+import { GameFact, GameFactValue } from './evidence';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { GameFactRow } from './presentation';
 import { FactRows } from '../../../pages/fact-rows';
@@ -20,12 +22,14 @@ export function WorkReleaseComparison({
   locale,
   link,
   compact = true,
+  spoiler = 0,
 }: {
   card: WorkReleaseCardView;
   page: GameReaderReady;
   locale: string;
   link: WorkReadingLink;
   compact?: boolean;
+  spoiler?: number;
 }) {
   const o = { locale: locale as never };
   const related: SubjectRead['related'] = Object.fromEntries(
@@ -48,57 +52,101 @@ export function WorkReleaseComparison({
     { id: 'producer', label: m.game_reader_compare_producer_label({}, o), properties: ['schema:producer', 'wdt:P162'] },
     { id: 'developer', label: m.game_reader_compare_developer_label({}, o), properties: ['wdt:P178'] },
   ];
+  const preview = groups.slice(0, 3).flatMap(({ id, label, properties }) => {
+    const field = card.fields[properties[0]!];
+    if (field.state !== 'available') return [];
+    const statements = field.statements.filter((statement) => spoilerLevel(statement) <= spoiler);
+    return statements.length ? [{ id, label, statements }] : [];
+  });
   return (
-    <details className="mt-4 min-w-0 space-y-3 border-t border-border pt-3" data-slot="work-release-comparison">
-      <NativeDisclosureSummary className="min-h-7 py-1 text-sm font-medium">
-        {m.game_reader_compare_title({}, o)}
-      </NativeDisclosureSummary>
-      <FactRows>
-        {groups.map((group) => {
-          const fields = group.properties.map((property) => card.fields[property]);
-          const available = fields.filter((field) => field.state === 'available');
-          const states = [
-            ...new Set(
-              fields
-                .filter(
-                  (field) =>
-                    field.state !== 'available' &&
-                    (!compact || !available.length || field.state === 'unavailable' || field.state === 'withheld'),
-                )
-                .map((field) => field.state),
-            ),
-          ];
-          return (
-            <GameFactRow key={group.id} label={group.label}>
-              {available.flatMap((field) =>
-                field.statements.map((statement) => (
-                  <GameFact
+    <div className="min-w-0 space-y-2">
+      {!!preview.length && (
+        <dl data-slot="game-release-attributes" className="grid min-w-0 gap-x-4 gap-y-2 text-sm sm:grid-cols-3">
+          {preview.map(({ id, label, statements }) => (
+            <div key={id} className="min-w-0 [overflow-wrap:anywhere]">
+              <dt className="text-sm text-muted-foreground">{label}</dt>
+              <dd className="flex min-w-0 flex-wrap items-baseline gap-x-3 font-medium [&_a]:p-0">
+                {statements.map((statement) => (
+                  <GameFactValue
                     key={statement.id}
                     statement={statement}
                     page={page}
                     related={related}
                     locale={locale}
-                    date={statement.property.id === 'schema:datePublished'}
+                    date={id === 'date'}
                     link={link}
-                    compact={compact}
                   />
-                )),
-              )}
-              {states.map((state) => (
-                <p key={state} className={available.length ? 'text-sm text-muted-foreground' : undefined}>
-                  {state === 'unavailable'
-                    ? m.game_reader_compare_field_unavailable({}, o)
-                    : state === 'withheld'
-                      ? m.game_reader_compare_withheld({}, o)
-                      : state === 'missing'
-                        ? m.game_reader_compare_missing({}, o)
-                        : m.game_reader_compare_unsupported({}, o)}
-                </p>
-              ))}
-            </GameFactRow>
-          );
-        })}
-      </FactRows>
-    </details>
+                ))}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      <details className="min-w-0 space-y-3" data-slot="work-release-comparison">
+        <NativeDisclosureSummary className="min-h-10 cursor-pointer content-center py-1 text-sm font-medium text-primary underline-offset-4 hover:underline pointer-coarse:min-h-11">
+          {m.game_reader_compare_title({}, o)}
+        </NativeDisclosureSummary>
+        <FactRows>
+          {groups.map((group) => {
+            const fields = group.properties.map((property) => card.fields[property]);
+            const available = fields.filter((field) => field.state === 'available');
+            const states = [
+              ...new Set(
+                fields
+                  .filter(
+                    (field) =>
+                      field.state !== 'available' &&
+                      (!compact || !available.length || field.state === 'unavailable' || field.state === 'withheld'),
+                  )
+                  .map((field) => field.state),
+              ),
+            ];
+            return (
+              <GameFactRow key={group.id} label={group.label}>
+                {available.flatMap((field) =>
+                  field.statements.map((statement) => {
+                    const fact = (
+                      <GameFact
+                        key={statement.id}
+                        statement={statement}
+                        page={page}
+                        related={related}
+                        locale={locale}
+                        date={statement.property.id === 'schema:datePublished'}
+                        link={link}
+                        compact={compact}
+                      />
+                    );
+                    return spoilerLevel(statement) > spoiler ? (
+                      <SpoilerGate
+                        key={statement.id}
+                        unmountOnHide
+                        label={m.thread_reveal_spoiler({}, o)}
+                        hideLabel={m.subject_spoiler_hide({}, o)}
+                      >
+                        {fact}
+                      </SpoilerGate>
+                    ) : (
+                      fact
+                    );
+                  }),
+                )}
+                {states.map((state) => (
+                  <p key={state} className={available.length ? 'text-sm text-muted-foreground' : undefined}>
+                    {state === 'unavailable'
+                      ? m.game_reader_compare_field_unavailable({}, o)
+                      : state === 'withheld'
+                        ? m.game_reader_compare_withheld({}, o)
+                        : state === 'missing'
+                          ? m.game_reader_compare_missing({}, o)
+                          : m.game_reader_compare_unsupported({}, o)}
+                  </p>
+                ))}
+              </GameFactRow>
+            );
+          })}
+        </FactRows>
+      </details>
+    </div>
   );
 }

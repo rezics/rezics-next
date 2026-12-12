@@ -1,3 +1,4 @@
+import { ReviewedChoices } from '../personal-list-import/presentation';
 import { ImportPageNavigation, ImportReviewHeader, useImportPageFocus } from '../personal-list-import/page-navigation';
 import { ImportEmpty } from '../personal-list-import/presentation';
 import { m } from '../../paraglide/messages.js';
@@ -85,7 +86,8 @@ export function BangumiReviewPage({
         onPrevious={onPrevious}
         onNext={onNext}
       />
-      <div className="flex flex-wrap gap-3">
+      <div className="flex flex-wrap items-center gap-3 border-t pt-4">
+        <ReviewedChoices count={reviewed} />
         <ImportAction type="button" disabled={navigationLocked || snap.cancelled || reviewed === 0} onClick={onConfirm}>
           {m.library_bangumi_continue_confirm()}
         </ImportAction>

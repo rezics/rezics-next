@@ -1,3 +1,4 @@
+import { RelationSignIn } from './relation-visit';
 import { candidateSession } from '../../subject/candidate-lifetime';
 import { editorRequest } from './editor-request';
 import { useCatalogueLifetime } from '../../subject/candidate-lifetime';
@@ -34,7 +35,12 @@ function WorkPartsSessionLive({
   );
   // Current relation contribution APIs admit Global only; retain other addresses without substituting it.
   if (realm || (context && context !== candidateContext)) return <p>{m.relation_context()}</p>;
-  if (state !== 'signed-in') return <p>{state === 'signed-out' ? m.relation_sign_in() : m.candidate_loading()}</p>;
+  if (state !== 'signed-in')
+    return state === 'signed-out' ? (
+      <RelationSignIn title={m.work_parts_title()} message={m.relation_sign_in()} />
+    ) : (
+      <p role="status">{m.candidate_loading()}</p>
+    );
   return (
     <WorkPartsPage
       id={id}

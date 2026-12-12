@@ -300,6 +300,35 @@ export const Review: Story = {
     await expect(canvas.getByText(m.library_archive_progress_exact()).closest('details')).not.toHaveAttribute('open');
     await userEvent.click(canvas.getByRole('checkbox', { name: m.library_archive_recovery_confirm_private() }));
     await expect(apply).toBeEnabled();
+    await userEvent.click(apply);
+    await expect(apply).toBeDisabled();
+  },
+};
+
+export const UnsealedReview: Story = {
+  render: () => (
+    <ArchiveRecoveryReview
+      collection={collection}
+      selected={selected}
+      presentationKind={null}
+      presentationEvidence={presentationEvidence}
+      onPresentationKind={() => undefined}
+      targets={new Map()}
+      review={{ ...nativeReview, review: null, mappings: [], completeMembership: false }}
+      busy={false}
+      onTarget={() => undefined}
+      onSubmit={() => undefined}
+      onApply={() => {
+        throw new Error('Missing native review');
+      }}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText(m.rw_portability_preview_only())).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: m.library_archive_recovery_apply_action() })).toBeNull();
+    await expect(canvas.queryByRole('checkbox', { name: m.library_archive_recovery_confirm_private() })).toBeNull();
+    await expect(canvas.getByRole('button', { name: m.library_archive_recovery_review_action() })).toBeEnabled();
   },
 };
 

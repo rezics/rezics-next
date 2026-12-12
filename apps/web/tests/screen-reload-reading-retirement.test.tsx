@@ -40,7 +40,7 @@ test('Screen refresh keeps corrections and exact uncertain requests; refusal ret
     property: { id, data_type: id === 'test:url' ? 'url' : 'string' },
     value: { type: 'value' as const, content },
   });
-  admitted.public.related['test:title'] = { labels: { ja: '出典名' } };
+  admitted.public.related['test:title'] = { type: 'schema:Property', labels: { ja: '出典名' } };
   admitted.public.subject.statements['test:retired'] = [
     {
       ...structuredClone(fixture.facts.date.source),
@@ -70,7 +70,7 @@ test('Screen refresh keeps corrections and exact uncertain requests; refusal ret
       await user.click(button(name, region));
       await new Promise((resolve) => setTimeout(resolve, 20));
     });
-  const reading = () => host.querySelector('section[aria-label]')!;
+  const reading = () => host.querySelector('[data-slot="screen-current-values"]')!;
   const mount = async () => {
     await act(async () => {
       root.render(
@@ -114,11 +114,16 @@ test('Screen refresh keeps corrections and exact uncertain requests; refusal ret
   try {
     await mount();
     expect(reading().textContent).toContain('Supplied assertion');
-    expect(reading().querySelector('dt[lang="ja"]')?.textContent).toBe('出典名');
+    expect(reading().querySelector('span[lang="ja"]')?.textContent).toContain('出典名');
     expect(reading().textContent).toContain('test:url');
     expect(reading().querySelectorAll('a[href="https://source.test/citation"]')).toHaveLength(1);
     expect(reading().textContent).toContain(`${m.correction_references()} 2`);
     expect(host.querySelector('a[href$="/authored"]')).not.toBeNull();
+    const task = [...host.querySelectorAll<HTMLDetailsElement>('[data-slot="specialist-task"]')].find(
+      (item) => item.querySelector('summary')?.textContent === m.facts_title(),
+    )!;
+    expect(task.open).toBe(false);
+    await act(async () => user.click(task.querySelector('summary')!));
     const date = admitted.release.properties['schema:datePublished']!.labels.en;
     await click(m.facts_edit_field(), host.querySelector(`section[aria-label="${date}"]`)!);
     const year = host.querySelector<HTMLInputElement>(`input[aria-label="${m.correction_year()}"]`)!;
@@ -126,6 +131,11 @@ test('Screen refresh keeps corrections and exact uncertain requests; refusal ret
       await user.clear(year);
       await user.type(year, '2027');
     });
+    await act(async () => user.click(task.querySelector('summary')!));
+    expect(task.open).toBe(false);
+    await act(async () => user.click(task.querySelector('summary')!));
+    expect(year.isConnected).toBe(true);
+    expect(year.value).toBe('2027');
     await click(m.facts_submit());
     expect(year.closest('fieldset[disabled]')).not.toBeNull();
     let finishRefresh!: (read: ScreenRead) => void;
@@ -176,18 +186,21 @@ test('Screen refresh keeps corrections and exact uncertain requests; refusal ret
     next = structuredClone(admitted);
     next.public!.subject.labels = { en: 'Recovered observatory' };
     await click(m.candidate_reload());
-    expect(reading().textContent).toContain('Recovered observatory');
+    expect(host.querySelector('header h2')?.textContent).toContain('Recovered observatory');
     const staleScalar: EditorRead = {
       ok: true,
       release: admitted.release,
-      public: { ...structuredClone(admitted.public.subject), labels: { en: 'Stale scalar reading' } },
+      public: {
+        ...structuredClone(admitted.public),
+        subject: { ...admitted.public.subject, labels: { en: 'Stale scalar reading' } },
+      },
       source: null,
     };
     finishScalar(staleScalar);
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
     });
-    expect(reading().textContent).toContain('Recovered observatory');
+    expect(host.querySelector('header h2')?.textContent).toContain('Recovered observatory');
     expect(host.textContent).not.toContain('Stale scalar reading');
     scalarRead = async () => scalar;
     next = { ok: false, reason: 'concealed' };

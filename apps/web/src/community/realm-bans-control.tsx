@@ -235,7 +235,11 @@ function TargetPreview({ target, headingLevel = 3 }: { target: RealmBanTarget; h
         <ContentItemHeading level={headingLevel} className="break-words font-medium">
           {account.displayName || `@${account.handle}`}
         </ContentItemHeading>
-        <p>@{account.handle}</p>
+        {account.displayName ? (
+          <p>
+            <bdi>@{account.handle}</bdi>
+          </p>
+        ) : null}
         {'movedTo' in account && account.movedTo ? (
           <p>{m.realm_bans_target_moved({ former: lookupHandle, current: account.movedTo })}</p>
         ) : null}
@@ -428,6 +432,7 @@ function RealmBansVisit({
   }
   const pageHeading = useRef<HTMLHeadingElement>(null);
   const currentListHeading = useRef<HTMLHeadingElement>(null);
+  const reasonField = useRef<HTMLTextAreaElement>(null);
   const banTrigger = useRef<HTMLButtonElement>(null);
   const restartAction = useRef<HTMLButtonElement>(null);
   const retryReadAction = useRef<HTMLButtonElement>(null);
@@ -1004,6 +1009,12 @@ function RealmBansVisit({
   }
 
   const disabled = busy || retry !== null;
+  const lookupDisabled = disabled || !query.trim() || target.state === 'pending';
+  const writeDenied =
+    result &&
+    !result.ok &&
+    result.reason === view.state &&
+    (view.state === 'forbidden' || view.state === 'signed-out' || view.state === 'closed');
   const validExpiryDraft = realmBanExpiryFromDraft(expiryDraft) !== null;
   if (!visible || !gate.current()) return null;
   return (
@@ -1054,7 +1065,7 @@ function RealmBansVisit({
       ) : null}
       {view.state !== 'ready' ? (
         <div className="space-y-3 rounded-xl bg-muted/40 p-4">
-          <p role="status" className="text-sm text-muted-foreground">
+          <p role={writeDenied ? 'alert' : 'status'} className="text-sm text-muted-foreground">
             {readMessage(view.state)}
           </p>
           {view.state === 'unavailable' ? (
@@ -1075,6 +1086,243 @@ function RealmBansVisit({
         </div>
       ) : (
         <>
+          <div className="min-w-0 divide-y divide-border border-y border-border">
+            <details className="min-w-0 open:pb-4">
+              <NativeDisclosureSummary
+                id={`${id}-authoring-context`}
+                className="min-h-11 cursor-pointer content-center whitespace-normal wrap-anywhere font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                {m.realm_bans_ban()}
+              </NativeDisclosureSummary>
+              <section aria-labelledby={`${id}-authoring-context`} className="min-w-0 space-y-4 pt-3">
+                <p className="max-w-prose text-sm text-muted-foreground">{m.realm_bans_help()}</p>
+                <form
+                  className="min-w-0 max-w-xl space-y-4"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    const expiresAt = realmBanExpiryFromDraft(expiryNow.current);
+                    if (
+                      expiresAt !== null &&
+                      gate.current() &&
+                      !working.current &&
+                      !uncertain.current &&
+                      !disabled &&
+                      selected &&
+                      banTrigger.current &&
+                      !banConfirmNow.current
+                    ) {
+                      makeReview('ban', selected.account.id, banTrigger.current, expiresAt);
+                      setBanConfirm(true);
+                    }
+                  }}
+                >
+                  <Field>
+                    <FieldLabel htmlFor={`${id}-account`}>{m.realm_bans_account()}</FieldLabel>
+                    <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center">
+                      <Input
+                        className="min-w-0 sm:flex-1"
+                        id={`${id}-account`}
+                        onKeyDown={(event) => {
+                          if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+                          event.preventDefault();
+                          if (!event.repeat && !lookupDisabled && !selected) void findTarget();
+                        }}
+                        required
+                        autoComplete="off"
+                        spellCheck={false}
+                        maxLength={2048}
+                        aria-invalid={target.state === 'invalid' || undefined}
+                        aria-describedby={
+                          target.state === 'invalid' ? `${id}-target-status ${id}-target-help` : `${id}-target-help`
+                        }
+                        value={query}
+                        disabled={disabled}
+                        onChange={(event) => {
+                          if (!gate.current() || working.current || uncertain.current) return;
+                          invalidateTarget();
+                          setQuery(event.target.value);
+                        }}
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className={realmBanActionClass}
+                        disabled={lookupDisabled}
+                        onClick={() => void findTarget()}
+                      >
+                        {m.realm_bans_target_lookup()}
+                      </Button>
+                    </div>
+                    <p id={`${id}-target-help`} className="text-sm text-muted-foreground">
+                      {m.realm_bans_target_help()}
+                    </p>
+                  </Field>
+                  {target.state === 'ready' ? (
+                    <div className="space-y-3">
+                      <TargetPreview target={target.target} />
+                      {selected ? (
+                        <p role="status" className="text-sm">
+                          {m.realm_bans_target_selected()}
+                        </p>
+                      ) : (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className={realmBanActionClass}
+                          disabled={disabled}
+                          onClick={() => {
+                            if (!gate.current() || working.current || uncertain.current) return;
+                            if (renderIntent !== intent.current || renderGeneration !== generation.current) return;
+                            intent.current++;
+                            reviewSequence.current++;
+                            focusRecovery.current = null;
+                            completedReview.current = null;
+                            setSelected(target.target);
+                            setBanConfirm(false);
+                            reasonField.current?.focus();
+                          }}
+                        >
+                          {m.realm_bans_target_select()}
+                        </Button>
+                      )}
+                    </div>
+                  ) : target.state !== 'idle' ? (
+                    <p id={`${id}-target-status`} role="status" className="text-sm">
+                      {targetMessage(target.state)}
+                    </p>
+                  ) : null}
+                  <Field>
+                    <FieldLabel htmlFor={`${id}-reason`}>{m.realm_bans_reason()}</FieldLabel>
+                    <Textarea
+                      ref={reasonField}
+                      id={`${id}-reason`}
+                      className="min-w-0 max-w-full"
+                      maxLength={1024}
+                      value={reason}
+                      disabled={disabled}
+                      onChange={(event) => editBanDraft(() => setReason(event.target.value))}
+                    />
+                  </Field>
+                  <BanExpiryField
+                    id={`${id}-ban-expiry`}
+                    value={expiryDraft}
+                    disabled={disabled}
+                    onChange={(value) => editBanDraft(() => setExpiryDraft(value))}
+                  />
+                  <Button
+                    ref={banTrigger}
+                    type="submit"
+                    className={realmBanActionClass}
+                    disabled={disabled || !selected || target.state !== 'ready' || !validExpiryDraft}
+                  >
+                    {m.realm_bans_ban()}
+                  </Button>
+                  {banConfirm && selected ? (
+                    <ManagementReview
+                      title={m.realm_bans_ban_confirm()}
+                      destructive
+                      aria-labelledby={`${id}-ban-confirm`}
+                    >
+                      <ContentItemHeading
+                        level={3}
+                        id={`${id}-ban-confirm`}
+                        className="line-clamp-none font-medium leading-6"
+                      >
+                        {m.realm_bans_ban_confirm()}
+                      </ContentItemHeading>
+                      <TargetPreview target={selected} headingLevel={4} />
+                      <dl className="min-w-0 text-sm">
+                        <div>
+                          <dt className="font-medium">{m.realm_bans_details_account()}</dt>
+                          <dd className="wrap-anywhere">
+                            <bdi>{selected.account.id}</bdi>
+                          </dd>
+                        </div>
+                      </dl>
+                      <p className="whitespace-pre-wrap wrap-anywhere text-sm">{reason || m.realm_bans_no_reason()}</p>
+                      <dl className="text-sm">
+                        <BanExpiryDetail expiresAt={banReview.current?.expiresAt} />
+                      </dl>
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          type="button"
+                          className={realmBanActionClass}
+                          disabled={disabled}
+                          onClick={(event) => void submitBan(event.currentTarget)}
+                        >
+                          {m.realm_bans_confirm_ban()}
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          className={realmBanActionClass}
+                          disabled={disabled}
+                          onClick={(event) => {
+                            const review = banReview.current;
+                            if (
+                              gate.current() &&
+                              !working.current &&
+                              review &&
+                              matchesReview(review, 'ban', selected.account.id)
+                            ) {
+                              const focused = document.activeElement === event.currentTarget;
+                              banReview.current = null;
+                              intent.current++;
+                              recoverFocus(review, event.currentTarget, 'trigger', generation.current, focused);
+                              setBanConfirm(false);
+                            }
+                          }}
+                        >
+                          {m.realm_bans_cancel()}
+                        </Button>
+                      </div>
+                    </ManagementReview>
+                  ) : null}
+                </form>
+              </section>
+            </details>
+            <details className="min-w-0 open:pb-4">
+              <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center whitespace-normal wrap-anywhere font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                {m.realm_bans_inspect_heading()}
+              </NativeDisclosureSummary>
+              <div className="min-w-0 pt-3">
+                <RealmBanCurrentControl
+                  key={renderGeneration}
+                  realmId={realmId}
+                  inspect={inspect}
+                  cursor={pageRead.current.cursor}
+                  gate={gate}
+                  disabled={disabled}
+                  unban={(observation, trigger, source) => {
+                    const expectedEpisode = realmBanEpisodeForUnban(observation.ban, realmId);
+                    if (
+                      !expectedEpisode ||
+                      !gate.current() ||
+                      working.current ||
+                      uncertain.current ||
+                      renderGeneration !== generation.current ||
+                      observation.input.realmId !== realmId ||
+                      observation.input.cursor !== pageRead.current.cursor ||
+                      observation.ban.accountId !== observation.input.accountId
+                    )
+                      return;
+                    const review = makeReview('unban', observation.input.accountId, trigger);
+                    void change(
+                      {
+                        realmId,
+                        accountId: observation.input.accountId,
+                        action: 'unban',
+                        expectedEpisode,
+                        reason: '',
+                        idempotencyKey: crypto.randomUUID(),
+                      },
+                      { review, source },
+                    );
+                  }}
+                />
+              </div>
+            </details>
+          </div>
           <section aria-labelledby={`${id}-current-heading`} className="min-w-0 space-y-4">
             <h3 ref={currentListHeading} tabIndex={-1} id={`${id}-current-heading`} className="font-semibold">
               {m.realm_bans_current()}
@@ -1222,228 +1470,6 @@ function RealmBansVisit({
               <p className="text-sm text-muted-foreground">{m.realm_bans_history_discarded()}</p>
             ) : null}
           </section>
-          <details className="min-w-0 border-t border-border pt-3">
-            <NativeDisclosureSummary
-              id={`${id}-authoring-context`}
-              className="cursor-pointer content-center whitespace-normal wrap-anywhere font-semibold"
-            >
-              {m.realm_bans_ban()}
-            </NativeDisclosureSummary>
-            <section aria-labelledby={`${id}-authoring-context`} className="min-w-0 space-y-4 pt-3">
-              <p className="max-w-prose text-sm text-muted-foreground">{m.realm_bans_help()}</p>
-              <form
-                className="min-w-0 max-w-xl space-y-4"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  const expiresAt = realmBanExpiryFromDraft(expiryNow.current);
-                  if (
-                    expiresAt !== null &&
-                    gate.current() &&
-                    !working.current &&
-                    !uncertain.current &&
-                    !disabled &&
-                    selected &&
-                    banTrigger.current &&
-                    !banConfirmNow.current
-                  ) {
-                    makeReview('ban', selected.account.id, banTrigger.current, expiresAt);
-                    setBanConfirm(true);
-                  }
-                }}
-              >
-                <Field>
-                  <FieldLabel htmlFor={`${id}-account`}>{m.realm_bans_account()}</FieldLabel>
-                  <Input
-                    id={`${id}-account`}
-                    required
-                    autoComplete="off"
-                    spellCheck={false}
-                    maxLength={2048}
-                    aria-describedby={`${id}-target-help`}
-                    value={query}
-                    disabled={disabled}
-                    onChange={(event) => {
-                      if (!gate.current() || working.current || uncertain.current) return;
-                      invalidateTarget();
-                      setQuery(event.target.value);
-                    }}
-                  />
-                  <p id={`${id}-target-help`} className="text-sm text-muted-foreground">
-                    {m.realm_bans_target_help()}
-                  </p>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className={realmBanActionClass}
-                    disabled={disabled || !query.trim() || target.state === 'pending'}
-                    onClick={() => void findTarget()}
-                  >
-                    {m.realm_bans_target_lookup()}
-                  </Button>
-                </Field>
-                {target.state === 'ready' ? (
-                  <div className="space-y-3">
-                    <TargetPreview target={target.target} />
-                    {selected ? (
-                      <p role="status" className="text-sm">
-                        {m.realm_bans_target_selected()}
-                      </p>
-                    ) : (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className={realmBanActionClass}
-                        disabled={disabled}
-                        onClick={() => {
-                          if (!gate.current() || working.current || uncertain.current) return;
-                          if (renderIntent !== intent.current || renderGeneration !== generation.current) return;
-                          intent.current++;
-                          reviewSequence.current++;
-                          focusRecovery.current = null;
-                          completedReview.current = null;
-                          setSelected(target.target);
-                          setBanConfirm(false);
-                        }}
-                      >
-                        {m.realm_bans_target_select()}
-                      </Button>
-                    )}
-                  </div>
-                ) : target.state !== 'idle' ? (
-                  <p role="status" className="text-sm">
-                    {targetMessage(target.state)}
-                  </p>
-                ) : null}
-                <Field>
-                  <FieldLabel htmlFor={`${id}-reason`}>{m.realm_bans_reason()}</FieldLabel>
-                  <Textarea
-                    id={`${id}-reason`}
-                    className="min-w-0 max-w-full"
-                    maxLength={1024}
-                    value={reason}
-                    disabled={disabled}
-                    onChange={(event) => editBanDraft(() => setReason(event.target.value))}
-                  />
-                </Field>
-                <BanExpiryField
-                  id={`${id}-ban-expiry`}
-                  value={expiryDraft}
-                  disabled={disabled}
-                  onChange={(value) => editBanDraft(() => setExpiryDraft(value))}
-                />
-                <Button
-                  ref={banTrigger}
-                  type="submit"
-                  className={realmBanActionClass}
-                  disabled={disabled || !selected || target.state !== 'ready' || !validExpiryDraft}
-                >
-                  {m.realm_bans_ban()}
-                </Button>
-                {banConfirm && selected ? (
-                  <ManagementReview
-                    title={m.realm_bans_ban_confirm()}
-                    destructive
-                    aria-labelledby={`${id}-ban-confirm`}
-                  >
-                    <ContentItemHeading
-                      level={3}
-                      id={`${id}-ban-confirm`}
-                      className="line-clamp-none font-medium leading-6"
-                    >
-                      {m.realm_bans_ban_confirm()}
-                    </ContentItemHeading>
-                    <TargetPreview target={selected} headingLevel={4} />
-                    <dl className="min-w-0 text-sm">
-                      <div>
-                        <dt className="font-medium">{m.realm_bans_details_account()}</dt>
-                        <dd className="wrap-anywhere">
-                          <bdi>{selected.account.id}</bdi>
-                        </dd>
-                      </div>
-                    </dl>
-                    <p className="whitespace-pre-wrap wrap-anywhere text-sm">{reason || m.realm_bans_no_reason()}</p>
-                    <dl className="text-sm">
-                      <BanExpiryDetail expiresAt={banReview.current?.expiresAt} />
-                    </dl>
-                    <div className="flex flex-wrap gap-2">
-                      <Button
-                        type="button"
-                        className={realmBanActionClass}
-                        disabled={disabled}
-                        onClick={(event) => void submitBan(event.currentTarget)}
-                      >
-                        {m.realm_bans_confirm_ban()}
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        className={realmBanActionClass}
-                        disabled={disabled}
-                        onClick={(event) => {
-                          const review = banReview.current;
-                          if (
-                            gate.current() &&
-                            !working.current &&
-                            review &&
-                            matchesReview(review, 'ban', selected.account.id)
-                          ) {
-                            const focused = document.activeElement === event.currentTarget;
-                            banReview.current = null;
-                            intent.current++;
-                            recoverFocus(review, event.currentTarget, 'trigger', generation.current, focused);
-                            setBanConfirm(false);
-                          }
-                        }}
-                      >
-                        {m.realm_bans_cancel()}
-                      </Button>
-                    </div>
-                  </ManagementReview>
-                ) : null}
-              </form>
-            </section>
-          </details>
-          <details className="min-w-0 border-t border-border pt-3">
-            <NativeDisclosureSummary className="cursor-pointer content-center whitespace-normal wrap-anywhere font-semibold">
-              {m.realm_bans_inspect_heading()}
-            </NativeDisclosureSummary>
-            <div className="min-w-0 pt-3">
-              <RealmBanCurrentControl
-                key={renderGeneration}
-                realmId={realmId}
-                inspect={inspect}
-                cursor={pageRead.current.cursor}
-                gate={gate}
-                disabled={disabled}
-                unban={(observation, trigger, source) => {
-                  const expectedEpisode = realmBanEpisodeForUnban(observation.ban, realmId);
-                  if (
-                    !expectedEpisode ||
-                    !gate.current() ||
-                    working.current ||
-                    uncertain.current ||
-                    renderGeneration !== generation.current ||
-                    observation.input.realmId !== realmId ||
-                    observation.input.cursor !== pageRead.current.cursor ||
-                    observation.ban.accountId !== observation.input.accountId
-                  )
-                    return;
-                  const review = makeReview('unban', observation.input.accountId, trigger);
-                  void change(
-                    {
-                      realmId,
-                      accountId: observation.input.accountId,
-                      action: 'unban',
-                      expectedEpisode,
-                      reason: '',
-                      idempotencyKey: crypto.randomUUID(),
-                    },
-                    { review, source },
-                  );
-                }}
-              />
-            </div>
-          </details>
           {selectedMember && selectedMember.realmId === realmId ? (
             <section
               aria-labelledby={`${id}-selected-member-heading`}
@@ -1618,7 +1644,7 @@ function RealmBansVisit({
             />
           ))
         : null}
-      {result && !result.ok ? (
+      {result && !result.ok && !writeDenied ? (
         <div role="alert" className="space-y-3 rounded-xl border border-destructive/30 p-4 text-sm">
           <p>{writeMessage(result.reason)}</p>
           {retry ? (

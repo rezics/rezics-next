@@ -174,6 +174,17 @@ test('new rule corrects native text before capture and accepts raw scalar bounda
     await ui.submit();
     expect(calls).toHaveLength(0);
     expect(ui.labelled(m.library_collection_title()).getAttribute('aria-invalid')).toBe('true');
+    expect(document.activeElement).toBe(ui.labelled(m.library_collection_title()));
+    expect(ui.host.querySelectorAll('h1')).toHaveLength(1);
+    for (const id of ['rule-conditions', 'rule-draft-review']) {
+      expect(ui.host.querySelector(`a[href="#${id}"]`)).not.toBeNull();
+      expect(ui.host.querySelector(`#${id}`)?.getAttribute('tabindex')).toBe('-1');
+    }
+    await ui.fill(m.library_collection_title(), 'Winter reading');
+    await ui.fill(m.library_collection_description(), 'a'.repeat(2001));
+    await ui.submit();
+    expect(document.activeElement).toBe(ui.labelled(m.library_collection_description()));
+    expect(calls).toHaveLength(0);
     const title = ' ' + '😀'.repeat(199),
       description = '\n' + '😀'.repeat(1999);
     await ui.fill(m.library_collection_title(), title);

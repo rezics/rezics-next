@@ -1,3 +1,5 @@
+import { chooseSelectValue } from './select-option';
+import { RelationSignIn } from '../features/catalogue/relation-visit';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from '@tanstack/react-router';
@@ -276,8 +278,14 @@ function DenialExample({ nonGlobal = false }: { nonGlobal?: boolean }) {
     >
       <AppShell>
         <main className="mx-auto w-full max-w-5xl space-y-4 p-4 sm:p-8">
-          <h1 className="font-sans text-3xl font-semibold">{m.character_relationships_title()}</h1>
-          <p role="status">{nonGlobal ? m.relation_context() : m.character_relationships_signed_out()}</p>
+          {nonGlobal ? (
+            <p role="status">{m.relation_context()}</p>
+          ) : (
+            <RelationSignIn
+              title={m.character_relationships_title()}
+              message={m.character_relationships_signed_out()}
+            />
+          )}
         </main>
       </AppShell>
     </PatternStory>
@@ -331,7 +339,17 @@ export const IndependentStreamRetry: Story = {
 };
 export const UnavailableAndDenied: Story = { args: { scenario: 'unavailable' } };
 export const ReadDenied: Story = { args: { scenario: 'denied' } };
-export const AnonymousDenied: Story = { render: () => <DenialExample /> };
+export const AnonymousDenied: Story = {
+  render: () => <DenialExample />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole('link', { name: m.account_sign_in() })).toHaveAttribute(
+      'href',
+      expect.stringContaining('character-relationships'),
+    );
+    await expect(canvas.queryByRole('button', { name: m.character_relationships_correct() })).toBeNull();
+  },
+};
 export const NonGlobalUnsupported: Story = { render: () => <DenialExample nonGlobal /> };
 export const PreviousPage: Story = {
   play: async ({ canvasElement }) => {
@@ -397,5 +415,23 @@ export const UnknownCommandKeepsTheOriginalDescriptor: Story = {
     await editor.findByText(m.candidate_unavailable());
     await userEvent.click(confirmation.getByRole('button', { name: m.relation_propose() }));
     await editor.findByText(m.relation_proposed());
+  },
+};
+
+export const SwitchToRelationship: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const stream = await canvas.findByRole('combobox', { name: m.character_relationships_stream() });
+    await chooseSelectValue(stream, 'forward:wdt:P26');
+    const companions = await canvas.findAllByRole('link', { name: 'The companion' });
+    const row = companions.find((link) => link.hasAttribute('aria-labelledby'))?.closest('li');
+    if (!row) throw new Error('Missing relationship row');
+    await userEvent.click(within(row).getByRole('button', { name: m.character_relationships_correct() }));
+    const name = m.rw_relations_draft({ number: '1' });
+    const draft = await canvas.findByRole('region', { name });
+    await expect(within(draft).getByRole('heading', { name: m.relation_title() })).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name }));
+    await expect(draft).toHaveFocus();
+    await expect(canvas.queryByRole('link', { name: 'Autumn work' })).toBeNull();
   },
 };

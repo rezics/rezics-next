@@ -5,6 +5,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 import { createKernelClient } from '@rezics/client';
 import * as start from '../.storybook/react-start';
+import { RealmHomeActions, type RealmFollowSession } from '../src/community/realm-home-actions';
+import type { NativeRealmHomeObservation } from '../src/community/realm-home-native';
 import { RealmHomeDetails, RealmHomeHeader } from '../src/community/realm-home-header';
 import type { RealmPresentationImage } from '../src/threads/board-community-source';
 import type { RealmAppearanceSnapshot } from '../src/community/realm-presentation';
@@ -142,6 +144,65 @@ async function render(content: ReactNode) {
   window.document.body.innerHTML = html;
   return { html, document: window.document as Document, close: () => window.happyDOM.abort() };
 }
+
+test('the discussion link follows current participation independently of membership and Join', async () => {
+  const targetId = '0192f3a0-6c1e-7b2a-9d4e-000000000001';
+  function actions(
+    session: RealmFollowSession,
+    viewer: NativeRealmHomeObservation['viewer'],
+    participate: NativeRealmHomeObservation['actions']['participate'],
+    current = true,
+  ) {
+    const observation: NativeRealmHomeObservation = {
+      viewer,
+      actions: { participate, join: 'unavailable', leave: 'denied', manage: 'denied', claim: 'unavailable' },
+    };
+    return (
+      <RealmHomeActions
+        session={session}
+        locale="en"
+        returnTo={`/en/realms/${targetId}`}
+        targetId={targetId}
+        Follow={({ renderAction }) => renderAction?.({ following: false, entry: null }) ?? null}
+        moreActions={() => null}
+        discussion={{ observation, current: () => current }}
+      />
+    );
+  }
+
+  const member = { state: 'member', membership: 'member' } as const;
+  const visitor = { state: 'member', membership: 'none' } as const;
+  const anonymous = { state: 'anonymous' } as const;
+  const view = await render(
+    <>
+      <section>{actions('signed-in', member, 'admitted')}</section>
+      <section>{actions('signed-in', visitor, 'admitted')}</section>
+      <section>{actions('signed-out', anonymous, 'sign-in')}</section>
+      <section>{actions('signed-in', visitor, 'denied')}</section>
+      <section>{actions('signed-in', member, 'banned')}</section>
+      <section>{actions('signed-in', member, 'unavailable')}</section>
+      <section>{actions('signed-in', anonymous, 'sign-in')}</section>
+      <section>{actions('signed-out', member, 'admitted')}</section>
+      <section>{actions('unknown', anonymous, 'sign-in')}</section>
+      <section>{actions('signed-in', member, 'admitted', false)}</section>
+    </>,
+  );
+  try {
+    const [joined, eligible, guest, ...withheld] = view.document.querySelectorAll('section');
+    for (const section of [joined, eligible]) {
+      const link = section!.querySelector('a')!;
+      expect(link.textContent).toContain(m.board_start_thread());
+      expect(link.getAttribute('href')).toBe(`/discussions/new/${targetId}`);
+      expect(link.getAttribute('role')).not.toBe('button');
+    }
+    expect(guest!.querySelector('button')!.textContent).toContain(m.board_start_thread());
+    expect(guest!.querySelector('a')).toBeNull();
+    expect(withheld).toHaveLength(7);
+    for (const section of withheld) expect(section.textContent).not.toContain(m.board_start_thread());
+  } finally {
+    await view.close();
+  }
+});
 
 test('routed identity keeps one member count and reserves artwork and credits for the full About page', async () => {
   const { page } = await load();

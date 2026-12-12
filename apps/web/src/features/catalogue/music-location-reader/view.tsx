@@ -134,7 +134,7 @@ export function MusicLocationWindow({
                 type="button"
                 aria-pressed={stream.key === selected}
                 disabled={disabled || (stream.key === selected && !failure)}
-                className={cn(buttonVariants({ variant: 'outline' }), action)}
+                className={cn(buttonVariants({ variant: selected === stream.key ? 'secondary' : 'outline' }), action)}
                 onClick={() => void reading.select(stream.key)}
               >
                 <span lang={stream.label.lang ?? undefined}>{stream.label.text}</span>
@@ -159,8 +159,8 @@ export function MusicLocationWindow({
           className="min-w-0 space-y-4 border-t border-border pt-4"
           aria-label={retained ? m.music_location_retained({}, options) : m.music_location_accepted({}, options)}
         >
-          <header className="min-w-0 space-y-2">
-            <p role="status" className="font-medium" data-slot="music-location-accepted">
+          <header className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+            <p role="status" className="text-sm text-muted-foreground" data-slot="music-location-accepted">
               {retained ? m.music_location_retained({}, options) : m.music_location_accepted({}, options)}
             </p>
             <p className="text-lg font-semibold">
@@ -206,14 +206,17 @@ export function MusicLocationWindow({
                     : undefined;
                   return (
                     <li key={`${row.holder}:${row.statementId}`} data-slot="music-location-row" className="min-w-0">
-                      <ContentItemFrame as="div" className="min-w-0 space-y-4 py-4 [overflow-wrap:anywhere]">
+                      <ContentItemFrame
+                        as="div"
+                        className="grid min-w-0 items-baseline gap-x-5 gap-y-2 py-3 [overflow-wrap:anywhere] sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"
+                      >
                         <header className="min-w-0 space-y-2">
                           <h3 className="text-base font-semibold" lang={summary?.label?.language}>
                             {summary?.label?.value || m.work_parts_unresolved({}, options)}
                           </h3>
                         </header>
                         {summary && href ? (
-                          <div className="flex min-w-0 flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-4">
+                          <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 sm:justify-end">
                             <p className="min-w-0 text-sm text-muted-foreground">
                               <span>{m.album_tracks_kind({}, options)}: </span>
                               <span lang={type?.lang ?? undefined}>{type?.text || summary.type}</span>
@@ -231,7 +234,7 @@ export function MusicLocationWindow({
                           </div>
                         ) : null}
                         {row.statement?.qualifiers.length ? (
-                          <div className="min-w-0 rounded-md bg-muted/40 p-3 sm:p-4">
+                          <div className="col-span-full min-w-0">
                             <dl className="grid min-w-0 gap-x-4 gap-y-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
                               {row.statement.qualifiers.map((snak, index) => (
                                 <div key={index} className="min-w-0">
@@ -249,11 +252,11 @@ export function MusicLocationWindow({
                             </dl>
                           </div>
                         ) : !row.statement ? (
-                          <p role="status" className="rounded-md bg-muted/40 p-3 sm:p-4">
+                          <p role="status" className="col-span-full text-sm text-muted-foreground">
                             {m.work_parts_assertion_unavailable({}, options)}
                           </p>
                         ) : null}
-                        <details className="min-w-0 border-t border-border pt-3">
+                        <details className="col-span-full min-w-0 text-sm text-muted-foreground">
                           <NativeDisclosureSummary className={`${action} cursor-pointer font-medium`}>
                             {m.sources_citations({}, options)}
                           </NativeDisclosureSummary>

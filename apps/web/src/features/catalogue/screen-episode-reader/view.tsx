@@ -6,7 +6,7 @@ import { pickText } from '@rezics/composition';
 import type { Release } from '@rezics/definitions';
 import { ChevronRight } from 'lucide-react';
 import { ContentItemHeading } from '@rezics/ui/content-item';
-import { buttonVariants } from '@rezics/ui/shadcn/button';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { PlainLink, type PageLink, type Snak, type Stmt, spoilerLevel } from '../../pages/shared';
 import { ValueExplanationEntry } from '../value-explanation-entry';
 import { m } from '../../../paraglide/messages.js';
@@ -151,9 +151,12 @@ export function ScreenEpisodeList({
   const seasonShelf = entries.length > 0 && entries.every((entry) => entry.type === 'schema:TVSeason');
   const failed = read && !read.ok ? read : undefined;
   const returnedSelection = screenEpisodeSelection(origin.searchStr);
-  const [selectionState, setSelectionState] = useState<{ visitKey: string; membershipId?: string }>({ visitKey });
-  if (selectionState.visitKey !== visitKey) setSelectionState({ visitKey });
-  const selected = returnedSelection ?? selectionState.membershipId;
+  // The return address seeds the disclosure once. It is not a permanent override of the reader's choice.
+  const initial = { visitKey, returnedSelection, selected: returnedSelection };
+  const [selection, setSelection] = useState(initial);
+  const sameVisit = selection.visitKey === visitKey && selection.returnedSelection === returnedSelection;
+  if (!sameVisit) setSelection(initial);
+  const selected = sameVisit ? selection.selected : returnedSelection;
   const selectionMissing =
     !!returnedSelection && read?.ok && !read.entries.some((entry) => entry.membershipId === returnedSelection);
   const startHref =
@@ -257,19 +260,16 @@ export function ScreenEpisodeList({
               <div className={cn('min-w-0 py-3 sm:py-4', seasonShelf && 'h-full sm:py-0')}>
                 <div
                   className={cn(
-                    'flex min-w-0 flex-wrap items-start gap-x-4 gap-y-2 sm:flex-nowrap',
-                    seasonShelf && 'sm:flex-col',
+                    'grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 sm:gap-x-5',
+                    seasonShelf && 'sm:grid-cols-1 sm:gap-2',
                   )}
                 >
-                  {entry.position !== undefined ? (
-                    <p className="min-w-0 max-w-full shrink-0 rounded-md bg-muted px-2 py-1 text-sm text-muted-foreground sm:max-w-24">
-                      <span className="sr-only">{m.screen_episode_position({}, o)}: </span>
-                      <span dir="auto" className="[overflow-wrap:anywhere]">
-                        {entry.position}
-                      </span>
-                    </p>
-                  ) : null}
-                  <div className={cn('flex min-w-0 flex-1 items-start gap-3', seasonShelf && 'sm:w-full sm:flex-col')}>
+                  <div
+                    className={cn(
+                      'col-span-full flex min-w-0 items-start gap-3 sm:col-span-1',
+                      seasonShelf && 'sm:w-full sm:flex-col',
+                    )}
+                  >
                     {entry.cover ? (
                       <Cover
                         subject={{ id: entry.id, title: label, types: [entry.type] }}
@@ -288,6 +288,19 @@ export function ScreenEpisodeList({
                       />
                     ) : null}
                     <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+                        <p lang={entry.typeLabel.lang ?? undefined} className="text-sm text-muted-foreground">
+                          {entry.typeLabel.text || fallback}
+                        </p>
+                        {entry.position !== undefined ? (
+                          <p className="min-w-0 text-sm font-medium text-muted-foreground tabular-nums">
+                            <span>{m.screen_episode_position({}, o)}: </span>
+                            <span dir="auto" className="[overflow-wrap:anywhere]">
+                              {entry.position}
+                            </span>
+                          </p>
+                        ) : null}
+                      </div>
                       <div
                         onClickCapture={(event) =>
                           visit?.onEntryNavigate(href, event as unknown as MouseEvent<HTMLAnchorElement>)
@@ -296,30 +309,28 @@ export function ScreenEpisodeList({
                         <Link
                           href={href}
                           {...(entry.language ? { lang: entry.language } : {})}
-                          className={cn(buttonVariants({ variant: 'link' }), actionClass, 'underline')}
+                          className="inline-block min-h-8 max-w-full py-1 text-base font-semibold leading-snug underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [overflow-wrap:anywhere]"
                         >
                           {label}
                         </Link>
                       </div>
-                      <p
-                        lang={entry.typeLabel.lang ?? undefined}
-                        className="text-sm text-muted-foreground [overflow-wrap:anywhere]"
-                      >
-                        {entry.typeLabel.text || fallback}
-                      </p>
                     </div>
                   </div>
-                  <button
+                  <Button
+                    variant="ghost"
+                    size="sm"
                     type="button"
-                    className={cn(buttonVariants({ variant: 'ghost' }), actionClass, 'shrink-0 text-sm')}
+                    className={cn(
+                      actionClass,
+                      'col-span-full justify-self-start px-1 text-sm text-primary sm:col-span-1 sm:max-w-52 sm:justify-self-end pointer-coarse:min-h-11',
+                      seasonShelf && 'sm:justify-self-start',
+                    )}
                     aria-expanded={expanded}
                     {...(expanded ? { 'aria-controls': `screen-episode-evidence-${entry.membershipId}` } : {})}
-                    onClick={() =>
-                      setSelectionState({ visitKey, ...(expanded ? {} : { membershipId: entry.membershipId }) })
-                    }
+                    onClick={() => setSelection({ ...initial, selected: expanded ? undefined : entry.membershipId })}
                   >
                     {expanded ? m.screen_episode_reader_hide_evidence({}, o) : m.screen_episode_reader_inspect({}, o)}
-                  </button>
+                  </Button>
                 </div>
                 {expanded ? <MembershipEvidence entry={entry} release={release} locale={locale} link={Link} /> : null}
               </div>
@@ -331,7 +342,7 @@ export function ScreenEpisodeList({
                 tabIndex={-1}
                 aria-current={expanded ? 'true' : undefined}
                 data-screen-member-type={entry.type}
-                className="min-w-0 [overflow-wrap:anywhere] "
+                className="min-w-0 scroll-mt-20 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-current:border-s-2 aria-current:border-primary aria-current:ps-3"
               >
                 {spoilerLevel(statement as unknown as Stmt) > readerSpoilerLevel ? (
                   <SpoilerGate

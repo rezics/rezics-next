@@ -1,5 +1,6 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { SubjectTermsEntry } from './subject-terms-entry';
+import { WorkFactScope, WorkIdentity, workLink } from './work-identity';
+import { WorkSections, workSectionTarget } from './work-sections';
 import {
   CatalogueCurrentReading,
   catalogueEditor,
@@ -11,10 +12,9 @@ import { pickText } from '@rezics/composition';
 import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { ContentItemFrame } from '@rezics/ui/content-item';
-import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
-import { CorrectionIdentityDetails } from './correction-identity-details';
 import { m } from '../../paraglide/messages.js';
 import { ViewHeading } from '../pages/view-heading';
 import { subjectHref } from '../../subject/subject-href';
@@ -63,7 +63,6 @@ export type LiteraryTransport = Pick<CreateFormTransport, 'submit' | 'read'> & {
 type Ready = Extract<LiteraryRead, { ok: true }>;
 type InitialRow = { id: string; statement: StatementInput };
 const editableInitialFacts = () => true;
-const wrappingLink = 'max-w-full whitespace-normal break-words';
 const keyboardFocus = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 const touchAction = 'max-md:w-full pointer-coarse:w-full';
 const disclosureSummary = `min-h-7 min-w-0 cursor-pointer break-words text-xl font-semibold ${keyboardFocus} [overflow-wrap:anywhere]`;
@@ -672,7 +671,7 @@ function LiteraryProfileLive({
     <header className="space-y-3">
       <ViewHeading
         label={m.literary_title({}, o)}
-        headingClassName={!id ? `font-sans ${keyboardFocus}` : 'font-sans'}
+        headingClassName={!id ? `font-sans ${keyboardFocus}` : 'font-sans text-lg sm:text-xl'}
         headingRef={!id ? creationHeading : undefined}
         headingTabIndex={!id ? -1 : undefined}
       />
@@ -978,7 +977,7 @@ function LiteraryCorrection({
   const current = read?.current;
   const subject = current?.public.subject;
   const title = pickText(subject?.labels ?? {}, locale);
-  const typeName = pickText(read?.release.types[subject?.type ?? '']?.labels ?? {}, locale);
+  const section = useId();
   const href = subject ? subjectHref({ id: subject.id, label: title.text }, locale).href : '';
   const visible = !!current && session === 'signed-in';
   const lifetime = useEditorLifetime();
@@ -992,62 +991,61 @@ function LiteraryCorrection({
   return (
     <CatalogueCurrentReading visible={visible} ready={visible} revision={revision}>
       <article className="mx-auto min-w-0 w-full max-w-4xl space-y-6 py-6">
-        {heading}
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0 flex-1 basis-64">{heading}</div>
+          <Button variant="outline" className={touchAction} disabled={fetching} onClick={reload}>
+            {m.correction_reload({}, o)}
+          </Button>
+        </div>
         {pending && <p role="status">{m.candidate_loading({}, o)}</p>}
         {!current && !pending && <EditorFailure locale={locale} reason={failure ?? 'unavailable'} />}
-        <Button variant="outline" className={touchAction} disabled={fetching} onClick={reload}>
-          {m.correction_reload({}, o)}
-        </Button>
         {subject && read && (
           <>
-            <section aria-label={m.literary_identity({}, o)} className="min-w-0 space-y-4">
-              <h2 className="min-w-0 max-w-full whitespace-normal break-words [overflow-wrap:anywhere] font-sans text-2xl font-semibold">
-                <a
-                  lang={title.lang ?? undefined}
-                  href={href}
-                  className={`inline-flex min-h-7 min-w-0 items-center underline ${wrappingLink} ${keyboardFocus} [overflow-wrap:anywhere]`}
-                >
-                  {title.text || m.subject_value_unlabelled({}, o)}
-                </a>
-              </h2>
-              <p
-                className="min-w-0 max-w-full whitespace-normal break-words [overflow-wrap:anywhere]"
-                lang={typeName.lang ?? undefined}
-              >
-                {typeName.text || m.guide_missing({}, o)}
-              </p>
-              <p className="text-sm font-medium">{m.specialist_identity_scope({}, o)}</p>
-              <p className="text-muted-foreground">{m.literary_intro({}, o)}</p>
-              <p className="text-sm text-muted-foreground">{m.literary_grain({}, o)}</p>
-              <SubjectTermsEntry
-                id={subject.id}
-                label={title.text}
-                locale={locale}
-                className={buttonVariants({ variant: 'outline', className: `${wrappingLink} ${keyboardFocus}` })}
-              />
-            </section>
-            <nav className="flex min-w-0 flex-wrap gap-3">
+            <WorkIdentity
+              subject={subject}
+              release={read.release}
+              locale={locale}
+              name={m.literary_identity({}, o)}
+              href={href}
+              help={
+                <>
+                  <p>{m.literary_intro({}, o)}</p>
+                  <p>{m.literary_grain({}, o)}</p>
+                  <p>{m.facts_intro({}, o)}</p>
+                </>
+              }
+            >
               {visit && (
-                <a className={buttonVariants({ variant: 'outline', className: wrappingLink })} href={visit.source}>
+                <a className={workLink} href={visit.source}>
                   {m.literary_visit_return({}, o)}
                 </a>
               )}
-              <a className={buttonVariants({ variant: 'outline', className: wrappingLink })} href={href}>
+              <a className={workLink} href={href}>
                 {m.candidate_view_public({}, o)}
               </a>
-              <a className={buttonVariants({ variant: 'outline', className: wrappingLink })} href={`${href}/changes`}>
+              <a className={workLink} href={`${href}/changes`}>
                 {m.changes_title({}, o)}
               </a>
               <PublicationEditorEntry work={subject.id} locale={locale} />
-            </nav>
-            {subject.type === 'schema:Book' && (
-              <BookRealmPublication
-                key={subject.id}
-                work={subject.id}
-                title={title.text || m.subject_value_unlabelled({}, o)}
+            </WorkIdentity>
+            {visible && privateFields && (
+              <WorkSections
+                title={m.literary_title({}, o)}
+                locale={locale}
+                sections={[
+                  { id: section + '-bibliography', label: m.literary_bibliography({}, o) },
+                  ...(privateFields.relations.length
+                    ? [{ id: section + '-relations', label: m.literary_relations({}, o) }]
+                    : []),
+                  ...(privateFields.authored.length
+                    ? [{ id: section + '-authored', label: m.authored_title({}, o) }]
+                    : []),
+                  ...(subject.type === 'schema:Book'
+                    ? [{ id: section + '-publication', label: m.rw_works_publication({}, o) }]
+                    : []),
+                ]}
               />
             )}
-            <CorrectionIdentityDetails subject={subject} locale={locale} />
           </>
         )}
         {current && session !== 'signed-in' && (
@@ -1068,8 +1066,22 @@ function LiteraryCorrection({
                 observe={observe}
               />
             )}
-            <section aria-label={visible ? m.literary_bibliography({}, o) : undefined} className="space-y-4">
-              {visible && <h2 className="text-xl font-semibold">{m.literary_bibliography({}, o)}</h2>}
+            <section
+              aria-label={visible ? m.literary_bibliography({}, o) : undefined}
+              className="min-w-0 space-y-3 [&>article]:p-0"
+            >
+              {visible && current && (
+                <>
+                  <h2
+                    id={section + '-bibliography'}
+                    tabIndex={-1}
+                    className={`${workSectionTarget} text-xl font-semibold`}
+                  >
+                    {m.literary_bibliography({}, o)}
+                  </h2>
+                  <WorkFactScope read={current} locale={locale} href={href} />
+                </>
+              )}
               <LiteraryFacts
                 initial={privateRead.current}
                 locale={locale}
@@ -1088,7 +1100,10 @@ function LiteraryCorrection({
               >
                 {visible && (
                   <>
-                    <NativeDisclosureSummary className={disclosureSummary}>
+                    <NativeDisclosureSummary
+                      id={section + '-relations'}
+                      className={`${workSectionTarget} ${disclosureSummary}`}
+                    >
                       {m.literary_relations({}, o)}
                     </NativeDisclosureSummary>
                     <p className="my-4 break-words text-sm text-muted-foreground [overflow-wrap:anywhere]">
@@ -1108,7 +1123,10 @@ function LiteraryCorrection({
               >
                 {visible && (
                   <>
-                    <NativeDisclosureSummary className={disclosureSummary}>
+                    <NativeDisclosureSummary
+                      id={section + '-authored'}
+                      className={`${workSectionTarget} ${disclosureSummary}`}
+                    >
                       {m.authored_title({}, o)}
                     </NativeDisclosureSummary>
                     <p className="my-4 break-words text-sm text-muted-foreground [overflow-wrap:anywhere]">
@@ -1120,6 +1138,21 @@ function LiteraryCorrection({
               </details>
             )}
           </>
+        )}
+        {subject?.type === 'schema:Book' && (
+          <div
+            tabIndex={-1}
+            role="group"
+            aria-label={m.rw_works_publication({}, o)}
+            id={section + '-publication'}
+            className={workSectionTarget}
+          >
+            <BookRealmPublication
+              key={subject.id}
+              work={subject.id}
+              title={title.text || m.subject_value_unlabelled({}, o)}
+            />
+          </div>
         )}
       </article>
     </CatalogueCurrentReading>
@@ -1141,6 +1174,7 @@ function LiteraryFacts({
   const active = useCurrentReadingActive();
   return (
     <SubjectFacts
+      embedded
       {...props}
       transport={{
         ...transport,

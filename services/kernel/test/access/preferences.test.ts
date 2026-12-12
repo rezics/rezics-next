@@ -1,7 +1,12 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { createKernelClient, readLauncherPreferences, writeLauncherPreferences } from '@rezics/client';
 import { editorCommandIds } from '@rezics/editor/preferences';
 import { DEFAULT_NOTIFICATIONS } from '../../src/access/notification-kinds.ts';
-import { withReadingPreferencePage, type AccountPreferences } from '../../src/access/preferences.ts';
+import {
+  readAccountPreferences,
+  withReadingPreferencePage,
+  type AccountPreferences,
+} from '../../src/access/preferences.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { receiptKeyCandidates } from '../../src/command/receipt-key.ts';
@@ -27,6 +32,7 @@ function shown(
       suitability: value.suitability ?? 'blur',
       shelf: value.shelf ?? {},
       editor: value.editor ?? {},
+      launcher: {},
       notifications: { ...DEFAULT_NOTIFICATIONS, ...value.notifications },
       version: value.version,
     },
@@ -110,6 +116,104 @@ afterAll(async () => {
   } finally {
     await db?.close();
   }
+});
+
+test('a player reviews portable Launcher settings on two devices, detects a stale edit and clears only Launcher', async () => {
+  const { accountId, bearer } = await fixture.person('preferences-launcher');
+  const device = () =>
+    createKernelClient('https://kernel.test', {
+      fetch: ((input, init) => kernel.handle(new Request(input, init))) as typeof fetch,
+      headers: { authorization: `Bearer ${bearer}` },
+    });
+  const home = device();
+  const away = device();
+  const initialEvents = await preferenceEventCount(accountId);
+  const initial = await readLauncherPreferences(away, accountId);
+  expect(initial).toEqual({ version: 0, launcher: {}, writable: true });
+  const launcher = {
+    overlay: { enabled: false, shortcut: 'ctrl-shift-f9' as const },
+    favoriteExtensions: ['community.swamp', 'studio.mod-loader'],
+  };
+  const review = { expectedVersion: 0, launcher, key: Bun.randomUUIDv7() };
+  const saved = await writeLauncherPreferences(home, accountId, review);
+  expect(saved).toEqual({ version: 1, launcher, writable: true });
+  expect(await readLauncherPreferences(away, accountId)).toEqual(saved);
+  const unchanged = await writeLauncherPreferences(away, accountId, {
+    expectedVersion: 1,
+    launcher,
+    key: Bun.randomUUIDv7(),
+  });
+  expect(unchanged).toEqual(saved);
+  expect(await preferenceEventCount(accountId)).toBe(initialEvents + 1);
+
+  // An offline client cannot clear an unseen revision. Another preference edit also advances the shared version.
+  await expect(
+    writeLauncherPreferences(away, accountId, {
+      expectedVersion: initial.version,
+      launcher: null,
+      key: Bun.randomUUIDv7(),
+    }),
+  ).rejects.toMatchObject({ status: 409 });
+  const editor = await call(accountId, bearer, { expectedVersion: saved.version, editor: { textSize: 24 } });
+  expect(editor.value.launcher).toEqual(launcher);
+  expect(editor.value.version).toBe(2);
+  await expect(
+    writeLauncherPreferences(home, accountId, { ...review, expectedVersion: saved.version, key: Bun.randomUUIDv7() }),
+  ).rejects.toMatchObject({ status: 409 });
+
+  const clear = { expectedVersion: 2, launcher: null, key: Bun.randomUUIDv7() };
+  const cleared = await writeLauncherPreferences(away, accountId, clear);
+  expect(cleared).toEqual({ version: 3, launcher: {}, writable: true });
+  expect(await writeLauncherPreferences(home, accountId, review)).toEqual(saved);
+  await expect(writeLauncherPreferences(home, accountId, { ...review, launcher: null })).rejects.toMatchObject({
+    status: 422,
+  });
+  expect(await readLauncherPreferences(home, accountId)).toEqual(cleared);
+  expect(await preferenceEventCount(accountId)).toBe(initialEvents + 3);
+  const current = await call(accountId, bearer);
+  expect(current.response.headers.get('cache-control')).toBe('private, no-store');
+  expect(current.value.editor.textSize).toBe(24);
+  for (const change of [undefined, { expectedVersion: 3, launcher }]) {
+    expect((await call(accountId, other.bearer, change)).response.status).toBe(403);
+    expect((await call(accountId, undefined, change)).response.status).toBe(401);
+  }
+});
+
+test('Launcher sync rejects unportable or executable settings and bounds ordered favorites', async () => {
+  const { accountId, bearer } = await fixture.person('preferences-launcher-validation');
+  const maximum = Array.from({ length: 100 }, (_, i) => 'a'.repeat(48) + '.' + ('p' + i).padEnd(48, 'b'));
+  for (const launcher of [
+    { token: 'private' },
+    { instancePath: 'C:/Games' },
+    { enabledExtensions: ['user.unsafe'] },
+    { permissions: { network: true } },
+    { overlay: { enabled: 'true', shortcut: 'ctrl-shift-f9' } },
+    { overlay: { enabled: true, shortcut: 'invalid' } },
+    { overlay: { enabled: true, shortcut: 'ctrl-shift-f10', file: 'private' } },
+    { favoriteExtensions: ['dev.plugin', 'dev.plugin'] },
+    { favoriteExtensions: ['dev/extension'] },
+    { favoriteExtensions: ['dev.plugin\n'] },
+    { favoriteExtensions: [...maximum, 'one.extra'] },
+  ]) {
+    const refused = await call(accountId, bearer, { expectedVersion: 0, launcher, spoilerLevel: 1 });
+    expect(refused.response.status).toBe(400);
+  }
+  const initial = await call(accountId, bearer);
+  expect(initial.value).toEqual(shown({ version: 0 }));
+  const saved = await call(accountId, bearer, { expectedVersion: 0, launcher: { favoriteExtensions: maximum } });
+  expect(saved.response.status).toBe(200);
+  expect(saved.value.launcher.favoriteExtensions).toEqual(maximum);
+  const replacement = { overlay: { enabled: true, shortcut: 'ctrl-shift-space' } };
+  const updated = await call(accountId, bearer, { expectedVersion: 1, launcher: replacement });
+  expect(updated.value.launcher).toEqual(replacement);
+  expect(updated.value.version).toBe(2);
+
+  // An invalid stored section must never masquerade as a reviewed empty object.
+  await db.admin.query(
+    'UPDATE access.account_preferences SET launcher = \'{"favoriteExtensions":[false]}\' WHERE account_id = $1',
+    [accountId],
+  );
+  await expect(readAccountPreferences(db.pool, accountId)).rejects.toThrow('Invalid stored Launcher preferences.');
 });
 
 test('editor preferences share native version, no-op, receipt and reset semantics with the other domains', async () => {
