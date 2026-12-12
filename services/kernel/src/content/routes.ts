@@ -1425,6 +1425,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
           {
             ...BoardThreadsQuerySchema.properties,
             kind: t.Union([t.Literal('discussion'), t.Literal('review')]),
+            includePublicReplies: t.Optional(t.Literal('1')),
           },
           { additionalProperties: false },
         ),
@@ -1434,6 +1435,18 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
               {
                 ...BoardThreadsResponseSchema().properties,
                 placeId: t.String({ format: 'uuid' }),
+                publicReplies: t.Optional(
+                  t.Array(
+                    t.Object(
+                      {
+                        threadId: ContentIdSchema,
+                        status: t.Union([t.Literal('none'), t.Literal('present'), t.Literal('unavailable')]),
+                      },
+                      { additionalProperties: false },
+                    ),
+                    { maxItems: 25 },
+                  ),
+                ),
               },
               { additionalProperties: false },
             ),
@@ -1454,15 +1467,23 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
         contentOperation(() =>
           admission.run('normal', job, async () => {
             set.headers['cache-control'] = 'private, no-store';
+            if (query.includePublicReplies && (kind !== 'discussion' || (query.limit ?? 20) > 20))
+              throw new ProblemError('invalid_request');
             const policy = await readPublicationPolicy(dependencies.pool, { placeId, kind }, job.deadline);
             if (!policy) throw new ProblemError('not_found');
             const page = await listBoardThreads(dependencies, policy, { actor, deadline: job.deadline }, query);
+            if (
+              query.includePublicReplies &&
+              (await readPublicationPolicy(dependencies.pool, { placeId, kind }, job.deadline)) !== policy
+            )
+              throw new ProblemError('not_found');
             for (const anchor of page.anchors) session.record(sessionComponent(anchor));
             return {
               placeId,
               pinnedThreads: [...page.pinnedThreads] as ThreadView[],
               threads: [...page.entries] as ThreadView[],
               ...(page.questions === undefined ? {} : { questions: [...page.questions] }),
+              ...(page.publicReplies === undefined ? {} : { publicReplies: [...page.publicReplies] }),
               next: page.nextCursor,
               rankRefreshedAt: page.rankRefreshedAt,
             };
