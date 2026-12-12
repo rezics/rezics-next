@@ -7,8 +7,6 @@ import memberRecording from '../src/kernel/recorded/library-collection-members.j
 import type { EditableCollectionPage } from '../src/library/collection-load';
 import type { CollectionWriteResult } from '../src/library/collection-records';
 
-// UNRUN: focused composed regressions for the actual scoped consumer. Native, browser,
-// original acceptance and whole-Goal proof remain deferred by the source-delivery contract.
 function deferred<T>() {
   let resolve!: (value: T) => void;
   let reject!: (error: Error) => void;
@@ -79,7 +77,8 @@ const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPr
 for (const [key, value] of Object.entries(globals))
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
 const { createRoot } = await import('react-dom/client');
-const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+const { LibraryQueryProvider } = await import('./helpers/library-query');
+const { QueryClient } = await import('@tanstack/react-query');
 const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } =
   await import('@tanstack/react-router');
 const { sessionQuery, exposureQuery } = await import('../src/session/query');
@@ -192,7 +191,7 @@ async function mounted(kind: 'page' | 'occurrence' = 'page', id = 'alpha') {
   const onClose = mock(() => {});
   const tree = () => (
     <StrictMode>
-      <QueryClientProvider client={client}>
+      <LibraryQueryProvider client={client}>
         <RouterContextProvider router={router}>
           {kind === 'page' ? (
             <CollectionPage {...props} />
@@ -200,7 +199,7 @@ async function mounted(kind: 'page' | 'occurrence' = 'page', id = 'alpha') {
             <CollectionAddMembers collectionId={props.page.id} onAdded={onAdded} onClose={onClose} />
           )}
         </RouterContextProvider>
-      </QueryClientProvider>
+      </LibraryQueryProvider>
     </StrictMode>
   );
   const key = () => {
@@ -240,19 +239,20 @@ async function mounted(kind: 'page' | 'occurrence' = 'page', id = 'alpha') {
 type UI = Awaited<ReturnType<typeof mounted>>;
 function editCallback() {
   const entry = menu?.entries?.find((entry) => 'label' in entry && entry.label === m.library_collection_edit());
-  if (!entry || !('onSelect' in entry)) throw new Error('Expected actual editor callback');
+  if (!entry || !('onSelect' in entry)) return undefined;
   return entry.onSelect!;
 }
 async function begin(ui: UI) {
-  const edit = editCallback();
+  const edit = editCallback()!;
   await settle(() => {
     void edit();
   });
   expect(ui.host.querySelector('#collection-edit-form')).not.toBeNull();
 }
+const occurrenceForm = () => `form[aria-label="${m.library_collection_add_items()}"]`;
 async function submit(ui: UI, occurrence = false) {
   await settle(() => {
-    const form = ui.host.querySelector(occurrence ? 'form' : '#collection-edit-form');
+    const form = ui.host.querySelector(occurrence ? occurrenceForm() : '#collection-edit-form');
     expect(form).not.toBeNull();
     form!.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
   });
@@ -303,7 +303,7 @@ describe('Actual scoped Collection authority enables owning editor and occurrenc
     }
   });
 
-  test('a null-token owner can inspect duplicate occurrences and refresh the editor while every save remains gated', async () => {
+  test('a null-token owner can inspect duplicate occurrences without saving, and renewal never submits a draft', async () => {
     const ui = await mounted();
     const update = spyOn(edits, 'updateCollection');
     try {
@@ -313,12 +313,9 @@ describe('Actual scoped Collection authority enables owning editor and occurrenc
       expect(memberList!.members.map((member) => member.id)).toEqual(['occurrence-one', 'occurrence-two']);
       await submit(ui);
       expect(update).toHaveBeenCalledTimes(0);
-      const reload = [...ui.host.querySelectorAll('button')].find(
-        (button) => button.textContent?.trim() === m.library_collection_reload(),
-      )!;
-      expect(reload.disabled).toBe(false);
-      await settle(() => reload.click());
-      expect(ui.refresh).toHaveBeenCalledTimes(1);
+      expect(ui.host.querySelector('#collection-edit-form')).not.toBeNull();
+      expect(ui.host.querySelector('[data-collection-undo]')).toBeNull();
+      expect(ui.refresh).not.toHaveBeenCalled();
       await ui.renew();
       await ui.expose();
       expect(update).toHaveBeenCalledTimes(0);
@@ -430,10 +427,7 @@ describe('Actual scoped Collection authority enables owning editor and occurrenc
     const ui = await mounted();
     try {
       expect(ui.client.getQueryData(exposureQuery.queryKey)).toBeUndefined();
-      const edit = editCallback();
-      await settle(() => {
-        void edit();
-      });
+      expect(editCallback()).toBeUndefined();
       expect(ui.host.querySelector('#collection-edit-form')).toBeNull();
       await ui.expose();
       await begin(ui);
@@ -446,9 +440,7 @@ describe('Actual scoped Collection authority enables owning editor and occurrenc
     try {
       await settle(() => closed.client.setQueryData(exposureQuery.queryKey, ['collections']));
       await closed.expose('foreign-viewer');
-      await settle(() => {
-        void editCallback()();
-      });
+      expect(editCallback()).toBeUndefined();
       expect(closed.host.querySelector('#collection-edit-form')).toBeNull();
       await closed.expose();
       await closed.show({ page: page('alice', ['collection_member.create']) });
@@ -456,9 +448,7 @@ describe('Actual scoped Collection authority enables owning editor and occurrenc
         false,
       );
       await closed.show({ page: page(), isCurrent: () => false });
-      await settle(() => {
-        void editCallback()();
-      });
+      expect(editCallback()).toBeUndefined();
       expect(closed.host.querySelector('#collection-edit-form')).toBeNull();
     } finally {
       await closed.close();
@@ -475,7 +465,7 @@ describe('Actual scoped Collection authority enables owning editor and occurrenc
     try {
       await ui.expose();
       for (const replace of ['viewer', 'sign-out', 'exposure', 'native', 'address'] as const) {
-        const old = editCallback();
+        const old = editCallback()!;
         await settle(() => {
           if (replace === 'viewer') {
             ui.client.setQueryData(sessionQuery.queryKey, session('bob'));
@@ -560,13 +550,19 @@ describe('Actual scoped Collection authority enables owning editor and occurrenc
           .setState({ status: 'error', error: new Error('temporarily unavailable') }),
       );
       await settle(() => pending.resolve({ ok: false, reason: 'unavailable' }));
-      await submit(ui);
+      expect(ui.host.querySelector('#collection-edit-form')).toBeNull();
+      expect(ui.host.textContent).not.toContain('Exact retained draft');
       expect(update).toHaveBeenCalledTimes(1);
       await ui.renew('alice', 'csrf-three');
       await ui.expose();
       expect(ui.host.querySelector('#collection-edit-form')).not.toBeNull();
       expect(memberList!.members[1]!.note).toBe('Exact retained draft');
-      await submit(ui);
+      const retry = [...ui.host.querySelectorAll('button')].find(
+        (node) => node.textContent === m.collection_save_retry_original(),
+      );
+      expect(retry).toBeDefined();
+      expect(update).toHaveBeenCalledTimes(1);
+      await settle(() => retry!.click());
       expect(update).toHaveBeenCalledTimes(2);
       expect(update.mock.calls[1]![0]!.data).toEqual(exact);
       expect(new Headers(update.mock.calls[1]![0]!.headers).get('X-CSRF-Token')).toBe('csrf-one');
@@ -615,12 +611,12 @@ describe('Actual scoped Collection authority enables owning editor and occurrenc
       ui.refresh.mockRejectedValueOnce(new Error('reload unavailable'));
       await submit(ui, true);
       expect(add.mock.calls[1]![0]!.data).toEqual(exact);
-      expect(new Headers(add.mock.calls[1]![0]!.headers).get('X-CSRF-Token')).toBe('csrf-three');
-      expect(ui.host.querySelector('form')).not.toBeNull();
+      expect(new Headers(add.mock.calls[1]![0]!.headers).get('X-CSRF-Token')).toBe('csrf-one');
+      expect(ui.host.querySelector(occurrenceForm())).not.toBeNull();
       await submit(ui, true);
       expect(add).toHaveBeenCalledTimes(2);
       expect(ui.refresh).toHaveBeenCalledTimes(2);
-      expect(ui.host.querySelector('form')).toBeNull();
+      expect(ui.host.querySelector(occurrenceForm())).toBeNull();
     } finally {
       add.mockRestore();
       await ui.close();
