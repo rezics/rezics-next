@@ -1,0 +1,150 @@
+"""Separate browser actions, supporting requests and overlapping timings on captured A offers."""
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import math
+import re
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+from browser_visits import EVENT, LINKS, distribution, numbers, recorded, refused
+
+
+def timings(values, planned):
+    times = sorted(values)
+    return dict(
+        timed=len(times),
+        **distribution('correct_ms', times),
+        **{f'offered_ms_p{q}': round(times[k - 1], 3) if 0 < (k := math.ceil(planned * q / 100)) <= len(times)
+           else None for q in (50, 95, 99)},
+    )
+
+
+def movement(rows):
+    """Count the complete Next→Back interaction even when only one step was observed."""
+    windows = defaultdict(dict)
+    for key, row in rows:
+        journey, action, device, member, visit, history, _ = key
+        if journey == 'F2' and action in ('next-window', 'return-to-reply'):
+            windows[member, device, visit, history][action] = row
+    for member in (False, True):
+        offered = [window for key, window in windows.items() if key[0] == member]
+        if len(offered) != 8:
+            raise ValueError('Unexpected discussion offer')
+        actions = [r for p in offered for r in p.values() if r]
+        completed = [p for p in offered if all(p.values())]
+        correct = [p for p in completed if all(r['ok'] for r in p.values())]
+        times = [sum(r['ms'] for r in p.values()) for p in correct]
+        yield dict(member=member, planned=len(offered), completed=len(completed), correct=len(correct),
+                   **timings(times, len(offered)), **refused(actions),
+                   **{key: sum(numbers(actions, key)) for key in ('requests', 'readingPages', 'locations', 'threadReads')})
+
+
+def outcomes(rows):
+    cohorts = defaultdict(list)
+    for key, row in rows:
+        journey, action, device, member, visit, history, encoding = key
+        group = 'all'
+        if journey == 'J1':
+            group = 'load' if history == 'none' else 'replay' if visit > 2 else 'compressed' if encoding == 'gzip' else 'actions'
+        elif journey == 'resume':
+            group = action
+        elif journey == 'R1':
+            group = 'confirmed'
+        cohorts[journey, group].append(row)
+    for (journey, group), planned in cohorts.items():
+        issued = [r for r in planned if r]
+        ok = [r for r in issued if r['ok']]
+        sampled = [s for r in issued for s in r.get('searches', [])]
+        yield dict(journey=journey, group=group, planned=len(planned), observed=len(issued), correct=len(ok),
+                   failed=len(issued)-len(ok), missing=len(planned)-len(issued),
+                   **timings(numbers(ok, 'ms'), len(planned)),
+                   linked_calls=sum(numbers(issued, 'requests')) if journey in (*LINKS, 'W1-context', 'R') else None,
+                   **refused(issued),
+                   **{key: sum(numbers(issued, key)) for key in ('readingPages', 'locations', 'threadReads')},
+                   attempted_composition=sum(r.get('input') == 'early' for r in issued),
+                   held=sum(r.get('held') is True for r in ok),
+                   before_hydration=sum(r.get('held') is True and r.get('early') is True for r in ok),
+                   search_starts=len(sampled), search_ok=sampled.count(200), search_open=sampled.count(None),
+                   search_other=sum(s not in (None, 200) for s in sampled),
+                   **distribution('first_frame_ms', numbers(ok, 'frameMs')),
+                   **distribution('tap_result_ms', numbers(ok, 'tapToResultMs')),
+                   **distribution('intent_frame_ms', numbers(ok, 'submitIntentToResultFrameMs')),
+                   **distribution('private_ms', numbers(ok, 'privateMs')))
+
+
+def discovery(path):
+    ordered, receipts, total = [], {}, None
+    for line in path.read_text(errors='replace').splitlines():
+        if (match := EVENT.search(line)) and match[1].startswith('search-startup-'):
+            ordered.append(json.loads(match[2]))
+        if match := re.search(r'search-startup-settled (\{.*\})', line):
+            item = json.loads(match[1])
+            if item['index'] in receipts:
+                raise ValueError('Duplicate settled interval')
+            receipts[item['index']] = item['requests']
+        if match := re.search(r'search-startup-outside (\{.*\})', line):
+            total = json.loads(match[1])
+    if receipts:
+        if set(receipts) != set(range(len(ordered))) or total is None:
+            raise ValueError('Incomplete Search settlement')
+        if (total['outside'] < 0 or total['covered'] != sum(map(len, receipts.values()))
+                or total['covered'] + total['outside'] != total['total']):
+            raise ValueError('Invalid Search request count')
+    for index, sample in enumerate(ordered):
+        statuses = sample['searches']
+        measures = receipts.get(index, [])
+        if receipts and (len(measures) != len(statuses) or any(
+            status is not None and m['status'] != status for status, m in zip(statuses, measures, strict=True)
+        )):
+            raise ValueError('A sampled Search request was replaced')
+        yield dict(ordinal=index, path=sample['path'], member=sample['member'], device=sample['device'],
+                   action=sample['input'], visit=sample['visit'], encoding=sample.get('compression', 'plain'),
+                   ok=sample['ok'], starts=len(statuses), early=sample.get('early'), held=sample.get('held'),
+                   browser_submits=sample.get('nativeSubmits', 0) + sample.get('after', {}).get('submits', 0),
+                   open_at_back=statuses.count(None), ok_at_back=statuses.count(200),
+                   outside_if_first=total['outside'] if index == 0 and total else None,
+                   drained=len(measures) if receipts else None,
+                   ok_at_end=sum(m['status']==200 for m in measures) if receipts else None,
+                   missing_at_end=sum(m['status'] is None for m in measures) if receipts else None,
+                   **{k: sum(m['phase'] == k for m in measures) if receipts else None
+                      for k in ('before-submit', 'waiting', 'after-result', 'unclassified')},
+                   same_again=sum(m.get('sameAsPrevious') is True for m in measures[1:]) if receipts else None,
+                   account=sum(m.get('actor') == 'account' for m in measures) if receipts else None,
+                   continuation=sum(m.get('continuation') is True for m in measures) if receipts else None,
+                   **distribution('native_ms', numbers(measures, 'ms')))
+
+
+def graph(path):
+    seen = set()
+    for line in path.read_text(errors='replace').splitlines():
+        if match := re.search(r'search-startup-graph (\{.*\})', line):
+            row = json.loads(match[1])
+            if row['root'] in seen:
+                raise ValueError('Multiple builds in the same arm')
+            seen.add(row['root'])
+            yield dict(root=row['root'], files=row['files'], raw=row['bytes'], gzip6=row['gzip6'],
+                       **{k: row['modules'].get(k, 0) for k in (
+                           'editor', 'tiptap', 'threadComposer', 'markdownParser', 'myRealmsViews', 'typebox',
+                           'typeActions', 'typeScriptParser', 'typeSchema', 'typeValue', 'publishedDocument',
+                           'document', 'fullRelease', 'display', 'catalogueReaders', 'candidateReview')})
+
+
+if __name__ == '__main__':
+    tables = dict(actions=outcomes, discussion=movement, graph=graph, discovery=discovery)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('control', type=Path)
+    parser.add_argument('candidate', type=Path, nargs='?')
+    parser.add_argument('--table', choices=tables, default='actions')
+    args = parser.parse_args()
+    results = []
+    for name, path in [('control', args.control), ('candidate', args.candidate)]:
+        if path:
+            data = path if args.table in ('graph', 'discovery') else list(recorded(path))
+            results.extend(dict(arm=name, **record) for record in tables[args.table](data))
+    writer = csv.DictWriter(sys.stdout, fieldnames=results[0], lineterminator='\n')
+    writer.writeheader()
+    writer.writerows(results)

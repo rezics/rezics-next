@@ -34,6 +34,38 @@ failure prevented. A missing response cannot satisfy an offered percentile. Succ
 milliseconds, with the median and nearest-rank p95 and p99. For groups under 20, both tails are the
 observed maximum. Longer comparisons need more samples on exclusive hosts.
 
+## What the initial reader downloads
+
+The A comparison uses `4a2d1b12d7984` and `923d2ba421eb7` with the same production
+client build settings. The [build observer](../../../apps/web/scripts/startup-graph.ts)
+counts each reachable static chunk once per root and compresses each file separately at
+gzip level 6. [All nine roots](models/web_graph.csv) became smaller. They overlap.
+Adding Home, entry and results would count shared dependencies more than once.
+
+| Root | Control gzip bytes | Candidate gzip bytes | Reduction | Body time saved at 10 Mbit/s, plain / gzip ms |
+| --- | ---: | ---: | ---: | ---: |
+| Entry | 744,684 | 709,361 | 4.7% | 107 / 28 |
+| Home | 1,008,305 | 873,244 | 13.4% | 416 / 108 |
+| Books | 772,462 | 737,069 | 4.6% | 107 / 28 |
+| Results | 1,053,422 | 1,020,123 | 3.2% | 103 / 27 |
+| Character Overview | 2,030,812 | 1,853,091 | 8.8% | 448 / 142 |
+| Thread | 1,238,109 | 1,204,219 | 2.7% | 106 / 27 |
+
+The time column divides the corresponding byte reduction by 1,250 B/ms. It assumes a cold
+transfer with the whole body on the critical path. It excludes cache hits, prioritization,
+parsing and server time. Use the independent browser observations below for the actual result.
+The candidate narrows runtime schema imports, uses display metadata for Home and separates
+the read path from the composer and Realm management. TypeBox's rendered module lengths on
+entry fell from 387,230 to 160,219. The editor group still accounts for 417,749 in both.
+Module lengths describe code ownership and cannot be subtracted from gzip bytes.
+
+Use `python3 models/browser_receipts.py CONTROL_LOG CANDIDATE_LOG --table graph` here to
+rebuild the ledger. The same reducer accepts `actions`, `discussion` and `discovery` for
+the original offers, consecutive Next and Back, and native Search requests respectively.
+Only a logged successful observation supplies a time. Missing results occupy the slow end of
+offered quantiles. Keep the final case result with the observations since the browser can
+reach the desired paragraph before an independent history assertion fails.
+
 ## J1 · Starting a search
 
 The first production pair used `00b3062cf79e5` and `42c2893b8a350`. Each cell is a median across
