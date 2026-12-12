@@ -28,8 +28,9 @@ function requestFor(data, access) {
 
 export function connectPopup(host, root) {
   const opener = host.opener;
-  const { origin, game, token, writable } = root.dataset;
-  const generation = Number(root.dataset.generation);
+  const { origin, game } = root.dataset;
+  let token;
+  let generation;
   const byId = (id) => root.querySelector('#' + id);
   const abort = new AbortController();
   let port;
@@ -41,12 +42,22 @@ export function connectPopup(host, root) {
   let closed = false;
   let timer;
   let deadline;
-  let readyAt;
+  let enable;
 
   function show(state) {
-    for (const id of ['waiting', 'asks-read', 'asks-write', 'granted-read', 'granted-write', 'ended', 'unavailable'])
+    for (const id of [
+      'waiting',
+      'signed-out',
+      'asks-read',
+      'asks-write',
+      'granted-read',
+      'granted-write',
+      'ended',
+      'unavailable',
+    ])
       byId(id).hidden = id !== state;
     byId('choices').hidden = !state.startsWith('asks-');
+    byId('deny').hidden = closed || (!state.startsWith('asks-') && state !== 'signed-out' && state !== 'unavailable');
     byId('allow-write').hidden = state !== 'asks-write';
     byId('disconnect').hidden = !state.startsWith('granted-');
     byId('lifetime').hidden = byId('choices').hidden && byId('disconnect').hidden;
@@ -56,6 +67,10 @@ export function connectPopup(host, root) {
     if (closed) return;
     closed = true;
     abort.abort();
+    token = undefined;
+    byId('account').hidden = true;
+    byId('account-id').textContent = '';
+    host.clearTimeout(enable);
     host.clearInterval(timer);
     host.clearTimeout(deadline);
     host.removeEventListener('message', connect);
@@ -78,7 +93,8 @@ export function connectPopup(host, root) {
       credentials: 'same-origin',
       cache: 'no-store',
       redirect: 'error',
-      referrerPolicy: 'no-referrer',
+      mode: 'same-origin',
+      referrerPolicy: 'strict-origin',
       headers: { 'content-type': 'application/json', 'x-csrf-token': token },
       body: JSON.stringify({ ...input, game, origin, generation }),
       signal: abort.signal,
@@ -99,7 +115,8 @@ export function connectPopup(host, root) {
   async function receive({ data, ports }) {
     if (closed) return;
     if (ports.length || !Number.isSafeInteger(data?.id) || data.id <= last) return unavailable();
-    const id = (last = data.id);
+    const id = data.id;
+    last = id;
     if (data.op === 'disconnect' && shape(data, 'id', 'op')) return disconnect();
     if (!access) return end('denied');
     const input = requestFor(data, access);
@@ -136,7 +153,8 @@ export function connectPopup(host, root) {
       !host.navigator.userActivation?.isActive ||
       host.document.visibilityState !== 'visible' ||
       !host.document.hasFocus() ||
-      Date.now() < readyAt ||
+      !requested ||
+      byId('allow-read').disabled ||
       (level === 'write' && requested !== 'write')
     )
       return;
@@ -156,7 +174,7 @@ export function connectPopup(host, root) {
     }
   }
 
-  function connect({ source, origin: sender, data, ports }) {
+  async function connect({ source, origin: sender, data, ports }) {
     if (closed || port || source !== opener || sender !== origin) return;
     if (
       !shape(data, 'type', 'version', 'access') ||
@@ -172,9 +190,34 @@ export function connectPopup(host, root) {
     port.onmessageerror = unavailable;
     port.addEventListener('close', disconnect);
     port.onmessage = receive;
-    requested = data.access === 'write' && writable === 'true' ? 'write' : 'read';
-    readyAt = Date.now() + 600;
-    show('asks-' + requested);
+    try {
+      const response = await host.fetch('/game-saves/connect?game=' + encodeURIComponent(game), {
+        mode: 'same-origin',
+        credentials: 'same-origin',
+        cache: 'no-store',
+        redirect: 'error',
+        headers: { 'x-game-save-origin': origin, accept: 'application/json' },
+        signal: abort.signal,
+      });
+      if (closed) return;
+      if (!response.ok) return show(response.status === 401 ? 'signed-out' : 'unavailable');
+      const session = await response.json();
+      if (closed) return;
+      if (!session.csrf || !session.accountId || !Number.isSafeInteger(session.generation) || session.generation < 0)
+        return show('unavailable');
+      token = session.csrf;
+      generation = session.generation;
+      byId('account-id').textContent = session.accountId;
+      byId('account').hidden = false;
+      requested = data.access === 'write' && session.writable === true ? 'write' : 'read';
+      byId('allow-read').disabled = byId('allow-write').disabled = true;
+      show('asks-' + requested);
+      enable = host.setTimeout(() => {
+        byId('allow-read').disabled = byId('allow-write').disabled = false;
+      }, 600);
+    } catch {
+      if (!closed) show('unavailable');
+    }
   }
 
   function announce() {
@@ -182,16 +225,7 @@ export function connectPopup(host, root) {
     if (opener.closed) return disconnect();
     if (!port) opener.postMessage({ type: 'rezics.game-saves.ready', version: 1 }, origin);
   }
-  if (
-    host.top !== host ||
-    !opener ||
-    opener === host ||
-    !token ||
-    !origin ||
-    !game ||
-    !Number.isSafeInteger(generation) ||
-    generation < 0
-  )
+  if (host.top !== host || !opener || opener === host || opener.top !== opener || !origin || !game)
     return unavailable();
   byId('allow-read').onclick = (event) => approve(event, 'read');
   byId('allow-write').onclick = (event) => approve(event, 'write');

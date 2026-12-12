@@ -48,32 +48,30 @@ export async function gameSaveResponse(
       return refused(403);
     const games = registeredGames(env.GAME_SAVE_APPS, url.origin);
     if (url.pathname === '/game-saves/connect') {
-      if (request.method !== 'GET' || !isDocumentNavigation(request)) return refused(403);
+      if (request.method !== 'GET') return refused(405);
       const slug = url.searchParams.get('game');
       const registration = games.find((item) => !item.retired && item.game === slug);
       if (!registration || url.searchParams.size !== 1) return refused(404);
-      const css = await stylesheet();
-      try {
-        await prepareSession(request, env);
-        const accountId = sessionSubject(request);
-        const credential = viewerCredential(request);
-        const csrf = requestCsrfToken(request);
-        if (!accountId || !credential || !csrf)
-          return approvalPage(request, locale, css, { registration, approval: 'signed-out' });
-        if (!hasKernelOrigin()) return approvalPage(request, locale, css, { registration, approval: 'unavailable' });
-        const { generation, writable } = await readGameSave(
-          kernelClient(locale, credential),
-          accountId,
-          await gameSaveKey(registration),
-          request.signal,
-        );
-        return approvalPage(request, locale, css, {
-          registration,
-          approval: { accountId, csrf, generation, writable },
-        });
-      } catch {
-        return approvalPage(request, locale, css, { registration, approval: 'unavailable' });
-      }
+      // The initial document and ready message disclose no session or admission state to the opener.
+      if (isDocumentNavigation(request)) return approvalPage(request, locale, await stylesheet(), registration);
+      if (
+        request.headers.get('x-game-save-origin') !== registration.origin ||
+        request.headers.get('sec-fetch-site') !== 'same-origin'
+      )
+        return refused(403);
+      await prepareSession(request, env);
+      const accountId = sessionSubject(request);
+      const credential = viewerCredential(request);
+      const csrf = requestCsrfToken(request);
+      if (!accountId || !credential || !csrf) return refused(401);
+      if (!hasKernelOrigin()) return refused(503);
+      const { generation, writable } = await readGameSave(
+        kernelClient(locale, credential),
+        accountId,
+        await gameSaveKey(registration),
+        request.signal,
+      );
+      return json({ accountId, csrf, generation, writable });
     }
     if (url.pathname !== '/api/game-saves' || url.search) return refused(404);
     if (request.method !== 'POST') return refused(405);
