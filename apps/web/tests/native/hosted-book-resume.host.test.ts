@@ -1,6 +1,6 @@
 import { expect, setDefaultTimeout } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import type { Page, Response } from 'playwright';
+import type { Locator, Page, Request, Response } from 'playwright';
 import { startAuthStack, type NativeAuthStack } from './auth-stack.ts';
 import { openBookThroughEdition } from './book-catalogue-browser.ts';
 import {
@@ -11,8 +11,9 @@ import {
 } from './book-catalogue-journey-fixture.ts';
 import { createPrepublishedReaderControl } from './hosted-book-journey-fixture.ts';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest, settledWithin } from './lifecycle.ts';
-import { bundledWebFixtureTimeoutMs, startNativeWebStack, type NativeWebStack } from './stack.ts';
+import { bundledWebFixtureTimeoutMs, startNativeWebStack, type NativeKernelRequest, type NativeWebStack } from './stack.ts';
 import { observeWebDocumentModules } from './web-document-modules.ts';
+import { browserComplete, currentOwner, ReturnRequests, withinReturn } from './j4-return-requests.ts';
 
 setDefaultTimeout(900_000);
 
@@ -23,7 +24,7 @@ let auth: NativeAuthStack;
 nativeBeforeAll(lifecycle, bundledWebFixtureTimeoutMs + 120_000, async () => {
   await prepareBookCatalogueSearch();
   // Drive the shipped browser bundle, not Vite's cold graph of individual source modules.
-  stack = await startNativeWebStack({ localShowcaseBoardCreation: true, bundledClient: true });
+  stack = await startNativeWebStack({ localShowcaseBoardCreation: true, bundledClient: true, observePersonalAccess: true });
   // The isolated native stack starts with product exposure closed. Use its real platform
   // commands, leaving the member's own-account and checkpoint authorization unchanged.
   for (const group of ['personal_library', 'reading_progress']) {
@@ -37,6 +38,209 @@ nativeBeforeAll(lifecycle, bundledWebFixtureTimeoutMs + 120_000, async () => {
   auth = await startAuthStack(stack, { traceModules: true });
 });
 nativeAfterAll(lifecycle, 180_000);
+
+function observeReturn(page: Page) {
+  const counts = new ReturnRequests<Request>();
+  const server = (r: Request) => new URL(r.url()).pathname.startsWith('/_serverFn/');
+  page.on('request', (r) => {
+    if (r.isNavigationRequest() && r.frame() === page.mainFrame()) counts.active.navigation++;
+    if (r.resourceType() === 'script') counts.active.scriptLoads++;
+    if (!server(r)) return;
+    const has = (...keys: string[]) =>
+      [...new URL(r.url()).searchParams.values()].some((value) => keys.every((key) => value.includes(key)));
+    counts.begin(r, has('currentReleaseRevisionId', 'currentStructureRevisionId') ? 'bodies'
+      : has('catalogueId', 'locale', 'search') ? 'admissions'
+      : has('viewer', 'subjectId', 'locale') ? 'positions' : 'other');
+  });
+  page.on('response', (r) => {
+    if (server(r.request()) && r.status() >= 400) counts.reject(r.request());
+  });
+  page.on('requestfinished', (r) => { if (server(r)) counts.finish(r, false); });
+  page.on('requestfailed', (r) => { if (server(r)) counts.finish(r, true); });
+  page.on('pageerror', () => counts.active.errors++);
+  return counts;
+}
+
+// This browser clock starts at the actual click. Host activation and Playwright waits remain separate.
+async function startReturnClock(page: Page, title: string, id: string, text: string) {
+  await page.evaluate(({ title, id, text }) => {
+    performance.setResourceTimingBufferSize(2_048);
+    document.addEventListener('click', () => {
+      const start = performance.now();
+      performance.mark('j4-activation');
+      let heading = false;
+      let previous: Element | null = null;
+      let priorPanel: Element | null = null;
+      const observe = () => {
+        if (performance.now() - start > 25_000 || performance.getEntriesByName('j4-follow-activation').length) return;
+        const reader = document.querySelector('[data-slot="hosted-book-reader"]');
+        const h = reader?.querySelector('h1');
+        if (!heading && h && h.textContent?.trim() === title && h.getClientRects().length &&
+          getComputedStyle(h).visibility === 'visible') {
+          performance.mark('j4-heading');
+          heading = true;
+        }
+        const block = reader?.querySelector('article.book-reading-display [data-block-id="' + CSS.escape(id) + '"]');
+        const panel = document.querySelector('[data-slot="reading-position"]');
+        const box = block?.getBoundingClientRect();
+        const bottom = panel?.getBoundingClientRect().bottom;
+        if (block && panel && box && bottom && bottom > 0 && box.height > 0 && block.textContent?.trim() === text &&
+            window.scrollY > 0 && box.top >= bottom && box.top <= bottom + 40 && box.top < innerHeight &&
+            getComputedStyle(block).visibility === 'visible') {
+          if (previous === block && priorPanel === panel && heading) {
+            performance.mark('j4-aligned');
+            return;
+          }
+          previous = block;
+          priorPanel = panel;
+        } else previous = priorPanel = null;
+        requestAnimationFrame(observe);
+      };
+      requestAnimationFrame(observe);
+    }, { once: true, capture: true });
+  }, { title, id, text });
+}
+
+async function returnPhases(page: Page, follow: boolean) {
+  return page.evaluate((follow) => {
+    const start = performance.getEntriesByName(follow ? 'j4-follow-activation' : 'j4-activation', 'mark');
+    if (start.length !== 1) return null;
+    const time = start[0]!.startTime;
+    const until = follow ? Infinity : performance.getEntriesByName('j4-follow-activation', 'mark')[0]?.startTime ?? Infinity;
+    const inWindow = (r: PerformanceEntry) => r.startTime >= time && r.startTime < until;
+    const mark = (key: string) => {
+      const found = performance.getEntriesByName(key, 'mark').filter(inWindow);
+      return found.length === 1 ? found[0]!.startTime - time : null;
+    };
+    const resources = (performance.getEntriesByType('resource') as PerformanceResourceTiming[]).filter(inWindow);
+    const all = resources.filter((r) => new URL(r.name).pathname.startsWith('/_serverFn/'));
+    const has = (r: PerformanceResourceTiming, ...keys: string[]) =>
+      [...new URL(r.name).searchParams.values()].some((value) => keys.every((key) => value.includes(key)));
+    const bodies = all.filter((r) => has(r, 'currentReleaseRevisionId', 'currentStructureRevisionId'));
+    const entries = all.filter((r) => !bodies.includes(r) && has(r, 'catalogueId', 'locale', 'search'));
+    const positions = all.filter((r) => !bodies.includes(r) && !entries.includes(r) && has(r, 'viewer', 'subjectId', 'locale'));
+    const scripts = resources.filter((r) => r.initiatorType === 'script' || new URL(r.name).pathname.endsWith('.js'));
+    const summary = (calls: PerformanceResourceTiming[]) => ({
+      count: calls.length,
+      intervals: calls.slice(0, 4).map((r) => [
+        r.startTime - time, r.responseEnd >= r.startTime ? r.responseEnd - time : null,
+      ] as const),
+    });
+    return {
+      headingFrameMs: mark('j4-heading'),
+      alignedFrameMs: mark('j4-aligned'),
+      entries: summary(entries), bodies: summary(bodies), positions: summary(positions),
+      scripts: summary(scripts), resources: all.length,
+    };
+  }, follow);
+}
+
+// A late response must finish in its issuing bucket. Only this diagnostic drain follows the user clocks.
+async function finishReturn(page: Page, meter: ReturnRequests<Request>, follow: boolean) {
+  const until = performance.now() + 2_000;
+  while (performance.now() < until) {
+    if (meter.unsettled) {
+      await Bun.sleep(10);
+      continue;
+    }
+    const submitted = meter.entry.submitted + meter.follow.submitted;
+    const phases = await returnPhases(page, false);
+    const followPhases = follow ? await returnPhases(page, true) : null;
+    if (!meter.unsettled && submitted === meter.entry.submitted + meter.follow.submitted &&
+        phases && phases.alignedFrameMs !== null && performance.now() <= until) return { phases, followPhases, submitted };
+    await Bun.sleep(10);
+  }
+  return null;
+}
+
+function observed(phases: Awaited<ReturnType<typeof returnPhases>>, browser: ReturnRequests<Request>['entry'], follow: boolean) {
+  if (!phases || !browserComplete(browser) || phases.entries.count !== 1 || phases.bodies.count !== 1 ||
+    phases.positions.count !== 1 || phases.resources !== browser.submitted) return false;
+  const admission = phases.entries.intervals[0]!;
+  const page = phases.bodies.intervals[0]!;
+  const position = phases.positions.intervals[0]!;
+  if (admission[1] === null || page[1] === null || position[1] === null ||
+    admission[1] > page[0] || page[1] > position[0]) return false;
+  return follow || (phases.headingFrameMs !== null && phases.headingFrameMs >= page[1] &&
+    withinReturn({ begin: position[0], end: position[1] }, phases.alignedFrameMs));
+}
+
+function returnCharges(
+  requests: readonly NativeKernelRequest[],
+  fixture: Awaited<ReturnType<typeof createPrepublishedReaderControl>>,
+  language: string | null,
+) {
+  const totals = {
+    all: 0, fixture: 0, outstanding: 0, rejected: 0, writes: 0, wrongActor: 0, catalogue: 0, titles: 0,
+    metadata: 0, exactBody: 0, otherBody: 0, previous: 0, next: 0, positions: 0, ownerPositions: 0,
+    openingHead: 0, closingHead: 0, children: 0, unknownOwner: 0, wrongBinding: 0,
+  };
+  const base = '/v1/hostedCatalogues/' + fixture.catalogueId;
+  const chapter = base + '/occurrences/' + fixture.occurrenceId;
+  for (const r of requests) {
+    if (r.fixtureRequest) {
+      totals.fixture++;
+      continue;
+    }
+    const { pathname, searchParams: query } = new URL(r.url, stack.web);
+    totals.all++;
+    if (r.responseStatus === undefined) totals.outstanding++;
+    else if (r.responseStatus >= 400) totals.rejected++;
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(r.method)) totals.writes++;
+    const owner = currentOwner(r.access, fixture.memberAccountId);
+    if (r.access?.actorId && r.access.actorId !== fixture.memberAccountId) totals.wrongActor++;
+    const success = r.method === 'GET' && r.responseStatus === 200;
+    const publication = success && query.get('kind') === 'publication';
+    const frozen = publication && query.get('revisionId') === fixture.publicationRevisionId;
+    const exact = frozen && query.get('targetPostId') === fixture.chapter.postId && !query.has('targetDocumentId') &&
+      query.get('targetRevisionId') === fixture.chapter.revisionId &&
+      query.get('targetSha256') === fixture.chapter.sha256 && query.get('language') === language;
+    if (pathname === base || pathname.startsWith(base + '/')) {
+      if (!owner) totals.unknownOwner++;
+      if (!publication || (query.has('revisionId') && !frozen)) totals.wrongBinding++;
+    }
+    if (pathname === base) {
+      totals.catalogue++;
+      if (query.get('includeTitle') === '1' && !query.has('revisionId')) totals.titles++;
+      else if (!query.has('revisionId') && !query.has('includeTitle')) {
+        if (totals.metadata && !totals.exactBody && !totals.children) totals.openingHead++;
+        if ((totals.exactBody && totals.previous && totals.next) || (totals.children && totals.metadata === 2))
+          totals.closingHead++;
+      }
+    }
+    if (pathname === chapter + '/metadata') {
+      totals.metadata++;
+      if (!exact) totals.wrongBinding++;
+    }
+    if (pathname === base + '/children') {
+      totals.children++;
+      if (!frozen) totals.wrongBinding++;
+    }
+    if (pathname === chapter + '/navigation') {
+      if (!frozen) totals.wrongBinding++;
+      if (query.get('direction') === 'previous') totals.previous++;
+      if (query.get('direction') === 'next') totals.next++;
+    }
+    if (pathname.startsWith('/v1/hostedCatalogues/') && pathname.endsWith('/body')) {
+      if (pathname === chapter + '/body' && exact && owner) totals.exactBody++;
+      else totals.otherBody++;
+    }
+    if (pathname === '/v1/libraryHostedReading/metadata') {
+      totals.positions++;
+      if (success && query.get('subjectId') === fixture.subjectId && owner) totals.ownerPositions++;
+    }
+  }
+  return totals;
+}
+
+function admitted(cost: ReturnType<typeof returnCharges>, follow: boolean) {
+  return !cost.outstanding && !cost.rejected && !cost.writes && !cost.wrongActor && !cost.otherBody &&
+    !cost.unknownOwner && !cost.wrongBinding && cost.openingHead === 1 && cost.closingHead === 1 &&
+    cost.titles === 1 && cost.positions === 1 && cost.ownerPositions === 1 &&
+    (follow
+      ? cost.metadata === 2 && cost.children === 1 && !cost.exactBody && !cost.previous && !cost.next
+      : cost.metadata === 1 && !cost.children && cost.exactBody === 1 && cost.previous === 1 && cost.next === 1);
+}
 
 function timing(step: string, elapsedMs: number) {
   console.info('reader-step', JSON.stringify({ step, elapsedMs }));
@@ -126,6 +330,7 @@ nativeTest(
   'member saves a mid-chapter block and Library Continue restores that block',
   240_000,
   async () => {
+    console.info('j4-plan', JSON.stringify({ offers: 2, additionalDesktopContents: 1 }));
     const chapterTitle = 'Control chapter · Beside the harbor steps';
     const paragraphs = Array.from(
       { length: 28 },
@@ -311,17 +516,99 @@ nativeTest(
     });
     timing('acknowledgement to exact private readback', performance.now() - acknowledged);
 
+    const returnResults: boolean[] = [];
+    // Defer the extra ownership verdict until both devices have had their original opportunity.
     async function checkResume(resumed: Page, visit: string) {
       resumed.setDefaultTimeout(25_000);
       const link = resumed.locator(`a[href*="occurrence=${fixture.occurrenceId}"]`).filter({ hasText: chapterTitle });
       await link.waitFor();
       const ready = performance.now();
       timing(visit + ' to exact Continue link', ready - started);
+      const before = (await stack.sampleKernelRequests()).length;
+      const browser = observeReturn(resumed);
+      await startReturnClock(resumed, chapterTitle, blockId!, targetText);
+      const origin = performance.now();
+      let restored = false;
+      try {
+        await verifyReturn(resumed, link, visit, origin);
+        restored = true;
+      } finally {
+        const sampledAt = performance.now();
+        const openAtVisible = browser.unsettled;
+        const follow = restored && visit === 'new desktop sign-in';
+        const split = follow ? (await stack.sampleKernelRequests()).length : undefined;
+        let followed = false;
+        let followMs: number | undefined;
+        if (follow) {
+          browser.active = browser.follow;
+          await resumed.evaluate(() => {
+            document.addEventListener('click', () => performance.mark('j4-follow-activation'), { once: true, capture: true });
+          });
+          const from = performance.now();
+          try {
+            const reader = resumed.locator('[data-slot="hosted-book-reader"]');
+            await reader.getByRole('link', { name: 'All contents', exact: true }).click();
+            const row = reader
+              .locator(`[data-occurrence="${fixture.occurrenceId}"] a[href*="view=chapter"]`)
+              .filter({ hasText: chapterTitle });
+            await row.waitFor();
+            const location = new URL(resumed.url());
+            const href = await row.getAttribute('href');
+            const destination = href ? new URL(href, location) : undefined;
+            followed =
+              location.pathname === chapterAddress.pathname && location.searchParams.get('view') === 'contents' &&
+              destination?.pathname === chapterAddress.pathname &&
+              destination.searchParams.get('subject') === fixture.subjectId &&
+              destination.searchParams.get('bodyLanguage') === chapterAddress.searchParams.get('bodyLanguage') &&
+              !destination.searchParams.has('bodyDocument') &&
+              destination.searchParams.get('release') === fixture.publicationRevisionId &&
+              destination.searchParams.get('occurrence') === fixture.occurrenceId &&
+              destination.searchParams.get('bodyPost') === fixture.chapter.postId &&
+              destination.searchParams.get('bodyRevision') === fixture.chapter.revisionId &&
+              destination.searchParams.get('bodySha256') === fixture.chapter.sha256 &&
+              !destination.href.includes(blockId!);
+          } catch {
+            followed = false;
+          }
+          followMs = performance.now() - from;
+        }
+        const drainAt = performance.now();
+        const drained = await settledWithin(finishReturn(resumed, browser, follow), 2_100).catch(() => null);
+        const drainMs = performance.now() - drainAt;
+        const openBeforeClose = browser.unsettled;
+        const closed = await resumed.close().then(() => true, () => false);
+        const flushed = await stack.syncKernelRequests().then(() => true, () => false);
+        const paid = stack.kernelRequests();
+        const language = chapterAddress.searchParams.get('bodyLanguage');
+        const kernel = returnCharges(paid.slice(before, split), fixture, language);
+        const complete = !!drained && !openBeforeClose && !browser.unsettled &&
+          drained.submitted === browser.entry.submitted + browser.follow.submitted;
+        const witnessed = complete && observed(drained!.phases, browser.entry, false) && admitted(kernel, false);
+        console.info('j4-return', JSON.stringify({
+          phone: visit === 'new phone tab', restored, witnessed, closed, flushed, preparationMs: origin - ready,
+          verificationMs: sampledAt - origin, throughFollowAndCloseMs: performance.now() - sampledAt,
+          drainMs, openAtVisible, openBeforeClose, outstanding: browser.unsettled, outsideFinished: browser.outsideFinished,
+          outsideRejected: browser.outsideRejected, outsideFailed: browser.outsideFailed,
+          browser: browser.entry, phases: drained?.phases ?? null, kernel,
+        }));
+        if (split !== undefined) {
+          const cost = returnCharges(paid.slice(split), fixture, language);
+          const confirmed = complete && observed(drained!.followPhases, browser.follow, true) && admitted(cost, true);
+          console.info('j4-follow', JSON.stringify({
+            followed, followMs, closed, flushed, confirmed, phases: drained?.followPhases ?? null,
+            browser: browser.follow, kernel: cost,
+          }));
+          returnResults.push(followed && confirmed);
+        }
+        returnResults.push(closed && flushed && restored && witnessed);
+      }
+    }
+
+    async function verifyReturn(resumed: Page, link: Locator, visit: string, origin: number) {
       let documents = 0;
       resumed.on('request', (request) => {
         if (request.isNavigationRequest() && request.frame() === resumed.mainFrame()) documents++;
       });
-      const origin = performance.now();
       await link.click();
       await resumed.getByRole('heading', { name: chapterTitle, exact: true }).waitFor();
       const heading = performance.now();
@@ -338,6 +625,7 @@ nativeTest(
       ]) {
         expect(url.searchParams.get(field), `restored chapter ${field}`).toBe(chapterAddress.searchParams.get(field));
       }
+      expect(url.searchParams.has('bodyDocument')).toBe(false);
       expect(url.searchParams.get('bodyRevision')).toBe(fixture.chapter.revisionId);
       expect(url.href).not.toContain(blockId);
       // Check the actual saved text and its placement over consecutive animation frames.
@@ -372,7 +660,6 @@ nativeTest(
       timing(visit + ' Continue to chapter heading', heading - origin);
       timing(visit + ' chapter heading to paragraph alignment', aligned - heading);
       expect(documents, 'The reader reopens the exact chapter without reloading the application').toBe(0);
-      await resumed.close();
     }
 
     await page.close();
@@ -389,6 +676,7 @@ nativeTest(
     const signedIn = await auth.signIn('bob', { context: desktop, returnTo: '/en/library/continue', onStage });
     onStage('ready');
     await checkResume(signedIn.continueOnPage(), 'new desktop sign-in');
+    expect(returnResults).toEqual([true, true, true]);
   },
   lifecycle,
 );

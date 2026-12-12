@@ -121,6 +121,35 @@ Two apparently cheap shortcuts fail the product conditions.
   effective time. Preserve a live buyer observation per selected Post and the independent ancestor
   check. See the [buyer contract](posts-and-reactions.md#direct-post-decisions-on-the-signed-page).
 
+## How much of a chapter turn has to disappear?
+
+Use an inverse price before choosing a new operation. On turn i let T be the
+time to the required outcome, D the chosen part of its **own** measured path,
+and B the budget. If T ≤ B that turn needs zero saving. Otherwise it needs
+(T − B) / D. A positive overrun with zero exposure is infeasible. The 19th
+smallest requirement across the original 20 turns is the least common
+fraction that would put the sample p95 inside budget. Missing and rejected
+turns stay after all measured turns. A fraction above one rules out that
+region at unchanged other costs. This gives a break-even point, without
+predicting whether the code can achieve it.
+
+| Stable Next within 500 ms | Required from admission alone | Body alone | Same share from both | Timely even with no gap |
+| --- | ---: | ---: | ---: | ---: |
+| [Earlier reader](models/private/bfb2379/reading_budget.csv) | 154.86% | 90.86% | 57.26% | 0/20 |
+| [Single close](models/private/9ddb05e/reading_budget.csv) | 45.18% | 27.24% | 16.77% | 4/20 |
+| [Matching release](models/private/bceae7a/reading_budget.csv) | 50.28% | 31.54% | 19.38% | 4/20 |
+
+The matching-release Previous turns need 37.40% from the body alone or
+22.78% jointly. The first paragraph on Next needs only 8.78% from the
+body. A result for the first frame cannot qualify stable text. The intervals
+include server, network and browser work. Dividing a request count by two
+does not price its share. In the [measured change](web-visits.md#fewer-requests-on-the-same-release)
+the count forecast was exact but the stable Next forecast missed by
+15 of 20 turns. Keep both disclosure boundaries and seek actual serial
+savings. Run `python3 -B models/reading_budget.py LOG` on a single
+sustained-reader visit. `paired_round` prices half of admission and
+one quarter of the body from the same visit.
+
 ## Mix posts, reference visits, reading and votes
 
 The [earlier B model](unified-capacity.md#a-check-against-separate-product-observations) is unusually
