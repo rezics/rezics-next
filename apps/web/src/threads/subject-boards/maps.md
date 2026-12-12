@@ -26,9 +26,14 @@ and the base image. Keep restricted information in a separately protected source
 A marker's **More actions** menu copies a link to the exact revision, block and marker position. Following
 a link into a closed spoiler layer invites the reader to reveal that layer. The link does not do so itself.
 Use **Visited** to check a location off. **Hide visited** and **Clear filters** leave those choices intact.
-Counts cover the enabled layers, independent of the search. Signed-in progress is local to the browser,
-Account and exact map revision. Only a bit per marker is saved under that key. A guest or a reader with
-unavailable storage keeps checks for this visit. Clearing the last check removes the saved entry.
+Counts cover the enabled layers, independent of the search. A playthrough keeps checks and private notes
+for the exact Post, revision and map occurrence. Guests keep a tab journal. Signed-in readers can review
+the local journal in Library and choose whether to synchronize it. [Exploration](../../atlas/progress.md)
+describes account changes, limits and recovery. Draft previews never record progress.
+
+Choose **Create atlas** on a published map to start a [world atlas](../../../../../docs/atlas.md).
+An atlas can bind markers across several drawings to one goal. These playthroughs follow the atlas
+across versions. The original Post keeps its separate checklist.
 
 ## Ownership
 

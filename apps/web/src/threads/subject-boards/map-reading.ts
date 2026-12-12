@@ -70,22 +70,3 @@ export function markerTarget(source: MapSource, map: SubjectMap, hash: string) {
   if (params.get('map') !== source.occurrenceId || !ordinal || !/^[1-9][0-9]{0,2}$/.test(ordinal)) return;
   return map.markers[Number(ordinal) - 1];
 }
-
-export function progressKey(source: MapSource, account: string) {
-  return 'rezics:map:' + JSON.stringify([account, source.postId, source.revisionId, source.occurrenceId]);
-}
-
-// Keep only completion bits, never authored labels, annotations, Subject IDs or media in browser storage.
-export function readProgress(map: SubjectMap, bits: string | null) {
-  const visited = new Set<string>();
-  if (bits?.length === map.markers.length && /^[01]+$/.test(bits)) {
-    map.markers.forEach((marker, index) => {
-      if (bits[index] === '1') visited.add(marker.key);
-    });
-  }
-  return visited;
-}
-
-export function writeProgress(map: SubjectMap, visited: ReadonlySet<string>) {
-  return map.markers.map((marker) => (visited.has(marker.key) ? '1' : '0')).join('');
-}

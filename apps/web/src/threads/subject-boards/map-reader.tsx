@@ -4,8 +4,9 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Check, EyeOff, Maximize, Search, X } from 'lucide-react';
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
-import { browserSessionOwner, cachedBrowserSession } from '../../reader/lifetime/index';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useAtlasSession } from '../../atlas/api';
+import { postExplorationId, useExploration } from '../../atlas/progress';
 import { getLocale } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
 import { CopyDiscussionLink } from '../copy-discussion-link';
@@ -15,11 +16,8 @@ import {
   mapChecks,
   markerHref,
   markerTarget,
-  progressKey,
-  readProgress,
   searchMarkers,
   toggleKey,
-  writeProgress,
   type MapSource,
   type MapView,
 } from './map-reading';
@@ -30,61 +28,15 @@ type Props = { map: SubjectMap; source?: MapSource | undefined; immutable?: bool
 const action = 'h-auto min-h-8 max-w-full whitespace-normal wrap-anywhere pointer-coarse:min-h-11';
 
 export function MapReader(props: Props) {
-  const owner = useSyncExternalStore(
-    browserSessionOwner.subscribe,
-    browserSessionOwner.getSnapshot,
-    browserSessionOwner.getServerSnapshot,
-  );
-  const session = owner.client && cachedBrowserSession(owner.client);
-  const storageKey =
-    props.source && session?.state === 'signed-in' && session.subject
-      ? progressKey(props.source, session.subject)
-      : null;
-  return (
-    <Explore
-      key={JSON.stringify([props.source?.revisionId, props.source?.occurrenceId, storageKey, getLocale()])}
-      {...props}
-      storageKey={storageKey}
-    />
-  );
+  const { identity } = useAtlasSession();
+  return <Explore key={JSON.stringify([identity, props.source])} {...props} />;
 }
 
-function useProgress(map: SubjectMap, key: string | null) {
-  const [visited, setVisited] = useState(() => new Set<string>());
-  const [saved, setSaved] = useState(false);
-  useEffect(() => {
-    if (!key) return;
-    try {
-      setVisited(readProgress(map, window.localStorage.getItem(key)));
-      setSaved(true);
-    } catch {
-      setSaved(false);
-    }
-    const sync = (event: StorageEvent) => {
-      if (event.key === key || event.key === null) setVisited(readProgress(map, event.newValue));
-    };
-    window.addEventListener('storage', sync);
-    return () => window.removeEventListener('storage', sync);
-  }, [map, key]);
-  function toggle(marker: string) {
-    const next = toggleKey(visited, marker);
-    setVisited(next);
-    if (!key) return;
-    try {
-      if (next.size) window.localStorage.setItem(key, writeProgress(map, next));
-      else window.localStorage.removeItem(key);
-      setSaved(true);
-    } catch {
-      setSaved(false);
-    }
-  }
-  return { visited, saved, toggle };
-}
-
-function Explore({ map, source, immutable, editing, storageKey }: Props & { storageKey: string | null }) {
+function Explore({ map, source, immutable, editing }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const [view, change] = useState(() => initialMapView(map));
-  const progress = useProgress(map, storageKey);
+  const active = source && !editing ? postExplorationId(source) : null;
+  const progress = useExploration(active);
 
   useEffect(() => {
     if (!immutable || !source) return;
@@ -102,15 +54,19 @@ function Explore({ map, source, immutable, editing, storageKey }: Props & { stor
   return (
     <MapFrame title={map.title} root={root}>
       {(expanded) => (
-        <MapExplorer
-          map={map}
-          source={source}
-          editing={editing}
-          expanded={expanded}
-          view={view}
-          onChange={change}
-          progress={editing ? undefined : progress}
-        />
+        <>
+          <MapExplorer
+            map={map}
+            source={source}
+            editing={editing}
+            expanded={expanded}
+            view={view}
+            onChange={change}
+            progress={active ? progress : undefined}
+            details={(marker) => progress.note(marker.key)}
+          />
+          {progress.controls}
+        </>
       )}
     </MapFrame>
   );
@@ -130,7 +86,6 @@ type ExplorerProps = {
         visited: ReadonlySet<string>;
         toggle: (target: string) => void;
         target?: (marker: string) => string;
-        saved?: boolean;
       }
     | undefined;
   details?: (marker: MapMarker) => ReactNode;
@@ -299,12 +254,7 @@ export function MapExplorer({
       </label>
       {progress ? (
         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs text-muted-foreground">
-          <span>
-            {m.subject_map_progress({ count, total })}
-            {progress.saved === undefined ? null : (
-              <> · {progress.saved ? m.subject_map_device() : m.subject_map_visit()}</>
-            )}
-          </span>
+          <span>{m.subject_map_progress({ count, total })}</span>
           <label className="flex cursor-pointer items-center gap-2 min-h-8">
             <NativeCheckbox
               checked={hide}
