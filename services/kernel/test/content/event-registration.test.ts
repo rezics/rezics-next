@@ -30,6 +30,8 @@ const threadIndex = {
   activityAt: '2026-10-27T00:00:00.000Z',
 };
 const media = { mediaId, containerId };
+const manuscript = { catalogueId: containerId, documentId: itemId };
+const manuscriptDecision = { targetKind: 'manuscript' as const, targetId: itemId, securityRevision: '2' };
 const fixtures = {
   'com.rezics.content.conversation-activity.projected.v1': {
     postIds: [itemId],
@@ -114,6 +116,10 @@ const fixtures = {
     subject: itemId,
     authorId: actorId,
   },
+  'com.rezics.content.manuscript.restricted.v1': manuscriptDecision,
+  'com.rezics.content.manuscript.restored.v1': manuscriptDecision,
+  'com.rezics.content.manuscript.erasure-requested.v1': manuscript,
+  'com.rezics.content.manuscript.erased.v1': manuscript,
   'com.rezics.content.media.reserved.v1': { ...media, actorId },
   'com.rezics.content.media.uploaded.v1': { ...media, actorId },
   'com.rezics.content.media.available.v1': media,
