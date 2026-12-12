@@ -5,20 +5,19 @@ import { PendingAccessIntent } from './pending-intent';
 import { AccessDraftStore, accessAuthority, grantReference } from './draft';
 import { AuthoringDepartureBoundary } from '../../threads/authoring-departure';
 import { recipientRequest } from './request';
-import { OwnerTransferForm, resourceName, IdentityDetails } from './owner-transfer.tsx';
-import { transferableOwner } from './owner-transfer.ts';
-import { Menu } from '@rezics/ui/menu';
-import { Tombstone } from '@rezics/ui/tombstone';
-import { ContentItem } from '@rezics/ui/content-item';
+import { OwnerTransferForm, resourceName, IdentityDetails, identityLabel } from './owner-transfer.tsx';
+import { realmOwnerRole, transferableOwner } from './owner-transfer.ts';
+import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
+import { Skeleton } from '@rezics/ui/shadcn/skeleton';
+import { AccessScope } from './scope';
+import { GrantList, identityName, subjectIdentity, subjectTitle, grantInterval, mayChangeGrant } from './grant-list';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldDescription, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { AccountConfirmationDialog } from '../confirmation-dialog';
-import { EllipsisIcon } from 'lucide-react';
+import { Plus, RefreshCw } from 'lucide-react';
 import { useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { m } from '../../paraglide/messages.js';
-import { getLocale } from '../../paraglide/runtime.js';
-import { PageHeading } from '../../shell/page-heading';
 import {
   interval,
   type AccessIO,
@@ -33,50 +32,18 @@ import { GrantContents, GrantReview, PermissionExpansion } from './grant-review'
 import { permissionPresentation, rolePresentation } from './permission-presentation';
 import { AccessRecovery } from './recovery';
 
-function identityName(identity: Identity | undefined) {
-  if (identity?.state === 'deleted') return m.access_deleted_account();
-  if (identity?.state !== 'active') return m.access_unknown_account();
-  return identity.displayName || (identity.handle ? `@${identity.handle}` : m.access_unknown_account());
+const controlClass = 'min-h-11 h-auto min-w-0 max-w-full whitespace-normal wrap-anywhere';
+const selectClass =
+  'w-full min-w-0 min-h-11 whitespace-normal data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none *:data-[slot=select-value]:wrap-anywhere';
+
+function canAdd(page: AccessSnapshot) {
+  return page.mutationState === 'ready' && (page.actions.length > 0 || page.roles.some((item) => item.delegable));
 }
-function subjectTitle(subject: Subject, identity: Identity | undefined) {
-  if (subject.kind === 'active_accounts') return m.access_active_accounts();
-  if (subject.kind === 'realm') return subject.role === 'owner' ? m.access_realm_owners() : m.access_realm_members();
-  const name = identityName(identity);
-  return subject.kind === 'organization'
-    ? `${name} · ${subject.role === 'owner' ? m.access_org_owners() : m.access_org_members()}`
-    : name;
-}
+
 function SubjectName({ subject, page }: { subject: Subject; page: AccessSnapshot }) {
-  if (subject.kind === 'active_accounts') return <>{m.access_active_accounts()}</>;
-  if (subject.kind === 'realm')
-    return <>{subject.role === 'owner' ? m.access_realm_owners() : m.access_realm_members()}</>;
-  const identity = page.identities.find((identity) => identity.id === subject.id);
-  if (identity?.state === 'deleted')
-    return (
-      <>
-        <Tombstone shape="row" reason="deleted" labels={{ deleted: m.access_deleted_account() }} />
-        {subject.kind === 'organization' ? (
-          <span>{subject.role === 'owner' ? m.access_org_owners() : m.access_org_members()}</span>
-        ) : null}
-      </>
-    );
-  return (
-    <>
-      <span>{identityName(identity)}</span>
-      {subject.kind === 'organization' ? (
-        <span className="text-muted-foreground">
-          {' '}
-          · {subject.role === 'owner' ? m.access_org_owners() : m.access_org_members()}
-        </span>
-      ) : null}
-    </>
-  );
+  return <>{subjectTitle(subject, subjectIdentity(page, subject))}</>;
 }
-function dateLabel(value: string | null, fallback: string) {
-  return value
-    ? new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
-    : fallback;
-}
+
 function localDate(value: string | null) {
   if (!value) return '';
   const date = new Date(value);
@@ -117,7 +84,7 @@ function useRecipientLookup(io: AccessIO, draft?: { recipient: string; handle: s
     try {
       const found = await recipientRequest((signal) => io.lookup(handle, signal), caller.signal);
       if (request !== generation.current) return;
-      if (!found || (recipient === 'organization' && found.kind !== 'organization')) {
+      if (!found || found.state !== 'active' || (recipient === 'organization' && found.kind !== 'organization')) {
         setError(m.access_lookup_failed());
       } else {
         setIdentity(found);
@@ -166,8 +133,11 @@ function GrantForm({
   onSubmit(change: Omit<Change, 'key'>): void;
   onCancel(): void;
 }) {
+  const heading = useRef<HTMLHeadingElement>(null);
   const [retained] = useState(() => drafts.readGrant(page, grant));
-  const [kind, setKind] = useState<'role' | 'direct'>(retained?.kind ?? grant?.kind ?? 'role');
+  const [kind, setKind] = useState<'role' | 'direct'>(
+    retained?.kind ?? grant?.kind ?? (page.roles.some((item) => item.delegable) ? 'role' : 'direct'),
+  );
   const [role, setRole] = useState(
     retained?.role ?? grant?.role ?? page.roles.find((role) => role.delegable)?.id ?? '',
   );
@@ -217,6 +187,7 @@ function GrantForm({
   useAccessDraft(signature, changed, retire);
   useLayoutEffect(() => setReview(null), [signature, advice]);
 
+  useLoadingFeedback(finding);
   const filter = permissionFilter.trim().toLocaleLowerCase();
   const roles = page.roles.filter((item) => {
     const name = rolePresentation(item.id);
@@ -226,19 +197,29 @@ function GrantForm({
       .includes(filter);
   });
   const selectedRole = page.roles.find((item) => item.id === role);
+  const matchedRoles = roles.length;
   if (selectedRole && !roles.some((item) => item.id === role)) roles.unshift(selectedRole);
   const actions = page.actions.filter((item) => {
     const name = permissionPresentation(item);
     return `${name.label} ${name.identifier} ${name.effect}`.toLocaleLowerCase().includes(filter);
   });
+  const matchedActions = actions.length;
   if (page.actions.includes(action) && !actions.includes(action)) actions.unshift(action);
   const oldRole = grant?.kind === 'role' && grant.role === role ? grant.actions : null;
   const roleActions = selectedRole?.actions ?? oldRole ?? [];
   const selectedActionIsAvailable = page.actions.includes(action);
   const currentReview = review?.signature === signature && review.advice === advice ? review : null;
 
-  const submit = (event: FormEvent) => {
+  useLayoutEffect(() => {
+    if (!currentReview) heading.current?.focus();
+  }, [currentReview]);
+  const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (finding || currentReview || (io.isCurrent && !io.isCurrent())) return;
+    if (!event.currentTarget.checkValidity()) {
+      setError(m.access_form_invalid());
+      return;
+    }
     const valid = interval(startsAt, endsAt);
     const subject: Subject | null =
       grant?.subject ??
@@ -252,6 +233,8 @@ function GrantForm({
             : { kind: 'account', id: identity.id }
           : null);
     if (
+      page.mutationState !== 'ready' ||
+      (grant && !mayChangeGrant(page, grant)) ||
       !valid ||
       !subject ||
       subject.kind === 'realm' ||
@@ -294,13 +277,19 @@ function GrantForm({
 
   return (
     <form
+      noValidate
       onSubmit={submit}
-      className="min-w-0 space-y-5 border-t border-border pt-4"
+      className="min-w-0 space-y-5 border-y border-border py-5 [&_input]:min-h-11"
       aria-labelledby="access-form-heading"
       aria-busy={finding}
     >
-      <header className="space-y-1">
-        <h2 id="access-form-heading" className="text-lg font-semibold">
+      <header className={currentReview ? 'sr-only' : 'space-y-1'}>
+        <h2
+          ref={heading}
+          id="access-form-heading"
+          tabIndex={-1}
+          className="scroll-mt-24 text-lg font-semibold focus-visible:outline-2 focus-visible:outline-ring"
+        >
           {grant ? m.access_edit_grant() : m.access_add_grant()}
         </h2>
       </header>
@@ -319,13 +308,16 @@ function GrantForm({
         />
       ) : (
         <>
-          <section aria-label={m.access_recipient()} className="space-y-4">
+          <section className="grid min-w-0 items-start gap-4 @2xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
             {grant ? (
-              <div className="space-y-1 [overflow-wrap:anywhere]">
+              <div className="col-span-full space-y-1 [overflow-wrap:anywhere]">
                 <p className="text-sm font-medium text-muted-foreground">{m.access_recipient()}</p>
                 <p className="font-medium">
                   <SubjectName subject={grant.subject} page={page} />
                 </p>
+                {grant.role === realmOwnerRole && grant.subject.kind === 'account' && grant.state === 'active' && (
+                  <p className="text-sm text-muted-foreground">{m.rw_access_last_owner()}</p>
+                )}
               </div>
             ) : (
               <>
@@ -340,7 +332,7 @@ function GrantForm({
                     value={recipient}
                     onValueChange={(value) => changeRecipient(value!)}
                   >
-                    <SelectTrigger id="access-recipient" className="w-full min-w-0">
+                    <SelectTrigger id="access-recipient" className={selectClass}>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -362,13 +354,18 @@ function GrantForm({
                           className="min-w-32 flex-1"
                           value={handle}
                           onChange={(event) => changeHandle(event.target.value)}
+                          onKeyDown={(event) => {
+                            if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+                            event.preventDefault();
+                            if (!finding && handle.trim()) void lookup();
+                          }}
                           autoComplete="off"
                           maxLength={64}
                         />
                         <Button
                           type="button"
                           variant="outline"
-                          className="h-auto max-w-full whitespace-normal text-center min-h-7"
+                          className={controlClass}
                           disabled={finding || !handle.trim()}
                           onClick={() => void lookup()}
                         >
@@ -376,11 +373,11 @@ function GrantForm({
                         </Button>
                       </div>
                       <FieldDescription aria-live="polite">
-                        {identity ? identityName(identity) : m.access_confirm_identity()}
+                        {identity ? identityLabel(identity) : m.access_confirm_identity()}
                       </FieldDescription>
                     </Field>
                     {recipient === 'organization' ? (
-                      <Field>
+                      <Field className="@2xl:col-start-2">
                         <FieldLabel htmlFor="access-group-role">{m.access_group_membership()}</FieldLabel>
                         <Select
                           items={[
@@ -390,7 +387,7 @@ function GrantForm({
                           value={groupRole}
                           onValueChange={(value) => setGroupRole(value! as 'owner' | 'member')}
                         >
-                          <SelectTrigger id="access-group-role" className="w-full min-w-0">
+                          <SelectTrigger id="access-group-role" className={selectClass}>
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -404,16 +401,13 @@ function GrantForm({
                     ) : null}
                   </>
                 ) : (
-                  <p className="text-sm text-muted-foreground">{m.access_active_accounts_description()}</p>
+                  <p className="self-center text-sm font-medium">{m.access_active_accounts_description()}</p>
                 )}
               </>
             )}
           </section>
-          <section aria-labelledby="access-permission-heading" className="space-y-4 border-t border-border pt-4">
-            <h3 id="access-permission-heading" className="font-semibold">
-              {kind === 'role' ? m.access_named_role() : m.access_direct_action()}
-            </h3>
-            <div className="grid gap-4 sm:grid-cols-2">
+          <section className="space-y-4 border-t border-border pt-4">
+            <div className="grid min-w-0 items-start gap-4 @2xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
               <Field>
                 <FieldLabel htmlFor="access-kind">{m.access_grant_kind()}</FieldLabel>
                 <Select
@@ -428,7 +422,7 @@ function GrantForm({
                     setPermissionFilter('');
                   }}
                 >
-                  <SelectTrigger id="access-kind" className="w-full min-w-0">
+                  <SelectTrigger id="access-kind" className={selectClass}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -440,7 +434,7 @@ function GrantForm({
                 </Select>
               </Field>
               <Field>
-                <FieldLabel htmlFor="access-role">{kind === 'role' ? m.access_role() : m.access_action()}</FieldLabel>
+                <FieldLabel htmlFor="access-permission-filter">{m.access_search_permissions()}</FieldLabel>
                 <Input
                   id="access-permission-filter"
                   type="search"
@@ -450,6 +444,7 @@ function GrantForm({
                   placeholder={m.access_search_permissions()}
                 />
                 <FieldDescription>{m.access_filter_help()}</FieldDescription>
+                <FieldLabel htmlFor="access-role">{kind === 'role' ? m.access_role() : m.access_action()}</FieldLabel>
                 <Select
                   items={[
                     { value: '', label: m.access_choose() },
@@ -470,7 +465,7 @@ function GrantForm({
                   onValueChange={(value) => (kind === 'role' ? setRole(value!) : setAction(value!))}
                   required
                 >
-                  <SelectTrigger id="access-role" className="w-full min-w-0">
+                  <SelectTrigger id="access-role" className={selectClass}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -498,7 +493,7 @@ function GrantForm({
                     </SelectGroup>
                   </SelectContent>
                 </Select>
-                {(kind === 'role' ? roles.length : actions.length) === 0 ? (
+                {(kind === 'role' ? matchedRoles : matchedActions) === 0 ? (
                   <p role="status" className="text-sm text-muted-foreground">
                     {m.access_no_permission_matches()}
                   </p>
@@ -511,7 +506,7 @@ function GrantForm({
                     ) : null}
                     {roles.some((item) => item.id !== role) ? (
                       <details className="max-h-64 overflow-y-auto border-t border-border pt-3">
-                        <NativeDisclosureSummary className="cursor-pointer font-medium">
+                        <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center font-medium">
                           {m.access_review_expansion()}
                         </NativeDisclosureSummary>
                         <ul className="mt-3 grid gap-4">
@@ -544,7 +539,7 @@ function GrantForm({
           </section>
           <section aria-label={m.access_interval_help()} className="space-y-4 border-t border-border pt-4">
             <p className="text-sm text-muted-foreground">{m.access_interval_help()}</p>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid min-w-0 gap-4 @2xl:grid-cols-2">
               <Field>
                 <FieldLabel htmlFor="access-start">{m.access_starts()}</FieldLabel>
                 <Input
@@ -578,10 +573,10 @@ function GrantForm({
             </p>
           ) : null}
           <div className="flex flex-wrap gap-2 border-t pt-4">
-            <Button type="submit" disabled={finding}>
+            <Button type="submit" className={controlClass} disabled={finding}>
               {m.access_review_title()}
             </Button>
-            <Button type="button" variant="ghost" onClick={onCancel}>
+            <Button type="button" className={controlClass} variant="ghost" onClick={onCancel}>
               {m.access_cancel()}
             </Button>
           </div>
@@ -594,10 +589,12 @@ export function ResourceAccessPage({
   initial,
   io,
   recovery,
+  from,
 }: {
   initial: AccessState;
   io: AccessIO;
   recovery?: AccessRecovery;
+  from?: string | undefined;
 }) {
   // A loader's resource and complete acting authority own all controller and form state.
   const scope =
@@ -619,7 +616,13 @@ export function ResourceAccessPage({
         discardAction: m.thread_authoring_leave(),
       }}
     >
-      <ResourceAccessEditor key={lifetime.version} initial={initial} io={io} {...(recovery ? { recovery } : {})} />
+      <ResourceAccessEditor
+        key={lifetime.version}
+        from={from}
+        initial={initial}
+        io={io}
+        {...(recovery ? { recovery } : {})}
+      />
     </AuthoringDepartureBoundary>
   );
 }
@@ -628,13 +631,16 @@ function ResourceAccessEditor({
   initial,
   io,
   recovery,
+  from,
 }: {
   initial: AccessState;
   io: AccessIO;
   recovery?: AccessRecovery;
+  from?: string | undefined;
 }) {
   const [controller] = useState(() => recovery ?? new AccessRecovery(initial, io));
   useLayoutEffect(controller.activate, [controller]);
+  const opener = useRef<HTMLButtonElement | null>(null);
   const currentHeading = useRef<HTMLHeadingElement>(null);
   const focusHandoff = useRef(0);
   const releaseFocusWatch = useRef<(() => void) | null>(null);
@@ -647,27 +653,48 @@ function ResourceAccessEditor({
     [controller],
   );
   const state = useSyncExternalStore(controller.subscribe, controller.snapshot, controller.snapshot);
+  useLoadingFeedback(
+    state.busy || state.page.status === 'loading',
+    state.page.status === 'loading' ? 'cover' : 'activity',
+  );
   const [drafts] = useState(() => new AccessDraftStore());
   useSyncExternalStore(drafts.subscribe, drafts.snapshot, drafts.snapshot);
+  const [editorVisit, setEditorVisit] = useState(0);
+  const [grantWindow, setGrantWindow] = useState(0);
   const [form, setForm] = useState<Grant | 'new' | null>(null);
   const [revoke, setRevoke] = useState<{ grant: Grant; advice: string } | null>(null);
   const [transfer, setTransfer] = useState<Grant | null>(null);
   const [admittedScope, setAdmittedScope] = useState(initial.status === 'ready' ? accessAuthority(initial.page) : null);
   const page = state.page.status === 'ready' ? state.page.page : null;
   const advice = page ? JSON.stringify(page) : '';
+  const editingGrant =
+    page && form && form !== 'new'
+      ? page.grants.find((item) => mayChangeGrant(page, item) && grantReference(item) === grantReference(form))
+      : null;
+  const transferringGrant =
+    page && transfer
+      ? page.grants.find((item) => transferableOwner(page, item) && grantReference(item) === grantReference(transfer))
+      : null;
+  const editing = !!page && (form === 'new' ? canAdd(page) : !!editingGrant);
+  const sameScope = !!page && admittedScope === accessAuthority(page);
+  const restoreFocus = () => {
+    const target = opener.current;
+    opener.current = null;
+    if (target?.isConnected && !target.disabled) target.focus();
+    else currentHeading.current?.focus();
+  };
+  const closeEditor = () => {
+    drafts.clear();
+    setForm(null);
+    setTransfer(null);
+    restoreFocus();
+  };
   useLayoutEffect(() => {
     if (
       state.page.status === 'denied' ||
-      (page && admittedScope !== accessAuthority(page)) ||
-      (page &&
-        form &&
-        form !== 'new' &&
-        !page.grants.some((grant) => grantReference(grant) === grantReference(form))) ||
-      (page &&
-        transfer &&
-        !page.grants.some(
-          (grant) => grantReference(grant) === grantReference(transfer) && transferableOwner(page, grant),
-        ))
+      (page && !sameScope) ||
+      (page && form && !editing) ||
+      (page && transfer && !transferringGrant)
     ) {
       drafts.clear();
       setForm(null);
@@ -675,8 +702,8 @@ function ResourceAccessEditor({
       setRevoke(null);
       if (page) setAdmittedScope(accessAuthority(page));
     }
-  }, [state.page, drafts, admittedScope, form, transfer]);
-  const removalReview = revoke?.advice === advice ? revoke.grant : null;
+  }, [state.page, drafts, sameScope, editing, form, transfer, transferringGrant]);
+  const removalReview = sameScope && !state.busy && !state.pending && revoke?.advice === advice ? revoke.grant : null;
   const notice =
     state.phase === 'saved'
       ? m.access_saved()
@@ -693,13 +720,14 @@ function ResourceAccessEditor({
                 : null;
   return (
     <AccessDeparture
-      retainedDraft={!page && drafts.changed}
+      retainedDraft={(!page || state.busy) && drafts.changed}
       unresolved={state.page.status !== 'denied' && state.phase !== 'denied' && (!!state.pending || state.reconciling)}
       retire={controller.retire}
       abandon={controller.abandon}
     >
       {(move) => {
         const requestPageMove = (keyboard: boolean, initiatingControl: HTMLElement, read: () => Promise<boolean>) => {
+          if (state.busy || state.pending) return;
           releaseFocusWatch.current?.();
           releaseFocusWatch.current = null;
           const ticket = ++focusHandoff.current;
@@ -724,8 +752,9 @@ function ResourceAccessEditor({
               }
               void read()
                 .then((admitted) => {
-                  if (!eligible || !admitted || focusHandoff.current !== ticket || !controller.isCurrentLifetime())
-                    return;
+                  if (!admitted || focusHandoff.current !== ticket || !controller.isCurrentLifetime()) return;
+                  setGrantWindow((value) => value + 1);
+                  if (!eligible) return;
                   const active = document.activeElement;
                   if (active === initiatingControl || active === document.body || !initiatingControl.isConnected)
                     currentHeading.current?.focus();
@@ -736,121 +765,130 @@ function ResourceAccessEditor({
           );
         };
         return (
-          <main className="mx-auto w-full max-w-5xl space-y-6 px-4 py-6 sm:px-8 sm:py-10">
-            <header className="space-y-2">
-              <PageHeading>{m.access_heading()}</PageHeading>
-              <p className="max-w-2xl text-muted-foreground">{m.access_description()}</p>
-            </header>
-            {page ? (
-              <>
-                <section aria-label={m.access_resource()} className="min-w-0 space-y-4">
-                  <div className="grid min-w-0 gap-5 md:grid-cols-[minmax(0,1.2fr)_minmax(15rem,0.8fr)]">
-                    <div className="min-w-0 space-y-2 [overflow-wrap:anywhere]">
-                      <p className="text-sm font-medium text-muted-foreground">{m.access_resource()}</p>
-                      <h2 className="text-xl font-semibold [overflow-wrap:anywhere]">{resourceName(page)}</h2>
-                    </div>
-                    <div className="min-w-0 space-y-2 rounded-xl bg-muted/50 p-4 [overflow-wrap:anywhere]">
-                      <p className="text-sm font-semibold">
-                        {m.access_acting_as({
-                          name: identityName(page.identities.find((item) => item.id === page.authority.accountId)),
-                        })}
-                      </p>
-                      {page.authority.principalId ? (
-                        <p className="text-sm text-muted-foreground">
-                          {m.access_delegated_by({
-                            name: identityName(page.identities.find((item) => item.id === page.authority.principalId)),
-                          })}
-                        </p>
-                      ) : null}
-                    </div>
-                  </div>
-                  <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{m.access_authority_help()}</p>
-                  <IdentityDetails
-                    entries={[
-                      [m.access_identity_resource_id(), page.resource.id],
-                      [m.access_identity_type(), page.resource.type],
-                      [m.access_identity_route(), page.resource.route],
-                      [m.access_identity_acting_id(), page.authority.accountId],
-                      ...(page.authority.principalId
-                        ? [[m.access_identity_principal_id(), page.authority.principalId] as const]
-                        : []),
-                    ]}
-                  />
-                </section>
-                {page.mutationState === 'realm_guard_unavailable' ? (
-                  <p role="status" className="rounded-xl bg-muted p-4">
-                    {m.access_realm_guard()}
-                  </p>
-                ) : null}
-              </>
-            ) : null}
-            {notice ? (
-              <p role="status" className="rounded-xl bg-muted p-4">
+          <article className="@container mx-auto min-w-0 w-full max-w-5xl space-y-4 pb-8 wrap-anywhere">
+            <AccessScope page={page} from={from} />
+            {notice && !(state.phase === 'denied' && state.page.status === 'denied') ? (
+              <p role="status" className="border-s-2 border-primary ps-3 text-sm font-medium">
                 {notice}
               </p>
             ) : null}
-            {state.pending ? (
+            {state.pending && state.page.status !== 'denied' && (!state.busy || state.phase !== 'idle') ? (
               <section
                 aria-labelledby="access-pending-intent-heading"
-                className="min-w-0 space-y-4 rounded-2xl bg-muted/30 p-4 sm:p-6"
+                className="min-w-0 space-y-3 border-t border-border py-4"
               >
                 <div className="space-y-1">
                   <h2 id="access-pending-intent-heading" className="text-lg font-semibold">
-                    {state.phase === 'preparing' ? m.access_preparing() : m.access_uncertain()}
+                    {state.pending.kind === 'realm-owner-transfer'
+                      ? m.access_transfer_owner()
+                      : state.pending.operation === 'create'
+                        ? m.access_add_grant()
+                        : state.pending.operation === 'change'
+                          ? m.access_edit_grant()
+                          : m.access_revoke()}
                   </h2>
                   <p className="text-sm text-muted-foreground">{m.access_retry_help()}</p>
                 </div>
                 <PendingAccessIntent intent={state.pending} />
-                <Button type="button" disabled={state.busy} onClick={() => void controller.retry()}>
+                <Button
+                  type="button"
+                  className={controlClass}
+                  disabled={state.busy}
+                  onClick={() => void controller.retry()}
+                >
                   {m.access_retry_operation()}
                 </Button>
               </section>
             ) : null}
             <section
               aria-labelledby="access-current-grants-heading"
+              aria-busy={state.busy}
               className="min-w-0 space-y-5 border-t border-border pt-5"
             >
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2">
                 <h2
                   ref={currentHeading}
                   id="access-current-grants-heading"
                   tabIndex={-1}
-                  className="text-xl font-semibold"
+                  className="scroll-mt-24 text-xl font-semibold tracking-tight focus-visible:outline-2 focus-visible:outline-ring"
                 >
                   {m.access_current_grants()}
                 </h2>
-                {page ? (
-                  <div className="flex flex-wrap gap-2">
+                {page && (
+                  <div className="flex min-w-0 flex-wrap items-center gap-2">
                     <Button
                       type="button"
-                      variant="outline"
-                      disabled={state.busy}
+                      variant="ghost"
+                      className={controlClass}
+                      aria-disabled={state.busy}
                       onClick={() => {
+                        if (state.busy) return;
                         setRevoke(null);
                         void controller.reload();
                       }}
                     >
+                      <RefreshCw aria-hidden="true" />
                       {m.access_reload()}
                     </Button>
-                    {page.mutationState === 'ready' &&
-                    (page.actions.length > 0 || page.roles.some((item) => item.delegable)) ? (
+                    {canAdd(page) && (
                       <Button
                         type="button"
+                        className={controlClass}
                         disabled={state.busy || !!state.pending}
-                        onClick={() =>
+                        onClick={(event) => {
+                          const target = event.currentTarget;
                           move(() => {
+                            opener.current = target;
                             drafts.clear();
                             setTransfer(null);
+                            setEditorVisit((value) => value + 1);
                             setForm('new');
-                          })
-                        }
+                          });
+                        }}
                       >
+                        <Plus aria-hidden="true" />
                         {m.access_add_grant()}
                       </Button>
-                    ) : null}
+                    )}
                   </div>
-                ) : null}
+                )}
               </div>
+              {page && sameScope && !state.busy && !state.pending && (
+                <>
+                  {transferringGrant && (
+                    <OwnerTransferForm
+                      key={editorVisit}
+                      page={page}
+                      grant={transferringGrant}
+                      drafts={drafts}
+                      io={io}
+                      onCancel={() => move(closeEditor)}
+                      onConfirm={(input) => {
+                        drafts.clear();
+                        setTransfer(null);
+                        currentHeading.current?.focus();
+                        void controller.submitTransfer(input);
+                      }}
+                    />
+                  )}
+                  {editing && (
+                    <GrantForm
+                      key={editorVisit}
+                      page={page}
+                      drafts={drafts}
+                      grant={editingGrant ?? null}
+                      io={io}
+                      onCancel={() => move(closeEditor)}
+                      onSubmit={(change) => {
+                        drafts.clear();
+                        setForm(null);
+                        currentHeading.current?.focus();
+                        void controller.submit(change);
+                      }}
+                    />
+                  )}
+                </>
+              )}
               {!page ? (
                 <section aria-busy={state.busy || state.page.status === 'loading'} className="space-y-4">
                   <p role={state.page.status === 'unavailable' ? 'alert' : 'status'}>
@@ -862,11 +900,18 @@ function ResourceAccessEditor({
                           ? m.access_preparing()
                           : m.access_unavailable()}
                   </p>
+                  {state.page.status === 'loading' && (
+                    <div aria-hidden="true" className="grid gap-4">
+                      <Skeleton className="h-5 w-2/5" />
+                      <Skeleton className="h-10 w-full" />
+                      <Skeleton className="h-10 w-4/5" />
+                    </div>
+                  )}
                   {state.page.status !== 'loading' ? (
                     <Button
                       type="button"
                       variant="outline"
-                      className="h-auto max-w-full whitespace-normal text-center min-h-7"
+                      className={controlClass}
                       disabled={state.busy}
                       onClick={() => void controller.retryPage()}
                     >
@@ -876,267 +921,99 @@ function ResourceAccessEditor({
                 </section>
               ) : (
                 <>
-                  {page.grants.length === 0 ? (
-                    <p role="status" className="py-6 text-muted-foreground">
-                      {m.access_empty()}
-                    </p>
-                  ) : (
-                    <ul className="divide-y divide-border">
-                      {page.grants.map((grant, index) => {
-                        const subject = grant.subject;
-                        const identity =
-                          subject.kind === 'account' || subject.kind === 'organization'
-                            ? page.identities.find((identity) => identity.id === subject.id)
-                            : undefined;
-                        return (
-                          <ContentItem
-                            key={index}
-                            className="min-w-0 [overflow-wrap:anywhere] [&_[data-content-item-slot=title]]:line-clamp-none [&_[data-content-item-slot=title]]:[overflow-wrap:anywhere]"
-                            title={subjectTitle(subject, identity)}
-                            headingLevel={3}
-                            metadata={
-                              grant.kind === 'role' ? rolePresentation(grant.role!).label : m.access_direct_action()
-                            }
-                            preview={
-                              <>
-                                <div className="space-y-2">
-                                  {grant.kind === 'role' ? (
-                                    <p className="font-medium">{m.access_review_expansion()}</p>
-                                  ) : null}
-                                  {grant.actions.length ? (
-                                    <ul className="grid gap-2">
-                                      {grant.actions.map((identifier, actionIndex) => {
-                                        const permission = permissionPresentation(identifier);
-                                        return (
-                                          <li key={`${identifier}:${actionIndex}`} className="min-w-0">
-                                            <p className="font-medium">{permission.label}</p>
-                                            <p className="text-sm text-muted-foreground">{permission.effect}</p>
-                                          </li>
-                                        );
-                                      })}
-                                    </ul>
-                                  ) : null}
-                                </div>
-                                <p className="text-muted-foreground">
-                                  {m.access_valid_interval({
-                                    start: dateLabel(grant.startsAt, m.access_no_start()),
-                                    end: dateLabel(grant.endsAt, m.access_no_end()),
-                                  })}
-                                </p>
-                                <IdentityDetails
-                                  entries={[
-                                    ...(subject.kind !== 'active_accounts'
-                                      ? [[m.access_identity_subject_id(), subject.id] as const]
-                                      : []),
-                                    ...(grant.role ? [[m.access_named_role(), grant.role] as const] : []),
-                                    ...(grant.actions.length
-                                      ? [[m.access_action(), grant.actions.join(', ')] as const]
-                                      : []),
-                                    [m.access_identity_valid(), grant.valid],
-                                  ]}
-                                />
-                              </>
-                            }
-                            state={
-                              identity?.state === 'deleted' ||
-                              ['active', 'scheduled', 'expired'].includes(String(grant.state)) ? (
-                                <>
-                                  {identity?.state === 'deleted' ? (
-                                    <Tombstone
-                                      shape="row"
-                                      reason="deleted"
-                                      labels={{ deleted: m.access_deleted_account() }}
-                                    />
-                                  ) : null}
-                                  {grant.state === 'scheduled' ? <p>{m.access_scheduled()}</p> : null}
-                                  {grant.state === 'active' ? <p>{m.access_active()}</p> : null}
-                                  {String(grant.state) === 'expired' ? <p>{m.access_expired()}</p> : null}
-                                </>
-                              ) : null
-                            }
-                            actions={
-                              grant.manageable ? (
-                                <Menu
-                                  title={m.access_grant_actions()}
-                                  trigger={
-                                    <Button
-                                      size="icon-sm"
-                                      variant="ghost"
-                                      aria-label={m.access_grant_actions()}
-                                      disabled={state.busy || !!state.pending}
-                                    >
-                                      <EllipsisIcon aria-hidden="true" />
-                                    </Button>
-                                  }
-                                  entries={[
-                                    {
-                                      type: 'item',
-                                      label: m.access_edit_grant(),
-                                      onSelect: () =>
-                                        move(() => {
-                                          setTransfer(null);
-                                          drafts.clear();
-                                          setForm(grant);
-                                        }),
-                                    },
-                                    ...(io.transfer && transferableOwner(page, grant)
-                                      ? [
-                                          {
-                                            type: 'item' as const,
-                                            label: m.access_transfer_owner(),
-                                            onSelect: () =>
-                                              move(() => {
-                                                setForm(null);
-                                                drafts.clear();
-                                                setTransfer(grant);
-                                              }),
-                                          },
-                                        ]
-                                      : []),
-                                    {
-                                      type: 'destructive',
-                                      label: m.access_revoke(),
-                                      onSelect: () =>
-                                        move(() => {
-                                          setForm(null);
-                                          setTransfer(null);
-                                          setRevoke({ grant, advice });
-                                        }),
-                                    },
-                                  ]}
-                                />
-                              ) : null
-                            }
-                          />
-                        );
-                      })}
-                    </ul>
+                  <GrantList
+                    key={JSON.stringify([accessAuthority(page), grantWindow])}
+                    page={page}
+                    locked={state.busy || !!state.pending}
+                    transfers={!!io.transfer}
+                    onAction={(grant, action, target) => {
+                      const current = controller.snapshot();
+                      if (
+                        current.busy ||
+                        current.pending ||
+                        current.page !== state.page ||
+                        !controller.isCurrentLifetime()
+                      )
+                        return;
+                      move(() => {
+                        drafts.clear();
+                        opener.current = target;
+                        setEditorVisit((value) => value + 1);
+                        setForm(action === 'edit' ? grant : null);
+                        setTransfer(action === 'transfer' ? grant : null);
+                        setRevoke(action === 'revoke' ? { grant, advice } : null);
+                      });
+                    }}
+                  />
+                  {(state.canPrevious || state.canFirst || page.next !== null) && (
+                    <nav aria-label={m.access_page_navigation()} className="flex flex-wrap gap-2 border-t pt-4">
+                      {state.canPrevious ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className={controlClass}
+                          disabled={!!state.pending}
+                          aria-disabled={state.busy || !!state.pending}
+                          onClick={(event) =>
+                            requestPageMove(
+                              event.detail === 0 && document.activeElement === event.currentTarget,
+                              event.currentTarget,
+                              () => controller.previous(),
+                            )
+                          }
+                        >
+                          {m.access_previous_page()}
+                        </Button>
+                      ) : null}
+                      {state.canFirst ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className={controlClass}
+                          disabled={!!state.pending}
+                          aria-disabled={state.busy || !!state.pending}
+                          onClick={(event) =>
+                            requestPageMove(
+                              event.detail === 0 && document.activeElement === event.currentTarget,
+                              event.currentTarget,
+                              () => controller.first(),
+                            )
+                          }
+                        >
+                          {m.access_first_page()}
+                        </Button>
+                      ) : null}
+                      {page.next != null ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className={controlClass}
+                          disabled={!!state.pending}
+                          aria-disabled={state.busy || !!state.pending}
+                          onClick={(event) =>
+                            requestPageMove(
+                              event.detail === 0 && document.activeElement === event.currentTarget,
+                              event.currentTarget,
+                              () => controller.next(),
+                            )
+                          }
+                        >
+                          {m.access_next_page()}
+                        </Button>
+                      ) : null}
+                    </nav>
                   )}
-                  <nav aria-label={m.access_page_navigation()} className="flex flex-wrap gap-2 border-t pt-4">
-                    {state.canPrevious ? (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="h-auto min-h-6 max-w-full whitespace-normal text-center"
-                        disabled={state.busy || !!state.pending}
-                        onClick={(event) =>
-                          requestPageMove(
-                            event.detail === 0 && document.activeElement === event.currentTarget,
-                            event.currentTarget,
-                            () => controller.previous(),
-                          )
-                        }
-                      >
-                        {m.access_previous_page()}
-                      </Button>
-                    ) : null}
-                    {state.canFirst ? (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="h-auto min-h-6 max-w-full whitespace-normal text-center"
-                        disabled={state.busy || !!state.pending}
-                        onClick={(event) =>
-                          requestPageMove(
-                            event.detail === 0 && document.activeElement === event.currentTarget,
-                            event.currentTarget,
-                            () => controller.first(),
-                          )
-                        }
-                      >
-                        {m.access_first_page()}
-                      </Button>
-                    ) : null}
-                    {page.next != null ? (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="h-auto min-h-6 max-w-full whitespace-normal text-center"
-                        disabled={state.busy || !!state.pending}
-                        onClick={(event) =>
-                          requestPageMove(
-                            event.detail === 0 && document.activeElement === event.currentTarget,
-                            event.currentTarget,
-                            () => controller.next(),
-                          )
-                        }
-                      >
-                        {m.access_next_page()}
-                      </Button>
-                    ) : null}
-                  </nav>
                 </>
               )}
             </section>
-            {page ? (
-              <div className="space-y-4">
-                {transfer &&
-                !state.busy &&
-                !state.pending &&
-                page.grants.some(
-                  (grant) =>
-                    grant.subject.kind === 'account' &&
-                    transfer.subject.kind === 'account' &&
-                    grant.subject.id === transfer.subject.id &&
-                    grant.role === transfer.role &&
-                    grant.valid === transfer.valid,
-                ) ? (
-                  <OwnerTransferForm
-                    page={page}
-                    grant={transfer}
-                    drafts={drafts}
-                    io={io}
-                    onCancel={() =>
-                      move(() => {
-                        drafts.clear();
-                        setTransfer(null);
-                      })
-                    }
-                    onConfirm={(input) => {
-                      drafts.clear();
-                      setTransfer(null);
-                      void controller.submitTransfer(input);
-                    }}
-                  />
-                ) : null}
-                {form !== null &&
-                !state.busy &&
-                !state.pending &&
-                (form === 'new' || page.grants.some((grant) => grantReference(grant) === grantReference(form))) ? (
-                  <GrantForm
-                    key={JSON.stringify([
-                      page.resource.id,
-                      page.resource.route,
-                      page.resource.type,
-                      page.authority.accountId,
-                      page.authority.clientId,
-                      page.authority.principalId,
-                      form === 'new' ? 'new' : [form.subject, form.valid, form.role, form.actions],
-                    ])}
-                    page={page}
-                    drafts={drafts}
-                    grant={form === 'new' ? null : form}
-                    io={io}
-                    onCancel={() =>
-                      move(() => {
-                        drafts.clear();
-                        setForm(null);
-                      })
-                    }
-                    onSubmit={(change) => {
-                      drafts.clear();
-                      setForm(null);
-                      void controller.submit(change);
-                    }}
-                  />
-                ) : null}
-              </div>
-            ) : null}
             <AccountConfirmationDialog
               open={removalReview !== null}
+              finalFocus={() =>
+                opener.current?.isConnected && !opener.current.disabled ? opener.current : currentHeading.current
+              }
               title={m.access_revoke_title()}
               description={m.access_revoke_description()}
               cancelLabel={m.access_cancel()}
@@ -1162,24 +1039,52 @@ function ResourceAccessEditor({
             >
               {removalReview && page ? (
                 <div className="space-y-3 [overflow-wrap:anywhere]">
-                  <p>
-                    <SubjectName subject={removalReview.subject} page={page} />
-                  </p>
+                  <div className="space-y-1">
+                    <p className="text-sm text-muted-foreground">{m.access_resource()}</p>
+                    <p className="font-semibold">{resourceName(page)}</p>
+                    <p className="text-sm">
+                      {m.access_acting_as({
+                        name: identityName(page.identities.find((item) => item.id === page.authority.accountId)),
+                      })}
+                    </p>
+                    {page.authority.principalId && (
+                      <p className="text-sm">
+                        {m.access_delegated_by({
+                          name: identityName(page.identities.find((item) => item.id === page.authority.principalId)),
+                        })}
+                      </p>
+                    )}
+                  </div>
+                  <div className="space-y-1 border-t border-border pt-3">
+                    <p className="text-sm text-muted-foreground">{m.access_recipient()}</p>
+                    <p className="font-semibold">
+                      <SubjectName subject={removalReview.subject} page={page} />
+                    </p>
+                  </div>
+                  {removalReview.role === realmOwnerRole &&
+                    removalReview.subject.kind === 'account' &&
+                    removalReview.state === 'active' && (
+                      <p className="text-sm font-medium">{m.rw_access_last_owner()}</p>
+                    )}
                   <GrantContents kind={removalReview.kind} role={removalReview.role} actions={removalReview.actions} />
-                  <p className="text-sm text-muted-foreground">
-                    {m.access_valid_interval({
-                      start: dateLabel(removalReview.startsAt, m.access_no_start()),
-                      end: dateLabel(removalReview.endsAt, m.access_no_end()),
-                    })}
-                  </p>
-                  <details className="text-sm">
-                    <NativeDisclosureSummary>{m.access_identity_valid()}</NativeDisclosureSummary>
-                    <code className="break-all">{removalReview.valid}</code>
-                  </details>
+                  <p className="text-sm text-muted-foreground">{grantInterval(removalReview)}</p>
+                  <IdentityDetails
+                    entries={[
+                      [m.access_identity_resource_id(), page.resource.id],
+                      [m.access_identity_acting_id(), page.authority.accountId],
+                      ...(page.authority.principalId
+                        ? [[m.access_identity_principal_id(), page.authority.principalId] as const]
+                        : []),
+                      ...(removalReview.subject.kind === 'active_accounts'
+                        ? []
+                        : [[m.access_identity_subject_id(), removalReview.subject.id] as const]),
+                      [m.access_identity_valid(), removalReview.valid],
+                    ]}
+                  />
                 </div>
               ) : null}
             </AccountConfirmationDialog>
-          </main>
+          </article>
         );
       }}
     </AccessDeparture>

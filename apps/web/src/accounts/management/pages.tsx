@@ -1,6 +1,10 @@
-import type { MouseEvent, ReactNode } from 'react';
+import { useState, type MouseEvent, type ReactNode } from 'react';
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { Input } from '@rezics/ui/shadcn/input';
 import {
+  ArrowLeft,
   ArrowRight,
+  Users,
   BadgeCheck,
   Bot,
   Building2,
@@ -528,6 +532,8 @@ export function AccountManagementPage({
       </Frame>
     );
   const value = page.value;
+  if (value.account.kind === 'organization')
+    return <OrganizationManagement page={page} cursors={cursors} navigation={navigation} retry={retry} />;
   const deletion = value.self ? issuerPage(page.issuer, '/account/delete') : null;
   return (
     <Frame title={name(value.account)}>
@@ -542,11 +548,7 @@ export function AccountManagementPage({
             <ContentItemHeading level={2}>{m.managed_target_title()}</ContentItemHeading>
           </ContentSectionTitle>
           <ContentSectionDescription>
-            {value.account.kind === 'organization'
-              ? m.managed_organization_identity()
-              : value.relation
-                ? m.managed_automated_identity()
-                : m.managed_human_identity()}
+            {value.relation ? m.managed_automated_identity() : m.managed_human_identity()}
           </ContentSectionDescription>
         </ContentSectionHeader>
         <ContentSectionBody data-slot="account-management-identity" className="grid min-w-0 gap-3">
@@ -585,46 +587,6 @@ export function AccountManagementPage({
           <AccountStaffLinks accountId={value.account.id} />
         </ContentSectionBody>
       </ContentSection>
-      {value.account.kind === 'organization' ? (
-        <ContentSection
-          role="region"
-          aria-label={m.managed_holders_title()}
-          tabIndex={-1}
-          data-management-feed="membersCursor"
-          className={regionClass}
-        >
-          <ContentSectionHeader>
-            <ContentSectionTitle>
-              <ContentItemHeading level={2}>{m.managed_holders_title()}</ContentItemHeading>
-            </ContentSectionTitle>
-            <ContentSectionDescription>{m.managed_holders_text()}</ContentSectionDescription>
-          </ContentSectionHeader>
-          <ContentSectionBody className="space-y-4">
-            {value.members.state === 'denied' ? (
-              <p>{m.managed_holders_denied()}</p>
-            ) : value.members.items.length ? (
-              <ul className="divide-y divide-border/60">
-                {value.members.items.map((item) => (
-                  <ManagementIdentityRow
-                    key={item.accountId}
-                    account={item.account}
-                    href={item.account?.handle ? publicProfileHref(item.account.handle) : undefined}
-                    state={item.role === 'owner' ? m.managed_owner() : m.managed_member()}
-                  />
-                ))}
-              </ul>
-            ) : (
-              <p>{m.managed_no_holders()}</p>
-            )}
-            <WindowControls
-              navigation={navigation}
-              cursor={value.members.next}
-              field="membersCursor"
-              cursors={cursors}
-            />
-          </ContentSectionBody>
-        </ContentSection>
-      ) : null}
       {value.responsibilities ? (
         <Responsibilities page={value.responsibilities} cursors={cursors} navigation={navigation} />
       ) : null}
@@ -677,6 +639,169 @@ export function AccountManagementPage({
         {m.managed_refresh()}
       </Button>
     </Frame>
+  );
+}
+
+function OrganizationManagement({
+  page,
+  cursors,
+  navigation,
+  retry,
+}: {
+  page: Extract<Page<Detail>, { state: 'ready' }>;
+  cursors: ManagementSearch;
+  navigation: WindowNavigation | undefined;
+  retry: () => void;
+}) {
+  const { account, role, members, responsibilities } = page.value;
+  const membership = page.authNavigation?.accountId === account.id ? page.authNavigation.actions.members : undefined;
+  const quietLink = cn(linkClass, 'gap-2 text-sm font-medium no-underline hover:underline');
+  return (
+    <article className="@container mx-auto min-w-0 max-w-6xl space-y-5 pb-8 wrap-anywhere">
+      <header className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-3">
+          <a href={directoryHref(cursors)} className={cn(quietLink, 'text-muted-foreground')}>
+            <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
+            {m.managed_back()}
+          </a>
+          <Button variant="ghost" className={retryClass} onClick={retry}>
+            <RefreshCw aria-hidden="true" />
+            {m.managed_refresh()}
+          </Button>
+        </div>
+        <div data-slot="account-management-identity" className="flex min-w-0 items-start gap-3 @lg:gap-4">
+          <IdentityAvatar account={account} />
+          <div className="min-w-0 flex-1">
+            <PageHeading className="text-2xl sm:text-3xl">{name(account)}</PageHeading>
+            <div className="flex min-w-0 flex-wrap items-center gap-x-4 text-sm text-muted-foreground">
+              {account.handle ? (
+                <a className={quietLink} href={publicProfileHref(account.handle)}>
+                  @{account.handle}
+                </a>
+              ) : (
+                <p>{m.managed_handleless()}</p>
+              )}
+              {role && (
+                <p className="flex min-h-11 flex-wrap items-center gap-2">
+                  {m.managed_your_role()}
+                  <Badge variant="secondary" className={badgeClass}>
+                    {role === 'owner' ? m.managed_owner() : m.managed_member()}
+                  </Badge>
+                </p>
+              )}
+            </div>
+            <p className="max-w-prose text-sm text-muted-foreground">{m.managed_organization_identity()}</p>
+            <AccountStaffLinks accountId={account.id} />
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+          <a className={quietLink} href={managedAccountHref(`/${getLocale()}/settings`, account.id)}>
+            <Settings aria-hidden="true" className="size-4 shrink-0" />
+            {m.managed_options()}
+          </a>
+          <details className="min-w-0 text-sm open:basis-full">
+            <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center font-medium text-muted-foreground">
+              {m.managed_changes_title()}
+            </NativeDisclosureSummary>
+            <div className="max-w-prose space-y-2 text-muted-foreground">
+              <p>{m.managed_options_guidance()}</p>
+              <p>{m.managed_operation_status()}</p>
+            </div>
+          </details>
+        </div>
+      </header>
+      <div
+        className={cn(
+          'grid min-w-0 items-start gap-6',
+          responsibilities && '@4xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] @4xl:gap-9',
+        )}
+      >
+        <ContentSection
+          role="region"
+          aria-label={m.managed_holders_title()}
+          tabIndex={-1}
+          data-management-feed="membersCursor"
+          className={regionClass}
+        >
+          <ContentSectionHeader className="flex flex-wrap items-center justify-between gap-x-3">
+            <ContentSectionTitle>
+              <ContentItemHeading level={2} className="flex items-center gap-2 text-lg font-semibold">
+                <Users className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                {m.managed_holders_title()}
+              </ContentItemHeading>
+            </ContentSectionTitle>
+            {membership?.state === 'available' && (
+              <a
+                className={cn(
+                  actionClass,
+                  'bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground',
+                )}
+                href={membership.href}
+              >
+                {m.managed_actions_members()}
+                <ArrowRight aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
+              </a>
+            )}
+          </ContentSectionHeader>
+          <ContentSectionBody className="space-y-3">
+            {membership?.state === 'unavailable' && (
+              <p className="text-sm text-muted-foreground">{m.rw_access_members_unavailable()}</p>
+            )}
+            {members.state === 'denied' ? (
+              <p>{m.managed_holders_denied()}</p>
+            ) : (
+              <>
+                <ContentSectionDescription>{m.managed_holders_text()}</ContentSectionDescription>
+                <OrganizationRoster key={JSON.stringify([account.id, cursors.membersCursor])} items={members.items} />
+                <WindowControls navigation={navigation} cursor={members.next} field="membersCursor" cursors={cursors} />
+              </>
+            )}
+          </ContentSectionBody>
+        </ContentSection>
+        {responsibilities && <Responsibilities page={responsibilities} cursors={cursors} navigation={navigation} />}
+      </div>
+    </article>
+  );
+}
+
+function OrganizationRoster({ items }: { items: Detail['members']['items'] }) {
+  const [filter, setFilter] = useState('');
+  if (!items.length) return <p className="text-muted-foreground">{m.managed_no_holders()}</p>;
+  const query = filter.trim().toLocaleLowerCase();
+  const visible = items.filter(({ account, role }) => {
+    const identity = account ? name(account) : m.managed_missing_title();
+    const label = role === 'owner' ? m.managed_owner() : m.managed_member();
+    return `${identity} @${account?.handle ?? ''} ${label}`.toLocaleLowerCase().includes(query);
+  });
+  return (
+    <>
+      {(items.length > 1 || filter) && (
+        <Input
+          type="search"
+          className="min-h-11"
+          aria-label={m.rw_access_filter_members()}
+          placeholder={m.rw_access_filter_members()}
+          value={filter}
+          onChange={(event) => setFilter(event.target.value)}
+        />
+      )}
+      {visible.length ? (
+        <ul className="divide-y divide-border/60">
+          {visible.map((item) => (
+            <ManagementIdentityRow
+              key={item.accountId}
+              account={item.account}
+              href={item.account?.handle ? publicProfileHref(item.account.handle) : undefined}
+              state={item.role === 'owner' ? m.managed_owner() : m.managed_member()}
+            />
+          ))}
+        </ul>
+      ) : (
+        <p role="status" className="py-4 text-muted-foreground">
+          {m.rw_access_no_matches()}
+        </p>
+      )}
+    </>
   );
 }
 
