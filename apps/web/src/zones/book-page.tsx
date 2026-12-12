@@ -15,7 +15,7 @@ import { SectionHeading } from '../library/section-heading';
 import { m } from '../paraglide/messages.js';
 import { BookChapterTarget, BookReviewTarget, type BookChapterDestination } from './book-targets';
 import { isLocale, type Locale } from '../paraglide/runtime.js';
-import { Check } from 'lucide-react';
+import { Check, X } from 'lucide-react';
 import { bookFeedCaption } from './book-feed-caption';
 import { isZoneSubjectId } from './destinations';
 import type { ReceivedZonePage } from './receive';
@@ -143,7 +143,12 @@ function BookFilters({ context, node }: { context: BookContext; node: string }) 
     <div data-zone-filters className="@container min-w-0 border-y border-border py-2">
       {(['schema:keywords', 'schema:genre'] as const).map((property) => {
         const group = terms.filter((term) => term.property === property);
-        if (!group.length) return null;
+        // A valid saved selection can fall outside the current shortcut window.
+        // Let the reader undo it without inventing a name or reusing an old label.
+        const unlisted = selected.filter(
+          (filter) => filter.property === property && !group.some((term) => matchesBookFilter(filter, term)),
+        );
+        if (!group.length && !unlisted.length) return null;
         const label =
           property === 'schema:keywords'
             ? m.subject_tags({}, options)
@@ -157,6 +162,18 @@ function BookFilters({ context, node }: { context: BookContext; node: string }) 
           >
             <span className="py-1 text-sm font-medium wrap-anywhere text-muted-foreground">{label}</span>
             <div className="flex min-w-0 flex-wrap gap-1">
+              {unlisted.map((filter, index) => (
+                <a
+                  key={filter.scheme + filter.concept}
+                  href={bookFilterHref(visit, node, filter)}
+                  className={choiceClass(true)}
+                >
+                  <X className="size-4 shrink-0" aria-hidden="true" />
+                  {property === 'schema:keywords'
+                    ? m.book_filter_remove_tag({ position: index + 1 }, options)
+                    : m.book_filter_remove_genre({ position: index + 1 }, options)}
+                </a>
+              ))}
               {group.map((term) => {
                 const active = selected.some((filter) => matchesBookFilter(filter, term));
                 if (!active && visit.selection?.filters?.length === MAX_BOOK_FILTERS)

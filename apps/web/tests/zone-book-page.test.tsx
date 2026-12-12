@@ -84,6 +84,47 @@ test('a localized Zone term refines its own native list, with a current-page and
   expect(document.activeElement?.getAttribute('data-book-section')).toBe('works');
 });
 
+test('a reader can undo one filter outside the shortcut window without losing the others', () => {
+  const second = { ...tag, scheme: genre.scheme };
+  const current: ZoneVisit = { ...visit, selection: { filters: [genre, tag, second] }, focus: 'works.' + work };
+  const document = render(
+    {
+      ...page,
+      classifications: [{ ...second, label: '家庭' }],
+      reads: { r0: { status: 200, body: { subjects: [], next: null } } },
+    },
+    current,
+  );
+  const filters = document.querySelector('[data-zone-filters]')!;
+  const links = [...filters.querySelectorAll('[role="group"] a')];
+  expect(links.map((link) => link.textContent)).toEqual(['移除標籤篩選條件 1', '家庭', '移除類型篩選條件 1']);
+  for (const value of [tag.scheme, tag.concept, second.scheme]) expect(filters.textContent).not.toContain(value);
+  const remaining = links.map((link) => parseZoneVisit(link.getAttribute('href')!)!);
+  expect(remaining.map(({ selection }) => selection?.filters)).toEqual([
+    [genre, second],
+    [genre, tag],
+    [tag, second],
+  ]);
+  for (const target of remaining) {
+    expect(target.cursor).toBeUndefined();
+    expect(target.focus).toBe('works');
+    expect(target.locale).toBe(visit.locale);
+    expect(target.zoneId).toBe(zoneId);
+  }
+  expect(document.querySelector('[data-slot="next-page"]')).toBeNull();
+});
+
+test('an empty shortcut window keeps separate removal links for two saved tags', () => {
+  const second = { ...tag, scheme: genre.scheme };
+  const document = render({ ...page, classifications: [] }, { ...visit, selection: { filters: [tag, second] } });
+  const links = [...document.querySelectorAll('[data-zone-filters] [role="group"] a')];
+  expect(links.map((link) => link.textContent)).toEqual(['移除標籤篩選條件 1', '移除標籤篩選條件 2']);
+  expect(links.map((link) => parseZoneVisit(link.getAttribute('href')!)?.selection?.filters)).toEqual([
+    [second],
+    [tag],
+  ]);
+});
+
 test('a denied slot cannot advertise terms, row destinations or navigation from an old window', () => {
   const document = render({ ...page, reads: { r0: { status: 403, body: null } } });
   expect(document.body.textContent).not.toContain('家庭');

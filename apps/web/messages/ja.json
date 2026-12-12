@@ -629,6 +629,8 @@
   "book_feed_completed": "完結",
   "book_feed_listed": "初掲載",
   "book_feed_started": "連載開始",
+  "book_filter_remove_genre": "ジャンルの絞り込み条件 {position} を解除",
+  "book_filter_remove_tag": "タグの絞り込み条件 {position} を解除",
   "book_reader_bookmarks": "本文のしおり",
   "book_reader_bookmarks_device_only": "この端末に保存されます。",
   "book_reader_bookmarks_empty": "本文のしおりはまだありません。",
