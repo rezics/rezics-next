@@ -154,8 +154,10 @@ async function readCount(
   }
 }
 
-export async function startNativeNotificationFixture(): Promise<NativeNotificationFixture> {
-  const stack = await startNativeWebStack();
+export async function startNativeNotificationFixture(
+  options?: { bundledClient: true; mixedDiscovery: true },
+): Promise<NativeNotificationFixture> {
+  const stack = await startNativeWebStack(options);
   let auth: NativeAuthStack | undefined;
   try {
     auth = await startAuthStack(stack);
