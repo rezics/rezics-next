@@ -4,8 +4,10 @@ import { dirname } from 'node:path';
 import { act, createContext, useContext, useMemo } from 'react';
 import type { Root } from 'react-dom/client';
 import * as start from '../.storybook/react-start';
+import { realmCatalogueEntry } from '../src/community/realm-catalogue-entry';
+import type { RealmClaimRead } from '../src/community/realm-claim';
 import type { RealmPageData } from '../src/community/realm-page-model';
-import { searchLoaderDeps } from '../src/search/search-params';
+import { realmCatalogueSearchLoaderDeps, searchLoaderDeps } from '../src/search/search-params';
 import { searchOverlayAt } from '../src/search/search-overlay-address';
 import { parseSearch, stringifySearch } from '../src/router-search';
 import type { HeaderSearchPreset } from '../src/search/header-search/types';
@@ -54,20 +56,10 @@ mock.module('../src/community/realm-setup-page', () => ({
   RealmSetupEntry: () => null,
   useRealmSetupRead: () => null,
 }));
-let claimRead: ((read: unknown) => void) | undefined;
+let claimRead: ((read: RealmClaimRead) => void) | undefined;
 mock.module('../src/community/realm-claim-panel', () => ({
   RealmClaimPanel: (props: { onRead: typeof claimRead }) => {
     claimRead = props.onRead;
-    return null;
-  },
-}));
-const restrictions = new Map<string, (state: 'removed' | 'orphaned') => void>();
-mock.module('../src/community/container-lifecycle-controls', () => ({
-  ContainerLifecyclePanel: (props: {
-    target: { kind: string };
-    onRestriction: (state: 'removed' | 'orphaned') => void;
-  }) => {
-    restrictions.set(props.target.kind, props.onRestriction);
     return null;
   },
 }));
@@ -77,6 +69,8 @@ const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query
 const { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } =
   await import('@tanstack/react-router');
 const { sessionQuery } = await import('../src/session/query');
+const { searchApplication } = await import('../src/search/search-query-options');
+const { searchSessionOwner } = await import('../src/search/search-session-owner');
 const { RecentSearchBinding } = await import('../src/session/recent-search-binding');
 const { RealmPage } = await import('../src/session/community-application');
 const { RealmCatalogueCurrent } = await import('../src/community/realm-catalogue-current');
@@ -192,13 +186,24 @@ function render() {
     </Context.Provider>,
   );
 }
-async function mount(value = page(), signedIn = false, initialHref = '/en/realms/by-address/reading') {
+async function mount(
+  value = page(),
+  signedIn = false,
+  initialHref = '/en/realms/by-address/reading',
+  supplyCatalogue = false,
+) {
   setBrowserLocale('en');
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  client.setQueryData(
-    sessionQuery.queryKey,
-    signedIn ? actor : { state: 'signed-out', subject: null, csrfToken: null },
-  );
+  const session = signedIn ? actor : { state: 'signed-out' as const, subject: null, csrfToken: null };
+  client.setQueryData(sessionQuery.queryKey, session);
+  if (supplyCatalogue) {
+    // Supply the embedded Search window independently of the publication shelf and header overlay.
+    const params = realmCatalogueSearchLoaderDeps({}, value.realm.id);
+    client.setQueryData(searchApplication.queryKey('en', params, searchSessionOwner(session) ?? undefined), {
+      ...searchApplication.unavailablePage(params),
+      recovery: { status: 'ready' },
+    });
+  }
   current = { page: value, locale: 'en', epoch: 1 };
   router = makeRouter(initialHref);
   await router.load();
@@ -241,7 +246,6 @@ afterEach(async () => {
   root = undefined;
   client?.clear();
   host?.remove();
-  restrictions.clear();
   claimRead = undefined;
   currentPreset = undefined;
   window.localStorage.clear();
@@ -387,7 +391,7 @@ test('bounded navigation is independent of 1/6/12 supplied publications and does
   });
   globalThis.fetch = Object.assign(reads, { preconnect: previousFetch.preconnect }) as typeof fetch;
   try {
-    await mount(page(1));
+    await mount(page(1), false, undefined, true);
     const href = browse().href;
     for (const size of [1, 6, 12]) {
       await replace(page(size));
@@ -424,26 +428,45 @@ test('read, Realm, route and locale replacements retire the old scoped entry and
   expect(new URL(form().action).pathname).toBe('/de/search');
 });
 
-test('null or malformed Realm never uses a Space id; removed, orphaned and denied current reads expose honest absence', async () => {
+test('closed, orphaned, denied, malformed and unconfigured Realms retire catalogue destinations', async () => {
+  expect(realmCatalogueEntry(null, 'en')).toBeNull();
   await mount();
-  for (const state of ['space', 'realm', 'orphaned', 'denied', 'null', 'malformed'] as const) {
+  for (const state of ['closed', 'orphaned', 'denied', 'unavailable', 'malformed', 'unconfigured'] as const) {
     await replace(page());
     const oldLink = browse();
     const previous = currentPreset!;
-    await act(async () => {
-      if (state === 'space' || state === 'realm') restrictions.get(state)!('removed');
-      if (state === 'orphaned') restrictions.get('realm')!('orphaned');
-      if (state === 'denied') claimRead!({ kind: 'denied' });
-      if (state !== 'null' && state !== 'malformed') {
+    if (state === 'malformed') await replace(page(1, 'space-address'));
+    else if (state === 'unconfigured') {
+      const social = page(0);
+      social.realm.continuity = realmContinuity(social.realm.id, null);
+      social.realm.publicationNext = null;
+      await replace(social);
+    } else {
+      await act(async () => {
+        if (state === 'orphaned') {
+          claimRead!({
+            kind: 'ready',
+            admission: 'signed-out',
+            snapshot: {
+              ...realmContinuity(id(2), catalogueContext),
+              headRevisionId: id(94),
+              ownershipState: 'orphaned',
+              governanceReadOnly: true,
+              orphanedAt: '2026-09-01T00:00:00Z',
+              claimEligibleAt: '2026-09-02T00:00:00Z',
+            },
+          });
+        } else claimRead!({ kind: state });
         for (const event of ['click', 'auxclick', 'contextmenu']) expect(cancelled(oldLink, event)).toBe(true);
-      }
-      if (state === 'null') await replace({ ...page(), realm: null });
-      if (state === 'malformed') await replace(page(1, 'space-address'));
-      await tick();
-    });
-    expect(region().querySelector('a, form, input')).toBeNull();
-    expect(region().textContent).toContain(m.realm_catalogue_unavailable());
-    expect(region().textContent).not.toContain('Reading community');
+        await tick();
+      });
+    }
+    if (state === 'unconfigured') expect(region()).toBeNull();
+    else {
+      expect(region().querySelector('a, form, input')).toBeNull();
+      expect(region().textContent).toContain(m.realm_catalogue_unavailable());
+      expect(region().textContent).not.toContain('Reading community');
+    }
     expect(oldLink.isConnected).toBe(false);
     expect(previous.isCurrent?.()).toBe(false);
     expect(currentPreset).toBeUndefined();
@@ -514,7 +537,9 @@ test('a cached signed-in reader cannot put a protected community destination int
   protectedPage.realm!.visibility = 'protected';
   protectedPage.realm!.title = 'Previous reader protected community';
   await act(async () => client.setQueryData(sessionQuery.queryKey, actor));
-  const serverRoute = createRootRoute({ component: () => <RealmCatalogueCurrent page={protectedPage} available /> });
+  const serverRoute = createRootRoute({
+    component: () => <RealmCatalogueCurrent page={protectedPage} headingId="realm-catalogue-test" available />,
+  });
   const serverRouter = createRouter({
     routeTree: serverRoute,
     history: createMemoryHistory({ initialEntries: ['/'] }),
