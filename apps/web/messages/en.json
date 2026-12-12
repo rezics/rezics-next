@@ -5036,6 +5036,7 @@
   "knowledge_reference_exactHint": "Exact references retain this revision, digest and optional block. They never follow a newer head.",
   "knowledge_reference_inspect": "Inspect target",
   "knowledge_reference_invalid": "Enter the required native IDs and a 64-character lowercase SHA-256 digest for an exact target.",
+  "knowledge_reference_jump": "Go to cited block",
   "knowledge_reference_kind": "Target kind",
   "knowledge_reference_label": "Authored literal label",
   "knowledge_reference_live": "Live document",

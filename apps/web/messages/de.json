@@ -5036,6 +5036,7 @@
   "knowledge_reference_exactHint": "Exakte Referenzen behalten Revision, Prüfsumme und Block bei. Sie folgen keiner neueren Version.",
   "knowledge_reference_inspect": "Ziel prüfen",
   "knowledge_reference_invalid": "Native IDs und für exakte Ziele eine 64-stellige SHA-256-Prüfsumme in Kleinbuchstaben eingeben.",
+  "knowledge_reference_jump": "Zum zitierten Block",
   "knowledge_reference_kind": "Zieltyp",
   "knowledge_reference_label": "Vom Autor verfasste Beschriftung",
   "knowledge_reference_live": "Aktuelles Dokument",

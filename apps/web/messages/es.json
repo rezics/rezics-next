@@ -5036,6 +5036,7 @@
   "knowledge_reference_exactHint": "Las referencias exactas conservan revisión, resumen y bloque. No siguen una versión más reciente.",
   "knowledge_reference_inspect": "Inspeccionar destino",
   "knowledge_reference_invalid": "Introduzca los ID nativos y, para destinos exactos, un SHA-256 de 64 caracteres en minúsculas.",
+  "knowledge_reference_jump": "Ir al bloque citado",
   "knowledge_reference_kind": "Tipo de destino",
   "knowledge_reference_label": "Etiqueta escrita por el autor",
   "knowledge_reference_live": "Documento actual",

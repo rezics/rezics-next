@@ -5036,6 +5036,7 @@
   "knowledge_reference_exactHint": "确切参照保留此修订、摘要及所选区块，不会跟随较新的版本。",
   "knowledge_reference_inspect": "查看目标",
   "knowledge_reference_invalid": "请输入所需的原生 ID；确切目标需有 64 字符的小写 SHA-256 摘要。",
+  "knowledge_reference_jump": "跳转到引用的区块",
   "knowledge_reference_kind": "目标类型",
   "knowledge_reference_label": "作者编写的标签",
   "knowledge_reference_live": "实时文档",

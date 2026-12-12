@@ -5036,6 +5036,7 @@
   "knowledge_reference_exactHint": "特定の参照は改訂、ダイジェスト、ブロックを保持し、新しい版には追従しません。",
   "knowledge_reference_inspect": "参照先を確認",
   "knowledge_reference_invalid": "必要な ID と、特定の参照先には小文字 64 文字の SHA-256 を入力してください。",
+  "knowledge_reference_jump": "引用されたブロックに移動",
   "knowledge_reference_kind": "参照先の種類",
   "knowledge_reference_label": "著者によるラベル",
   "knowledge_reference_live": "最新の文書",
