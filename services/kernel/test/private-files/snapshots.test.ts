@@ -213,6 +213,14 @@ test('interrupted deletion blocks download, retains quota and replays one page w
   await beginPrivateFile(client, owner, item);
   // Seed a full 65-chunk file without exhausting the caller's ordinary write budget.
   const key = [route, owner, item.snapshotId];
+  const chunkIndexes = async () => {
+    const { rows } = await native.db.admin.query<{ chunk_index: number }>(
+      `SELECT chunk_index FROM access.private_file_chunk
+       WHERE route=$1 AND account_id=$2 AND snapshot_id=$3 ORDER BY chunk_index`,
+      key,
+    );
+    return rows.map((row) => row.chunk_index);
+  };
   await native.db.admin.query(
     'INSERT INTO access.private_file_chunk SELECT $1,$2,$3,i,$4,$5 FROM generate_series(0,64) i',
     [...key, sha256(part), part],
@@ -221,15 +229,20 @@ test('interrupted deletion blocks download, retains quota and replays one page w
     "UPDATE access.private_file SET next_chunk=65,state='complete' WHERE route=$1 AND account_id=$2 AND snapshot_id=$3",
     key,
   );
+  expect(await chunkIndexes()).toEqual(Array.from({ length: 65 }, (_, index) => index));
   const remote = client.accounts({ accountId: owner })['private-files']({ snapshotId: item.snapshotId });
   const headers = { 'idempotency-key': JSON.stringify(randomUUID()) };
-  for (let i = 0; i < 2; i++) expect((await remote.$retire.post({}, { headers })).data).toEqual({ done: false });
+  for (let i = 0; i < 2; i++) {
+    expect((await remote.$retire.post({}, { headers })).data).toEqual({ done: false });
+    expect(await chunkIndexes()).toEqual([0]);
+  }
   expect(await listPrivateFiles(client, owner)).toMatchObject({
     usedBytes: item.bytes,
     snapshots: [{ state: 'deleting', nextChunk: 1 }],
   });
   await expect(downloadPrivateFileChunk(client, owner, item.snapshotId, 0)).rejects.toMatchObject({ status: 404 });
   await deletePrivateFile(client, owner, item.snapshotId);
+  expect(await chunkIndexes()).toEqual([]);
   expect((await listPrivateFiles(client, owner)).usedBytes).toBe(0);
 }, 60_000);
 
