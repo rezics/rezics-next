@@ -6,7 +6,6 @@ import readChain from '../../src/content/read-chain.sql';
 import { routeOf } from '../../src/route/route.ts';
 import { observeSql, type SqlExecution } from './support/sql-observer.ts';
 import { hostedChaptersFixture } from './support/hosted-chapters-fixture.ts';
-import { nativeOperator } from './support/native-system.ts';
 
 setDefaultTimeout(180_000);
 let f: Awaited<ReturnType<typeof hostedChaptersFixture>>;
@@ -479,35 +478,7 @@ test('slow attachment admission leaves fresh write authority and rechecks a revo
   expect(created.status, JSON.stringify(created.value)).toBe(201);
   expect(readChainProbes(observer.records.slice(start))).toEqual([]);
 
-  const route = routeOf(catalogue.firstPost.id)!;
-  const authorId = f.native.author.actor.accountId;
-  const ownerValid = (
-    await f.native.pool.query<{ valid: string }>(
-      `SELECT valid::text FROM access.resource_role_grant
-       WHERE route=$1 AND resource_id=$2 AND subject_id=$3 AND grant_role='content.post.owner'`,
-      [route, catalogue.firstPost.id, authorId],
-    )
-  ).rows[0]!.valid;
-  async function revokeOwner() {
-    const response = await f.native.system.kernel.handle(
-      new Request('https://content.test/v1/roleGrants:revoke', {
-        method: 'POST',
-        headers: {
-          authorization: `Bearer ${nativeOperator(f.native.system).bearer}`,
-          'content-type': 'application/json',
-          'idempotency-key': JSON.stringify(crypto.randomUUID()),
-        },
-        body: JSON.stringify({
-          resource: { route, id: catalogue.firstPost.id },
-          subject: { kind: 'account', id: authorId },
-          role: 'content.post.owner',
-          valid: ownerValid,
-        }),
-      }),
-    );
-    return { status: response.status, body: await response.text() };
-  }
-
+  const revokeOwner = await f.prepareOwnerRevocation(catalogue.firstPost.id);
   const nativeRead = reads.readPostMetadata;
   let phase = 0;
   let delayedPhase = -1;
@@ -535,7 +506,7 @@ test('slow attachment admission leaves fresh write authority and rechecks a revo
       expectedRevisionId: admitted.value.revisionId,
       placements: [{ ...placement, title: 'Revised chapter' }],
     });
-    expect(revocation?.status, revocation?.body).toBe(200);
+    expect(revocation?.status, JSON.stringify(revocation?.value)).toBe(200);
     expect([403, 404]).toContain(denied.status);
     expect((await f.native.call('GET', `${path}?kind=structure`)).value.revisionId).toBe(admitted.value.revisionId);
   } finally {
