@@ -12119,6 +12119,8 @@
   "rwdecisionretry_retry": "Retry decision {number}",
   "rwdecisionretry_unknown": "Unconfirmed",
   "rwdecisionretry_unresolved": "Unresolved decisions",
+  "rwdraftcontinue_changed": "This draft has changed since you opened the list.",
+  "rwdraftcontinue_reload": "Reload this page of drafts",
   "rwdraftfind_clear": "Clear draft search",
   "rwdraftfind_label": "Title or destination",
   "rwdraftfind_no_match": "No drafts on this page match. Try another title or destination.",

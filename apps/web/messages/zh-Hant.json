@@ -12119,6 +12119,8 @@
   "rwdecisionretry_retry": "重試決定 {number}",
   "rwdecisionretry_unknown": "結果未確認",
   "rwdecisionretry_unresolved": "尚未解決的決定",
+  "rwdraftcontinue_changed": "開啟清單後，這份草稿已被修改。",
+  "rwdraftcontinue_reload": "重新載入本頁草稿",
   "rwdraftfind_clear": "清除草稿搜尋",
   "rwdraftfind_label": "標題或發佈位置",
   "rwdraftfind_no_match": "本頁沒有符合的草稿。請試試其他標題或發佈位置。",

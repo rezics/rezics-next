@@ -12119,6 +12119,8 @@
   "rwdecisionretry_retry": "Réessayer la décision {number}",
   "rwdecisionretry_unknown": "À confirmer",
   "rwdecisionretry_unresolved": "Décisions en suspens",
+  "rwdraftcontinue_changed": "Ce brouillon a été modifié depuis l’ouverture de la liste.",
+  "rwdraftcontinue_reload": "Recharger cette page de brouillons",
   "rwdraftfind_clear": "Effacer la recherche de brouillons",
   "rwdraftfind_label": "Titre ou destination",
   "rwdraftfind_no_match": "Aucun brouillon ne correspond sur cette page. Essayez un autre titre ou une autre destination.",
