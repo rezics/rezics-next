@@ -119,7 +119,7 @@ snapshot through editor changes and command submission, and assert independent a
 Cover independent readers, changed documents, equal-byte visit replacement, and returning to an earlier source.
 Retain native assertions and extend native footnote acceptance where the existing fixture supplies structured bodies.
 
-Extend these existing stories in `apps/web/src/stories/own-drafts.stories.tsx`:
+Extend these existing stories in `apps/web/src/stories/community/authoring/own-drafts.stories.tsx`:
 
 | Named state                                                                                                                                                          | Footnote acceptance                                                                 |
 | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |

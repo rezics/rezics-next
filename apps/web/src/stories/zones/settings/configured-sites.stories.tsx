@@ -8,8 +8,8 @@ import {
   configuredStaticZoneHomeFake,
   staticZoneHomeFake,
 } from '../../../zones/static-fakes';
-import { SiltglassEncyclopedia } from '../../work-encyclopedia/siltglass-encyclopedia';
-import { archiveZone, readSiltglassPage } from '../../work-encyclopedia/siltglass-fixture';
+import { SiltglassEncyclopedia } from '../encyclopedia/the-siltglass-meridian/siltglass-encyclopedia';
+import { archiveZone, readSiltglassPage } from '../encyclopedia/the-siltglass-meridian/siltglass-fixture';
 import { installRoutedZoneFixture } from './routed-fixture';
 import { enableFixtureWriting, savedReaderJourney, settingsStory } from './routed-settings';
 

@@ -9,7 +9,13 @@ import { exactRevisionHref } from '../src/threads/exact-revision-href';
 import { ExactRevisionView } from '../src/threads/exact-revision-view';
 import { loadRevisionDocumentMedia, revisionDocumentImageIds } from '../src/threads/exact-revision-media';
 import { threadLocation } from '../src/threads/thread-href';
-import { current, id, identity, later, selected } from '../src/stories/exact-revision/fixture';
+import {
+  current,
+  id,
+  identity,
+  later,
+  selected,
+} from '../src/stories/community/publishing-and-revisions/exact-revision/fixture';
 import type { DocumentImagePresentation } from '../src/threads/document-media';
 import * as start from '../.storybook/react-start';
 
@@ -123,7 +129,9 @@ test('a visible Realm selects its rules independently of the thread head and the
   expect(adopted).toContain(`href="/en/realms/${realmId}"`);
   expect(adopted).toContain(`href="/en/realms/${realmId}?view=about#realm-rules"`);
 
-  response = Response.json({ realm: { ...realm, presentation: { rules: { ...rules, revisionId: later.revisionId } } } });
+  response = Response.json({
+    realm: { ...realm, presentation: { rules: { ...rules, revisionId: later.revisionId } } },
+  });
   const changed = await read();
   expect(changed).toContain(m.rwrulesread_different());
   expect(changed).toContain(text);

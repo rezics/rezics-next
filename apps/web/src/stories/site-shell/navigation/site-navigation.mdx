@@ -1,0 +1,18 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './site-navigation.stories';
+
+<Meta of={Stories} />
+
+# Shell navigation
+
+Use the viewport, locale and theme controls to compare the phone tabs with the desktop rail.
+Both use the same [site navigation](../../../shell/site-navigation.ts). Open Create to see destinations available
+to the current account. In Creation Session Transition, sign out and sign in again to check that the menu
+updates and keeps the current search as the sign-in return.
+
+Search opens the shared composer. Type a query, dismiss it, and reopen it to check the retained query and focus.
+The search examples supply recent history, suggestions and Realm discovery pages, including an empty page
+with a continuation, a delayed response, refusal and retry. The Filters example uses the Search page controls.
+
+Open You on a phone to reach Settings and change the theme or language. The App Shell examples show the
+same actions on desktop alongside followed Realm and Zone links, unread counts and the Studio workspace.

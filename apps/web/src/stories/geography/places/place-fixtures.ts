@@ -1,0 +1,144 @@
+import type { GeoQuery, GeoReaderPort, GeoRow } from '../../../features/geography/model';
+import type { GeoSubscription } from '../../../geo-subscriptions/contract';
+import type { SubscriptionPort } from '../../../geo-subscriptions/page';
+
+export const id = (n: number) => '0192f3a0-6c1e-7b2a-9d4e-' + String(n).padStart(12, '0');
+export const viewer = id(20);
+
+export const cityId = id(1);
+export const citySubject = id(2);
+export const venueId = id(3);
+export const venueSubject = id(4);
+const areaSubject = id(5);
+export const cityLabel = 'Taipei';
+export const venueLabel = 'Taipei Music Center';
+
+const rows: readonly GeoRow[] = [
+  {
+    id: cityId,
+    subjectId: citySubject,
+    label: cityLabel,
+    kind: 'cities',
+    geometry: { type: 'Point', coordinates: [121.55, 25.04] },
+  },
+  {
+    id: venueId,
+    subjectId: venueSubject,
+    label: venueLabel,
+    kind: 'places',
+    description: 'Concert hall, exhibition space and outdoor plaza in Nangang District.',
+    geometry: { type: 'Point', coordinates: [121.59, 25.05] },
+  },
+];
+
+function insideVisibleWindow(row: GeoRow, window: GeoQuery['window']): boolean {
+  if (window.kind !== 'viewport' || row.geometry.type !== 'Point') return true;
+  const [west, south, east, north] = window.bbox;
+  const [longitude = 0, latitude = 0] = row.geometry.coordinates;
+  const longitudeFits = west < east ? longitude >= west && longitude <= east : longitude >= west || longitude <= east;
+  return longitudeFits && latitude >= south && latitude <= north;
+}
+
+export const mapFixture: GeoReaderPort = {
+  basemap: async () => ({
+    version: 8,
+    sources: {},
+    layers: [{ id: 'field', type: 'background', paint: { 'background-color': '#e5ece6' } }],
+  }),
+  async query(query) {
+    const { layer, subject, q } = query.search;
+    const items = rows.filter(
+      (row) =>
+        (!layer || layer === 'all' || row.kind === layer) &&
+        (!subject || row.subjectId === subject) &&
+        (!q || row.label.toLowerCase().includes(q.toLowerCase())) &&
+        insideVisibleWindow(row, query.window),
+    );
+    return { state: 'ready', data: { items, next: null } };
+  },
+  async details(row) {
+    if (row.subjectId === venueSubject) {
+      return {
+        state: 'ready',
+        data: {
+          areas: [{ subjectId: citySubject, label: cityLabel }],
+          sources: [{ label: 'Venue directory', href: 'https://example.org/venue' }],
+        },
+      };
+    }
+    return {
+      state: 'ready',
+      data: {
+        areas: [{ subjectId: areaSubject, label: 'Taipei City' }],
+        sources: [{ label: 'City source record', href: 'https://example.org/city' }],
+      },
+    };
+  },
+};
+
+const saved: GeoSubscription = {
+  id: id(14),
+  revision: 2,
+  state: 'paused',
+  condition: { kind: 'radius', center: [121.5654, 25.033], radiusMeters: 1500 },
+  createdAt: '2026-12-01T10:00:00Z',
+  updatedAt: '2026-12-05T10:00:00Z',
+  enrolledAt: null,
+};
+
+export function subscriptionFixture({ uncertainPause = false, failDetail = false } = {}) {
+  let rows = [saved];
+  let pending: string | undefined;
+  const read = () => ({ kind: 'ready' as const, accountId: viewer, csrfToken: 'illustrative', subscriptions: rows });
+  const port: SubscriptionPort = {
+    async list() {
+      return read();
+    },
+    async detail(_, itemId) {
+      if (failDetail) {
+        failDetail = false;
+        return { kind: 'unavailable' };
+      }
+      const subscription = rows.find((row) => row.id === itemId);
+      return subscription ? { kind: 'ready', subscription } : { kind: 'gone' };
+    },
+    async write(_, __, { command, key }) {
+      if (uncertainPause && command.kind === 'state') {
+        const attempt = JSON.stringify([command, key]);
+        if (!pending) {
+          pending = attempt;
+          return { kind: 'uncertain' };
+        }
+        if (pending !== attempt) return { kind: 'conflict' };
+        pending = undefined;
+      }
+      if (command.kind === 'create') {
+        rows = [
+          { ...saved, id: id(15 + rows.length), condition: command.condition, revision: 1, state: 'active' },
+          ...rows,
+        ];
+      } else {
+        const row = rows.find((item) => item.id === command.id);
+        if (!row || row.revision !== command.expectedRevision) return { kind: 'conflict' };
+        rows = rows.filter((item) => item !== row);
+        if (command.kind !== 'delete') {
+          rows = [
+            {
+              ...row,
+              revision: row.revision + 1,
+              ...(command.kind === 'state' ? { state: command.state } : { condition: command.condition }),
+            },
+            ...rows,
+          ];
+        }
+      }
+      return { kind: 'saved', observation: read() };
+    },
+  };
+  return {
+    get initial() {
+      return read();
+    },
+    port,
+  };
+}

@@ -3,7 +3,14 @@ import { dirname } from 'node:path';
 import { act, StrictMode, type ReactNode } from 'react';
 import { fromPlainText } from '@rezics/document';
 import * as start from '../.storybook/react-start';
-import { current, id, identity, later, ready, selected } from '../src/stories/exact-revision/fixture';
+import {
+  current,
+  id,
+  identity,
+  later,
+  ready,
+  selected,
+} from '../src/stories/community/publishing-and-revisions/exact-revision/fixture';
 import type { ExactRevisionState } from '../src/threads/exact-revision';
 import type { PageAuthor } from '../src/identity/read';
 

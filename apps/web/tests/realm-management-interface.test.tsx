@@ -43,7 +43,7 @@ const { createRoot } = await import('react-dom/client');
 const { ContainerLifecycleControls } = await import('../src/community/container-lifecycle-controls');
 const { RealmClaimControls } = await import('../src/community/realm-claim-controls');
 const exampleTarget = { kind: 'realm', id: realm.realm.realmId } as const;
-const { orphan, eligible, receipt } = await import('../src/stories/patterns/realm-claim/example');
+const { orphan, eligible, receipt } = await import('../src/stories/realms/claims/claim-workflow/example');
 const { getLocale, localizeHref, setLocale } = await import('../src/paraglide/runtime.js');
 const { m } = await import('../src/paraglide/messages.js');
 

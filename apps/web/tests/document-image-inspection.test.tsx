@@ -2,7 +2,7 @@ import { afterAll, expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { act, useState } from 'react';
 import * as start from '../.storybook/react-start';
-import { preparedPostReading } from '../src/stories/post-reading-fixtures';
+import { preparedPostReading } from '../src/stories/community/post-reading-fixtures';
 import { m } from '../src/paraglide/messages.js';
 import { setLocale } from '../src/paraglide/runtime.js';
 import type { DocumentImagePresentation } from '../src/threads/document-media';

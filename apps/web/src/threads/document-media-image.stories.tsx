@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
-import { storyPostPhotos } from '../stories/post-photo-fixtures';
+import { storyPostPhotos } from '../stories/community/post-photo-fixtures';
 import { PostImageSources } from './document-image-credit';
 import { NativeDocumentImage } from './document-media-image';
 import { PostImageGallery } from './post-image-gallery';

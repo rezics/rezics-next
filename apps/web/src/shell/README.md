@@ -100,7 +100,7 @@ Fixed Subject, Realm and provider-review entries use exact operation markers fro
 
 The [Subject purchase slot](../features/pages/README.md#subject-purchase-entry-slot) owns optional purchase regions and their public/private boundaries.
 
-See [the navigation stories](../stories/patterns/navigation.stories.tsx) for public links, private pending
+See [the navigation stories](../stories/site-shell/navigation/contributions.stories.tsx) for public links, private pending
 states and contextual destinations. The [Library contribution](../library/navigation.ts) shows how to
 offer a creation action under its own operation.
 

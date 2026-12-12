@@ -9,7 +9,7 @@ import type {
   RealmClaimStatusAdapter,
   RealmClaimStatusRead,
 } from '../src/community/realm-claim-status';
-import { orphan, receipt } from '../src/stories/patterns/realm-claim/example';
+import { orphan, receipt } from '../src/stories/realms/claims/claim-workflow/example';
 import { m } from '../src/paraglide/messages.js';
 import { getLocale, localizeHref, setLocale } from '../src/paraglide/runtime.js';
 

@@ -14,7 +14,7 @@ import type {
 } from '../../../settings/collection-privacy-recovery';
 import type { OwnedCollection } from '../../../settings/preferences';
 import { PatternStory } from '../../page';
-import { selectSharedOption } from '../../shared-select-interaction';
+import { selectSharedOption } from '../../support/shared-select-interaction';
 
 const meta = {
   title: 'Account/Preferences/Collection Privacy',

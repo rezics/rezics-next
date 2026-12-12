@@ -2,7 +2,7 @@ import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, StrictMode } from 'react';
 import type { ReactNode } from 'react';
-import { selected, later, id } from '../src/stories/exact-revision/fixture';
+import { selected, later, id } from '../src/stories/community/publishing-and-revisions/exact-revision/fixture';
 import type { HistoryPage, HistoryView } from '../src/threads/post-history-lifetime';
 import type { PageAuthor } from '../src/identity/read';
 

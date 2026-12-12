@@ -85,7 +85,7 @@ writer, cache or persistence. Navigation confirmation supplies no native authori
 
 Acceptance source: `private-journal-draft-navigation.test.tsx` and `private-occurrence-assessment.test.tsx` cover
 mounted departure, Clear, settled saves, independent editing and original retry, retirement and replacements.
-The named journal stories are in `stories/private-diary.stories.tsx`. Compiler, tests, native, keyboard, phone,
+The named journal stories are in `stories/library/private-data/private-diary.stories.tsx`. Compiler, tests, native, keyboard, phone,
 themes, all eight locales and browser acceptance are deferred to the verifier.
 
 ## Occurrence lifecycle recovery
@@ -111,7 +111,7 @@ old controls. Focus follows deliberate review/cancel or response recovery only w
 
 Design sources read before implementation: this owner, the linked Library journal/history owner,
 `occurrence-detail.tsx`, the exported `occurrence-server.ts` contracts, the journal departure adapter and focused
-occurrence/departure tests, `stories/private-diary.stories.tsx`, and the read-only main checkout `.reference/INDEX.md`.
+occurrence/departure tests, `stories/library/private-data/private-diary.stories.tsx`, and the read-only main checkout `.reference/INDEX.md`.
 Native authorization and reopen/retire transports retain their existing contracts.
 
 Acceptance source adds unsent cancellation, pending and unknown preservation, exact replay after an independent read,

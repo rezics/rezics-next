@@ -21,7 +21,7 @@ test('selected-value evidence has independent family sections, complete supplied
   }
   const { act, createElement: h } = await import('react');
   const { createRoot } = await import('react-dom/client');
-  const { ConnectedStory } = await import('../src/stories/connected-story');
+  const { ConnectedStory } = await import('../src/stories/support/connected-story');
   const { ValueExplanation, ValueExplanationPage } = await import('../src/features/catalogue/value-explanation-page');
   const { valueExplanationFixture, valueCursor, valueLastCursor } =
     await import('../src/kernel/fake/value-explanation');

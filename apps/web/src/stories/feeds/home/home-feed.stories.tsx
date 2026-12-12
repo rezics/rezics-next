@@ -13,7 +13,7 @@ import {
   homeQuestionStoryPage,
 } from '../../../kernel/fake/home-feed-stories';
 import { interfaceThreadTitle } from '../../../kernel/fake/realm-home-interface';
-import { selectSharedOption } from '../../shared-select-interaction';
+import { selectSharedOption } from '../../support/shared-select-interaction';
 
 const meta = {
   title: 'Feeds/Home/Home Feed',

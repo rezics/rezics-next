@@ -3,7 +3,7 @@ import { expect, userEvent, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
 import { localizeHref } from '../../../paraglide/runtime.js';
 import { EditionPublicationExample, editionId, fixedText, imageAlt, subjectId } from './edition-publication-fixtures';
-import { selectSharedOption } from '../../shared-select-interaction';
+import { selectSharedOption } from '../../support/shared-select-interaction';
 
 const meta = {
   title: 'Content/Editions/Edition Publication Page',

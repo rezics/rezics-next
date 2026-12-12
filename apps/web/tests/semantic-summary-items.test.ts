@@ -13,7 +13,7 @@ test('Semantic summary lists retain navigable headings, supplied authority and i
   const { directoryInput, detailHref, directoryHref } = await import('../src/features/contexts/model');
   const { WorkPartsPage } = await import('../src/features/catalogue/work-parts-page');
   const { workPartsFixture } = await import('../src/kernel/fake/work-parts');
-  const { ConnectedStory } = await import('../src/stories/connected-story');
+  const { ConnectedStory } = await import('../src/stories/support/connected-story');
   const { subjectHref } = await import('../src/subject/subject-href');
   const { m } = await import('../src/paraglide/messages.js');
   const { setLocale } = await import('../src/paraglide/runtime.js');

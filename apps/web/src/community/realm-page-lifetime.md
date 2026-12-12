@@ -293,4 +293,4 @@ current lifecycle owner keeps its receipt and recovery link. A retained form can
 
 See [address tests](../../tests/realm-management-address.test.ts),
 [direct visits and revocation](../../tests/realm-management.test.tsx) and the
-[composed management stories](../stories/realms/readers-across-languages-settings.stories.tsx).
+[composed management stories](../stories/realms/readers-across-languages/readers-across-languages-settings.stories.tsx).

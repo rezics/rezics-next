@@ -8,7 +8,7 @@ import { ContentItem } from '@rezics/ui/content-item';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { FeedItem, HomeFeedResult } from '../src/features/pages/home-feed-read';
 mock.module('cloudflare:workers', () => ({ env: {} }));
-const { storyPostPhotos } = await import('../src/stories/post-photo-fixtures');
+const { storyPostPhotos } = await import('../src/stories/community/post-photo-fixtures');
 const { PostImageGallery } = await import('../src/threads/post-image-gallery');
 const { HomeFeed } = await import('../src/features/pages/home-feed');
 const { homeFeedItemPresentation } = await import('../src/features/feed/home-feed-item');

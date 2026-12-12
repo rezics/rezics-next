@@ -1,4 +1,4 @@
-import { chooseSelectValue, expectSelectOptionAvailability, expectSelectValue } from '../../select-option';
+import { chooseSelectValue, expectSelectOptionAvailability, expectSelectValue } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { useMemo } from 'react';

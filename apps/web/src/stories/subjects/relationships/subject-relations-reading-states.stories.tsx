@@ -11,7 +11,7 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import { AppShell } from '../../../shell/shell';
 import { defaultReader } from '../../../subject/reader';
 import { PatternStory } from '../../page';
-import { expectSubjectPointerTarget } from '../../subject-pointer-target';
+import { expectSubjectPointerTarget } from '../subject-pointer-target';
 
 type State = 'empty' | 'unavailable' | 'populated';
 function ReadingPage({ state }: { state: State }) {

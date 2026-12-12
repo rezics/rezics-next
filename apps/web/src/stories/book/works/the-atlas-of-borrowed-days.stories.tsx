@@ -25,7 +25,7 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 import { BookStory, atView, bookReady, tabs } from '../../support/book-showcase-story';
 import { pageReady } from '../../page';
-import { chooseSelectValue, expectSelectValue } from '../../select-option';
+import { chooseSelectValue, expectSelectValue } from '../../support/select-option';
 
 const meta = {
   title: 'Book/Works/The Atlas of Borrowed Days',

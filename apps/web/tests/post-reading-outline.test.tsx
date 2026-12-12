@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { fromMarkdown, fromPlainText, parseDocument, withDocumentIds, type DocumentNode } from '@rezics/document';
 import * as start from '../.storybook/react-start';
 import { PostReadingPosition } from '../src/threads/post-reading-position';
-import { preparedPostReading } from '../src/stories/post-reading-fixtures';
+import { preparedPostReading } from '../src/stories/community/post-reading-fixtures';
 import { installPostReadingDom } from './post-reading-dom';
 
 mock.module('@tanstack/react-start', () => start);

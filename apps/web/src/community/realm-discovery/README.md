@@ -44,5 +44,5 @@ At 390 and 1440 pixels, follow a ranked continuation and return by keyboard to t
 Check a withdrawn row, a closed response, a long name, a withheld destination and a cancelled leave review.
 Open guest creation and dismiss the account dialog. As a signed-in reader, keep a draft on attempted
 departure, select a readable Context and check the protected Realm receipt. The
-[directory](../../stories/realm-directory.stories.tsx), [membership](../../stories/my-realms-current-entry.stories.tsx)
+[directory](../../stories/realms/directory/realm-directory.stories.tsx), [membership](../../stories/realms/your-realms/my-realms-current-entry.stories.tsx)
 and [setup](../../stories/community/spaces/space-setup.stories.tsx) stories use isolated fixtures.

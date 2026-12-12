@@ -236,8 +236,8 @@ beside the renderer or plugin that owns the view and shares temporary desktop re
 `apps/launcher/src/renderer/stories/`. Shared package workflows live in the owning package under
 `src/stories/<feature>/`. Keep shared API recordings at their existing [Web fixture seams](../README.md#fixture-and-recording-workflow).
 
-Use `kebab-case` for source paths and a recognizable subject for each `.stories.tsx` basename. In a feature folder,
-`collection-page.stories.tsx` and `collection-editor.stories.tsx` identify different surfaces. Keep ordinary states
+Use `kebab-case` for source paths and a recognizable subject for each `.stories.tsx` basename. For example,
+`browse-zones.stories.tsx` and `zone-directory.stories.tsx` exercise different entry routes in the same folder. Keep ordinary states
 as named exports in the same file. See the [sidebar organization](#sidebar-organization) for display titles.
 
 | Subject           | Target source path                                                       |
@@ -245,7 +245,7 @@ as named exports in the same file. See the [sidebar organization](#sidebar-organ
 | Anime discovery | `apps/web/src/stories/zones/discovery/anime.stories.tsx` |
 | Work encyclopedia | `apps/web/src/stories/zones/encyclopedia/the-siltglass-meridian/siltglass.stories.tsx` |
 | Installed games | `apps/launcher/src/renderer/installed-games.stories.tsx` |
-| Collection page   | `apps/web/src/stories/library/collections/collection-page.stories.tsx`   |
+| Collection page   | `apps/web/src/stories/lists/collections/library-collection.stories.tsx`   |
 | Collection editor | `apps/web/src/stories/library/collections/collection-editor.stories.tsx` |
 | Sign-up return    | `apps/auth/src/stories/account/sign-up/sign-up-return.stories.tsx`       |
 | Page heading      | `apps/web/src/shell/page-heading.stories.tsx`                            |

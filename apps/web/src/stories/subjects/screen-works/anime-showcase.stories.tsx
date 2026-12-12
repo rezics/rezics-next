@@ -4,7 +4,7 @@ import type { View } from '@rezics/composition';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { revealSubjectView, toggleSubjectDisclosure } from '../open-view';
 import { WorkRatingSourcesContext } from '../../../features/pages/work-rating-sources';
-import { animeWorkRatingSources } from '../../work-rating-sources';
+import { animeWorkRatingSources } from '../work-rating-sources';
 import { m } from '../../../paraglide/messages.js';
 import accounts from '../../../kernel/recorded/accounts.json';
 import {
@@ -30,7 +30,7 @@ import { subjectVisitReturn, summaryReadingReturn } from '../../../features/page
 import { subjectHref, subjectViewHref } from '../../../subject/subject-href';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { PageStory } from '../../page';
-import { selectSharedOption } from '../../shared-select-interaction';
+import { selectSharedOption } from '../../support/shared-select-interaction';
 
 type Entry = 'series' | 'film' | 'season' | 'episode' | 'later-window' | 'sparse-season' | 'progress';
 

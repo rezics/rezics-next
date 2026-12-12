@@ -8,7 +8,7 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import { AppShell } from '../../../shell/shell';
 import { PatternStory } from '../../page';
 import { ReviewJourney } from './review-journey';
-import { selectSharedOption } from '../../shared-select-interaction';
+import { selectSharedOption } from '../../support/shared-select-interaction';
 import { pickText } from '@rezics/composition';
 import { languageName } from '../../../subject/language';
 

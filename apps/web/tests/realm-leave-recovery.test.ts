@@ -8,7 +8,7 @@ import { refreshRealmMembership } from '../src/community/realm-membership-querie
 import { loadRealmMembership, requestRealmMembership } from '../src/community/realm-page-model';
 import { loadAccess } from '../src/accounts/resource-access/data';
 import { readRealmClaim } from '../src/community/realm-claim-native';
-import { communityCurrentClaim, withCommunityCurrentClaim } from '../src/stories/community-current-claim';
+import { communityCurrentClaim, withCommunityCurrentClaim } from '../src/stories/realms/claims/community-current-claim';
 import { m } from '../src/paraglide/messages.js';
 
 const realmId = '0192f3a0-6c1e-7b2a-9d4e-000000000201';

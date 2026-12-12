@@ -15,7 +15,7 @@ import {
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { homeKindChoice } from '../../../features/pages/home-feed-kinds';
-import { selectSharedOption } from '../../shared-select-interaction';
+import { selectSharedOption } from '../../support/shared-select-interaction';
 import { Button } from '@rezics/ui/shadcn/button';
 
 type State = 'ready' | 'preparing' | 'denied' | 'lost' | 'delayed';

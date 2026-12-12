@@ -1,0 +1,353 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { fn, expect, userEvent, within } from 'storybook/test';
+import { useState } from 'react';
+import { PatternStory } from '../../page';
+import { m } from '../../../paraglide/messages.js';
+import { getLocale } from '../../../paraglide/runtime.js';
+import { LibraryBulkOperationRecoveryView } from '../../../library/bulk-operation-recovery-view';
+import type { BulkOperation } from '../../../library/bulk-operation-recovery-native';
+import type { LibraryBulkOutcome, LibraryBulkRecoveryRead } from '../../../library/bulk-operation-recovery';
+
+const meta = {
+  title: 'Library/Entries/Bulk Operation Recovery',
+  id: 'pages-library-bulk-operation-recovery',
+  parameters: { layout: 'fullscreen' },
+} satisfies Meta;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+const operationId = '01b5b3de-6ad2-7fc8-a604-e058df922001';
+const sourceId = '01b5b3de-6ad2-7fc8-a604-e058df922002';
+const retiredAddressId = '01b5b3de-6ad2-7fc8-a604-e058df922099';
+
+const workingCounts: BulkOperation['counts'] = {
+  scannedCandidates: 3,
+  selectedSubjects: 3,
+  scannedOccurrences: 0,
+  capturedOccurrences: 0,
+  targets: 3,
+  pending: 1,
+  reconciling: 1,
+  applied: 1,
+  no_effect: 0,
+  conflict: 0,
+  denied: 0,
+  failed: 0,
+  cancelled: 0,
+};
+
+const mixedCounts: BulkOperation['counts'] = {
+  ...workingCounts,
+  pending: 0,
+  reconciling: 0,
+  conflict: 1,
+  failed: 1,
+};
+
+const oneCompletedCount: BulkOperation['counts'] = {
+  ...workingCounts,
+  scannedCandidates: 1,
+  selectedSubjects: 1,
+  targets: 1,
+  pending: 0,
+  reconciling: 0,
+  applied: 1,
+};
+
+const pagedCounts: BulkOperation['counts'] = {
+  ...oneCompletedCount,
+  scannedCandidates: 21,
+  selectedSubjects: 21,
+  targets: 21,
+  applied: 21,
+};
+
+function operation(phase: BulkOperation['phase'], counts: BulkOperation['counts'] = workingCounts): BulkOperation {
+  return {
+    id: operationId,
+    route: 1,
+    action: 'set_status',
+    state: 'planned',
+    collectionId: null,
+    selectionKind: 'explicit',
+    selectionSource: null,
+    phase,
+    selectionComplete: true,
+    occurrencesComplete: true,
+    cancelRequested: false,
+    counts,
+    summary: null,
+    admittedAt: '2026-11-03T01:00:00.000Z',
+    targetBoundAt: null,
+    expiresAt: '2026-11-04T01:00:00.000Z',
+    resultsExpireAt: '2026-11-05T01:00:00.000Z',
+    finishedAt: phase === 'applying' ? null : '2026-11-03T02:00:00.000Z',
+    reason: null,
+  };
+}
+
+function outcome(state: LibraryBulkOutcome['state'], ordinal: string, subjectId: string): LibraryBulkOutcome {
+  return {
+    ordinal,
+    subjectId,
+    memberId: null,
+    resultingMemberId: null,
+    state,
+    reason: null,
+    deletion: null,
+    memberDeletion: null,
+  };
+}
+
+function fixture({
+  label,
+  read,
+  addressOperationId = operationId,
+  authorized = true,
+  cancelState = 'idle',
+}: {
+  label: string;
+  read: LibraryBulkRecoveryRead;
+  addressOperationId?: string;
+  authorized?: boolean;
+  cancelState?: 'idle' | 'capturing' | 'pending' | 'uncertain' | 'refused' | 'accepted';
+}): Story {
+  return {
+    name: `Constructed fixture / ${label}`,
+    parameters: {
+      docs: { description: { story: 'Constructed UI fixture; not a native recording or passing interface evidence.' } },
+    },
+    render: () => (
+      <LibraryBulkOperationRecoveryView
+        addressOperationId={addressOperationId}
+        authorized={authorized}
+        read={read}
+        readAgain={fn()}
+        readMore={fn()}
+        cancel={fn()}
+        retryCancel={fn()}
+        cancelState={cancelState}
+      />
+    ),
+  };
+}
+
+export const WorkingAdmittedOperation = fixture({
+  label: 'working admitted operation',
+  read: {
+    state: 'available',
+    operation: operation('applying'),
+    outcomes: [
+      outcome('applied', '0', 'fixture-subject-one'),
+      outcome('pending', '1', 'fixture-subject-two'),
+      outcome('reconciling', '2', 'fixture-subject-three'),
+    ],
+    next: null,
+  },
+});
+
+export const CompletedMixedResults = fixture({
+  label: 'completed mixed per-target results',
+  read: {
+    state: 'available',
+    operation: operation('completed_with_errors', mixedCounts),
+    outcomes: [
+      outcome('applied', '0', 'fixture-subject-one'),
+      outcome('conflict', '1', 'fixture-subject-two'),
+      outcome('failed', '2', 'fixture-subject-three'),
+    ],
+    next: null,
+  },
+});
+
+export const ReadUnavailableRetry = fixture({
+  label: 'read unavailable and retry',
+  read: { state: 'unavailable', operationId },
+});
+
+export const ForbiddenAddress = fixture({
+  label: 'forbidden address',
+  authorized: false,
+  read: { state: 'forbidden', operationId },
+});
+
+export const RetiredAddress = fixture({
+  label: 'retired address',
+  read: {
+    state: 'available',
+    operation: operation('completed', oneCompletedCount),
+    outcomes: [outcome('applied', '0', 'fixture-subject-one')],
+    next: null,
+  },
+  addressOperationId: retiredAddressId,
+});
+
+export const ExpiredReport = fixture({
+  label: 'expired report',
+  read: { state: 'expired', operationId },
+});
+
+export const PagedResults = fixture({
+  label: 'paged results',
+  read: {
+    state: 'available',
+    operation: operation('completed', pagedCounts),
+    outcomes: Array.from({ length: 20 }, (_, index) =>
+      outcome('applied', String(index), `fixture-subject-${String(index + 1).padStart(2, '0')}`),
+    ),
+    next: 'native-cursor-fixture',
+  },
+});
+
+const mixedPage = Array.from({ length: 20 }, (_, index): LibraryBulkOutcome => {
+  const subject = `0192f3a0-6c1e-7b2a-9d4e-${String(index + 1).padStart(12, '0')}`;
+  if (index === 12) return { ...outcome('conflict', '12', subject), reason: 'missing_target' };
+  if (index === 15) return outcome('denied', '15', subject);
+  if (index === 18) return outcome('failed', '18', subject);
+  return outcome('applied', String(index), subject);
+});
+
+function MixedPageJourney() {
+  const [page, setPage] = useState<'start' | 'sparse' | 'last'>('start');
+  const [failed, setFailed] = useState(false);
+  const report = operation('completed_with_errors', { ...pagedCounts, applied: 18, denied: 1, conflict: 1, failed: 1 });
+  const outcomes =
+    page === 'start'
+      ? mixedPage
+      : page === 'last'
+        ? [outcome('applied', '20', '0192f3a0-6c1e-7b2a-9d4e-000000000021')]
+        : [];
+  const next = page === 'start' ? 'sparse' : page === 'sparse' ? 'last' : null;
+  return (
+    <PatternStory path={`/library/operations/${operationId}`} visitor="Signed In">
+      <LibraryBulkOperationRecoveryView
+        addressOperationId={operationId}
+        authorized
+        read={{ state: 'available', operation: report, outcomes, next }}
+        readAgain={() => setFailed(false)}
+        readMore={(id, cursor) => {
+          if (id !== operationId || cursor !== next) throw new Error('Unexpected report page');
+          if (cursor === 'sparse' && !failed) setFailed(true);
+          else {
+            setFailed(false);
+            setPage(cursor === 'sparse' ? 'sparse' : 'last');
+          }
+        }}
+        readFailed={failed}
+        readRetry={() => {
+          if (!failed) throw new Error('Unexpected read retry');
+          setFailed(false);
+          setPage('sparse');
+        }}
+        previous={page === 'start' ? undefined : () => setPage(page === 'last' ? 'sparse' : 'start')}
+        first={page === 'start' ? undefined : () => setPage('start')}
+      />
+    </PatternStory>
+  );
+}
+
+export const MixedPageReview: Story = {
+  render: () => <MixedPageJourney />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const page = within(canvasElement.ownerDocument.body);
+    const click = async (name: string) => userEvent.click(await canvas.findByRole('button', { name }));
+    const filter = async (status: string) => {
+      await userEvent.click(canvas.getByRole('combobox', { name: m.rwmultiresult_filter() }));
+      const name = m.library_bulk_status_result_count({ status, count: 1 });
+      await userEvent.click(await page.findByRole('option', { name }));
+    };
+    await click(m.rwmultiresult_first_issue());
+    await expect(canvas.getByText('missing_target').closest('li')).toHaveFocus();
+    await click(m.rwmultiresult_window());
+    await expect(canvas.getByRole('heading', { name: m.bulk_operation_results() })).toHaveFocus();
+    await filter(m.library_bulk_status_denied());
+    await expect(canvas.getByText(m.rwmultiresult_shown({ shown: 1, total: 20 }))).toBeVisible();
+    await expect(canvas.getByText('denied', { selector: 'code' })).toBeVisible();
+    await expect(canvas.getByText(m.rwmultiresult_no_reason())).toBeVisible();
+    await click(m.rwmultiresult_reset());
+    await expect(canvas.getByRole('combobox', { name: m.rwmultiresult_filter() })).toHaveFocus();
+    await expect(canvas.getAllByRole('listitem')).toHaveLength(20);
+    await filter(m.library_bulk_status_conflict());
+    await click(m.library_bulk_recovery_read_more());
+    await expect(canvas.getByText(m.rwshelfoperation_read_retry())).toBeVisible();
+    await expect(canvas.getAllByRole('listitem')).toHaveLength(1);
+    await expect(canvas.getByText('missing_target')).toBeVisible();
+    await click(m.library_bulk_recovery_read_again());
+    await expect(canvas.getByText(m.public_read_sparse())).toBeVisible();
+    await expect(canvas.queryByRole('combobox', { name: m.rwmultiresult_filter() })).toBeNull();
+    await click(m.library_bulk_recovery_read_more());
+    await expect(canvas.getByText('0192f3a0-6c1e-7b2a-9d4e-000000000021')).toBeVisible();
+    await click(m.library_window_first());
+    await expect(canvas.getAllByRole('listitem')).toHaveLength(20);
+    await click(m.rwmultiresult_controls());
+    await expect(canvas.getByRole('heading', { name: m.library_bulk_recovery_heading() })).toHaveFocus();
+  },
+};
+
+export const UncertainCancellation = fixture({
+  label: 'uncertain original cancellation',
+  read: {
+    state: 'available',
+    operation: operation('applying'),
+    outcomes: [
+      outcome('applied', '0', 'fixture-subject-one'),
+      outcome('pending', '1', 'fixture-subject-two'),
+      outcome('reconciling', '2', 'fixture-subject-three'),
+    ],
+    next: null,
+  },
+  cancelState: 'uncertain',
+});
+
+export const RemovalReport: Story = {
+  render: () => (
+    <PatternStory path={`/library/operations/${operationId}`} visitor="Signed In">
+      <LibraryBulkOperationRecoveryView
+        addressOperationId={operationId}
+        authorized
+        read={{
+          state: 'available',
+          operation: {
+            ...operation('completed_with_errors', mixedCounts),
+            action: 'remove_from_library',
+            state: null,
+            selectionKind: 'query',
+            selectionSource: {
+              id: sourceId,
+              revision: 12,
+              membershipKind: 'curated',
+              exposure: 'private',
+              sourceDigest: 'a'.repeat(64),
+              filter: JSON.stringify({ statement: { property: 'P31', in: ['book'] } }),
+              sort: 'id',
+              scannedCandidates: 3,
+              selectedSubjects: 3,
+            },
+          },
+          next: null,
+          outcomes: [
+            outcome('applied', '0', '0192f3a0-6c1e-7b2a-9d4e-00000000aaaa'),
+            outcome('conflict', '1', '0192f3a0-6c1e-7b2a-9d4e-00000000bbbb'),
+            outcome('failed', '2', '0192f3a0-6c1e-7b2a-9d4e-00000000cccc'),
+          ],
+        }}
+        readAgain={fn()}
+        readMore={fn()}
+      />
+    </PatternStory>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText(operationId)).toBeVisible();
+    const source = canvas.getByRole('link', { name: m.library_filtered_add_source({ id: sourceId }) });
+    await expect(source).toHaveAttribute('href', `/${getLocale()}/collections/${sourceId}`);
+    await expect(await canvas.findByRole('link', { name: m.library_filtered_entry_remove_restore() })).toHaveAttribute(
+      'href',
+      expect.stringContaining(`/library/operations/${operationId}/undo`),
+    );
+    await expect(canvas.queryByRole('button', { name: m.editor_undo() })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: m.library_bulk_recovery_cancel() })).toBeNull();
+    await expect(canvas.getAllByRole('listitem')).toHaveLength(3);
+  },
+};

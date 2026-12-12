@@ -10,7 +10,7 @@ import type { HistoryPage } from '../src/threads/post-history-lifetime';
 import type { ReadingPage, ThreadPost } from '../src/threads/thread-page';
 import type { ThreadReadingPage } from '../src/threads/thread-reading';
 import { m } from '../src/paraglide/messages.js';
-import { identity, ready, selected } from '../src/stories/exact-revision/fixture';
+import { identity, ready, selected } from '../src/stories/community/publishing-and-revisions/exact-revision/fixture';
 import accounts from '../src/kernel/recorded/accounts.json';
 import subject from '../src/kernel/recorded/subject.json';
 import thread from '../src/kernel/recorded/thread.json';

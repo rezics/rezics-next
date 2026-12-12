@@ -41,7 +41,7 @@ async function mounted(
     });
   }
   const { createRoot } = await import('react-dom/client');
-  const { ConnectedStory } = await import('../src/stories/connected-story');
+  const { ConnectedStory } = await import('../src/stories/support/connected-story');
   const { setLocale } = await import('../src/paraglide/runtime.js');
   setLocale('en', { reload: false });
   const host = window.document.createElement('main') as HTMLElement;

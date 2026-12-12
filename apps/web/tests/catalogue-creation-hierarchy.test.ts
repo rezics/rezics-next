@@ -37,7 +37,8 @@ test('A contributor can choose every standalone creator before starting a draft 
   const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
   const { CreateSubjectForm } = await import('../src/features/catalogue/create-subject-form');
   const { StoryArcProfile } = await import('../src/features/catalogue/story-arc-profile-view');
-  const { catalogueIntakeFixture } = await import('../src/stories/catalogue-create-fixture');
+  const { catalogueIntakeFixture } =
+    await import('../src/stories/catalogue/changes-and-corrections/catalogue-create-fixture');
   const { storyArcProfileFixture, storyArcCreatedId } = await import('../src/kernel/fake/catalogue-story-arc-profile');
   const { storyArcType } = await import('../src/features/catalogue/story-arc-profile');
   const { m } = await import('../src/paraglide/messages.js');

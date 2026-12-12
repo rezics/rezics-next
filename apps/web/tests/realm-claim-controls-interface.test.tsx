@@ -36,7 +36,7 @@ const { createRoot } = await import('react-dom/client');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const { sessionQuery } = await import('../src/session/query');
 const { RealmClaimPanel } = await import('../src/community/realm-claim-panel');
-const { eligible, orphan, receipt } = await import('../src/stories/patterns/realm-claim/example');
+const { eligible, orphan, receipt } = await import('../src/stories/realms/claims/claim-workflow/example');
 const { m } = await import('../src/paraglide/messages.js');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 const viewer = (csrfToken = 'original') => ({ state: 'signed-in', subject: 'claimant', csrfToken });

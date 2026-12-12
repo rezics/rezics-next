@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { providerQueueFixture } from '../../../kernel/fake/provider-review-queue';
 import { m } from '../../../paraglide/messages.js';
-import { selectSharedOption } from '../../shared-select-interaction';
+import { selectSharedOption } from '../../support/shared-select-interaction';
 import { personComparisonFixture } from './person-comparison-fixture';
 import { ReviewJourney } from './review-journey';
 

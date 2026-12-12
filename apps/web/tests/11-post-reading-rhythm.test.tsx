@@ -10,7 +10,7 @@ import {
   readingEnding,
   readingSecret,
   readingLongLink,
-} from '../src/stories/post-reading-fixtures';
+} from '../src/stories/community/post-reading-fixtures';
 import { PostReadingBody, ThreadPostReadingBody } from '../src/threads/post-reading-body';
 import type { ThreadReadingPage } from '../src/threads/thread-reading';
 

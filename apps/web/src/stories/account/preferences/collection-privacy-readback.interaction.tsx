@@ -10,7 +10,7 @@ import type {
   VisibilityAttempt,
 } from '../../../settings/collection-privacy-recovery';
 import type { OwnedCollection } from '../../../settings/preferences';
-import { selectSharedOption } from '../../shared-select-interaction';
+import { selectSharedOption } from '../../support/shared-select-interaction';
 
 type Story = StoryObj;
 

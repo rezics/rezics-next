@@ -302,7 +302,7 @@ Use a different unused port for a separate check. Keep owned handles, logs, endp
 After a read timeout, inspect the terminal error and existing server log before another request. An empty response
 leaves readiness unknown. JSON-RPC errors and `isError: true` are tool failures even with HTTP 200.
 
-The default web preview uses `connectedStoryProviders` from `apps/web/src/stories/connected-story.tsx`.
+The default web preview uses `connectedStoryProviders` from `apps/web/src/stories/support/connected-story.tsx`.
 It supplies a missing QueryClient for connected regions such as local search history and imported subject scores.
 Each selected story owns its fallback client, retains it during rerenders and clears it on unmount or story change.
 Existing ancestor providers are reused; nested providers such as `PageStory`, `PatternStory` and per-story clients

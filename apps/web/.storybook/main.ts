@@ -66,10 +66,8 @@ const config: StorybookConfig = {
     ? ['./private/achievements.stories.tsx']
     : zonesReview
       ? [
-          '../src/stories/zones*.stories.tsx',
           '../src/stories/zones/**/*.stories.tsx',
-          '../src/stories/zone-directory.stories.tsx',
-          '../src/stories/realm-directory.stories.tsx',
+          '../src/stories/realms/directory/**/*.stories.tsx',
           '../src/discovery/**/*.stories.tsx',
           '../src/discovery/**/*.mdx',
           '../src/stories/discover/search/header-search/header-search.stories.tsx',

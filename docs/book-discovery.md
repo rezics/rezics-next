@@ -218,7 +218,7 @@ define production ranking.
 
 ## Capability inventory
 
-The [editorial preview](../apps/web/src/stories/zones/books.stories.tsx) puts nine regions on one
+The [editorial preview](../apps/web/src/stories/zones/discovery/books.stories.tsx) puts nine regions on one
 scrolling home. Its [carousel and tabs](../apps/web/src/zones/previews/books-home-sections.tsx)
 use fixtures. The [starter](../packages/definitions/presentation/book/zone.json) supplies catalogue
 pages. A curator can add [editorial sections](../packages/composition/src/book-editorial.ts) and
@@ -532,7 +532,7 @@ For every increment compare API results and rendered identities using the same v
 mounted entry. Cover anonymous, granted, ungranted and suspended viewers, empty and sparse data,
 permission changes and retry. On phone and desktop exercise keyboard focus, touch, localized
 labels, independent tabs, the two-row charts, chapter dialog dismissal and return from a deep page.
-The [story](../apps/web/src/stories/zones/books.stories.tsx) exercises presentation. A fresh read
+The [story](../apps/web/src/stories/zones/discovery/books.stories.tsx) exercises presentation. A fresh read
 after a real source mutation is the decisive test for dynamic data.
 
 ## Design evidence

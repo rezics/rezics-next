@@ -1,0 +1,34 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { PageStory, pagePaths } from '../../page';
+import { AuthorErasurePreview } from './author-erasure/author-erasure-preview';
+import * as Erasure from './author-erasure/author-erasure-workflow.stories';
+
+const meta = {
+  ...Erasure.default,
+  title: 'Community/Authoring/Author Erasure Page',
+  id: 'pages-community-author-erasure',
+  component: AuthorErasurePreview,
+  args: { shell: true },
+} satisfies Meta<typeof AuthorErasurePreview>;
+export default meta;
+type Story = StoryObj<typeof meta>;
+export const CurrentAdmissionUnavailable: Story = { ...Erasure.CurrentAdmissionUnavailable };
+export const EnqueueLostResponse: Story = { ...Erasure.EnqueueLostResponse };
+export const RunningCounters: Story = { ...Erasure.RunningCounters };
+export const TerminalPermissionDenial: Story = { ...Erasure.TerminalPermissionDenial };
+export const Completed: Story = { ...Erasure.Completed };
+
+export const CurrentAdmissionAvailable: Story = { ...Erasure.CurrentAdmissionAvailable };
+export const CurrentAdmissionDenied: Story = { ...Erasure.CurrentAdmissionDenied };
+export const AcceptedProgress: Story = { ...EnqueueLostResponse, name: 'Accepted progress after exact retry' };
+export const SignedOutReader: Story = {
+  render: () => <PageStory visitor="Signed Out" path={pagePaths['thread-owned']} />,
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'The recorded owned-thread page shown to a signed-out reader. It provides no author-erasure control or native authorization proof.',
+      },
+    },
+  },
+};

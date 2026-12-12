@@ -41,7 +41,7 @@ async function mounted() {
   const { RelationEditor, QualifierInput } = await import('../src/features/catalogue/relation-editor');
   const { relationFixture, relationProperty, relationActor, relationRole } =
     await import('../src/kernel/fake/catalogue-relations');
-  const { ConnectedStory } = await import('../src/stories/connected-story');
+  const { ConnectedStory } = await import('../src/stories/support/connected-story');
   const { m } = await import('../src/paraglide/messages.js');
   const { setLocale } = await import('../src/paraglide/runtime');
   setLocale('en', { reload: false });
