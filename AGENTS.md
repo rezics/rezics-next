@@ -4,9 +4,10 @@ Apply the maintainer's current instruction first, then this file, repository own
 [discussion decisions](https://github.com/rezics/rezics-next-discussion) on topics still owned there.
 Keep one authority per topic. When adopting a topic here, replace its discussion page with a pointer in the same change.
 
-- Use [maximum efficiency mode](docs/development/delivery.md#maximum-efficiency-mode) on `dev`. Managers
-  merge manually. Skip tests before and after merging unless an actual blocker needs diagnosis or confirmation.
-  Keep local debugging and Storybook out of BrowserOS.
+- Use [maximum efficiency mode](docs/development/delivery.md#maximum-efficiency-mode) on `dev`. Assign each
+  [complete journey](docs/development/delivery.md#parallel-ownership) to one owner. Managers merge manually.
+  Skip tests before and after merging unless an actual blocker needs diagnosis or confirmation. Keep local
+  debugging and Storybook out of BrowserOS.
 - Use English for code, comments, docs and commits. Rewrite adopted topics without machine translation, attribution
   or superseded material. Include task and ticket IDs in commits. Keep temporary files in `.temp/` and durable
   decisions in owner documents.

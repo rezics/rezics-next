@@ -7,12 +7,8 @@ allocation. Execution units own implementation. [Brief schema](../../tools/goal/
 
 This is the default for development on `dev`. It takes precedence over routine development checklists.
 
-- Work in parallel on disjoint changes. Workers send commits, conflicts and [questions](#worker-questions) to their
-  manager. The manager resolves routine decisions and manually integrates ready commits without waiting for the
-  rest of the batch. Managers sharing files agree on one integration owner.
-- Keep a user journey, its fixtures and its behavior checks together when splitting work. One owner can fold
-  small corrections and shared edits such as translation keys and test selectors into integration. Reuse the
-  current worker for related fixes. Open another lane when its independent output can shorten delivery.
+- Parallelize [complete user journeys](#parallel-ownership). The manager resolves routine decisions, handles
+  small shared edits and integrates ready commits manually while other owners continue.
 - If the change can be merged manually, merge it without tests. Skip routine tests, typechecks, builds,
   browser sweeps and benchmarks both before and after integration. Never queue a catch-up run for a skipped
   check. Retire redundant pending requests you own before they start.
@@ -21,6 +17,27 @@ This is the default for development on `dev`. It takes precedence over routine d
   only what is missing, fixes the cause and confirms the failing operation. Stop there.
 - Record the revision and mark untested work as untested. Keep release qualification and publication authority
   separate from source integration.
+
+## Parallel ownership
+
+Default to one owner per complete user outcome. Name the entry, the decision or action, the destination
+and what the user sees on return. Give that owner the affected callers, fixtures, stories, behavior checks
+and local guidance. Keep related work with that owner through integration. A narrow repair can stay small.
+
+- Split when another owner can finish a distinct outcome independently. Where several routes share a cause,
+  assign the shared contract and its integration to one person. Agree on the interface before callers diverge.
+- Keep commits independently reviewable. Integrate each ready change and keep the same owner moving through
+  the remaining states. A commit, a file count or a passing example establishes only what it covers.
+- For a site-wide cleanup, inventory the actual entry points. Trace repeated components to every relevant
+  placement. Review ordinary populated pages first, then narrow layouts, missing data, access changes and
+  failure recovery. Delete obsolete behavior, strings, examples and tests together.
+- Before reporting completion, walk the combined source from entry to destination and back. Record the
+  revision, paths changed, important behavior deliberately retained, open gaps and checks actually run.
+  Return gaps to the same owner. Distinguish a local fix, a reviewed journey and a qualified release.
+
+For example, one owner follows a work from a Home card to its page, image viewer and return. A second can own
+collection selection, detail and cover editing. Both use the same image credit renderer. The manager reviews
+the combined behavior and handles shared translations. Send [questions](#worker-questions) to that manager.
 
 ## Visible dispatch and continuity
 
