@@ -1,9 +1,10 @@
 import { Worker } from 'node:worker_threads';
 import { ConfigError } from '../commerce/config.ts';
-import { ADMISSION_LIMITS, ADMISSION_RETURN_LIMIT } from './admission.ts';
+import { Admission, ADMISSION_LIMITS, ADMISSION_RETURN_LIMIT } from './admission.ts';
 
 type ListenerLimits = {
   permits: number;
+  searchPermits?: number;
   connections: number;
   reserved: number;
   bearer: number;
@@ -19,10 +20,48 @@ export type HttpListener = {
   ingressBody: { permits: number; queue: number; shared: SharedArrayBuffer };
 };
 
+export function requireSearchBudget(permits: number, bearer: number, search: number, listeners = 1) {
+  if (!Number.isSafeInteger(search) || search < listeners || permits - search < listeners)
+    throw new ConfigError('KERNEL_HTTP_SEARCH_PERMITS');
+  if (bearer < 2 * listeners) throw new ConfigError('KERNEL_HTTP_BEARER_PERMITS');
+}
+
+/** Split once at startup. Every acquisition, follower and funded return stays on its own scheduler. */
+export function createListenerAdmission({ searchPermits, ...limits }: Omit<ListenerLimits, 'connections'>) {
+  if (searchPermits === undefined) return new Admission(limits);
+  requireSearchBudget(limits.permits, limits.bearer, searchPermits);
+  // A single waiting or return position stays with ordinary requests.
+  const share = (total: number) => (total < 2 ? 0 : Math.max(1, Math.floor((total * searchPermits) / limits.permits)));
+  const queue = share(limits.queue);
+  const bearer = share(limits.bearer);
+  const returning = share(limits.returning);
+  const search = new Admission({
+    permits: searchPermits,
+    reserved: 0,
+    bearer,
+    queue,
+    returning,
+    ...(limits.normalQueue === undefined ? {} : { normalQueue: share(limits.normalQueue) }),
+  });
+  return new Admission(
+    {
+      permits: limits.permits - searchPermits,
+      reserved: limits.reserved,
+      bearer: limits.bearer - bearer,
+      queue: limits.queue - queue,
+      returning: limits.returning - returning,
+      ...(limits.normalQueue === undefined ? {} : { normalQueue: limits.normalQueue - share(limits.normalQueue) }),
+    },
+    search,
+  );
+}
+
 export function planHttpListeners(env: NodeJS.ProcessEnv, limits: Omit<ListenerLimits, 'queue' | 'returning'>) {
   const setting = env.KERNEL_HTTP_WORKERS ?? '1';
   if (!/^[1-8]$/.test(setting)) throw new ConfigError('KERNEL_HTTP_WORKERS');
   const count = Number(setting);
+  if (limits.searchPermits !== undefined)
+    requireSearchBudget(limits.permits, limits.bearer, limits.searchPermits, count);
   if (count === 1) return [];
   if (process.platform !== 'linux')
     throw new ConfigError('KERNEL_HTTP_WORKERS requires Linux for shared-port listeners');
@@ -44,6 +83,7 @@ export function planHttpListeners(env: NodeJS.ProcessEnv, limits: Omit<ListenerL
     kind: 'kernel-http-listener',
     limits: {
       permits: share(limits.permits, index),
+      ...(limits.searchPermits === undefined ? {} : { searchPermits: share(limits.searchPermits, index) }),
       connections: share(limits.connections, index),
       reserved: share(limits.reserved, index),
       bearer: share(limits.bearer, index),

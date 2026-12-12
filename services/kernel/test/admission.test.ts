@@ -2,6 +2,8 @@ import { afterAll, expect, spyOn, test } from 'bun:test';
 import type { PoolClient } from 'pg';
 import { createPool } from '../src/database/pool.ts';
 import { Admission, ADMISSION_LIMITS } from '../src/http/admission.ts';
+import { claimBookDetailAdmission, issueBookDetailAdmission } from '../src/http/book-detail-admission.ts';
+import { createListenerAdmission } from '../src/http/listeners.ts';
 import { createApp, REQUEST_DEADLINE_MS } from '../src/http/app.ts';
 import { ProblemError } from '../src/http/problem.ts';
 import openingAdmission from '../src/access/gates/opening-admission.sql';
@@ -76,6 +78,9 @@ test('a configured normal queue preserves reserved permits and the shared waitin
       await expect(admission.run('normal', later(), async () => {})).rejects.toMatchObject({
         code: 'overloaded',
         headers: { 'retry-after': '1' },
+      });
+      await expect(admission.verify(later(), true, async () => 'unexpected checkout')).rejects.toMatchObject({
+        admission: { stage: 'capacity_check', reason: 'lane_queue_full' },
       });
       for (let i = normalQueue; i < 3; i++) reserved.push(admission.run('reserved', later(), () => blocker.opened));
       expect(admission.waiting).toBe(3);
@@ -229,6 +234,24 @@ test('an overloaded request is served as a problem document', async () => {
   }
 });
 
+function bookSearchRequest() {
+  return new Request('http://kernel.test/v1/subjects:search', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      representation: 'discovery-v1',
+      text: 'Book',
+      filter: {
+        and: [
+          { type: { in: ['schema:Book'] } },
+          { statement: { property: 'schema:keywords', in: ['00000000-0000-7000-8000-000000000001'] } },
+          { statement: { property: 'schema:wordCount', range: { gte: 100_000, unit: '1' } } },
+        ],
+      },
+    }),
+  });
+}
+
 test('mounted Book Search reads the current platform opening only when admitted', async () => {
   const admission = new Admission({ permits: 1, reserved: 1, queue: 1 });
   const busy = gate();
@@ -238,24 +261,7 @@ test('mounted Book Search reads the current platform opening only when admitted'
   const trace = observeSql(pool);
   const openings = () =>
     trace.records.filter(({ statement }) => statement.includes(openingAdmission.sql.trim().replace(/;$/, '')));
-  const search = () =>
-    app.handle(
-      new Request('http://kernel.test/v1/subjects:search', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          representation: 'discovery-v1',
-          text: 'Book',
-          filter: {
-            and: [
-              { type: { in: ['schema:Book'] } },
-              { statement: { property: 'schema:keywords', in: ['00000000-0000-7000-8000-000000000001'] } },
-              { statement: { property: 'schema:wordCount', range: { gte: 100_000, unit: '1' } } },
-            ],
-          },
-        }),
-      }),
-    );
+  const search = () => app.handle(bookSearchRequest());
   try {
     const overloaded = await search();
     expect(overloaded.status).toBe(503);
@@ -272,6 +278,67 @@ test('mounted Book Search reads the current platform opening only when admitted'
     busy.open();
     await running;
     await trace.close();
+  }
+});
+
+test('Search and ordinary reads keep independent capacity under pressure', async () => {
+  const admission = createListenerAdmission({
+    permits: 2,
+    searchPermits: 1,
+    bearer: 2,
+    reserved: 1,
+    queue: 2,
+    returning: 2,
+  });
+  const search = admission.search!;
+  const busy = gate();
+  const held = [
+    search.run('normal', later(), () => busy.opened),
+    search.run('normal', later(), () => busy.opened),
+    search.run('bearer', later(), () => busy.opened),
+  ];
+  const app = searchRoutes(
+    createApp({ pool, admission }).get(
+      '/probe/read',
+      { detail: { hide: true } },
+      ({ admission: lanes, job }) => lanes.run('normal', job, () => ({ ok: true })),
+    ),
+    { pool, routeKey: new Uint8Array(32).fill(13) },
+  );
+  try {
+    expect(search.waiting).toBe(1);
+    const signed = bookSearchRequest();
+    signed.headers.set('authorization', 'Bearer refused');
+    for (const request of [bookSearchRequest(), signed, new Request('http://kernel.test/v1/subjects:suggest?q=Book')]) {
+      const response = await app.handle(request);
+      expect(response.status).toBe(503);
+      expect(await response.json()).toMatchObject({ code: 'overloaded' });
+    }
+    const read = await app.handle(new Request('http://kernel.test/probe/read'));
+    expect(await read.json()).toEqual({ ok: true });
+    expect(await admission.verify(later(), true, async () => 'verified')).toBe('verified');
+    expect(admission.waiting).toBe(0);
+  } finally {
+    busy.open();
+    await Promise.all(held);
+  }
+  expect(search.waiting).toBe(0);
+  expect(search.running).toEqual({ normal: 0, bearer: 0, reserved: 0 });
+
+  const ordinary = gate();
+  const readers = Array.from({ length: 2 }, () => admission.run('normal', later(), () => ordinary.opened));
+  try {
+    const response = await app.handle(bookSearchRequest());
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({ code: 'platform_closed' });
+    expect(admission.waiting).toBe(1);
+    const credit = issueBookDetailAdmission(search, 'confirmed', ['book'])!;
+    expect(claimBookDetailAdmission(admission, credit, 'other')).toBe(false);
+    expect(claimBookDetailAdmission(admission, credit, 'book')).toBe(true);
+    expect(claimBookDetailAdmission(admission, credit, 'book')).toBe(false);
+  } finally {
+    ordinary.open();
+    await Promise.all(readers);
   }
 });
 

@@ -68,7 +68,10 @@ export class Admission {
   private readonly normalJobs = new WeakMap<AdmissionYield, HeldNormalJob>();
   private reservedNormalReturns = 0;
 
-  constructor(limits: Limits = ADMISSION_LIMITS) {
+  constructor(
+    limits: Limits = ADMISSION_LIMITS,
+    readonly search?: Admission,
+  ) {
     this.limits = {
       ...limits,
       bearer: limits.bearer ?? ADMISSION_LIMITS.bearer,
@@ -104,7 +107,10 @@ export class Admission {
 
   private requireNormalCapacity(context: JobContext): void {
     requireLiveJob(context);
-    if (!this.available('normal') && this.queueFull() && !this.queues.bearer.tail)
+    if (this.available('normal')) return;
+    if (this.normalQueueFull())
+      throw new AdmissionRefusal({ lane: 'normal', stage: 'capacity_check', reason: 'lane_queue_full' });
+    if (this.queueFull() && !this.queues.bearer.tail)
       throw new AdmissionRefusal({ lane: 'normal', stage: 'capacity_check', reason: 'shared_queue_full' });
   }
 

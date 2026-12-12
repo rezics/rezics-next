@@ -28,7 +28,8 @@ export function issueBookDetailAdmission(admission: Admission, cursor: string, o
 
 export function claimBookDetailAdmission(admission: Admission, token: string | null, original: string): boolean {
   if (!token || token.length !== 43) return false;
-  const credit = listeners.get(admission)?.get(token);
+  // Search issued the credit. The linked Detail still competes within ordinary admission.
+  const credit = listeners.get(admission.search ?? admission)?.get(token);
   if (!credit || credit.spent || credit.expires <= Date.now() || !credit.originals.has(original)) return false;
   credit.spent = true;
   return true;

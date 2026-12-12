@@ -280,6 +280,24 @@ instance so controller counts remain stable.
 are in use. It accepts whole numbers from 0 through 32. Dedicated Search processes can set it independently.
 By default all three lanes share the configured listener's waiting slots.
 
+For a controlled comparison, `KERNEL_HTTP_SEARCH_PERMITS` dedicates part of the existing native budget to
+Subject Search, facets, suggestions, trending searches, Knowledge discovery and profile contribution search.
+Leave it unset to keep shared admission. Use a positive integer and leave at least one native permit for each
+side on every listener. Each side also needs a bearer permit per listener. Startup rejects an impossible split.
+A listener gives Search its fraction of bearer permits, queue slots, normal queue limit and funded return slots,
+rounded down with at least one each where two are available. A sole slot stays with ordinary work.
+For example, on one listener with 32 native permits, four bearer permits and 32 waiting slots, a setting of
+8 gives Search 8 native permits, one bearer permit and eight waiting slots. Ordinary work gets 24, three
+and 24 respectively. Each side has one funded return. Health retains all its dedicated permits.
+
+The mounted operation selects the scheduler before authentication. The opening gate, Access preparation,
+rank group, continuation and retries all stay with it. A linked Book Detail uses ordinary admission with its
+existing single-use scheduling credit. A full scheduler refuses excess work with `503 overloaded` even if
+the other side is idle. Both sides share ingress bytes, CPU and the foreground database pool. Compare
+ordinary reading tails and complete Search journeys during a burst and after drain at fixed total budgets.
+The [earlier queue rotation](../../docs/development/performance/neon-qualification.md#search-and-create-under-shared-native-admission)
+lost timely results. This split still needs a matched measurement before selecting a default.
+
 On Linux, set `KERNEL_HTTP_WORKERS` to 2 through 8 to run direct HTTP listeners on one address in separate Bun
 worker isolates. The default is one listener. The configured native permits, foreground sessions, health sessions,
 bearer permits, waiting slots and reserved return positions are totals for this launch. Each listener needs at

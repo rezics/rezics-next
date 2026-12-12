@@ -53,6 +53,15 @@ import {
   IngressBodyBudget,
 } from './body.ts';
 
+const searchOperations = new Set([
+  'subject.search',
+  'subject.facets',
+  'subject.suggest',
+  'trending_searches.list',
+  'knowledge_document.discover',
+  'search.profile_contributions',
+]);
+
 export function REQUEST_DEADLINE_MS() {
   return memoizedValue(REQUEST_DEADLINE_MS, () => DEFAULT_REQUEST_DEADLINE_MS);
 }
@@ -61,7 +70,7 @@ export function createApp({
   pool,
   healthPool = pool,
   requestDeadlineMs = REQUEST_DEADLINE_MS(),
-  admission = new Admission(),
+  admission: listener = new Admission(),
   prepareJsonBodies = [],
   ingressBody,
   access = createAccess,
@@ -257,6 +266,9 @@ export function createApp({
     })
     .derive(async ({ request, route, set }) => {
       const mounted = mountedFor(request, route);
+      // Select before bearer verification. Grouped work can replace the job context, but keeps this scheduler.
+      const operation = (mounted?.hooks?.detail as { operationId?: string } | undefined)?.operationId;
+      const admission = listener.search && operation && searchOperations.has(operation) ? listener.search : listener;
       const job = { deadline: deadlineFor(requestDeadlineMs), signal: request.signal };
       const actor =
         request.headers.get('authorization') === null || invalidJsonBodies.has(request)
@@ -326,7 +338,7 @@ export function createApp({
         },
       };
     })
-    .onBeforeHandle('global', async ({ request, route, body, actor, job, server }) => {
+    .onBeforeHandle('global', async ({ request, route, body, actor, job, server, admission }) => {
       const original = originalRequests.get(request) ?? request;
       const mounted = mountedFor(request, route);
       const detail = mounted?.hooks?.detail as Record<string, unknown> | undefined;

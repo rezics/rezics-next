@@ -73,8 +73,14 @@ import {
 import { createDiscoveryProducerEntry } from './composition/discovery.ts';
 import { composeLibraryDomain } from './composition/library.ts';
 import { MAX_HTTP_BODY_LIMIT } from './http/body.ts';
-import { Admission, ADMISSION_LIMITS } from './http/admission.ts';
-import { planHttpListeners, runHttpListeners, type HttpListener } from './http/listeners.ts';
+import { ADMISSION_LIMITS, ADMISSION_RETURN_LIMIT } from './http/admission.ts';
+import {
+  createListenerAdmission,
+  planHttpListeners,
+  requireSearchBudget,
+  runHttpListeners,
+  type HttpListener,
+} from './http/listeners.ts';
 import { installNativeHistory } from './composition/history.ts';
 import type { SearchNativePorts } from './search/composition.ts';
 import type { BookCardPublicationReader } from './search/book-card-opening.ts';
@@ -88,6 +94,7 @@ export type ServerConfig = {
   moneyPolicy?: CommerceMoneyPolicy;
   databaseUrl: string;
   httpPermits?: number;
+  httpSearchPermits?: number;
   httpPoolSize?: number;
   httpHealthPermits?: number;
   httpBearerPermits?: number;
@@ -151,6 +158,11 @@ export function readConfig(env: NodeJS.ProcessEnv): ServerConfig {
     ADMISSION_LIMITS.bearer,
     32,
   );
+  let httpSearchPermits: number | undefined;
+  if (env.KERNEL_HTTP_SEARCH_PERMITS !== undefined) {
+    httpSearchPermits = readHttpLimit(env.KERNEL_HTTP_SEARCH_PERMITS, 'KERNEL_HTTP_SEARCH_PERMITS', 1, 128);
+    requireSearchBudget(httpPermits, httpBearerPermits, httpSearchPermits);
+  }
   const routeKey = decodeKey(required(env, 'KERNEL_ROUTE_KEY'), 'KERNEL_ROUTE_KEY', 32);
   const defaults = createKernelRuntimeDefaults({ env });
   createWriteRateStage(defaults.writeRate, defaults.rateAttribution); // Validate trusted transport configuration at startup.
@@ -194,6 +206,7 @@ export function readConfig(env: NodeJS.ProcessEnv): ServerConfig {
   return {
     databaseUrl,
     httpPermits,
+    ...(httpSearchPermits === undefined ? {} : { httpSearchPermits }),
     httpPoolSize,
     httpHealthPermits,
     httpBearerPermits,
@@ -256,8 +269,17 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
   const httpPoolSize =
     listener?.limits.connections ?? readHttpLimit(config.httpPoolSize, 'KERNEL_HTTP_POOL_SIZE', KERNEL_POOL_MAX, 100);
   const healthPermits = listener?.limits.reserved ?? config.httpHealthPermits ?? ADMISSION_LIMITS.reserved;
-  const bearerPermits = listener?.limits.bearer ?? config.httpBearerPermits ?? ADMISSION_LIMITS.bearer;
-  const normalQueueLimit = listener?.limits.normalQueue ?? config.normalQueueLimit;
+  const admission = createListenerAdmission(
+    listener?.limits ?? {
+      permits: httpPermits,
+      reserved: healthPermits,
+      bearer: config.httpBearerPermits ?? ADMISSION_LIMITS.bearer,
+      queue: ADMISSION_LIMITS.queue,
+      returning: ADMISSION_RETURN_LIMIT,
+      ...(config.normalQueueLimit === undefined ? {} : { normalQueue: config.normalQueueLimit }),
+      ...(config.httpSearchPermits === undefined ? {} : { searchPermits: config.httpSearchPermits }),
+    },
+  );
   composeRatingDependencies();
   installNativeHistory();
   let defaults: KernelRuntimeDefaults;
@@ -439,14 +461,7 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
       moneyPolicy,
       pool,
       healthPool,
-      admission: new Admission({
-        ...ADMISSION_LIMITS,
-        permits: httpPermits,
-        reserved: healthPermits,
-        bearer: bearerPermits,
-        ...(normalQueueLimit === undefined ? {} : { normalQueue: normalQueueLimit }),
-        ...(listener === undefined ? {} : { queue: listener.limits.queue, returning: listener.limits.returning }),
-      }),
+      admission,
       ingressBody: listener?.ingressBody ?? { permits: httpPermits, queue: ADMISSION_LIMITS.queue },
       routeKey: config.routeKey,
       subjectReading: defaults.subjectReading,
@@ -663,6 +678,7 @@ if (import.meta.main || httpListener) {
       ? []
       : planHttpListeners(process.env, {
           permits: config.httpPermits ?? ADMISSION_LIMITS.permits,
+          ...(config.httpSearchPermits === undefined ? {} : { searchPermits: config.httpSearchPermits }),
           connections: config.httpPoolSize ?? KERNEL_POOL_MAX,
           reserved: config.httpHealthPermits ?? ADMISSION_LIMITS.reserved,
           bearer: config.httpBearerPermits ?? ADMISSION_LIMITS.bearer,

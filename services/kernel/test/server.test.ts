@@ -7,6 +7,7 @@ import { developmentEnv } from '../scripts/database.ts';
 import { newId, partitionOf, routeOf } from '../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../src/semantic/definitions.ts';
 import { contentWorkWorkflowId } from '../src/content/work-contract.ts';
+import { planHttpListeners } from '../src/http/listeners.ts';
 import { ConfigError, readConfig, startServer } from '../src/server.ts';
 import { createContentSystem } from './content/support/system.ts';
 
@@ -64,6 +65,10 @@ test('the server reads its configuration from the environment and names, never e
   }
   for (const value of ['-1', '33', '1.5', 'two', '']) refusal('KERNEL_NORMAL_QUEUE_LIMIT', value);
 
+  expect(config.httpSearchPermits).toBeUndefined();
+  expect(readConfig({ ...env, KERNEL_HTTP_SEARCH_PERMITS: '2' }).httpSearchPermits).toBe(2);
+  for (const value of ['0', '1.5', '8']) refusal('KERNEL_HTTP_SEARCH_PERMITS', value);
+
   refusal('DATABASE_URL', undefined);
   refusal('KERNEL_ROUTE_KEY', undefined);
   refusal('KERNEL_ROUTE_KEY', key(31));
@@ -78,6 +83,19 @@ test('the server reads its configuration from the environment and names, never e
   refusal('KERNEL_PORT', '80a');
   refusal('KERNEL_HTTP_HEALTH_PERMITS', '0');
   refusal('KERNEL_HTTP_BEARER_PERMITS', '33');
+});
+
+test.skipIf(process.platform !== 'linux')('Search and ordinary budgets both cover every listener', () => {
+  const workers = { KERNEL_HTTP_WORKERS: '2' };
+  const totals = { permits: 7, connections: 8, reserved: 2, bearer: 4, searchPermits: 3 };
+  const plan = planHttpListeners(workers, totals);
+  expect(plan.map(({ limits }) => [limits.permits, limits.searchPermits])).toEqual([
+    [4, 2],
+    [3, 1],
+  ]);
+  for (const searchPermits of [1, 6])
+    expect(() => planHttpListeners(workers, { ...totals, searchPermits })).toThrow('KERNEL_HTTP_SEARCH_PERMITS');
+  expect(() => planHttpListeners(workers, { ...totals, bearer: 3 })).toThrow('KERNEL_HTTP_BEARER_PERMITS');
 });
 
 test('an occupied API port fails before opening the server database pool', async () => {
