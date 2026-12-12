@@ -91,12 +91,27 @@ def decode(path, arms, orders):
                     raise ValueError('Unexpected number of opening confirmations')
     if arms == DIRECT_ARMS:
         if tuple(raw[0].get(k) for k in ('treatment', 'base', 'source', 'buyer')) != (
-            'direct-post', '2632350df9fe9', '4742ebed78949', 'a8a7fc6964167'
+            'direct-post', '2632350df9fe9', 'a0087548f1a23', 'a8a7fc6964167'
         ):
             raise ValueError('Unexpected permission treatment')
+        # A new backend can ask PostgreSQL for array type metadata. Keep its charge in
+        # statements and costs. Require the companion trace before attributing any difference.
+        by_arm = {}
+        for line in path.with_name('f2-costs.jsonl').read_text().splitlines():
+            item = json.loads(line)
+            shape, arm = item['shape'], item['arm']
+            row = calls['sql', shape, arm, 0]
+            if (shape, arm) in by_arm or row['statements'] != len(item['times']) or row['elapsedMs'] != item['elapsedMs']:
+                raise ValueError('Unmatched direct SQL observations')
+            by_arm[shape, arm] = sum(
+                not item['tags'][t[0]].startswith('SELECT pg_catalog.pg_attribute,pg_catalog.pg_type ')
+                for t in item['times']
+            )
         for shape in SHAPES:
+            if len({by_arm[shape, arm] for arm in arms}) != 1:
+                raise ValueError('Changed application statements')
             base, direct, buyer, both = (calls['sql', shape, arm, 0] for arm in arms)
-            for key in ('buyerReads', 'openingReads', 'exactBodyReads', 'sampled', 'bytes', 'plans', 'statements'):
+            for key in ('buyerReads', 'openingReads', 'exactBodyReads', 'sampled', 'bytes', 'plans'):
                 if not base[key] == direct[key] == buyer[key] == both[key]:
                     raise ValueError(f'Changed {key} for {shape}')
             if base['directReads'] or buyer['directReads'] or (shape == 'guest' and direct['directReads']):

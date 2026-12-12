@@ -521,6 +521,49 @@ the current denial, buyer, grants, deadline and fresh eligibility at each call.
 Reject a changed decision, an unpriced failure or harm to another reader. Run both
 reducers above with `--roots` for these three arms.
 
+### Direct Post decisions on the signed page
+
+The [Access formula](../../../services/kernel/src/access/permission-discussion-read.sql)
+has two grant keys when the authenticated person acts for themselves and the
+complete current inverse is empty. It still checks denial, current grants, the
+benefit for that exact Post, the authority time and the deadline. A second change
+names the [buyer statement](../../../services/kernel/src/commerce/content-post-buyer-fact.ts)
+only for unmetered direct sibling preparation. Each target has its own transaction.
+
+A `mxkh35sv-49af3c8f` completed 20 instrumented, 144 [solo](models/direct_visits.csv)
+and 160 [joint](models/direct_simultaneous.csv) observations. Every response matched.
+The earlier `mxkggh1n-6d6f8f6c` stopped at SQL generation before issuing any positions.
+The query now binds the ID array once. The following p50/p95/p99 are milliseconds
+within the completed trial. Each arm used the same 12 solo and eight joint releases
+per shape. Four members and one guest shared each joint start.
+
+| Read | Named | Direct | Buyer | Both |
+| --- | ---: | ---: | ---: | ---: |
+| Solo member | 567/795/795 | 506/729/729 | 513/816/816 | 478/658/658 |
+| Solo guest | 179/264/264 | 198/289/289 | 183/270/270 | 200/345/345 |
+| Solo return | 346/538/538 | 376/451/451 | 365/594/594 | 365/533/533 |
+| Joint member | 725/1,064/1,068 | 763/917/932 | 668/841/849 | 633/953/962 |
+| Joint guest | 232/337/337 | 251/310/310 | 244/311/311 | 231/329/329 |
+
+Combined won 11/12 solo and 28/32 joint member pairs, but every member and return
+missed 250 ms in all arms. The joint [lease total](models/direct_resources.csv)
+fell from 24.90 to 22.27 s and CPU from 6.07 to 5.57 s at 15,200 checkouts per arm.
+The buyer-only arm had the best joint member tail. The combined guest missed
+3/8 joint starts against 4/8 and 3/12 solo against 1/12. Neither treatment ran for
+guests. Do not infer a guest improvement or a release pass. Keep charging the
+untreated traffic and reject a repeatable penalty.
+
+All member traces used 1,085 submissions. The combined [trace](models/direct_sql.csv)
+had 88 direct decisions (38.27 ms), 73 general decisions (92.29 ms) and 84 buyer
+reads (17.80 ms of union time). At the observed prices even freeing those three
+families leaves at least 259.0 ms of the 407.34 ms SQL union. Grouping only the
+84 Post decisions cannot close this gap. The direct-only point read also paid one
+extra catalogue lookup for PostgreSQL array types. The reducers count it and
+require all application submissions to match. Use `--direct` on both reducers with
+the companion cost file beside the slot ledger. Next price an entire page transition
+including the membership, publication and title work, all returned Posts and the
+next signed action.
+
 ### Confirmed reactions across the same visits
 
 The paired [vote and worker counts](models/combined_votes.csv) include 168 correct
