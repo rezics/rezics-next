@@ -158,11 +158,21 @@ test('lifting a thread or post takedown makes it readable again with its data in
     if (!original) throw new Error('Expected a readable fixture');
     await listed(value, kind, true);
     await f.grant(actor.accountId, 'moderation:takedown', { route: routeOf(id)!, id });
-    await takedown(deps(), actor, { target, reason: 'Reversible decision' }, context());
     await f.reader.query(
-      `UPDATE content.${kind} SET security_revision=9007199254740993 WHERE route=$1 AND ${kind}_id=$2`,
+      `UPDATE content.${kind} SET security_revision=9007199254740991 WHERE route=$1 AND ${kind}_id=$2`,
       [routeOf(id), id],
     );
+    const hold = async () => {
+      const result = await takedown(deps(), actor, { target, reason: 'Reversible decision' }, context());
+      const decision = await f.reader.query<{ decision_id: string }>(
+        `SELECT decision_id FROM content.moderation_decision
+         WHERE route=$1 AND target_kind=$2 AND target_id=$3 AND security_revision=$4`,
+        [routeOf(id), kind, id, result.value.securityRevision],
+      );
+      return { target, decisionId: decision.rows[0]!.decision_id };
+    };
+    const superseded = await hold();
+    const current = await hold();
     expect((await readPost(deps(), value.threadId, value.postId, reader())).value).toBeNull();
     await listed(value, kind, false);
     const restore = () =>
@@ -179,18 +189,19 @@ test('lifting a thread or post takedown makes it readable again with its data in
         },
         async (client) => {
           const events: CommandEvent[] = [];
-          expect(await liftTakedown(client, { target }, { events })).toEqual({
+          expect(await liftTakedown(client, superseded, { events })).toBeNull();
+          expect(await liftTakedown(client, current, { events })).toEqual({
             targetId: id,
             securityRevision: '9007199254740994',
           });
-          expect(await liftTakedown(client, { target }, { events })).toBeNull();
+          expect(await liftTakedown(client, current, { events })).toBeNull();
           return { value: null, events };
         },
       );
     // A caller failure must roll the row and event back together.
     await expect(
       runCommand(f.pool, { partition: partitionOf(routeOf(id)!) }, async (client) => {
-        await liftTakedown(client, { target }, { events: [] });
+        await liftTakedown(client, current, { events: [] });
         throw new Error('Appeal aborted');
       }),
     ).rejects.toThrow('Appeal aborted');
@@ -238,8 +249,10 @@ test('lifting a target that is not taken down changes nothing and emits nothing'
       const events: CommandEvent[] = [];
       try {
         await client.query('BEGIN');
-        expect(await liftTakedown(client, { target: { kind, id } }, { events })).toBeNull();
-        expect(await liftTakedown(client, { target: { kind, id: newId(routeOf(id)!) } }, { events })).toBeNull();
+        const decisionId = newId(routeOf(id)!);
+        expect(await liftTakedown(client, { target: { kind, id }, decisionId }, { events })).toBeNull();
+        const missing = { kind, id: newId(routeOf(id)!) };
+        expect(await liftTakedown(client, { target: missing, decisionId }, { events })).toBeNull();
         await client.query('COMMIT');
       } catch (error) {
         await client.query('ROLLBACK');

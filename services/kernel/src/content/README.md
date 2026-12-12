@@ -1896,8 +1896,16 @@ identities. A missing appeal and an authenticated non-owner both receive 404.
 
 An account with `moderation:takedown` on the target, other than the original decider, resolves a pending appeal
 with a statement. The original decider and accounts lacking that authorization receive 403. `uphold` keeps the
-takedown. `reverse` restores the target, makes it readable under its ordinary disclosure rules, raises its security
-revision and emits a restore event. The resolution notifies the appellant with a mandatory moderation outcome.
+takedown. For a whole Thread or Post, `reverse` requires the same target, decision and current security revision.
+The takedown records the previous visibility atomically. A consecutive takedown can inherit it only from the
+immediately preceding decision. Reversal restores that exact state under ordinary disclosure rules, increments
+the security revision and emits a restore event. Protected work remains protected. A draft stays a draft, even
+if replies were locked meanwhile. A superseded decision or a conflicting live review returns 409 without
+resolving the appeal. A restriction on a single Post revision remains independent of whole-target visibility.
+
+The author's private draft index keeps its locator through a reversible takedown. Delivery during the restriction
+uses the matching Post decision to recognize an unpublished head. Listing and resuming still require the current
+Thread and Post to be readable. The resolution notifies the appellant with a mandatory moderation outcome.
 Pending appeals appear alongside reports in the moderator queue and leave it on resolution. The queue's current
 `moderation:read_reports` grant admits its pending rows; each row keeps `canResolve` false unless the current
 `moderation:takedown` check succeeds on that exact target and the viewer is not the original decider. Revoking

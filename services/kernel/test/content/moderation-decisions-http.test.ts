@@ -396,8 +396,8 @@ describe('moderation decisions through HTTP and committed effects', () => {
           readId ||= ids[0]!;
           await database.admin.query(
             `INSERT INTO content.moderation_decision
-            (route,decision_id,target_kind,target_id,action,statement,decider_account_id,security_revision)
-            SELECT $1,decision_id,'thread',$3,'takedown','Historical statement',$4,10000+$5+ordinality
+            (route,decision_id,target_kind,target_id,action,statement,decider_account_id,security_revision,prior_visibility)
+            SELECT $1,decision_id,'thread',$3,'takedown','Historical statement',$4,10000+$5+ordinality,'published'
             FROM unnest($2::uuid[]) WITH ORDINALITY AS decisions(decision_id,ordinality)`,
             [route, ids, id, fixture.principal, previous],
           );

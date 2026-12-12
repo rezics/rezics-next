@@ -733,7 +733,7 @@ function moderationPopulation(): Population {
   };
 }
 
-async function makeTakedownTarget(kind: 'thread' | 'post'): Promise<{ kind: 'thread' | 'post'; id: string }> {
+async function makeTakedownTarget(kind: 'thread' | 'post') {
   const route = fixture.targetRoute;
   const id = newId(route);
   const transactionId = newId(route);
@@ -778,15 +778,22 @@ async function makeTakedownTarget(kind: 'thread' | 'post'): Promise<{ kind: 'thr
       client.release();
     }
   }
-  return { kind, id };
+  const decisionId = newId(route);
+  await fixture.db.admin.query(
+    `INSERT INTO content.moderation_decision
+       (route,decision_id,target_kind,target_id,action,statement,decider_account_id,security_revision,prior_visibility)
+     VALUES ($1,$2,$3,$4,'takedown','Lift growth',$5,1,'published')`,
+    [route, decisionId, kind, id, fixture.managerId],
+  );
+  return { target: { kind, id }, decisionId };
 }
 
-async function liftOne(target: { kind: 'thread' | 'post'; id: string }): Promise<void> {
+async function liftOne(input: Awaited<ReturnType<typeof makeTakedownTarget>>): Promise<void> {
   const events: CommandEvent[] = [];
   const outcome = await runCommand(
     fixture.db.pool,
     {
-      partition: partitionOf(routeOf(target.id)!),
+      partition: partitionOf(routeOf(input.target.id)!),
       receipt: {
         actorAccountId: fixture.accountId,
         kind: 'content.fixture.lift-takedown',
@@ -795,11 +802,11 @@ async function liftOne(target: { kind: 'thread' | 'post'; id: string }): Promise
       },
     },
     async (transaction) => {
-      const value = await liftTakedown(transaction, { target }, { events });
+      const value = await liftTakedown(transaction, input, { events });
       return { value, events };
     },
   );
-  expect(outcome.value).toMatchObject({ targetId: target.id });
+  expect(outcome.value).toMatchObject({ targetId: input.target.id });
   expect(events).toHaveLength(1);
 }
 

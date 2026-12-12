@@ -11,18 +11,21 @@ CREATE INDEX manuscript_pending_erasure ON content.manuscript(route,author_accou
 CREATE INDEX manuscript_revision_pending_erasure ON content.manuscript_revision(route,catalogue_id,document_id,revision_id)
   WHERE availability='available';
 
--- Keep the Post revision FK intact. Only manuscript decisions can name a
--- native revision or hold the source's previous visibility.
+-- Keep the Post revision FK intact. Only a whole-target decision carries
+-- visibility. Manuscripts have no protected visibility.
 ALTER TABLE content.moderation_decision
   DROP CONSTRAINT moderation_decision_target_kind_check,
   ADD CONSTRAINT moderation_decision_target_kind_check CHECK (target_kind IN ('board','thread','post','manuscript')),
   ADD COLUMN manuscript_revision_id uuid,
-  ADD COLUMN prior_visibility text CHECK (prior_visibility IN ('draft','published')),
+  ADD COLUMN prior_visibility text CHECK (prior_visibility IN ('draft','published','protected')),
   ADD COLUMN manuscript_id uuid GENERATED ALWAYS AS (CASE WHEN target_kind='manuscript' THEN target_id END) STORED,
   ADD FOREIGN KEY (route,manuscript_id) REFERENCES content.manuscript(route,document_id),
   ADD FOREIGN KEY (route,manuscript_revision_id) REFERENCES content.manuscript_revision(route,revision_id),
   ADD CHECK (CASE WHEN target_kind='manuscript'
     THEN board_id IS NULL AND num_nonnulls(manuscript_revision_id,prior_visibility)=1
+      AND prior_visibility IS DISTINCT FROM 'protected'
+    WHEN target_kind IN ('thread','post') AND revision_id IS NULL
+    THEN manuscript_revision_id IS NULL AND prior_visibility IS NOT NULL
     ELSE manuscript_revision_id IS NULL AND prior_visibility IS NULL END),
   ADD UNIQUE (route,decision_id,manuscript_id,manuscript_revision_id),
   ADD UNIQUE (route,decision_id,manuscript_id);

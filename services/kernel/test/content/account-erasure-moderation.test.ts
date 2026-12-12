@@ -464,8 +464,8 @@ test("an account moderation record erasure page stays within its bound as other 
       const other = newId(routeOf(moderator.accountId)!);
       await database.admin.query(
         `INSERT INTO content.moderation_decision
-        (route,decision_id,target_kind,target_id,action,statement,decider_account_id,security_revision)
-        SELECT $1,id,'post',$2,'takedown','Unrelated',$3,10000+$4+n FROM unnest($5::uuid[]) WITH ORDINALITY AS t(id,n)`,
+        (route,decision_id,target_kind,target_id,action,statement,decider_account_id,security_revision,prior_visibility)
+        SELECT $1,id,'post',$2,'takedown','Unrelated',$3,10000+$4+n,'published' FROM unnest($5::uuid[]) WITH ORDINALITY AS t(id,n)`,
         [route, own.target.firstPost.id, other, previous, ids],
       );
       await database.admin.query(

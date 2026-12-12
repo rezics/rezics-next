@@ -224,7 +224,13 @@ test.serial(
         });
       }
       for (const target of restoreTargets) {
-        await takedown(dependencies, actor, { target, reason: 'Lifecycle verification' }, request());
+        const held = await takedown(dependencies, actor, { target, reason: 'Lifecycle verification' }, request());
+        const decision = await world.db.admin.query<{ decision_id: string }>(
+          `SELECT decision_id FROM content.moderation_decision
+           WHERE route=$1 AND target_kind=$2 AND target_id=$3 AND security_revision=$4`,
+          [routeOf(target.id), target.kind, target.id, held.value.securityRevision],
+        );
+        const decisionId = decision.rows[0]!.decision_id;
         await until(async () => ((await replacementCandidate())?.active === false ? true : null));
         await runCommand(
           world.db.pool,
@@ -239,7 +245,7 @@ test.serial(
           },
           async (client) => {
             const events: CommandEvent[] = [];
-            const value = await liftTakedown(client, { target }, { events });
+            const value = await liftTakedown(client, { target, decisionId }, { events });
             if (!value) throw new Error('Expected native restoration to change the target');
             return { value, events };
           },

@@ -30,6 +30,8 @@ const projector = '00000000-0000-4000-8000-000000000001';
 /** Exact source home, released before the receiving author command. Language is
  * a locator projection of the canonical root; nested language marks stay in bytes.
  * Only draft maintenance reads the current document, capped by the native 2 MiB limit.
+ * Keep a reversible takedown in the private locator even when delivery happens
+ * during the restriction. List and resume must still admit the live Post and Thread.
  */
 export async function readOwnDraftSource(pool: Pool, postId: string): Promise<OwnDraftSource | null> {
   const route = routeOf(postId);
@@ -40,16 +42,19 @@ export async function readOwnDraftSource(pool: Pool, postId: string): Promise<Ow
     const result = await client.query<Omit<OwnDraftSource, 'epoch' | 'position'>>(
       `SELECT p.author_account_id,p.thread_id,t.kind,
           to_char(p.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created_at,
-          CASE WHEN p.visibility='draft' AND p.availability='available'
-            AND t.availability='available' AND t.visibility<>'taken_down' AND r.availability='available'
+          CASE WHEN (p.visibility='draft' OR d.prior_visibility='draft') AND p.availability='available'
+            AND t.availability='available' AND r.availability='available'
             THEN 'draft' ELSE 'other' END AS draft_state,
           p.head_revision_id AS draft_revision_id,
-          CASE WHEN p.visibility='draft' AND p.availability='available' AND r.availability='available'
+          CASE WHEN (p.visibility='draft' OR d.prior_visibility='draft') AND p.availability='available' AND r.availability='available'
             THEN convert_from(r.body,'UTF8')::jsonb #>> '{doc,attrs,lang}' ELSE NULL END AS draft_language
          FROM content.post p
          JOIN content.thread t ON t.route=p.route AND t.thread_id=p.thread_id
          JOIN content.revision r ON r.route=p.route AND r.revision_id=p.head_revision_id
            AND r.thread_id=p.thread_id AND r.post_id=p.post_id
+         LEFT JOIN content.moderation_decision d ON p.visibility='taken_down'
+           AND d.route=p.route AND d.target_kind='post' AND d.target_id=p.post_id
+           AND d.revision_id IS NULL AND d.security_revision=p.security_revision
          WHERE p.route=$1 AND p.post_id=$2`,
       [route, postId],
     );

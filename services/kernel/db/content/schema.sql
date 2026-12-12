@@ -4926,10 +4926,11 @@ END) STORED,
     CONSTRAINT moderation_decision_check1 CHECK ((route = ((get_byte(uuid_send(target_id), 10) * 256) + get_byte(uuid_send(target_id), 11)))),
     CONSTRAINT moderation_decision_check2 CHECK (
 CASE
-    WHEN (target_kind = 'manuscript'::text) THEN ((board_id IS NULL) AND (num_nonnulls(manuscript_revision_id, prior_visibility) = 1))
+    WHEN (target_kind = 'manuscript'::text) THEN ((board_id IS NULL) AND (num_nonnulls(manuscript_revision_id, prior_visibility) = 1) AND (prior_visibility IS DISTINCT FROM 'protected'::text))
+    WHEN ((target_kind = ANY (ARRAY['thread'::text, 'post'::text])) AND (revision_id IS NULL)) THEN ((manuscript_revision_id IS NULL) AND (prior_visibility IS NOT NULL))
     ELSE ((manuscript_revision_id IS NULL) AND (prior_visibility IS NULL))
 END),
-    CONSTRAINT moderation_decision_prior_visibility_check CHECK ((prior_visibility = ANY (ARRAY['draft'::text, 'published'::text]))),
+    CONSTRAINT moderation_decision_prior_visibility_check CHECK ((prior_visibility = ANY (ARRAY['draft'::text, 'published'::text, 'protected'::text]))),
     CONSTRAINT moderation_decision_revision_target_check CHECK (((revision_id IS NULL) OR (target_kind = 'post'::text))),
     CONSTRAINT moderation_decision_route_check CHECK (((route >= 0) AND (route <= 65535))),
     CONSTRAINT moderation_decision_security_revision_check CHECK ((security_revision > 0)),
