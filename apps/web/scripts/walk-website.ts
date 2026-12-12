@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+import { parseEnv } from 'node:util';
 import * as oidc from 'openid-client';
 import { websiteRequestedScopes } from '../src/session/website-scopes';
 
@@ -18,15 +20,17 @@ type WebsiteDiscovery = {
 
 /** Obtain an independent Kernel bearer through the same registered Website grant used by Web. */
 export async function walkWebsiteIdentity(
-  stack: { issuer: string; web: string },
+  stack: { issuer: string; web: string; kernel?: string },
   account: { email: string; password: string },
-  bindings: Record<string, string>,
+  bindings?: Record<string, string>,
 ): Promise<{ bearer: string; accountId: string }> {
   let stage = 'stack binding';
   try {
+    bindings ??= parseEnv(await readFile(new URL('../.dev.vars', import.meta.url), 'utf8'));
     if (
       !localOrigin(stack.issuer) ||
       !localOrigin(stack.web) ||
+      (stack.kernel !== undefined && bindings.KERNEL_ORIGIN !== stack.kernel) ||
       bindings.AUTH_ISSUER !== stack.issuer ||
       bindings.SITE_ORIGINS !== stack.web ||
       bindings.WEBSITE_CLIENT_ID !== 'rezics-website' ||
