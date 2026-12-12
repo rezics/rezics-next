@@ -1,5 +1,4 @@
 import { beforeAll, expect, test } from 'bun:test';
-import { randomUUID } from 'node:crypto';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { createKernel } from '../../src/http/kernel.ts';
@@ -8,9 +7,11 @@ import { linkProjection } from '../../src/semantic/links.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { createRealAccess } from './real-access.ts';
 import { openSemanticTestDatabase } from './support/database.ts';
+import { editorRequests } from './support/http.ts';
 
 const { pool, admin } = openSemanticTestDatabase();
-const access = await createRealAccess(admin, { editor: newId(32000) }, [
+const accounts = { editor: newId(32000) };
+const access = await createRealAccess(admin, accounts, [
   'definitions:publish',
   'definitions:activate',
   'subject:create',
@@ -29,22 +30,7 @@ const kernel = createKernel({
 });
 const projection = linkProjection(pool);
 const holders = new Set<string>();
-async function call(method: string, path: string, body?: unknown) {
-  const response = await kernel.handle(
-    new Request(`http://kernel.test${path}`, {
-      method,
-      headers: {
-        authorization: `Bearer ${access.bearer('editor')}`,
-        ...(body === undefined ? {} : { 'content-type': 'application/json', 'idempotency-key': `"${randomUUID()}"` }),
-      },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    }),
-  );
-  const result = (await response.json()) as any;
-  if (response.status !== 200 && response.status !== 201)
-    throw new Error(`${method} ${path}: ${response.status} ${JSON.stringify(result)}`);
-  return result;
-}
+const call = editorRequests(kernel, accounts, access);
 const snak = (id: string, content: unknown) => ({ property: { id }, value: { type: 'value', content } });
 const statement = (id: string, content: unknown, qualifiers: unknown[] = []) => ({
   ...snak(id, content),

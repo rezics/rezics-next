@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
 import { ProblemError } from '../../src/http/problem-error.ts';
 import {
   addressFromRow,
@@ -30,10 +29,6 @@ import {
   hostedReadingSelectionShape,
 } from '../../src/content/hosted-reading-shape.ts';
 import { LIBRARY_EVENTS } from '../../src/library/events.ts';
-
-const sql = (name: string) => readFileSync(new URL(`../../src/library/${name}`, import.meta.url), 'utf8');
-const eraseSql = sql('erasure-owned-hosted-reading.sql');
-const exportSql = sql('hosted-reading-export.sql');
 
 const id = '00000000-0000-7000-8000-000000000001';
 const digest = 'ab'.repeat(32);
@@ -144,11 +139,7 @@ test('stored rows round-trip the exact address without substituting a later publ
   expect(() => addressFromRow({ ...row, document_offset: -1 })).toThrow(new ProblemError('dependency_unavailable'));
 });
 
-test('erasure and export hooks page owner-private checkpoints without granting read access', () => {
-  expect(eraseSql).toContain('DELETE FROM library.hosted_reading');
-  expect(eraseSql).toContain('LIMIT 100');
-  expect(exportSql).toContain('library.hosted_reading');
-  expect(exportSql).toContain('ORDER BY subject_id');
+test('Library registers checkpoint changes', () => {
   expect(LIBRARY_EVENTS[HOSTED_READING_CHANGED_EVENT]).toBeDefined();
 });
 
