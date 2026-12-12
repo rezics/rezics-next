@@ -21,6 +21,7 @@ import {
 import { m } from '../../paraglide/messages.js';
 import { ShellContextNavigation, useShellContextNavigationSelection } from '../../shell/contextual-navigation';
 import { CommunityQueueLinks, useCommunityModerationAdvice } from '../../moderation/community/entry';
+import { CommunityAvatar } from '../community-presentation-parts';
 import { ContainerLifecyclePanel } from '../container-lifecycle-controls';
 import type { CommunityVisitApplication } from '../contract/visit';
 import { RealmMembersEntry } from '../members/entry';
@@ -144,6 +145,7 @@ export function RealmManagement({
         className={cn(
           'flex min-h-10 min-w-0 items-center gap-3 rounded-lg px-2 py-2 text-sm font-medium wrap-anywhere focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11',
           current && 'bg-sidebar-accent text-sidebar-accent-foreground',
+          detail && 'gap-4 px-0 py-3 text-base',
         )}
         onClick={(event) => {
           if (!authority.isCurrent()) {
@@ -154,7 +156,10 @@ export function RealmManagement({
           choose(true, () => (title.current?.dataset.section === section ? title.current : null));
         }}
       >
-        <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+        <Icon
+          aria-hidden
+          className={cn('size-4 shrink-0 text-muted-foreground', detail && 'size-5 self-start mt-0.5')}
+        />
         <span className="min-w-0">
           {labels[section]()}
           {detail && <span className="mt-1 block text-sm font-normal text-muted-foreground">{detail}</span>}
@@ -177,13 +182,61 @@ export function RealmManagement({
   );
   const today = new Date().toISOString().slice(0, 10);
   const next = schedule?.filter((event) => event.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0];
+  const visibility = realm.visibility === 'public' ? m.realm_setup_public() : m.realm_setup_protected();
+  const hasSchedule = allowed.includes('schedule');
+  const groups: Section[][] = [
+    ['overview', 'community', 'bans', 'moderation'],
+    ['publishing', 'schedule'],
+    ['settings', 'appearance', 'lifecycle'],
+  ];
+  const insightLink =
+    'flex min-h-10 min-w-0 items-center gap-3 rounded-lg px-2 py-2 text-sm font-medium wrap-anywhere focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11';
+  const insights = (
+    <ul className="grid gap-1">
+      {manage && (
+        <ListRow>
+          <Link
+            className={insightLink}
+            to="/insights/participation/$realmId"
+            params={{ realmId: realm.id }}
+            search={from ? { from } : {}}
+            preload={false}
+            onClick={(event) => {
+              if (!authority.isCurrent()) event.preventDefault();
+            }}
+          >
+            <MessagesSquareIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+            {m.rw_activity_title()}
+          </Link>
+        </ListRow>
+      )}
+      {discussions && (
+        <ListRow>
+          <Link
+            className={insightLink}
+            to="/insights/realms/$realmId"
+            params={{ realmId: realm.id }}
+            preload={false}
+            onClick={(event) => {
+              if (!authority.isCurrent()) event.preventDefault();
+            }}
+          >
+            <ChartNoAxesColumnIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+            {manage ? m.rw_activity_reports() : m.rw_insights_title()}
+          </Link>
+        </ListRow>
+      )}
+    </ul>
+  );
   const details = next ? (
     <>
-      <time dateTime={next.date}>
-        {new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(next.date))}
+      <time dateTime={next.date} className="mt-1 block font-medium text-foreground">
+        {new Intl.DateTimeFormat(locale, { dateStyle: 'full', timeZone: 'UTC' }).format(new Date(next.date))}
       </time>
-      {' · '}
-      {next.edition?.label || next.reading || m.realm_reading_schedule_meeting()}
+      <span className="mt-2 block text-xl font-semibold leading-snug tracking-tight text-foreground">
+        {next.edition?.label || m.realm_reading_schedule_meeting()}
+      </span>
+      {next.reading && <span className="mt-1 line-clamp-3 leading-relaxed whitespace-pre-line">{next.reading}</span>}
     </>
   ) : (
     m.realm_reading_schedule_add()
@@ -194,9 +247,22 @@ export function RealmManagement({
       data-slot="community-management-workspace"
       className="mx-auto w-full min-w-0 max-w-4xl space-y-6 text-foreground wrap-anywhere [&_button]:max-w-full [&_button]:whitespace-normal"
     >
-      <header className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
-          <p className="min-w-0 font-medium">{realm.title}</p>
+      <header className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-4">
+          <div className="flex min-w-0 flex-1 basis-44 items-center gap-3">
+            <CommunityAvatar
+              compact
+              avatar={community?.avatar.state === 'available' ? community.avatar.value : null}
+              name={realm.title}
+              realmId={realm.id}
+            />
+            <div className="min-w-0">
+              <p className="font-semibold leading-snug">{realm.title}</p>
+              {allowed.length > 0 && (
+                <p className="mt-0.5 text-xs font-medium text-muted-foreground">{m.rw_realm_manage()}</p>
+              )}
+            </div>
+          </div>
           {restriction !== 'removed' && (
             <a
               className={buttonVariants({ variant: 'ghost', className: 'h-auto min-h-10 whitespace-normal' })}
@@ -221,7 +287,7 @@ export function RealmManagement({
           data-section={selected}
           tabIndex={-1}
           className={cn(
-            'text-2xl font-semibold tracking-tight focus-visible:outline-ring',
+            'w-fit text-2xl font-semibold tracking-tight outline-none sm:text-3xl',
             (selected === 'appearance' || selected === 'bans' || selected === 'lifecycle') && 'sr-only',
           )}
         >
@@ -230,52 +296,28 @@ export function RealmManagement({
       </header>
       {allowed.length > 0 && (
         <ShellContextNavigation workspace label={m.rw_realm_manage()}>
-          <ul className="grid gap-1">
-            {allowed.map((section) => (
-              <ListRow
-                key={section}
-                className={cn(
-                  (section === 'schedule' ||
-                    section === 'appearance' ||
-                    section === 'lifecycle' ||
-                    (section === 'bans' && manage)) &&
-                    'ps-4',
+          <div className="space-y-3">
+            {groups.map((group) => {
+              const links = group.filter((section) => allowed.includes(section));
+              return (
+                links.length > 0 && (
+                  <ul key={group[0]} className="grid gap-1 border-sidebar-border not-first:border-t not-first:pt-3">
+                    {links.map((section) => (
+                      <ListRow key={section}>{sectionLink(section)}</ListRow>
+                    ))}
+                  </ul>
+                )
+              );
+            })}
+            {(manage || discussions) && (
+              <div className="border-t border-sidebar-border pt-3">
+                {manage && (
+                  <h3 className="mb-1 px-2 text-xs font-semibold text-muted-foreground">{m.rw_insights_title()}</h3>
                 )}
-              >
-                {sectionLink(section)}
-              </ListRow>
-            ))}
-            {manage && (
-              <ListRow>
-                <Link
-                  className="flex min-h-10 items-center gap-3 px-2 py-2 text-sm font-medium wrap-anywhere pointer-coarse:min-h-11"
-                  to="/insights/participation/$realmId"
-                  params={{ realmId: realm.id }}
-                  search={from ? { from } : {}}
-                  preload={false}
-                  onClick={(event) => {
-                    if (!authority.isCurrent()) event.preventDefault();
-                  }}
-                >
-                  <MessagesSquareIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-                  {m.rw_activity_title()}
-                </Link>
-              </ListRow>
+                {insights}
+              </div>
             )}
-            {discussions && (
-              <ListRow>
-                <Link
-                  className="flex min-h-10 items-center gap-3 px-2 py-2 text-sm font-medium wrap-anywhere pointer-coarse:min-h-11"
-                  to="/insights/realms/$realmId"
-                  params={{ realmId: realm.id }}
-                  preload={false}
-                >
-                  <ChartNoAxesColumnIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-                  {manage ? m.rw_activity_reports() : m.rw_insights_title()}
-                </Link>
-              </ListRow>
-            )}
-          </ul>
+          </div>
         </ShellContextNavigation>
       )}
       {!selected && !recovering && (
@@ -297,38 +339,57 @@ export function RealmManagement({
         </div>
       )}
       {selected === 'overview' && (
-        <div className="space-y-5">
-          {(reports || discussions) && (
-            <div className="flex flex-wrap gap-3">
-              {discussionQueue}
-              {queue}
+        <div
+          className={cn('grid min-w-0 gap-x-10 gap-y-6', manage && 'lg:grid-cols-[minmax(0,1.45fr)_minmax(14rem,1fr)]')}
+        >
+          {(manage || bans) && (
+            <div className="min-w-0 space-y-4">
+              {hasSchedule && (
+                <ListRow as="div" className="border-b pb-3">
+                  {sectionLink('schedule', details)}
+                </ListRow>
+              )}
+              <ul className="grid gap-1">
+                {manage && (
+                  <ListRow>
+                    {sectionLink(
+                      'community',
+                      community?.members.state === 'current'
+                        ? m.board_community_members({ count: community.members.count })
+                        : m.board_community_members_unknown(),
+                    )}
+                  </ListRow>
+                )}
+                {manage && <ListRow>{sectionLink('settings', visibility)}</ListRow>}
+                {manage &&
+                  community?.rules.state === 'none' &&
+                  realm.nativeSource?.realm.presentation?.rules === null && (
+                    <ListRow>{sectionLink('appearance', m.realm_appearance_no_rules())}</ListRow>
+                  )}
+                {bans && !manage && <ListRow>{sectionLink('bans')}</ListRow>}
+              </ul>
             </div>
           )}
-          <ul className="space-y-2">
-            {allowed.includes('schedule') && <ListRow>{sectionLink('schedule', details)}</ListRow>}
-            {manage && community?.rules.state === 'none' && realm.nativeSource?.realm.presentation?.rules === null && (
-              <ListRow>{sectionLink('appearance', m.realm_appearance_no_rules())}</ListRow>
-            )}
-            {manage && (
-              <ListRow>
-                {sectionLink(
-                  'community',
-                  community?.members.state === 'current'
-                    ? m.board_community_members({ count: community.members.count })
-                    : m.board_community_members_unknown(),
-                )}
-              </ListRow>
-            )}
-            {bans && <ListRow>{sectionLink('bans')}</ListRow>}
-            {manage && (
-              <ListRow>
-                {sectionLink(
-                  'settings',
-                  realm.visibility === 'public' ? m.realm_setup_public() : m.realm_setup_protected(),
-                )}
-              </ListRow>
-            )}
-          </ul>
+          {(manage || reports || discussions) && (
+            <div className="min-w-0 space-y-7 pt-3">
+              {(manage || discussions) && (
+                <section className="space-y-2">
+                  <h2 className="text-lg font-semibold tracking-tight">{m.rw_insights_title()}</h2>
+                  {insights}
+                </section>
+              )}
+              {(reports || discussions || bans) && (
+                <section className="space-y-3">
+                  <h2 className="text-lg font-semibold tracking-tight">{m.rw_realm_moderation()}</h2>
+                  <div className="flex flex-wrap items-center gap-3">
+                    {discussionQueue}
+                    {queue}
+                    {bans && manage && sectionLink('bans')}
+                  </div>
+                </section>
+              )}
+            </div>
+          )}
         </div>
       )}
       {selected === 'moderation' && (
@@ -370,7 +431,7 @@ export function RealmManagement({
         <div className="space-y-4">
           <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-2 text-sm">
             <dt className="text-muted-foreground">{m.realm_setup_visibility()}</dt>
-            <dd>{realm.visibility === 'public' ? m.realm_setup_public() : m.realm_setup_protected()}</dd>
+            <dd>{visibility}</dd>
             {realm.address && (
               <>
                 <dt className="text-muted-foreground">{m.realm_setup_address()}</dt>

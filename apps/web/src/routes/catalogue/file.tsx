@@ -1,3 +1,4 @@
+import { CatalogueCreatePage } from '../../features/catalogue/create-subject-layout';
 import { createFileRoute } from '@tanstack/react-router';
 import { CatalogueFileCreateSession } from '../../features/catalogue/catalogue-file-create-session';
 import { loadCatalogueFileCreate } from '../../features/catalogue/catalogue-file-create-actions';
@@ -10,5 +11,9 @@ export const Route = createFileRoute('/catalogue/file')({
   head: () => ({
     meta: [{ title: m.catalogue_file_create_title() }, { name: 'robots', content: 'noindex, nofollow' }],
   }),
-  component: () => <CatalogueFileCreateSession locale={getLocale()} initial={Route.useLoaderData()} />,
+  component: () => (
+    <CatalogueCreatePage locale={getLocale()}>
+      <CatalogueFileCreateSession locale={getLocale()} initial={Route.useLoaderData()} />
+    </CatalogueCreatePage>
+  ),
 });

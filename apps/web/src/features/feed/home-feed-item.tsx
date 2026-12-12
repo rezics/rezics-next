@@ -1,3 +1,4 @@
+import { ArrowRight, Bookmark } from 'lucide-react';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { continueProgress } from '../../library/continue-source';
@@ -27,6 +28,7 @@ export function homeFeedItemPresentation(
   item: FeedItem,
   locale: string,
   origin?: FeedActionBarProps['origin'],
+  leadWork = false,
 ): FeedItemPresentation {
   const options = { locale: locale as Locale };
   const title = homeFeedTitle(item, locale);
@@ -56,12 +58,16 @@ export function homeFeedItemPresentation(
     'data-feed-source': item.source,
     ...(href === undefined ? {} : { href }),
     title,
+    ...(leadWork ? { titleDataSlot: 'home-lead-work' } : {}),
     ...('label' in summary && summary.label?.language ? { titleLang: summary.label.language } : {}),
     railPlacement: 'below',
     className: cn(
-      '[overflow-wrap:anywhere]',
-      !conversation &&
-        'py-4 sm:gap-5 sm:py-5 [&_[data-content-item-slot=title]]:text-xl [&_[data-content-item-slot=title]]:leading-tight sm:[&_[data-content-item-slot=title]]:text-2xl',
+      'scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] py-4 wrap-anywhere sm:py-5 [&_[data-content-item-slot=title]]:text-pretty',
+      leadWork
+        ? 'sm:gap-6 sm:py-6 [&_[data-content-item-slot=title]]:font-serif [&_[data-content-item-slot=title]]:text-2xl [&_[data-content-item-slot=title]]:leading-tight sm:[&_[data-content-item-slot=title]]:text-[2rem]'
+        : !conversation &&
+            'sm:gap-5 [&_[data-content-item-slot=title]]:text-xl sm:[&_[data-content-item-slot=title]]:text-2xl',
+      item.source === 'continue' && '[&_[data-content-item-slot=state]]:w-full',
       visual &&
         'max-sm:grid max-sm:grid-cols-[auto_minmax(0,1fr)] max-sm:gap-y-2 max-sm:[&>div:last-child]:contents max-sm:[&>div:last-child>div+div]:col-span-full max-sm:[&>div:last-child>div+div]:mt-0',
     ),
@@ -124,17 +130,22 @@ export function homeFeedItemPresentation(
         <FeedCardParentContext key={parentKey} item={item} locale={locale} {...(origin ? { origin } : {})} />
       </>
     ),
-    state: progress?.text,
+    state: progress?.text ? (
+      <span className="inline-flex min-w-0 items-center gap-1.5 text-sm font-medium tabular-nums">
+        <Bookmark aria-hidden className="size-4 shrink-0 text-primary" />
+        {progress.text}
+      </span>
+    ) : undefined,
     actions:
       resume === undefined ? undefined : (
         <a
           href={resume}
-          className={cn(
-            buttonVariants({ variant: 'link', size: 'sm' }),
-            'h-auto min-h-6 max-w-full whitespace-normal break-words text-foreground',
-          )}
+          data-slot="home-resume"
+          className={cn(buttonVariants({ size: 'sm' }), 'h-auto min-h-9 max-w-full whitespace-normal')}
         >
-          {m.home_continue_label({ title }, options)}
+          <span aria-hidden>{m.home_continue_heading({}, options)}</span>
+          <span className="sr-only">{m.home_continue_label({ title }, options)}</span>
+          <ArrowRight aria-hidden className="size-4 shrink-0" />
         </a>
       ),
   };

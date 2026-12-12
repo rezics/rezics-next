@@ -7,6 +7,7 @@ import { ZonesPending, ZonesRouteError } from '../../features/zones/manage/route
 
 export const Route = createFileRoute('/my/zones')({
   beforeLoad: requireSignedIn,
+  staticData: { publicCache: false },
   pendingComponent: ZonesPending,
   errorComponent: ZonesRouteError,
   head: ({ match }) =>

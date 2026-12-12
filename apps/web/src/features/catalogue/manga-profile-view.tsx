@@ -1,3 +1,4 @@
+import { CreateSubjectActions } from './create-subject-layout';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { CreateTermsReview } from './create-terms-review';
 import { candidateContext } from '../pages/visit-host-port';
@@ -669,47 +670,7 @@ function MangaCreate({
         }}
         aria-busy={busy}
       >
-        {identityInput && identityIntake ? (
-          <IdentityIntakePanel
-            locale={locale}
-            intent={identityInput}
-            version={identityRevision}
-            viewerKey={viewerKey}
-            viewerState={identityIntake.viewerState}
-            hasType={!!read?.release.types[type]}
-            {...(read?.release.types[type]
-              ? { typeLabel: definitionText(read.release.types[type]!.labels, locale).text }
-              : {})}
-            typeCurrent={!!read?.release.types[type] && !!read.releaseDigest}
-            disabled={locked}
-            confirmed={identityConfirmed}
-            confirmedUnverified={identityConfirmation?.unverified === true && identityConfirmed}
-            onContinue={(key, unverified) => {
-              setIdentityConfirmation({ key, unverified });
-              setReview(undefined);
-            }}
-            onClear={() => {
-              setIdentityConfirmation(null);
-              setReview(undefined);
-            }}
-            onRefreshType={() => {
-              setIdentityConfirmation(null);
-              setReview(undefined);
-              void refresh();
-            }}
-            inputId={`${termsId}-label-0`}
-            {...(identityIntake.read ? { read: identityIntake.read } : {})}
-            authority={observedAuthority}
-            onAuthority={(next) => {
-              if (lifetime.active()) client.setQueryData(eligibilityKey, observedCreateAuthority(next));
-            }}
-            onRefreshAuthority={() => {
-              void refreshCreateEligibility();
-            }}
-            {...(eligibilityQuery.isPending || eligibilityQuery.isFetching ? { authorityPending: true } : {})}
-            createHref={`/${locale}/catalogue/manga`}
-          />
-        ) : (
+        {identityInput && identityIntake ? null : (
           <CreateAuthorityStatus
             locale={locale}
             authority={observedAuthority ?? { state: 'unknown', reason: 'unavailable' }}
@@ -873,6 +834,47 @@ function MangaCreate({
             {m.catalogue_create_add_language({}, o)}
           </Button>
         </fieldset>
+        {identityInput && identityIntake ? (
+          <IdentityIntakePanel
+            locale={locale}
+            intent={identityInput}
+            version={identityRevision}
+            viewerKey={viewerKey}
+            viewerState={identityIntake.viewerState}
+            hasType={!!read?.release.types[type]}
+            {...(read?.release.types[type]
+              ? { typeLabel: definitionText(read.release.types[type]!.labels, locale).text }
+              : {})}
+            typeCurrent={!!read?.release.types[type] && !!read.releaseDigest}
+            disabled={locked}
+            confirmed={identityConfirmed}
+            confirmedUnverified={identityConfirmation?.unverified === true && identityConfirmed}
+            onContinue={(key, unverified) => {
+              setIdentityConfirmation({ key, unverified });
+              setReview(undefined);
+            }}
+            onClear={() => {
+              setIdentityConfirmation(null);
+              setReview(undefined);
+            }}
+            onRefreshType={() => {
+              setIdentityConfirmation(null);
+              setReview(undefined);
+              void refresh();
+            }}
+            inputId={`${termsId}-label-0`}
+            {...(identityIntake.read ? { read: identityIntake.read } : {})}
+            authority={observedAuthority}
+            onAuthority={(next) => {
+              if (lifetime.active()) client.setQueryData(eligibilityKey, observedCreateAuthority(next));
+            }}
+            onRefreshAuthority={() => {
+              void refreshCreateEligibility();
+            }}
+            {...(eligibilityQuery.isPending || eligibilityQuery.isFetching ? { authorityPending: true } : {})}
+            createHref={`/${locale}/catalogue/manga`}
+          />
+        ) : null}
         <div
           id="manga-fields"
           tabIndex={-1}
@@ -1042,29 +1044,32 @@ function MangaCreate({
             )}
           </ContentItemFrame>
         )}
-        <Button
-          id="create-subject-submit"
-          className="h-auto min-h-7 max-w-full whitespace-normal text-start"
-          type="submit"
-          disabled={
-            busy ||
-            !read?.release.types[type] ||
-            failure?.reason === 'conflict' ||
-            (request.current
-              ? session !== 'signed-in' || requestIdentity.current !== identityKey
-              : currentReview
-                ? session !== 'signed-in' || !isAllowedCreateAuthority(observedAuthority)
-                : !identityConfirmed)
-          }
-        >
-          {busy
-            ? m.catalogue_create_saving({}, o)
-            : request.current
-              ? m.correction_retry({}, o)
-              : currentReview
-                ? m.manga_title({}, o)
-                : m.manga_create_review({}, o)}
-        </Button>
+        <CreateSubjectActions name={currentReview ? undefined : terms[0]?.label}>
+          <Button
+            id="create-subject-submit"
+            className="h-auto min-h-7 max-w-full whitespace-normal text-start"
+            type="submit"
+            size="lg"
+            disabled={
+              busy ||
+              !read?.release.types[type] ||
+              failure?.reason === 'conflict' ||
+              (request.current
+                ? session !== 'signed-in' || requestIdentity.current !== identityKey
+                : currentReview
+                  ? session !== 'signed-in' || !isAllowedCreateAuthority(observedAuthority)
+                  : !identityConfirmed)
+            }
+          >
+            {busy
+              ? m.catalogue_create_saving({}, o)
+              : request.current
+                ? m.correction_retry({}, o)
+                : currentReview
+                  ? m.manga_title({}, o)
+                  : m.manga_create_review({}, o)}
+          </Button>
+        </CreateSubjectActions>
       </form>
     </>
   );

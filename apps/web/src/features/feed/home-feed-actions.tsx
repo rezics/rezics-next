@@ -1,4 +1,13 @@
 import type { ReactNode } from 'react';
+import { Folders } from 'lucide-react';
+import { buttonVariants } from '@rezics/ui/shadcn/button';
+import { cn } from '@rezics/ui/utils';
+import { m } from '../../paraglide/messages.js';
+import type { Locale } from '../../paraglide/runtime.js';
+import {
+  parsePublicCollectionDirectoryAddress,
+  publicCollectionDirectoryHref,
+} from '../../search/contracts/collection-directory';
 import { ResourceMoreActions } from '../../report/content-actions';
 import type { VerificationConfig } from '../../report/turnstile';
 import { feedConversationActivity } from '../../threads/activity';
@@ -70,6 +79,10 @@ export function HomeFeedActions({
     );
   if (kind !== 'thread' && kind !== 'post' && kind !== 'subject') return children;
   const workId = admittedFeedWorkId(item);
+  const collections =
+    item.source === 'discovery' && workId && item.key.id === workId
+      ? parsePublicCollectionDirectoryAddress({ subject: workId })
+      : undefined;
   const activity = kind === 'thread' ? feedConversationActivity(item.summary) : null;
   const reaction = homeFeedReaction(item, {
     signedIn,
@@ -80,7 +93,7 @@ export function HomeFeedActions({
   const reactionStatus = homeFeedReactionStatus(item, reaction);
   const target = { kind, id: kind === 'post' ? destination.postId : destination.id };
   const conversation = kind === 'thread' || kind === 'post' ? destination : null;
-  return (
+  const actions = (
     <FeedActionBar
       locale={locale}
       href={href}
@@ -144,6 +157,7 @@ export function HomeFeedActions({
                 <HomeWorkLibraryAction
                   rowKey={item.id}
                   subjectId={workId}
+                  subjectType={'type' in item.summary ? item.summary.type : undefined}
                   href={`${href}?slot=collections`}
                   locale={locale}
                   signedIn={signedIn}
@@ -153,7 +167,25 @@ export function HomeFeedActions({
           : undefined
       }
     >
-      {children}
+      {collections?.state === 'ready' && collections.address.subject ? (
+        <a
+          href={publicCollectionDirectoryHref(locale, collections.address)}
+          className={cn(
+            buttonVariants({ variant: 'ghost', size: 'sm' }),
+            'h-auto min-h-8 max-w-full whitespace-normal wrap-anywhere',
+          )}
+          data-slot="home-work-collections"
+        >
+          <Folders aria-hidden className="size-4 shrink-0" />
+          {m.rw_home_find_collections({}, { locale: locale as Locale })}
+        </a>
+      ) : null}
     </FeedActionBar>
+  );
+  return (
+    <>
+      {children}
+      {actions}
+    </>
   );
 }

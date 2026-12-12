@@ -189,10 +189,10 @@ export const LongStrings: Story = {
     await userEvent.click(canvas.getByRole('button', { name: m.search_filters() }));
     const dialog = within(canvas.getByRole('dialog'));
     await userEvent.click(dialog.getByRole('button', { name: m.home_questions_load() }));
-    await selectSharedOption(
-      dialog.getByLabelText(m.home_question_label()),
-      homeQuestionStoryPage().ratingQuestions[0]!.label,
-    );
+    await selectSharedOption(dialog.getByLabelText(m.home_question_label()), /^Prepared question/);
+    const selected = dialog.getByRole('list', { name: m.refinement_selected() });
+    await expect(selected).toHaveTextContent(/Prepared question/);
+    await expect(selected.scrollWidth).toBeLessThanOrEqual(selected.clientWidth);
     await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
   },
 };
