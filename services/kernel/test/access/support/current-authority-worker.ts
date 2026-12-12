@@ -1,5 +1,6 @@
 import type { AuthService } from '@rezics/auth';
 import type { Pool, PoolClient } from 'pg';
+import { accessRoot } from '../../../src/access/derived-access.ts';
 import { nativePolicyCatalogueForAccess } from '../../../src/access/policy-core.ts';
 import { resourceRoleCatalogue } from '../../../src/access/resource-roles.ts';
 import { readAccount } from '../../../src/access/account-data.ts';
@@ -361,6 +362,8 @@ async function runWorker() {
       const dependencies = {
         pool: runtime.pool,
         access: runtime.access,
+        // Kernel restores each publisher action separately on its mounted native evaluator.
+        editionPublisherAccess: accessRoot(runtime.access),
         clock: runtime.clock,
         readConsent: ({ actorAccountId, clientId }: { actorAccountId: string; clientId: string }) =>
           consent.readCurrentConsent({ actorAccountId, clientId }),
