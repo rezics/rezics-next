@@ -248,7 +248,9 @@ reader requests.
 New tab groups label the starter lists by name and public Collection count. A curator can
 rename either list without changing its binding. The [saved preview](../apps/web/src/features/zones/editor/preview.tsx)
 uses the Books reader for the returned Zone revision. It shows eligible rows from that response
-and never substitutes a draft pick for a withheld one.
+and never substitutes a draft pick for a withheld one. Its source list identifies each planned
+block, including a feed’s active order and source list. Edit returns to that block even when
+another block shares the same read. Inactive tabs have no read to diagnose.
 
 With a standalone Work list in the draft, **Add chapter tabs** appends Latest Chapters, Updated
 and New Serials as one editable group. The editor requires an explicit source, opens Latest

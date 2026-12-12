@@ -4,6 +4,7 @@ import { act } from 'react';
 import { createPortal } from 'react-dom';
 import { Window } from 'happy-dom';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { previewSources } from '../src/features/zones/editor/preview-sources';
 import { receiveZonePage } from '../src/zones/receive';
 import { disclosedZoneListReturn, parseZoneVisit, zoneVisitHref, type ZoneVisit } from '../src/zones/visit';
 
@@ -297,6 +298,42 @@ test('only approved editorial targets and notes survive a page reread', () => {
     expect(hidden.body.textContent).not.toContain('安靜的結局');
     expect(hidden.querySelector('[data-book-row]')).toBeNull();
   }
+});
+
+test('saved preview identifies active feed and editorial blocks without copying their response bodies', () => {
+  const feed = {
+    type: 'BookFeed',
+    props: { id: 'latest', title: 'Latest', order: 'latestChapters', source: 'works', limit: 3 },
+  };
+  const sources = previewSources(
+    {
+      root: { props: {} },
+      content: [
+        list('works', 'Works'),
+        {
+          type: 'BookTabs',
+          props: { id: 'tabs', title: 'Chapters', active: 'latest', children: [list('hidden', 'Other'), feed] },
+        },
+        {
+          type: 'BookEditorial',
+          props: {
+            id: 'picks',
+            section: 'featured',
+            entries: [{ id: 'pick', workId: work, note: { en: 'Private note' } }],
+          },
+        },
+      ],
+    },
+    { r0: { status: 200 }, r1: { status: 404 }, r2: { status: 200, body: { entries: ['Private body'] } } },
+  );
+  expect(sources.map(({ id, available }) => [id, available])).toEqual([
+    ['works', true],
+    ['latest', false],
+    ['picks', true],
+  ]);
+  expect(sources[1]?.feed).toEqual({ order: 'latestChapters', source: 'works' });
+  expect(sources[2]?.section).toBe('featured');
+  expect(JSON.stringify(sources)).not.toContain('Private');
 });
 
 test('the saved Books preview uses the reader’s approved picks and scoped links', () => {
