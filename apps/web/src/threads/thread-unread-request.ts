@@ -1,5 +1,6 @@
 import type { KernelClient } from '@rezics/client';
 import * as v from 'valibot';
+import { MediaProblem } from '../media/kernel';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
 
@@ -36,7 +37,12 @@ export async function requestUnread(
   env: Partial<SessionEnv>,
   client: KernelClient,
 ): Promise<FrontierResult> {
-  await prepareSession(request, env);
+  try {
+    if (await prepareSession(request, env)) return { kind: 'denied' };
+  } catch (error) {
+    if (error instanceof MediaProblem && [401, 403, 404].includes(error.problem.status)) return { kind: 'denied' };
+    return { kind: 'unavailable' };
+  }
   const authorization = viewerCredential(request);
   if (!authorization || sessionSubject(request) !== data.viewerId) return { kind: 'denied' };
   const endpoint = client.threads({ id: data.threadId })['read-frontier'];
@@ -51,6 +57,7 @@ export async function requestUnread(
       if (result.status === 204 && !result.error) return { kind: 'confirmed' };
       if (result.status === 409) return { kind: 'conflict' };
       if ([401, 403, 404].includes(result.status)) return { kind: 'denied' };
+      if (result.status === 408) return { kind: 'uncertain' };
       return { kind: result.status >= 400 && result.status < 500 ? 'unavailable' : 'uncertain' };
     }
     const result = await endpoint.get({ fetch, headers: { authorization } });

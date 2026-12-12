@@ -4934,7 +4934,10 @@ epoch. A bounded seek per selected marker takes at most 20 successors and one lo
 snapshot. Both endpoints use the position reader's two disclosure rounds over at most 168 opening and
 post references before deduplication. A sparse window with more candidates uses the existing encrypted
 thread posts continuation after the examined range. No concealed ID or timestamp is returned as a key.
-The list omits unreadable openings and never refills. The reader checks the selected marker versions,
+The list omits unreadable openings and never refills. A readable candidate that changes between
+the two rounds requires a fresh request. For a protected target with an admitted opening and complete
+ordinary ancestry, only the exact [Post metadata read](./reads.ts) may apply a buyer benefit. This
+adds at most one point read per such target, never a page grant or a body read. The reader checks the selected marker versions,
 owner and current session before returning private, uncached results.
 
 `PUT /v1/threads/{id}/read-frontier` takes `expectedVersion` and a nullable `mark`. The first write uses

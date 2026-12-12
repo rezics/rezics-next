@@ -13,19 +13,25 @@ type Status =
   | { kind: 'loading' | 'unavailable' | 'denied' }
   | { kind: 'uncertain'; intent: FrontierIntent }
   | { kind: 'ready'; value: Frontier; notice?: 'changed' | 'saved' | 'cleared' };
-type Visit = { key: string };
+type Visit = { key: string; reviewing?: string };
 type Destination = { postId?: string; cursor?: string };
 type Jump = { expected: Frontier; visit: Visit; navigate: (target: Destination) => void };
 type Controls = {
   opened: Visit | null;
   status: Status;
   current(): boolean;
+  bind(key: string, button: HTMLElement | null): void;
   toggle(key: string, open: boolean): void;
   set(mark: ReadMark | null): void;
+  review(): void;
   retry(): void;
   jump(navigate: Jump['navigate']): void;
 };
 const Context = createContext<Controls | null>(null);
+
+function canRetry(visit: Visit | null, intent: FrontierIntent) {
+  return visit?.key === (intent.mark?.postId ?? 'header') || visit?.reviewing === intent.key;
+}
 
 function sameMark(value: Frontier, expected: ReadMark | null) {
   if (!expected) return value.state === 'none';
@@ -57,6 +63,7 @@ export function ThreadUnreadProvider({
   const [panel, setPanel] = useState<{ owner: Owner; visit: Visit }>();
   const active = useRef<AbortController | null>(null);
   const visible = useRef<Visit | null>(null);
+  const triggers = useRef(new Map<string, HTMLElement>());
   const opened = panel && panel.owner === owner ? panel.visit : null;
   const status: Status = result && result.owner === owner ? result.status : { kind: 'loading' };
   useLayoutEffect(() => {
@@ -64,6 +71,8 @@ export function ThreadUnreadProvider({
       visible.current = null;
       active.current?.abort();
       active.current = null;
+      setPanel(undefined);
+      setResult(undefined);
     };
   }, [owner]);
 
@@ -94,9 +103,10 @@ export function ThreadUnreadProvider({
       if (!current()) return;
       const refreshed = first.kind === 'confirmed' || first.kind === 'conflict' ? await send() : first;
       if (!current()) return;
-      if (refreshed.kind === 'uncertain' && intent) return show({ kind: 'uncertain', intent });
-      if (refreshed.kind !== 'ready')
-        return show({ kind: refreshed.kind === 'denied' ? 'denied' : 'unavailable' });
+      // A rejected retry (for example a rate limit) cannot settle the original delivery.
+      if (intent && (first.kind === 'uncertain' || (first.kind === 'unavailable' && status.kind === 'uncertain')))
+        return show({ kind: 'uncertain', intent });
+      if (refreshed.kind !== 'ready') return show({ kind: refreshed.kind === 'denied' ? 'denied' : 'unavailable' });
       const { value } = refreshed;
       if (jump) {
         const target = confirmedDestination(jump.expected, value);
@@ -107,6 +117,7 @@ export function ThreadUnreadProvider({
           jump.navigate(target);
         }
       } else if (intent) {
+        if (!canRetry(visible.current, intent)) return show({ kind: 'ready', value });
         const changed = first.kind === 'conflict' || !sameMark(value, intent.mark);
         show({ kind: 'ready', value, notice: changed ? 'changed' : intent.mark ? 'saved' : 'cleared' });
       } else show({ kind: 'ready', value });
@@ -119,6 +130,10 @@ export function ThreadUnreadProvider({
     opened,
     status,
     current: isCurrent,
+    bind(key, button) {
+      if (button) triggers.current.set(key, button);
+      else triggers.current.delete(key);
+    },
     toggle(key, open) {
       if (!isCurrent()) return;
       if (open) {
@@ -133,11 +148,29 @@ export function ThreadUnreadProvider({
     },
     set(mark) {
       if (!opened || opened !== visible.current || status.kind !== 'ready') return;
+      if (opened.key !== (mark?.postId ?? 'header')) return;
       const expectedVersion = status.value.state === 'none' ? null : status.value.version;
       void load({ key: crypto.randomUUID(), mark, expectedVersion });
     },
+    review() {
+      if (!opened || opened !== visible.current || !isCurrent() || status.kind !== 'uncertain') return;
+      const key = status.intent.mark?.postId ?? 'header';
+      const trigger = triggers.current.get(key);
+      // Return to the original control when possible. An editor can temporarily replace it.
+      const origin =
+        trigger?.isConnected && !trigger.closest('[hidden], [inert], [aria-hidden="true"]') ? trigger : null;
+      const visit = origin ? { key } : { key: opened.key, reviewing: status.intent.key };
+      visible.current = visit;
+      setPanel({ owner, visit });
+      if (origin) {
+        origin.scrollIntoView({ block: 'center' });
+        origin.focus({ preventScroll: true });
+      }
+    },
     retry() {
-      if (opened && opened === visible.current) void load(status.kind === 'uncertain' ? status.intent : undefined);
+      if (!opened || opened !== visible.current) return;
+      if (status.kind === 'uncertain' && !canRetry(opened, status.intent)) return;
+      void load(status.kind === 'uncertain' ? status.intent : undefined);
     },
     jump(navigate) {
       if (opened && opened === visible.current && status.kind === 'ready')
@@ -161,9 +194,12 @@ export function ThreadUnread({ postId, target }: { postId?: string; target?: Thr
   if (!control) return null;
   const key = postId ?? 'header';
   const { status } = control;
+  const open = control.opened?.key === key;
   const value = status.kind === 'ready' ? status.value : null;
-  const notice = status.kind === 'ready' ? status.notice : undefined;
+  const notice = open && status.kind === 'ready' ? status.notice : undefined;
   const next = value?.state === 'marked' ? value.next : null;
+  const pending = status.kind === 'uncertain' ? status.intent : null;
+  const elsewhere = pending && (!open || !canRetry(control.opened, pending));
 
   function navigate({ postId: post, cursor }: Destination) {
     if (!target || !router || !control?.current()) return;
@@ -174,16 +210,23 @@ export function ThreadUnread({ postId, target }: { postId?: string; target?: Thr
 
   return (
     <Popover
-      open={control.opened?.key === key}
-      onOpenChange={(open, event) => {
-        if (open && !control.current()) return event.cancel();
-        control.toggle(key, open);
+      open={open}
+      onOpenChange={(nextOpen, event) => {
+        if (nextOpen && !control.current()) return event.cancel();
+        control.toggle(key, nextOpen);
       }}
     >
       <PopoverTrigger
+        ref={(button) => control.bind(key, button)}
         render={
           postId ? (
-            <Button type="button" variant="ghost" size="icon-sm" aria-label={m.thread_unread_mark()} title={m.thread_unread_mark()} />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label={m.thread_unread_mark()}
+              title={m.thread_unread_mark()}
+            />
           ) : (
             <Button type="button" variant="ghost" size="sm" className="h-auto min-h-9 max-w-full whitespace-normal" />
           )
@@ -199,7 +242,20 @@ export function ThreadUnread({ postId, target }: { postId?: string; target?: Thr
           {status.kind === 'loading' && m.thread_reading_position_checking()}
           {status.kind === 'denied' && m.thread_reading_position_unavailable()}
           {status.kind === 'unavailable' && m.thread_unread_failed()}
-          {status.kind === 'uncertain' && m.thread_unread_uncertain()}
+          {elsewhere ? (
+            m.gapfrontier_elsewhere()
+          ) : pending ? (
+            <>
+              <p>{m.thread_unread_uncertain()}</p>
+              <p className="font-medium">
+                {!pending.mark
+                  ? m.thread_unread_clear()
+                  : pending.mark.edge === 'from'
+                    ? m.gapfrontier_from()
+                    : m.gapfrontier_through()}
+              </p>
+            </>
+          ) : null}
           {notice === 'changed' && m.thread_unread_changed()}
           {notice === 'saved' && m.thread_unread_saved()}
           {notice === 'cleared' && m.thread_unread_cleared()}
@@ -207,21 +263,27 @@ export function ThreadUnread({ postId, target }: { postId?: string; target?: Thr
           {value?.state === 'restart' && m.thread_unread_missing()}
           {target && next?.state === 'caught_up' && m.thread_unread_caught_up()}
         </div>
-        {value && postId && (['through', 'from'] as const).map((edge) => (
-          <Button
-            key={edge}
-            type="button"
-            className={action}
-            variant={edge === 'through' ? 'secondary' : 'outline'}
-            disabled={sameMark(value, { postId, edge })}
-            onClick={() => control.set({ postId, edge })}
-          >
-            {edge === 'through' ? m.thread_unread_through() : m.thread_unread_from()}
-          </Button>
-        ))}
+        {value &&
+          postId &&
+          (['through', 'from'] as const).map((edge) => (
+            <Button
+              key={edge}
+              type="button"
+              className={action}
+              variant={edge === 'through' ? 'secondary' : 'outline'}
+              disabled={sameMark(value, { postId, edge })}
+              onClick={() => control.set({ postId, edge })}
+            >
+              {edge === 'through' ? m.thread_unread_through() : m.thread_unread_from()}
+            </Button>
+          ))}
         {target && router && (next?.state === 'unread' || next?.state === 'more' || value?.state === 'restart') && (
           <Button type="button" className={action} onClick={() => control.jump(navigate)}>
-            {next?.state === 'unread' ? m.thread_unread_jump() : next?.state === 'more' ? m.thread_unread_more() : m.thread_reading_position_restart()}
+            {next?.state === 'unread'
+              ? m.thread_unread_jump()
+              : next?.state === 'more'
+                ? m.thread_unread_more()
+                : m.thread_reading_position_restart()}
           </Button>
         )}
         {target && value && value.state !== 'none' && (
@@ -229,10 +291,21 @@ export function ThreadUnread({ postId, target }: { postId?: string; target?: Thr
             {m.thread_unread_clear()}
           </Button>
         )}
-        {status.kind !== 'loading' && (status.kind !== 'ready' || !!target) && (
-          <Button type="button" className={action} variant="ghost" onClick={control.retry}>
-            {status.kind === 'uncertain' ? m.thread_watch_retry_exact() : status.kind === 'ready' ? m.thread_unread_refresh() : m.changes_retry()}
+        {elsewhere ? (
+          <Button type="button" className={action} variant="outline" onClick={control.review}>
+            {m.gapfrontier_review()}
           </Button>
+        ) : (
+          status.kind !== 'loading' &&
+          (status.kind !== 'ready' || !!target) && (
+            <Button type="button" className={action} variant="ghost" onClick={control.retry}>
+              {status.kind === 'uncertain'
+                ? m.thread_watch_retry_exact()
+                : status.kind === 'ready'
+                  ? m.thread_unread_refresh()
+                  : m.changes_retry()}
+            </Button>
+          )
         )}
       </PopoverContent>
     </Popover>
