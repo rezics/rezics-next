@@ -14,6 +14,8 @@ import { ViewHeading } from '../view-heading';
 import { graphPublicIntentFits, graphPublicVisitSearch, type GraphPublicVisit } from './public-visit';
 import {
   GRAPH_LIMIT,
+  graphContainsEdge,
+  matchesEdgeDetail,
   type GraphBrowserTransport,
   type GraphEdge,
   type GraphBrowserRouteState,
@@ -85,7 +87,8 @@ export function projectGraph(read: Extract<GraphRead, { ok: true }>): GraphProje
 }
 
 function nodeLabel(node: GraphNode | undefined, locale: string) {
-  return node?.label || m.subject_value_unlabelled({}, option(locale));
+  if (!node) return m.candidate_value_unavailable({}, option(locale));
+  return node.label || m.subject_value_unlabelled({}, option(locale));
 }
 
 function relationLabel(relation: GraphRelation | undefined, locale: string) {
@@ -94,6 +97,7 @@ function relationLabel(relation: GraphRelation | undefined, locale: string) {
 
 type ExplorationProps = {
   projection: GraphProjection;
+  evidenceId: string;
   selected: string;
   selectionConfirmed: boolean;
   onSelect: (selection: GraphSelection, opener?: HTMLElement | null) => void;
@@ -135,6 +139,7 @@ function NodeControl({
 
 function EdgeControl({
   row,
+  evidenceId,
   onKeyDown,
   selected,
   selectionConfirmed,
@@ -146,17 +151,18 @@ function EdgeControl({
 }) {
   const key = `edge:${row.edge.statement}`;
   const confirmed = selectionConfirmed && selected === key;
-  return (
+  const control = (
     <Button
       type="button"
+      disabled={!row.from || !row.to}
       variant={confirmed ? 'secondary' : 'ghost'}
-      className={`${actionClass} w-full scroll-mt-36 justify-start px-2 aria-pressed:ring-2 aria-pressed:ring-ring gap-2`}
+      className={`${actionClass} w-full scroll-mt-36 justify-start gap-2 px-2 aria-pressed:ring-2 aria-pressed:ring-ring max-sm:flex-col max-sm:items-start max-sm:gap-1`}
       data-graph-selection={key}
       aria-pressed={confirmed}
       onKeyDown={onKeyDown}
       onClick={(event) => onSelect({ kind: 'edge', ...row.edge }, event.currentTarget)}
     >
-      <span className="hidden shrink-0 font-mono text-xs sm:inline" aria-hidden="true">
+      <span className="shrink-0 font-mono text-xs" aria-hidden="true">
         {row.position + 1}
       </span>
       <span className="min-w-0" lang={row.relation?.label.lang ?? undefined} dir="auto">
@@ -166,6 +172,26 @@ function EdgeControl({
         {relationLabel(row.relation, locale)}
       </span>
     </Button>
+  );
+  return (
+    <>
+      {control}
+      {confirmed && (
+        <Button
+          type="button"
+          variant="link"
+          aria-controls={evidenceId}
+          className={`${actionClass} w-full justify-start px-2 text-sm md:pointer-fine:min-h-8`}
+          onClick={({ currentTarget }) => {
+            const evidence = currentTarget.ownerDocument.getElementById(evidenceId);
+            evidence?.focus({ preventScroll: true });
+            evidence?.scrollIntoView?.({ block: 'start' });
+          }}
+        >
+          {m.rwgraphfact_review({}, option(locale))}
+        </Button>
+      )}
+    </>
   );
 }
 
@@ -291,7 +317,9 @@ function GraphDiagram(props: ExplorationProps & { visible: boolean }) {
 
   function move(event: KeyboardEvent<HTMLButtonElement>, node: ProjectedNode) {
     if (event.key === 'ArrowRight') {
-      const connection = projection.edges.find(({ edge }) => edge.from === node.id || edge.to === node.id);
+      const connection = projection.edges.find(
+        ({ edge, from, to }) => from && to && (edge.from === node.id || edge.to === node.id),
+      );
       if (!connection) return;
       event.preventDefault();
       edgeRefs.current.get(connection.edge.statement)?.querySelector('button')?.focus();
@@ -315,8 +343,9 @@ function GraphDiagram(props: ExplorationProps & { visible: boolean }) {
         ?.focus();
     } else if (key === 'ArrowDown' || key === 'ArrowUp') {
       event.preventDefault();
-      const count = projection.edges.length;
-      const next = projection.edges[(row.position + (key === 'ArrowDown' ? 1 : -1) + count) % count]!;
+      const available = projection.edges.filter(({ from, to }) => from && to);
+      const offset = key === 'ArrowDown' ? 1 : -1;
+      const next = available[(available.indexOf(row) + offset + available.length) % available.length]!;
       edgeRefs.current.get(next.edge.statement)?.querySelector('button')?.focus();
     }
   }
@@ -466,11 +495,15 @@ function GraphMeaning({
   projection,
   selection,
   locale,
+  evidenceId,
+  onReturn,
 }: {
   read: GraphSuccess;
   projection: GraphProjection;
   selection: GraphSelection | undefined;
   locale: string;
+  evidenceId: string;
+  onReturn: () => void;
 }) {
   const o = option(locale);
   const detail = read.detail!;
@@ -485,11 +518,19 @@ function GraphMeaning({
     detail.labels[property]?.text ||
     m.graph_explore_relation_unavailable({}, o);
   function part(snak: NonNullable<typeof statement>['qualifiers'][number], index: number) {
+    const item = snak.property.data_type === 'wikibase-item' && snak.value.type === 'value';
+    const target = snak.value.type === 'value' ? snak.value.content : undefined;
+    const related = detail.subject.related;
+    const summary = item && typeof target === 'string' && Object.hasOwn(related, target) ? related[target] : undefined;
     return (
       <div key={index} className="min-w-0 space-y-1">
         <dt className="text-sm text-muted-foreground">{propertyLabel(snak.property.id)}</dt>
         <dd className="min-w-0">
-          <CandidateValue snak={snak} related={detail.subject.related} locale={locale} subject={subject.id} />
+          {item && (!summary || !('labels' in summary)) ? (
+            m.candidate_value_unavailable({}, o)
+          ) : (
+            <CandidateValue snak={snak} related={related} locale={locale} subject={subject.id} />
+          )}
         </dd>
       </div>
     );
@@ -504,12 +545,12 @@ function GraphMeaning({
           {description.text}
         </p>
       )}
-      {statement && (
-        <div className="min-w-0 space-y-4">
+      {statement && row && (
+        <div className="min-w-0">
           <dl className="space-y-3">
             <div>
               <dt className="text-sm text-muted-foreground">{m.graph_explore_from({}, o)}</dt>
-              <dd>{nodeLabel(row?.from, locale)}</dd>
+              <dd>{nodeLabel(row.from, locale)}</dd>
             </div>
             <div>
               <dt className="text-sm text-muted-foreground">{m.graph_explore_relation({}, o)}</dt>
@@ -517,7 +558,7 @@ function GraphMeaning({
             </div>
             <div>
               <dt className="text-sm text-muted-foreground">{m.graph_explore_to({}, o)}</dt>
-              <dd>{nodeLabel(row?.to, locale)}</dd>
+              <dd>{nodeLabel(row.to, locale)}</dd>
             </div>
             {relation?.inverse?.text && (
               <div>
@@ -536,11 +577,26 @@ function GraphMeaning({
               </dd>
             </div>
           </dl>
-          {statement.qualifiers.length > 0 && (
+        </div>
+      )}
+      {statement && row && (
+        <div
+          id={evidenceId}
+          tabIndex={-1}
+          role="group"
+          aria-labelledby={`${evidenceId}-label`}
+          className="min-w-0 scroll-mt-24 space-y-4 border-t pt-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&_a]:inline-flex [&_a]:min-h-11 [&_a]:max-w-full [&_a]:items-center md:pointer-fine:[&_a]:min-h-8"
+        >
+          <p id={`${evidenceId}-label`} className="text-sm font-medium text-muted-foreground">
+            {m.graph_explore_statement_number({ number: String(row.position + 1) }, o)}
+          </p>
+          {statement.qualifiers.length ? (
             <section className="space-y-2" aria-label={m.value_qualifiers({}, o)}>
               <h4 className="font-medium">{m.value_qualifiers({}, o)}</h4>
               <dl className="space-y-3">{statement.qualifiers.map(part)}</dl>
             </section>
+          ) : (
+            <p className="text-sm text-muted-foreground">{m.catalogue_file_reader_no_qualifiers({}, o)}</p>
           )}
           <section className="space-y-2" aria-label={m.sources_citations({}, o)}>
             <h4 className="font-medium">{m.sources_citations({}, o)}</h4>
@@ -561,6 +617,14 @@ function GraphMeaning({
             )}
             <p className="text-sm text-muted-foreground">{m.value_citation_scope({}, o)}</p>
           </section>
+          <Button
+            type="button"
+            variant="link"
+            className={`${actionClass} px-0 md:pointer-fine:min-h-8`}
+            onClick={onReturn}
+          >
+            {m.rwgraphfact_back({ number: String(row.position + 1) }, o)}
+          </Button>
         </div>
       )}
       <details className="min-w-0 border-t pt-2">
@@ -830,22 +894,19 @@ function queryForRoute(route: GraphRoute, session?: string): GraphRequestInput {
   };
 }
 
-function responseMatchesRoute(read: GraphSuccess, route: GraphRoute) {
-  if (!hasRequestedSelection(route)) return true;
+function responseMatchesRoute(read: GraphSuccess, route: GraphRoute, anchor: string) {
+  if (!hasRequestedSelection(route)) return !read.detail;
   const selection = requestedSelection(route);
   if (!selection) return false;
-  if (selection.kind === 'node') return read.detail?.subject.subject.id === selection.id;
+  if (selection.kind === 'node') return !read.detail?.statement && read.detail?.subject.subject.id === selection.id;
   return (
-    read.detail?.subject.subject.id === selection.from &&
-    read.detail.statement?.id === selection.statement &&
-    read.detail.statement.property.id === selection.property &&
-    read.graph.edges.some(
-      (edge) =>
-        edge.statement === selection.statement &&
-        edge.from === selection.from &&
-        edge.to === selection.to &&
-        edge.property === selection.property,
-    )
+    read.public.subject.id === anchor &&
+    (!route.direction || read.query.direction === route.direction) &&
+    (!route.depth || read.query.depth === Number(route.depth)) &&
+    (!route.property || read.query.property.join(',') === route.property) &&
+    read.query.property.includes(selection.property) &&
+    graphContainsEdge(read.graph, selection) &&
+    matchesEdgeDetail(read.public, read.detail, selection)
   );
 }
 
@@ -882,7 +943,7 @@ function initialPageState(source: GraphSource, route: GraphRoute, initial: Graph
       record,
     };
   }
-  if (!responseMatchesRoute(initial, route)) {
+  if (!responseMatchesRoute(initial, route, source.id)) {
     return {
       source,
       route,
@@ -1002,11 +1063,11 @@ export function GraphBrowserPage({
   const propsRouteKey = routeKey(route);
   const sequenceRef = useRef(0);
   const requestRef = useRef<AbortController | null>(null);
+  const [current, setCurrent] = useState(() => initialPageState(source, route, initial));
   const sessionRef = useRef<{ source: GraphSource; token?: string | undefined }>({
     source,
-    token: initial?.ok ? initial.session : undefined,
+    token: current.read?.session,
   });
-  const [current, setCurrent] = useState(() => initialPageState(source, route, initial));
   const [addressLimit, setAddressLimit] = useState(false);
   const currentRef = useRef(current);
   function publish(next: GraphPageState) {
@@ -1080,8 +1141,7 @@ export function GraphBrowserPage({
           });
           return;
         }
-        if (result.session) sessionRef.current = { source: record.source, token: result.session };
-        if (!responseMatchesRoute(result, record.route)) {
+        if (!responseMatchesRoute(result, record.route, record.source.id)) {
           publish({
             ...pending,
             status: 'failure',
@@ -1090,6 +1150,7 @@ export function GraphBrowserPage({
           });
           return;
         }
+        if (result.session) sessionRef.current = { source: record.source, token: result.session };
         publish({
           ...pending,
           route: canonicalRoute(result, record.route),
@@ -1161,7 +1222,7 @@ export function GraphBrowserPage({
   useLoadingFeedback(status === 'pending' && !!active && active.kind !== 'initial');
   const activeRoute = active?.route ?? route;
   const baseRead = active?.read;
-  const keepDetail = active?.status === 'success' || active?.kind === 'expansion';
+  const keepDetail = active?.status === 'success' || (active?.kind === 'expansion' && !activeRoute.edge);
   const read = useMemo(
     () => (baseRead && !keepDetail ? { ...baseRead, detail: null } : baseRead),
     [baseRead, keepDetail],
@@ -1169,6 +1230,7 @@ export function GraphBrowserPage({
   const projection = useMemo(() => (read ? projectGraph(read) : undefined), [read]);
   const selection = requestedSelection(activeRoute);
   const selected = selectedKey(selection);
+  const evidenceId = `${inspectorId}-evidence-${selected}`;
   const selectionConfirmed = active?.status === 'success' && !!selection;
   const applying = status === 'pending' && active?.kind === 'filter';
   const title = pickText(read?.public.subject.labels ?? {}, locale);
@@ -1537,6 +1599,7 @@ export function GraphBrowserPage({
                 <div inert={!!applying} id={workspaceId} className="min-w-0 space-y-4">
                   <div hidden={viewMode !== 'list'}>
                     <GraphList
+                      evidenceId={evidenceId}
                       projection={projection!}
                       selected={selected}
                       selectionConfirmed={selectionConfirmed}
@@ -1546,6 +1609,7 @@ export function GraphBrowserPage({
                   </div>
                   <div hidden={viewMode !== 'diagram'}>
                     <GraphDiagram
+                      evidenceId={evidenceId}
                       projection={projection!}
                       selected={selected}
                       selectionConfirmed={selectionConfirmed}
@@ -1575,7 +1639,14 @@ export function GraphBrowserPage({
                   )}
                   {read.detail ? (
                     <>
-                      <GraphMeaning read={read} projection={projection!} selection={selection} locale={locale} />
+                      <GraphMeaning
+                        read={read}
+                        projection={projection!}
+                        selection={selection}
+                        locale={locale}
+                        evidenceId={evidenceId}
+                        onReturn={returnToSelection}
+                      />
                       <GraphLinks
                         detail={read.detail}
                         projection={projection!}

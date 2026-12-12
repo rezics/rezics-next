@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import type { SubjectRead } from '@rezics/client';
+import { candidateContext } from '../features/catalogue/candidate-context';
 import type { GraphBrowserRouteState, GraphRead } from '../features/pages/graph-browser';
 import { GraphBrowserPage, type GraphBrowserTransport } from '../features/pages/graph-browser/view';
 import { m } from '../paraglide/messages.js';
@@ -38,7 +39,7 @@ function subject(id: string, label: string): SubjectRead {
       type: 'schema:Book',
       revision: 1,
       release: 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
-      context: '00000000-0000-4000-8000-000000000001',
+      context: candidateContext,
       labels: { en: label },
       descriptions: { en: 'A coastal novel told through letters between two island keepers.' },
       aliases: {},
@@ -252,6 +253,13 @@ export const MeaningfulRelations: Story = {
     await expect(edge).toHaveFocus();
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(edge).toHaveAttribute('aria-pressed', 'true'));
+    await userEvent.tab();
+    await expect(within(region).getByRole('button', { name: m.rwgraphfact_review() })).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    const evidence = canvas.getByRole('group', { name: m.graph_explore_statement_number({ number: '1' }) });
+    await expect(evidence).toHaveFocus();
+    await userEvent.click(within(evidence).getByRole('button', { name: m.rwgraphfact_back({ number: '1' }) }));
+    await expect(edge).toHaveFocus();
     await userEvent.click(canvas.getByRole('button', { name: m.graph_explore_inspect() }));
     await expect(canvas.getByRole('heading', { name: m.graph_explore_inspect() })).toHaveFocus();
     await expect(canvas.getByRole('link', { name: m.graph_explore_correct() })).toHaveAttribute(
@@ -277,7 +285,17 @@ export const ExactEdgeInspection: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole('heading', { name: m.graph_explore_inspect() })).toBeVisible();
-    await expect(canvas.getByText('The author cited the keeper’s letters in the 1932 preface.')).toBeVisible();
+    const table = canvas.getByRole('table');
+    await userEvent.click(within(table).getByRole('button', { name: m.rwgraphfact_review() }));
+    const evidence = canvas.getByRole('group', { name: m.graph_explore_statement_number({ number: '1' }) });
+    await expect(evidence).toHaveFocus();
+    await expect(within(evidence).getByText('The author cited the keeper’s letters in the 1932 preface.')).toBeVisible();
+    await expect(within(evidence).getByRole('link')).toHaveAttribute(
+      'href',
+      'https://example.org/illustrative-correspondence',
+    );
+    await userEvent.click(within(evidence).getByRole('button', { name: m.rwgraphfact_back({ number: '1' }) }));
+    await expect(table.querySelector(`[data-graph-selection="edge:${statement}"]`)).toHaveFocus();
     await expect(canvas.getByRole('link', { name: m.graph_explore_correct() })).toBeVisible();
   },
 };

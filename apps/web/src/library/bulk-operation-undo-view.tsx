@@ -10,8 +10,8 @@ import {
   OperationTime,
   operationAction,
   operationLayout,
-  phaseLabel,
 } from './bulk-operation-presentation';
+import { OperationSummary } from './bulk-operation-recovery-summary';
 import { EntryRestoreFeedback, EntryUndoForm } from './entry-undo';
 import { undoOperand, type UndoAttempt, type UndoState } from './bulk-operation-undo';
 
@@ -53,7 +53,8 @@ export function BulkOperationUndoView({
   const operation = readable ? state?.operation : undefined;
   const awaitingRestore =
     showAttempts && writeAvailable && (busy || [...attempts.values()].some((attempt) => attempt.status !== 'finished'));
-  const visibleOutcomes = operation && state?.page ? state.page.outcomes : [];
+  const visibleOutcomes = operation?.action === 'remove_from_library' && state?.page ? state.page.outcomes : [];
+  const unconfirmed = showAttempts ? [...attempts].find(([, attempt]) => attempt.status === 'uncertain') : undefined;
   const [, refreshDeadlines] = useReducer((value) => value + 1, 0);
   const now = Date.now();
   const deadline = Math.min(
@@ -177,7 +178,7 @@ export function BulkOperationUndoView({
     return (
       <section
         key={ordinal}
-        className="min-w-0 max-w-full space-y-2 [overflow-wrap:anywhere]"
+        className="min-w-0 max-w-full space-y-2 [overflow-wrap:anywhere] [&_form_button]:min-h-11"
         aria-labelledby={headingId}
       >
         <h3
@@ -187,7 +188,7 @@ export function BulkOperationUndoView({
             else attemptTargets.current.delete(ordinal);
           }}
           tabIndex={-1}
-          className="scroll-mt-24 text-sm font-semibold [overflow-wrap:anywhere]"
+          className="scroll-mt-24 scroll-mb-40 text-sm font-semibold [overflow-wrap:anywhere]"
         >
           {m.library_bulk_undo_restore_attempts()} · <code className="break-all">{ordinal}</code> ·{' '}
           <code className="break-all">{attempt.command.subjectId}</code>
@@ -196,7 +197,9 @@ export function BulkOperationUndoView({
           <p role="status">{m.library_bulk_undo_sending()}</p>
         ) : attempt.status === 'uncertain' ? (
           <>
-            <p role="status">{m.library_bulk_undo_uncertain()}</p>
+            <p role="status">
+              {writeAvailable ? m.library_bulk_undo_uncertain() : m.rwshelfoperation_restore_unknown()}
+            </p>
             {writeAvailable ? (
               <EntryUndoForm
                 undo={attempt.command}
@@ -224,22 +227,53 @@ export function BulkOperationUndoView({
   return (
     <main className={operationLayout}>
       <header className="space-y-2">
-        {!awaitingRestore ? <OperationReturn {...(operation ? { id: operation.id } : {})} /> : null}
+        {!awaitingRestore ? (
+          <div className="flex flex-wrap items-center gap-x-5">
+            {operation ? <OperationReturn id={operation.id} /> : null}
+            <OperationReturn />
+          </div>
+        ) : null}
         <PageHeading>{m.library_bulk_undo_title()}</PageHeading>
-        {operation?.action === 'remove_from_library' ? (
+        {operation?.action === 'remove_from_library' && writeAvailable ? (
           <p className="max-w-prose">{m.library_bulk_undo_intro()}</p>
         ) : null}
       </header>
       {operation ? (
         <div className="space-y-3 border-y py-4">
-          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-            <span className="font-semibold">{phaseLabel(operation.phase)}</span>
-            <code className="text-xs text-muted-foreground">{operation.id}</code>
-          </div>
+          <OperationSummary operation={operation} canLeave={!awaitingRestore} />
+          {operation.action === 'remove_from_library' ? (
+            <dl className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+              <div className="flex gap-2">
+                <dt>{m.library_bulk_recovery_target_count()}</dt>
+                <dd className="font-semibold tabular-nums">{operation.counts.targets}</dd>
+              </div>
+              <div className="flex gap-2">
+                <dt>{m.library_bulk_recovery_count_success()}</dt>
+                <dd className="font-semibold tabular-nums">{operation.counts.applied}</dd>
+              </div>
+            </dl>
+          ) : null}
           <OperationDates operation={operation} />
         </div>
       ) : null}
-      <p role="status">
+      {unconfirmed ? (
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            className={operationAction}
+            aria-controls={attemptTargetId(unconfirmed[0])}
+            aria-describedby={`${idPrefix}-unconfirmed-subject`}
+            onClick={() => attemptTargets.current.get(unconfirmed[0])?.focus()}
+          >
+            {m.rwshelfoperation_restore_jump({ ordinal: unconfirmed[0] })}
+          </Button>
+          <code id={`${idPrefix}-unconfirmed-subject`} className="min-w-0 text-sm">
+            {unconfirmed[1].command.subjectId}
+          </code>
+        </div>
+      ) : null}
+      <p role="status" className="empty:hidden">
         {!authorized
           ? m.bulk_operation_forbidden()
           : !state
@@ -282,18 +316,6 @@ export function BulkOperationUndoView({
           >
             {m.library_window_first()}
           </Button>
-          {state?.readRetry && (
-            <Button
-              className={operationAction}
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={!authorized || busy}
-              onClick={(event) => beginWindowAction(onRetryRead, event.currentTarget)}
-            >
-              {m.library_window_retry()}
-            </Button>
-          )}
           {state?.read === 'ready' && state.page?.next && (
             <Button
               className={operationAction}
@@ -307,6 +329,21 @@ export function BulkOperationUndoView({
             </Button>
           )}
         </nav>
+      ) : null}
+      {readable && state?.readRetry ? (
+        <div className="flex flex-wrap items-center gap-2 border-l-2 pl-3 text-sm">
+          {operation && state.page ? <p>{m.rwshelfoperation_read_retry()}</p> : null}
+          <Button
+            className={operationAction}
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={busy || reading}
+            onClick={(event) => beginWindowAction(onRetryRead, event.currentTarget)}
+          >
+            {m.library_window_retry()}
+          </Button>
+        </div>
       ) : null}
       {readable && state?.failure && <p role="status">{readMessage(state.failure)}</p>}
       <section

@@ -28,8 +28,11 @@ export function readCost(read: PageRead): number {
     case 'search':
       return read.body.limit;
     case 'bookFeed':
-      // Updated collapses releases by work, but still returns the exact chapter alongside the work.
-      return read.order === 'updated' || read.order === 'latestChapters' || read.order === 'recentReviews'
+      // New Serials and Updated each return a chapter alongside their one row per Work.
+      return read.order === 'updated' ||
+        read.order === 'newSerials' ||
+        read.order === 'latestChapters' ||
+        read.order === 'recentReviews'
         ? 2 * read.limit
         : read.limit;
     case 'bookEditorial':

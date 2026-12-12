@@ -6,6 +6,12 @@ native cursor. GET never previews, confirms, cancels or schedules personal effec
 expired results remain distinct from a successful empty result page. A native expired phase remains visible with
 its original deadlines while results are still readable.
 
+Both views identify the native operation, action and selection. Only the captured query source or the
+Collection whose occurrences were removed supplies a source list link. An add destination is never an
+inferred source. The link opens the current Collection without replaying a historical filter or command.
+Return links follow the existing pending command guard. A requested cancellation can still have pending
+work. A failed page read labels the retained results and keeps page retry separate from command retry.
+
 Cancellation captures a separate request key, exact operation, original viewer, CSRF token and sender. An uncertain
 result permits only explicit retry of that captured command. The server prepares a fresh request, matches the
 original viewer and CSRF, and sends complete native authorization and idempotency headers. Native admission owns
@@ -55,6 +61,11 @@ An authorized removal report links to its Undo reader. That link sends no restor
 stays visible during movement and transient read failure, with new restore preparation disabled until a successful
 read. Denial and expiry clear native evidence. Independently captured attempts retain their own authority and
 retry lifetime. A visible receipt loses its Undo action at its original deadline, even on an idle page.
+
+The unconfirmed restore shortcut focuses the first uncertain attempt by its native ordinal, including
+attempts outside the current results page. It performs no navigation, read, preparation or submission.
+Only the original attempt form can retry that restore. The report counts describe the original operation
+and stay separate from the result of each restore.
 
 Each read activation performs one operation GET and one native outcomes GET with limit twenty, without prefetch,
 refill or hydration. Deliberate preparation uses the existing session authorization, one exposure GET and the same

@@ -455,6 +455,7 @@ export function RealmPage(props: {
   page: RealmPageData;
   realmTabs?: boolean;
   realmClaimAdapter?: RealmClaimAdapter;
+  onCheckMembership?: () => Promise<unknown>;
   onDiscussionPinsChanged?: () => void;
 }) {
   const { application } = props;
@@ -574,6 +575,7 @@ function RealmHome({
   application,
   page,
   realmClaimAdapter,
+  onCheckMembership,
   onDiscussionPinsChanged,
   viewer,
   followSession,
@@ -790,6 +792,7 @@ function RealmHome({
             realm={page.realm}
             returnTo={participationReturn}
             onCompleted={onRealmCompleted}
+            onCheckMembership={!visit || currentView === 'home' ? onCheckMembership : undefined}
             admissionReader={
               !managementRestricted && (nativeObservation ? nativeReader : managementReader) ? viewer : null
             }

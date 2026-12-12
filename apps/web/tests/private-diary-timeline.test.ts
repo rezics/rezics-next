@@ -31,3 +31,11 @@ test('recorded date headings use an explicit UTC day in all supported locales', 
     );
   }
 });
+
+test('offsets around midnight group by the recorded UTC year without changing the original instants', () => {
+  const rows = ['2027-01-01T00:30:00.123456+08:00', '2026-12-31T16:29:00Z', '2026-12-30T12:00:00Z'];
+  expect(chronologicalGroups(rows, (at) => at)).toEqual([
+    { date: '2026-12-31', offset: 0, rows: rows.slice(0, 2) },
+    { date: '2026-12-30', offset: 2, rows: rows.slice(2) },
+  ]);
+});

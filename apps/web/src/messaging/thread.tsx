@@ -41,6 +41,7 @@ export function ConversationPanel(props: {
   closed: () => void;
   retireMembership: (id: string) => void;
   change: (command: MessagingCommand, destination?: 'open' | 'back' | 'stay') => Promise<boolean>;
+  checkRequest: () => Promise<boolean>;
 }) {
   const { conversation, change } = props;
   if (conversation.membership === 'active') {
@@ -62,6 +63,7 @@ export function ConversationPanel(props: {
   return (
     <MessagingRequest
       conversation={conversation}
+      checkStatus={props.checkRequest}
       resolve={(kind) =>
         change(
           { kind, conversationId: conversation.id, membershipId: conversation.membershipId },

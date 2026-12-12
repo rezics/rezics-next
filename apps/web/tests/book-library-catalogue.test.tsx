@@ -273,8 +273,13 @@ test('Books Back rechecks the ISBN and focuses the exact Edition or the withdraw
     path: '/library/copies',
     component: () => <h1>Copy handoff</h1>,
   });
+  const contribution = createRoute({
+    getParentRoute: () => parent,
+    path: '/catalogue/publication',
+    component: () => <h1>Edition contribution</h1>,
+  });
   const visit = createRouter({
-    routeTree: parent.addChildren([books, edition, copies]),
+    routeTree: parent.addChildren([books, edition, copies, contribution]),
     history: createMemoryHistory({ initialEntries: ['/en/books'] }),
     defaultPendingMs: 0,
     defaultPendingMinMs: 0,
@@ -333,7 +338,11 @@ test('Books Back rechecks the ISBN and focuses the exact Edition or the withdraw
 
     await back();
     expect(input()).not.toBe(initialInput);
-    expect(Reflect.get(window.history.state!, 'bookIsbnReturn')).toEqual({ isbn: normalized, editionId: chosen.id });
+    expect(Reflect.get(window.history.state!, 'bookIsbnReturn')).toEqual({
+      isbn: normalized,
+      action: 'edition',
+      editionId: chosen.id,
+    });
     observeReads(2);
     const current = { ...chosen, label: `${chosen.label} (current)` };
     await reply([other, current]);
@@ -350,6 +359,12 @@ test('Books Back rechecks the ISBN and focuses the exact Edition or the withdraw
 
     await back();
     observeReads(3);
+    await reply([current]);
+    const restoredCopy = row(chosen.id)!.querySelector('a[href*="/library/copies?"]')!;
+    expect(document.activeElement).toBe(restoredCopy);
+    await act(async () => user.click(restoredCopy));
+    await back();
+    observeReads(4);
     await reply([other]);
     expect(visit.state.location.publicHref).toBe('/en/books');
     expect(intake()?.querySelectorAll('[data-isbn-edition]')).toHaveLength(1);
@@ -357,6 +372,28 @@ test('Books Back rechecks the ISBN and focuses the exact Edition or the withdraw
     expect(row(chosen.id)).toBeNull();
     expect(intake()?.querySelector(`a[href*="${chosen.id}"]`)).toBeNull();
     expect(document.activeElement).toBe(intake()?.querySelector('[role="status"]'));
+
+    await act(async () => user.click(intake()!.querySelector('button[type="submit"]')!));
+    await reply([]);
+    const contribute = intake()!.querySelector('a[href*="/catalogue/publication"]')!;
+    await act(async () => user.click(contribute));
+    expect(visit.state.location.publicHref).toBe(`/en/catalogue/publication?isbn=${normalized}`);
+    await back();
+    observeReads(6);
+    await reply([other]);
+    expect(visit.state.location.publicHref).toBe('/en/books');
+    expect(row(other.id)?.querySelector('a')?.textContent).toBe(other.label);
+    expect(intake()?.querySelector('a[href*="/catalogue/publication"]')).toBeNull();
+    expect(document.activeElement).toBe(intake()?.querySelector('[role="status"]'));
+
+    await act(async () => user.click(row(other.id)!.querySelector('a')!));
+    await back();
+    observeReads(7);
+    await act(async () => user.clear(input()));
+    await reply([current, other]);
+    expect(input().value).toBe('');
+    expect(intake()?.querySelector('[data-isbn-edition]')).toBeNull();
+    expect(visit.state.location.publicHref).toBe('/en/books');
   } finally {
     await act(async () => root.render(null));
     unbind();

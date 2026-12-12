@@ -80,6 +80,7 @@ function RealmRoute() {
         <RealmPage
           page={current.page}
           realmTabs
+          onCheckMembership={() => (personal ? sessionPage.refetch({ throwOnError: true }) : router.invalidate())}
           onDiscussionPinsChanged={() => void (personal ? sessionPage.refetch() : router.invalidate())}
         />
       </RealmPageLifetimeHost>

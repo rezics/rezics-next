@@ -420,12 +420,19 @@ edits are explained separately and never disable an otherwise allowed executed l
 unsupported, oversized and unavailable states distinct; filter detail is the bounded native document, not a second
 predicate presenter. Links use only the same-origin Search route and its current recipient admission and repair.
 
+Reader-bound conditions, including a Realm rating population, cannot become a public discovery request. An
+allowed response must match the public document and the localized recipient route. Search checks the literal
+or advanced text, Boolean filter, ordered languages, kinds and ordering. Credited works also require the same
+role and spoiler threshold. Unexpected fields, private references or mismatches withhold the entire link.
+Only the origin comes from the containing page. Its path, query, fragment and history never enter the link.
+
 The share visit retains Search's request/locale/session key and consumes Web's public retiring reader observation,
 including equal-principal replacement. Preparation and clipboard dispatch each capture synchronous ownership;
 preparation receives an AbortSignal, and close or replacement rejects completions even if cancellation is ignored.
-Decision: retry retains the current preview while preparing, and clipboard refusal offers deliberate link selection
-without automatic focus movement. Preparation waits for an issued clipboard command to settle. Copy captures the
-current allowed URL immediately before writing; an issued external write cannot be recalled. Opening focuses the
+Retry retains the current preview while preparing. The read-only field, Select link and Copy link use the same
+validated URL. Manual selection is available before a clipboard attempt and refusal never moves focus.
+Preparation waits for an issued clipboard command to settle. Copy verifies the displayed visit immediately
+before writing. An issued external write cannot be recalled. Opening focuses the
 panel only while its activation still owns focus; close/Escape restores the surviving trigger only from that panel.
 Prepared documents, labels and links remain in the mounted visit and never enter browser storage.
 

@@ -1,8 +1,13 @@
 import type { AnyRouter } from '@tanstack/react-router';
 import type { MouseEvent } from 'react';
 import { detailHref } from './model';
+import type { ContextAdmission } from './lifetime';
 
 export type DirectoryScope = { key: object; version: string };
+export function directoryScopeFor(admission: ContextAdmission): DirectoryScope {
+  return { key: admission.query, version: `${admission.updates}:${admission.updatedAt}` };
+}
+
 type Origin = {
   version: string;
   key: string;

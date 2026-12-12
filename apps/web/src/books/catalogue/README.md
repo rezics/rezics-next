@@ -46,19 +46,18 @@ A complete zero result offers the Catalogue Publication contribution entry with 
 editable draft input. The reader chooses the exact readable Work in Catalogue before continuing the edition
 draft. An unavailable or incomplete zero result keeps the lookup retryable.
 
-Following an Edition or Add Copy link in the same tab saves the normalized ISBN and chosen Edition ID on the
-Books history entry. Return after a document rebuild or back-forward cache restore runs the same anonymous
-resolver once and renders its current matches as a list, including a complete single result. The chosen row
-regains focus if it is still readable and the reader has not moved focus. A withdrawn row drops out and focus
-can return to the result status. Editing the ISBN or submitting again clears the return bookmark. No result
-labels, candidate list or private draft data enter history state or either destination address.
+The Books history entry keeps the normalized ISBN and the initiating action when the current tab opens an
+Edition, Add Copy or a new publication contribution. The first two also keep the chosen Edition ID. This
+includes direct navigation after a single complete match. Back rechecks the ISBN and presents the current
+results as a list even if there is now only one match. Only explicit submission can open an Edition
+automatically. The original link regains focus when still available and the reader has not moved focus.
+If the link is gone, focus can move to the result status. A persisted departure removes the results
+before freezing. Editing the ISBN or submitting again clears the return bookmark. History retains no labels,
+candidate list or private draft data.
 
-The [mounted catalogue test](../../../tests/book-library-catalogue.test.tsx) opens a fixture Edition from the
-localized Books route and uses browser history through the shared preview navigation. It verifies that Books
-remounts, the resolver receives a fresh request before any rows return, and the same Edition link regains focus
-after the fixture labels and row order change. It also follows the exact Add Copy address and repeats Back
-after dropping the selected Edition from the fixture response. The surviving row stays on Books, the removed
-Edition has no links, and focus moves to the result status.
+The [mounted catalogue fixture](../../../tests/book-library-catalogue.test.tsx) describes an Edition return
+after a label and order change, a copy return with and without the selected Edition, and a contribution
+return when a match becomes available. It also covers editing during a delayed return read.
 
 ### Deferred ISBN return acceptance
 
@@ -77,9 +76,9 @@ the installed anonymous resolver. Keep the Book catalogue's browser and native r
    back-forward cache enabled and record whether `pageshow.persisted` was true for that run. When both rows are
    withdrawn, verify the empty result takes focus if the reader has not moved it.
 
-Extend the mounted catalogue test with an edit while a delayed return read is pending. The retired response
-must leave the new input and current address intact. A fresh explicit submission with one complete match
-still opens its exact Edition.
+4. Submit a complete single match, then use Back. The fresh result stays on Books until the reader acts.
+   Repeat with a contribution from a complete empty result. Editing the input while the return read is
+   pending must prevent that response from restoring an old match or navigating away.
 
 ## Personal Library handoff
 
