@@ -1,13 +1,21 @@
 import { afterAll, expect, test } from 'bun:test';
 import { webStoryViewports } from '../scripts/storybook-viewports.ts';
 import { installPageStory } from './support/page-story.ts';
+import type { StoryPreview } from '../scripts/storybook-outcome.ts';
 import AxeBuilder from '@axe-core/playwright';
-import { documentText } from '@rezics/document';
+import { m } from '../src/paraglide/messages.js';
+import { locales, type Locale } from '../src/paraglide/runtime.js';
+import collectionRecord from '../src/kernel/recorded/library-collection.json';
+import listed from '../src/kernel/recorded/library-collections.json';
+import { conversationDiscussion } from '../src/kernel/fake/board-conversation';
+import failed from '../src/kernel/recorded/order-failed.json';
+import subjectPage from '../src/kernel/recorded/subject-page.json';
+import { documentText, parseDocument } from '@rezics/document';
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join, resolve } from 'node:path';
-import { chromium, type Browser, type Page } from 'playwright';
+import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
 import {
   cleanupAll,
   ownBunProcess,
@@ -19,101 +27,76 @@ import {
 const app = join(import.meta.dir, '..');
 const root = resolve(app, '../..');
 const ui = join(root, 'packages/ui');
-const locales = ['en', 'zh-Hant', 'zh-Hans', 'ja', 'ko', 'de', 'fr', 'es'];
-type StoryIndexEntry = { type: string };
-// Public IDs survive catalogue moves and changes to reader-facing story names.
-const pageStories: Record<string, Record<string, string>> = {
-  home: { 'Signed In': 'pages-discovery-home--signed-in', 'Signed Out': 'pages-discovery-home--signed-out' },
-  subject: { 'Signed In': 'pages-subjects-subject--signed-in', 'Signed Out': 'pages-subjects-subject--signed-out' },
-  'missing-subject': {
-    'Signed In': 'pages-subjects-missing-subject--signed-in',
-    'Signed Out': 'pages-subjects-missing-subject--signed-out',
-  },
-  shell: { 'Signed In': 'patterns-account-shell--signed-in', 'Signed Out': 'patterns-account-shell--signed-out' },
-  thread: {
-    'Signed In': 'pages-community-thread-conversation--populated-discussion',
-    'Signed Out': 'pages-community-thread-conversation--signed-out-discussion',
-  },
-  search: { 'Signed In': 'pages-discovery-search--signed-in', 'Signed Out': 'pages-discovery-search--signed-out' },
-  'search-empty': {
-    'Signed In': 'pages-discovery-search--member-no-results',
-    'Signed Out': 'pages-discovery-search--no-results',
-  },
-  offer: {
-    'Signed In': 'pages-commerce-offer--signed-in',
-    'Signed Out': 'pages-commerce-offer--signed-out',
-    'Long CJK Title': 'pages-commerce-offer--long-cjk-title',
-    Delisted: 'pages-commerce-offer--delisted',
-  },
-  order: {
-    Paid: 'pages-commerce-order--paid',
-    Pending: 'pages-commerce-order--pending',
-    Failed: 'pages-commerce-order--failed',
-    Canceled: 'pages-commerce-order--canceled',
-  },
-  composer: {
-    'New Thread': 'pages-community-post-editor--new-thread-empty',
-    Reply: 'pages-community-post-editor--reply-empty',
-    Edit: 'pages-community-thread-reading--own-edit',
-  },
-};
-
-const recorded = join(app, 'src/kernel/recorded');
 mkdirSync(join(root, '.temp'), { recursive: true });
 const temporary = mkdtempSync(join(root, '.temp/page-stories-'));
 const timeout = 1_800_000;
 const executable = (name: string) =>
   [app, ui].map((directory) => join(directory, 'node_modules/.bin', name)).find(existsSync)!;
+let catalogueCustody: ProcessCustody | undefined;
 let storybookCustody: ProcessCustody | undefined;
 let browser: Browser | undefined;
 let serverPromise: Promise<string> | undefined;
 let browserPromise: Promise<Browser> | undefined;
 
-async function command(args: string[], cwd = app) {
-  let stdout = '';
-  let stderr = '';
-  const run = Bun.spawn(args, {
-    cwd,
-    detached: true,
-    stdout: 'pipe',
-    stderr: 'pipe',
-    env: { ...process.env, CI: '1' },
-  });
-  const custody = ownBunProcess(run, {
-    label: `Page stories command ${args[0] ?? 'without argv'}`,
-    onOutput: (chunk, stream) => {
-      if (stream === 'stdout') stdout += Buffer.from(chunk).toString();
-      else stderr += Buffer.from(chunk).toString();
-    },
-  });
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await withCleanup(async () => {
+// This is the test:stories entry point. Run the addon once, before launching the separate iframe visitor.
+test(
+  'the Web catalogue exercises the responsive Home journey in both browser projects',
+  async () => {
+    const report = join(temporary, 'stories.json');
+    const { VITEST_STORYBOOK: _manager, ...env } = process.env;
+    const child = Bun.spawn([executable('vitest'), 'run', '--reporter=json', `--outputFile=${report}`], {
+      cwd: app,
+      detached: true,
+      stdout: 'pipe',
+      stderr: 'pipe',
+      env: { ...env, CI: '1' },
+    });
+    const custody = ownBunProcess(child, { label: 'Web story catalogue' });
+    catalogueCustody = custody;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await withCleanup(async () => {
       const code = await Promise.race([
-        run.exited,
+        child.exited,
         new Promise<never>((_, reject) => {
-          timer = setTimeout(
-            () => reject(new Error(`Page stories command timed out: ${args[0] ?? 'without argv'}`)),
-            1_700_000,
-          );
+          timer = setTimeout(() => reject(new Error('Web story catalogue timed out')), 1_700_000);
         }),
       ]);
       await custody.close();
       await custody.outputSettled;
-      return { code, output: `${stdout}\n${stderr}` };
+      if (!existsSync(report)) throw new Error(`Missing Web story report.\n${custody.diagnostics()}`);
+      const { testResults } = (await Bun.file(report).json()) as {
+        testResults: {
+          message?: string;
+          assertionResults: { status: string; failureMessages: string[]; meta?: { storyId?: string } }[];
+        }[];
+      };
+      if (code !== 0) {
+        const failures = testResults
+          .flatMap((file) => [file.message, ...file.assertionResults.flatMap((check) => check.failureMessages)])
+          .filter(Boolean);
+        throw new Error([custody.diagnostics(), ...failures].join('\n'));
+      }
+      // The play checks opposite navigation visibility at phone390 and desktop1280.
+      const passed = testResults.flatMap((file) =>
+        file.assertionResults.filter(
+          (check) => check.meta?.storyId === 'pages-discovery-home--outline-interaction' && check.status === 'passed',
+        ),
+      );
+      expect(passed).toHaveLength(Object.keys(webStoryViewports).length);
     }, [
       {
-        label: `Page stories command group ${args[0] ?? 'without argv'}`,
-        run: () => custody.close(),
+        label: 'Web story catalogue process group',
         timeoutMs: 7000,
+        run: () => {
+          clearTimeout(timer);
+          return custody.close();
+        },
       },
     ]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
+  },
+  timeout,
+);
 
-// Copied from session.test.ts: reserve a port and keep the server in its own process group.
 function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
     const probe = createServer();
@@ -129,7 +112,7 @@ function freePort(): Promise<number> {
   });
 }
 
-async function storybook(review = false) {
+async function storybook() {
   const port = await freePort();
   const child = spawn(executable('storybook'), ['dev', '--ci', '--host', '127.0.0.1', '--port', String(port)], {
     cwd: app,
@@ -141,7 +124,8 @@ async function storybook(review = false) {
       CI: '1',
       STORYBOOK_DISABLE_TELEMETRY: '1',
       STORYBOOK_DISABLE_COMPONENT_REF: '1',
-      ...(review ? { STORYBOOK_REVIEW: '1', CACHE_DIR: join(temporary, 'review-cache') } : {}),
+      STORYBOOK_REVIEW: '1',
+      CACHE_DIR: join(temporary, 'review-cache'),
     },
   });
   const custody = ownNodeProcess(child, { label: 'Page stories Storybook' });
@@ -181,89 +165,70 @@ function sharedBrowser(): Promise<Browser> {
   return browserPromise;
 }
 
-function storyUrl(origin: string, storyId: string, locale: string) {
+function storyUrl(origin: string, storyId: string, locale: Locale) {
   return `${origin}/iframe.html?id=${storyId}&viewMode=story&globals=locale:${locale};a11y.manual:!true`;
 }
 
-let indexPromise: Promise<Record<string, StoryIndexEntry>> | undefined;
-function storyIndex(origin: string) {
-  return (indexPromise ??= fetch(`${origin}/index.json`).then(async (response) => {
-    if (!response.ok) throw new Error(`Storybook index returned ${response.status}`);
-    const { entries } = (await response.json()) as { entries: Record<string, StoryIndexEntry> };
-    return entries;
-  }));
-}
+type Visit = (id: string, locale: Locale, observeReports?: boolean) => Promise<Page>;
 
-async function openStory(name: string, visitor: string, locale: string, width = 1280) {
+async function withPreviews(
+  size: keyof typeof webStoryViewports,
+  journey: (open: Visit, context: BrowserContext, origin: string) => Promise<void>,
+) {
   const origin = await sharedStorybook();
-  const id = pageStories[name]?.[visitor];
-  if (!id || (await storyIndex(origin))[id]?.type !== 'story') throw new Error(`Missing ${name} story for ${visitor}.`);
-  const context = await (
-    await sharedBrowser()
-  ).newContext({
-    viewport: { width, height: 860 },
-    reducedMotion: 'reduce',
-  });
+  const { width, height } = webStoryViewports[size];
+  const context = await (await sharedBrowser()).newContext({ viewport: { width, height }, reducedMotion: 'reduce' });
+  const external: string[] = [];
   try {
-    const page = await context.newPage();
-    const external: string[] = [];
-    await page.route('**/*', async (route) => {
+    await context.route('**/*', async (route) => {
       const url = new URL(route.request().url());
       if (url.origin === origin || !['http:', 'https:'].includes(url.protocol)) return route.continue();
       external.push(url.href);
       await route.abort();
     });
-    await watchStoryReports(page);
-    const open = await installPageStory(page);
-    await open(storyUrl(origin, id, locale));
-    expect(external, `Unexpected external request from ${id}`).toEqual([]);
-    return { context, page };
-  } catch (error) {
+    await journey(
+      async (id, locale, observeReports) => {
+        const page = await context.newPage();
+        if (observeReports) await watchStoryReports(page, id);
+        const open = await installPageStory(page);
+        await open(storyUrl(origin, id, locale));
+        return page;
+      },
+      context,
+      origin,
+    );
+    expect(external, 'Unexpected external requests during the preview visit').toEqual([]);
+  } finally {
     await context.close();
-    throw error;
   }
 }
 
-async function watchStoryReports(page: Page) {
-  await page.addInitScript(() => {
-    const finished: { storyId?: string; reporters?: { type?: string }[] }[] = [];
-    const target = window as Window & {
-      __rezicsStoryFinishes?: typeof finished;
-      __STORYBOOK_ADDONS_CHANNEL__?: {
-        on?: (event: string, listener: (payload: (typeof finished)[number]) => void) => void;
-      };
-    };
-    target.__rezicsStoryFinishes = finished;
-    let attached: typeof target.__STORYBOOK_ADDONS_CHANNEL__;
-    const attach = () => {
-      const channel = target.__STORYBOOK_ADDONS_CHANNEL__;
-      if (!channel) return false;
-      if (channel !== attached) {
-        attached = channel;
-        channel.on?.('storyFinished', (payload) => finished.push(payload));
-      }
-      return true;
-    };
-    const interval = window.setInterval(() => {
-      if (attach()) window.clearInterval(interval);
-    }, 0);
-    if (attach()) window.clearInterval(interval);
-  });
+async function atRoute(page: Page, visitor: 'Signed In' | 'Signed Out', url: string) {
+  await page.waitForFunction(
+    (expected) => {
+      const story = (globalThis as typeof globalThis & { __rezicsStoryContext?: { visitor: string; url: string } })
+        .__rezicsStoryContext;
+      return story?.visitor === expected.visitor && story.url === expected.url;
+    },
+    { visitor, url },
+  );
 }
 
-async function finishedStory(page: Page, storyId: string) {
-  await page.waitForFunction(
-    (id) =>
-      (window as Window & { __rezicsStoryFinishes?: { storyId?: string }[] }).__rezicsStoryFinishes?.some(
-        (finish) => finish.storyId === id,
-      ),
-    storyId,
-  );
-  return page.evaluate((id) => {
-    const finished = (
-      window as Window & { __rezicsStoryFinishes?: { storyId?: string; reporters?: { type?: string }[] }[] }
-    ).__rezicsStoryFinishes;
-    return finished?.find((finish) => finish.storyId === id);
+async function watchStoryReports(page: Page, storyId: string) {
+  await page.addInitScript((id) => {
+    type Finish = { storyId: string; reporters: { type: string }[] };
+    const target = window as Window & StoryPreview;
+    const attach = () => {
+      const channel = target.__STORYBOOK_ADDONS_CHANNEL__;
+      if (!channel) return;
+      window.clearInterval(interval);
+      channel.on<Finish>('storyFinished', (event) => {
+        if (event.storyId === id)
+          Reflect.set(window, '__rezicsStoryA11yReported', event.reporters.some(({ type }) => type === 'a11y'));
+      });
+    };
+    const interval = window.setInterval(attach, 0);
+    attach();
   }, storyId);
 }
 
@@ -280,7 +245,7 @@ afterAll(async () => {
         } catch (error) {
           custodyError = error;
         }
-        if (storybookCustody && !storybookCustody.settled) {
+        if ((storybookCustody && !storybookCustody.settled) || (catalogueCustody && !catalogueCustody.settled)) {
           throw new AggregateError(
             [custodyError, new Error(`Preserved unsafe temporary fixture directory: ${temporary}`)],
             'Page stories process group did not settle; temporary fixtures were preserved',
@@ -294,20 +259,17 @@ afterAll(async () => {
 });
 
 test(
-  'Web Storybook serves leaf translations for Books and Auth previews',
+  'Web Storybook serves individual message modules for the Books and Auth previews',
   async () => {
     const origin = await sharedStorybook();
-    const index = await storyIndex(origin);
-    expect(index['zones-books--home']?.type).toBe('story');
-    for (const [path, message] of [
-      ['/src/zones/previews/sample-page.tsx', 'zone_navigation'],
-      [`/@fs${root}/apps/auth/src/password-input.tsx`, 'auth_security_show_password'],
-    ] as const) {
+    const modules = new Bun.Transpiler({ loader: 'js' });
+    // Inspect the dependencies Vite actually serves. Each app owns a separate generated catalogue.
+    for (const path of ['/src/zones/previews/sample-page.tsx', `/@fs${root}/apps/auth/src/password-input.tsx`]) {
       const response = await fetch(origin + path, { signal: AbortSignal.timeout(30_000) });
       expect(response.status, path).toBe(200);
-      const source = await response.text();
-      expect(source).toContain(`/paraglide/messages/${message}.js`);
-      expect(source).not.toMatch(/from\s+["'][^"']*\/paraglide\/messages\.js["']/);
+      const imports = modules.scanImports(await response.text()).map(({ path }) => new URL(path, origin).pathname);
+      expect(imports.some((file) => file.includes('/paraglide/messages/')), path).toBe(true);
+      expect(imports.filter((file) => /\/paraglide\/messages(?:\/_index)?\.js$/.test(file)), path).toEqual([]);
     }
   },
   timeout,
@@ -316,529 +278,353 @@ test(
 test(
   'two Studio previews keep their own menu language without changing the site preference',
   async () => {
-    const origin = await sharedStorybook();
-    const context = await (
-      await sharedBrowser()
-    ).newContext({
-      viewport: { width: 390, height: 844 },
-      reducedMotion: 'reduce',
-    });
-    try {
+    await withPreviews('phone390', async (open, context, origin) => {
       await context.addCookies([{ name: 'rezics_locale', value: 'fr', url: origin }]);
-      const zh = await context.newPage();
-      const en = await context.newPage();
       const id = 'pages-studio-entry--overview';
-      await (
-        await installPageStory(zh)
-      )(storyUrl(origin, id, 'zh-Hant'));
-      await (
-        await installPageStory(en)
-      )(storyUrl(origin, id, 'en'));
-      for (const [page, locale, overview, drafts] of [
-        [zh, 'zh-Hant', '總覽', '草稿'],
-        [en, 'en', 'Overview', 'Drafts'],
+      const zh = await open(id, 'zh-Hant');
+      const en = await open(id, 'en');
+      for (const [page, locale] of [
+        [zh, 'zh-Hant'],
+        [en, 'en'],
       ] as const) {
+        const options = { locale };
+        const studio = m.studio_title({}, options);
+        const drafts = m.nav_drafts({}, options);
         await page.bringToFront();
-        await page.getByRole('button', { name: `Studio · ${overview}`, exact: true }).click();
-        const nav = page.getByRole('dialog').getByRole('region', { name: 'Studio', exact: true });
+        const name = `${studio} · ${m.rw_studio_overview({}, options)}`;
+        await page.getByRole('button', { name, exact: true }).click();
+        const nav = page.getByRole('dialog').getByRole('region', { name: studio, exact: true });
         const destination = nav.getByRole('link', { name: drafts, exact: true });
-        expect(await destination.getAttribute('href')).toContain(`/${locale}/studio?section=drafts`);
+        expect(await destination.getAttribute('href')).toBe(`/${locale}/studio?section=drafts`);
         await destination.click();
         await page.getByRole('heading', { level: 1, name: drafts, exact: true }).waitFor();
-        await page.getByRole('button', { name: `Studio · ${drafts}`, exact: true }).waitFor();
+        await page.getByRole('button', { name: `${studio} · ${drafts}`, exact: true }).waitFor();
       }
-      const cookies = await context.cookies(origin);
-      expect(cookies.find(({ name }) => name === 'rezics_locale')?.value).toBe('fr');
-    } finally {
-      await context.close();
+      expect((await context.cookies(origin)).find(({ name }) => name === 'rezics_locale')?.value).toBe('fr');
+    });
+  },
+  timeout,
+);
+
+test(
+  'the signed-in classic Book preview opens the member review window in review mode',
+  async () => {
+    await withPreviews('desktop1280', async (open) => {
+      // Dream of the Red Chamber publishes this stable ID through its Home story.
+      const page = await open('pages-library-books--rich-member', 'en');
+      const frame = page.url();
+      const options = { locale: 'en' } as const;
+      const reviews = page.getByRole('region', { name: m.subject_book_community_reviews({}, options) });
+      const more = reviews.getByRole('link', { name: m.subject_book_more_reviews({}, options) });
+      const href = (await more.getAttribute('href'))!;
+      expect(new URL(href, frame).pathname).toMatch(/^\/en\/subjects\/[^/]+\/[^/]+\/reviews$/);
+      await more.press('Enter');
+      await atRoute(page, 'Signed In', href);
+      await page.getByRole('link', { name: m.subject_community_more({}, options), exact: true }).waitFor();
+      expect(page.url()).toBe(frame);
+    });
+  },
+  timeout,
+);
+
+const visits = [
+  { locale: 'en', size: 'desktop1280' },
+  { locale: 'zh-Hant', size: 'phone390' },
+] as const;
+
+test(
+  'the preview keeps Collection access and browser history inside the selected Library visitor',
+  async () => {
+    const { collection } = collectionRecord;
+    const unavailable = listed.collections.find(({ visibility }) => visibility === 'private')!;
+    for (const { locale, size } of visits) {
+      await withPreviews(size, async (open) => {
+        const page = await open('pages-library-collections--selector-open', locale);
+        const frame = page.url();
+        const options = { locale };
+        const menu = page.getByRole('dialog', { name: m.library_nav_selector({}, options), exact: true });
+        const selector = menu.getByRole('link', { name: collection.title, exact: true });
+        const href = `/${locale}/collections/${collection.id}`;
+        expect(await selector.getAttribute('href')).toBe(href);
+
+        const checkCollection = async () => {
+          await atRoute(page, 'Signed In', href);
+          await page.getByRole('heading', { level: 1, name: collection.title, exact: true }).waitFor();
+          expect(await page.getByRole('main').count()).toBe(1);
+          expect(page.url()).toBe(frame);
+        };
+        const backToLibrary = async () => {
+          await page.evaluate(() => history.back());
+          await atRoute(page, 'Signed In', `/${locale}/library`);
+          await page.getByRole('heading', { level: 1, name: m.library_heading({}, options), exact: true }).waitFor();
+          expect(page.url()).toBe(frame);
+        };
+        await selector.click();
+        await checkCollection();
+        await backToLibrary();
+        await page.evaluate(() => history.forward());
+        await checkCollection();
+        await backToLibrary();
+
+        // A private shortcut has no authorized detail recording. Do not substitute the last successful window.
+        const phone = size === 'phone390';
+        if (phone) {
+          const name = `${m.library_nav_tracked_entries({}, options)} ${m.library_nav_selector({}, options)}`;
+          await page.getByRole('button', { name, exact: true }).click();
+        }
+        const shortcuts = phone ? menu : page.locator('[data-library-navigation]');
+        await shortcuts.getByRole('link', { name: unavailable.title, exact: true }).click();
+        const missing = `/${locale}/collections/${unavailable.id}`;
+        await atRoute(page, 'Signed In', missing);
+        await page.getByRole('note').filter({ hasText: missing }).waitFor();
+        await page.getByRole('heading', { level: 1, name: m.not_found_heading({}, options) }).waitFor();
+        expect(await page.getByRole('heading', { level: 1, name: unavailable.title }).count()).toBe(0);
+        expect(page.url()).toBe(frame);
+      });
     }
   },
   timeout,
 );
 
-test(
-  'the signed-in Dream of the Red Chamber Storybook preview renders',
-  async () => {
-    const { origin, custody } = await storybook(true);
-    await withCleanup(async () => {
-      const page = await (await sharedBrowser()).newPage();
-      try {
-        await page.goto(storyUrl(origin, 'pages-library-books--rich-member', 'en'), { waitUntil: 'commit' });
-        const heading = page.getByRole('heading', { level: 1, name: 'Dream of the Red Chamber', exact: true });
-        const previewError = page.locator('body.sb-show-errordisplay .sb-errordisplay');
-        await heading.or(previewError).first().waitFor({ state: 'visible', timeout: 120_000 });
-        expect(await previewError.allTextContents()).toEqual([]);
-        expect(await heading.isVisible()).toBe(true);
-      } finally {
-        await page.close();
-      }
-    }, [{ label: 'Page stories review Storybook', run: () => custody.close(), timeoutMs: 7000 }]);
-  },
-  timeout,
-);
+// Observe the preview handler's decision, then prevent a real external visit, download or new window.
+async function expectNativeLinks(page: Page, path: string) {
+  const intercepted = await page.evaluate((path) => {
+    const cases = [
+      { href: `https://example.com${path}` },
+      { href: path, download: '' },
+      { href: path, target: '_blank' },
+      { href: path, rel: 'external' },
+      { href: path, ctrlKey: true },
+      { href: path, metaKey: true },
+      { href: path, shiftKey: true },
+      { href: path, altKey: true },
+      { href: path, button: 1 },
+      { href: '#reply' },
+      { href: '/iframe.html' },
+      { href: '/en/cards/00000000-0000-4000-8000-000000000000' },
+    ];
+    return cases.filter(({ href, download, target, rel, ...event }) => {
+      const anchor = document.createElement('a');
+      anchor.href = href;
+      if (download !== undefined) anchor.download = download;
+      if (target) anchor.target = target;
+      if (rel) anchor.rel = rel;
+      document.body.append(anchor);
+      let canceled = false;
+      document.addEventListener(
+        'click',
+        (click) => {
+          canceled = click.defaultPrevented;
+          click.preventDefault();
+        },
+        { once: true },
+      );
+      anchor.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ...event }));
+      anchor.remove();
+      return canceled;
+    });
+  }, path);
+  expect(intercepted).toEqual([]);
+}
 
 test(
-  'ordinary supported internal page links and search navigation stay in the actual PageStory memory router',
+  'Search from Home applies a proposed order and restores it through browser history without leaving the iframe',
   async () => {
-    const origin = await sharedStorybook();
-    const index = await storyIndex(origin);
-    const collectionsId = 'pages-library-collections--selector-open';
-    const searchId = 'pages-discovery-search--mixed-cards';
-    for (const id of [collectionsId, searchId]) expect(index[id]?.type, id).toBe('story');
-    const collection = await Bun.file(join(recorded, 'library-collection.json')).json();
-    const listed = await Bun.file(join(recorded, 'library-collections.json')).json();
-    for (const [locale, width] of [
-      ['en', 1280],
-      ['zh-Hant', 390],
-    ] as const) {
-      const own = (await Bun.file(join(app, `messages/${locale}.json`)).json()) as Record<string, string>;
-      const context = await (
-        await sharedBrowser()
-      ).newContext({ viewport: { width, height: 860 }, reducedMotion: 'reduce' });
-      try {
-        const page = await context.newPage();
-        const navigate = await installPageStory(page);
-        const current = () =>
-          page.evaluate(
-            () =>
-              (
-                globalThis as typeof globalThis & {
-                  __rezicsStoryContext?: { visitor: string; url: string };
-                }
-              ).__rezicsStoryContext,
-          );
-        const open = (id: string) => navigate(storyUrl(origin, id, locale));
-        const waitForRoute = (url: string) =>
-          page.waitForFunction(
-            (expected) =>
-              (globalThis as typeof globalThis & { __rezicsStoryContext?: { url: string } }).__rezicsStoryContext
-                ?.url === expected,
-            url,
-          );
-        await open(collectionsId);
-        const frameUrl = page.url();
-        const selector = page.getByRole('dialog', { name: own.library_nav_selector, exact: true }).getByRole('link', {
-          name: collection.collection.title,
-          exact: true,
-        });
-        await selector.waitFor();
-        const href = await selector.getAttribute('href');
-        expect(href).toBe(`/${locale}/collections/${collection.collection.id}`);
-        await selector.click();
-        await page.getByRole('heading', { level: 1, name: collection.collection.title, exact: true }).waitFor();
-        expect(await current()).toEqual({ visitor: 'Signed In', url: href });
-        expect(await page.getByRole('main').count()).toBe(1);
-        expect(page.url()).toBe(frameUrl);
-        await page.evaluate(() => history.back());
-        await waitForRoute(`/${locale}/library`);
-        const library = page.getByRole('heading', { level: 1, name: own.library_heading, exact: true });
-        await library.waitFor();
-        expect(page.url()).toBe(frameUrl);
-        await page.evaluate(() => history.forward());
-        await page.getByRole('heading', { level: 1, name: collection.collection.title, exact: true }).waitFor();
-        expect(await current()).toEqual({ visitor: 'Signed In', url: href });
-
-        // The list also names a private Collection with no detail recording. Keep its exact URL and real denial.
-        await page.evaluate(() => history.back());
-        await waitForRoute(`/${locale}/library`);
-        await library.waitFor();
-        const unavailable = listed.collections[0];
-        if (width === 390)
-          await page
-            .getByRole('button', {
-              name: `${own.library_nav_tracked_entries} ${own.library_nav_selector}`,
-              exact: true,
-            })
-            .click();
-        const shortcuts =
-          width === 390
-            ? page.getByRole('dialog', { name: own.library_nav_selector, exact: true })
-            : page.locator('[data-library-navigation]');
-        await shortcuts.getByRole('link', { name: unavailable.title, exact: true }).click();
-        await waitForRoute(`/${locale}/collections/${unavailable.id}`);
-        await page
-          .getByRole('note')
-          .filter({ hasText: `/${locale}/collections/${unavailable.id}` })
-          .waitFor();
-        expect(await page.getByRole('heading', { level: 1, name: unavailable.title, exact: true }).count()).toBe(0);
-        expect(await current()).toEqual({ visitor: 'Signed In', url: `/${locale}/collections/${unavailable.id}` });
-        expect(page.url()).toBe(frameUrl);
-
-        await open(searchId);
-        const searchFrameUrl = page.url();
-        const query = page.getByRole('combobox', { name: own.search_label, exact: true });
-        await query.fill('Mira');
-        await query.press('Enter');
+    for (const { locale, size } of visits) {
+      await withPreviews(size, async (open) => {
+        const page = await open('pages-discovery-home--signed-out', locale);
+        const frame = page.url();
+        const name = m.search_label({}, { locale });
+        const input = page.getByRole('combobox', { name, exact: true });
+        await page.keyboard.press('Control+k');
+        await input.and(page.locator(':focus')).waitFor();
+        await input.fill('Mira');
+        await input.press('Enter');
+        const dialog = page.getByRole('dialog', { name, exact: true });
+        const order = dialog.getByRole('combobox', { name: m.search_sort_label({}, { locale }), exact: true });
         const relevance = `/${locale}#search?q=Mira`;
         const rating = `/${locale}#search?sort=rating&q=Mira`;
-        const results = page.locator('[data-search-overlay-results]');
-        const sort = results.getByRole('combobox', { name: own.search_sort_label, exact: true });
-        const apply = results.getByRole('button', { name: own.search_sort_submit_button, exact: true });
-        const checkResults = async (url: string, value: string) => {
-          await waitForRoute(url);
-          await results.getByRole('heading', { name: 'Mira Reading Room', exact: true }).waitFor();
-          expect(await current()).toEqual({ visitor: 'Signed Out', url });
-          expect(await sort.inputValue()).toBe(value);
-          expect(await results.locator('[data-slot="discovery-results"] > li').count()).toBe(4);
-          expect(await page.getByRole('main').count()).toBe(1);
-          expect(page.url()).toBe(searchFrameUrl);
+        const checkResults = async (url: string) => {
+          await atRoute(page, 'Signed Out', url);
+          await dialog
+            .locator('[data-search-overlay-settled]')
+            .getByRole('heading', { name: 'Mira Reading Room', exact: true })
+            .waitFor();
+          // The previous window may still be visible when the memory router starts a history traversal.
+          const value = url === rating ? 'rating' : '';
+          await order.locator(`option[value="${value}"]:checked`).waitFor({ state: 'attached' });
+          expect(await input.inputValue()).toBe('Mira');
+          expect(await page.locator('main').count()).toBe(1);
+          expect(page.url()).toBe(frame);
         };
-        await checkResults(relevance, '');
-        await sort.selectOption('rating');
-        expect((await current())?.url).toBe(relevance);
-        await apply.click();
-        await checkResults(rating, 'rating');
-
-        await sort.selectOption('');
-        expect((await current())?.url).toBe(rating);
-        await sort.evaluate((select) => {
-          if (!(select instanceof HTMLSelectElement) || !select.form) throw new Error('Search order requires a form');
-          select.form.requestSubmit();
-        });
-        await checkResults(relevance, '');
-        await sort.selectOption('rating');
-        await apply.click();
-        await checkResults(rating, 'rating');
-
-        // Observe cancellation after the preview listener, then cancel native behavior in the test itself.
-        const native = await page.evaluate((path) => {
-          const cases = [
-            { href: `https://example.com${path}` },
-            { href: path, download: '' },
-            { href: path, target: '_blank' },
-            { href: path, ctrlKey: true },
-            { href: path, metaKey: true },
-            { href: path, shiftKey: true },
-            { href: path, altKey: true },
-            { href: path, button: 1 },
-            { href: '/iframe.html' },
-            { href: '/en/cards/00000000-0000-4000-8000-000000000000' },
-          ];
-          return cases.map((item) => {
-            const anchor = document.createElement('a');
-            anchor.href = item.href;
-            if ('download' in item) anchor.setAttribute('download', item.download!);
-            if ('target' in item) anchor.target = item.target!;
-            document.body.append(anchor);
-            let intercepted = false;
-            document.addEventListener(
-              'click',
-              (event) => {
-                intercepted = event.defaultPrevented;
-                event.preventDefault();
-              },
-              { once: true },
-            );
-            anchor.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ...item }));
-            anchor.remove();
-            return intercepted;
-          });
-        }, `/${locale}/search?q=Mira`);
-        expect(native).toEqual(Array(10).fill(false));
-        expect(await current()).toEqual({ visitor: 'Signed Out', url: rating });
-      } finally {
-        await context.close();
-      }
+        await checkResults(relevance);
+        await order.selectOption('rating');
+        await atRoute(page, 'Signed Out', relevance);
+        await dialog.getByRole('button', { name: m.search_sort_submit_button({}, { locale }), exact: true }).click();
+        await checkResults(rating);
+        await page.evaluate(() => history.back());
+        await checkResults(relevance);
+        await page.evaluate(() => history.forward());
+        await checkResults(rating);
+        await input.press('Escape');
+        await dialog.waitFor({ state: 'hidden' });
+        await atRoute(page, 'Signed Out', `/${locale}`);
+        if (locale === 'en') await expectNativeLinks(page, '/en/search?q=Mira');
+        expect(page.url()).toBe(frame);
+      });
     }
   },
   timeout,
 );
 
-test(
-  'the browser catalogue exercises both viewports, including page, recovery and mention stories',
-  async () => {
-    const report = join(temporary, 'stories.json');
-    const run = await command([
-      executable('vitest'),
-      'run',
-      '--config',
-      join(app, 'vitest.config.ts'),
-      '--reporter=json',
-      `--outputFile=${report}`,
-    ]);
-    if (!existsSync(report)) throw new Error(`Vitest did not write a report.\n${run.output}`);
-    const { testResults } = JSON.parse(readFileSync(report, 'utf8')) as {
-      testResults: {
-        message?: string;
-        assertionResults: { status: string; failureMessages: string[]; meta?: { storyId?: string } }[];
-      }[];
-    };
-    if (run.code !== 0) {
-      const failures = testResults
-        .flatMap((file) => [file.message, ...file.assertionResults.flatMap((check) => check.failureMessages)])
-        .filter(Boolean);
-      throw new Error([run.output, ...failures].join('\n'));
-    }
-    // Vitest records the public story ID in task metadata, independent of display names and file moves.
-    const passes = new Map<string, number>();
-    for (const file of testResults) {
-      for (const check of file.assertionResults) {
-        const id = check.meta?.storyId;
-        if (id && check.status === 'passed') passes.set(id, (passes.get(id) ?? 0) + 1);
-      }
-    }
-    for (const id of [
-      ...Object.values(pageStories).flatMap((group) => Object.values(group)),
-      'pages-catalogue-released-album-catalogue-editor--language-row-recovery',
-      'pages-catalogue-character-identity-and-credit-editor--language-row-recovery',
-      'pages-catalogue-recipe-editor--language-row-recovery',
-      'pages-community-thread--composer-submission',
-      'pages-community-thread--editor-mention',
-      'pages-discovery-home--continuation-interaction',
-      'patterns-feed-card-reading--reading-journey',
-    ]) {
-      expect(passes.get(id), id).toBe(Object.keys(webStoryViewports).length);
-    }
-  },
-  timeout,
-);
+async function expectNoOverflow(page: Page) {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+}
 
 test(
-  'Home uses the selected language and only the member sees personal reading facts',
+  'Home follows the selected language and keeps personal reading facts out of guest previews',
   async () => {
-    for (const [index, locale] of locales.entries()) {
-      const member = index % 2 === 0;
-      const width = index % 4 < 2 ? 1280 : 390;
-      const own = await Bun.file(join(app, 'messages', `${locale}.json`)).json();
-      const { context, page } = await openStory('home', member ? 'Signed In' : 'Signed Out', locale, width);
-      try {
+    for (const locale of locales) {
+      const member = ['en', 'zh-Hans', 'ko', 'fr'].includes(locale);
+      const size = ['en', 'zh-Hant', 'ko', 'de'].includes(locale) ? 'desktop1280' : 'phone390';
+      await withPreviews(size, async (open) => {
+        const id = member ? 'pages-discovery-home--signed-in' : 'pages-discovery-home--signed-out';
+        const page = await open(id, locale, locale === 'en');
         const main = page.getByRole('main');
-        await main.getByRole('heading', { level: 1, name: own.nav_home, exact: true }).waitFor();
-        const feed = main.getByRole('region', { name: own.home_feed_discovery, exact: true });
+        const options = { locale };
+        await main.getByRole('heading', { level: 1, name: m.nav_home({}, options), exact: true }).waitFor();
+        const feed = main.getByRole('region', { name: m.home_feed_discovery({}, options), exact: true });
         await feed.getByRole('listitem').first().waitFor();
         const rating = feed.locator('[data-slot="home-work-library-score"]');
         if (member) {
           const number = new Intl.NumberFormat(locale);
           const score = `${number.format(8)} / ${number.format(10)}`;
           await rating.waitFor();
-          expect(await rating.textContent()).toContain(own.subject_ratings_yours.replace('{score}', score));
+          expect(await rating.textContent()).toContain(m.subject_ratings_yours({ score }, options));
         } else {
           expect(await rating.count()).toBe(0);
           expect(await feed.locator('[data-feed-progress]').count()).toBe(0);
         }
-        expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-      } finally {
-        await context.close();
-      }
-    }
-  },
-  timeout,
-);
-
-test(
-  'page story iframes disable Storybook accessibility reports before the browser axe check',
-  async () => {
-    const { context, page } = await openStory('home', 'Signed In', 'en');
-    try {
-      const storyUrl = new URL(page.url());
-      expect(storyUrl.searchParams.get('globals')).toBe('locale:en;a11y.manual:!true');
-      const id = storyUrl.searchParams.get('id');
-      if (id !== 'pages-discovery-home--signed-in') throw new Error(`Unexpected accessibility preview: ${id}`);
-      const finished = await finishedStory(page, id);
-      expect(finished?.reporters?.filter((report) => report.type === 'a11y')).toEqual([]);
-      const a11y = await new AxeBuilder({ page })
-        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
-        .analyze();
-      expect(a11y.violations.map((violation) => violation.id)).toEqual([]);
-    } finally {
-      await context.close();
-    }
-  },
-  timeout,
-);
-
-test(
-  'the thread story renders the thread route for signed-in and signed-out visitors in English and Traditional Chinese',
-  async () => {
-    for (const locale of ['en', 'zh-Hant']) {
-      const own = await Bun.file(join(app, 'messages', `${locale}.json`)).json();
-      const signedIn = await openStory('thread', 'Signed In', locale);
-      try {
-        const main = signedIn.page.getByRole('main');
-        await main.getByRole('textbox', { name: own.thread_reply_label, exact: true }).waitFor();
-        expect(await main.getByRole('button', { name: own.thread_write_send, exact: true }).count()).toBe(1);
-        expect(await main.getByRole('link', { name: own.account_sign_in, exact: true }).count()).toBe(0);
-      } finally {
-        await signedIn.context.close();
-      }
-
-      const signedOut = await openStory('thread', 'Signed Out', locale);
-      try {
-        const main = signedOut.page.getByRole('main');
-        expect(await main.getByRole('link', { name: own.threads_sign_in_to_reply, exact: true }).count()).toBe(1);
-        expect(await main.getByRole('textbox', { name: own.thread_reply_label, exact: true }).count()).toBe(0);
-        expect(await main.getByRole('button', { name: own.thread_write_send, exact: true }).count()).toBe(0);
-      } finally {
-        await signedOut.context.close();
-      }
-    }
-  },
-  timeout,
-);
-
-test(
-  'the offer page and the order page have stories from recorded responses: paid, pending and failed orders, a long CJK title and a missing cover',
-  async () => {
-    const read = (name: string) => Bun.file(join(recorded, `${name}.json`)).json();
-    const offer = await read('offer');
-    const cjk = await read('offer-cjk');
-    const delisted = await read('offer-delisted');
-    const orders = {
-      Paid: await read('order-paid'),
-      Pending: await read('order-pending'),
-      Failed: await read('order-failed'),
-    };
-    expect(orders.Paid.order.settlement).toBe('paid');
-    expect(orders.Pending.order.settlement).toBe('pending');
-    expect(orders.Failed.order.settlement).toBe('failed');
-    expect(cjk.offer.title, 'the long title is CJK text').toMatch(/\p{Script=Han}/u);
-    expect([...cjk.offer.title].length).toBeGreaterThanOrEqual(30);
-    expect(delisted.offer.state).toBe('delisted');
-    for (const recording of [offer, cjk, delisted])
-      expect(Object.keys(recording.offer), 'the kernel offer carries no cover').not.toContain('cover');
-
-    const price = (locale: string, recording: typeof offer) => {
-      const currency = recording.offer.currency.toUpperCase();
-      const digits = new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions()
-        .maximumFractionDigits!;
-      return new Intl.NumberFormat(locale, { style: 'currency', currency }).format(
-        recording.offer.unitAmountMinor / 10 ** digits,
-      );
-    };
-    for (const locale of ['en', 'zh-Hans']) {
-      const own = await Bun.file(join(app, 'messages', `${locale}.json`)).json();
-      for (const [name, recording] of [
-        ['Signed In', offer],
-        ['Signed Out', offer],
-        ['Long CJK Title', cjk],
-      ] as const) {
-        const opened = await openStory('offer', name, locale);
-        try {
-          const main = opened.page.getByRole('main');
-          const subject = await Bun.file(join(recorded, 'subject.json')).json();
-          const labels = subject.subject.labels as Record<string, string>;
-          expect((await main.getByRole('heading', { level: 1 }).textContent())?.trim()).toBe(
-            labels[locale] ?? labels.en,
-          );
-          await main.getByText(price(locale, recording), { exact: true }).waitFor();
-          expect(await main.getByRole('button', { name: own.offer_buy, exact: true }).isEnabled()).toBe(true);
-          expect(await main.locator('img').count(), 'a missing cover leaves no broken image').toBe(0);
-        } finally {
-          await opened.context.close();
+        await expectNoOverflow(page);
+        if (locale === 'en') {
+          // Only the visitor runs axe on this iframe. The addon must respect the manual override.
+          expect(await page.evaluate(() => Reflect.get(window, '__rezicsStoryA11yReported'))).toBe(false);
+          const a11y = await new AxeBuilder({ page })
+            .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
+            .analyze();
+          expect(a11y.violations.map((violation) => violation.id)).toEqual([]);
         }
-      }
-      const unavailable = await openStory('offer', 'Delisted', locale);
-      try {
-        const main = unavailable.page.getByRole('main');
-        await main.getByText(own.offer_unavailable, { exact: true }).waitFor();
-        expect(await main.getByRole('button', { name: own.offer_buy, exact: true }).isDisabled()).toBe(true);
-      } finally {
-        await unavailable.context.close();
-      }
-      for (const [name, key] of [
-        ['Paid', 'order_paid'],
-        ['Pending', 'order_pending'],
-        ['Failed', 'order_failed'],
-      ] as const) {
-        const opened = await openStory('order', name, locale);
-        try {
-          const main = opened.page.getByRole('main');
-          expect((await main.getByRole('heading', { level: 1 }).textContent())?.trim()).toBe(own[key]);
-        } finally {
-          await opened.context.close();
-        }
-      }
-      const canceled = await openStory('order', 'Canceled', locale);
-      try {
-        const main = canceled.page.getByRole('main');
-        await main.getByText(own.order_canceled, { exact: true }).waitFor();
-        expect(await main.getByRole('link', { name: own.order_back, exact: true }).count()).toBe(1);
-      } finally {
-        await canceled.context.close();
-      }
+      });
     }
   },
   timeout,
 );
 
 test(
-  'the post editor has stories for a new thread, a reply and an edit of an existing post, from recorded responses',
+  'the same conversation offers a member editor or a guest sign-in that returns to the reply',
   async () => {
-    const owned = await Bun.file(join(recorded, 'thread-owned-posts.json')).json();
-    const text = JSON.stringify(owned.posts[0].body);
-    const phrase: string = /"text":"([^"]+)"/.exec(text)![1]!;
-    for (const locale of ['en', 'zh-Hant']) {
-      const own = await Bun.file(join(app, 'messages', `${locale}.json`)).json();
-      const created = await openStory('composer', 'New Thread', locale);
-      try {
-        const main = created.page.getByRole('main');
-        await main.getByRole('textbox', { name: own.thread_title_label, exact: true }).waitFor();
-        await main.getByRole('textbox', { name: own.thread_new_body_label, exact: true }).waitFor();
-        expect(await main.getByRole('button', { name: own.thread_write_send, exact: true }).isDisabled()).toBe(true);
-      } finally {
-        await created.context.close();
-      }
+    for (const { locale, size } of visits) {
+      await withPreviews(size, async (open) => {
+        const options = { locale };
+        const signIn = { name: m.threads_sign_in_to_reply({}, options), exact: true };
+        const reply = { name: m.thread_reply_label({}, options), exact: true };
+        const send = { name: m.thread_write_send({}, options), exact: true };
+        const signedIn = await open('pages-community-thread-conversation--populated-discussion', locale);
+        const member = signedIn.getByRole('main');
+        const composer = member.getByRole('region', reply);
+        await composer.getByRole('textbox', reply).and(composer.locator('[contenteditable="true"]')).waitFor();
+        expect(await composer.getByRole('button', send).isDisabled()).toBe(true);
+        expect(await member.getByRole('link', signIn).count()).toBe(0);
 
-      const reply = await openStory('composer', 'Reply', locale);
-      try {
-        const main = reply.page.getByRole('main');
-        await main.getByRole('textbox', { name: own.thread_reply_label, exact: true }).waitFor();
-        expect(await main.getByRole('textbox', { name: own.thread_title_label, exact: true }).count()).toBe(0);
-        await main.getByRole('button', { name: own.thread_write_send, exact: true }).waitFor();
-        expect(await main.getByRole('button', { name: own.thread_edit_save, exact: true }).count()).toBe(0);
-      } finally {
-        await reply.context.close();
-      }
-
-      const edit = await openStory('composer', 'Edit', locale);
-      try {
-        const main = edit.page.getByRole('main');
-        await main.getByRole('button', { name: own.thread_edit_save, exact: true }).waitFor();
-        await main.getByRole('button', { name: own.thread_edit_cancel, exact: true }).waitFor();
-        await main.getByText(phrase, { exact: false }).first().waitFor();
-      } finally {
-        await edit.context.close();
-      }
+        const signedOut = await open('pages-community-thread-conversation--signed-out-discussion', locale);
+        const guest = signedOut.getByRole('main');
+        const href = await guest.getByRole('link', signIn).getAttribute('href');
+        const target = `/${locale}/threads/${conversationDiscussion.id}#reply`;
+        expect(href).toBe(`/auth/sign-in?return_to=${encodeURIComponent(target)}`);
+        expect(await guest.getByRole('textbox', reply).count()).toBe(0);
+        expect(await guest.getByRole('button', send).count()).toBe(0);
+      });
     }
   },
   timeout,
 );
 
 test(
-  'the subject story shows its description, its statements with linked values, and its editions',
+  'a title alone cannot send a new discussion in the phone editor',
   async () => {
-    const recording = await Bun.file(join(recorded, 'subject.json')).json();
-    const page = await Bun.file(join(recorded, 'subject-page.json')).json();
-    const statements = recording.subject.statements;
-    const description: string | undefined = recording.subject.descriptions.en;
-    const author: string | undefined = recording.related[statements['schema:author']?.[0]?.value.content]?.labels.en;
-    const published = statements['schema:datePublished']?.[0]?.value.content;
-    const edition: string | undefined = Object.values<{ body: { links?: { label?: string }[] } }>(page.reads).find(
-      (read) => read.body.links,
-    )?.body.links?.[0]?.label;
-    expect(description, 'the recorded subject has an English description').toBeTruthy();
-    expect(Object.keys(recording.subject.descriptions)).toEqual(expect.arrayContaining(['en', 'ja']));
-    expect(author, 'the recorded subject has a linked author').toBeTruthy();
-    expect(published, 'the recorded subject has a publication date').toBeTruthy();
-    expect(edition, 'the recorded page lists an edition').toBeTruthy();
-    const date = new Intl.DateTimeFormat('en', {
-      timeZone: 'UTC',
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
-    }).format(new Date(published.time.replace(/^\+/, '').replace('T00:00:00Z', 'T00:00:00.000Z')));
+    const locale = 'zh-Hant';
+    await withPreviews('phone390', async (open) => {
+      const page = await open('pages-community-post-editor--new-thread-empty', locale);
+      const main = page.getByRole('main');
+      const title = main.getByRole('textbox', { name: m.thread_title_label({}, { locale }), exact: true });
+      const body = main.getByRole('textbox', { name: m.thread_new_body_label({}, { locale }), exact: true });
+      await body.and(main.locator('[contenteditable="true"]')).waitFor();
+      await title.fill(conversationDiscussion.title!);
+      await body.focus();
+      expect(await main.getByRole('button', { name: m.thread_write_send({}, { locale }) }).isDisabled()).toBe(true);
+    });
+  },
+  timeout,
+);
 
-    const opened = await openStory('subject', 'Signed Out', 'en');
-    try {
-      const main = opened.page.getByRole('main');
-      const summary = statements['schema:abstract'][0].value.content.document;
-      await main.getByText(documentText(summary), { exact: true }).first().waitFor({ state: 'visible' });
-      await main.getByRole('link', { name: author!, exact: true }).first().waitFor({ state: 'visible' });
-      await main.getByText(date, { exact: true }).first().waitFor({ state: 'visible' });
-      await main.getByRole('link', { name: edition!, exact: true }).first().waitFor({ state: 'visible' });
-    } finally {
-      await opened.context.close();
-    }
+test(
+  'a failed checkout leads back to its own offer in the same language and preview',
+  async () => {
+    const locale = 'zh-Hans';
+    await withPreviews('phone390', async (open) => {
+      const page = await open('pages-commerce-order--failed-after-return', locale);
+      const frame = page.url();
+      const back = page.getByRole('link', { name: m.order_back({}, { locale }), exact: true });
+      const offer = `/${locale}/offers/${failed.order.offerId}`;
+      expect(await back.getAttribute('href')).toBe(offer);
+      await back.press('Enter');
+      await atRoute(page, 'Signed In', offer);
+      await page.getByText(m.offer_terms_revision({ revision: '3' }, { locale }), { exact: true }).waitFor();
+      const buy = page.getByRole('button', { name: m.offer_buy({}, { locale }), exact: true });
+      // Wait for the current buyer's admission without starting another checkout.
+      await buy.click({ trial: true });
+      expect(page.url()).toBe(frame);
+
+      // The play opens and dismisses the full title. A missing cover must not leave a broken image.
+      const long = await open('pages-commerce-offer--long-cjk-title', locale);
+      await expectNoOverflow(long);
+      expect(await long.getByRole('main').locator('img').count()).toBe(0);
+    });
+  },
+  timeout,
+);
+
+test(
+  'the signed-out Book overview links the author and reveals the recorded editions by keyboard',
+  async () => {
+    await withPreviews('desktop1280', async (open) => {
+      const page = await open('pages-subjects-subject--signed-out', 'en');
+      const main = page.getByRole('main');
+      const reads = Object.values(subjectPage.reads).map(({ body }) => body);
+      const recording = reads.find((read) => 'subject' in read && read.subject.id === subjectPage.subject);
+      if (!recording || !('subject' in recording)) throw new Error('Missing Book overview read');
+      const statements = recording.subject.statements;
+      const summary = statements['schema:abstract'].find(({ value }) => value.content.language === 'en')!;
+      const text = documentText(parseDocument(summary.value.content.document));
+      await main.locator('[data-slot="subject-summary"]').getByText(text, { exact: true }).waitFor();
+      const details = main.locator('[data-slot="book-details-disclosure"]');
+      await details.locator('summary').press('Enter');
+      const author = statements['schema:author'][0]!.value.content;
+      const related: Record<string, { labels: { en?: string } }> = recording.related;
+      const byline = main.getByRole('link', { name: related[author]!.labels.en!, exact: true }).first();
+      await byline.waitFor();
+      expect(await byline.getAttribute('href')).toContain(`/en/subjects/${author}`);
+
+      const editions = reads
+        .flatMap((read) => ('links' in read ? read.links : []))
+        .filter(({ property }) => property === 'schema:exampleOfWork');
+      expect(editions.length).toBeGreaterThan(0);
+      for (const edition of editions) {
+        const link = details.getByRole('link', { name: edition.label, exact: true });
+        await link.waitFor();
+        expect(await link.getAttribute('href')).toContain(`/en/subjects/${edition.subject}`);
+      }
+    });
   },
   timeout,
 );
