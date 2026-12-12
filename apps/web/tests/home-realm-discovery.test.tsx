@@ -29,8 +29,7 @@ test('Home opens the same Realm by admitted address or identity and rejects chan
       <HomePublicOwnerActions item={unnamed} locale="en" signedIn={false} />
     </>,
   );
-  expect(html).toContain('data-home-public-owner-context="realm"');
-  expect(html).toContain('data-home-realm-address="reading-room"');
+  expect(html).toContain('reading-room');
   expect(html).toContain(`href="/en/realms/${id}"`);
   expect(html).toContain(m.rw_home_visit_realm({}, { locale: 'en' }));
   expect(html).toContain('Reading room');

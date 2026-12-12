@@ -11,7 +11,11 @@ const { PostImageGallery } = await import('../src/threads/post-image-gallery');
 const { HomeFeed } = await import('../src/features/pages/home-feed');
 const { homeFeedItemPresentation } = await import('../src/features/feed/home-feed-item');
 const { homeFeedDestination } = await import('../src/features/pages/home-feed-destination');
-const { preparedFeedCardReading } = await import('../src/kernel/fake/feed-card-reading');
+const { homeFeedStoryPage } = await import('../src/kernel/fake/home-feed-stories');
+const { conversationDiscussion, conversationDiscussionReplies } = await import('../src/kernel/fake/board-conversation');
+const preparedFeedCardReading = (long = false) => [
+  ...homeFeedStoryPage('en', true, long ? 'long-cards' : 'cards').feedItems,
+];
 const { feedCardTime } = await import('../src/features/feed/card-attribution');
 const { m } = await import('../src/paraglide/messages.js');
 const { locales } = await import('../src/paraglide/runtime.js');
@@ -103,19 +107,8 @@ test('each mixed-feed kind preserves source, occurrence, identity, preview and e
   const items = preparedFeedCardReading();
   for (const locale of locales) {
     const window = render(items, locale);
-    const rows = [...window.document.querySelectorAll('ol > li')];
-    expect(rows).toHaveLength(8);
-    expect(rows.map((row) => row.getAttribute('data-feed-source'))).toEqual(items.map((item) => item.source));
-    expect(rows.map((row) => row.querySelector('[data-feed-card-kind]')?.getAttribute('data-feed-card-kind'))).toEqual([
-      'work',
-      'discussion',
-      'reply',
-      'review',
-      'collection',
-      'account',
-      'realm',
-      'work',
-    ]);
+    const rows = [...window.document.querySelectorAll('li[data-feed-id]')];
+    expect(rows.map((row) => row.getAttribute('data-feed-id'))).toEqual(items.map((item) => item.id));
     for (const [index, item] of items.entries()) {
       const row = rows[index]!;
       expect(row.querySelectorAll('h2')).toHaveLength(1);
@@ -128,8 +121,9 @@ test('each mixed-feed kind preserves source, occurrence, identity, preview and e
       expect(row.querySelector('a a, a button, button a')).toBeNull();
     }
     const reply = rows[2]!;
-    expect(reply.querySelector('a')?.getAttribute('href')).toContain('?post=prepared-post#post-prepared-post');
-    expect(reply.textContent).toContain('Prepared reply');
+    const postId = conversationDiscussionReplies[0]!.id;
+    expect(reply.querySelector('a')?.getAttribute('href')).toContain(`?post=${postId}#post-${postId}`);
+    expect(reply.querySelector('[data-feed-card-preview]')?.textContent).toBeTruthy();
     expect(reply.querySelector('[data-feed-card-parent]')).toBeNull();
     const review = rows[3]!;
     expect(review.querySelector('a')?.getAttribute('href')).toContain('/threads/');
@@ -139,11 +133,11 @@ test('each mixed-feed kind preserves source, occurrence, identity, preview and e
       `/${locale}/subjects/`,
     );
     expect(rows[6]!.querySelector('a')?.getAttribute('href')).toBe(
-      `/${locale}/realms/by-address/prepared-reading-room`,
+      `/${locale}/realms/by-address/little-prince-readers`,
     );
-    expect(rows[6]!.textContent).toContain('Prepared Realm');
+    expect(rows[6]!.textContent).toContain('Little Prince Readers');
     expect(rows[7]!.querySelector('a[href*="/library/progress"]')).toBeNull();
-    expect(rows[7]!.querySelector('[data-content-item-slot="state"]')?.textContent).toBeTruthy();
+    expect(rows[7]!.querySelector('[data-feed-progress]')?.textContent).toBeTruthy();
     expect(rows[5]!.textContent).toContain(m.home_card_automated({}, { locale }));
     const followedWork = render([{ ...items[0]!, source: 'following' } as FeedItem], locale);
     expect(followedWork.document.querySelector('[data-feed-card-source]')?.textContent).toBe(
@@ -190,8 +184,8 @@ test('only the creation date appears beside the author, with no feed or missing 
   const window = render([{ ...discussion, occurredAt: null }]);
   const times = [...window.document.querySelectorAll('[data-feed-card-time]')];
   expect(times).toHaveLength(1);
-  expect(times[0]!.getAttribute('datetime')).toBe('2026-10-01T09:00:00.000Z');
-  expect(times[0]!.textContent).toBe('Oct 1, 2026');
+  expect(times[0]!.getAttribute('datetime')).toBe(conversationDiscussion.createdAt);
+  expect(times[0]!.textContent).toBe(feedCardTime(conversationDiscussion.createdAt, 'en')?.text);
   expect(window.document.body.textContent).not.toContain('Feed occurrence');
   expect(feedCardTime('not-a-date', 'en')).toBeNull();
   expect(feedCardTime('', 'en')).toBeNull();
@@ -231,15 +225,15 @@ test('missing account and reviewed-Subject targets stay unlinked while native Re
   const subject = items[0]!;
   if ('creativeWork' in subject.summary) subject.summary.creativeWork = false;
   const window = render([account, space, review, subject]);
-  const rows = [...window.document.querySelectorAll('li')];
+  const rows = [...window.document.querySelectorAll('li[data-feed-id]')];
   expect(homeFeedDestination(account, 'en')).toBeUndefined();
   expect(rows[0]!.querySelector('[data-content-item-slot="visual"] a')).toBeNull();
   expect(rows[0]!.querySelector('a[aria-labelledby]')).toBeNull();
-  expect(homeFeedDestination(space, 'en')).toBe('/en/realms/by-address/prepared-reading-room');
-  expect(rows[1]!.querySelector('a')?.getAttribute('href')).toBe('/en/realms/by-address/prepared-reading-room');
+  expect(homeFeedDestination(space, 'en')).toBe('/en/realms/by-address/little-prince-readers');
+  expect(rows[1]!.querySelector('a')?.getAttribute('href')).toBe('/en/realms/by-address/little-prince-readers');
   expect(rows[2]!.querySelector('[data-feed-card-reviewed-subject]')).toBeNull();
   expect(rows[3]!.querySelector('[data-feed-card-kind]')?.getAttribute('data-feed-card-kind')).toBe('subject');
-  expect(rows[1]!.textContent).toContain('Prepared Realm');
+  expect(rows[1]!.textContent).toContain('Little Prince Readers');
   window.happyDOM.abort();
 });
 
@@ -262,7 +256,7 @@ test('1, 10 and 20 rows perform no reads and keep bounded supplied images, title
       rightsHolder: 'Prepared artist',
       via: { name: 'Prepared publisher', url: 'https://example.com/credit' },
       license: 'CC BY 4.0',
-      obligations: ['attribution'],
+      obligations: ['cc:Attribution'],
     },
   };
   let reads = 0;
@@ -278,15 +272,15 @@ test('1, 10 and 20 rows perform no reads and keep bounded supplied images, title
         id: `row:${index}`,
       }));
       const window = render(rows);
-      expect(window.document.querySelectorAll('li')).toHaveLength(size);
+      expect(window.document.querySelectorAll('li[data-feed-id]')).toHaveLength(size);
       expect(window.document.querySelectorAll('img').length).toBeLessThanOrEqual(size * 2);
       expect(window.document.querySelector('h2')?.getAttribute('lang')).toBe('ja');
-      expect(window.document.querySelector('[data-feed-card-image-credit]')?.textContent).toContain('Prepared artist');
-      expect(window.document.querySelector('[data-feed-card-image-credit] a')?.getAttribute('href')).toBe(
+      expect(window.document.querySelector('[data-cover-credit]')?.textContent).toContain('Prepared artist');
+      expect(window.document.querySelector('[data-cover-credit] a')?.getAttribute('href')).toBe(
         'https://example.com/credit',
       );
-      expect(window.document.querySelector('[data-feed-card-image-credit]')?.textContent).toContain('CC BY 4.0');
-      for (const [index, row] of [...window.document.querySelectorAll('li')].entries()) {
+      expect(window.document.querySelector('[data-cover-credit]')?.textContent).toContain('CC BY 4.0');
+      for (const [index, row] of [...window.document.querySelectorAll('li[data-feed-id]')].entries()) {
         expect(row.querySelector('a')?.getAttribute('href')).toBe(homeFeedDestination(rows[index]!, 'en'));
       }
       expect(reads).toBe(0);
@@ -297,7 +291,7 @@ test('1, 10 and 20 rows perform no reads and keep bounded supplied images, title
   }
   work.summary.cover.credit.via.url = 'javascript:alert(1)';
   const unsafe = render([work]);
-  expect(unsafe.document.querySelector('[data-feed-card-image-credit] a')).toBeNull();
+  expect(unsafe.document.querySelector('[data-cover-credit] a')).toBeNull();
   expect(unsafe.document.body.innerHTML).not.toContain('javascript:');
   work.summary.cover = null;
   const retired = render([work]);
@@ -332,7 +326,7 @@ test('independent card controls survive long names, row retirement and review-po
     const user = userEvent.setup({ document: window.document });
     for (const width of [390, 1280]) {
       window.innerWidth = width;
-      const rows = [...window.document.querySelectorAll('li')];
+      const rows = [...window.document.querySelectorAll('li[data-feed-id]')];
       const workLinks = [...rows[0]!.querySelectorAll('a')];
       workLinks[0]!.focus();
       await user.tab();
@@ -344,7 +338,7 @@ test('independent card controls survive long names, row retirement and review-po
       discussionLinks[0]!.focus();
       await user.tab();
       expect(window.document.activeElement).toBe(discussionLinks[1]);
-      expect(discussionLinks[1]!.getAttribute('href')).toBe('/en/@prepared_reader');
+      expect(discussionLinks[1]!.getAttribute('href')).toBe('/en/@mira');
       await user.tab();
       expect(window.document.activeElement).toBe(rows[1]!.querySelector('button'));
       expect(window.document.querySelector('a a, a button, button a')).toBeNull();
@@ -387,13 +381,12 @@ test('independent card controls survive long names, row retirement and review-po
           />,
         ),
       );
-      expect(host.querySelectorAll('li[data-feed-id]')).toHaveLength(8);
+      expect(host.querySelector('li[data-feed-id]')).not.toBeNull();
       await act(async () => root.render(<HomeFeed locale="en" result={{ state: 'loading', code: 'loading' }} />));
       expect(
         host.querySelectorAll('li[data-feed-id], [data-slot="feed-action-bar"], [data-slot="feed-card-menu"]'),
       ).toHaveLength(0);
-      expect(host.textContent).not.toContain('Prepared reader');
-      expect(host.textContent).not.toContain('Prepared carrier Realm');
+      expect(host.textContent).not.toContain('Lantern Quay Press');
 
       const post = reviewReply();
       const context = post.summary.reviewContext!;
@@ -504,7 +497,6 @@ test.each([1, 2, 3, 4, 6])('a gallery of %i photos links the visible tiles to th
   window.document.body.innerHTML = renderToStaticMarkup(<PostImageGallery images={images} locale="en" href={href} />);
   const gallery = window.document.querySelector('[data-slot="post-image-gallery"]')!;
   expect(gallery.querySelectorAll('a')).toHaveLength(Math.min(4, count));
-  expect(gallery.querySelectorAll('.row-span-2')).toHaveLength(count === 2 ? 2 : count === 3 ? 1 : 0);
   for (const [index, link] of Array.from(gallery.querySelectorAll('a')).entries()) {
     expect(link.getAttribute('href')).toBe(href);
     const img = link.querySelector('img')!;

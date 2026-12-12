@@ -40,7 +40,7 @@ const { createRoot } = await import('react-dom/client');
 const { HomeFeedConsumer } = await import('../src/features/pages/home-feed');
 
 const readerId = 'reader-1';
-const spaceId = '00000000-0000-7000-8000-000000000002';
+const realmId = '00000000-0000-7000-8000-000000000002';
 const collectionId = '00000000-0000-7000-8000-0000000000c1';
 const memberId = '00000000-0000-7000-8000-0000000000b1';
 const standardQuestion = {
@@ -145,9 +145,9 @@ function journey(key: string, page: FeedPage, reader: string | null) {
       credentialEpoch={reader ? `${reader}:csrf` : null}
       read={async () => ({ state: 'ready', page })}
       readKinds={async () => ({ status: 'unavailable' })}
-      readSpace={async () => ({
+      readRealm={async () => ({
         status: 'ready',
-        space: { spaceId, realmId: spaceId, headRevisionId: spaceId, title: 'Room', address: 'reading-room' },
+        realm: { realmId, headRevisionId: realmId, title: 'Room', address: 'reading-room' },
       })}
       readQuestions={async () => ({ status: 'unavailable', code: 'unavailable' })}
       readQuestion={async () => ({
@@ -187,21 +187,17 @@ test('seeded Home persona journey: public Collection facts show to everyone, pri
   const page = seededPage();
   // Anonymous reader: installed Collection facts only; no personal facts and no private reaction permission.
   await paint(journey('anonymous', page, null));
-  expect(host.querySelector('[data-home-curator-state="available"]')?.textContent).toContain('Ada');
-  expect(host.querySelector('[data-home-collection-preview="available"]')).not.toBeNull();
-  expect(host.querySelector('[data-collection-member-id]')).not.toBeNull();
-  expect(host.querySelector('[data-slot="home-work-library-entry"]')).toBeNull();
+  const curator = () => host.querySelector('a[href="/en/@ada"]')?.textContent;
+  expect(curator()).toContain('Ada');
+  expect(host.querySelector(`a[href*="${memberId}"]`)).not.toBeNull();
+  expect(host.textContent).not.toContain('7 / 10');
 
-  // Signed-in reader: the same page now also carries the reader's own facts.
   await paint(journey('signed-in', withPersonalFacts(page), readerId));
-  expect(host.querySelector('[data-slot="home-work-library-entry"]')?.textContent).toContain(
-    m.library_other({}, { locale: 'en' }),
-  );
-  expect(host.querySelector('[data-slot="home-work-library-score"]')?.textContent).toContain('7 / 10');
+  const score = m.subject_ratings_yours({ score: '7 / 10' }, { locale: 'en' });
+  expect(host.textContent).toContain(score);
+  expect(host.querySelector('a[href*="slot=collections"]')?.textContent).toBe(m.collection_viewer_heading());
 
-  // Sign-out replaces the private window: the reader's facts disappear and no advice survives.
   await paint(journey('signed-in', withPersonalFacts(page), null));
-  expect(host.querySelector('[data-slot="home-work-library-entry"]')).toBeNull();
-  expect(host.querySelector('[data-slot="home-work-library-score"]')).toBeNull();
-  expect(host.querySelector('[data-home-curator-state="available"]')?.textContent).toContain('Ada');
+  expect(host.textContent).not.toContain(score);
+  expect(curator()).toContain('Ada');
 });

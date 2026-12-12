@@ -83,7 +83,16 @@ test('native personal facts map by original occurrence and Subject, and never fi
   expect(homeWorkLibraryRow(projection, 'occurrence-9', 'work-1')).toBeUndefined();
 });
 
-test('the seeded Home work row is an admitted Subject identity', () => {
-  const work = homeFeedStoryPage('en', true, 'mixed').feedItems.find((item) => admittedFeedWorkId(item));
-  expect(work && admittedFeedWorkId(work)).toBe(work?.destination.id);
+test('only the matching work occurrence can show its reader’s recorded rating', () => {
+  const page = homeFeedStoryPage('en', true, 'reading');
+  const work = page.feedItems.find((item) => item.source === 'continue')!;
+  const subject = work.destination.id;
+  expect(admittedFeedWorkId(work)).toBe(subject);
+  expect(admittedFeedWorkId({ ...work, key: { ...work.key, id: 'other' } })).toBeUndefined();
+  const projection = homeWorkLibraryFeedProjection({ native: page.viewerPersonalActions!, scope, lease });
+  expect(homeWorkLibraryRow(projection, work.id, subject)?.score).toMatchObject({
+    state: 'present',
+    value: { units: 16 },
+  });
+  expect(homeWorkLibraryRow(projection, work.id, 'other')).toBeUndefined();
 });

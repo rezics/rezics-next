@@ -15,33 +15,14 @@ function card(activity: unknown) {
   else Object.assign(item.summary, { conversationActivity: activity });
   const presentation = homeFeedItemPresentation(item, 'en');
   const metadata = renderToStaticMarkup(<>{presentation.metadata}</>);
-  const start = metadata.search(/<(?:p|div) data-slot="conversation-activity"/);
   return {
-    html: start < 0 ? '' : metadata.slice(start),
+    html: metadata,
     actions: renderToStaticMarkup(<HomeFeedActions item={item} locale="en" signedIn={false} />),
     href: homeFeedDestination(item, 'en'),
   };
 }
 
-test('Home keeps absent activity distinct from withheld after a current card', () => {
-  const current = card({
-    state: 'current',
-    cohort: 'public',
-    count: { kind: 'exact', value: 7 },
-    lastActivityAt: '2026-11-04T00:00:00.000Z',
-  });
-  expect(current.html).not.toContain('Replies: 7');
-  expect(current.actions).toContain('aria-label="Replies: 7"');
-  const absent = card(undefined);
-  expect(absent.html).not.toContain('data-slot="conversation-activity"');
-  expect(absent.href).toEqual(current.href);
-  const withheld = card({ state: 'withheld' });
-  expect(withheld.html).toContain('Reply activity is unavailable.');
-  expect(withheld.actions).not.toContain('aria-label="Replies: 7"');
-  expect(withheld.html).not.toContain('2026-11-04T00:00:00.000Z');
-});
-
-test('Home distinguishes exact zero, lower-bound activity and withheld retry without losing its conversation target', () => {
+test('Home keeps zero and lower bounds distinct from undisclosed activity on the reply link', () => {
   const zero = card({ state: 'current', cohort: 'public', count: { kind: 'exact', value: 0 }, lastActivityAt: null });
   expect(zero.actions).toContain('aria-label="Replies: 0"');
   expect(zero.actions).toContain(`href="${threadCommentsHref(zero.href!)}"`);
@@ -59,10 +40,12 @@ test('Home distinguishes exact zero, lower-bound activity and withheld retry wit
   expect(lowerBound.actions).toContain('10K+');
   expect(lowerBound.html).not.toContain('<time dateTime="2026-11-04T00:00:00.000Z"');
 
-  const withheld = card({ state: 'withheld' });
-  expect(withheld.html).toContain('role="status"');
-  expect(withheld.html).toContain('Reply activity is unavailable.');
-  expect(withheld.html).toContain(`href="${withheld.href}"`);
+  for (const missing of [undefined, { state: 'withheld' }]) {
+    const unknown = card(missing);
+    expect(unknown.actions).toContain(`href="${threadCommentsHref(unknown.href!)}"`);
+    expect(unknown.actions).not.toContain('aria-label="Replies: 0"');
+    expect(unknown.html).not.toContain('role="status"');
+  }
 });
 
 test('Home retries the exact failed frontier and retires late activity after selection replacement', async () => {

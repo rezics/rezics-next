@@ -16,7 +16,7 @@ test('same-selection Next is one request; retiring a viewer discards late privat
   const selection: FeedInput = {
     stream: 'home',
     kind: 'schema:Book',
-    spaceId: 'space',
+    realmId: 'realm',
     ratingQuestionId: 'question',
     cursor: 'native-next',
   };
@@ -49,7 +49,7 @@ test('coalesced Next waits for the selected sparse page and replaces it without 
       sources: { discovery: 'ready', following: 'ready', continue: 'ready' },
     },
   };
-  const selection: FeedInput = { stream: 'home', kind: 'schema:Book', spaceId: 'space', ratingQuestionId: 'question' };
+  const selection: FeedInput = { stream: 'home', kind: 'schema:Book', realmId: 'realm', ratingQuestionId: 'question' };
   const calls: FeedInput[] = [];
   let finish!: (page: HomeFeedResult) => void;
   const window = createHomeFeedWindow(initial, async (input) => {

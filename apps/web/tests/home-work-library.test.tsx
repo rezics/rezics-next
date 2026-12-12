@@ -12,10 +12,12 @@ import {
   type HomeWorkLibraryProjection,
   type HomeWorkLibraryScope,
 } from '../src/features/feed/home-work-library/contract';
-import { HomeWorkLibraryAction, HomeWorkLibraryProvider } from '../src/features/feed/home-work-library/view';
+import {
+  HomeWorkLibraryAction,
+  HomeWorkLibraryProvider,
+  HomeWorkRating,
+} from '../src/features/feed/home-work-library/view';
 import { createHomeWorkLibraryAdmission } from '../src/features/feed/home-work-library/admission';
-import { bundledRelease } from '@rezics/definitions/bundled';
-import { libraryStateLabel } from '../src/library/profiles';
 import { recordedBookState } from '../src/kernel/fake/library-entry-states';
 import { homeFeedStoryPage } from '../src/kernel/fake/home-feed-stories';
 import { m } from '../src/paraglide/messages.js';
@@ -192,7 +194,7 @@ test('retained completions cannot reconcile after source withdrawal or a reader 
   expect(homeWorkLibraryRow(withdrawn, 'occurrence-1', 'work-1')).toBeUndefined();
 });
 
-test('the mounted action keeps its destination while stale or missing private rows become unavailable', async () => {
+test('private ratings retire with the source or reader while Library navigation stays available', async () => {
   const { Window } = await import(
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
@@ -223,13 +225,8 @@ test('the mounted action keeps its destination while stale or missing private ro
   const render = (expectedScope = scope, prepared = current) => (
     <QueryClientProvider client={client}>
       <HomeWorkLibraryProvider expectedScope={expectedScope} signedIn enabled projection={prepared}>
-        <HomeWorkLibraryAction
-          rowKey="occurrence-1"
-          subjectId="work-1"
-          subjectType="schema:Book"
-          href={destination}
-          locale="en"
-        />
+        <HomeWorkRating rowKey="occurrence-1" subjectId="work-1" locale="en" />
+        <HomeWorkLibraryAction rowKey="occurrence-1" subjectId="work-1" href={destination} locale="en" />
         <HomeWorkLibraryAction subjectId="omitted-work" href={destination} locale="en" />
       </HomeWorkLibraryProvider>
     </QueryClientProvider>
@@ -237,46 +234,37 @@ test('the mounted action keeps its destination while stale or missing private ro
   try {
     setLocale('en', { reload: false });
     await act(async () => root.render(render()));
-    const entryLabel = libraryStateLabel(bundledRelease, 'schema:Book', recordedBookState(1)!, 'en')!;
-    expect(host.querySelector('[data-slot="home-work-library-entry"] bdi')?.textContent).toBe(entryLabel.text);
-    const actions = host.querySelectorAll('[data-slot="feed-library-action"]');
-    expect(actions[0]?.textContent).toBe(m.collection_viewer_heading());
-    expect(actions[1]?.textContent).toBe(m.feed_action_library());
-    expect(host.textContent).not.toContain(m.discovery_not_in_library());
+    const links = host.querySelectorAll('a');
+    expect(links[0]?.textContent).toBe(m.collection_viewer_heading());
+    expect(links[1]?.textContent).toBe(m.library_heading());
+    expect(host.textContent).toContain('8 / 10');
     expect(host.querySelector('button')).toBeNull();
-    expect(host.querySelector('[data-slot="home-work-library-actions-unavailable"]')).toBeNull();
-    expect(host.textContent).toContain('8 / 10');
-    expect(host.querySelector(`a[href="${destination}"]`)).not.toBeNull();
-    expect(host.querySelector('[data-slot="home-work-library-entry-unavailable"]')).not.toBeNull();
-    const status = host.querySelector('[data-slot="home-work-library-unavailable"]')!;
-    expect(host.querySelectorAll('[role="status"]')).toHaveLength(1);
-    expect(status.querySelectorAll('[aria-hidden="true"]')).toHaveLength(1);
-    expect(status.querySelector('[aria-hidden="true"]')?.textContent).toBe(m.library_subject_unavailable());
-    const reasons = [...status.querySelectorAll('.sr-only')].map((element) => element.textContent.trim());
-    expect(reasons).toEqual([m.library_rich_entry_unavailable(), m.library_my_ratings_unavailable()]);
-    expect(status.getAttribute('title')).toBe(reasons.join(' '));
-    const actionScope = { ...scope, observation: 'action-unavailable' };
-    await act(async () =>
-      root.render(
-        render(actionScope, {
-          ...current,
-          scope: actionScope,
-          page: {
-            state: 'ready',
-            rows: [{ ...current.page.rows[0]!, actions: { state: 'unavailable' } }],
+    expect(host.querySelector('[role="status"]')).toBeNull();
+
+    // A zero score is still a rating, even without permission to change it.
+    const zeroScope = { ...scope, observation: 'zero' };
+    const row = current.page.rows[0]!;
+    const zero: HomeWorkLibraryProjection = {
+      ...current,
+      scope: zeroScope,
+      page: {
+        state: 'ready',
+        rows: [
+          {
+            ...row,
+            actions: { state: 'unavailable' },
+            score: { state: 'present', value: { reader: scope.reader, kind: 'ready', units: 0 } },
           },
-        }),
-      ),
-    );
-    expect(host.querySelector('[data-slot="home-work-library-actions-unavailable"]')?.textContent?.trim()).toBe(
-      m.collection_viewer_actions_unavailable(),
-    );
-    expect(host.textContent).toContain('8 / 10');
+        ],
+      },
+    };
+    await act(async () => root.render(render(zeroScope, zero)));
+    expect(host.textContent).toContain('0 / 10');
     await act(async () => root.render(render({ ...scope, observation: 'withdrawn' })));
     await act(async () => root.render(render()));
-    expect(host.querySelector('[data-slot="home-work-library-entry"]')).toBeNull();
+    expect(host.textContent).not.toContain('/ 10');
     await act(async () => root.render(render(scope, { ...current })));
-    expect(host.querySelector('[data-slot="home-work-library-entry"]')).toBeNull();
+    expect(host.textContent).not.toContain('/ 10');
     const freshScope = { ...scope, observation: 'fresh-page' };
     const fresh = { ...current, scope: freshScope };
     await act(async () => root.render(render(freshScope, fresh)));
@@ -284,18 +272,17 @@ test('the mounted action keeps its destination while stale or missing private ro
     await act(async () => {
       client.setQueryData(['session'], { ...reader, subject: 'replacement' });
     });
-    expect(host.querySelector('[data-slot="home-work-library-entry"]')).toBeNull();
+    expect(host.textContent).not.toContain('/ 10');
     await act(async () => root.render(render(freshScope, { ...fresh })));
-    expect(host.querySelector('[data-slot="home-work-library-entry"]')).toBeNull();
+    expect(host.textContent).not.toContain('/ 10');
     await act(async () => {
       client.setQueryData(['session'], reader);
     });
-    expect(host.querySelector('[data-slot="home-work-library-entry"]')).toBeNull();
+    expect(host.textContent).not.toContain('/ 10');
     await act(async () => root.render(render({ ...scope, observation: 'replacement' })));
     await act(async () => root.render(render()));
-    expect(host.querySelector('[data-slot="home-work-library-entry"]')).toBeNull();
-    expect(host.textContent).not.toContain('8 / 10');
-    expect(host.querySelectorAll('[data-slot="home-work-library-entry-unavailable"]')).toHaveLength(2);
+    expect(host.textContent).not.toContain('/ 10');
+    expect(host.querySelector('[role="status"]')).toBeNull();
     expect(host.querySelectorAll(`a[href="${destination}"]`)).toHaveLength(2);
   } finally {
     await act(async () => root.unmount());

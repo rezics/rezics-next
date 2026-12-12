@@ -9,27 +9,10 @@ import type { SessionEnv } from '../session/client';
 import { prepareSession, viewerCredential } from '../session/request';
 import { nativeContinueSource } from './continue-adapter';
 import { continueAddress } from './continue-address';
-import {
-  CONTINUE_LIMIT,
-  ContinueReadError,
-  continueFailure,
-  type ContinueEntry,
-  type ContinueResult,
-  type ContinueSource,
-} from './continue-source';
+import { CONTINUE_LIMIT, continueFailure, type ContinueResult, type ContinueSource } from './continue-source';
 
-export { CONTINUE_LIMIT, ContinueReadError, continueProgress } from './continue-source';
+export { CONTINUE_LIMIT, continueProgress } from './continue-source';
 export type { ContinueEntry, ContinueProgress, ContinueResult, ContinueView } from './continue-source';
-
-export function homeContinueQuery<T>(locale: string, read: () => Promise<T>) {
-  return queryOptions({
-    ...personalRead,
-    queryKey: ['home-continue', locale],
-    queryFn: read,
-    retry: false,
-    refetchOnWindowFocus: false,
-  });
-}
 
 const readLibraryContinuePage = createServerFn({ method: 'GET' })
   .validator((input: { cursor?: unknown }) => continueAddress(input))
@@ -73,22 +56,9 @@ export async function loadContinueState(
     const result = await source(client, authorization, { limit: CONTINUE_LIMIT, ...address }, request.signal);
     return result.state === 'loaded' ? { ...result, entries: result.entries.slice(0, CONTINUE_LIMIT) } : result;
   } catch (error) {
-    if (error instanceof ContinueReadError) return error.failure;
     if (isPlatformClosedError(error)) return { state: 'closed' };
     if (error instanceof MediaProblem)
       return continueFailure(error.problem.status, new Headers(error.headers).get('retry-after'), error.problem);
     return { state: 'unavailable' };
   }
-}
-
-/** Retain the array API for existing consumers; failure can never masquerade as successful empty input. */
-export async function loadContinue(
-  client: KernelClient,
-  request: Request,
-  sessionEnv: Partial<SessionEnv>,
-): Promise<ContinueEntry[]> {
-  const result = await loadContinueState(client, request, sessionEnv);
-  if (result.state === 'signed-out') return [];
-  if (result.state !== 'loaded') throw new ContinueReadError(result);
-  return result.entries;
 }

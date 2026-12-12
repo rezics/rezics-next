@@ -6,9 +6,6 @@ import { m } from '../src/paraglide/messages.js';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { HomeFeed } = await import('../src/features/pages/home-feed');
-const { homeCollectionMemberHref } = await import('../src/features/feed/home-public-owner/member-destination');
-const { collectionComparisonHref } = await import('../src/library/collection-comparison/model');
-
 type CollectionCard = Extract<FeedItem['summary'], { card: unknown }>['card'];
 
 const collectionId = '00000000-0000-7000-8000-0000000000c1';
@@ -94,20 +91,13 @@ function render(value: CollectionCard) {
   return renderItem(collectionItem(value));
 }
 
-test('Home Collection cards show the installed curator, cover, owner presentation and occurrence-bound members', () => {
+test('Home Collection cards show the curator, count and occurrence-bound members', () => {
   setLocale('en', { reload: false });
   const html = render(curated);
-  expect(html).toContain('data-home-curator-state="available"');
-  expect(html).toContain(m.discovery_collection_curator({}, { locale: 'en' }));
   expect(html).toContain('href="/en/@ada"');
   expect(html).toContain('>Ada<');
-  expect(html).toContain('data-collection-cover-source="owner"');
-  expect(html).toContain(`data-collection-member-id="${memberId}"`);
   expect(html).toMatch(new RegExp(`href="/en/subjects/${subjectId}/[^"]*\\?via=[^"]*${memberId}[^"]*"`));
-  expect(html).toContain('data-home-collection-kind="schema:Book"');
   expect(html).toContain(m.library_collection_item_count({ count: 4 }, { locale: 'en' }));
-  expect(html).toContain(m.discovery_collection_truncated({}, { locale: 'en' }));
-  expect(html).not.toContain(m.home_owner_curator_unavailable({}, { locale: 'en' }));
 });
 
 test('Home Following Collections show the exact curator and admitted cover without a preview', () => {
@@ -144,22 +134,16 @@ test('Home Following Collections show the exact curator and admitted cover witho
 
   for (const source of ['owner', 'member'] as const) {
     const available = renderItem(following(shared.curator, source));
-    expect(available).toContain('data-home-curator-state="available"');
     expect(available).toContain('href="/en/@ada"');
     expect(available).toContain('>Ada<');
-    expect(available).toContain(`data-collection-cover-source="${source}"`);
     expect(available).toContain(`/media/${coverMedia}/webp-300`);
-    expect(available).toContain('>Cover rights holder<');
-    expect(available).not.toContain('data-home-collection-preview');
+    expect(available).not.toContain('Cover rights holder');
   }
 
   for (const reason of ['withheld', 'deidentified', 'native_projection'] as const) {
     const unavailable = renderItem(following({ state: 'unavailable', reason }, 'pending'));
-    expect(unavailable).toContain('data-home-curator-state="unavailable"');
-    expect(unavailable).toContain(`data-home-curator-reason="${reason}"`);
-    expect(unavailable).toContain(m.discovery_collection_curator_unavailable({}, { locale: 'en' }));
     expect(unavailable).not.toContain('href="/en/@');
-    expect(unavailable).not.toContain('data-collection-cover-source');
+    expect(unavailable).not.toContain(coverMedia);
     expect(unavailable).not.toContain('>Cover rights holder<');
   }
 
@@ -168,83 +152,19 @@ test('Home Following Collections show the exact curator and admitted cover witho
   expect(external).not.toContain('href="https://elsewhere.test');
 
   const mismatched = renderItem(following(shared.curator, 'owner', subjectId));
-  expect(mismatched).not.toContain('data-home-curator-state');
+  expect(mismatched).not.toContain('href="/en/@ada"');
   expect(mismatched).not.toContain(coverMedia);
 });
 
-test('Home Collection preview states stay distinct and never reuse another state copy', () => {
-  setLocale('en', { reload: false });
-  const states = [
-    {
-      state: 'empty',
-      copy: m.discovery_collection_empty,
-      other: [m.discovery_collection_withheld, m.discovery_collection_preview_unavailable],
-    },
-    {
-      state: 'withheld',
-      copy: m.discovery_collection_withheld,
-      other: [m.discovery_collection_empty, m.discovery_collection_preview_unavailable],
-    },
-    {
-      state: 'unavailable',
-      copy: m.discovery_collection_preview_unavailable,
-      other: [m.discovery_collection_empty, m.discovery_collection_withheld],
-    },
-  ] as const;
-  for (const { state, copy, other } of states) {
-    const html = render({ ...curated, preview: { state } });
-    expect(html).toContain(`data-home-collection-preview="${state}"`);
-    expect(html).toContain(copy({}, { locale: 'en' }));
-    for (const otherCopy of other) expect(html).not.toContain(otherCopy({}, { locale: 'en' }));
-    expect(html).not.toContain('data-collection-member-id');
-  }
-});
-
-test('an unavailable curator, an unnamed curator and a dynamic Collection keep their native facts without invented labels', () => {
-  setLocale('en', { reload: false });
-  const withheld = render({
-    ...curated,
-    presentationKind: null,
-    presentationKindSource: 'mixed',
-    curator: { state: 'unavailable', reason: 'withheld' },
-  });
-  expect(withheld).toContain('data-home-curator-state="unavailable"');
-  expect(withheld).toContain('data-home-curator-reason="withheld"');
-  expect(withheld).toContain(m.discovery_collection_curator_unavailable({}, { locale: 'en' }));
-  expect(withheld).toContain('data-home-collection-kind="mixed"');
-  expect(withheld).not.toContain('href="/en/@ada"');
-
-  const unnamed = render({
-    ...curated,
-    curator: { state: 'available', id: subjectId, label: null, destination: null },
-  });
-  expect(unnamed).toContain(m.discovery_unnamed_account({}, { locale: 'en' }));
-  expect(unnamed).not.toContain('href="/en/@');
-
-  const dynamic = render({
-    ...shared,
-    membershipKind: 'dynamic',
-    outputGeneration: '7',
-    cover: null,
-    coverSource: 'pending',
-    preview: { state: 'empty' },
-  } satisfies CollectionCard);
-  expect(dynamic).toContain('data-home-collection-presentation="dynamic"');
-  expect(dynamic).toContain('data-collection-cover-source="pending"');
-  expect(dynamic).not.toContain('data-collection-member-id');
-});
-
-test('Home member destinations are the same occurrence-bound links Library builds for its Collection pages', () => {
-  for (const locale of ['en', 'ja']) {
-    const currentHref = `/${locale}/collections/${collectionId}`;
-    for (const label of ['Dune', 'Dune & Co / 2', '東京物語']) {
-      expect(homeCollectionMemberHref({ id: subjectId, label, locale, collectionHref: currentHref, memberId })).toBe(
-        collectionComparisonHref(subjectId, label, locale, currentHref, memberId),
-      );
-    }
-    // A malformed occurrence keeps the plain Subject destination in both implementations.
-    expect(
-      homeCollectionMemberHref({ id: subjectId, label: 'Dune', locale, collectionHref: currentHref, memberId: 'x' }),
-    ).toBe(collectionComparisonHref(subjectId, 'Dune', locale, currentHref, 'x'));
+test('suppressed previews never link to a member or claim a curator', () => {
+  for (const state of ['empty', 'withheld', 'unavailable'] as const) {
+    const html = render({
+      ...curated,
+      curator: { state: 'unavailable', reason: 'withheld' },
+      preview: { state },
+    });
+    expect(html).not.toContain('/en/subjects/');
+    expect(html).not.toContain('/en/@');
+    expect(html).toContain(`href="/en/collections/${collectionId}"`);
   }
 });

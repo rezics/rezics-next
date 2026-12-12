@@ -217,9 +217,7 @@ an owning wrapper above is actually on their invocation path.
 | `apps/web/tests/format.test.ts`                              | 10                                                      | inspect                            |
 | `apps/web/tests/generate.test.ts`                            | 24                                                      | inspect                            |
 | `apps/web/tests/header-search-composition.test.tsx`          | 21, 29, 46                                              | storybook-direct                   |
-| `apps/web/tests/home-cards.test.ts`                          | 187, 369, 387, 507                                      | vite-dev-preview                   |
 | `apps/web/tests/home-continue.test.ts`                       | 140, 332, 352, 430, 450                                 | vite-dev-preview                   |
-| `apps/web/tests/home-search-rebuild.test.ts`                 | 292, 487, 507, 589, 625                                 | vite-dev-preview                   |
 | `apps/web/tests/hydration.test.ts`                           | 30                                                      | inspect                            |
 | `apps/web/tests/identity-display.test.ts`                    | 132, 168, 184, 217                                      | vite-dev-preview                   |
 | `apps/web/tests/inbox-list-rows.test.ts`                     | 110                                                     | inspect                            |
