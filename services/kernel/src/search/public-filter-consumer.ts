@@ -2588,15 +2588,16 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     m: Meter,
     context: PublicFilterConsumerContext,
     page?: Page,
-    restoredCursor = false,
+    restoringPopulation = false,
   ) {
     const request =
       start === null
         ? { kind: 'population' as const, queried: q, start, context }
         : { kind: 'population' as const, queried: q, start, execution: execution!, context };
-    // A cursor restores its cut without running capture. The native START
-    // supplies that page's preparation inputs before any engine candidates.
-    const charge = restoredCursor ? m.takePreparation : m.take;
+    // A separately restored page or status reopens its native population.
+    // Only that original lookup contributes preparation inputs. A live page
+    // keeps its existing candidate allowance through refill and FINAL.
+    const charge = restoringPopulation ? m.takePreparation : m.take;
     const pageObservation =
       page?.id && (start === null || !page.bookRankPlan)
         ? bookPageObservation(config.source, page.bookPopulation, page.id, request, charge)
@@ -4011,6 +4012,10 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         ],
       );
       if (moved.rowCount !== 1) return m.unavailable('source_pending');
+      // The registration now owns the still-unpublished observation across
+      // requests. Closing a request-local Suggest factory must not retire the
+      // next repair's PIT. Only resumeUnpublishedPreparation can hand it back.
+      owned.delete(q.snapshot.observation);
       if (!page && q.snapshot.kind === 'pit')
         return { status: 'preparing', repair: { consumer, job: q.snapshot.observation }, cost: m.cost };
       return (
@@ -4827,10 +4832,9 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       }
       const bookCut = page?.bookCut;
       if (bookCut && !isDeepStrictEqual(q, page?.queried)) return m.unavailable('observation_lost');
-      // A separately opened prepared observation also restores its cut before any candidate work.
-      const restoring =
-        page?.id === null &&
-        (prefix !== undefined || (!mixed && page.queried === null && q.snapshot.kind === 'prepared'));
+      // A standalone Subject query restores its original PIT or prepared
+      // observation before any candidate work. A captured page already owns it.
+      const restoring = page?.id === null && (prefix !== undefined || (!mixed && page.queried === null));
       const restoringMixed = mixed && restoring;
       const restorePage = restoring ? (mixed ? 'mixed' : 'subject') : undefined;
       const captured = mixed ? page?.capturedCut : undefined;
@@ -5169,10 +5173,20 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           encoded = reserved;
           delete page.firstBookHandoff;
         } else if (rankedBook && reserveAtStart) {
-          const reserved = await beginPage(page, q, activeUse, prefix, previousEncoded, allowance, true, loaded.encoded, {
-            reserve,
-            confirm: (client) => confirmBookFirstWindow(rankedBook, page, q, activeUse, execution, { client }),
-          });
+          const reserved = await beginPage(
+            page,
+            q,
+            activeUse,
+            prefix,
+            previousEncoded,
+            allowance,
+            true,
+            loaded.encoded,
+            {
+              reserve,
+              confirm: (client) => confirmBookFirstWindow(rankedBook, page, q, activeUse, execution, { client }),
+            },
+          );
           if (!reserved) return m.unavailable('observation_lost');
           encoded = reserved;
         } else
@@ -5479,7 +5493,15 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     try {
       const joined = await join(input.queried, input.execution, m, context);
       await physical(input.queried, m, context);
-      const observation = await observe(input.queried, joined.execution?.start ?? null, input.execution, m, context);
+      const observation = await observe(
+        input.queried,
+        joined.execution?.start ?? null,
+        input.execution,
+        m,
+        context,
+        undefined,
+        true,
+      );
       return {
         status: 'observed',
         queried: joined.queried,
