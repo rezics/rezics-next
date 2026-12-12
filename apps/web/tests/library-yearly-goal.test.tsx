@@ -169,7 +169,7 @@ test('year selection accepts the native Gregorian bounds and keeps invalid addre
     expect(yearlyGoalSearch({ year })).toEqual({ year: 'invalid' });
 });
 
-test('all eight locales expose the goal destination, metric, unavailable coverage and selected-year history', () => {
+test('all eight locales expose the goal destination, metric, unavailable state and selected-year history', () => {
   const original = getLocale;
   try {
     expect(locales).toHaveLength(8);
@@ -183,11 +183,7 @@ test('all eight locales expose the goal destination, metric, unavailable coverag
         current: true,
       });
       const html = renderToStaticMarkup(<YearlyGoalPage year={2020} sessionState="signed-in" />);
-      for (const text of [
-        m.library_yearly_goal_metric(),
-        m.library_yearly_goal_coverage(),
-        m.library_yearly_goal_unavailable(),
-      ])
+      for (const text of [m.library_yearly_goal_metric(), m.library_yearly_goal_unavailable()])
         expect(html).toContain(renderToStaticMarkup(<p>{text}</p>).slice(3, -4));
       expect(html).toContain(
         `href="/${locale}/library/history?year=2020&amp;returnTo=${encodeURIComponent(`/${locale}/library/goals?year=2020`)}"`,
@@ -378,12 +374,17 @@ test('a stale revision keeps the proposal until explicit refresh and review agai
     await setTargetInput(page.container, '9');
     await submitTarget(page.container);
     expect(page.container.textContent).toContain(m.library_yearly_goal_stale());
+    expect(page.container.textContent).not.toContain(m.library_yearly_goal_unavailable());
     expect(window.document.activeElement?.textContent).toBe(m.library_yearly_goal_refresh());
     expect(reads).toBe(1);
     await click(page.container, m.library_yearly_goal_refresh());
     expect(page.container.querySelector<HTMLInputElement>('#yearly-goal-target-value')?.value).toBe('9');
     expect(page.container.textContent).toContain(m.library_yearly_goal_review());
     expect(page.container.textContent).toContain(m.library_yearly_goal_target_revision({ revision: '7' }));
+    const refresh = [...page.container.querySelectorAll('button')].filter(
+      (button) => button.textContent === m.library_yearly_goal_refresh(),
+    );
+    expect(refresh).toHaveLength(1);
     expect(window.document.activeElement).toBe(page.container.querySelector('#yearly-goal-target-value'));
     await submitTarget(page.container);
     expect(commands[1]).toMatchObject({ target: 9, expectedRevision: '7' });

@@ -166,7 +166,7 @@ const failedReadback: Scenario = { readbackFails: true };
 export const Unavailable: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getAllByRole('status')[0]).toHaveTextContent(m.library_yearly_goal_unavailable());
+    await expect(canvas.getByRole('status')).toHaveTextContent(m.library_yearly_goal_unavailable());
     await expect(canvas.queryByRole('progressbar')).toBeNull();
     await expect(canvas.getByRole('link', { name: m.library_diary_nav() })).toHaveAttribute(
       'href',
@@ -194,7 +194,9 @@ export const InstalledReceiver: Story = {
     const canvas = within(canvasElement);
     await expect(await canvas.findByText(m.library_yearly_goal_target_none())).toBeInTheDocument();
     await expect(canvasElement.querySelectorAll('a[href*="month="]')).toHaveLength(13);
-    await expect(canvas.getByRole('button', { name: m.library_yearly_goal_edit() })).toHaveClass('min-h-11');
+    await expect(canvas.getByRole('button', { name: m.library_yearly_goal_edit() })).toBeEnabled();
+    await userEvent.click(canvas.getByText(m.rw_progress_about_counts(), { selector: 'summary' }));
+    await expect(canvas.getByText(m.library_yearly_goal_coverage())).toBeVisible();
   },
 };
 export const TargetEditAndClear: Story = {
@@ -227,8 +229,9 @@ export const TargetEditAndClear: Story = {
     await expect(canvas.getByRole('button', { name: m.library_yearly_goal_clear() })).toHaveFocus();
     await userEvent.click(canvas.getByRole('button', { name: m.library_yearly_goal_clear() }));
     await userEvent.keyboard('{Enter}');
-    await expect(await canvas.findByText(m.library_yearly_goal_target_revision({ revision: '2' }))).toBeInTheDocument();
-    await expect(canvas.getByText(m.library_yearly_goal_target_none())).toBeInTheDocument();
+    await expect(await canvas.findByText(m.library_yearly_goal_target_none())).toHaveFocus();
+    await userEvent.click(canvas.getByText(m.library_insights_exact_details(), { selector: 'summary' }));
+    await expect(canvas.getByText(m.library_yearly_goal_target_revision({ revision: '2' }))).toBeVisible();
   },
 };
 export const ProgressUnavailableTargetEditable: Story = {

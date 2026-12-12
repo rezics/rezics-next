@@ -74,7 +74,6 @@ const { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterC
   await import('@tanstack/react-router');
 const { PrivateDiaryPage } = await import('../src/library/private-diary/page');
 type PrivateDiaryReadingLoadResult = import('../src/library/private-diary/page').PrivateDiaryReadingLoadResult;
-const { ReportedYearPanel } = await import('../src/library/private-diary/year-summary');
 const { m } = await import('../src/paraglide/messages.js');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 const counts = (n = '0') => ({
@@ -350,13 +349,17 @@ test('mounted year counts keep year-only separate, open exact buckets and remove
     await h.show({ ...loaded, reportedYear: { kind: 'unavailable' } });
     expect(h.host.textContent).not.toContain('9,007,199,254,740,993');
     expect(h.host.textContent).toContain(m.library_diary_year_unavailable());
+    expect(h.host.querySelector('[data-reported-months]')).toBeNull();
+    const retries = [...h.host.querySelectorAll('button')].filter(
+      (button) => button.textContent === m.library_selection_retry(),
+    );
+    expect(retries).toHaveLength(1);
     await h.show({ ...loaded, address: { year: 2021 } });
     expect(h.host.querySelector('dl')).toBeNull();
     await h.show(loaded, 'replacement');
     expect(h.host.querySelector('dl')).toBeNull();
-    await act(async () =>
-      h.root.render(<ReportedYearPanel year={2021} result={{ kind: 'ready', value: summary }} retry={() => {}} />),
-    );
+    await h.navigate({ year: 2021 });
+    await h.show({ ...loaded, address: { year: 2021 } });
     expect(h.host.querySelector('dl')).toBeNull();
     expect(h.host.textContent).toContain(m.library_diary_year_unavailable());
   } finally {
@@ -1075,7 +1078,9 @@ test('history groups supplied occurrences by recorded day and distinguishes spar
     choices[0]!.click();
     expect(reviews[0]!.open).toBe(true);
     expect(reviews[0]!.textContent).toContain(row.recordedStartedAt);
-    expect(reviews[0]!.textContent).toContain(m.library_diary_reported_not_reported());
+    expect(reviews[0]!.closest('li')?.querySelector('dl')?.textContent).toContain(
+      m.library_diary_reported_not_reported(),
+    );
     const page = value.diary.kind === 'ready' ? value.diary.page : null;
     await h.show({ ...value, diary: { kind: 'ready', page: { ...page!, occurrences: [] } } });
     expect(h.host.textContent).not.toContain(m.rwdiaryspot_choose());

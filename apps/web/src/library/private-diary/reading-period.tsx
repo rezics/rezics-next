@@ -1,33 +1,22 @@
-import { monthName } from '../reported-months';
+import { monthName, monthLink, ReportedMonths } from '../reported-months';
 import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { Link } from '@tanstack/react-router';
-import type { ReactNode } from 'react';
 import type { DiaryAddress } from './address';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import type { ConsumptionSummary, DiaryReadFailure, ReportedYearRead, ReportedYearSummary } from './native';
-import { reportPresentation, type ReportPresentation } from './presentation';
+import { reportPresentation } from './presentation';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 
 type AllTimeRead = { kind: 'ready'; value: ConsumptionSummary } | DiaryReadFailure | { kind: 'not-selected' };
-type BucketCounts = ReportedYearSummary['monthUnallocated'];
-type SummaryCounts = Pick<
-  ConsumptionSummary,
-  'completedOccurrences' | 'distinctCompletedSubjects' | 'repeatOccurrences' | 'completedOccurrencesWithUnknownProfile'
-> &
-  Partial<Pick<BucketCounts, 'finishPrecision'>>;
-
 function SummaryReading({
   summary,
   counts,
-  children,
 }: {
   summary: ConsumptionSummary | ReportedYearSummary;
-  counts: SummaryCounts;
-  children: (presentation: ReportPresentation) => ReactNode;
+  counts: ConsumptionSummary | ReportedYearSummary['monthUnallocated'];
 }) {
   const presentation = reportPresentation(summary, counts, getLocale());
-
   return (
     <div className="min-w-0 space-y-2">
       <dl className="grid grid-cols-3 items-end gap-x-3 text-sm">
@@ -41,69 +30,29 @@ function SummaryReading({
       <details className="border-y text-sm">
         <LibraryDisclosureSummary className="font-medium">{m.rw_progress_about_counts()}</LibraryDisclosureSummary>
         <div className="min-w-0 space-y-2 pb-3">
-          {children(presentation)}
+          <p>
+            {presentation.finishPrecision
+              ? `${presentation.finishPrecision.label}: ${presentation.finishPrecision.value}`
+              : presentation.precisionUnavailable}
+          </p>
+          <p>
+            {presentation.unknownProfile.label}: {presentation.unknownProfile.value}
+          </p>
+          <p>{presentation.coverageMeaning}</p>
+          <p>{presentation.coverageScope}</p>
+          {presentation.ownerCoverage ? (
+            <>
+              <p>{presentation.ownerCoverage}</p>
+              <p>{presentation.ownerScope}</p>
+            </>
+          ) : null}
+          <p>{presentation.unknownHistory}</p>
           <p className="text-xs text-muted-foreground">
             {presentation.snapshot.label} · <bdi dir="ltr">{presentation.snapshot.revision}</bdi>
           </p>
         </div>
       </details>
     </div>
-  );
-}
-
-function YearBucket({ address, result }: { address: DiaryAddress; result: ReportedYearRead | null }) {
-  if (result?.kind === 'denied' || result?.kind === 'closed') {
-    return (
-      <p role="status" className="h-auto min-w-0 [overflow-wrap:anywhere]">
-        {result.kind === 'closed' ? m.platform_closed_message() : m.ctxw_denied()}
-      </p>
-    );
-  }
-  if (!result || result.kind !== 'ready' || result.value.year !== address.year) {
-    return (
-      <p role="status" className="h-auto min-w-0 [overflow-wrap:anywhere]">
-        {m.library_diary_year_unavailable()}
-      </p>
-    );
-  }
-
-  const summary = result.value;
-  const counts =
-    address.month === undefined
-      ? summary
-      : address.month === 'unallocated'
-        ? summary.monthUnallocated
-        : summary.months.find((bucket) => bucket.month === address.month);
-
-  if (!counts)
-    return (
-      <p role="status" className="h-auto min-w-0 [overflow-wrap:anywhere]">
-        {m.library_diary_year_unavailable()}
-      </p>
-    );
-
-  return (
-    <SummaryReading summary={summary} counts={counts}>
-      {(presentation) => (
-        <>
-          <p className="h-auto min-w-0 text-sm [overflow-wrap:anywhere]">
-            {presentation.finishPrecision
-              ? `${presentation.finishPrecision.label}: ${presentation.finishPrecision.value}`
-              : presentation.precisionUnavailable}
-          </p>
-          <p className="h-auto min-w-0 text-sm [overflow-wrap:anywhere]">{presentation.coverageMeaning}</p>
-          <p className="h-auto min-w-0 text-sm [overflow-wrap:anywhere]">
-            {presentation.unknownProfile.label}: {presentation.unknownProfile.value}
-          </p>
-          <p className="h-auto mt-1 min-w-0 text-sm [overflow-wrap:anywhere]">{presentation.coverageScope}</p>
-          <p className="h-auto mt-2 min-w-0 text-sm [overflow-wrap:anywhere]">{presentation.ownerScope}</p>
-          <p className="h-auto mt-2 min-w-0 text-sm [overflow-wrap:anywhere]">{presentation.unknownHistory}</p>
-          {presentation.ownerCoverage ? (
-            <p className="h-auto min-w-0 text-sm [overflow-wrap:anywhere]">{presentation.ownerCoverage}</p>
-          ) : null}
-        </>
-      )}
-    </SummaryReading>
   );
 }
 
@@ -118,10 +67,22 @@ export function ReadingPeriod({
   returnTo: string;
   allTime: AllTimeRead;
   reportedYear: ReportedYearRead | null;
-  retry: () => void;
+  retry: (() => void) | undefined;
 }) {
   const allTimeSelected = address.year === undefined;
   const month = address.month;
+  const result = allTimeSelected ? allTime : reportedYear;
+  const summary =
+    result?.kind === 'ready' &&
+    ('year' in result.value ? result.value.year === address.year : allTimeSelected)
+      ? result.value
+      : null;
+  const counts =
+    summary && 'months' in summary && month !== undefined
+      ? month === 'unallocated'
+        ? summary.monthUnallocated
+        : summary.months.find((bucket) => bucket.month === month)
+      : summary;
   const title = allTimeSelected
     ? m.library_diary_period_all_time()
     : month === undefined
@@ -166,43 +127,47 @@ export function ReadingPeriod({
         </nav>
       </div>
 
-      {!allTimeSelected ? <p className="text-sm text-muted-foreground">{m.library_diary_period_membership()}</p> : null}
-      {allTimeSelected ? (
-        allTime.kind === 'ready' ? (
-          <SummaryReading summary={allTime.value} counts={allTime.value}>
-            {(presentation) => (
-              <>
-                <p className="h-auto min-w-0 text-sm [overflow-wrap:anywhere]">{presentation.coverageMeaning}</p>
-                <p className="h-auto min-w-0 text-sm [overflow-wrap:anywhere]">
-                  {presentation.unknownProfile.label}: {presentation.unknownProfile.value}
-                </p>
-                <p className="h-auto min-w-0 text-sm [overflow-wrap:anywhere]">{presentation.coverageScope}</p>
-                <p className="h-auto min-w-0 text-sm [overflow-wrap:anywhere]">{presentation.precisionUnavailable}</p>
-                <p className="h-auto min-w-0 text-sm [overflow-wrap:anywhere]">{presentation.unknownHistory}</p>
-              </>
-            )}
-          </SummaryReading>
-        ) : allTime.kind === 'denied' || allTime.kind === 'closed' ? (
-          <p role="status" className="h-auto min-w-0 [overflow-wrap:anywhere]">
-            {allTime.kind === 'closed' ? m.platform_closed_message() : m.ctxw_denied()}
+      {summary && counts ? (
+        <>
+          {!allTimeSelected ? (
+            <p className="text-sm text-muted-foreground">{m.library_diary_period_membership()}</p>
+          ) : null}
+          <SummaryReading summary={summary} counts={counts} />
+          {'months' in summary ? (
+            <details key={summary.year} className="min-w-0">
+              <LibraryDisclosureSummary className="text-sm font-medium text-primary">
+                {m.rw_progress_compare_months()}
+              </LibraryDisclosureSummary>
+              <ReportedMonths
+                summary={summary}
+                unallocated={m.library_diary_year_unallocated()}
+                link={(value, label) => (
+                  <Link
+                    to="/library/history"
+                    search={{ year: summary.year, month: value, returnTo }}
+                    aria-current={month === value ? 'page' : undefined}
+                    className={monthLink}
+                  >
+                    {label}
+                  </Link>
+                )}
+              />
+            </details>
+          ) : null}
+        </>
+      ) : result?.kind === 'denied' || result?.kind === 'closed' ? (
+        <p role="status">{result.kind === 'closed' ? m.platform_closed_message() : m.ctxw_denied()}</p>
+      ) : (
+        <div className="min-w-0 space-y-2">
+          <p role="status">
+            {allTimeSelected ? m.library_diary_statistics_unavailable() : m.library_diary_year_unavailable()}
           </p>
-        ) : (
-          <div aria-live="polite" className="min-w-0">
-            <p role="status" className="h-auto [overflow-wrap:anywhere]">
-              {m.library_diary_statistics_unavailable()}
-            </p>
-            <Button
-              type="button"
-              variant="outline"
-              className="h-auto min-h-7 mt-2 max-w-full [overflow-wrap:anywhere]"
-              onClick={retry}
-            >
+          {retry ? (
+            <Button type="button" variant="outline" onClick={retry}>
               {m.library_selection_retry()}
             </Button>
-          </div>
-        )
-      ) : (
-        <YearBucket address={address} result={reportedYear} />
+          ) : null}
+        </div>
       )}
     </section>
   );
