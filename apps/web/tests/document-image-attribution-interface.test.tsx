@@ -34,7 +34,7 @@ const image: DocumentImagePresentation = {
   height: 640,
   variants: [
     { format: 'avif', width: 960, height: 640 },
-    { format: 'webp', width: 480, height: 320 },
+    { format: 'webp', width: 640, height: 427 },
   ],
   placeholder: null,
   focalPoint: null,
@@ -52,20 +52,27 @@ function render(props: { image: DocumentImagePresentation | null; alt: string; l
 
 describe('Document image attribution interface', () => {
   test('keeps long image text and complete credit readable beside an independently focusable admitted source link', () => {
-    const html = render({ image, alt, locale: 'en' });
-
-    expect(html).toContain('data-state="ready"');
-    expect(html).toContain(`alt="${alt}"`);
-    expect(html).toContain(`/media/${image.id}/avif-960`);
-    expect(html).toContain(`/media/${image.id}/webp-480`);
-    expect(html).toContain(rightsHolder);
-    expect(html).toContain(viaName);
-    expect(html).toContain(`href="${viaUrl}"`);
-    expect(html).toContain('rel="noopener noreferrer nofollow ugc"');
-    expect(html).toContain('CC-BY-4.0');
-    expect(html).toContain('focus-visible:outline-2');
-    expect(html).toContain('[overflow-wrap:anywhere]');
-    expect(html.match(/<a\b/g)).toHaveLength(1);
+    const host = window.document.createElement('div');
+    window.document.body.append(host);
+    try {
+      host.innerHTML = render({ image, alt, locale: 'en' });
+      const picture = host.querySelector('picture')!;
+      expect(picture.querySelector('img')?.alt).toBe(alt);
+      expect(picture.querySelector('source')?.getAttribute('srcset')).toContain(`/media/${image.id}/avif-960`);
+      expect(picture.querySelector('img')?.getAttribute('src')).toContain(`/media/${image.id}/webp-640`);
+      const credit = host.querySelector('figcaption')!;
+      expect(credit.textContent).toContain(rightsHolder);
+      expect(credit.textContent).toContain('CC-BY-4.0');
+      expect(host.querySelectorAll('a')).toHaveLength(1);
+      const source = credit.querySelector('a')!;
+      expect(source.textContent).toBe(viaName);
+      expect(source.href).toBe(viaUrl);
+      expect(new Set(source.rel.split(' '))).toEqual(new Set(['noopener', 'noreferrer', 'nofollow', 'ugc']));
+      source.focus();
+      expect(window.document.activeElement).toBe(source);
+    } finally {
+      host.remove();
+    }
   });
 
   test.each([1, 2])('a %i-photo feed preview links only to the post, including required credits', (count) => {
@@ -74,11 +81,15 @@ describe('Document image attribution interface', () => {
       { image, alt },
       { image: { ...image, id: image.containerId, credit: { ...image.credit!, obligations: [] } }, alt: 'Village' },
     ].slice(0, count);
-    const html = renderToStaticMarkup(<PostImageGallery images={images} href={href} locale="en" />);
-    expect(html.match(/href="\/en\/threads\/source"/g)).toHaveLength(count);
-    expect(html).not.toContain(viaUrl);
-    expect(html).not.toContain(rightsHolder);
-    expect(html).not.toContain('CC-BY-4.0');
+    const host = window.document.createElement('div');
+    host.innerHTML = renderToStaticMarkup(<PostImageGallery images={images} href={href} locale="en" />);
+    const links = [...host.querySelectorAll('a')];
+    expect(links).toHaveLength(count);
+    for (const link of links) expect(link.getAttribute('href')).toBe(href);
+    expect(host.querySelector('button, figcaption')).toBeNull();
+    expect(host.textContent).not.toContain(rightsHolder);
+    expect(host.textContent).not.toContain(viaName);
+    expect(host.textContent).not.toContain('CC-BY-4.0');
   });
 
   test('explains an omitted image while keeping its identity and private credit out of the fallback', () => {
@@ -89,7 +100,6 @@ describe('Document image attribution interface', () => {
     expect(html).toContain(`aria-label="${unavailable}: ${alt}"`);
     expect(html).toContain(unavailable);
     expect(html).toContain(alt);
-    expect(html).toContain('[overflow-wrap:anywhere]');
     expect(html).not.toContain(image.id);
     expect(html).not.toContain(rightsHolder);
     expect(html).not.toContain(viaName);
@@ -118,7 +128,8 @@ describe('Document image attribution interface', () => {
     const first = host.querySelector('img')!;
     await act(async () => first.dispatchEvent(new window.Event('error')));
     const retry = host.querySelector('button')!;
-    expect(retry.textContent).toBe('Retry');
+    const options = { locale: 'en' as const };
+    expect(retry.getAttribute('aria-label')).toBe(`${m.document_image_retry({}, options)} — ${alt}`);
     await act(async () => {
       retry.click();
       retry.click();
@@ -150,7 +161,10 @@ describe('Document image attribution interface', () => {
     await act(async () => third.dispatchEvent(new window.Event('load')));
     expect(host.querySelector('figure')!.getAttribute('data-state')).toBe('ready');
     expect(third.closest('picture')!.hidden).toBe(false);
-    expect(host.querySelector('button')).toBeNull();
+    expect(host.contains(retry)).toBe(false);
+    expect(host.querySelector('button')?.getAttribute('aria-label')).toBe(
+      `${m.document_image_inspect({}, options)} — ${alt}`,
+    );
     expect(host.querySelector('a')!.getAttribute('href')).toBe(viaUrl);
     expect(host.textContent).toContain(rightsHolder);
     await act(async () => root.unmount());

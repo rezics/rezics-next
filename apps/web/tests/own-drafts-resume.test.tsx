@@ -114,7 +114,7 @@ test('mounted inventory bounds selected reads and retires bodies, advice and lat
       await render(source);
       expect(host.querySelectorAll('li')).toHaveLength(size);
       const before = reads;
-      await click('Inspect draft privately');
+      await click(m.own_drafts_inspect({}, { locale: identity.locale }));
       expect(reads).toBe(before + 1);
       expect(window.document.activeElement?.tagName).toBe('H1');
       await act(async () => {
@@ -122,9 +122,9 @@ test('mounted inventory bounds selected reads and retires bodies, advice and lat
       });
       expect(host.querySelectorAll('article')).toHaveLength(1);
       expect(host.textContent).toContain('Private selected bytes');
-      await click('Return to drafts');
-      expect(window.document.activeElement?.textContent).toBe('Inspect draft privately');
-      await click('Continue to older drafts');
+      await click(m.own_drafts_return({}, { locale: identity.locale }));
+      expect(window.document.activeElement?.textContent).toBe(m.own_drafts_inspect({}, { locale: identity.locale }));
+      await click(m.own_drafts_continue({}, { locale: identity.locale }));
       expect(host.querySelectorAll('li')).toHaveLength(0);
       expect(host.textContent).not.toContain('Private selected bytes');
       expect(reads).toBe(before + 1);
@@ -134,7 +134,7 @@ test('mounted inventory bounds selected reads and retires bodies, advice and lat
     for (const change of ['account', 'credential', 'locale', 'source', 'inactive', 'reader'] as const) {
       const source = reader(1);
       await render(source);
-      await click('Inspect draft privately');
+      await click(m.own_drafts_inspect({}, { locale: identity.locale }));
       const late = pending!;
       const next =
         change === 'account'
@@ -265,10 +265,16 @@ test('browser writing stays separate until the person names it as the editor sou
     const headings = [...fixture.host.querySelectorAll<HTMLHeadingElement>('[data-slot="post-reading-body"] h2')];
     expect(headings.every((heading) => heading.id.length > 0)).toBe(true);
     expect(new Set(headings.map((heading) => heading.id)).size).toBe(2);
-    const browserReveal = previews[1]?.querySelector<HTMLButtonElement>('.document-spoiler');
-    await act(async () => browserReveal!.click());
-    expect(previews[1]?.querySelector('.document-spoiler-revealed')?.textContent).toBe('Browser secret');
-    expect(previews[0]?.querySelector('.document-spoiler-revealed')).toBeNull();
+    const reveal = (preview: HTMLElement) =>
+      [...preview.querySelectorAll('button')].find(
+        (button) => button.getAttribute('aria-label') === m.thread_reveal_spoiler({}, { locale }),
+      );
+    const serverReveal = reveal(previews[0]!)!;
+    await act(async () => reveal(previews[1]!)!.click());
+    expect(fixture.window.document.activeElement?.textContent).toBe('Browser secret');
+    expect(reveal(previews[1]!)).toBeUndefined();
+    expect(serverReveal.getAttribute('aria-expanded')).toBe('false');
+    expect(serverReveal.isConnected).toBe(true);
     expect(writes).toHaveLength(0);
     expect(listReads).toBe(1);
     expect(selectedReads).toBe(1);
@@ -318,16 +324,17 @@ test('Return to drafts keeps edited server and browser writing on Stay and disca
     list: async () => ({ state: 'ready', viewer: { accountId, authnEpoch: 2 }, drafts: [entry], next: null }),
     resume: async () => selected(entry, 'Server-saved body'),
   };
-  const { m } = await import('../src/paraglide/messages.js');
   const storybookRequire = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
   const { default: userEvent } = await import(storybookRequire.resolve('@testing-library/user-event'));
   const user = userEvent.setup({ document: fixture.window.document });
   const prompt = () => fixture.window.document.querySelector('[role="alertdialog"]');
+  const labels = { locale: identity.locale };
+  const inspect = m.own_drafts_inspect({}, labels);
   const sourceLabel = (source: 'server' | 'browser') =>
     source === 'server' ? m.own_drafts_server_source() : m.own_drafts_browser_source();
   const editor = () =>
-    [...fixture.host.querySelectorAll<HTMLElement>('[role="textbox"]')].find((node) =>
-      node.classList.contains('ProseMirror'),
+    [...fixture.host.querySelectorAll<HTMLElement>('[role="textbox"][contenteditable="true"]')].find(
+      (node) => node.getAttribute('aria-label') === m.own_drafts_body_heading(),
     );
   try {
     await fixture.render({
@@ -348,8 +355,10 @@ test('Return to drafts keeps edited server and browser writing on Stay and disca
       },
     });
     for (const source of ['server', 'browser'] as const) {
-      await fixture.click('Inspect draft privately');
-      await fixture.click(source === 'server' ? 'Use server-saved body in editor' : 'Use browser-saved body in editor');
+      await fixture.click(inspect);
+      await fixture.click(
+        source === 'server' ? m.own_drafts_use_server({}, labels) : m.own_drafts_use_browser({}, labels),
+      );
       const currentEditor = editor();
       expect(currentEditor).toBeDefined();
       // Happy DOM has no native contenteditable insertion. Send a real transaction through the mounted editor.
@@ -377,7 +386,7 @@ test('Return to drafts keeps edited server and browser writing on Stay and disca
       );
       const exactMarkup = editor()?.innerHTML;
       const returnButton = [...fixture.host.querySelectorAll('button')].find(
-        (node) => node.textContent === m.own_drafts_return({}, { locale: 'en' }),
+        (node) => node.textContent === m.own_drafts_return({}, labels),
       )!;
       await act(async () => {
         returnButton.focus();
@@ -395,12 +404,9 @@ test('Return to drafts keeps edited server and browser writing on Stay and disca
       await settle(() => prompt() !== null);
       expect(prompt()?.textContent).toContain(m.thread_authoring_leave_unsaved());
       await fixture.click(m.thread_authoring_leave());
-      await settle(
-        () => prompt() === null && fixture.window.document.activeElement?.textContent === 'Inspect draft privately',
-      );
+      await settle(() => prompt() === null && fixture.window.document.activeElement?.textContent === inspect);
       expect(editor()).toBeUndefined();
       expect(fixture.host.textContent).not.toContain('resumed changes');
-      expect(fixture.window.document.activeElement?.textContent).toBe('Inspect draft privately');
     }
   } finally {
     await fixture.renderComponent(null);
@@ -446,7 +452,9 @@ test('comparison tables identify their draft source and remain keyboard focusabl
         ),
       ),
     );
-    const regions = [...fixture.host.querySelectorAll<HTMLElement>('.wide-document-table-scroll[role="region"]')];
+    const regions = [...fixture.host.querySelectorAll<HTMLElement>('[role="region"]')].filter((region) =>
+      region.querySelector('table'),
+    );
     expect(regions).toHaveLength(6);
     const linkedText = (element: HTMLElement, attribute: string) => {
       const id = element.getAttribute(attribute);
@@ -513,7 +521,7 @@ test('equal preview replacement retires disclosure, a wide inspector and late cl
     expect(fixture.host.querySelector('img')).toBeNull();
     expect(fixture.host.querySelector('[role="img"]')?.textContent).toContain('Unavailable supplied image');
     await fixture.click(m.thread_reveal_spoiler());
-    expect(fixture.host.querySelector('.document-spoiler-revealed')?.textContent).toBe('Private conclusion');
+    expect(fixture.window.document.activeElement?.textContent).toBe('Private conclusion');
     const details = fixture.host.querySelector('details') as HTMLDetailsElement;
     await act(async () => {
       details.open = true;
@@ -532,7 +540,10 @@ test('equal preview replacement retires disclosure, a wide inspector and late cl
     expect(finishCopy).toBeDefined();
     await render('replacement', 'server', structuredClone(document));
     expect(fixture.window.document.querySelector('[role="dialog"]')).toBeNull();
-    expect(fixture.host.querySelector('.document-spoiler-revealed')).toBeNull();
+    const spoiler = [...fixture.host.querySelectorAll('button')].find(
+      (button) => button.getAttribute('aria-label') === m.thread_reveal_spoiler(),
+    );
+    expect(spoiler?.getAttribute('aria-expanded')).toBe('false');
     expect(fixture.host.querySelector('details')?.hasAttribute('open')).toBe(false);
     expect(fixture.host.textContent).not.toContain('Private footnote');
     expect(fixture.host.querySelector('h2')?.id).not.toBe(headingId);

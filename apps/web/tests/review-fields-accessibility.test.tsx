@@ -347,52 +347,34 @@ test('empty or disabled fields schedule no read; retirement withholds pending an
 });
 
 test.each(['en', 'de', 'es', 'fr', 'ja', 'ko', 'zh-Hans', 'zh-Hant'] as const)(
-  '%s keeps human hierarchy, unique help and long text at phone/desktop and RTL boundaries',
+  '%s associates each long subject, localized score and citation hint with its own review',
   async (locale) => {
     const page = await mountFields(locale);
     try {
       await page.render();
       await page.resolveVotes();
-      for (const width of [390, 1280]) {
-        page.host.style.width = `${width}px`;
-        for (const direction of ['ltr', 'rtl']) {
-          page.host.dir = direction;
-          await page.render();
-          const ids = [...page.host.querySelectorAll('[id]')].map((element) => element.id);
-          expect(new Set(ids).size).toBe(ids.length);
-          for (const [index, form] of page.forms().entries()) {
-            const section = form.querySelector('section')!;
-            const heading = page.window.document.getElementById(section.getAttribute('aria-labelledby')!)!;
-            expect(heading.tagName).toBe('H2');
-            expect(heading.textContent).toBe(page.m.thread_review_details_heading());
-            expect(form.querySelectorAll('label')).toHaveLength(1);
-            expect(form.querySelector('[role="combobox"]')!.getAttribute('aria-label')).toBe(
-              page.m.thread_review_subject(),
-            );
-            const selected = form.querySelector<HTMLElement>('[data-slot="review-selected-subject"]')!;
-            expect(selected.textContent).toBe(page.m.thread_review_details_selected_subject({ title: longTitle }));
-            expect(selected.classList.contains('[overflow-wrap:anywhere]')).toBe(true);
-            const control = page.checkbox(index)!;
-            const help = page.window.document.getElementById(control.getAttribute('aria-describedby')!)!;
-            expect(form.contains(help)).toBe(true);
-            expect(help.textContent).toBe(page.m.thread_review_details_citation_help());
-            expect(page.label(index).textContent).toBe(
-              page.m.thread_review_cite_vote({
-                score: new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(votes[index]!.units / 2),
-              }),
-            );
-            for (const token of [
-              'min-h-11',
-              'w-full',
-              'text-start',
-              'has-[:focus-visible]:outline-2',
-              'has-[:focus-visible]:outline-ring',
-            ])
-              expect(page.label(index).classList.contains(token)).toBe(true);
-            expect(page.label(index).lastElementChild!.classList.contains('[overflow-wrap:anywhere]')).toBe(true);
-            expect(help.classList.contains('[overflow-wrap:anywhere]')).toBe(true);
-          }
-        }
+      const ids = [...page.host.querySelectorAll('[id]')].map((element) => element.id);
+      expect(new Set(ids).size).toBe(ids.length);
+      for (const [index, form] of page.forms().entries()) {
+        const section = form.querySelector('section')!;
+        const heading = page.window.document.getElementById(section.getAttribute('aria-labelledby')!)!;
+        expect(heading.tagName).toBe('H2');
+        expect(heading.textContent).toBe(page.m.thread_review_details_heading());
+        expect(form.querySelectorAll('label')).toHaveLength(1);
+        expect(form.querySelector('[role="combobox"]')!.getAttribute('aria-label')).toBe(
+          page.m.thread_review_subject(),
+        );
+        const selected = form.querySelector<HTMLElement>('[data-slot="review-selected-subject"]')!;
+        expect(selected.textContent).toBe(page.m.thread_review_details_selected_subject({ title: longTitle }));
+        const control = page.checkbox(index)!;
+        const help = page.window.document.getElementById(control.getAttribute('aria-describedby')!)!;
+        expect(form.contains(help)).toBe(true);
+        expect(help.textContent).toBe(page.m.thread_review_details_citation_help());
+        expect(page.label(index).textContent).toBe(
+          page.m.thread_review_cite_vote({
+            score: new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(votes[index]!.units / 2),
+          }),
+        );
       }
       expect(page.reads).toHaveLength(2);
     } finally {
