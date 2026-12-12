@@ -47,6 +47,12 @@ menu. Its UUID traversal cannot reorder the list. Retained pages bind to the key
 must obtain fresh observations. Larger catalogues continue through native streaming. A reservation that
 cannot cover the next operation yields readiness without a partial document.
 
+After final confirmation, a TypeList search body can carry `zoneStatistic: { count, relation: 'exact' }`.
+Books count the whole authorized selection across the complete NAME population, even when only a preview
+is displayed. Editions require a saved disjunct covering the type, an exhausted rank and a current canonical
+summary for every original. Each response obtains fresh proof. Streaming unions, page lengths and retained
+positions provide no total. An exact zero requires the same complete observation as a positive count.
+
 `union.ts` discovers every source through a common covered watermark, merges only that settled range and tests
 current OR membership. One unfinished canonical group retains its actual owner progress before the frontier;
 independent native true can settle OR within the completely discovered range. Partial discovery retains only

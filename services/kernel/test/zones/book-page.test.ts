@@ -136,18 +136,26 @@ test('the released Books starter keeps all saved scopes when a visitor refines i
         query = '?cursor=' + encodeURIComponent(next);
       }
     }
+    function list(page: Awaited<ReturnType<typeof read>>, node: string) {
+      const plan = planReads(platformRegistry, page.document as CompositionDocument, { subject: null });
+      const reads = page.reads as Record<
+        string,
+        { status: number; body: { subjects: { id: string }[]; next: string | null } }
+      >;
+      const slot = reads[plan.nodes[node]!]!;
+      expect(slot.status).toBe(200);
+      return slot.body;
+    }
     const filter = { node: 'works', property: 'schema:keywords', scheme: sourceScheme.id, concept: harem.id };
     const first = await read(home);
     expect(first.classifications).toContainEqual({ ...filter, label: expect.any(String) });
+    const preview = list(first, 'works');
+    expect(preview.subjects).toHaveLength(6);
+    expect(preview.next).toEqual(expect.any(String));
+    expect(preview).toHaveProperty('zoneStatistic', { count: 7, relation: 'exact' });
     const refined = await read({ ...home, target: { route: 'works' }, selection: { filters: [filter] } });
-    const plan = planReads(platformRegistry, refined.document as CompositionDocument, { subject: null });
-    const reads = refined.reads as Record<
-      string,
-      { status: number; body: { subjects: { id: string }[]; next: string | null } }
-    >;
-    const works = reads[plan.nodes.works!]!;
-    expect(works.status).toBe(200);
-    const ids = works.body.subjects.map((row) => row.id);
+    const works = list(refined, 'works');
+    const ids = works.subjects.map((row) => row.id);
     expect(ids).not.toContain(edition.id);
     expect(ids.sort()).toEqual(
       [
@@ -158,15 +166,23 @@ test('the released Books starter keeps all saved scopes when a visitor refines i
         subjects['B-tag-only'].id,
       ].sort(),
     );
-    expect(works.body.next).toBeNull();
+    expect(works.next).toBeNull();
+    expect(works).toHaveProperty('zoneStatistic', { count: 5, relation: 'exact' });
+
+    // This admitted concept is used only as a keyword. The genre predicate has a proven empty set.
+    const empty = await read({
+      ...home,
+      target: { route: 'works' },
+      selection: { filters: [{ ...filter, property: 'schema:genre' }] },
+    });
+    expect(list(empty, 'works')).toMatchObject({ subjects: [], zoneStatistic: { count: 0, relation: 'exact' } });
 
     // The same visitor must be able to open the edition excluded from the Work list.
     const editions = await read({ ...home, target: { route: 'editions' } });
-    const editionPlan = planReads(platformRegistry, editions.document as CompositionDocument, { subject: null });
-    const editionRead = (editions.reads as typeof reads)[editionPlan.nodes.editions!]!;
-    expect(editionRead.status).toBe(200);
-    expect(editionRead.body.subjects).toEqual([expect.objectContaining({ id: edition.id, type: 'bf:Instance' })]);
-    expect(editionRead.body.next).toBeNull();
+    const editionRead = list(editions, 'editions');
+    expect(editionRead.subjects).toEqual([expect.objectContaining({ id: edition.id, type: 'bf:Instance' })]);
+    expect(editionRead.next).toBeNull();
+    expect(editionRead).toHaveProperty('zoneStatistic', { count: 1, relation: 'exact' });
     expect(editions.classifications).toBeUndefined();
   } finally {
     await fixture.close();

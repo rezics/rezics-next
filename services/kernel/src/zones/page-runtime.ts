@@ -927,7 +927,9 @@ async function composeZonePage(
       };
     }
   }
-  await completeBooks?.confirm(preparation.replay?.position.rows);
+  // Only complete native observations can certify a slot. Retained windows carry no count.
+  const exactCounts = new Map<string, number>();
+  if (completeBooks) exactCounts.set(completeBooks.key, await completeBooks.confirm(preparation.replay?.position.rows));
   for (const [key, edition] of editions) {
     work.select(key, 'name', readCost(descriptors[key]!));
     await edition.confirm();
@@ -935,6 +937,8 @@ async function composeZonePage(
   if (observation) {
     if (!(await observation.current())) return zoneUnavailable();
     components.push(...observation.components);
+    // Each Edition key matched its canonical, readable summary and passed final currentness.
+    for (const [key, edition] of editions) exactCounts.set(key, edition.ids.length);
   }
   // The unfiltered menu has witnesses outside the selected rows. Verify them after all other page reads.
   if (classificationScan) {
@@ -968,12 +972,14 @@ async function composeZonePage(
   else await preparation.finish();
   for (const read of prepared) {
     const result = page.results[read.key];
+    const count = read.kind === 'search' ? exactCounts.get(read.key) : undefined;
     if (result?.status === 200 && result.body && typeof result.body === 'object')
       page.results[read.key] = {
         ...result,
         body: {
           ...result.body,
           next: read.position.exhausted ? null : continuation,
+          ...(count === undefined ? {} : { zoneStatistic: { count, relation: 'exact' } }),
           ...(bookContinuation && read.kind === 'search' && plan.nodes[bookContinuation.node] === read.key
             ? { bookContinuation }
             : {}),
