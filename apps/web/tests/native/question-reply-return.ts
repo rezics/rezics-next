@@ -177,9 +177,11 @@ export async function answerQuestionAndReturn({
     mark('open-exact-parent');
     await activate(replyRow(responder, openingPostId).getByRole('button', { name: 'Reply to this post', exact: true }));
     const composer = responder.getByRole('region', { name: 'Reply', exact: true });
-    await composer
-      .getByText(`Board, thread, or reply: ${openingPostId}`, { exact: true })
-      .waitFor({ state: 'visible' });
+    mark('confirm-exact-parent');
+    const parent = composer.locator(`[data-slot="reply-context"] a[href="#post-${openingPostId}"]`);
+    await expect(parent).toBeVisible();
+    await expect(parent).toHaveAccessibleName('In reply to a post');
+    await expect(composer.locator('[data-slot="conversation-composer"] > header')).toContainText(openingPostId);
     mark('type-in-mounted-editor');
     const editor = composer.locator(
       '.thread-post-editor:not(.thread-editor-pending) .ProseMirror[contenteditable="true"]',
