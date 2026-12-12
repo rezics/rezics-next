@@ -65,7 +65,7 @@ test('seller price revision through HTTP binds target intent preserves captured 
     'offer:read',
     'subject:read',
     'subject:create',
-    'board:create',
+    'realm:create',
     'thread:create',
     'post:revise',
     'edition:sell',
@@ -80,7 +80,7 @@ test('seller price revision through HTTP binds target intent preserves captured 
       {
         resource: { route: 0, id: GLOBAL_CONTEXT },
         subject: { kind: 'account', id: person.actor.accountId },
-        actions: ['offer:create', 'board:create', 'subject:create'],
+        actions: ['offer:create', 'realm:create', 'subject:create'],
         valid: '(,)',
         key: entryKey(),
       },
