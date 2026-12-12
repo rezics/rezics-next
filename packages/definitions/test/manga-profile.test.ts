@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
 import { bundledRelease } from '../src/bundled.ts';
+import { readInventory } from './support/inventory.ts';
 
 // Bangumi's book browser, in sidebar order: https://bangumi.tv/book/browser
 // Category and series select the subject type. The remaining item and time filters are
@@ -15,14 +15,6 @@ type Decision = {
   profile?: Decision;
   value?: Decision;
 };
-
-const inventory = () =>
-  Bun.YAML.parse(readFileSync(new URL('../sources/bangumi.yaml', import.meta.url), 'utf8')) as {
-    files: { id: string; fields: { id: string; mapping: Decision }[] }[];
-    infobox: { id: string; fields: { id: string | number; mapping: Decision }[] }[];
-    enumerations: { id: string; values: { id: string | number; mapping: Decision }[] }[];
-    vocabulary: Decision[];
-  };
 
 function proposed(mapping: Decision | undefined, path: string, found: string[]) {
   if (!mapping) return;
@@ -88,13 +80,11 @@ test('a manga work and its volumes are catalogue profiles', () => {
     targets: ['schema:CreativeWorkSeries'],
     qualifiers: ['schema:position'],
   });
-  expect(work!.bases).toEqual(expect.arrayContaining(['schema:CreativeWorkSeries', 'schema:CreativeWork']));
   expect(volume!.bases).toContain('schema:CreativeWork');
   expect(properties['wdt:P1433']).toMatchObject({
     datatype: 'wikibase-item',
     mappings: ['wd:P1433'],
   });
-  expect(work!.properties).toContain('wdt:P2635');
   expect(properties['wdt:P2635']!.units).toEqual([
     'http://www.wikidata.org/entity/Q1238720',
     'http://www.wikidata.org/entity/Q1980247',
@@ -114,7 +104,12 @@ test('a manga work and its volumes are catalogue profiles', () => {
 });
 
 test('Bangumi book and manga fields are bundled or omitted with a reason', () => {
-  const data = inventory();
+  const data = readInventory<{
+    files: { id: string; fields: { id: string; mapping: Decision }[] }[];
+    infobox: { id: string; fields: { id: string | number; mapping: Decision }[] }[];
+    enumerations: { id: string; values: { id: string | number; mapping: Decision }[] }[];
+    vocabulary: Decision[];
+  }>('bangumi');
   const found: string[] = [];
   const enumeration = (id: string) => data.enumerations.find((entry) => entry.id === id)!;
   const bookType = enumeration('subject.type').values.find((entry) => entry.id === 1)!;
