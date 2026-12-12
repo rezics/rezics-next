@@ -936,7 +936,6 @@ export function SubjectCommunityRegion({
                         now={now}
                         details={reviewDetails}
                         actions={actions}
-                        menu={menu}
                         book={bookReviews}
                         headingLevel={rowHeadingLevel}
                       />

@@ -3,7 +3,7 @@ import { cn } from '../utils';
 
 type NativeDisclosureProps = ComponentProps<'details'> & { label: ReactNode };
 
-type DisclosureLabelsProps = { moreLabel: string; lessLabel: string };
+type DisclosureLabelsProps = { moreLabel: string; lessLabel: ReactNode };
 
 /** The text for a native summary or a button that supplies aria-expanded. */
 export function DisclosureLabels({ moreLabel, lessLabel }: DisclosureLabelsProps) {

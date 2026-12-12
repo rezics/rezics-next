@@ -1,8 +1,10 @@
-import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { ContentItemFrame, ContentItemHeading, ContentItemTitleLink } from '@rezics/ui/content-item';
 import { ListRowControl } from '@rezics/ui/list-row';
 import { cn } from '@rezics/ui/utils';
-import { Star } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { Button } from '@rezics/ui/shadcn/button';
+import { ChevronUp, Star } from 'lucide-react';
 import { NativeTextDisclosure } from '@rezics/ui/native-disclosure';
 import { DocumentBody } from '../../document-body';
 import { NativeDocumentImage } from '../../threads/document-media-image';
@@ -38,15 +40,27 @@ function ReviewPassage({
   locale,
   children,
   retainDisclosure,
+  actionStart,
 }: {
   thread: CommunityThread;
   locale: string;
   children: ReactNode;
   retainDisclosure: boolean;
+  actionStart: RefObject<HTMLDivElement | null>;
 }) {
   const text = thread.reviewBody
-    ? documentExcerpt(thread.reviewBody, 1040, { maxParagraphs: Infinity, paragraphSeparator: '\n\n', plain: true })
+    ? documentExcerpt(thread.reviewBody, 1040, { maxParagraphs: Infinity, paragraphSeparator: '\n', plain: true })
     : { text: thread.summary, complete: !thread.reviewBodyTruncated };
+  // Empty paragraphs and embedded blank lines share the same six-line preview budget.
+  const previewText = text.text.replace(/\n\s*\n/gu, '\n');
+  const fullRef = useRef<HTMLDivElement>(null);
+  const [collapseTarget, setCollapseTarget] = useState<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    if (fullRef.current?.closest('details')?.open) setCollapseTarget(actionStart.current);
+  }, [actionStart]);
+  useLayoutEffect(() => {
+    if (collapseTarget) fullRef.current?.focus({ preventScroll: true });
+  }, [collapseTarget]);
   const previewRef = useRef<HTMLParagraphElement>(null);
   const [clipped, setClipped] = useState<boolean>();
   const canFit = text.complete && !retainDisclosure;
@@ -62,16 +76,21 @@ function ReviewPassage({
     const observer = new ResizeObserver(measure);
     observer.observe(preview);
     return () => observer.disconnect();
-  }, [text.text]);
+  }, [previewText]);
   const options = { locale: locale as never };
+  const collapseLabel = m.disclosure_show_less({}, options);
   return (
     <NativeTextDisclosure
       lang={thread.nativeCard?.presentation?.language ?? undefined}
       moreLabel={m.disclosure_show_more({}, options)}
-      lessLabel={m.disclosure_show_less({}, options)}
-      className={canFit && clipped === false ? '[&>details:not([open])]:hidden' : undefined}
+      lessLabel={<ChevronUp aria-label={collapseLabel} className="size-4" />}
+      onOpenChange={(open) => setCollapseTarget(open ? actionStart.current : null)}
+      className={cn(
+        canFit && clipped === false && '[&>details:not([open])]:hidden',
+        collapseTarget && '[&>details[open]>summary]:hidden!',
+      )}
       preview={
-        text.text ? (
+        previewText ? (
           <p
             ref={previewRef}
             data-content-item-slot="preview"
@@ -81,17 +100,47 @@ function ReviewPassage({
               clipped && '[mask-image:linear-gradient(to_bottom,black_91%,transparent)]',
             )}
           >
-            {text.text}
+            {previewText}
           </p>
         ) : null
       }
     >
-      {children}
+      <div ref={fullRef} tabIndex={-1} className="outline-none">
+        {children}
+      </div>
+      {collapseTarget &&
+        createPortal(
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label={collapseLabel}
+            onClick={() => {
+              const details = fullRef.current?.closest('details');
+              if (!details) return;
+              details.open = false;
+              details.querySelector('summary')?.focus();
+            }}
+          >
+            <ChevronUp aria-hidden="true" />
+          </Button>,
+          collapseTarget,
+        )}
     </NativeTextDisclosure>
   );
 }
 
-function SubjectReviewBody({ thread, href, locale }: { thread: CommunityThread; href: string; locale: string }) {
+function SubjectReviewBody({
+  thread,
+  href,
+  locale,
+  actionStart,
+}: {
+  thread: CommunityThread;
+  href: string;
+  locale: string;
+  actionStart: RefObject<HTMLDivElement | null>;
+}) {
   const native = thread.nativeCard;
   if (native && !native.presentation) return null;
   const options = { locale: locale as never };
@@ -134,7 +183,12 @@ function SubjectReviewBody({ thread, href, locale }: { thread: CommunityThread; 
     </div>
   );
   const content = (
-    <ReviewPassage thread={thread} locale={locale} retainDisclosure={!!media?.length || !!thread.reviewBodyTruncated}>
+    <ReviewPassage
+      actionStart={actionStart}
+      thread={thread}
+      locale={locale}
+      retainDisclosure={!!media?.length || !!thread.reviewBodyTruncated}
+    >
       {full}
     </ReviewPassage>
   );
@@ -160,7 +214,6 @@ export function SubjectReviewRow({
   now,
   details,
   actions,
-  menu,
   book = false,
   headingLevel,
 }: {
@@ -171,10 +224,10 @@ export function SubjectReviewRow({
   now: string;
   details: ReactNode;
   actions: ReactNode;
-  menu?: ReactNode;
   book?: boolean;
   headingLevel: 2 | 3;
 }) {
+  const actionStart = useRef<HTMLDivElement>(null);
   const suppliedProfile = useContext(SubjectReviewProfileContext)?.[thread.id];
   const profile =
     author && author.state !== 'deleted' && author.handle && author.id === suppliedProfile?.authorId
@@ -197,7 +250,7 @@ export function SubjectReviewRow({
     >
       <div
         data-slot="community-native-author"
-        className="flex min-w-0 flex-wrap items-start justify-between gap-3 self-start pe-10 md:flex-col md:pe-0"
+        className="flex min-w-0 flex-wrap items-start justify-between gap-3 self-start md:flex-col"
       >
         <Byline
           author={author}
@@ -214,10 +267,7 @@ export function SubjectReviewRow({
           )}
         </Byline>
         {profile?.follow && (
-          <div
-            data-slot="subject-review-profile-follow"
-            className="max-w-full shrink-0 [&_button]:min-w-28"
-          >
+          <div data-slot="subject-review-profile-follow" className="max-w-full shrink-0 [&_button]:min-w-28">
             {profile.follow}
           </div>
         )}
@@ -225,7 +275,7 @@ export function SubjectReviewRow({
       <div data-slot="subject-review-content" className="min-w-0 space-y-3">
         <div
           data-slot="subject-review-metadata"
-          className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 md:pe-10"
+          className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1"
         >
           <SubjectReviewScore thread={thread} locale={locale} book={book} />
           <time
@@ -235,7 +285,6 @@ export function SubjectReviewRow({
           >
             {timeText(thread.createdAt, now, locale)}
           </time>
-          <div className="absolute end-0 top-3 sm:top-4">{menu}</div>
         </div>
         {thread.title && (
           <ContentItemHeading
@@ -252,7 +301,13 @@ export function SubjectReviewRow({
             </ContentItemTitleLink>
           </ContentItemHeading>
         )}
-        <SubjectReviewBody key={thread.postRevisionId ?? thread.summary} thread={thread} href={href} locale={locale} />
+        <SubjectReviewBody
+          actionStart={actionStart}
+          key={thread.postRevisionId ?? thread.summary}
+          thread={thread}
+          href={href}
+          locale={locale}
+        />
         {profile?.tags?.length ? (
           <ul
             data-slot="subject-review-tags"
@@ -268,7 +323,13 @@ export function SubjectReviewRow({
             {m.board_feed_open_thread({}, options)}
           </a>
         )}
-        {actions ? <ListRowControl data-content-item-slot="actions">{actions}</ListRowControl> : null}
+        <ListRowControl
+          data-content-item-slot="actions"
+          className="flex items-center gap-2 [&:has(>div:only-child:empty)]:hidden"
+        >
+          <div ref={actionStart} className="shrink-0 empty:hidden" />
+          {actions}
+        </ListRowControl>
         {details}
       </div>
     </ContentItemFrame>

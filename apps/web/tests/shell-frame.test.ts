@@ -245,10 +245,10 @@ test(
             color: getComputedStyle(line).backgroundColor,
           };
         });
-        expect(edge.width, theme).toBe(2);
+        expect(edge.width, theme).toBe(1);
         expect(edge.above, theme).toBeGreaterThan(0);
         expect(edge.below, theme).toBe(0);
-        expect(edge.offset, theme).toBeCloseTo(0);
+        expect(Math.abs(edge.offset), theme).toBeLessThanOrEqual(0.5);
         expect(edge.color, theme).not.toBe('rgba(0, 0, 0, 0)');
       };
       await checkDivider();

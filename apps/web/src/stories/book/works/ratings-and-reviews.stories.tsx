@@ -169,10 +169,10 @@ export const CommunityReviewDisclosure: Story = {
     await expect(tail).not.toBeVisible();
     await userEvent.click(row.getByText(m.disclosure_show_more(), { exact: true }));
     await expect(detail).toHaveAttribute('open');
-    await expect(summary).toHaveFocus();
     await expect(tail).toBeVisible();
     await expect(second!.querySelector('details[open]')).toBeNull();
-    await userEvent.click(row.getByText(m.disclosure_show_less(), { exact: true }));
+    await userEvent.click(await row.findByRole('button', { name: m.disclosure_show_less() }));
+    await expect(summary).toHaveFocus();
     await expect(detail).not.toHaveAttribute('open');
     await expect(tail).not.toBeVisible();
     const follow = `${m.library_follow()}: ${atlasShowcaseReviewer.displayName}`;

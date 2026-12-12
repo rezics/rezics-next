@@ -171,6 +171,7 @@ export const ReviewActions: Story = {
       await waitFor(() => expect(menu).toHaveFocus());
     };
     const save = within(review).getByRole('button', { name: m.favorites_save() });
+    await expect(menu.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const openPicker = async () => {
       await userEvent.click(save);
       const picker = within(await portal.findByRole('dialog', { name: m.favorites_save_to() }));
@@ -562,10 +563,10 @@ export const CommunityReviewInteraction: Story = {
     const summary = detail.querySelector('summary')!;
     await userEvent.click(row.getByText(m.disclosure_show_more(), { exact: true }));
     await expect(detail).toHaveAttribute('open');
-    await expect(summary).toHaveFocus();
     await expect(full.getByText(openingTail)).toBeVisible();
     await expect(second!.querySelector('details[open]')).toBeNull();
-    await userEvent.click(row.getByText(m.disclosure_show_less(), { exact: true }));
+    await userEvent.click(await row.findByRole('button', { name: m.disclosure_show_less() }));
+    await expect(summary).toHaveFocus();
     await expect(detail).not.toHaveAttribute('open');
     await expect(full.getByText(openingTail)).not.toBeVisible();
   },
@@ -584,7 +585,7 @@ export const ExpandReview: Story = {
     await expect(row.getByText(tail, { selector: '[data-block-id]' })).not.toBeVisible();
     await userEvent.click(row.getByText(m.disclosure_show_more()));
     await expect(row.getByText(tail, { selector: '[data-block-id]' })).toBeVisible();
-    await userEvent.click(row.getByText(m.disclosure_show_less()));
+    await userEvent.click(await row.findByRole('button', { name: m.disclosure_show_less() }));
     await expect(row.getByText(tail, { selector: '[data-block-id]' })).not.toBeVisible();
     await userEvent.click(title);
     await expect(
