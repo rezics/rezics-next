@@ -13,9 +13,12 @@ occurrence with the same kind and source. A different document or Post requires 
 draft and publication retains its own exact selection and remains subject to current source access.
 
 The temporal store checks each changed index and occurrence payload against the permanent source before advancing
-the generation. For an original it checks the exact local manuscript revision and digest. Post attachment and
-release checks remain with the Post owner. Ordered reads validate decoded values against the enclosing catalogue
-and occurrence. An unavailable retained entry keeps its place without exposing a title or target.
+the generation. A new or repinned original requires an available local manuscript revision with its exact digest.
+After an individual chapter is erased, the author can still append or point-publish another chapter. A structural
+edit can carry the erased chapter only by copying the same value at each affected key from the selected snapshot.
+A removed occurrence cannot supply that proof. The unavailable slot exposes neither title nor target.
+Post attachment and release checks remain with the Post owner. Ordered reads validate decoded values against
+the enclosing catalogue and occurrence.
 
 Development maintenance reads only retained Post catalogue snapshots, sealed append prefixes and public manifests.
 It refuses original catalogues, which start with ordered drafts. The builder compares disclosed facts to their
