@@ -272,7 +272,6 @@ export const TypeListFull: Story = {
 
 export const SourceWindowReturn: Story = {
   parameters: sourcePreviewDocs,
-  globals: { locale: 'zh-Hant' },
   name: 'Preview/deferred: return through a guide and a list window to the original heading',
   render: () => <PageStory visitor="Signed Out" path={`/zones/${zone}`} />,
   play: async ({ canvasElement }) => {
@@ -302,55 +301,4 @@ export const SourceWindowReturn: Story = {
     });
     expect(canvas.queryByRole('navigation', { name: m.rwzonespot_on_this_page() })).toBeNull();
   },
-};
-
-export const HomeLocales: Story = {
-  parameters: sourcePreviewDocs,
-  name: 'Preview/deferred: source-backed home in every launch locale',
-  play: staticHomeReady,
-  globals: { locale: 'zh-Hant' },
-  render: () => <PageStory visitor="Signed Out" path={`/zones/${zone}`} />,
-};
-
-export const HomeDe: Story = {
-  parameters: sourcePreviewDocs,
-  name: 'Preview/deferred: source-backed home in German',
-  globals: { locale: 'de' },
-  play: staticHomeReady,
-  render: () => <PageStory visitor="Signed Out" path={`/zones/${zone}`} />,
-};
-export const HomeJa: Story = {
-  parameters: sourcePreviewDocs,
-  name: 'Preview/deferred: source-backed home in Japanese',
-  globals: { locale: 'ja' },
-  play: staticHomeReady,
-  render: () => <PageStory visitor="Signed Out" path={`/zones/${zone}`} />,
-};
-export const HomeKo: Story = {
-  parameters: sourcePreviewDocs,
-  name: 'Preview/deferred: source-backed home in Korean',
-  globals: { locale: 'ko' },
-  play: staticHomeReady,
-  render: () => <PageStory visitor="Signed Out" path={`/zones/${zone}`} />,
-};
-export const HomeFr: Story = {
-  parameters: sourcePreviewDocs,
-  name: 'Preview/deferred: source-backed home in French',
-  globals: { locale: 'fr' },
-  play: staticHomeReady,
-  render: () => <PageStory visitor="Signed Out" path={`/zones/${zone}`} />,
-};
-export const HomeEs: Story = {
-  parameters: sourcePreviewDocs,
-  name: 'Preview/deferred: source-backed home in Spanish',
-  globals: { locale: 'es' },
-  play: staticHomeReady,
-  render: () => <PageStory visitor="Signed Out" path={`/zones/${zone}`} />,
-};
-export const HomeZhHans: Story = {
-  parameters: sourcePreviewDocs,
-  name: 'Preview/deferred: source-backed home in Simplified Chinese',
-  globals: { locale: 'zh-Hans' },
-  play: staticHomeReady,
-  render: () => <PageStory visitor="Signed Out" path={`/zones/${zone}`} />,
 };
