@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useCallback } from 'react';
-import { expect, within } from 'storybook/test';
+import { expect, fn, within } from 'storybook/test';
 import { ErasureProgressView } from '../../../accounts/erasure-progress/view';
 import { AccountErasurePage } from '../../../accounts/erasure-progress/page';
 import type { ErasureStatus, Page } from '../../../accounts/erasure-progress/data';
@@ -84,6 +84,31 @@ const ready = (value: ErasureStatus): Page => ({
   value,
 });
 export const Pending: Story = { args: { page: ready(value) } };
+export const ReviewPendingOnPhone: Story = {
+  parameters: {
+    viewport: { options: { phone390: { name: 'Phone 390', styles: { width: '390px', height: '844px' } } } },
+  },
+  globals: { viewport: { value: 'phone390', isRotated: false } },
+  args: {
+    page: ready({ ...value, pendingParticipants: ['access', 'auth', 'library', 'content', 'community'] }),
+    reload: fn(),
+  },
+  play: async ({ canvasElement, args, userEvent }) => {
+    const main = within(await within(canvasElement).findByRole('main'));
+    const jump = main.getByRole('link', { name: m.author_erasure_view_progress() });
+    const refresh = main.getByRole('button', { name: m.erasure_reload() });
+    const progress = main.getByRole('region', { name: m.erasure_title() });
+    jump.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(progress).toHaveFocus();
+    await expect(within(progress).getByText(m.erasure_not_reported())).toBeVisible();
+    expect(args.reload).not.toHaveBeenCalled();
+    await userEvent.tab({ shift: true });
+    await expect(refresh).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    expect(args.reload).toHaveBeenCalledTimes(1);
+  },
+};
 export const MissingParticipantProof: Story = {
   args: { page: ready({ ...value, pendingParticipants: [], lateItems: false, effectsFrontier: false }) },
 };

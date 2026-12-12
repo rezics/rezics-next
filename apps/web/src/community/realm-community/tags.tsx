@@ -21,6 +21,7 @@ import { useRealmPageLifetime } from '../realm-page-lifetime';
 import { useDiscoveryNavigation } from './discovery-navigation';
 import { readRealmTags } from './tag-transport';
 import { useTagFilter } from './tag-filter';
+import { TagReference } from './tag-reference';
 import { TagDirectory, tagPaging } from './tag-directory';
 import { realmTagAddress, tagsHref, type RealmTagAddress } from './tag-address';
 
@@ -56,6 +57,9 @@ function TaggedDiscussions({
           >
             <bdi>{selected.name}</bdi>
           </h2>
+        </div>
+        <FollowTargetControl key={selected.id} targetId={selected.id} disabled={!current()} />
+        <div className="flex min-w-0 basis-full flex-wrap items-center gap-x-4 gap-y-2">
           <a
             className="inline-flex min-h-11 items-center gap-1 rounded-sm text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
             href={subjectHref({ id: selected.id, label: selected.name }, locale).href}
@@ -64,8 +68,8 @@ function TaggedDiscussions({
             {m.rw_discover_concept()}
             <ArrowUpRight aria-hidden="true" className="size-3.5" />
           </a>
+          <TagReference id={selected.id} path={path} current={current} />
         </div>
-        <FollowTargetControl key={selected.id} targetId={selected.id} disabled={!current()} />
       </header>
       {control}
       {matches.length ? (
@@ -265,7 +269,7 @@ export function RealmCommunityTags({ realm }: { realm: RealmHome }) {
               )}
             </div>
           ) : null}
-          <TagDirectory page={page} path={path} address={address} locale={locale} />
+          <TagDirectory page={page} path={path} address={address} locale={locale} current={resultCurrent} />
         </div>
       </div>
     );

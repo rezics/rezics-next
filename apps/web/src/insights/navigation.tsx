@@ -1,4 +1,5 @@
 import { buttonVariants } from '@rezics/ui/shadcn/button';
+import { useRouter, type AnyRouter } from '@tanstack/react-router';
 import {
   ArrowLeft,
   BookOpen,
@@ -10,18 +11,157 @@ import {
   LayoutDashboard,
   type LucideIcon,
 } from 'lucide-react';
+import { useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { m } from '../paraglide/messages.js';
 import { localizeHref } from '../paraglide/runtime.js';
 import { ShellContextNavigation } from '../shell/contextual-navigation';
 import { shellNavigationLinkClass } from '../shell/navigation-view';
 import type { Days } from './activity';
-import type { Scope } from './contract';
+import type { Result, Scope } from './contract';
 import { bookInsightsHref, queueHref } from './links';
 
-type Props = { scope: Scope; days: Days; ready: boolean };
+type Selection = { range: 'current' | 'previous'; day: number | null; action: string };
+type Origin = {
+  reader: string;
+  days: Days;
+  source: string;
+  sourceKey: string;
+  target: string;
+  targetKey: string;
+  selection: Selection;
+};
+
+// One pair of local history entries. No rows, authorization or return data travel with the destination.
+const origins = new WeakMap<AnyRouter, Origin>();
+
+function ordinary(event: MouseEvent, link: HTMLAnchorElement) {
+  return (
+    !event.defaultPrevented &&
+    event.button === 0 &&
+    !event.altKey &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    !event.shiftKey &&
+    (!link.target || link.target === '_self') &&
+    !link.hasAttribute('download')
+  );
+}
+
+function matches(origin: Origin, router: AnyRouter, reader: string, days: Days) {
+  const { href, state } = router.history.location;
+  return (
+    origin.reader === reader &&
+    origin.days === days &&
+    origin.source === href &&
+    origin.sourceKey === state.__TSR_key
+  );
+}
+
+export type RecordVisit = ReturnType<typeof useRecordVisit>;
+
+export function useRecordVisit(reader: string, days: Days, result: Result | null) {
+  const router = useRouter();
+  const root = useRef<HTMLElement>(null);
+  const moved = useRef(false);
+  const [arrival, setArrival] = useState(() => {
+    const origin = origins.get(router);
+    return origin && matches(origin, router, reader, days) ? origin : undefined;
+  });
+  const returning = arrival && matches(arrival, router, reader, days) && origins.get(router) === arrival;
+
+  useLayoutEffect(() => {
+    if (!arrival) return;
+    const page = root.current;
+    if (!page) return;
+    const document = page.ownerDocument;
+    const resting = () => document.activeElement === document.body || document.activeElement?.id === 'main-content';
+    if (!returning || result) {
+      if (origins.get(router) === arrival) origins.delete(router);
+      setArrival(undefined);
+      if (returning && (result?.kind === 'book' || result?.kind === 'realm') && !moved.current && resting()) {
+        const action = Array.from(page.querySelectorAll<HTMLAnchorElement>('a[data-content-item-link]')).find(
+          (link) => link.dataset.contentItemLink === arrival.selection.action,
+        );
+        const target = action ?? page.querySelector<HTMLElement>('[data-event-heading]');
+        target?.focus({ preventScroll: true });
+        target?.scrollIntoView?.({ block: 'nearest' });
+      }
+      return;
+    }
+    const cancel = () => {
+      moved.current = true;
+    };
+    const focus = () => {
+      if (!resting()) cancel();
+    };
+    document.addEventListener('focusin', focus, true);
+    document.addEventListener('keydown', cancel, true);
+    document.addEventListener('pointerdown', cancel, true);
+    document.addEventListener('wheel', cancel, true);
+    return () => {
+      document.removeEventListener('focusin', focus, true);
+      document.removeEventListener('keydown', cancel, true);
+      document.removeEventListener('pointerdown', cancel, true);
+      document.removeEventListener('wheel', cancel, true);
+    };
+  }, [router, arrival, result, returning]);
+
+  function open(event: MouseEvent, range: Selection['range'], day: number | null) {
+    const link =
+      event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[data-content-item-link]') : null;
+    const action = link?.dataset.contentItemLink;
+    const target = link?.getAttribute('href');
+    if (!link || !action || !target || !ordinary(event, link)) return;
+    const from = router.history.location;
+    const sourceKey = from.state.__TSR_key;
+    const resolved = router.state.resolvedLocation;
+    if (!sourceKey || !resolved || sourceKey !== resolved.state.__TSR_key || from.href !== resolved.publicHref) return;
+    event.preventDefault();
+    origins.delete(router);
+    const stop = router.history.subscribe(({ location, action: navigation }) => {
+      stop();
+      const targetKey = location.state.__TSR_key;
+      if (
+        navigation.type === 'PUSH' &&
+        targetKey &&
+        location.href === target &&
+        location.state.__TSR_index === from.state.__TSR_index + 1
+      )
+        origins.set(router, {
+          reader,
+          days,
+          source: from.href,
+          sourceKey,
+          target,
+          targetKey,
+          selection: { range, day, action },
+        });
+    });
+    void router.navigate({ href: target }).finally(stop);
+  }
+
+  function back(event: MouseEvent<HTMLAnchorElement>) {
+    const origin = origins.get(router);
+    const { href, state } = router.history.location;
+    if (
+      origin?.reader === reader &&
+      origin.targetKey === state.__TSR_key &&
+      origin.target === href &&
+      ordinary(event, event.currentTarget) &&
+      router.history.canGoBack()
+    ) {
+      event.preventDefault();
+      router.history.back();
+    }
+  }
+
+  return { root, open, back, selection: returning ? arrival?.selection : undefined };
+}
+
+type Props = { scope: Scope; days: Days; ready: boolean; visit: RecordVisit | undefined };
 type Destination = [LucideIcon, string, string];
 
-export function WorkspaceNavigation({ scope, days, ready }: Props) {
+export function WorkspaceNavigation({ scope, days, ready, visit }: Props) {
   const realm = scope.kind === 'realm';
   const links: Destination[] = realm
     ? [
@@ -84,6 +224,7 @@ export function WorkspaceNavigation({ scope, days, ready }: Props) {
           className: '-ms-2 h-auto min-h-10 max-w-full px-2 text-start whitespace-normal pointer-coarse:min-h-11',
         })}
         href={localizeHref(back)}
+        onClick={scope.kind === 'version' && ready ? visit?.back : undefined}
       >
         <ArrowLeft aria-hidden className="size-4 shrink-0" />
         {label}

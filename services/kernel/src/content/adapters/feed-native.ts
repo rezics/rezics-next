@@ -31,7 +31,7 @@ import { readFeedViewerFollows } from './feed-follows.ts';
 import { createFeedQuestionSession } from '../feed-question.ts';
 import { openFollowingRealm, type FollowingRealm } from '../feed-realm.ts';
 import { openRealmSubjectPopulation, type RealmSubjectPopulation } from '../feed-subject-scope.ts';
-import { prepareRealmCategoryMatch } from '../realm-category-match.ts';
+import { createRealmCategoryMatcher } from '../realm-category-match.ts';
 import type { FeedDependencies, FeedNativeSuppliers, FeedProducerCapabilities } from './feed-capabilities.ts';
 export type { FeedDependencies } from './feed-capabilities.ts';
 import { isDiscoveryReview, isFollowingPost, isFollowingThread } from '../core/index.ts';
@@ -168,7 +168,6 @@ export function createNativeFeedPorts(
   const content = { ...deps, access: deps.contentAccess };
   const contextSources = new Map<string, Readonly<{ thread: ThreadView; post?: PostEntry }>>();
   const activitySources = new Map<string, ActivityRef>();
-  const categoryMatches = new Map<string, NonNullable<Awaited<ReturnType<typeof prepareRealmCategoryMatch>>>>();
   const contextWitnesses = new Map<string, string>();
   let contextReferences: Array<FeedContentContextReference & { source: 'discovery' | 'following' }> = [];
   let initialActivity: Awaited<ReturnType<ReturnType<typeof createConversationActivityBatch>['select']>> = [];
@@ -182,20 +181,24 @@ export function createNativeFeedPorts(
     );
   }
 
-  async function categoryCurrent(item: FeedItem, actor: Actor, deadline: number): Promise<boolean> {
-    if (activitySources.get(item.id)?.target.type !== 'realm_category') return true;
-    const match = categoryMatches.get(item.id);
-    const original = contextSources.get(item.id)?.thread.firstPost;
-    if (!match || original?.availability !== 'available') return false;
-    const current = await readThreadSearchMetadata(content, original.threadId, {
+  async function categoryCurrent(
+    activity: ActivityRef,
+    actor: Actor,
+    deadline: number,
+    matchesCategory: ReturnType<typeof createRealmCategoryMatcher>,
+  ): Promise<boolean> {
+    if (activity.target.type !== 'realm_category') return true;
+    const thread = contextSources.get(activity.id)?.thread;
+    if (thread?.firstPost.availability !== 'available') return false;
+    const current = await readThreadSearchMetadata(content, thread.firstPost.threadId, {
       actor,
       deadline,
-      authorRealmId: match.realmId,
+      authorRealmId: thread.placeId,
     });
     return (
-      current.value?.openingId === original.id &&
-      current.value.openingRevisionId === original.revisionId &&
-      (await match.current())
+      current.value?.openingId === thread.firstPost.id &&
+      current.value.openingRevisionId === thread.firstPost.revisionId &&
+      (await matchesCategory(thread, activity.target.id))
     );
   }
 
@@ -208,10 +211,11 @@ export function createNativeFeedPorts(
       if (scope === 'all' || activity.target.type === 'realm' || activity.target.type === 'realm_category')
         selected.set(item.id, activity);
     }
+    const matchesCategory = createRealmCategoryMatcher(content, actor, deadline);
     const matches = await Promise.all(
       items.map(async (item) => {
         const activity = selected.get(item.id);
-        return activity && (await categoryCurrent(item, actor, deadline)) ? activity : null;
+        return activity && (await categoryCurrent(activity, actor, deadline, matchesCategory)) ? activity : null;
       }),
     );
     const supported = await followedActivities(
@@ -229,6 +233,7 @@ export function createNativeFeedPorts(
     summaries: ReadonlyMap<string, FeedPublicSummary | null>,
     threads: ReadonlyMap<string, ThreadView | null>,
     authors: Map<string, string>,
+    matchesCategory: ReturnType<typeof createRealmCategoryMatcher>,
     followingRealm?: FollowingRealm,
   ): Promise<FeedItem | null> {
     const object = activity.object;
@@ -243,20 +248,11 @@ export function createNativeFeedPorts(
         !thread.subjectIds.includes(activity.target.id)
       )
         return null;
+      if (followingRealm && followingRealm.realmId !== thread.placeId) return null;
       if (activity.target.type === 'realm_category') {
         if (object.kind !== 'thread' || thread.kind !== 'discussion') return null;
-        const match = await prepareRealmCategoryMatch(
-          content,
-          actor,
-          { categoryId: activity.target.id },
-          thread.subjectIds,
-          deadline,
-        );
-        if (!match) return null;
-        if (thread.placeId !== match.realmId) return null;
-        categoryMatches.set(activity.id, match);
+        if (!(await matchesCategory(thread, activity.target.id))) return null;
       }
-      if (followingRealm && followingRealm.realmId !== thread.placeId) return null;
       if (activity.target.type === 'realm' && activity.target.id !== thread.placeId) return null;
       let entry = thread.firstPost;
       let postAt = thread.createdAt;
@@ -484,12 +480,22 @@ export function createNativeFeedPorts(
         const disclosed = threadRead.value;
         const threads = new Map(threadIds.map((id, index) => [id, disclosed[index]!.value]));
         const authorIds = new Map<string, string>();
+        const matchesCategory = createRealmCategoryMatcher(content, actor, input.deadline);
         const hydrated = await Promise.all(
           page.activities.map(async (activity) => {
             if (!initialSupport.has(activity.id)) return { item: null };
             try {
               return {
-                item: await hydrate(activity, actor, input.deadline, summaries, threads, authorIds, realm),
+                item: await hydrate(
+                  activity,
+                  actor,
+                  input.deadline,
+                  summaries,
+                  threads,
+                  authorIds,
+                  matchesCategory,
+                  realm,
+                ),
               };
             } catch (error) {
               if (
@@ -703,7 +709,7 @@ export function createNativeFeedPorts(
               thread.firstPost.availability !== 'available' ||
               (discussionSubject !== undefined &&
                 (!visibleSubjects?.has(discussionSubject) || !thread.subjectIds.includes(discussionSubject))) ||
-              (categoryMatches.has(reference.key) &&
+              (activitySources.get(reference.key)?.target.type === 'realm_category' &&
                 (original?.firstPost.availability !== 'available' ||
                   thread.placeId !== original.placeId ||
                   thread.firstPost.revisionId !== original.firstPost.revisionId))

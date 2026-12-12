@@ -8,7 +8,7 @@ The [Search owner](../search/README.md) retains authority over Search controls. 
 
 Home takes the catalogue choice from the current Realm head. A null Context leaves discussions,
 membership, Realm following, About, Tags and admitted Polls available under their own rules. Neither
-address mounts scoped Search, its header preset, the reading preview, Publications or Characters.
+address mounts scoped Search, its header preset, the reading preview, Publications or Categories.
 A direct catalogue link explains the missing configuration. Managers can open Settings with the
 same public return address. An empty shelf alone says nothing about configuration.
 
@@ -47,7 +47,7 @@ Thread poll. The Thread offers a return only when its current Board belongs to t
 retains the platform grant. That return restores the exact status and cursor. Catalogue Search uses its own return
 allowlist and cursor.
 
-## Realm discussions and Characters
+## Realm discussions and categories
 
 Both Realm home addresses offer **All discussions** when the admitted preview is incomplete, including a
 sparse preview. The link opens `/realms/{id}/discussions` in the same locale. A complete, empty public home
@@ -68,18 +68,24 @@ retire the old result. The Thread breadcrumb can return to the same list window 
 focus to the admitted opener or the list heading if the opener has disappeared. A reader change or a new focus
 choice cancels restoration.
 
-The discussion list uses the Realm identity read to decide whether to offer Characters. For a configured
-Realm, the Categories URL (`?view=categories`) opens Characters directly. A Character opens its Subject
-discussion in the Realm. Each link carries the [supplying shelf](realm-page-lifetime.md#selected-shelf-return).
-The category follow control requires the shelf's own target. Show the supplied Subjects in shelf order
-as compact rows. Explain the discussion destination once above the list and keep it in each link's
-accessible description. Give the name room to wrap. A supplied image keeps the shared cover's disclosure
-controls. Without a usable image, use a small character icon. Continuation and the return address focus
-the relevant row. Scrolling belongs to the page.
+A configured Realm offers **Categories** from Home and its discussions. The directory at
+`?view=categories` gives each category a purpose and up to three different names from the current Home
+publication window. It makes no shelf reads. A missing example says nothing about how many entries
+the category holds. The [native category contract](../../../../services/kernel/src/community/README.md#realm-home-publication-shelf)
+determines which published entries belong here.
 
-**Latest in this Realm** uses the independent Home preview, with public reply counts only. A narrow layout
-places it after Characters. An empty, expired or unavailable category leaves these discussions usable.
-Neither list hydrates individual rows.
+- **Characters** groups fictional characters. **Works** includes books, films, games and other released
+  subtypes of CreativeWork. **Concepts** groups encyclopedia entries about ideas and topics.
+- Each category opens its own [shelf](realm-page-lifetime.md#selected-shelf-return). Following requires
+  the identity on that category's current response. A sparse window can still offer a continuation.
+  The All categories link reopens the directory. Browser Back can restore the exact category link.
+- A row opens the Subject discussion in this Realm. Its return preserves the category, the native
+  cursor that supplied this Subject and the row. Cover disclosure remains independent of navigation.
+  Selecting a Concept here does not select the discussion tag with the same name.
+
+**Latest in this Realm** stays alongside the directory or the selected category and follows it on a
+narrow screen. It uses the independent Home preview, including disclosed reply counts. An empty, expired
+or unavailable category leaves those discussions usable. Neither list hydrates individual rows.
 
 ## Realm discussion tags
 
@@ -91,6 +97,13 @@ up to six Concepts cannot establish a ranking across the directory. A tag select
 openings here. Show the selected discussions first, with the directory beside them or below on a phone.
 A separate link opens the Concept itself. Signed-out visitors can sign in and return to the same view.
 A reader without the grant sees neither a tag label nor any matching discussions.
+
+Filtering names is immediate and local to this directory window. **Find more concepts** explicitly
+asks for one bounded page of global suggestions and keeps only Concepts. Choosing one requests the
+exact Concept in this Realm. Only a current tag selection supplies a name, follow action, Concept
+destination and Copy link in the discussion pane. A suggested Concept can have no visible opening here.
+Search text stays in the local input. A copied address contains only the localized Realm path, Tags view
+and selected Concept. It confers no access and starts from the first page.
 
 Choosing another `tag` preserves `tagCursor` and starts its discussions from the beginning. Directory paging
 keeps the selection and `threadCursor`, even when the selected Concept leaves the visible directory.

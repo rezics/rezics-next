@@ -14,26 +14,25 @@ import type { SubjectPageData } from '../../features/pages/subject';
 import type { FakeRoute } from '../fake-modules';
 import { classicBookDefinitions, classicSubjectRead } from '../fixtures/classic-books';
 import { isRecord, languageList } from './languages';
-import { interfaceCharacters, interfaceRealmHome, interfaceRealmId } from './realm-home-interface';
+import { interfaceRealmHome, interfaceRealmId, interfaceWork } from './realm-home-interface';
 import { communityCharacter, communityCurrentEntry, communityThreadPage } from './subject-community';
 
 function checkedProfile(value: unknown): asserts value is PresentationProfile {
-  if (validateProfile(platformRegistry, value).length) throw new Error('Invalid Character presentation profile');
+  if (validateProfile(platformRegistry, value).length) throw new Error('Invalid Realm Subject presentation profile');
 }
 
-// Resolve both the Character title and its discussion in the Realm that supplied the shelf.
-const characterPage: FakeRoute['story'] = async ({ request }) => {
+// The discussion and its overview must resolve the same disclosed adoption and Realm context.
+const categorySubjectPage: FakeRoute['story'] = async ({ request }) => {
   const input: unknown = await request.json();
   if (!isRecord(input) || !isRecord(input.target) || input.target.realm !== interfaceRealmId) return;
   if (input.target.board !== undefined || input.continuation !== undefined) return;
   const { subject, view = 'overview' } = input.target;
   if (view !== 'overview' && view !== 'discussion') return;
-  const locale = languageList(input.languages)[0] ?? 'en';
-  const item = interfaceCharacters(locale).items.find(({ summary }) => summary.id === subject);
-  if (!item) return;
-  const { summary } = item;
-  const { id, type } = summary;
-  const { realm } = interfaceRealmHome(false);
+  const languages = languageList(input.languages);
+  const { realm, publications } = interfaceRealmHome(false, languages);
+  const summary = publications.items.find(({ publication }) => publication.subjectId === subject)?.summary;
+  if (!summary?.label) return;
+  const { id, type, label } = summary;
   const { release, digest } = classicBookDefinitions;
   const context: SelectedContext = {
     id: realm.contextId,
@@ -49,7 +48,7 @@ const characterPage: FakeRoute['story'] = async ({ request }) => {
   for (const [key, read] of Object.entries(plan.reads)) {
     if (read.kind === 'subject') {
       const body: SubjectRead =
-        id === communityCharacter.id
+        id === interfaceWork.id || id === communityCharacter.id
           ? {
               subject: {
                 id,
@@ -58,8 +57,8 @@ const characterPage: FakeRoute['story'] = async ({ request }) => {
                 release: digest,
                 context: context.id,
                 resolution: {},
-                labels: { en: communityCharacter.label },
-                descriptions: {},
+                labels: id === interfaceWork.id ? interfaceWork.labels : { [label.language]: label.value },
+                descriptions: id === interfaceWork.id ? interfaceWork.descriptions : {},
                 aliases: {},
                 statements: {},
                 relationCounts: {},
@@ -69,21 +68,21 @@ const characterPage: FakeRoute['story'] = async ({ request }) => {
               related: {},
               account: null,
             }
-          : classicSubjectRead(id, locale, context.id);
+          : classicSubjectRead(id, label.language, context.id);
       reads[key] = { status: 200, body };
     } else if (read.kind === 'subjectThreads') {
-      const character = { id, label: summary.label.value };
+      const target = { id, label: label.value };
       const entry = request.headers.has('authorization')
         ? undefined
-        : communityCurrentEntry(read.threadKind, character, read.place, 'sign-in');
-      const page = communityThreadPage(read.threadKind, character, [], null, read.place, entry);
+        : communityCurrentEntry(read.threadKind, target, read.place, 'sign-in');
+      const page = communityThreadPage(read.threadKind, target, [], null, read.place, entry);
       reads[key] = {
         status: 200,
         body: {
           ...page,
           context: {
             ...page.context,
-            subject: { ...page.context.subject, label: summary.label },
+            subject: { ...page.context.subject, label },
             place: { kind: 'realm', id: realm.realmId, title: realm.title, headRevisionId: realm.headRevisionId },
           },
         },
@@ -105,4 +104,4 @@ const characterPage: FakeRoute['story'] = async ({ request }) => {
   return { status: 200, ...page };
 };
 
-export const routes: FakeRoute[] = [{ method: 'POST', path: '/v1/pages:read', story: characterPage }];
+export const routes: FakeRoute[] = [{ method: 'POST', path: '/v1/pages:read', story: categorySubjectPage }];

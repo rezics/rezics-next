@@ -11,9 +11,16 @@ parallel Semantic UI implementation and this surface introduces no catalogue, gr
 
 `contexts/choice-native.ts` reuses `community/setup-context-native.ts`'s installed strict 20-row directory reader.
 It adds query256/cursor4096 admission and independent generated `GET /v1/contexts/:id/lifecycle` resolution.
-Directory reads always request `deleted:false`, one page per explicit Search/Next, retaining the native opaque next
-even on sparse pages. A directory label never grants read or accept authority. Choosing Global is explicit and uses
+Directory reads always request `deleted:false`, one page per explicit search, page step or resume. Retain the
+opaque next cursor even on sparse pages. A directory label never grants read or accept authority. Choosing Global is explicit and uses
 the same independent lifecycle resolution. Missing labels get localized unnamed wording rather than requiring UUIDs.
+
+The current choice stays visible while changing Context. Keep only the search text and up to five page addresses
+across provider or status edits in this visit. Reopening the lookup reads the last visited page again. Search
+starts from the beginning. Show exact references alongside matching or unnamed labels and identify the current
+row by ID. Cancel or Escape retires the lookup and returns focus to Change Context without disturbing checked
+suggestions. Selecting a replacement, including Global, retires the queue before the lifecycle read. A refused
+current Context or a new reader discards the selection, lookup and previous results.
 
 The form offers Bangumi (`bangumi`), VNDB (`vndb`), Open Library (`open-library`) and Wikidata (`wikidata`), from the
 [importer registration contract](../../../../../services/importer/README.md). The CLI's `openlibrary` provider option

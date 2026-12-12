@@ -1,12 +1,15 @@
 import { Cover, usableCoverVariants } from '@rezics/ui/cover';
 import { ListRow, ListRowLink } from '@rezics/ui/list-row';
-import { ArrowRight, UserRound } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { useId, type MouseEvent } from 'react';
 import { m } from '../../paraglide/messages.js';
-import type { CommunityVisitApplication } from '../contract/visit';
+import type { CommunityVisitApplication, RealmPublicationCategory } from '../contract/visit';
 import type { PublishedSubject } from '../realm-page-model';
+import { realmShelfRow } from '../realm-reading-return';
+import { categoryPresentation, subjectTitle } from './category-presentation';
 
-export function CharacterRow({
+export function CategoryRow({
+  category,
   application,
   subject,
   realmId,
@@ -14,6 +17,7 @@ export function CharacterRow({
   itemRef,
   current,
 }: {
+  category: RealmPublicationCategory;
   application: Pick<CommunityVisitApplication, 'locale' | 'publicationHref' | 'coverSrc'>;
   subject: PublishedSubject;
   realmId: string;
@@ -23,12 +27,8 @@ export function CharacterRow({
 }) {
   const label = useId();
   const { locale, publicationHref, coverSrc } = application;
-  const title =
-    subject.labels[locale] ||
-    subject.label ||
-    subject.labels.en ||
-    Object.values(subject.labels)[0] ||
-    m.library_subject_unavailable();
+  const title = subjectTitle(subject, locale) ?? m.library_subject_unavailable();
+  const { icon: Icon } = categoryPresentation[category];
   const href = publicationHref({ id: subject.id, label: title }, realmId, back, locale, 'discussion');
   function guard(event: MouseEvent<HTMLElement>) {
     if (!current()) event.preventDefault();
@@ -36,7 +36,7 @@ export function CharacterRow({
 
   return (
     <ListRow
-      id={`realm-character-${subject.id}`}
+      id={`realm-${realmShelfRow[category]}-${subject.id}`}
       ref={itemRef}
       tabIndex={-1}
       className="flex min-h-11 min-w-0 scroll-my-28 items-center gap-3 rounded-lg px-2 py-2 sm:min-h-14 focus-visible:outline-2 focus-visible:outline-ring"
@@ -54,7 +54,7 @@ export function CharacterRow({
         <Cover
           size="xs"
           className="pointer-events-none [&_button]:pointer-events-auto"
-          ratio="1:1"
+          ratio={category === 'works' ? '2:3' : '1:1'}
           decorative
           subject={{ id: subject.id, title, types: subject.types }}
           cover={subject.cover}
@@ -62,7 +62,7 @@ export function CharacterRow({
           labels={{ withheld: m.subject_cover_withheld(), reveal: m.subject_cover_reveal() }}
         />
       ) : (
-        <UserRound aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
+        <Icon aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
       )}
       <div className="min-w-0 flex-1">
         <h3 id={label} className="text-base leading-snug font-semibold wrap-anywhere">

@@ -121,8 +121,11 @@ native limits. Current authority and derived-term eligibility belong to the serv
 visible, and a profile link appears only when the existing canonical account lookup supplies it.
 
 Discard restores only the selected language's local draft; an added language without stored terms stays removable,
-even after discard. The unsaved-language review lists explicit field choices, including invalid or unchanged-value
-replacements, and lets the contributor return to each language. Both local reset actions lock during submission,
+even after discard. Review edits leads to the unsaved fields across all languages, including invalid and
+unchanged-value replacements. Blank entries and intended removals stay distinct. Field actions return to the
+chosen language and control. A numbered alias selects just that line in the original textarea, including a
+blank line. Indexed validation messages use the same selection and retain separate targets for repeated text.
+Review and return preserve sibling drafts and never send changes. Both local reset actions lock during submission,
 uncertain delivery and stale comparison; they never delete stored terms or send a request.
 
 A definite stale or conflicting write, or an explicit current comparison, opens a three-way resolution workspace.

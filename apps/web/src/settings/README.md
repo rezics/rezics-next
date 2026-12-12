@@ -19,6 +19,14 @@ Visited panels stay mounted, hidden and inert for the same viewer. Back and Forw
 original commands and failed requests. Withdrawing admission removes the affected panel. A retired session removes
 the private navigation, identity and all its panels. The shell never receives account data for navigation state.
 
+The Settings header links back to other admitted sections whose mounted editors still require a departure
+decision. These links use the existing section selection and show only labels. They never replay a save or
+expose draft values. Library view defaults return to Display and Collection privacy returns to Privacy.
+Profile and Public activity share one editor, but either can open first. Each edit or unresolved command
+points to its own section. Canceling departure preserves the current section and restores the initiating
+control. If that control disappeared with the phone Menu, focus falls back to the first review link or the
+Settings header.
+
 Session recovery places Retry and any requested return to Accounts before browser preferences. If the same
 account signs back in immediately, the return link and local controls remain available. Private drafts and
 commands from the retired session never pass to the new session. Signed-out visitors see the sign-in action
@@ -75,6 +83,11 @@ Eliminated ambient sites: Profile/avatar, Watches, verification, notifications, 
 **Decision:** Deliberate Collection privacy drafts survive current reads, including preexisting review, conflict and refusal intent. Clean fields adopt native values. A validated receipt consumes the acknowledged original and keeps only later edits. A denied read withdraws native advice while the exact row remains available for deliberate reload. Use current or Discard local choice retires only the draft. Only an explicit Save submits the reviewed choice against current advice.
 
 **Decision:** Collection privacy pins stalled Save and page deadlines, late-result isolation, retained drafts and receipt consumption in the existing focused tests. Conflict reload now reviews the kept choice; Use current discards it.
+
+Each title opens the corresponding Collection. Visibility applies to that Collection independently of personal
+Library view defaults. During recovery the row distinguishes the last confirmed visibility, the original request
+that Retry replays and any later unsaved choice. A replay confirmed by a newer read with different visibility
+reports the subsequent change. Denied reads hide the title and all three values until current access returns.
 
 **Decision:** Profile and public-view commands share one response-time admission deadline, separate from the current-read deadline; section changes, remounts and local edits cannot shorten it, and expiry only enables deliberate recovery.
 

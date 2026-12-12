@@ -26,7 +26,7 @@ import {
 import readOutboxEvent from './read-outbox-event-index.sql';
 import readThread from './read-thread.sql';
 import nextFeedRetentionHome from './feed-retention-due.sql';
-import { readRealmCategoryCandidate } from './realm-category-match.ts';
+import { readRealmCategoryCandidates } from './realm-category-match.ts';
 
 // Fanout and backfill may run before the cold Follow sweep covers their inverse.
 // Retry the same idempotent page. Absence, bad cursors and permanent failures retain their own handling.
@@ -132,9 +132,11 @@ async function eventActivities(context: WorkContext, event: CloudEvent): Promise
       const thread = await feedSnapshot(context.pool, threadRoute, deadline, (client) =>
         readThread.run(client, { route: threadRoute, id: threadId }),
       );
-      if (thread?.first_post_id !== itemId || thread.kind !== 'discussion') return [];
-      const category = await readRealmCategoryCandidate(context.pool, data.placeId as string, subjectIds, deadline);
-      if (category) targets.push({ type: 'realm_category', id: category.categoryId });
+      const placeId = data.placeId as string;
+      if (thread?.first_post_id !== itemId || thread.kind !== 'discussion' || thread.publication_place_id !== placeId)
+        return [];
+      const categoryIds = await readRealmCategoryCandidates(context.pool, placeId, subjectIds, deadline);
+      for (const id of categoryIds) targets.push({ type: 'realm_category', id });
     }
     if (!discussionCreated) targets.push(...subjectIds.map((id) => ({ type: 'subject' as const, id })));
     if (!publication) {
