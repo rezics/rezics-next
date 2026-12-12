@@ -15,7 +15,18 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 const invalidInput = '\u0000invalid';
 const inspectionStates = new Set(['available', 'taken-down', 'erased', 'withheld', 'unavailable']);
 
-export type CatalogueReportKind = 'subject' | 'account';
+export type CatalogueReportKind = 'subject' | 'account' | 'manuscript';
+type CatalogueReportFilter = Exclude<CatalogueReportKind, 'subject'>;
+
+export function catalogueReportFilter(kind: unknown): { targetKind?: CatalogueReportFilter } {
+  return kind === 'account' || kind === 'manuscript' ? { targetKind: kind } : {};
+}
+
+export type CatalogueManuscriptInspection = {
+  available: boolean;
+  canDismiss: boolean;
+  canTakeDown: boolean;
+};
 export type CatalogueAccountInspection = {
   canDismiss: boolean;
   profile: { handle: string; displayName: string | null } | null;
@@ -24,6 +35,7 @@ export type CatalogueReport = {
   id: string;
   target: { kind: CatalogueReportKind; id: string };
   accountInspection?: CatalogueAccountInspection;
+  manuscriptInspection?: CatalogueManuscriptInspection;
   revisionId: string | null;
   reason: string;
   evidence: string | null;
@@ -37,14 +49,14 @@ export type CatalogueReportsResult =
 export type CatalogueReportsRead = PrivateReaderRead & {
   cursor: string | null;
   reportId?: string | null;
-  targetKind?: 'account';
+  targetKind?: CatalogueReportFilter;
   readerOrigin: PrivateReaderOrigin | null;
   result: CatalogueReportsResult;
 };
-export type CatalogueReportInput = { cursor?: string; reportId?: string; targetKind?: 'account' };
+export type CatalogueReportInput = { cursor?: string; reportId?: string; targetKind?: CatalogueReportFilter };
 export type CatalogueReportsReader = (input: CatalogueReportInput) => Promise<CatalogueReportsRead>;
 
-export function catalogueReportsReadKey(cursor?: string, reportId?: string, targetKind?: 'account') {
+export function catalogueReportsReadKey(cursor?: string, reportId?: string, targetKind?: CatalogueReportFilter) {
   const key = reportId === undefined ? ['catalogue-reports', cursor ?? ''] : ['catalogue-report', reportId];
   return JSON.stringify(targetKind ? [...key, targetKind] : key);
 }
@@ -64,7 +76,7 @@ function emptyRead(
   cursor: string | undefined,
   readerOrigin: PrivateReaderOrigin | null,
   state: 'denied' | 'error' | 'stale',
-  targetKind?: 'account',
+  targetKind?: CatalogueReportFilter,
 ): CatalogueReportsRead {
   return {
     cursor: cursor ?? null,
@@ -90,12 +102,31 @@ function projectCatalogueReport(
   };
 }
 
+function validManuscriptReport(report: {
+  id: string;
+  target: { id: string };
+  revisionId: string | null;
+  reason: string;
+  evidence: string | null;
+}) {
+  return (
+    typeof report.id === 'string' &&
+    uuid.test(report.id) &&
+    typeof report.target.id === 'string' &&
+    uuid.test(report.target.id) &&
+    ['off_topic', 'inappropriate', 'spam', 'illegal', 'other'].includes(report.reason) &&
+    (report.evidence === null || typeof report.evidence === 'string') &&
+    typeof report.revisionId === 'string' &&
+    uuid.test(report.revisionId)
+  );
+}
+
 async function readExactCatalogueReport(
   client: KernelClient,
   requestedId: string | undefined,
   authorization: string | null,
   readerOrigin: PrivateReaderOrigin | null,
-  targetKind?: 'account',
+  targetKind?: CatalogueReportFilter,
 ): Promise<CatalogueReportsRead> {
   const reportId = typeof requestedId === 'string' && uuid.test(requestedId) ? requestedId : null;
   const refused = (state: 'denied' | 'error') => ({
@@ -123,11 +154,11 @@ async function readExactCatalogueReport(
       !report ||
       'targetAvailability' in report ||
       report.id !== reportId ||
-      (kind !== 'subject' && kind !== 'account') ||
+      (kind !== 'subject' && kind !== 'account' && kind !== 'manuscript') ||
       (targetKind !== undefined && kind !== targetKind) ||
       typeof report.target.id !== 'string' ||
       !uuid.test(report.target.id) ||
-      report.revisionId !== null ||
+      (kind === 'manuscript' ? !validManuscriptReport(report) : report.revisionId !== null) ||
       typeof report.reason !== 'string' ||
       (report.evidence !== null && typeof report.evidence !== 'string') ||
       typeof report.createdAt !== 'string' ||
@@ -139,7 +170,24 @@ async function readExactCatalogueReport(
     )
       return refused('denied');
     const projected = projectCatalogueReport(report, kind);
-    if (kind === 'account') {
+    if (kind === 'manuscript') {
+      // Both observations describe the reported public selection. Neither supplies the working head.
+      const { currentTarget, reportedRevision, viewer } = inspection;
+      if (
+        currentTarget.state !== reportedRevision.state ||
+        currentTarget.value !== null ||
+        currentTarget.destination !== null ||
+        reportedRevision.value !== null ||
+        reportedRevision.destination !== null
+      )
+        return refused('denied');
+      const available = reportedRevision.state === 'available';
+      projected.manuscriptInspection = {
+        available,
+        canDismiss: viewer.canDismiss,
+        canTakeDown: available && viewer.canTakeDown,
+      };
+    } else if (kind === 'account') {
       const current = inspection.currentTarget;
       const profile =
         current.state === 'available' && current.value && typeof current.value === 'object'
@@ -193,7 +241,9 @@ export async function readCatalogueReports(
     if (!result.data) return emptyRead(cursor, readerOrigin, 'error', targetKind);
     const kind = targetKind ?? 'subject';
     const reports = result.data.reports.flatMap((report) =>
-      report.target.kind === kind ? [projectCatalogueReport(report, kind)] : [],
+      report.target.kind === kind && (kind !== 'manuscript' || validManuscriptReport(report))
+        ? [projectCatalogueReport(report, kind)]
+        : [],
     );
     return {
       cursor: cursor ?? null,
@@ -292,7 +342,7 @@ export async function readCatalogueSubject(
 function validateCatalogueReportInput(input: unknown): CatalogueReportInput {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return { cursor: invalidInput };
   const { cursor, reportId, targetKind } = input as Record<string, unknown>;
-  const filter = targetKind === 'account' ? ({ targetKind } as const) : {};
+  const filter = catalogueReportFilter(targetKind);
   if (Object.hasOwn(input, 'reportId'))
     return { ...filter, reportId: typeof reportId === 'string' && uuid.test(reportId) ? reportId : invalidInput };
   if (cursor === undefined) return filter;
@@ -342,7 +392,7 @@ export async function prepareCatalogueReportsRead(
   read: CatalogueReportsReader,
   signal?: AbortSignal,
   reportId?: string,
-  targetKind?: 'account',
+  targetKind?: CatalogueReportFilter,
 ): Promise<CatalogueReportsRead & { readerBinding: NonNullable<CatalogueReportsRead['readerBinding']> }> {
   const selection = reportId === undefined ? (cursor ? { cursor } : {}) : { reportId };
   const input = targetKind ? { ...selection, targetKind } : selection;

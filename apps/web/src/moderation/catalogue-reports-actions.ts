@@ -10,8 +10,13 @@ import { moderationCommandHeaders, validateModerationKey } from './command-inten
 export type CatalogueReportActionInput = {
   reportId: string;
   idempotencyKey: string;
-} & ({ action: 'dismiss'; subjectId?: string } | { action: 'hide' | 'restore'; subjectId: string; reason: string });
+} & (
+  | { action: 'dismiss'; subjectId?: string }
+  | { action: 'hide' | 'restore'; subjectId: string; reason: string }
+  | { action: 'take-down'; documentId: string; expectedRevisionId: string; reason: string }
+);
 export type CatalogueReportActionResult =
+  | { ok: true; result: { kind: 'taken-down'; documentId: string; securityRevision: string } }
   | { ok: true; result: { kind: 'dismissed'; reportId: string; outcome: 'dismissed' } }
   | {
       ok: true;
@@ -54,6 +59,17 @@ export async function sendCatalogueReportAction(
     }
     const reason = reasonText(input.reason);
     if (!reason) return { ok: false, state: 'error' };
+    if (input.action === 'take-down') {
+      const result = await client['manuscript-documents']({ id: input.documentId }).$takeDown.post(
+        { reason, expectedRevisionId: input.expectedRevisionId },
+        { headers },
+      );
+      if (result.error || result.status !== 200) return failure(result.status, result.error?.value);
+      const securityRevision = result.data?.securityRevision;
+      if (typeof securityRevision !== 'string' || !/^[1-9][0-9]*$/.test(securityRevision))
+        return { ok: false, state: 'uncertain' };
+      return { ok: true, result: { kind: 'taken-down', documentId: input.documentId, securityRevision } };
+    }
     const result =
       input.action === 'hide'
         ? await client.subjects({ id: input.subjectId }).$hide.post({ reason }, { headers })
@@ -83,7 +99,10 @@ function validateCatalogueReportAction(input: unknown): CatalogueReportActionInp
   if (
     typeof value.reportId !== 'string' ||
     !uuid.test(value.reportId) ||
-    (value.action !== 'dismiss' && value.action !== 'hide' && value.action !== 'restore')
+    (value.action !== 'dismiss' &&
+      value.action !== 'hide' &&
+      value.action !== 'restore' &&
+      value.action !== 'take-down')
   )
     throw new Error('Invalid report action');
   const base = {
@@ -91,6 +110,24 @@ function validateCatalogueReportAction(input: unknown): CatalogueReportActionInp
     idempotencyKey: validateModerationKey(value.idempotencyKey),
   };
   if (value.action === 'dismiss' && value.subjectId === undefined) return { ...base, action: 'dismiss' };
+  if (value.action === 'take-down') {
+    const reason = reasonText(value.reason);
+    if (
+      !reason ||
+      typeof value.documentId !== 'string' ||
+      !uuid.test(value.documentId) ||
+      typeof value.expectedRevisionId !== 'string' ||
+      !uuid.test(value.expectedRevisionId)
+    )
+      throw new Error('Invalid manuscript takedown');
+    return {
+      ...base,
+      action: value.action,
+      documentId: value.documentId,
+      expectedRevisionId: value.expectedRevisionId,
+      reason,
+    };
+  }
   if (typeof value.subjectId !== 'string' || !uuid.test(value.subjectId)) throw new Error('Invalid report target');
   if (value.action === 'dismiss') return { ...base, action: 'dismiss', subjectId: value.subjectId };
   const reason = reasonText(value.reason);
