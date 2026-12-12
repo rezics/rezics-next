@@ -6,6 +6,12 @@ The guarded route shows the established account ID and binds one [shell workspac
 The desktop rail and phone Menu share grouped links and a return to Accounts. On phones the section button opens
 that same Menu. The navigation host can close or change size without owning an editor or issuing a personal read.
 
+Find a setting matches the current section names and a short list of translated control labels. For example,
+an avatar match points to Profile and a contrast match to Display. Only the existing sections are searchable.
+A managed account omits personal security shortcuts. The finder never searches user data or drafts. It keeps
+the query on the mounted navigation and clears it on selection. Enter activates the first match through the
+existing section link. Arrow Down focuses it. Escape clears the input before dismissing the menu.
+
 An admitted fragment selects one panel. Reading is the default for unknown or unavailable sections.
 An explicit section takes precedence over a query-only managed detail.
 The server cannot see a fragment, so its local links target only sections in the HTML. Reading, native notification
