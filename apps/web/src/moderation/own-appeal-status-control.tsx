@@ -9,10 +9,14 @@ export function OwnAppealStatusControl({
   selection,
   readerOrigin,
   isCurrent,
+  knownOutcome,
+  onResolved,
 }: {
   selection: AppealReceiptSelection;
   readerOrigin: PrivateReaderOrigin;
   isCurrent: () => boolean;
+  knownOutcome: Exclude<OwnAppealStatus, 'pending'> | null;
+  onResolved: (outcome: Exclude<OwnAppealStatus, 'pending'>) => void;
 }) {
   const [result, setResult] = useState<OwnAppealStatus | 'idle' | 'loading' | 'unavailable'>('idle');
   const pending = useRef(false);
@@ -34,10 +38,18 @@ export function OwnAppealStatusControl({
       const { readOwnAppealReceipt } = await import('./own-appeal-status-read');
       if (!current()) return;
       const receipt = await readOwnAppealReceipt({ data: selection });
-      if (current())
-        setResult(
-          samePrivateReader(readerOrigin, receipt.readerOrigin) && receipt.status ? receipt.status : 'unavailable',
-        );
+      if (!current()) return;
+      const { status } = receipt;
+      if (
+        !samePrivateReader(readerOrigin, receipt.readerOrigin) ||
+        !status ||
+        (knownOutcome && status !== knownOutcome)
+      ) {
+        setResult('unavailable');
+        return;
+      }
+      setResult(status);
+      if (status !== 'pending') onResolved(status);
     } catch {
       if (current()) setResult('unavailable');
     } finally {
