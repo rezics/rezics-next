@@ -5,8 +5,13 @@ import type { Locale } from '../src/paraglide/runtime.js';
 import type { HistoricalReaderObservation, HistoricalReaderSource } from '../src/threads/historical-reader-provenance';
 import type { HostedOwnedBook } from '../src/studio/hosted-contract';
 import type { StudioResult } from '../src/studio/contract';
-import type { ReleaseProgress } from '../src/studio/hosted-release-preparation-contract';
 import {
+  releaseProgress,
+  releaseReadiness,
+  type ReleaseProgress,
+} from '../src/studio/hosted-release-preparation-contract';
+import {
+  activationRequest,
   comparisonPage,
   type ActivationProgress,
   type ActivationRequest,
@@ -31,7 +36,7 @@ const { HostedReleaseActivationEntry } = await import('../src/studio/hosted-rele
 const { HostedReleasePreparationView } = await import('../src/studio/hosted-release-preparation-view');
 afterAll(() => dom.restore());
 const id = (n: number) => `00000000-0000-8000-8000-12ab${String(n).padStart(8, '0')}`;
-const owner: HostedOwnedBook = {
+const owner = {
   viewer: { accountId: id(10), authnEpoch: 2 },
   scope: { kind: 'all-homes', route: 0, crossHome: 'complete' },
   item: {
@@ -44,7 +49,7 @@ const owner: HostedOwnedBook = {
     postVisibility: 'published',
     createdAt: '2026-11-13T09:00:00Z',
   },
-};
+} satisfies HostedOwnedBook;
 const original: HostedOwnedBook = {
   viewer: owner.viewer,
   scope: owner.scope,
@@ -424,8 +429,10 @@ test('external activation progress is bound to the exact native intent and rejec
     candidateGenerationId: id(31),
     expectedViewer: owner.viewer,
     idempotencyKey: crypto.randomUUID(),
-    body: { stageId: id(20) },
+    body: {},
   };
+  expect(v.is(activationRequest, request)).toBe(true);
+  expect(v.is(activationRequest, { ...request, body: { stageId: request.stageId } })).toBe(false);
   const signal = new AbortController().signal;
   const invalid = [
     { ...progress('activated', '22'), catalogueId: id(80) },
@@ -578,6 +585,29 @@ test('session retirement and operand replacement abort private effects and fence
   }
 });
 
+test('preparation rejects contradictory readiness before offering sealing or activation', () => {
+  const candidate = prepared.candidate!;
+  expect(v.is(releaseProgress, prepared)).toBe(true);
+  expect(releaseReadiness(prepared)).toBe('prepared');
+  const ready = { ...prepared, candidateReady: false, candidate: { ...candidate, sealed: false } };
+  expect(v.is(releaseProgress, ready)).toBe(true);
+  expect(releaseReadiness(ready)).toBe('ready');
+  expect(preparedActivationReview(owner, ready)).toBeNull();
+  const invalid: ReleaseProgress[] = [
+    { ...prepared, candidate: null },
+    { ...prepared, stage: { ...prepared.stage, state: 'building' } },
+    { ...prepared, candidate: { ...candidate, coverageComplete: false } },
+    { ...prepared, candidateReady: false },
+    { ...prepared, candidate: { ...candidate, placementCount: '21' } },
+    { ...ready, candidateReady: true },
+  ];
+  for (const progress of invalid) {
+    expect(v.is(releaseProgress, progress)).toBe(false);
+    expect(releaseReadiness(progress)).toBe('invalid');
+    expect(preparedActivationReview(owner, progress)).toBeNull();
+  }
+});
+
 test('only sealed candidates enter activation, private or empty releases have no reader, and denied or replaced admission retires the visit', async () => {
   expect(preparedActivationReview(owner, { ...prepared, candidateReady: false })).toBeNull();
   expect(
@@ -588,7 +618,7 @@ test('only sealed candidates enter activation, private or empty releases have no
     sourceRevisionId: id(4),
     expectedPublicationId: id(5),
   });
-  for (const mode of ['private', 'empty', 'foreign-publication'] as const) {
+  for (const mode of ['private', 'empty', 'foreign-publication', 'foreign-source'] as const) {
     const f = fixture();
     if (mode === 'private')
       f.current({ ...owner, item: { ...owner.item, publicationId: id(60), postVisibility: 'draft' } });
@@ -598,15 +628,15 @@ test('only sealed candidates enter activation, private or empty releases have no
       native: {
         ...f.native,
         command: async () => ({ ok: true, value: progress('activated', '22') }),
-        ...(mode === 'foreign-publication'
+        ...(mode === 'foreign-publication' || mode === 'foreign-source'
           ? {
               readMetadata: async () => ({
                 ok: true as const,
                 value: {
                   catalogueId: id(1),
                   kind: 'publication' as const,
-                  revisionId: id(90),
-                  sourceRevisionId: id(4),
+                  revisionId: mode === 'foreign-publication' ? id(90) : id(60),
+                  sourceRevisionId: mode === 'foreign-source' ? id(90) : id(4),
                 },
               }),
             }

@@ -298,12 +298,18 @@ test('an original Book links the exact admitted manuscript in a mixed release an
   );
   expect(render(publication)).not.toContain('bodyPost=');
   expect(render({ ...publication, publicationId: nextId })).not.toContain('occurrence=');
-  for (const document of [
+  const invalidManifests = [
     { ...selected, catalogueId: id(88) },
     { ...selected, documentId: catalogueId },
-  ]) {
-    const invalid = { ...publication, entries: [{ ...chapter, document }] };
+    { ...selected, postId: post.postId },
+    { ...post, catalogueId },
+  ].map((document) => ({ ...publication, entries: [{ ...chapter, document }] }));
+  for (const invalid of invalidManifests) {
+    expect(render(invalid)).toContain(`?release=${releaseId}`);
     expect(render(invalid)).not.toContain('The pier');
+    expect(render(invalid)).not.toContain('occurrence=');
+  }
+  for (const invalid of invalidManifests) {
     await binding.confirm(owner, invalid, signal);
     expect(render(invalid)).toBe('');
   }
