@@ -1,3 +1,5 @@
+import { provisionNativeDiscussionPlace } from './support/native-board-host.ts';
+import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { readTestRealmSubjectIdentityMappings } from './realm-identity-reader.ts';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { normalizeDocument } from '@rezics/document';
@@ -32,7 +34,7 @@ describe('moderation decisions through HTTP and committed effects', () => {
   let fixture: Awaited<ReturnType<typeof standingFixture>>;
   let app: ReturnType<typeof createKernel>;
   const credentials = new Map<string, string>();
-  const boardId = newId(0x4321);
+  const placeId = GLOBAL_CONTEXT;
   const reason = { reason: 'Policy violation' };
 
   beforeAll(async () => {
@@ -44,7 +46,7 @@ describe('moderation decisions through HTTP and committed effects', () => {
       'realm:publish',
       'realm:participate',
       'realm:join',
-      'board:create',
+      'realm:create',
       'account:read',
     ]);
     const catalogue = resourceRoleCatalogue(fixture.access);
@@ -79,14 +81,8 @@ describe('moderation decisions through HTTP and committed effects', () => {
       access: fixture.access,
       writeRate: createWriteRateLimiter({ secret: 'moderation-http-fixture-secret-at-least-32-bytes' }),
     });
-    await db.admin.query(
-      `INSERT INTO content.board
-       (route,board_id,subject_id,title,visibility,security_revision,recorded_transaction_id)
-       VALUES ($1,$2,$3,'Moderation board','published',1,$4)`,
-      [routeOf(boardId), boardId, newId(0x6789), randomUUID()],
-    );
-    await fixture.grant(fixture.actor, 'thread:create', { route: routeOf(boardId)!, id: boardId });
-    await fixture.grant(fixture.actor, 'board:read', { route: routeOf(boardId)!, id: boardId });
+    await fixture.grant(fixture.actor, 'thread:create', { route: 0, id: GLOBAL_CONTEXT });
+    await fixture.grant(fixture.actor, 'realm:create', { route: 0, id: GLOBAL_CONTEXT });
     // Author erasure initiation requires the initiator's own account read as well as post:erase.
     await fixture.grant(fixture.actor, 'account:read', { route: routeOf(fixture.actor)!, id: fixture.actor });
   });
@@ -115,21 +111,21 @@ describe('moderation decisions through HTTP and committed effects', () => {
     );
     return { response, body: await response.json() };
   }
-  async function create(text = 'Authored erasure sentinel', targetBoard = boardId) {
+  async function create(text = 'Authored erasure sentinel', targetPlace: string = placeId) {
     const result = await call('POST', '/v1/threads', {
       title: 'Erasure title sentinel',
       body: snapshot(text),
       licence: 'MIT',
       subjectIds: [],
-      boardId: targetBoard,
+      placeId: targetPlace,
       visibility: 'published',
     });
-    expect(result.response.status).toBe(201);
+    expect(result.response.status, JSON.stringify(result.body)).toBe(201);
     return result.body.thread;
   }
 
-  async function decide(kind: 'thread' | 'post' = 'thread', targetBoard = boardId) {
-    const thread = await create('Authored erasure sentinel', targetBoard);
+  async function decide(kind: 'thread' | 'post' = 'thread', targetPlace: string = placeId) {
+    const thread = await create('Authored erasure sentinel', targetPlace);
     const id = kind === 'thread' ? thread.id : thread.firstPost.id;
     await fixture.grant(fixture.principal, 'moderation:takedown', { route: routeOf(id)!, id });
     const key = randomUUID();
@@ -268,21 +264,18 @@ describe('moderation decisions through HTTP and committed effects', () => {
   // When: page exact decisions and revoke access before another read.
   // Then: preserve cursor selection and skip the now-concealed target.
   test('board history pages exact decisions, binds selection, and skips a protected target after permission loss', async () => {
-    const historyBoard = newId(0x4321);
-    await db.admin.query(
-      `INSERT INTO content.board
-       (route,board_id,subject_id,title,visibility,security_revision,recorded_transaction_id)
-       VALUES ($1,$2,$3,'History board','published',1,$4)`,
-      [routeOf(historyBoard), historyBoard, newId(0x6789), randomUUID()],
+    const { realmId: historyPlace, policyId: historyBoard } = await provisionNativeDiscussionPlace(
+      app,
+      db.pool,
+      { bearer: credentials.get(fixture.actor)! },
+      { label: 'History' },
     );
-    await fixture.grant(fixture.actor, 'thread:create', { route: routeOf(historyBoard)!, id: historyBoard });
-    await fixture.grant(fixture.actor, 'board:read', { route: routeOf(historyBoard)!, id: historyBoard });
     await fixture.grant(fixture.principal, 'moderation:takedown', {
-      route: routeOf(historyBoard)!,
-      id: historyBoard,
+      route: routeOf(historyPlace)!,
+      id: historyPlace,
     });
-    const older = await decide('thread', historyBoard);
-    const newer = await decide('post', historyBoard);
+    const older = await decide('thread', historyPlace);
+    const newer = await decide('post', historyPlace);
     await deliver(older.id);
     await deliver(newer.id);
     try {
@@ -294,7 +287,7 @@ describe('moderation decisions through HTTP and committed effects', () => {
       expect(indexed).toHaveLength(2);
       expect(indexed[0]).not.toHaveProperty('statement');
       expect(indexed[0]).not.toHaveProperty('decider_account_id');
-      const path = '/v1/audiences/' + historyBoard + '/moderation-history?limit=1';
+      const path = '/v1/publication-places/' + historyPlace + '/moderation-history?kind=discussion&limit=1';
       const first = await call('GET', path, undefined, undefined, fixture.principal);
       expect(first.response.status).toBe(200);
       expect(first.response.headers.get('cache-control')).toBe('private, no-store');
@@ -302,9 +295,9 @@ describe('moderation decisions through HTTP and committed effects', () => {
       expect(first.body.entries[0].id).toBe(indexed[0].decision_id);
       expect(first.body.entries[0]).not.toHaveProperty('deciderAccountId');
       expect(first.body.entries[0]).not.toHaveProperty('evidence');
-      expect(openApiDocument(app).paths?.['/v1/audiences/{id}/moderation-history']?.get?.operationId).toBe(
-        'moderation_decision.list',
-      );
+      expect(
+        openApiDocument(app).paths?.['/v1/publication-places/{placeId}/moderation-history']?.get?.operationId,
+      ).toBe('moderation_decision.list');
       const exact = await call(
         'GET',
         '/v1/moderation-decisions/' + first.body.entries[0].id,
@@ -336,7 +329,7 @@ describe('moderation decisions through HTTP and committed effects', () => {
         fixture.principal,
       );
       expect(sparse.response.status).toBe(200);
-      expect(sparse.body).toEqual({ entries: [], nextCursor: null });
+      expect(sparse.body).toEqual({ entries: [], nextCursor: null, viewer: { kind: 'board-moderator' } });
       expect(JSON.stringify(sparse.body)).not.toContain(hidden.decision_id);
       expect(JSON.stringify(sparse.body)).not.toContain(hidden.target_id);
       await db.admin.query(
@@ -352,7 +345,7 @@ describe('moderation decisions through HTTP and committed effects', () => {
     } finally {
       await db.admin.query(
         "DELETE FROM access.resource_grant WHERE route=$1 AND resource_id=$2 AND subject_id=$3 AND action='moderation:takedown'",
-        [routeOf(historyBoard), historyBoard, fixture.principal],
+        [routeOf(historyPlace), historyPlace, fixture.principal],
       );
     }
   });

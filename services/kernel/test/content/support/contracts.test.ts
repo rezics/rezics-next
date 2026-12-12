@@ -3,7 +3,13 @@ import type { Pool } from 'pg';
 import type { ContentThreadDriver, Persona, WriteOptions } from '../../../../../specs/content-thread-driver';
 import type { ContentDisclosureDriver } from '../../../../../specs/content-disclosure-driver';
 import type { ContentMediaDriver } from '../../../../../specs/content-media-driver';
-import type { Access, AccountActor, ActionCatalogue, Actor } from '../../../src/request/access.ts';
+import type {
+  Access,
+  AccountActor,
+  ActionCatalogue,
+  Actor,
+  AuthenticationContext,
+} from '../../../src/request/access.ts';
 import type { Kernel } from '../../../src/http/kernel.ts';
 import type { KeyRing } from '../../../src/tokens/seal.ts';
 import { createContentSystem } from './system.ts';
@@ -29,15 +35,14 @@ function fixtureContracts(): void {
       {
         readonly databaseUrl: string;
         readonly namespace?: string;
+        readonly includeRetainedReactionSets?: true;
         readonly authPoolFactory?: (databaseUrl: string) => Promise<{ readonly pool: Pool; close(): Promise<void> }>;
       }
     >
   >();
   same<Equal<ContentCredential, { readonly bearer: string; readonly actor: AccountActor }>>();
   same<Equal<Actor, AccountActor | { kind: 'anonymous' }>>();
-  same<
-    Equal<Access['authenticate'], (token: string, context: { pool: Pool; deadline: number }) => Promise<AccountActor>>
-  >();
+  same<Equal<Access['authenticate'], (token: string, context: AuthenticationContext) => Promise<AccountActor>>>();
   same<
     Equal<
       ContentActors,
@@ -119,11 +124,12 @@ function fixtureContracts(): void {
 }
 
 function observerContracts(): void {
-  same<Equal<typeof observeSql, (pool: Pool) => SqlObserver>>();
+  same<Equal<typeof observeSql, (pool: Pool, includePreparedName?: boolean) => SqlObserver>>();
   same<
     Equal<
       SqlExecution,
       {
+        readonly preparedName?: string;
         readonly statement: string;
         readonly parameters: readonly unknown[];
         readonly connectionId: number;

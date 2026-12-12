@@ -242,19 +242,15 @@ beforeAll(async () => {
     const siblingDetail = { ...gatedDetail, operationId: 'fixture.gated_inspect', 'x-action': siblingAction };
     app.get('/v1/gated-sibling', { detail: siblingDetail }, () => ({ value: 'sibling' }));
     app.get('/v1/public-fixture', { detail: publicDetail }, () => ({ value: 'public' }));
-    for (const fixture of geoFixtures)
-      app.get(
-        fixture.path,
-        {
-          detail: {
-            operationId: fixture.operationId,
-            'x-action': fixtureAction,
-            'x-exposure': `gate:${fixture.group}`,
-            security,
-          },
-        },
-        () => ({ value: fixture.group }),
-      );
+    for (const fixture of geoFixtures) {
+      const detail = {
+        operationId: fixture.operationId,
+        'x-action': fixtureAction,
+        'x-exposure': `gate:${fixture.group}`,
+        security,
+      };
+      app.get(fixture.path, { detail }, () => ({ value: fixture.group }));
+    }
     return app;
   });
 
@@ -746,6 +742,7 @@ test('discovery checks each eligible closed group once at the openings clock', a
       PLATFORM_RESOURCE,
       { pool, deadline },
       clock().toISOString(),
+      undefined,
     );
   } finally {
     formula.mockRestore();

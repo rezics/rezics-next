@@ -10,6 +10,7 @@ import type {
   AuthRecoveryPort,
   NativeWorkflowProofPorts as AuthWorkflowProofPorts,
   BarrierProofPort,
+  EmailChangeProofPort,
   ProvisioningEvidencePort,
   TrustedAccessPorts,
 } from '@rezics/auth-contract';
@@ -45,6 +46,7 @@ test('ordinary durable composition requires actual native factories and Auth-hos
   expectTypeOf<NativeAccountBindingProofs>().toEqualTypeOf<{
     provisioning: ProvisioningEvidencePort;
     barriers: BarrierProofPort;
+    emailChange?: EmailChangeProofPort;
     workflow: NativeWorkflowProofPorts;
     recoveryEvidence?: (reference: unknown) => Promise<RecoveryEvidence | null>;
   }>();
@@ -57,7 +59,13 @@ test('ordinary durable composition requires actual native factories and Auth-hos
     referenceKeys: KeyRing;
     auth: () => AuthSessionPort &
       AuthCredentialPort &
-      AuthRecoveryPort & { internal: { verifyWebsiteSessionInvalidation?(input: unknown): boolean } };
+      AuthRecoveryPort & {
+        internal: {
+          verifyWebsiteSessionInvalidation?(input: unknown): boolean;
+          verifyAuthenticatorFloor?(input: unknown): Promise<boolean>;
+          verifyDeviceSessionInvalidation?(input: unknown): boolean;
+        };
+      };
     proofs: NativeAccountBindingProofs;
   }>();
   expectTypeOf<NativeAccountBindings>().toEqualTypeOf<{

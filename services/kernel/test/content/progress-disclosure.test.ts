@@ -24,10 +24,10 @@ const selection: StageReviewSelection = {
   fromOffset: 10,
   review: { threadId: id(7), postId: id(8), revisionId: id(9) },
 };
-const context: ReadContext = {
+const context = {
   actor: { kind: 'account', accountId: id(10), clientId: 'test', scopes: [], requestedBy: null, authnEpoch: 1 },
   deadline: 1_000,
-};
+} satisfies ReadContext;
 const checkpoint: HostedReadingSavedMetadataView = {
   state: 'saved',
   subjectId: edition,
@@ -66,6 +66,7 @@ const opening: ThreadView = {
   id: selection.review.threadId,
   kind: 'review',
   title: 'Raw review title',
+  placeId: id(15),
   firstPost: {
     ...shared,
     id: selection.review.postId,
