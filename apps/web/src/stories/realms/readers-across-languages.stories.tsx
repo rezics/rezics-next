@@ -2,6 +2,7 @@ import { prepareStoryServerRequests } from '../../../.storybook/react-start';
 import { pickText } from '@rezics/composition';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { communityPublicationVisitHref } from '../../features/pages/subject-visit-navigation';
 import {
   interfaceCharacters,
   interfaceConcepts,
@@ -255,26 +256,30 @@ async function categoryShelf(view: RealmView, key: Shelf) {
   for (const other of Object.values(shelves)) {
     if (other.row !== row) await expect(view.queryByRole('region', { name: other.title() })).toBeNull();
   }
-  const links = within(list).getAllByRole('link');
+  const rows = within(list).getAllByRole('listitem');
   const { items } = page(getLocale());
-  await expect(links).toHaveLength(items.length);
+  await expect(rows).toHaveLength(items.length);
   if (key === 'characters') {
-    await expect(links).toHaveLength(5);
+    await expect(rows).toHaveLength(5);
     await expect(list.querySelector('[data-slot="cover"]')).toBeNull();
   }
   for (const [index, { summary, publication }] of items.entries()) {
-    const link = links[index]!;
+    const item = rows[index]!;
     const label = summary.label.value;
     const anchor = `realm-${row}-${summary.id}`;
+    const via = `/${getLocale()}${realmAddressPath}?node=${key}#${anchor}`;
     await expect(publication).toMatchObject({ realmId: interfaceRealmId, subjectId: summary.id, verdict: 'adopt' });
     if (key === 'works') {
       await expect(summary.type === 'schema:CreativeWork' || summary.types.includes('schema:CreativeWork')).toBe(true);
     } else {
       await expect(summary.type).toBe(key === 'characters' ? 'wd:Q95074' : 'skos:Concept');
     }
-    const item = link.closest('li')!;
+    await expect(item.tagName).toBe('LI');
     await expect(item).toHaveAttribute('id', anchor);
-    await expect(within(item).getAllByRole('link')).toHaveLength(1);
+    const actions = within(item).getAllByRole('link');
+    await expect(actions).toHaveLength(2);
+    const link = actions[0]!;
+    const entry = actions[1]!;
     await expect(link).toHaveAccessibleName(label);
     await expect(link).toHaveAccessibleDescription(m.subject_discussion());
     await expect(within(key === 'characters' ? list : item).getAllByText(label)).toHaveLength(1);
@@ -282,8 +287,18 @@ async function categoryShelf(view: RealmView, key: Shelf) {
     const discussion = subjectViewHref({ id: summary.id, label }, getLocale(), 'discussion');
     await expect(destination.pathname).toBe(new URL(discussion, destination).pathname);
     await expect(destination.searchParams.get('realm')).toBe(interfaceRealmId);
-    await expect(destination.searchParams.get('via')).toBe(`/${getLocale()}${realmAddressPath}?node=${key}#${anchor}`);
+    await expect(destination.searchParams.get('via')).toBe(via);
     await expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    await expect(entry).toBeVisible();
+    await expect(entry).toHaveAccessibleName(m.rwcentry_read({ title: label }));
+    await expect(entry).toHaveAttribute(
+      'href',
+      communityPublicationVisitHref({ id: summary.id, label }, interfaceRealmId, via, getLocale()),
+    );
+    const overview = new URL(entry.getAttribute('href')!, destination);
+    await expect(overview.pathname).toBe(destination.pathname.replace(/\/discussion$/, ''));
+    await expect(overview.searchParams.get('realm')).toBe(interfaceRealmId);
+    await expect(overview.searchParams.get('via')).toBe(via);
   }
   await expect(getComputedStyle(list).overflowY).toBe('visible');
   const bounds = list.getBoundingClientRect();
@@ -301,7 +316,7 @@ async function categoryShelf(view: RealmView, key: Shelf) {
   await expect(back).toHaveLength(1);
   await expect(back[0]).toHaveAccessibleName();
   await expect(back[0]).toBeVisible();
-  return { links, back: back[0]! };
+  return { shelf, rows, back: back[0]! };
 }
 
 export const Characters: Story = {
@@ -325,6 +340,51 @@ export const Concepts: Story = {
   },
 };
 
+export const FindCharacterAndOpenEntry: Story = {
+  tags: ['!dev', 'interaction'],
+  render: () => <PageStory visitor="Signed Out" path={shelfPath('characters')} />,
+  play: async (context) => {
+    const view = await realmHome(context);
+    const { shelf, rows } = await categoryShelf(view, 'characters');
+    const { items } = interfaceCharacters(getLocale());
+    const { summary } = items[3]!;
+    const title = summary.label.value;
+    const row = rows[3]!;
+    const anchors = items.map(({ summary }) => `realm-character-${summary.id}`);
+    const list = { name: m.character_person_characters() };
+    // This admitted page is complete. Locating an entry must neither filter it nor offer another page.
+    async function expectSamePage() {
+      const loaded = within(shelf.getByRole('list', list)).getAllByRole('listitem');
+      await expect(loaded.map((item) => item.id)).toEqual(anchors);
+      await expect(shelf.queryByRole('button', { name: m.inbox_load_more() })).toBeNull();
+    }
+    await expectSamePage();
+    const find = view.getByRole('searchbox', { name: m.rwcatlocate_find() });
+    await expect(find).toBeVisible();
+    await userEvent.type(find, title);
+    await expect(find).toHaveValue(title);
+    await expectSamePage();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(row).toHaveFocus());
+    await expectSamePage();
+    await userEvent.tab();
+    await expect(within(row).getByRole('link', { name: title })).toHaveFocus();
+    await userEvent.tab();
+    const entry = within(row).getByRole('link', { name: m.rwcentry_read({ title }) });
+    await expect(entry).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    const canvas = within(context.canvasElement);
+    await expect(await canvas.findByRole('heading', { name: title, level: 1 })).toBeVisible();
+    const back = await canvas.findByRole('link', { name: m.recording_reader_return() });
+    await expect(back).toHaveAttribute('href', `/${getLocale()}${realmAddressPath}?node=characters#${row.id}`);
+    await userEvent.click(back);
+    const restored = within(await canvas.findByRole('list', list));
+    const discussion = restored.getByRole('link', { name: title });
+    await expect(discussion.closest('li')).toHaveAttribute('id', row.id);
+    await waitFor(() => expect(discussion.closest('li')).toHaveFocus());
+  },
+};
+
 async function openDiscussion(context: Canvas, key: Shelf, index: number) {
   const view = await realmHome(context);
   const directory = await categoryDirectory(view);
@@ -332,15 +392,18 @@ async function openDiscussion(context: Canvas, key: Shelf, index: number) {
   choice.focus();
   await expect(choice).toHaveFocus();
   await userEvent.keyboard('{Enter}');
-  const { links } = await categoryShelf(view, key);
-  links[0]!.focus();
-  await expect(links[0]).toHaveFocus();
-  for (const link of links.slice(1, index + 1)) {
+  const { rows } = await categoryShelf(view, key);
+  const first = within(rows[0]!).getAllByRole('link')[0]!;
+  first.focus();
+  await expect(first).toHaveFocus();
+  for (let current = 0; current < index; current++) {
     await userEvent.tab();
-    await expect(link).toHaveFocus();
+    await expect(within(rows[current]!).getAllByRole('link')[1]).toHaveFocus();
+    await userEvent.tab();
+    await expect(within(rows[current + 1]!).getAllByRole('link')[0]).toHaveFocus();
   }
   const { summary } = shelves[key].page(getLocale()).items[index]!;
-  await expect(links[index]).toHaveAccessibleName(summary.label.value);
+  await expect(within(rows[index]!).getByRole('link', { name: summary.label.value })).toHaveFocus();
   await userEvent.keyboard('{Enter}');
   const canvas = within(context.canvasElement);
   const contextLine = await canvas.findByText(
