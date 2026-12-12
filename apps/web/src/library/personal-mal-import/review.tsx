@@ -1,3 +1,5 @@
+import { useId } from 'react';
+import { ImportReviewJump } from '../personal-list-import/review-jump';
 import { ReviewedChoices } from '../personal-list-import/presentation';
 import {
   ImportPageNavigation,
@@ -51,8 +53,17 @@ export function MalReviewPage({
   onFirst: () => void;
   onConfirm: () => void;
 }) {
+  const reviewListId = useId();
   const pageStatus = useImportPageFocus(pageRevision);
-  const reviewed = page.rows.filter((row) => row.review).length;
+  const reviewRows = page.rows.map((row) => ({ title: row.title, reviewed: Boolean(row.review) }));
+  const reviewed = reviewRows.filter((row) => row.reviewed).length;
+  // pageRevision is a focus signal that returns to zero on ordinary edits.
+  const windowKey = JSON.stringify([
+    page.id,
+    after,
+    page.canceled,
+    page.rows.map((row) => [row.kind, row.identifier.value, row.index]),
+  ]);
   const hasUnsavedReview = page.rows.some((row) => {
     const draft = drafts[row.index];
     return draft ? !draftMatchesReview(row, draft) : false;
@@ -82,7 +93,8 @@ export function MalReviewPage({
       </ImportDetails>
       {page.rows.length === 0 ? <ImportEmpty /> : null}
       {page.canceled ? <p role="status">{m.library_mal_canceled()}</p> : null}
-      <ul className="space-y-6">
+      <ImportReviewJump key={windowKey} listId={reviewListId} busy={busy || page.canceled} rows={reviewRows} />
+      <ul id={reviewListId} className="space-y-6">
         {page.rows.map((row) => (
           <li key={`${row.kind}:${row.identifier.value}:${row.index}`}>
             <MalRowReview
