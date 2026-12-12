@@ -25,7 +25,7 @@ const preview = createBooksPreview((work) => (
 ));
 
 const meta = {
-  title: 'Zones/Books',
+  title: 'Zones/Discovery/Books',
   id: 'zones-books',
   component: ZonePreview,
   args: { kind: 'books' },
@@ -44,12 +44,12 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+export const Home: Story = {};
 export const Index: Story = {
   name: 'Catalogue',
   ...zonePreviewState('works', 'All Books'),
   parameters: { __id: 'pages-books-catalogue--anonymous-browse' },
 };
-export const Home: Story = {};
 export const HomeReadingDiscovery: Story = {
   tags: ['!dev', 'interaction'],
   play: async ({ canvasElement }) => {

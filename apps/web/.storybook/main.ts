@@ -82,7 +82,14 @@ const config: StorybookConfig = {
       order: [
         'Overview',
         'Zones',
-        ['Books', 'Anime', 'Directory', '*', 'Source Previews'],
+        [
+          'Discovery',
+          ['Books', 'Anime', 'Manga', 'Game', 'Software'],
+          'Encyclopedia',
+          'Directory',
+          '*',
+          'Source Previews',
+        ],
         'Book',
         [
           'Works',

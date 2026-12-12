@@ -9,7 +9,7 @@ import { EditorialZoneSettings } from './editorial-settings';
 import { discoveryHomePlay, zonePreviewState, ZonePreview } from './preview';
 
 const meta = {
-  title: 'Zones/Game',
+  title: 'Zones/Discovery/Game',
   id: 'zones-game',
   component: ZonePreview,
   args: { kind: 'games' },

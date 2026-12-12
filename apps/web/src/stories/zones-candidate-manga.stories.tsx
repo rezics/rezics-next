@@ -7,7 +7,7 @@ import { mangaCatalogueRoutes } from '../zones/candidates/manga-discovery';
 import { m } from '../paraglide/messages.js';
 
 const meta = {
-  title: 'Zones/Manga',
+  title: 'Zones/Discovery/Manga',
   id: 'zones-candidates-manga',
   parameters: {
     layout: 'fullscreen',
@@ -94,14 +94,22 @@ export const NavigationInteraction = {
     await view.findByRole('heading', { name: 'Completed series' });
     await view.findByRole('link', { name: /^Tea at Low Tide/ });
     await expect(view.queryByRole('link', { name: /^Moonlit Postcards/ })).toBeNull();
+    await userEvent.click(await view.findByRole('link', { name: 'By genre' }));
+    await view.findByRole('heading', { name: 'Manga by genre' });
+    const fantasy = await view.findByRole('link', { name: 'Fantasy' });
+    const genrePath = fantasy.getAttribute('href');
+    await userEvent.click(fantasy);
+    await view.findByRole('heading', { name: 'Fantasy' });
+    await userEvent.click(await view.findByRole('link', { name: /^Under the Glass Orchard/ }));
+    await view.findByRole('heading', { level: 1, name: 'Under the Glass Orchard' });
+    const genreReturn = await view.findByRole('link', { name: m.zone_subject_return({ name: 'Fantasy' }) });
+    await expect(genreReturn).toHaveAttribute('href', genrePath);
+    await userEvent.click(genreReturn);
+    await view.findByRole('heading', { name: 'Fantasy' });
+    await view.findByRole('link', { name: /^Mountain of Small Gods/ });
+    await expect(view.queryByRole('link', { name: /^Tea at Low Tide/ })).toBeNull();
     await followZoneHome(canvasElement);
     await view.findByRole('heading', { name: 'Discover manga' });
-    for (const title of ['Clockwork Kites', 'Moonlit Postcards']) {
-      await userEvent.click(await view.findByRole('link', { name: new RegExp(`^${title}`) }));
-      await view.findByRole('heading', { name: title });
-      await followZoneHome(canvasElement);
-      await view.findByRole('heading', { name: 'Discover manga' });
-    }
   },
 } satisfies Story;
 

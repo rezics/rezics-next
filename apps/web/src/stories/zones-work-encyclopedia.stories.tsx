@@ -25,7 +25,7 @@ import {
 } from './work-encyclopedia/siltglass-fixture';
 
 const meta = {
-  title: 'Zones/Wiki - The Siltglass Meridian',
+  title: 'Zones/Encyclopedia/The Siltglass Meridian',
   id: 'zones-work-encyclopedia',
   component: SiltglassEncyclopedia,
   args: { headerMode: 'replace' },
@@ -83,7 +83,7 @@ async function followArchiveMenu(canvasElement: HTMLElement, entry: string, ...b
   await userEvent.click(await menuPanel(canvasElement).findByRole('link', { name: entry }));
 }
 
-export const Home: Story = { name: 'Archive home' };
+export const Home: Story = {};
 
 export const WikiDirectory: Story = {
   name: 'Wiki directory',

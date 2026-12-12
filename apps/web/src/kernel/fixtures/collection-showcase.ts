@@ -241,7 +241,7 @@ export function reviewArchiveBook(index: number): ReviewItem {
     ...example,
     id: reviewId(firstArchiveId + index),
     labels: { en: `${archiveTitles[index % archiveTitles.length]} — ${index + 1}` },
-    description: index % 5 === 0 ? '' : example.description,
+    description: index % 5 === 0 || example.year === undefined ? '' : example.description,
     year: 1900 + ((index * 13) % 126),
   };
 }

@@ -9,7 +9,7 @@ import { EditorialZoneSettings } from './editorial-settings';
 import { discoveryHomePlay, zonePreviewState, ZonePreview } from './preview';
 
 const meta = {
-  title: 'Zones/Software',
+  title: 'Zones/Discovery/Software',
   id: 'zones-software',
   component: ZonePreview,
   args: { kind: 'software' },

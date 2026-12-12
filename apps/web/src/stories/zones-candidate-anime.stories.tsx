@@ -21,7 +21,7 @@ const cataloguePath = discoveryPath('catalogue');
 const airingRoute = animeQuarterRoute(animeCurrentQuarter.id, 'airing');
 
 const meta = {
-  title: 'Zones/Anime',
+  title: 'Zones/Discovery/Anime',
   id: 'zones-candidates-anime',
   component: PageStory,
   parameters: {
@@ -264,7 +264,7 @@ export const SemanticUnavailablePreviewDeferred: Story = {
 };
 
 export const PrivatePreviewDeferred: Story = {
-  name: 'Concealed Private Zone',
+  name: 'Private or Missing Zone',
   args: { path: previewPath(animeCandidateIds.private) },
   parameters: {
     docs: {
@@ -277,6 +277,7 @@ export const PrivatePreviewDeferred: Story = {
 
 export const MissingPreviewDeferred: Story = {
   name: 'Missing Zone',
+  tags: ['!dev'],
   args: { path: previewPath(animeCandidateIds.missing) },
   parameters: {
     docs: {
