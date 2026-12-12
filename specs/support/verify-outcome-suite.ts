@@ -67,14 +67,13 @@ const xml = (value: string) =>
     .replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;');
 
-async function verify() {
+async function verify(args: readonly string[], cwd: string) {
   const timeoutMs = getOutcomeTimeoutMs(process.env);
-  const args = process.argv.slice(2);
   requireThat(
     args.length === 1 || args.length === 3,
     'Expected <suite> [DRIVER_ENV_VARIABLE "missing-driver message"]',
   );
-  const suite = resolve(args[0]!);
+  const suite = resolve(cwd, args[0]!);
   const driverEnv = args[1] ?? 'PERMISSION_DRIVER_MODULE';
   const message = args[2] ?? 'PERMISSION_DRIVER_MODULE is required: bind a real product permission driver';
   requireThat(
@@ -94,13 +93,15 @@ async function verify() {
     for (const name of permissionScenarios)
       requireThat(names.includes(name), `Required permission scenario is missing: ${name}`);
   }
-  await mkdir('.temp', { recursive: true });
-  const temporary = await mkdtemp(resolve('.temp/verify-outcome-'));
+  const scratch = resolve(cwd, '.temp');
+  await mkdir(scratch, { recursive: true });
+  const temporary = await mkdtemp(resolve(scratch, 'verify-outcome-'));
   try {
     const report = resolve(temporary, 'red.xml');
     const env: Record<string, string | undefined> = { ...process.env, NO_COLOR: '1' };
     delete env[driverEnv]; // Ignore even a valid driver inherited from the caller.
     const child = Bun.spawn([process.execPath, 'test', suite, '--reporter=junit', `--reporter-outfile=${report}`], {
+      cwd,
       env,
       stdin: 'ignore',
       stdout: 'pipe',
@@ -158,9 +159,16 @@ async function verify() {
     await rm(temporary, { recursive: true, force: true });
   }
 }
-if (import.meta.main) {
-  await verify().catch((error) => {
+
+/** Run one isolated suite without changing the caller's cwd, environment or aggregate exit status. */
+export async function verifyOutcomeSuite(args: readonly string[], cwd = process.cwd()): Promise<0 | 1> {
+  try {
+    await verify(args, resolve(cwd));
+    return 0;
+  } catch (error) {
     console.error(`Specification verifier FAIL: ${error instanceof Error ? error.message : String(error)}`);
-    process.exitCode = 1;
-  });
+    return 1;
+  }
 }
+
+if (import.meta.main) process.exitCode = await verifyOutcomeSuite(process.argv.slice(2));

@@ -1,15 +1,13 @@
 #!/usr/bin/env bun
 /** Green means every transport specification executes red without implementation. */
 import { fileURLToPath } from 'node:url';
+import { verifyOutcomeSuite } from './verify-outcome-suite.ts';
 
-const child = Bun.spawn(
+process.exitCode = await verifyOutcomeSuite(
   [
-    process.execPath,
-    fileURLToPath(new URL('./verify-outcome-suite.ts', import.meta.url)),
-    fileURLToPath(new URL('../imports-transport.test.ts', import.meta.url)),
+    'specs/imports-transport.test.ts',
     'IMPORT_TRANSPORT_DRIVER',
     'IMPORT_TRANSPORT_DRIVER is required: bind the production importer public transport',
   ],
-  { stdin: 'ignore', stdout: 'inherit', stderr: 'inherit', cwd: fileURLToPath(new URL('../../', import.meta.url)) },
+  fileURLToPath(new URL('../../', import.meta.url)),
 );
-process.exitCode = await child.exited;
