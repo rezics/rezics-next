@@ -472,6 +472,59 @@ test('an unassigned self-account read observes current grants, mounted roles and
   }
 });
 
+test('direct discussion checks keep both grant keys, denials, exact buyer and deadline operands', async () => {
+  const general = (await import('../../src/access/permission-check.sql')).default;
+  const direct = (await import('../../src/access/permission-discussion-read.sql')).default;
+  const role = 'content.post.owner';
+  await grant(actorId, 'post:read', resource, '', '[2030-01-01,2030-01-02)');
+  await deny(actorId, '[2030-01-03,2030-01-04)', 'resource', 'post:read');
+  await pool.query(
+    `INSERT INTO access.resource_role_grant
+       (route,resource_id,subject_kind,subject_id,subject_role,grant_role,valid,transaction_id)
+     VALUES ($1,$2,'active_accounts','00000000-0000-0000-0000-000000000000','',$3,'[2030-01-02,2030-01-03)',$4)`,
+    [resource.route, resource.id, role, transactionId],
+  );
+  try {
+    for (const policy_core of [false, true]) {
+      for (const [day, buyer, target, floor, deadline] of [
+        ['01', otherId, resource.id, false, 'infinity'],
+        ['02', actorId, otherResource.id, false, 'infinity'],
+        ['03', actorId, resource.id, true, 'infinity'],
+        ['04', actorId, resource.id, false, 'infinity'],
+        ['04', actorId, otherResource.id, false, 'infinity'],
+        ['04', otherId, resource.id, true, '-infinity'],
+      ] as const) {
+        const input = {
+          route: resource.route,
+          resource_ids: [resource.id],
+          action: 'post:read',
+          actor_id: actorId,
+          principal_id: '',
+          anonymous: false,
+          roles: [],
+          grant_roles: [role],
+          at: `2030-01-${day}T00:00:00Z`,
+          include_explicit: false,
+          include_global: false,
+          authenticated_benefit_kind: 'content-post',
+          authenticated_resource_id: target,
+          authenticated_buyer_ids: [buyer],
+          policy_core,
+          floor,
+          deadline,
+        };
+        const expected = await general.run(pool, input);
+        expect(expected).toHaveLength(1);
+        expect(await direct.run(pool, input)).toEqual(expected);
+      }
+    }
+  } finally {
+    await pool.query('DELETE FROM access.resource_role_grant WHERE route=$1 AND resource_id=$2 AND grant_role=$3', [
+      resource.route, resource.id, role,
+    ]);
+  }
+});
+
 test('anonymous grants and missing branches match the native formula for every requested target', async () => {
   const general = (await import('../../src/access/permission-check.sql')).default;
   const anonymous = (await import('../../src/access/permission-check-anonymous.sql')).default;
