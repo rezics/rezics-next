@@ -36,6 +36,7 @@ import {
 } from './collection-member-details';
 import { CollectionMemberFinder } from './collection-member-finder';
 import { ResourceMoreActions } from '../report/content-actions';
+import { CollectionSavedLinks } from '../favorites/collection-links';
 import type { CollectionPageOrder } from './collection-page-order';
 import { ArrowDownIcon, ArrowRightIcon, ArrowUpIcon, ChevronsLeftIcon } from 'lucide-react';
 import { CollectionReadMembers, CollectionReadingTools } from './collection-reading';
@@ -324,6 +325,17 @@ function CollectionPageLifetime({
     origin: navigation.pinsOrigin,
   });
   const [hydrated, setHydrated] = useState(false);
+  // The curated read projects visibility only when viewer === curatorAccountId.
+  // Saved links use this identity independently of permission to edit the member list.
+  const linksOwner =
+    hydrated &&
+    page.visibility != null &&
+    page.provenance?.mode === 'session' &&
+    page.provenance.viewerId === viewerId &&
+    !page.provenance.logicalBuiltin &&
+    isCurrent()
+      ? viewerId
+      : null;
   const [members, setMembers] = useState(page.members);
   const [savedNoteIds, setSavedNoteIds] = useState<ReadonlySet<string>>(new Set());
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
@@ -1726,6 +1738,9 @@ function CollectionPageLifetime({
               }
             />
             <LibraryNavigationNotice pins={pins} collectionsState={navigation.data?.collectionsState ?? 'loaded'} />
+            {linksOwner ? (
+              <CollectionSavedLinks collectionId={page.id} owner={linksOwner} isCurrent={isCurrent} />
+            ) : null}
           </>
         ) : null}
         {page.viewerActions?.state === 'unavailable' ? (
