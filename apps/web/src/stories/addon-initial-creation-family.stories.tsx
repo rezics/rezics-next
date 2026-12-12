@@ -3,7 +3,7 @@ import { chooseAddonBase, confirmAddonCreation } from './addon-creation';
 import { pickText } from '@rezics/composition';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo, useState } from 'react';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { AddonProfile } from '../features/catalogue/addon-profile-view';
 import { AddonProfileCreate } from '../features/catalogue/addon-profile-create';
 import { addonType, type AddonTransport } from '../features/catalogue/addon-profile';
@@ -77,7 +77,10 @@ function Example({
           }
         : fixture.transport.create,
       load: async (address) => {
-        if (refreshing) return { ok: false, reason: 'denied' };
+        if (refreshing) {
+          refreshing = false;
+          return { ok: false, reason: 'denied' };
+        }
         const read = await fixture.transport.load(address);
         if (!read.ok) return read;
         return {
@@ -328,10 +331,11 @@ export const RefreshFailureRetainsDraft: Story = {
     await userEvent.type(within(row).getByRole('textbox', { name: m.correction_value() }), 'ja');
     await confirmAddonCreation(canvasElement);
     await expect(canvas.findByText(m.catalogue_create_unavailable())).resolves.toBeVisible();
+    const submit = await canvas.findByRole('button', { name: m.catalogue_create_submit() });
+    await expect(submit).toBeDisabled();
     await userEvent.click(canvas.getByRole('button', { name: m.correction_reload() }));
-    await expect(canvas.findByRole('textbox', { name: m.catalogue_create_label() })).resolves.toHaveValue(
-      'Northern lights',
-    );
+    await waitFor(() => expect(submit).toBeEnabled());
+    await expect(canvas.getByRole('textbox', { name: m.catalogue_create_label() })).toHaveValue('Northern lights');
     await expect(canvas.getByRole('textbox', { name: m.correction_value() })).toHaveValue('ja');
   },
 };

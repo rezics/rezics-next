@@ -419,6 +419,7 @@ test('add-on initial creation preserves explicit bases, independent corrections,
     if (!refreshRead.ok) throw new Error('Expected refresh read');
     const addresses: unknown[] = [];
     const refreshCommands: CreateSubjectCommand[] = [];
+    let refuseRefresh = true;
     await render(
       direct(refreshRead, {
         ...refresh.transport,
@@ -433,7 +434,8 @@ test('add-on initial creation preserves explicit bases, independent corrections,
         },
         load: async (address) => {
           addresses.push(address);
-          return { ok: false, reason: 'denied' };
+          if (refuseRefresh) return { ok: false, reason: 'denied' };
+          return refresh.transport.load(address);
         },
       }),
     );
@@ -443,10 +445,14 @@ test('add-on initial creation preserves explicit bases, independent corrections,
     await input(within(fact).getByRole('textbox', { name: m.correction_value() }), 'ja');
     await confirm();
     await until(() => host.textContent!.includes(m.catalogue_create_unavailable()));
-    expect(forms()).toHaveLength(0);
+    const submit = await within(host).findByRole('button', { name: m.catalogue_create_submit() });
+    expect(submit).toHaveProperty('disabled', true);
     expect(addresses).toEqual([{ work: addonWorkId }]);
+    refuseRefresh = false;
     await click(m.correction_reload());
-    await until(() => forms().length === 1);
+    await until(() => submit.isConnected && !submit.matches(':disabled'));
+    expect(addresses).toEqual([{ work: addonWorkId }, { work: addonWorkId }]);
+    expect(within(host).queryByRole('button', { name: m.correction_reload() })).toBeNull();
     expect((host.querySelector('input[id="create-label-0"]') as HTMLInputElement).value).toBe('Northern lights');
     expect((within(rows()[0]!).getByRole('textbox', { name: m.correction_value() }) as HTMLInputElement).value).toBe(
       'ja',
