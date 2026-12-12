@@ -6,7 +6,7 @@ import { m } from '../../paraglide/messages.js';
 import { loadGlobalHeaderSuggestions, readHeaderSuggestions } from '../../search/header-search/suggestions';
 import { searchReadTimeout } from '../../search/search-read-timeout';
 import { validSuggestionText } from '../../search/typeahead';
-import { tagId } from './tag-address';
+import { isTagId } from './tag-address';
 import { useTagFilter } from './tag-filter';
 
 type Choice = { id: string; name: string; language: string | null };
@@ -63,7 +63,8 @@ export function useTagLookup(page: RealmThreadTagPage, locale: string, current: 
       const choices: Choice[] = [];
       for (const subject of suggestions.subjects) {
         const id = subject.id.toLowerCase();
-        if (subject.type !== 'skos:Concept' || !tagId.test(id) || shown.has(id)) continue;
+        if (subject.type !== 'skos:Concept' || !isTagId(id) || shown.has(id)) continue;
+        shown.add(id);
         const label = pickText(subject.labels, locale);
         const summary = subject.summary?.label;
         const name = label.text.trim();

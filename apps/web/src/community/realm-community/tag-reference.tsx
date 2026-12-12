@@ -4,12 +4,12 @@ import { LinkIcon } from 'lucide-react';
 import { useId, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { realmReadingReturn } from '../realm-reading-return';
-import { tagId, tagsHref } from './tag-address';
+import { isTagId, tagsHref } from './tag-address';
 
 export function TagReference({ id, path, current }: { id: string; path: string; current: () => boolean }) {
   // Validate the bare Realm route before rebuilding the selection from the disclosed Concept alone.
   const [pathname] = path.split(/[?#]/u, 1);
-  if (!pathname || realmReadingReturn(pathname) !== pathname || !tagId.test(id) || !current()) return null;
+  if (!pathname || realmReadingReturn(pathname) !== pathname || !isTagId(id) || !current()) return null;
   const href = tagsHref(pathname, { tag: id });
   return <CopyTagLink key={href} href={href} current={current} />;
 }
