@@ -78,6 +78,9 @@ def decode(log):
                               for k in ('started', 'aborted', 'pending', 'lost', 'missing', 'unfinished')))
                     check(row['aborted'] + row['pending'] <= row['started'])
                     check(row['lost'] + row['missing'] + row['unfinished'] <= row['unread'])
+                    if 'snapshotRestarts' in row:
+                        check(all(type(row[k]) is int and row[k] >= 0 for k in ('snapshotRestarts', 'unattributed')))
+                        check(not row['ok'] or row['unattributed'] == 0)
                     if row['ok']:
                         check(row['quiet'] and not row['pending'])
                 if row['ok']:
@@ -126,7 +129,8 @@ def details(visits, slots, local):
                    bodies=visit.get('bodies'), exposed=visit.get('exposed'), unread=visit.get('unread'),
                    drain_ms=visit.get('drainMs'), client_started=visit.get('started'), aborted=visit.get('aborted'),
                    client_open=visit.get('pending'), lost=visit.get('lost'), missing=visit.get('missing'),
-                   unfinished=visit.get('unfinished'),
+                   unfinished=visit.get('unfinished'), snapshot_restarts=visit.get('snapshotRestarts'),
+                   unattributed=visit.get('unattributed'),
                    dom_leak=int(visit['domLeak']) if visit else None)
 
 
@@ -142,7 +146,8 @@ def groups(rows, total):
                     timely250=sum(ms <= 250 for ms in times), **timings(times, len(group)),
                     **{k: sum(r[k] for r in group) if all(r[k] is not None for r in group) else None
                        for k in ('requests', 'refused', 'pending', 'bodies', 'exposed', 'unread', 'dom_leak',
-                                 'drain_ms', 'client_started', 'aborted', 'client_open', 'lost', 'missing', 'unfinished')},
+                                 'drain_ms', 'client_started', 'aborted', 'client_open', 'lost', 'missing', 'unfinished',
+                                 'snapshot_restarts', 'unattributed')},
                     all_requests=total['total'] if total and phase == 'all' else None,
                     all_pending=total['pending'] if total and phase == 'all' else None,
                     all_refused=total['refused'] if total and phase == 'all' else None,

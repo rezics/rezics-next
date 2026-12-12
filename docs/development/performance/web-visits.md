@@ -299,6 +299,28 @@ separately from closing the catalogue description. Run
 `python3 sustained_reading.py CHECK_LOG --out DIRECTORY` from [models](models/sustained_reading.py)
 for each arm. Retain invalid, absent and late offers.
 
+#### Releasing the loading state on admission
+
+A `bfb2379cc5ba9` [finished all 50 moves](models/private/bfb2379/reading_turns.csv),
+including exact previous releases and denial. Next first text p50/p95/p99 moved from
+927 / 1,036 / 1,075 to 831 / 1,022 / 1,111 ms. Stable text moved from
+992 / 1,074 / 1,107 to 862 / 1,061 / 1,141 ms. No Next met 500 ms. Previous
+first text moved from 960 / 1,033 / 1,049 to 838 / 1,032 / 1,063 ms.
+
+The [Next gap](models/private/bfb2379/reading_components.csv) dropped from
+290 / 333 / 349 to 15 / 19 / 23 ms. Admission median rose from 246 to 299 ms
+and body from 373 to 489 ms. These are separate samples on a shared machine.
+The shorter exposed gap survived completely, but the customer recovered only
+95 ms at the median and lost 36 ms at p99. Removing every remaining gap would
+still leave a first-text p95 of 1,006 ms on this offer.
+
+The [session](models/private/bfb2379/reading_session.csv) still cost 585 Kernel
+requests plus ten fixture calls, one save and two failed Web requests outside turns.
+Keep 20 ordinary Next and 20 Previous turns at [220 calls each](models/private/bfb2379/reading_calls.csv)
+as the starting point for separately reducing repeated catalogue work.
+[Heap samples](models/private/bfb2379/reading_memory.csv) ranged from 15.8 to
+35.8 MB at one mounted chapter, 28 blocks and 554 document nodes.
+
 #### Before the chapter heading
 
 A current chapter reads the title-bearing description in
@@ -386,6 +408,35 @@ protected revocation checks. No Inbox latency was observed in this arm.
 Run `python3 private_returns.py CHECK_LOG --out DIRECTORY` from [models](models/private_returns.py)
 to reproduce both schedules. Count callback, first window, Next, exact reply and Back,
 with and without concurrent discovery.
+
+### Returning to the exact Inbox row
+
+Run the same reducer with `--inbox-only` for A `bfb2379cc5ba9`. The fixture
+created 32 replies. [Delivery](models/private/bfb2379/private_clocks.csv) took
+1,311 ms after the final reply. The first exact Search took 70,038 ms and
+123 setup probes. These clocks precede the four visits across device and
+load. All [12 competing searches](models/private/bfb2379/private_pressure.csv)
+were correct, p50/p95/p99 167 / 379 / 379 ms. Both independent controls
+[passed](models/private/bfb2379/private_controls.csv). The explicit mark took
+477 ms to local confirmation and 681 ms through readback. Back after withdrawal
+took 541 ms and the saved notice no longer resolved.
+
+Every [Inbox visit](models/private/bfb2379/private_inbox.csv) fetched the correct
+second window twice, left unread state intact and restored focus to a visible
+action. Each paid three page reads and one count. All four **failed** the
+one-pixel position requirement. Desktop returned 41 px higher at scroll +77
+and phone 95 px higher at scroll +131, with and without discovery. In both
+cases the page coordinate moved down 36 px. Move the status from above the
+list to the recovered row after the action. Restore the current row from
+the [same-tab receipt](../../../apps/web/src/inbox/README.md) after re-admission.
+Reject any lost focus, scroll theft after intervening input, stale viewer
+or unintended acknowledgement.
+
+[Segment times](models/private/bfb2379/private_segments.csv) include 27.05–28.86 s
+for fresh sign-in with fixture startup. The form and visitor do not account for
+all of that interval. After sign-in the Inbox took 285–393 ms. Next took
+257–288 ms and opening the exact reply took 1,939–2,182 ms. The four failed
+Back samples took 356–427 ms. Do not rank those as successful visits.
 
 ## W1 · One Character across communities
 

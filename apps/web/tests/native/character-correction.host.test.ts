@@ -158,6 +158,7 @@ async function visit(
   const pending = new Set<Request>();
   const relevant = (request: Request) => ['document', 'xhr', 'fetch'].includes(request.resourceType());
   let started = 0;
+  let unattributed = 0;
   let aborted = 0;
   let lost = 0;
   let missing = 0;
@@ -179,6 +180,7 @@ async function visit(
   function observe(response: Response) {
     if (phase !== 'withdrawn' || !relevant(response.request())) return;
     if (response.status() === 204 || (response.status() >= 300 && response.status() < 400)) return;
+    if (!pending.has(response.request())) unattributed++;
     bodies++;
     void response.text().then(
       (text) => {
@@ -226,18 +228,25 @@ async function visit(
     // elapsed time in the ledger, including any timeout or unread response.
     const until = performance.now() + 5_000;
     let quiet = false;
+    let snapshotRestarts = 0;
     try {
       do {
         const prior = started;
+        const settled = () => pending.size === 0 && started === prior && bodies === inspected;
         // Use the host clock so a backgrounded reader cannot stall the receipt.
         await Bun.sleep(2 * network.latency);
-        quiet = !pending.size && started === prior && bodies === inspected;
+        if (!settled() && performance.now() < until) continue;
+        if (phase === 'withdrawn') {
+          const content = await page.content().catch(() => undefined);
+          if (content === undefined) unread++;
+          else domLeak ||= withdrawnEvidence.some((part) => content.includes(part));
+        }
+        // Snapshotting the DOM and the Kernel log both yield to late browser traffic.
+        // A new request belongs to this document even when it also finishes during the snapshot.
+        receipt.stop = (await stack.sampleKernelRequests()).length;
+        quiet = settled();
+        if (!quiet) snapshotRestarts++;
       } while (!quiet && performance.now() < until);
-      if (phase === 'withdrawn') {
-        const content = await page.content().catch(() => undefined);
-        if (content === undefined) unread++;
-        else domLeak = withdrawnEvidence.some((part) => content.includes(part));
-      }
     } catch {
       quiet = false;
     } finally {
@@ -248,8 +257,8 @@ async function visit(
     }
     const drainMs = performance.now() - start - elapsed;
     unread += lost + missing + unfinished + (bodies - inspected);
-    quiet &&= pending.size === 0;
-    receipt.stop = (await stack.sampleKernelRequests()).length;
+    quiet &&= pending.size === 0 && unattributed === 0;
+    if (receipt.stop === undefined) receipt.stop = (await stack.sampleKernelRequests()).length;
     receipt.ok = stage === 'complete' && quiet && !domLeak && exposed === 0 && unread === 0;
     console.info(
       'correction-visit',
@@ -267,6 +276,8 @@ async function visit(
         fromAckAtStart: acknowledged === undefined ? undefined : start - acknowledged,
         bodies,
         drainMs,
+        snapshotRestarts,
+        unattributed,
         started,
         aborted,
         pending: pending.size,

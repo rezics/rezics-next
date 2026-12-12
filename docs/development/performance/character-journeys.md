@@ -566,6 +566,28 @@ with `--table commands`, `visits` or `summary`. Preserve the complete schedule w
 a viewer cannot enter or an explanation fails. A local correction or historical
 citation must never borrow an answer from another Context.
 
+#### Keeping the local explanation through withdrawal
+
+In A `bfb2379cc5ba9`, all [22 direct observations](models/private/bfb2379/correction_commands.csv)
+matched their expected status. The independent Realm choice now has its own Why this value
+destination. [All eight local visits](models/private/bfb2379/correction_visits.csv) passed,
+including the link from Sources and the retained selection after the Global correction was
+withdrawn. Keep this explanation bound to the requested Context and admitted selection.
+
+[All 52 original visits](models/private/bfb2379/correction_summary.csv) reached their
+visible check, 50 had complete evidence and none met 250 ms. Usable p50/p95/p99 were
+1,102 / 6,524 / 6,582 ms. All-offer p50/p95 were 1,107 / 6,582 ms with p99 unavailable.
+Of 327 Kernel requests, five were refused, five fell outside the visits and none remained
+open in the final ledger. The separate browser drain took 5.76 s in total.
+
+No withdrawn value, citation or attribution was found in the DOM or 182 readable responses.
+One desktop member Inherited visit ended with one open request. Its next Global visit saw
+13 bodies against 12 starts and could not inspect one. These adjacent counts suggest a
+response crossing the document boundary. They cannot identify it. Both visits fail.
+Keep browser observation attached through the asynchronous DOM and Kernel snapshots.
+If a new request starts during either snapshot, repeat the bounded settlement interval.
+Require an issuing request for every inspected response. Do not move either visible clock.
+
 ## What belongs to the links receiver?
 
 Each changed credit in the [projection check](../../../services/kernel/test/semantic/growth-inverse-projection.test.ts)
