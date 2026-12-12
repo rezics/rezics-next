@@ -47,8 +47,8 @@ test.serial(
       expect(edited.value.post.revisionId).not.toBe(pin.revisionId);
       const available = (await f.presentations([pin.realmId, pin.realmId])).get(pin.realmId)!;
       expect(available.rules).toEqual({ state: 'available', value: original });
-      const board = await f.call('GET', `/v1/audiences/${target.boardId}`);
-      expect(board.value.board.community.rules).toEqual(available.rules);
+      const home = await f.call('GET', `/v1/realms/${target.realmId}/home`);
+      expect(home.value.presentation.rules).toEqual(available.rules);
 
       // Native settings replay returns the original pin; a stale fresh command still refuses.
       const replayKey = crypto.randomUUID();
@@ -114,7 +114,7 @@ test.serial(
       );
       expect(lost.size).toBe(0);
       expect((await f.presentations([pin.realmId])).size).toBe(0);
-      const hidden = await f.call('GET', `/v1/audiences/${target.boardId}`, undefined, { status: 404 });
+      const hidden = await f.call('GET', `/v1/realms/${target.realmId}/home`, undefined, { status: 404 });
       expect(hidden.text).not.toContain(pin.revisionId);
       expect(hidden.text).not.toContain(serializeDocument(original.body));
       await f.patchRealm(pin.realmId, { visibility: 'public' });
@@ -198,10 +198,9 @@ for (const axis of ['population', 'history'] as const) {
           'content.post',
           'content.revision',
           'content.thread',
-          'content.board',
+          'content.publication_policy',
           'community.realm',
           'community.realm_revision',
-
         ]);
         for (const sample of report.samples) {
           expect(sample.cost.statements).toBe(report.samples[0]!.cost.statements);
