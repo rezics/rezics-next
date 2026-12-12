@@ -5,6 +5,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader, setResponseStatus } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import type { ReadCredentialMode } from '../kernel/credential';
+import { readWithin } from '../kernel/read-deadline';
 import { isPlatformClosedError, isPlatformClosedProblem } from '../kernel/platform-closed';
 import type { SessionEnv } from '../session/client';
 import { loadSubjectPage } from '../features/pages/subject-page-load';
@@ -13,10 +14,10 @@ import { capturePageRead, type PageReadFailure } from '../features/pages/page-re
 import { loadViewPages } from '../features/pages/subject-frame-model';
 import { locales } from '../paraglide/runtime.js';
 import type { ZonePageQuery, ZonePageReadProgress, ZonePageRequest, ZonePageResponse } from './appearance.ts';
-import { isolatePublicZonePage, receiveZonePage, type ReceivedZonePage } from './receive.ts';
+import { isolatePublicZonePage, receiveZonePage, receiveZonePublic, type ReceivedZonePage } from './receive.ts';
 import { nextKernelSession, zoneKernelHeaders } from './session.ts';
 import { applyZoneTransport, zoneRequestTransport, zoneTransportHeaders } from './transport.ts';
-import { readBookSelection, validZoneCursor } from './visit.ts';
+import { readBookSelection, validZoneCursor, zoneConfiguredRoute } from './visit.ts';
 import {
   admittedDirectoryZoneRole,
   validDirectoryCursor,
@@ -50,7 +51,7 @@ type ZoneWindow = { cursorRestarted?: true };
 type ZoneReadStatus =
   | { kind: 'preparing'; cursor?: string; retryAfter: string }
   | { kind: 'unavailable'; retryAfter: string }
-  | { kind: 'missing' }
+  | { kind: 'missing'; listOrigin?: { id: string; locale: string; route: string } }
   | { kind: 'error' };
 
 export type ZonePageOutcome = ZoneWindow & ({ kind: 'page'; page: ReceivedZonePage } | ZoneReadStatus);
@@ -83,6 +84,7 @@ export type ZonePageInput = {
   target: ZonePageRequest['target'];
   selection?: ZonePageRequest['selection'];
   cursor?: ZonePageQuery['cursor'];
+  returnRoute?: string;
   directoryCursor?: string;
   directoryPrimaryLanguage?: ZoneLanguage;
   credentialMode?: ReadCredentialMode;
@@ -118,6 +120,7 @@ export function validateZonePageInput(input: unknown): ZonePageInput {
     'target',
     'cursor',
     'selection',
+    'returnRoute',
     'directoryCursor',
     'directoryPrimaryLanguage',
     'credentialMode',
@@ -130,6 +133,10 @@ export function validateZonePageInput(input: unknown): ZonePageInput {
     typeof input.locale !== 'string' ||
     !locales.includes(input.locale as (typeof locales)[number]) ||
     !validTarget(input.target) ||
+    (input.returnRoute !== undefined &&
+      (!('subject' in input.target) ||
+        typeof input.returnRoute !== 'string' ||
+        zoneConfiguredRoute(input.returnRoute) !== input.returnRoute)) ||
     (input.selection !== undefined && (!('route' in input.target) || !selection)) ||
     ('cursor' in input && input.cursor !== undefined && !validCursor(input.cursor)) ||
     ('directoryCursor' in input &&
@@ -149,6 +156,7 @@ export function validateZonePageInput(input: unknown): ZonePageInput {
     id: input.id,
     locale: input.locale,
     target: input.target,
+    ...(typeof input.returnRoute === 'string' ? { returnRoute: input.returnRoute } : {}),
     ...(selection ? { selection } : {}),
     ...(typeof input.cursor === 'string' ? { cursor: input.cursor } : {}),
     ...(typeof input.directoryCursor === 'string' ? { directoryCursor: input.directoryCursor } : {}),
@@ -363,6 +371,26 @@ async function readForRequest(input: ZonePageInput, followContinuations: boolean
       outcome = { ...outcome, directory: { kind: role, listing } };
     }
   }
+  if (
+    outcome.kind === 'missing' &&
+    'subject' in input.target &&
+    input.returnRoute !== undefined &&
+    !transport.revoked
+  ) {
+    // A missing member says nothing about the Zone. Recheck the requested route with this same reader.
+    const result = await readWithin(
+      (signal) =>
+        client.zones({ id: input.id }).get({
+          ...(headers ? { headers } : {}),
+          fetch: { signal, cache: 'no-store', redirect: 'manual' },
+        }),
+      request.signal,
+      3_000,
+    ).catch(() => request.signal.throwIfAborted());
+    const zone = result && result.status === 200 && result.data ? receiveZonePublic(result.data.zone) : undefined;
+    if (zone?.id === input.id && zone.navigation.some((entry) => entry.route === input.returnRoute))
+      outcome = { kind: 'missing', listOrigin: { id: input.id, locale: input.locale, route: input.returnRoute } };
+  }
   setReadResponse(outcome, followContinuations);
   return outcome;
 }
@@ -371,7 +399,7 @@ export const readZonePageRequest = createServerFn({ method: 'GET', strict: false
   .validator(validateZonePageInput)
   .handler(async ({ data }) => {
     const outcome = await readForRequest(data, true);
-    if (outcome.kind === 'missing') throw notFound();
+    if (outcome.kind === 'missing') throw notFound(outcome.listOrigin ? { data: outcome.listOrigin } : {});
     if (outcome.kind === 'redirect')
       throw redirect({ href: `/${data.locale}/subjects/${outcome.id}`, statusCode: 308 });
     if (outcome.kind === 'error') throw new Error('The Zone page could not be read.');

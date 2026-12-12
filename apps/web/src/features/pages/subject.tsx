@@ -514,6 +514,7 @@ export function SubjectPage({
   heading,
   invitation,
   base,
+  zoneListReturn,
   geographyZone,
   operator,
   curation,
@@ -589,6 +590,8 @@ export function SubjectPage({
   invitation?: string;
   /** The address of the overview when it is not the subject's own: an agent's `/@handle`. */
   base?: string;
+  /** The issuing list admitted by the Zone shell for this Subject. */
+  zoneListReturn?: string | undefined;
   /** Zone identity from the admitted Zone page, when this Subject is read inside one. */
   geographyZone?: string | undefined;
   operator?: { id: string; handle: string | null; displayName: string | null };
@@ -1208,6 +1211,7 @@ export function SubjectPage({
           locale,
           realm,
           returnTo: visitReturn,
+          zoneListReturn,
           base:
             base ??
             heading?.href ??

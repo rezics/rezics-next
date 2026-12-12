@@ -8,15 +8,15 @@ import {
 } from '@rezics/composition';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { flushSync } from 'react-dom';
+import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useZoneWithdrawal } from './use-zone-withdrawal';
 import { CoverCard } from '@rezics/ui/cover-card';
 import { cn } from '@rezics/ui/utils';
 import { coverSrc } from '../media/cover-src';
 import { coverOf, coverSubject } from '../media/summary';
 import { nativeSummary, nativeTypeListPage } from '../features/pages/type-list-page-admission';
 import { layoutComponents, PageSectionLinkContext } from '../features/pages/layout';
-import { PageReadState } from '../features/pages/page-read-state';
+import { PageReadState, type NativePageFailure } from '../features/pages/page-read-state';
 import { isRecord, pageText } from '../features/pages/shared';
 import { TypeList, TypeListContext } from '../features/pages/type-list';
 import { OverviewContext } from '../features/pages/overview';
@@ -39,6 +39,7 @@ import {
   bookTabHref,
   matchesBookFilter,
   validZoneFocus,
+  zoneListHref,
   zoneMemberHref,
   zoneVisitHref,
   type ZoneVisit,
@@ -88,55 +89,68 @@ function workHref({ visit, page }: BookContext, node: string, id: string, row?: 
 }
 
 /** Resolve focus only against mounted links from this read. A URL never supplies a title or grants a link. */
-export function restoreBookFocus(root: HTMLElement, visit: ZoneVisit, origin?: BookOrigin): boolean {
+export function restoreBookFocus(
+  root: HTMLElement,
+  visit: ZoneVisit,
+  origin?: BookOrigin,
+  options?: { move: boolean },
+): boolean {
   if (!origin && !visit.focus) return false;
   const [node, subject, row] = visit.focus?.split('.') ?? [];
   const section = [...root.querySelectorAll<HTMLElement>('[data-book-section]')].find(
-    (element) => element.dataset.bookSection === (origin?.section ?? node),
+    (element) => element.dataset.bookSection === (origin?.section ?? node) && !element.closest('[hidden], [inert]'),
   );
   const link =
     section &&
     [...section.querySelectorAll<HTMLAnchorElement>('a[href]')].find((element) => {
-      if (element.tabIndex < 0) return false;
+      if (
+        element.tabIndex < 0 ||
+        element.closest('[hidden], [inert]') ||
+        element.closest('[data-book-section]') !== section
+      )
+        return false;
       const candidate = element.closest<HTMLElement>('[data-book-row]')?.dataset.bookRow ?? null;
       if (origin) return candidate === origin.row && (element.dataset.bookTarget ?? element.pathname) === origin.target;
-      return !!subject && (!row || candidate === row) && element.pathname === zoneMemberHref(visit, { id: subject });
+      return !!subject && candidate === (row ?? null) && element.pathname === zoneMemberHref(visit, { id: subject });
     });
-  const target = link ?? section ?? root;
-  target.focus({ preventScroll: true });
-  target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  return !section || (Boolean(origin || subject) && !link);
+  // A failed or preparing read has its own explanation and cannot settle a row's absence.
+  const missing =
+    Boolean(origin || subject) &&
+    !link &&
+    (section
+      ? !section.querySelector('[data-page-read-state]')
+      : ![...root.querySelectorAll('[data-page-read-state]')].some((state) => !state.closest('[data-book-section]')));
+  if (options?.move !== false) {
+    const target = link ?? section ?? root;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: link ? 'nearest' : 'start', inline: 'nearest' });
+  }
+  return missing;
 }
 
 export function BookPage({ context, children }: { context: BookContext; children: ReactNode }) {
   const root = useRef<HTMLDivElement>(null);
-  const restored = useRef<{ page: ReceivedZonePage; focus: string | undefined } | null>(null);
+  const restored = useRef<{ address: string; origin: BookOrigin | undefined } | null>(null);
   const [missing, setMissing] = useState(false);
   const { visit, page } = context;
-  const [withdrawn, setWithdrawn] = useState(false);
+  const address = zoneVisitHref(visit);
+  const options = { locale: isLocale(visit.locale) ? visit.locale : 'en' } as const;
+  const withdrawn = useZoneWithdrawal(page);
   const index = useBookIndex(root, context.nodes, visit, withdrawn);
   useLayoutEffect(() => {
-    setWithdrawn(false);
-    const transition = (event: PageTransitionEvent) => {
-      if (!event.isTrusted || !event.persisted) return;
-      // Drop links, excerpts and open sample portals before freezing, even if reload later stalls.
-      flushSync(() => setWithdrawn(true));
-      if (event.type === 'pageshow') window.location.reload();
-    };
-    window.addEventListener('pagehide', transition);
-    window.addEventListener('pageshow', transition);
-    return () => {
-      window.removeEventListener('pagehide', transition);
-      window.removeEventListener('pageshow', transition);
-    };
-  }, [page]);
-  useEffect(() => {
     const current = root.current;
-    if (!current || (restored.current?.page === page && restored.current.focus === visit.focus)) return;
-    restored.current = { page, focus: visit.focus };
-    setMissing(restoreBookFocus(current, visit, takeBookOrigin(current)));
-  }, [page, visit.focus, withdrawn]);
-  if (withdrawn) return <PageReadState failure={{ status: 202 }} locale={visit.locale} href={zoneVisitHref(visit)} />;
+    if (withdrawn) restored.current = null;
+    if (!current || withdrawn) return;
+    // Recheck the mounted rows on a new read, but restore focus only once per visit.
+    const previous = restored.current;
+    const fresh = previous?.address !== address;
+    const origin = fresh ? takeBookOrigin(current) : previous?.origin;
+    restored.current = { address, origin };
+    const { activeElement, body, documentElement } = current.ownerDocument;
+    const move = fresh && (!activeElement || activeElement === body || activeElement === documentElement);
+    setMissing(restoreBookFocus(current, visit, origin, { move }));
+  }, [address, page, visit, withdrawn]);
+  if (withdrawn) return <PageReadState failure={{ status: 202 }} locale={visit.locale} href={address} />;
   return (
     <Books.Provider value={context}>
       {index}
@@ -146,9 +160,24 @@ export function BookPage({ context, children }: { context: BookContext; children
         className="min-w-0 scroll-mt-24"
         onClick={(event) => rememberBookOrigin(event, { visit })}
       >
-        <p className="sr-only" role="status">
-          {missing ? m.subject_relation_changed({}, { locale: isLocale(visit.locale) ? visit.locale : 'en' }) : null}
-        </p>
+        <div role="status" aria-atomic="true">
+          {missing && (
+            <div className="mb-4 flex min-w-0 flex-wrap items-center gap-x-3 rounded-md border p-3 text-sm wrap-anywhere">
+              <p>{m.book_return_missing({}, options)}</p>
+              {visit.cursor && (
+                <a
+                  href={zoneListHref(visit)}
+                  className={cn(
+                    buttonVariants({ variant: 'link', size: 'sm' }),
+                    'h-auto min-h-11 max-w-full px-0 whitespace-normal',
+                  )}
+                >
+                  {m.zone_directory_first_page({}, options)}
+                </a>
+              )}
+            </div>
+          )}
+        </div>
         {children}
       </div>
     </Books.Provider>
@@ -461,6 +490,15 @@ function admittedWork(row: Record<string, unknown>) {
   return { workId, summary, title: summary.label.value, lang: summary.label.language };
 }
 
+function bookReadFailure(node: string, visit: ZoneVisit, failure: NativePageFailure) {
+  if (failure.status === 204) return null;
+  return (
+    <div data-book-section={node} tabIndex={-1} className="min-w-0 scroll-mt-24">
+      <PageReadState failure={failure} locale={visit.locale} href={zoneVisitHref(visit)} />
+    </div>
+  );
+}
+
 function BookEditorial(props: Record<string, unknown>) {
   const context = useContext(Books);
   const value = useContext(OverviewContext);
@@ -468,11 +506,12 @@ function BookEditorial(props: Record<string, unknown>) {
   const slot = value?.sections.get(node);
   if (!context || !value || !slot) return null;
   const { visit } = context;
-  if (!slot.ok) return <PageReadState failure={slot} locale={visit.locale} href={zoneVisitHref(visit)} />;
+  if (!slot.ok) return bookReadFailure(node, visit, slot);
   const { entries } = slot.body;
-  if (slot.read.kind !== 'bookEditorial' || slot.read.section !== props.section || !Array.isArray(entries)) return null;
+  if (slot.read.kind !== 'bookEditorial' || slot.read.section !== props.section || !Array.isArray(entries))
+    return bookReadFailure(node, visit, {});
   const declared = slot.read.entries;
-  if (entries.length > slot.read.limit) return null;
+  if (entries.length > slot.read.limit) return bookReadFailure(node, visit, {});
   const cards = entries.map((row) => {
     if (!isRecord(row)) return null;
     const entry = declared.find((item) => item.id === row.id);
@@ -697,7 +736,7 @@ function BookFeed(props: Record<string, unknown>) {
   const { visit } = context;
   const locale = visit.locale as Locale;
   const title = pageText(props.title, locale);
-  if (!slot.ok) return <PageReadState failure={slot} locale={locale} href={zoneVisitHref(visit)} />;
+  if (!slot.ok) return bookReadFailure(node, visit, slot);
   const { entries } = slot.body;
   const { read } = slot;
   if (
@@ -711,7 +750,7 @@ function BookFeed(props: Record<string, unknown>) {
     !Array.isArray(entries) ||
     entries.length > read.limit
   )
-    return <PageReadState failure={{}} locale={locale} href={zoneVisitHref(visit)} />;
+    return bookReadFailure(node, visit, {});
   const caption = bookFeedCaption(read.order, locale);
   const rows = entries
     .map((row) => {
@@ -777,7 +816,7 @@ function BookFeed(props: Record<string, unknown>) {
                 {opening && <BookChapterTarget onCover reader={opening} workTitle={work.title} />}
               </>
             }
-            href={workHref(context, node, work.workId)}
+            href={workHref(context, node, work.workId, opening?.selection.occurrenceId)}
             title={work.title}
             titleLang={work.lang}
             cover={{

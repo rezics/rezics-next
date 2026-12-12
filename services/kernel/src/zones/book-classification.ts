@@ -25,6 +25,7 @@ const perProperty = 8;
 type Base = Pick<Parameters<typeof createZoneMembership>[1], 'actor' | 'at' | 'deadline' | 'sources' | 'work'>;
 type Input = Base & {
   membership?: ZoneMembership;
+  replay?: boolean;
   node: string;
   filter: FilterDocument;
   position: ZonePagePosition;
@@ -33,7 +34,9 @@ type Input = Base & {
 };
 
 export type BookClassificationEntry = BookClassificationSelection & { node: string; label: string };
-type Result = { status: 202 } | { status: 200; entries: BookClassificationEntry[] };
+type Progress = { status: 202 };
+type Result = Progress | { status: 200; entries: BookClassificationEntry[] };
+export type PreparedBookClassifications = { status: 'prepared'; disclose(): Promise<Result> };
 type Support = BookClassificationSupport & { source: number };
 type Source = ReturnType<typeof bookClassificationSource>;
 type Preparation = { basis: string; supports: Support[]; after?: BookClassificationCursor };
@@ -86,12 +89,12 @@ function shortlist(rows: Support[], selected: ReadonlySet<string>) {
  * inside those rows until both are exhausted. Retain the first distinct native keys among selected
  * groups, then other groups, irrespective of how often a work or its statement occurs.
  */
-export async function advanceBookClassifications(
-  input: Pick<Input, 'node' | 'position' | 'languages' | 'filters'>,
+async function prepareBookClassifications(
+  input: Pick<Input, 'node' | 'position' | 'languages' | 'filters' | 'replay'>,
   membership: ZoneMembership,
   source: Pick<Source, 'generation' | 'page' | 'disclose' | 'windowSize'>,
   remaining: () => number,
-): Promise<Result> {
+): Promise<Progress | PreparedBookClassifications> {
   const { node, position } = input;
   const name = 'book-classification/' + node;
   const generation = await source.generation();
@@ -114,7 +117,7 @@ export async function advanceBookClassifications(
   function retained() {
     return { ...cursor, book };
   }
-  function progress(): Result {
+  function progress(): Progress {
     const next = retained();
     if (saved && zoneDigest(saved) === zoneDigest(next)) return zoneUnavailable();
     position.reads[name] = next;
@@ -149,36 +152,54 @@ export async function advanceBookClassifications(
     if (!cursor.exhausted) return progress();
   }
 
-  // A retained witness can have become private while another work or another page read was pending.
-  // Restart on a lost witness: another work or another statement may still supply this exact group.
-  function restart(): Result {
+  // A sibling read can still issue 202. Keep only the completed scan's locators in that case.
+  position.reads[name] = retained();
+  return { status: 'prepared', disclose };
+
+  // Restart on a lost witness. Another work or statement can still support the group.
+  function restart(): Progress {
     cursor = initialUnionPosition(membership.basis);
     book.supports = [];
     return progress();
   }
-  const works = new Map(book.supports.map(({ work, source }) => [work, source]));
-  for (const [work, owner] of works) {
-    const match = await membership.contains(work, cursor.pending?.subject === work ? cursor.pending : undefined, owner);
-    if (match.value === false) return restart();
-    if (match.value === 'not_proven') {
-      if (match.pending) cursor.pending = match.pending;
-      return progress();
+  async function disclose(): Promise<Result> {
+    const works = new Map(book.supports.map(({ work, source }) => [work, source]));
+    for (const [work, owner] of works) {
+      const match = await membership.contains(
+        work,
+        cursor.pending?.subject === work ? cursor.pending : undefined,
+        owner,
+      );
+      if (match.value === false) return restart();
+      if (match.value === 'not_proven') {
+        // A replay cannot retain new work. Uncertain membership cannot invalidate the old window.
+        if (input.replay) return zoneUnavailable();
+        if (match.pending) cursor.pending = match.pending;
+        return progress();
+      }
+      if (cursor.pending?.subject === work) delete cursor.pending;
     }
-    if (cursor.pending?.subject === work) delete cursor.pending;
+    const verified = await source.disclose(book.supports);
+    if (verified.length !== book.supports.length || (await source.generation()) !== generation) return restart();
+    position.reads[name] = retained();
+    return {
+      status: 200,
+      entries: verified.map(({ support: { property, scheme, concept }, label }) => ({
+        node,
+        property,
+        scheme,
+        concept,
+        label,
+      })),
+    };
   }
-  const verified = await source.disclose(book.supports);
-  if (verified.length !== book.supports.length || (await source.generation()) !== generation) return restart();
-  position.reads[name] = retained();
-  return {
-    status: 200,
-    entries: verified.map(({ support: { property, scheme, concept }, label }) => ({
-      node,
-      property,
-      scheme,
-      concept,
-      label,
-    })),
-  };
+}
+
+export async function advanceBookClassifications(
+  ...args: Parameters<typeof prepareBookClassifications>
+): Promise<Result> {
+  const step = await prepareBookClassifications(...args);
+  return step.status === 202 ? step : step.disclose();
 }
 
 function producer(dependencies: ZoneSourceDependencies, input: Base & { languages?: readonly string[] | undefined }) {
@@ -208,7 +229,17 @@ async function admitted<T>(base: Base, operation: () => Promise<T>): Promise<T> 
 /** Only the configured Book TypeList predicate is accepted; the admitted sources and release
  * are the same ones passed to the native ordered list. Never derive groups from its visible rows.
  */
-export function readBookClassifications(dependencies: ZoneSourceDependencies, input: Input): Promise<Result> {
+export function readBookClassifications(
+  dependencies: ZoneSourceDependencies,
+  input: Input,
+  mode: 'prepare',
+): Promise<Result | PreparedBookClassifications>;
+export function readBookClassifications(dependencies: ZoneSourceDependencies, input: Input): Promise<Result>;
+export function readBookClassifications(
+  dependencies: ZoneSourceDependencies,
+  input: Input,
+  mode?: 'prepare',
+): Promise<Result | PreparedBookClassifications> {
   return admitted(input, async () => {
     const filter = parseFilter(input.filter);
     const clauses = 'and' in filter ? filter.and : [filter];
@@ -225,12 +256,13 @@ export function readBookClassifications(dependencies: ZoneSourceDependencies, in
         order: 'id',
         filter,
       }));
-    return advanceBookClassifications(
-      input,
-      membership,
-      producer(dependencies, input),
-      () => input.work.allowance().remaining.candidateKeys,
-    );
+    const source = producer(dependencies, input);
+    const remaining = () => input.work.allowance().remaining.candidateKeys;
+    if (!mode) return advanceBookClassifications(input, membership, source, remaining);
+    const step = await prepareBookClassifications(input, membership, source, remaining);
+    if (step.status === 202) return step;
+    // The caller may have selected another ledger entry while assembling the page.
+    return { status: 'prepared' as const, disclose: () => admitted(input, step.disclose) };
   });
 }
 

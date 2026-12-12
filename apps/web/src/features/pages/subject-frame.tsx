@@ -52,7 +52,7 @@ import { linkClass, linkColor, isRecord, PlainLink, type PageLink } from './shar
 import { SubjectPage } from './subject';
 import { literaryGrain } from '../catalogue/literary-reader/model';
 import { catalogueDetailView, SubjectCatalogueDetail } from './catalogue-detail-view';
-import { SubjectViewDirectory, viewNavigationHref, type ViewTabLabels } from './view-tabs';
+import { SubjectViewDirectory, viewNavigationHref, withZoneListReturn, type ViewTabLabels } from './view-tabs';
 import type { ViewTab } from './views';
 import { contextHref } from './context-navigation';
 import { withSubjectVisitReturn, zoneVisitReturn } from './subject-visit-navigation';
@@ -84,6 +84,7 @@ export function SubjectFrame({
   view,
   activeTab,
   base: tabBase,
+  zoneListReturn,
   geographyZone,
   realm,
   returnTo,
@@ -109,6 +110,8 @@ export function SubjectFrame({
   library?: ReactNode;
   /** The page-view address when this subject is embedded in a routed Zone. */
   base?: string;
+  /** The issuing list admitted by the Zone shell for this Subject. */
+  zoneListReturn?: string | undefined;
   /** Zone identity from the admitted Zone page, when this Subject is read inside one. */
   geographyZone?: string | undefined;
   realm?: string | undefined;
@@ -166,7 +169,16 @@ export function SubjectFrame({
     </div>
   ) : null;
 
-  const destinations = { base: viewBase, locale, realm, returnTo, labels: tabLabels, tabs: withCurrent(tabs, view) };
+  const overviewHref = contextHref(withSubjectVisitReturn(viewBase, returnTo ?? '', locale), realm);
+  const destinations = {
+    base: viewBase,
+    locale,
+    realm,
+    returnTo,
+    zoneListReturn,
+    labels: tabLabels,
+    tabs: withCurrent(tabs, view),
+  };
   const questions = activeTab === 'questions';
   const toolsLabel = m.rw_subject_nav_tools({}, { locale: locale as never });
   return (
@@ -185,7 +197,7 @@ export function SubjectFrame({
         <div className="min-w-0 flex-1">
           <div id="subject-heading" tabIndex={-1}>
             <Link
-              href={contextHref(withSubjectVisitReturn(viewBase, returnTo ?? '', locale), realm)}
+              href={withZoneListReturn(overviewHref, locale, zoneListReturn)}
               className={cn(
                 linkClass,
                 frame.title.text ? linkColor : 'text-muted-foreground',
