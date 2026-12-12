@@ -1,7 +1,8 @@
+import { chooseSelect, selectTrigger } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement as h } from 'react';
-import { dirname } from 'node:path';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { mountDiscovery } from './support/discovery-dom';
+import { type QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
 import definitions from '../../../packages/definitions/release/rezics.json';
 import type { GuideRelease } from '../src/features/catalogue/definition-guide';
@@ -174,7 +175,7 @@ function visit(
 
 async function mounted(
   run: (
-    host: HTMLDivElement,
+    host: HTMLElement,
     render: (
       read: ConnectionRead,
       source?: ReturnType<typeof page>,
@@ -185,27 +186,13 @@ async function mounted(
     browser: any,
   ) => Promise<void>,
 ) {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
-  const browser = new Window({ url: `https://site.test/en/subjects/${id(1)}/character` });
-  const globals = {
+  const {
     window: browser,
-    document: browser.document,
-    navigator: browser.navigator,
-    HTMLElement: browser.HTMLElement,
-    Element: browser.Element,
-    Node: browser.Node,
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const prior = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, value });
-  const { createRoot } = await import('react-dom/client');
-  const host = document.createElement('div');
-  document.body.append(host);
-  const root = createRoot(host);
-  const client = new QueryClient();
+    host,
+    root,
+    client,
+    close,
+  } = await mountDiscovery(`https://site.test/en/subjects/${id(1)}/character`);
   client.setQueryData(['session'], { state: 'signed-out', csrfToken: null });
   const source = page();
   let settings: Partial<Reader> = defaultReader;
@@ -241,13 +228,7 @@ async function mounted(
   try {
     await run(host, render, client, browser);
   } finally {
-    await act(async () => root.unmount());
-    client.clear();
-    for (const [key, value] of prior) {
-      if (value) Object.defineProperty(globalThis, key, value);
-      else Reflect.deleteProperty(globalThis, key);
-    }
-    await browser.happyDOM.close();
+    await close();
   }
 }
 function button(section: Element, name: string) {
@@ -306,17 +287,14 @@ test('mounted pages go forward, back through an empty terminal, and return to th
     expect(calls.at(-1)?.selection?.characters).toMatchObject({ cursor: 'appearance-page-2', reading: 'b'.repeat(64) });
     expect(document.activeElement?.closest('[data-work-statement]')?.getAttribute('data-work-statement')).toBe(id(11));
     expect(button(characters(), 'Previous page')).toBeTruthy();
-    const creditSelect = host.querySelector<HTMLSelectElement>('[aria-labelledby="connections-credits"] select')!;
-    creditSelect.value = otherCredit.key;
-    await act(async () => creditSelect.dispatchEvent(new browser.Event('change', { bubbles: true })));
+    const creditSelect = () => selectTrigger(host.querySelector('[aria-labelledby="connections-credits"]')!);
+    await chooseSelect(creditSelect(), 'Crew · Outgoing');
     expect(calls.at(-1)?.selection?.credits).toEqual({ stream: otherCredit.key });
     expect(host.querySelector('[aria-labelledby="connections-credits"]')?.textContent).toContain('Page 1');
     expect(host.querySelector('[aria-labelledby="connections-credits"] [data-slot="character-work-visit"]')).toBeNull();
     const before = calls.length;
     await render(read, returned, undefined, { spoilerLevel: 2, suitability: 'show' });
-    expect(host.querySelector<HTMLSelectElement>('[aria-labelledby="connections-credits"] select')?.value).toBe(
-      otherCredit.key,
-    );
+    expect(creditSelect().textContent).toBe('Crew · Outgoing');
     expect(calls).toHaveLength(before);
     delay = true;
     await act(async () => button(characters(), 'Previous page').click());

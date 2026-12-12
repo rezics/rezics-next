@@ -1016,6 +1016,27 @@ function synopsisLanguageName(language: string, locale: string): string {
   }
 }
 
+// Admission has already selected one rank for all choices. Only language and occurrence distinguish them.
+function synopsisOptions(choices: readonly SynopsisChoice[], locale: string) {
+  if (choices.length < 2) return [];
+  const groups = new Map<string, SynopsisChoice[]>();
+  for (const choice of choices) {
+    const held = groups.get(choice.language);
+    if (held) held.push(choice);
+    else groups.set(choice.language, [choice]);
+  }
+  const items: { value: string; label: string }[] = [];
+  for (const [language, group] of groups) {
+    const name = groups.size > 1 ? synopsisLanguageName(language, locale) : '';
+    group.forEach((choice, index) => {
+      const number =
+        group.length > 1 ? m.subject_synopsis_candidate({ number: index + 1 }, { locale: locale as never }) : '';
+      items.push({ value: choice.statement.id, label: [name, number].filter(Boolean).join(' · ') });
+    });
+  }
+  return items;
+}
+
 function subjectRevision(subject: Subject): string | undefined {
   const revision: unknown = (subject as { revision?: unknown }).revision;
   return typeof revision === 'number'
@@ -1096,6 +1117,7 @@ function SummaryContent({
     choices.find((choice) => choice.statement.id === defaultId);
   const selectedId = selectedChoice?.statement.id;
   const candidateChoices = literary ? choices.filter(({ language }) => language === selectedChoice?.language) : choices;
+  const synopsisItems = synopsisOptions(candidateChoices, value.locale);
   const returnedFocus = useRef<'reading' | 'evidence' | null>(null);
   const [changedReturn, setChangedReturn] = useState<string>();
   const choicesRef = useRef(choices);
@@ -1290,10 +1312,13 @@ function SummaryContent({
     !tags
   )
     return null;
+  const readingHref = subjectHref(
+    { id: read.subject.id, label: value.subjectLabel || value.unlabelled },
+    value.locale,
+  ).href;
   const returnAddress = (focus: 'reading' | 'evidence' = 'reading') => {
     if (!selectedChoice || !target || !selectedDocument) return undefined;
-    const href = subjectHref({ id: read.subject.id, label: value.subjectLabel || value.unlabelled }, value.locale).href;
-    const url = new URL(href, 'https://rezics.invalid');
+    const url = new URL(readingHref, 'https://rezics.invalid');
     if (value.realm) url.searchParams.set('realm', value.realm);
     const hash = summaryReadingFragment({
       candidateId: target.statementId,
@@ -1314,6 +1339,10 @@ function SummaryContent({
   };
   const readingReturn = returnAddress('reading');
   const sourceReturn = returnAddress('evidence');
+  const sourcesHref = `${readingHref}/sources${value.realm ? `?${new URLSearchParams({ realm: value.realm })}` : ''}`;
+  const exactSourcesHref = sourceReturn && synopsisVisitHref(sourcesHref, sourceReturn, value.locale);
+  const qualifiers =
+    selectedChoice?.statement.qualifiers.filter((part) => part.property.id !== 'rezics:spoilerLevel') ?? [];
   const citationGroups = selectedChoice?.statement.references.filter((reference) => reference.parts.length > 0) ?? [];
   const evidenceLink: PageLink = ({ href, ...props }) => (
     <value.link {...props} href={readingReturn ? withSubjectVisitReturn(href, readingReturn, value.locale) : href} />
@@ -1339,76 +1368,50 @@ function SummaryContent({
   const candidateEvidenceBody =
     choiceSet.kind === 'ready' && selectedChoice && value.renderCandidateValue ? (
       <div id="subject-summary-evidence" tabIndex={-1} className="scroll-mt-32 space-y-2 focus-visible:outline-2">
-        {!literary && <h3 className="font-medium">{m.subject_synopsis_evidence({}, options)}</h3>}
-        {sourceReturn &&
-          synopsisVisitHref(
-            `${subjectHref({ id: read.subject.id, label: value.subjectLabel || value.unlabelled }, value.locale).href}/sources${value.realm ? `?${new URLSearchParams({ realm: value.realm })}` : ''}`,
-            sourceReturn,
-            value.locale,
-          ) && (
-            <p className="text-sm">
-              <a
-                className={`${linkClass} ${linkColor}`}
-                href={synopsisVisitHref(
-                  `${subjectHref({ id: read.subject.id, label: value.subjectLabel || value.unlabelled }, value.locale).href}/sources${value.realm ? `?${new URLSearchParams({ realm: value.realm })}` : ''}`,
-                  sourceReturn,
-                  value.locale,
-                )}
-              >
-                {m.subject_synopsis_evidence({}, options)}
-              </a>
-            </p>
+        <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">
+          {exactSourcesHref && (
+            <a className={`${linkClass} ${linkColor}`} href={exactSourcesHref}>
+              {literary ? m.sources_open_detail({}, options) : m.subject_synopsis_evidence({}, options)}
+            </a>
           )}
-        <p className="text-sm">
-          <a
-            className={`${linkClass} ${linkColor}`}
-            href={`${subjectHref({ id: read.subject.id, label: value.subjectLabel || value.unlabelled }, value.locale).href}/sources${value.realm ? `?${new URLSearchParams({ realm: value.realm })}` : ''}`}
-          >
+          <a className={`${linkClass} ${linkColor}`} href={sourcesHref}>
             {m.subject_synopsis_general_sources({}, options)}
           </a>
         </p>
-        {selectedChoice.statement.qualifiers.filter((part) => part.property.id !== 'rezics:spoilerLevel').length >
-          0 && (
+        {qualifiers.length > 0 && (
           <dl className="min-w-0 space-y-2 text-sm text-muted-foreground">
-            {selectedChoice.statement.qualifiers
-              .filter((part) => part.property.id !== 'rezics:spoilerLevel')
-              .map((part, index) => (
-                <div key={index} className="grid min-w-0 gap-x-3 gap-y-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-                  <dt className="[overflow-wrap:anywhere]">
-                    {value.candidatePropertyLabel?.(part.property.id) ?? value.unlabelled}
-                  </dt>
-                  <dd className="min-w-0 [overflow-wrap:anywhere]">
-                    {value.renderCandidateValue!(part, read.subject.id, evidenceLink)}
-                  </dd>
-                </div>
-              ))}
+            {qualifiers.map((part, index) => (
+              <div key={index} className="grid min-w-0 gap-x-3 gap-y-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+                <dt className="[overflow-wrap:anywhere]">
+                  {value.candidatePropertyLabel?.(part.property.id) ?? value.unlabelled}
+                </dt>
+                <dd className="min-w-0 [overflow-wrap:anywhere]">
+                  {value.renderCandidateValue!(part, read.subject.id, evidenceLink)}
+                </dd>
+              </div>
+            ))}
           </dl>
         )}
-        {citationGroups.length ? (
-          <div className="space-y-2">
-            <p className="text-sm text-muted-foreground">{m.sources_citations({}, options)}</p>
-            <ol className="list-decimal space-y-2 ps-5">
-              {citationGroups.map((reference, referenceIndex) => (
-                <li key={referenceIndex} className="space-y-1">
-                  {reference.parts.map((part, partIndex) => (
-                    <div
-                      key={partIndex}
-                      className="grid min-w-0 gap-x-3 gap-y-1 text-sm sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"
-                    >
-                      <span className="text-muted-foreground [overflow-wrap:anywhere]">
-                        {value.candidatePropertyLabel?.(part.property.id) ?? value.unlabelled}
-                      </span>
-                      <span className="min-w-0 [overflow-wrap:anywhere]">
-                        {value.renderCandidateValue!(part, read.subject.id, evidenceLink)}
-                      </span>
-                    </div>
-                  ))}
-                </li>
-              ))}
-            </ol>
-          </div>
-        ) : (
-          <p className="text-sm text-muted-foreground">{m.sources_no_citations({}, options)}</p>
+        {citationGroups.length > 0 && (
+          <ol aria-label={m.sources_citations({}, options)} className="list-decimal space-y-2 ps-5">
+            {citationGroups.map((reference, referenceIndex) => (
+              <li key={referenceIndex} className="space-y-1">
+                {reference.parts.map((part, partIndex) => (
+                  <div
+                    key={partIndex}
+                    className="grid min-w-0 gap-x-3 gap-y-1 text-sm sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"
+                  >
+                    <span className="text-muted-foreground [overflow-wrap:anywhere]">
+                      {value.candidatePropertyLabel?.(part.property.id) ?? value.unlabelled}
+                    </span>
+                    <span className="min-w-0 [overflow-wrap:anywhere]">
+                      {value.renderCandidateValue!(part, read.subject.id, evidenceLink)}
+                    </span>
+                  </div>
+                ))}
+              </li>
+            ))}
+          </ol>
         )}
       </div>
     ) : null;
@@ -1484,13 +1487,7 @@ function SummaryContent({
           </label>
           <SharedSelect.Select
             value={selectedChoice.statement.id}
-            items={candidateChoices.map((choice, _, choices) => {
-              const languageChoices = choices.filter((candidate) => candidate.language === choice.language);
-              return {
-                value: choice.statement.id,
-                label: `${languageChoices.length > 1 ? `${m.subject_synopsis_candidate({ number: languageChoices.indexOf(choice) + 1 }, options)} · ` : ''}${choice.statement.rank === 'preferred' ? m.candidate_rank_preferred({}, options) : m.candidate_rank_normal({}, options)}`,
-              };
-            })}
+            items={synopsisItems}
             onValueChange={(value) => {
               if (value === null) return;
               setRetryState(null);
@@ -1503,39 +1500,23 @@ function SummaryContent({
             </SharedSelect.SelectTrigger>
             <SharedSelect.SelectContent>
               <SharedSelect.SelectGroup>
-                {[...new Set(candidateChoices.map((choice) => choice.language))].map((language) => {
-                  const languageChoices = candidateChoices.filter((candidate) => candidate.language === language);
-                  const displayName = synopsisLanguageName(language, value.locale);
-                  return (
-                    <SharedSelect.SelectGroup key={language}>
-                      {!literary && (
-                        <SharedSelect.SelectLabel>
-                          {displayName === language ? language : `${displayName} (${language})`}
-                        </SharedSelect.SelectLabel>
-                      )}
-                      {languageChoices.map((choice, index) => (
-                        <SharedSelect.SelectItem key={choice.statement.id} value={choice.statement.id}>
-                          {languageChoices.length > 1
-                            ? `${m.subject_synopsis_candidate({ number: index + 1 }, options)} · `
-                            : ''}
-                          {choice.statement.rank === 'preferred'
-                            ? m.candidate_rank_preferred({}, options)
-                            : m.candidate_rank_normal({}, options)}
-                        </SharedSelect.SelectItem>
-                      ))}
-                    </SharedSelect.SelectGroup>
-                  );
-                })}
+                {synopsisItems.map(({ value, label }) => (
+                  <SharedSelect.SelectItem key={value} value={value}>
+                    {label}
+                  </SharedSelect.SelectItem>
+                ))}
               </SharedSelect.SelectGroup>
             </SharedSelect.SelectContent>
           </SharedSelect.Select>
         </div>
       )}
-      {!literary && choiceSet.kind === 'ready' && selectedChoice && (
-        <p className="text-sm text-muted-foreground">
-          {synopsisLanguageName(selectedChoice.language, value.locale)} ({selectedChoice.language})
-        </p>
-      )}
+      {!literary &&
+        choiceSet.kind === 'ready' &&
+        selectedChoice &&
+        selectedChoice.language !== value.locale &&
+        candidateChoices.every((choice) => choice.language === selectedChoice.language) && (
+          <p className="text-sm text-muted-foreground">{synopsisLanguageName(selectedChoice.language, value.locale)}</p>
+        )}
       {changedReturn === sourceKey && <p role="status">{m.subject_synopsis_return_changed({}, options)}</p>}
       {selectorUnavailable && <p role="status">{m.subject_synopsis_choices_unavailable({}, options)}</p>}
       {noSynopsis && <p role="status">{m.subject_synopsis_none({}, options)}</p>}

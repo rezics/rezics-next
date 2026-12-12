@@ -5,7 +5,7 @@ import { act } from 'react';
 const require = createRequire(import.meta.url);
 const { Window } = require(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
 
-// Each mixed Search visit owns its viewer cache, scroll position and browser globals.
+// Each discovery or detail visit owns its viewer cache, scroll position and browser globals.
 export async function mountDiscovery(path: string, scrollY = 0) {
   const window = new Window({ url: new URL(path, 'https://site.invalid').href });
   Object.defineProperty(window, 'scrollY', { get: () => scrollY });
@@ -22,6 +22,11 @@ export async function mountDiscovery(path: string, scrollY = 0) {
     HTMLButtonElement: window.HTMLButtonElement,
     Element: window.Element,
     Node: window.Node,
+    Text: window.Text,
+    DOMParser: window.DOMParser,
+    Range: window.Range,
+    DOMRect: window.DOMRect,
+    scrollTo: window.scrollTo.bind(window),
     NodeFilter: window.NodeFilter,
     ShadowRoot: window.ShadowRoot,
     Document: window.Document,

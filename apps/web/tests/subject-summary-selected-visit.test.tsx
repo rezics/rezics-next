@@ -1,7 +1,9 @@
+import { chooseSelect } from './support/select';
+import { mountDiscovery } from './support/discovery-dom';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { act } from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import {
   createBrowserHistory,
   createRootRoute,
@@ -33,24 +35,8 @@ const composition = {
 
 test('selected second synopsis traverses authored inspection and fresh return; unsupported and changed visits never substitute a Global default', async () => {
   const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
-  const window = new Window({ url: 'https://site.test/en/subjects/reading' });
-  const globals = {
-    ...Object.fromEntries(
-      'document navigator HTMLElement HTMLInputElement Element Node Text NodeFilter Document DocumentFragment ShadowRoot DOMParser MutationObserver ResizeObserver Range DOMRect'
-        .split(' ')
-        .map((name) => [name, Reflect.get(window, name)]),
-    ),
-    window,
-    scrollTo: window.scrollTo.bind(window),
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const { window, host, root, client, close } = await mountDiscovery('https://site.test/en/subjects/reading');
+  const synopsis = () => host.querySelector<HTMLButtonElement>('button[id$="-synopsis-choice"]')!;
   const fixture = authoredFixture();
   fixture.old.rank = 'preferred';
   const second = structuredClone(fixture.old);
@@ -173,7 +159,6 @@ test('selected second synopsis traverses authored inspection and fresh return; u
     ...queries,
     subjectRequestReader: async () => null,
   }));
-  const { createRoot } = await import('react-dom/client');
   const { PageData, dataComponents } = await import('../src/features/pages/data');
   const { CompositionRender } = await import('../src/features/pages/render');
   const { pageDefinitions } = await import('../src/features/pages/layout');
@@ -183,7 +168,6 @@ test('selected second synopsis traverses authored inspection and fresh return; u
   const storybook = createRequire(require.resolve('storybook/test'));
   const { default: userEvent } = await import(storybook.resolve('@testing-library/user-event'));
   const user = userEvent.setup({ document: window.document });
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(sessionQuery.queryKey, {
     state: 'signed-in',
     subject: fixture.transport.reader,
@@ -252,9 +236,6 @@ test('selected second synopsis traverses authored inspection and fresh return; u
     history: createBrowserHistory({ window }),
     defaultPendingMinMs: 0,
   });
-  const host = window.document.createElement('main');
-  window.document.body.append(host);
-  const root = createRoot(host as unknown as HTMLElement);
   // Browser anchor adapter: follow the actual mounted href through the destination router.
   host.addEventListener('click', (event: any) => {
     const link = event.target.closest('a');
@@ -299,17 +280,15 @@ test('selected second synopsis traverses authored inspection and fresh return; u
       );
     });
     await settle();
-    const chooser = host.querySelector('select')!;
-    await act(async () => {
-      await user.selectOptions(chooser, second.id);
-    });
+    const english = `English · ${m.subject_synopsis_candidate({ number: 2 }, { locale: 'en' })}`;
+    await chooseSelect(synopsis(), english);
     const evidence = host.querySelector('#subject-summary-evidence')!;
     expect([...evidence.querySelectorAll('a')].some((link) => link.href.includes('via='))).toBe(true);
-    expect(evidence.textContent).toContain(m.sources_no_citations());
-    const general = [...evidence.querySelectorAll('a')].find(
+    expect(evidence.querySelector('ol')).toBeNull();
+    const exactEvidence = [...evidence.querySelectorAll('a')].find(
       (link) => link.textContent === m.subject_synopsis_evidence(),
     )!;
-    await click(general);
+    await click(exactEvidence);
     expect(host.querySelector('[data-slot="subject-sources-detail"]')).not.toBeNull();
     expect(sourceRequests.at(-1)).toMatchObject({ statement: second.id, document: content.document, language: 'en' });
     expect(host.textContent).toContain(m.sources_no_citations());
@@ -347,9 +326,9 @@ test('selected second synopsis traverses authored inspection and fresh return; u
       window.document.activeElement?.outerHTML,
     ).toBe(true);
     await click([...host.querySelectorAll('a')].find((link) => link.textContent === m.subject_synopsis_return())!);
-    expect((host.querySelector('select') as HTMLSelectElement).value).toBe(second.id);
+    expect(synopsis().textContent).toBe(english);
     expect(window.document.activeElement?.id).toBe('subject-summary-evidence');
-    await act(async () => user.selectOptions(host.querySelector('select')!, japanese.id));
+    await chooseSelect(synopsis(), 'Japanese');
     await settle();
     await click(
       [...host.querySelectorAll('#subject-summary-evidence a')].find(
@@ -364,8 +343,8 @@ test('selected second synopsis traverses authored inspection and fresh return; u
     expect(host.textContent).toContain(japaneseCitation);
     expect(host.textContent).not.toContain('日本語の概要。');
     await click([...host.querySelectorAll('a')].find((link) => link.textContent === m.subject_synopsis_return())!);
-    expect((host.querySelector('select') as HTMLSelectElement).value).toBe(japanese.id);
-    await act(async () => user.selectOptions(host.querySelector('select')!, second.id));
+    expect(synopsis().textContent).toBe('Japanese');
+    await chooseSelect(synopsis(), english);
     await settle();
     const correction = [...host.querySelectorAll('a')].find((link) => link.textContent === m.correction_title())!;
     const selectedAddress = correction.getAttribute('href')!;
@@ -381,7 +360,7 @@ test('selected second synopsis traverses authored inspection and fresh return; u
     const beforeReturn = visits;
     await click([...host.querySelectorAll('a')].find((link) => link.textContent === m.subject_synopsis_return())!);
     expect(visits).toBeGreaterThan(beforeReturn);
-    expect((host.querySelector('select') as HTMLSelectElement).value).toBe(second.id);
+    expect(synopsis().textContent).toBe(english);
     expect(window.document.activeElement?.id).toBe('subject-summary-reading');
 
     const selection = {
@@ -449,13 +428,10 @@ test('selected second synopsis traverses authored inspection and fresh return; u
     expect(encodedFragment).toBeDefined();
     expect(synopsisVisitHref(`${href}/authored`, `${href}${encodedFragment}`, 'en')).toBeUndefined();
   } finally {
-    await act(async () => root.unmount());
-    client.clear();
-    mock.restore();
-    await window.happyDOM.close();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
+    try {
+      await close();
+    } finally {
+      mock.restore();
     }
   }
 }, 20_000);

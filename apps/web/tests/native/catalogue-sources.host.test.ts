@@ -231,12 +231,12 @@ nativeTest(
             await hydrate(exactPage);
             const languageChoices = statements.filter((row) => row.value.content.language === binding.language);
             const number = languageChoices.indexOf(candidate) + 1;
-            const label = `${m.subject_synopsis_candidate({ number })} · ${m.candidate_rank_preferred()}`;
+            const label = m.subject_synopsis_candidate({ number });
             const choice = exactPage.getByLabel(m.subject_synopsis_choice(), { exact: true });
             await chooseBrowserSelect(choice, label);
-            const entry = exactPage
-              .locator('#subject-summary-evidence')
-              .getByRole('link', { name: m.subject_synopsis_evidence(), exact: true });
+            const evidence = exactPage.locator('details[data-slot="synopsis-evidence"]');
+            await evidence.locator('summary').click();
+            const entry = evidence.getByRole('link', { name: m.sources_open_detail(), exact: true });
             if (index === 1) await entry.click();
             else
               await exactPage.goto(new URL((await entry.getAttribute('href'))!, stack.web).href, {
