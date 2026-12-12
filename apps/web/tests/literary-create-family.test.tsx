@@ -203,7 +203,9 @@ function propertyControl(panel: HTMLElement, name: string) {
 }
 
 function queuedSubmit(form: HTMLFormElement) {
-  const key = Object.keys(form).find((entry) => entry.startsWith('__reactProps$'))!;
+  // Named form controls can hide expando keys on the form proxy.
+  const control = form.querySelector('button, input')!;
+  const key = Object.keys(control).find((entry) => entry.startsWith('__reactProps$'))!;
   return Reflect.get(form, key).onSubmit as (event: { preventDefault: () => void }) => Promise<void>;
 }
 
