@@ -162,7 +162,14 @@ async function inBrowser(work: (context: BrowserContext) => Promise<void>) {
   browser.document.body.append(host);
   const root = createRoot(host);
   try {
-    await work({ browser, host, root, user: userEvent.setup(), within, waitFor });
+    await work({
+      browser,
+      host,
+      root,
+      user: userEvent.setup({ document: browser.document as unknown as Document }),
+      within,
+      waitFor,
+    });
   } finally {
     await act(() => root.unmount());
     await browser.happyDOM.abort();
@@ -203,7 +210,7 @@ function tinyPng(browser: HappyWindow) {
 async function chooseFile(context: BrowserContext, file: File) {
   const group = avatarGroup(context.host, context.within);
   const input = group.querySelector<HTMLInputElement>('input[type="file"]')!;
-  await context.user.upload(input, file);
+  await act(async () => context.user.upload(input, file));
   return group;
 }
 async function chooseOriginalOnly(context: BrowserContext) {
@@ -228,19 +235,19 @@ test('keyboard Apply keeps focus through failure, then explicit Retry returns to
     const crop = await context.within(group).findByRole('region', { name: m.settings_profile_crop_heading() });
     const apply = context.within(crop).getByRole('button', { name: m.settings_profile_crop_apply() });
     apply.focus();
-    await context.user.keyboard('{Enter}');
+    await act(async () => context.user.keyboard('{Enter}'));
     const cancel = await waitForUpload(context, fixtureState);
     expect(context.browser.document.activeElement).toBe(cancel);
-    fixtureState.uploads[0]!.reject(new UploadRefusal('unavailable'));
+    await act(async () => fixtureState.uploads[0]!.reject(new UploadRefusal('unavailable')));
     await context.within(group).findByRole('alert');
     expect(context.browser.document.activeElement).toBe(cancel);
     const retry = context.within(group).getByRole('button', { name: m.settings_profile_avatar_retry() });
     retry.focus();
-    await context.user.keyboard('{Enter}');
+    await act(async () => context.user.keyboard('{Enter}'));
     const choose = context.within(group).getByRole('button', { name: m.settings_profile_choose_avatar() });
     await context.waitFor(() => expect(fixtureState.uploads).toHaveLength(2));
     expect(context.browser.document.activeElement).toBe(choose);
-    fixtureState.uploads[1]!.resolve({ src: 'uploaded-fixture-avatar' });
+    await act(async () => fixtureState.uploads[1]!.resolve({ src: 'uploaded-fixture-avatar' }));
     await context.within(group).findByText(m.settings_profile_avatar_ready());
     expect(context.browser.document.activeElement).toBe(choose);
   }));
@@ -252,10 +259,10 @@ test('keyboard Use original in original-only state moves focus before its contro
     const group = await chooseOriginalOnly(context);
     const original = context.within(group).getByRole('button', { name: m.settings_profile_crop_use_original() });
     original.focus();
-    await context.user.keyboard('{Enter}');
+    await act(async () => context.user.keyboard('{Enter}'));
     const cancel = await waitForUpload(context, fixtureState);
     expect(context.browser.document.activeElement).toBe(cancel);
-    fixtureState.uploads[0]!.resolve({ src: 'uploaded-fixture-avatar' });
+    await act(async () => fixtureState.uploads[0]!.resolve({ src: 'uploaded-fixture-avatar' }));
     await context.within(group).findByText(m.settings_profile_avatar_ready());
     expect(context.browser.document.activeElement).toBe(cancel);
   }));
@@ -266,12 +273,16 @@ test('a delayed upload does not pull focus back after the user moves into profil
     await mount(context.root, fixtureState);
     const group = await chooseOriginalOnly(context);
     context.within(group).getByRole('button', { name: m.settings_profile_crop_use_original() }).focus();
-    await context.user.keyboard('{Enter}');
+    await act(async () => context.user.keyboard('{Enter}'));
     await waitForUpload(context, fixtureState);
-    await context.user.keyboard('{Tab}');
+    await act(async () => context.user.keyboard('{Tab}'));
+    expect(context.browser.document.activeElement).toBe(
+      context.within(group).getByRole('button', { name: m.settings_profile_remove_avatar() }),
+    );
+    await act(async () => context.user.keyboard('{Tab}'));
     const continuation = context.within(context.host).getByRole('textbox', { name: 'Continue editing' });
     expect(context.browser.document.activeElement).toBe(continuation);
-    fixtureState.uploads[0]!.resolve({ src: 'uploaded-fixture-avatar' });
+    await act(async () => fixtureState.uploads[0]!.resolve({ src: 'uploaded-fixture-avatar' }));
     await context.within(group).findByText(m.settings_profile_avatar_ready());
     expect(context.browser.document.activeElement).toBe(continuation);
   }));
@@ -282,19 +293,19 @@ test('cancel returns to Choose, and account replacement retires a late focus int
     await mount(context.root, first);
     const group = await chooseOriginalOnly(context);
     context.within(group).getByRole('button', { name: m.settings_profile_crop_use_original() }).focus();
-    await context.user.keyboard('{Enter}');
+    await act(async () => context.user.keyboard('{Enter}'));
     const cancel = await waitForUpload(context, first);
-    await context.user.keyboard('{Enter}');
+    await act(async () => context.user.keyboard('{Enter}'));
     const choose = context.within(group).getByRole('button', { name: m.settings_profile_choose_avatar() });
     expect(context.browser.document.activeElement).toBe(choose);
     expect(first.signals[0]?.aborted).toBe(true);
-    first.uploads[0]!.resolve({ src: 'late-cancelled-avatar' });
+    await act(async () => first.uploads[0]!.resolve({ src: 'late-cancelled-avatar' }));
     await Promise.resolve();
     expect(context.browser.document.activeElement).toBe(choose);
 
     await chooseOriginalOnly(context);
     context.within(group).getByRole('button', { name: m.settings_profile_crop_use_original() }).focus();
-    await context.user.keyboard('{Enter}');
+    await act(async () => context.user.keyboard('{Enter}'));
     await waitForUpload(context, first, 2);
     const next = fixture(editorFor(profile('account-two')));
     await act(async () => {
@@ -303,7 +314,7 @@ test('cancel returns to Choose, and account replacement retires a late focus int
     });
     const nextContinuation = context.within(context.host).getByRole('textbox', { name: 'Continue editing' });
     nextContinuation.focus();
-    first.uploads[1]!.resolve({ src: 'late-old-account-avatar' });
+    await act(async () => first.uploads[1]!.resolve({ src: 'late-old-account-avatar' }));
     await Promise.resolve();
     expect(context.browser.document.activeElement).toBe(nextContinuation);
     expect(context.browser.document.activeElement).not.toBe(cancel);

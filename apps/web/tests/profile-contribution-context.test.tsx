@@ -6,7 +6,8 @@ import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-quer
 import { dirname } from 'node:path';
 import { performanceAmbientTree } from './performance-ambient';
 mock.module('cloudflare:workers', () => ({ env: {} }));
-const { PublicProfilePage } = await import('../src/accounts/public-profile/page');
+const { withPageVisitHost } = await import('./helpers/subject-render');
+const PublicProfilePage = withPageVisitHost((await import('../src/accounts/public-profile/page')).PublicProfilePage);
 const { contributionDestination } = await import('../src/accounts/public-profile/contributions/row');
 const { rememberContribution, restoreContribution } =
   await import('../src/accounts/public-profile/contributions/navigation');

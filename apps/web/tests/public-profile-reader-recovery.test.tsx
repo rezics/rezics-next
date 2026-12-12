@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, mock, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import { act, createElement, useState } from 'react';
 import * as runtime from './public-profile-reader-fixture';
@@ -11,6 +11,9 @@ for (const view of ['overview', 'posts'] as const) {
     const address = () => `/${locale}/@${handle}${view === 'posts' ? '/posts?cursor=a%2Bb#reading' : ''}`;
     const window = new Window({ url: `https://rezics.test${address()}` });
     const restore = runtime.installWindow(window);
+    // The Bun preload evaluated personalRead before the browser globals were installed.
+    const query = { ...(await import('../src/kernel/query')) };
+    mock.module('../src/kernel/query', () => ({ ...query, personalRead: { ...query.personalRead, enabled: true } }));
     const [
       { createRouter, createRootRoute, createMemoryHistory, RouterProvider },
       { withPageVisitHost },
@@ -320,6 +323,7 @@ for (const view of ['overview', 'posts'] as const) {
       await runtime.settle();
       router.history.destroy();
       client.clear();
+      mock.module('../src/kernel/query', () => query);
       restore();
       await window.happyDOM.abort();
     }

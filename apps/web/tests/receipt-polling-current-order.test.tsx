@@ -1,6 +1,7 @@
 import { expect, mock, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
+import * as start from '../.storybook/react-start';
 import type { OrderPageData } from '../src/checkout/order';
 import type { ReconciliationIntent, ReconciliationResult } from '../src/checkout/order-reconcile';
 import { fixedEditionTerms } from '../src/kernel/fake/entitlements';
@@ -13,8 +14,8 @@ let accessRead: (input: { data: { id: string; locale: string } }) => Promise<Ord
   throw new Error('No current Access recovery read configured');
 };
 mock.module('cloudflare:workers', () => ({ env: {} }));
-mock.module('../src/session/query', () => ({ useSession: () => viewer }));
-mock.module('../src/kernel/exposure', () => ({ useOperation: () => admitted, Exposure: () => null }));
+mock.module('@tanstack/react-start', () => start);
+mock.module('@tanstack/react-start/server', () => start);
 mock.module('../src/checkout/order', () => ({
   readOrder: (input: { data: { id: string; locale: string } }) => accessRead(input),
 }));
@@ -48,8 +49,7 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
-// Authored UNRUN for integration. Only session/admission inputs and operation transports are substituted;
-// assertions exercise the shipped OrderPage, receipt/access presentation and actual user controls.
+// Seed the observed viewer and its scoped admission, and substitute operation transports only.
 async function mount(initial = receipt(), checkout?: 'canceled' | 'success') {
   const { Window } = await import(
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
@@ -81,6 +81,20 @@ async function mount(initial = receipt(), checkout?: 'canceled' | 'success') {
   admitted = true;
   const { createRoot } = await import('react-dom/client');
   const { OrderPage } = await import('../src/checkout/order-page');
+  const { createRootRoute, createRouter, createMemoryHistory, RouterContextProvider } =
+    await import('@tanstack/react-router');
+  const router = createRouter({
+    routeTree: createRootRoute(),
+    history: createMemoryHistory({ initialEntries: [window.location.pathname] }),
+  });
+  const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+  const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  const lifetime = viewerExposureLifetime(client);
+  const release = lifetime.subscribe(() => {});
+  let previousViewer: typeof viewer | undefined;
+  let previousAdmission: boolean | undefined;
+
   const { setLocale } = await import('../src/paraglide/runtime.js');
   setLocale('en', { reload: false });
   const host = window.document.createElement('div');
@@ -118,9 +132,25 @@ async function mount(initial = receipt(), checkout?: 'canceled' | 'success') {
   const render = async (next = order, returned = checkout) => {
     order = next;
     checkout = returned;
-    await act(async () =>
-      root.render(<OrderPage order={order} {...(checkout ? { checkout } : {})} reconcile={reconcile} />),
-    );
+    await act(async () => {
+      if (viewer !== previousViewer) client.setQueryData(['session'], viewer);
+      const snapshot = lifetime.getSnapshot();
+      if (snapshot.state === 'signed-in' && (viewer !== previousViewer || admitted !== previousAdmission)) {
+        client.setQueryData(viewerExposureQuery(snapshot.observation).queryKey, {
+          subject: snapshot.observation.subject,
+          admitted: admitted ? ['purchases'] : [],
+        });
+      }
+      previousViewer = viewer;
+      previousAdmission = admitted;
+      root.render(
+        <QueryClientProvider client={client}>
+          <RouterContextProvider router={router}>
+            <OrderPage order={order} {...(checkout ? { checkout } : {})} reconcile={reconcile} />
+          </RouterContextProvider>
+        </QueryClientProvider>,
+      );
+    });
   };
   const advance = async (milliseconds = 2_000) => {
     const end = now + milliseconds;
@@ -160,6 +190,8 @@ async function mount(initial = receipt(), checkout?: 'canceled' | 'success') {
     unmount,
     async close() {
       if (!unmounted) await unmount();
+      release();
+      client.clear();
       fetcher.mockRestore();
       timerSpy.mockRestore();
       clearSpy.mockRestore();
@@ -213,6 +245,26 @@ test('Receipt polling and explicit reconciliation remain bound to the current or
     // Only a newly loaded current-access result can restore the reader link.
     await h.render(receipt(secondId, 'paid'));
     expect(h.host.textContent).toContain(m.benefit_open_reader());
+  } finally {
+    await h.close();
+  }
+});
+
+test('A newer loader result for the same receipt retires in-flight status work', async () => {
+  const initial = receipt();
+  const h = await mount(initial);
+  try {
+    const stale = deferred<Response>();
+    h.responses.push(stale.promise);
+    await h.advance();
+    const fresh = { ...initial, title: 'Current receipt' };
+    await h.render(fresh);
+    expect(h.reads[0]!.init.signal!.aborted).toBe(true);
+    await act(async () => stale.resolve(Response.json(status(initial, 'paid'))));
+    expect(h.host.querySelector('h1')!.textContent).toBe(m.order_pending());
+    expect(h.host.textContent).toContain(fresh.title);
+    await h.advance();
+    expect(h.reads).toHaveLength(2);
   } finally {
     await h.close();
   }
@@ -393,7 +445,10 @@ test('Explicit reconciliation retains retry identity, suppresses duplicates and 
     await h.advance(60_000);
     expect(h.reads).toHaveLength(0);
     admitted = true;
-    await h.render(receipt(secondId, 'paid'));
+    // An accepted enqueue cannot promote a receipt that still needs a fresh access read.
+    await h.render({ ...receipt(secondId, 'paid'), entitlement: { kind: 'refresh' }, canUseBenefit: false });
+    expect(h.host.textContent).toContain(m.order_entitlement_refresh());
+    expect(h.host.textContent).not.toContain(m.benefit_open_reader());
     h.reconciliations.push({ kind: 'queued', orderId: secondId, reconciliation: 'queued' });
     await h.click();
     await h.click();
