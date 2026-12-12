@@ -302,9 +302,7 @@ for (const kind of ['links', 'relations'] as const) {
       expect(visibility).toBeGreaterThan(wait);
       const snapshot = observer.records
         .slice(0, visibility)
-        .findLastIndex(({ statement }) =>
-          /^BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY(?:; SET LOCAL statement_timeout = '\d+ms')?$/.test(statement),
-        );
+        .findLastIndex(({ statement }) => statement === 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
       expect(snapshot).toBeGreaterThan(wait);
       expect(observer.records.slice(0, wait).filter(({ statement }) => statement === permissionTimeSql)).toHaveLength(
         2,

@@ -119,9 +119,31 @@ For H eligible Global observations and T eligible relation transactions, predict
 driver submissions and H fewer timeout restores. All authorization and data queries remain.
 The archived widths suggest H = 1 and T = 4 on the direct list, H = 5 and T = 8 on the overview.
 With warm bodies that would move 44 / 53 to 38 / 47 and 236 / 319 to 218 / 301. This estimate
-does not price the extra parse on a simple query. Compare both viewer classes and both languages
-at the same visible width. Reject any stale release, visible withdrawn credit, omitted survivor,
-changed provenance or worse whole-page cost. The estimate is unmeasured.
+does not price the extra parse on a simple query.
+
+A `mxk0bmoj-2e564720` compared `59db2b7c6db50` with the observation and setup changes
+in `42b8d9eb7968f`. Both orders covered a guest, a signed outsider and a member in English
+and Traditional Chinese at 1, 8 and 24 credits with 64 unrelated entries. Each cell included
+one read after evicting the release bodies before each route and six repeats. Other caches
+remained live. All 1,008 offers returned the required identities, labels, citations and order.
+All 42 additional checks passed, including immediate withdrawal and the surviving credits.
+Each entry below gives p50/p95/p99 in ms, with late counted above 100 ms.
+
+| Request and bodies | Pairs | Reference | Combined controls | Late before / after | Faster pairs |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Incoming, cold | 36 | 250/308/349 | 249/292/326 | 36 / 36 | 22 |
+| Incoming, warm | 216 | 28/46/55 | 28/43/54 | 0 / 0 | 109 |
+| Overview, cold | 36 | 341/422/890 | 361/441/444 | 36 / 36 | 12 |
+| Overview, warm | 216 | 124/167/184 | 123/164/181 | 177 / 180 | 102 |
+
+[Driver submissions](models/overview_route.csv) fell from 82,352 to 76,267. Counting known
+multi-command submissions gives at least 82,520 and 80,971 server commands. A warm overview
+used 19.82 versus 19.97 process CPU seconds across 216 reads and 26.88 versus 26.98 elapsed
+seconds. The combined change missed its whole-page condition and was withdrawn. Inspect
+[width](models/overview_width.csv), [order](models/overview_direction.csv) and
+[viewer and language](models/overview_cell.csv) with the [paired reducer](models/character_overview.py).
+The next intervention must explain both the roughly 220 ms first-use premium and the
+remaining warm composition cost. An incoming list alone cannot establish either improvement.
 
 ## What does an approved correction cost?
 

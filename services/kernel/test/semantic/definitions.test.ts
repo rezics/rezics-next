@@ -300,14 +300,6 @@ test('a mounted warm Definition head uses one exchange and metered observations 
     expect(requests[0]).toContain('semantic.definition_activation');
     requests.length = 0;
 
-    const global = await activeGlobalRelease(pool);
-    expect(global?.active).toEqual(current);
-    expect(requests).toHaveLength(1);
-    expect(requests[0]).toContain("set_config('statement_timeout'");
-    expect(requests[0]).toContain('semantic.definition_activation');
-    expect(requests[0]).toContain('semantic.context_extension_head');
-    requests.length = 0;
-
     const accounted: string[] = [];
     const metered = await withQueryAccounting(
       {
@@ -324,22 +316,6 @@ test('a mounted warm Definition head uses one exchange and metered observations 
     expect(accounted[0]).toContain("set_config('statement_timeout'");
     expect(accounted[0]).not.toContain('semantic.definition_activation');
     expect(accounted[1]).toContain('semantic.definition_activation');
-    expect(accounted[2]).toContain("set_config('statement_timeout'");
-    accounted.length = 0;
-    const meteredGlobal = await withQueryAccounting(
-      {
-        connection: (dispatch) => dispatch(),
-        query(sql, _operands, dispatch) {
-          accounted.push(sql);
-          return dispatch();
-        },
-      },
-      () => activeGlobalRelease(pool),
-    );
-    expect(meteredGlobal).toEqual(global);
-    expect(accounted).toHaveLength(3);
-    expect(accounted[0]).toContain("set_config('statement_timeout'");
-    expect(accounted[1]).toContain('semantic.context_extension_head');
     expect(accounted[2]).toContain("set_config('statement_timeout'");
   } finally {
     pool.off('acquire', observe);
@@ -425,7 +401,6 @@ test('Global Subject revision reads bind both heads while keeping their historic
   const firstLayer = applyExtension(current.release, firstExtension);
   // Warm the extension body. Each following observation still has to read the heads.
   await readSubjectRevisionReleases(pool, current.digest, GLOBAL_CONTEXT, true);
-  expect((await activeGlobalRelease(pool))?.global.release).toEqual(firstLayer);
   const statements: string[] = [];
   const observe = <T>(run: () => Promise<T>) =>
     withQueryAccounting(
@@ -466,10 +441,6 @@ test('Global Subject revision reads bind both heads while keeping their historic
     const heads = await globalReleaseHeads.run(snapshot, { route: 0, context_id: GLOBAL_CONTEXT });
     const secondExtension = await installExtension(2, 'Second relationship');
     expect((await activate(nextDigest, current.head)).response.status).toBe(200);
-    const changed = await activeGlobalRelease(pool);
-    expect(changed?.active.digest).toBe(nextDigest);
-    expect(changed?.global.release).toEqual(applyExtension(nextRelease, secondExtension));
-    expect((await activeGlobalRelease(pool))?.global).toEqual(changed?.global);
     expect(await readSubjectRevisionReleases(snapshot, current.digest, GLOBAL_CONTEXT, true)).toEqual(held);
     expect(await readSubjectRevisionReleases(snapshot, current.digest, GLOBAL_CONTEXT, true, heads)).toEqual(held);
     const second = await readSubjectRevisionReleases(pool, current.digest, GLOBAL_CONTEXT, true);

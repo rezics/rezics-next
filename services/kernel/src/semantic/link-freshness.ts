@@ -54,7 +54,6 @@ export async function pendingMergeSources(
     pool,
     (client) => readProjectionPending.run(client, { routes, members: ids }),
     deadline,
-    { batchTransactionSetup: true },
   );
   return pending.map((row) => row.member_id);
 }

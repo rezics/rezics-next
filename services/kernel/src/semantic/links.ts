@@ -1464,7 +1464,6 @@ async function currentRelationStatements(
       });
     },
     deadline,
-    { batchTransactionSetup: true },
   )) as {
     subject: string;
     property: string;
@@ -1550,7 +1549,6 @@ async function relatedSurvivors(pool: Pool, ids: readonly string[], deadline: nu
       return survivors;
     },
     deadline,
-    { batchTransactionSetup: true },
   );
 }
 
@@ -1940,7 +1938,6 @@ export async function listSubjectLinks(
         };
       },
       deadline,
-      { batchTransactionSetup: true },
     );
   };
   let snapshot = await readPage(options.caughtUp === undefined);
