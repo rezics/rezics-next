@@ -58,7 +58,7 @@ type DraftFormProps<T extends CreateCommand | DuplicateCommand> = DraftProps & {
 };
 
 const actionClassName =
-  'h-auto min-h-9 min-w-0 max-w-full whitespace-normal [overflow-wrap:anywhere] text-start max-md:min-h-11 pointer-coarse:min-h-11';
+  'ui-control min-w-0 text-start';
 
 const noSubscription = () => () => {};
 const fixtureSnapshot = () => null;
@@ -359,7 +359,7 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
                         aria-invalid={invalid && !starter}
                         aria-describedby={`${starterId}-zone-starter-help`}
                         aria-required="true"
-                        className="min-h-11 w-full scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] whitespace-normal data-[size=default]:h-auto [&_[data-slot=select-value]]:line-clamp-none"
+                        className="min-h-9 w-full scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] whitespace-normal data-[size=default]:h-auto [&_[data-slot=select-value]]:line-clamp-none"
                       >
                         <SharedSelect.SelectValue />
                       </SharedSelect.SelectTrigger>
@@ -520,7 +520,7 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
             ) : null}
             {duplicate || selectedStarter ? (
               <Button
-                className={actionClassName}
+                className="ui-control-lg min-w-0 text-start"
                 size="lg"
                 type="submit"
                 variant={needsName ? 'secondary' : 'default'}

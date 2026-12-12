@@ -178,6 +178,7 @@ export function AddItems({
             }}
           />
           <Button
+            className="ui-control"
             type="button"
             variant="outline"
             disabled={!input.trim() || phase === 'loading'}
@@ -209,6 +210,7 @@ export function AddItems({
           onAdd={(upload) => onAdd([{ key: crypto.randomUUID(), cell, label: m.editor_image(), style: { upload } }])}
         />
         <Button
+          className="ui-control"
           type="button"
           disabled={!selected.length || selected.length > remaining || files.busy || phase === 'loading'}
           onClick={() => onAdd(selected.map((item) => ({ key: crypto.randomUUID(), cell, subjectId: item.id })))}

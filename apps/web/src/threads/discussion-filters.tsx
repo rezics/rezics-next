@@ -53,7 +53,6 @@ export function DiscussionFilters({ value, questionsEnabled, href, locale }: Pro
           id={id}
           defaultValue={value.query ?? ''}
           maxLength={discussionQueryLimit}
-          className="pointer-coarse:min-h-11"
         />
       </Field>
       <Field orientation="horizontal" className="w-auto max-w-full gap-2 px-1">
@@ -73,7 +72,7 @@ export function DiscussionFilters({ value, questionsEnabled, href, locale }: Pro
           <NativeSelect
             id={`${id}-status`}
             name="questionStatus"
-            className="w-full max-w-full pointer-coarse:[&_select]:min-h-11"
+            className="w-full max-w-full"
             defaultValue={value.questionStatus ?? ''}
           >
             <NativeSelectOption value="">{m.board_discussion_any_status({}, options)}</NativeSelectOption>
@@ -83,12 +82,12 @@ export function DiscussionFilters({ value, questionsEnabled, href, locale }: Pro
           </NativeSelect>
         </Field>
       )}
-      <Button type="submit" className="pointer-coarse:min-h-11">
+      <Button type="submit" className="ui-control">
         <SearchIcon aria-hidden="true" />
         {m.search_submit({}, options)}
       </Button>
       {(value.query || value.questionsOnly === 'yes' || value.questionStatus) && (
-        <a href={clear} className={buttonVariants({ variant: 'ghost', className: 'pointer-coarse:min-h-11' })}>
+        <a href={clear} className={buttonVariants({ variant: 'ghost', className: 'ui-control' })}>
           {m.board_discussion_reset({}, options)}
         </a>
       )}

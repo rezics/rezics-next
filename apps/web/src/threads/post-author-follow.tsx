@@ -115,7 +115,7 @@ function AuthorPopover({ authorId, handle, viewerId, isCurrent }: Props) {
       }}
     >
       <PopoverTrigger
-        render={<Button type="button" variant="ghost" size="icon-sm" aria-label={title} title={title} />}
+        render={<Button className="ui-touch-target" type="button" variant="ghost" size="icon-sm" aria-label={title} title={title} />}
       >
         <UserRoundPlus aria-hidden="true" />
       </PopoverTrigger>
@@ -135,7 +135,7 @@ function AuthorPopover({ authorId, handle, viewerId, isCurrent }: Props) {
           ) : (
             <>
               <p role="status">{m.library_follow_unavailable()}</p>
-              <Button type="button" variant="outline" onClick={() => void resolve()}>
+              <Button className="ui-control" type="button" variant="outline" onClick={() => void resolve()}>
                 {m.library_follow_retry()}
               </Button>
             </>

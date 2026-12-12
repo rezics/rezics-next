@@ -263,7 +263,7 @@ function AuthorErasureEntryVisit({
         variant="ghost"
         size="sm"
         id={action}
-        className="h-auto min-h-6 max-w-full whitespace-normal text-left"
+        className="ui-control-sm text-left"
         aria-expanded={open}
         aria-controls={open ? review : undefined}
         onClick={() => toggle(!open)}
@@ -307,7 +307,7 @@ function AuthorErasureEntryVisit({
             <a
               className={buttonVariants({
                 variant: 'outline',
-                className: 'h-auto min-h-7 max-w-full whitespace-normal text-left',
+                className: 'ui-control text-left',
               })}
               href={`/${browser.locale}/operations/${encodeURIComponent(result.operationId)}`}
             >
@@ -327,7 +327,7 @@ function AuthorErasureEntryVisit({
               <div className="flex flex-wrap gap-2">
                 <Button
                   variant="destructive"
-                  className="h-auto min-h-7 max-w-full whitespace-normal text-left"
+                  className="ui-control text-left"
                   disabled={!canSubmit || !confirmed || pending || !!stopped}
                   onClick={submit}
                 >
@@ -340,7 +340,7 @@ function AuthorErasureEntryVisit({
                 {!seeded ? (
                   <Button
                     variant="outline"
-                    className="h-auto min-h-7 max-w-full whitespace-normal text-left"
+                    className="ui-control text-left"
                     disabled={pending || checking || !sessionReady}
                     onClick={() => void refresh()}
                   >
@@ -349,7 +349,7 @@ function AuthorErasureEntryVisit({
                 ) : null}
                 <Button
                   variant="outline"
-                  className="h-auto min-h-7 max-w-full whitespace-normal text-left"
+                  className="ui-control text-left"
                   disabled={pending}
                   onClick={() => {
                     document.getElementById(action)?.focus();

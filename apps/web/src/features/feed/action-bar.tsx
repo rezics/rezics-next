@@ -69,10 +69,10 @@ export type FeedActionBarProps = {
   subjectTarget?: boolean | undefined;
 };
 
-const actionClass = 'h-auto min-h-6 max-w-full whitespace-normal break-words';
+const actionClass = 'ui-control-sm';
 
 export const pillClass =
-  'relative rounded-full bg-muted text-xs font-semibold text-foreground hover:bg-accent pointer-coarse:after:absolute pointer-coarse:after:-inset-y-1.5 pointer-coarse:after:inset-x-0 [&_svg]:size-4';
+  'ui-control-sm bg-muted text-xs font-semibold text-foreground hover:bg-accent [&_svg]:size-4';
 
 /** One exported card port. It renders supplied state and never hydrates rows or creates a mutation engine. */
 export function FeedActionBar(props: FeedActionBarProps) {
@@ -383,7 +383,7 @@ function ActionVisit({
   return (
     <div
       data-slot="feed-action-bar"
-      className="relative z-10 flex w-full min-w-0 flex-wrap items-center gap-x-3 gap-y-2 pointer-coarse:gap-y-3"
+      className="relative z-10 flex w-full min-w-0 flex-wrap items-center gap-x-3 gap-y-2"
     >
       {reaction || unavailableReaction ? (
         <div className="flex min-w-0 max-w-full flex-wrap items-center" data-slot="feed-reaction-cluster">
@@ -461,7 +461,7 @@ function ActionVisit({
               <Button
                 type="button"
                 variant="outline"
-                className="h-auto min-h-7 max-w-full whitespace-normal break-words"
+                className="ui-control"
                 onClick={() => {
                   setFeedback(null);
                   (returnFocus.current === 'share' ? shareButton : menuButton).current?.focus();

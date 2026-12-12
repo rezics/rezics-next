@@ -29,9 +29,9 @@ import {
 } from './progress-model';
 import type { ProgressSession } from './progress-session';
 
-export const action = 'h-auto min-h-8 max-w-full whitespace-normal wrap-anywhere pointer-coarse:min-h-11';
+export const action = 'ui-control-sm';
 export const links =
-  'inline-flex min-h-9 items-center text-sm font-medium underline-offset-4 hover:underline pointer-coarse:min-h-11';
+  'ui-touch-target inline-flex min-h-9 items-center text-sm font-medium underline-offset-4 hover:underline';
 
 export function runName(run: ExplorationRun) {
   if (run.label) return run.label;
@@ -130,10 +130,10 @@ function EditFields({ run, session, create, close }: RunProps & { create: boolea
       {changed ? <p role="alert">{m.atlas_progress_changed()}</p> : null}
       {session.phase === 'quota' ? <p role="alert">{m.atlas_progress_quota()}</p> : null}
       <FormActions>
-        <Button type="button" className={action} onClick={save} disabled={changed || (create && !draft.label.trim())}>
+        <Button type="button" className="ui-control" onClick={save} disabled={changed || (create && !draft.label.trim())}>
           {m.library_subject_save()}
         </Button>
-        <Button type="button" className={action} variant="ghost" onClick={close}>
+        <Button type="button" className="ui-control" variant="ghost" onClick={close}>
           {m.action_cancel()}
         </Button>
       </FormActions>

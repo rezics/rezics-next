@@ -50,7 +50,7 @@ export function DraftFinder({
           autoCapitalize="none"
           autoCorrect="off"
           spellCheck={false}
-          className="h-11 ps-9 pe-11 md:h-10 [&::-webkit-search-cancel-button]:hidden"
+          className="ps-9 pe-11 [&::-webkit-search-cancel-button]:hidden"
           value={query}
           onChange={(event) => onChange(event.currentTarget.value)}
           onKeyDown={(event) => {
@@ -70,7 +70,7 @@ export function DraftFinder({
             type="button"
             variant="ghost"
             size="icon"
-            className="absolute end-0 size-11 md:size-10"
+            className="ui-touch-target absolute end-0"
             aria-label={clearLabel}
             title={clearLabel}
             onClick={clear}

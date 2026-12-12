@@ -129,7 +129,7 @@ function Drawing({
     return (
       <div role="alert" className="flex flex-wrap items-center gap-2 text-sm">
         {m.content_edition_image_unavailable()}
-        <Button type="button" size="sm" variant="outline" onClick={() => loaded(null)}>
+        <Button className="ui-control-sm" type="button" size="sm" variant="outline" onClick={() => loaded(null)}>
           {m.document_image_retry()}
         </Button>
       </div>
@@ -277,6 +277,7 @@ function Drawing({
       </div>
       <div className="flex flex-wrap items-center gap-1">
         <Button
+          className="ui-touch-target"
           type="button"
           size="icon"
           variant="ghost"
@@ -288,6 +289,7 @@ function Drawing({
         </Button>
         <span className="min-w-12 text-center text-xs tabular-nums">{zoom * 100}%</span>
         <Button
+          className="ui-touch-target"
           type="button"
           size="icon"
           variant="ghost"
@@ -298,6 +300,7 @@ function Drawing({
           <Plus aria-hidden />
         </Button>
         <Button
+          className="ui-touch-target"
           type="button"
           size="icon"
           variant="ghost"

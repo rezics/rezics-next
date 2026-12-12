@@ -9,7 +9,7 @@ import { useId, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import type { Visit, atlasIndex } from './reader-model';
 
-export const action = 'h-auto min-h-9 max-w-full whitespace-normal wrap-anywhere pointer-coarse:min-h-11';
+export const action = 'ui-control-sm';
 export const sheetName = (sheet: AtlasSheet) => (sheet.floor ? sheet.title + ' · ' + sheet.floor : sheet.title);
 type Reveal = (item: AtlasWindow) => void;
 export type Navigation = {
@@ -51,7 +51,7 @@ function Picker({
         if (next && next !== value) change(next);
       }}
     >
-      <SelectTrigger aria-label={label} className="min-w-0 max-w-full pointer-coarse:min-h-11">
+      <SelectTrigger aria-label={label} className="min-w-0 max-w-full">
         {value ? <span className="truncate text-muted-foreground">{label}</span> : null}
         <SelectValue placeholder={label} className="min-w-0 truncate" />
       </SelectTrigger>
@@ -315,6 +315,7 @@ export function AtlasCalendar({
         {index.events.length ? (
           <div className="flex gap-1">
             <Button
+              className="ui-touch-target"
               type="button"
               variant="ghost"
               size="icon"
@@ -326,6 +327,7 @@ export function AtlasCalendar({
               <SkipBack aria-hidden />
             </Button>
             <Button
+              className="ui-touch-target"
               type="button"
               variant="ghost"
               size="icon"

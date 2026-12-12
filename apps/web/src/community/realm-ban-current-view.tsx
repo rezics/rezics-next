@@ -6,7 +6,7 @@ import type { InstalledRealmBanPage, RealmBanRow } from './realm-bans';
 import { ManagementField, ManagementReference } from './members/management-ui';
 
 export const realmBanActionClass =
-  'h-auto min-h-9 max-w-full py-2 whitespace-normal wrap-anywhere pointer-coarse:min-h-11';
+  'ui-control';
 
 type Identity = InstalledRealmBanPage['items'][number]['account'];
 

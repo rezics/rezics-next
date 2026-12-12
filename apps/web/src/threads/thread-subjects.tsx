@@ -53,7 +53,7 @@ export function ThreadSubjects({
             <a
               href={subject.questionsHref}
               aria-description={subject.title}
-              className="min-h-7 rounded-sm text-primary underline underline-offset-4 pointer-coarse:min-h-11"
+              className="ui-control-sm inline-flex items-center rounded-sm text-primary underline underline-offset-4"
             >
               {m.thread_discussion_question_view()}
             </a>

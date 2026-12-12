@@ -188,6 +188,7 @@ export function SaveDiscussionPosition({ postId }: { postId: string }) {
     position.state.position.postId === postId;
   return (
     <Button
+      className="ui-control-sm"
       type="button"
       variant="ghost"
       size="sm"
@@ -258,7 +259,7 @@ export function DiscussionPositionEntry({
           >
             {saved.state === 'saved' ? m.thread_reading_position_resume() : m.thread_reading_position_restart()}
           </a>
-          <Button type="button" variant="ghost" size="sm" disabled={checking} onClick={position.clear}>
+          <Button className="ui-control-sm" type="button" variant="ghost" size="sm" disabled={checking} onClick={position.clear}>
             {m.thread_reading_position_clear()}
           </Button>
         </>
@@ -268,7 +269,7 @@ export function DiscussionPositionEntry({
           <span role="status" className="text-sm">
             {m.thread_reading_position_unavailable()}
           </span>
-          <Button type="button" variant="ghost" size="sm" onClick={position.retry}>
+          <Button className="ui-control-sm" type="button" variant="ghost" size="sm" onClick={position.retry}>
             {state.kind === 'uncertain' ? m.thread_watch_retry_exact() : m.changes_retry()}
           </Button>
         </>

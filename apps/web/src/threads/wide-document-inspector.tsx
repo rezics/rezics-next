@@ -351,7 +351,7 @@ function WideDocumentInspector({
                 <Button
                   type="button"
                   variant="outline"
-                  className="shrink-0"
+                  className="ui-control shrink-0"
                   aria-label={m.wide_document_inspector_close({}, options)}
                 />
               }
@@ -406,7 +406,7 @@ function CodeInspectionView({
           <Button
             type="button"
             variant="outline"
-            className="max-w-full whitespace-normal text-start [overflow-wrap:anywhere]"
+            className="ui-control text-start"
             aria-pressed={wrap}
             onClick={() => setWrap((current) => !current)}
           >
@@ -415,7 +415,7 @@ function CodeInspectionView({
           <Button
             type="button"
             variant="outline"
-            className="max-w-full whitespace-normal text-start [overflow-wrap:anywhere]"
+            className="ui-control text-start"
             disabled={!copyAvailable}
             onClick={(event) => onCopy(inspection.descriptor, event.currentTarget)}
           >

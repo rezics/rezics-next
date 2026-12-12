@@ -112,7 +112,7 @@ export function RemovedPost({
           <Tombstone
             shape="post"
             reason={reason}
-            className="pr-16 [&_button]:h-auto [&_button]:max-w-full [&_button]:whitespace-normal [&_time]:min-w-0 [&_time]:max-w-full [&_button]:min-h-7"
+            className="pr-16 [&_button]:h-auto [&_button]:max-w-full [&_button]:whitespace-normal [&_time]:min-w-0 [&_time]:max-w-full"
             {...(ownedRestorableUntil && onRestore ? { restoreUntil: ownedRestorableUntil, onRestore } : {})}
             labels={{
               unavailable: m.thread_post_unavailable(),
@@ -133,7 +133,7 @@ export function RemovedPost({
                 trigger={
                   <Button
                     aria-label={m.thread_content_more_actions()}
-                    className="hitbox-[11px]"
+                    className="ui-touch-target"
                     ref={menuButton}
                     size="icon-sm"
                     variant="ghost"
@@ -153,7 +153,7 @@ export function RemovedPost({
               <Button
                 variant="outline"
                 size="sm"
-                className="h-auto min-h-6 max-w-full whitespace-normal"
+                className="ui-control-sm"
                 onClick={onRestore}
               >
                 {m.thread_post_restore()}
@@ -169,7 +169,7 @@ export function RemovedPost({
               <Button
                 variant="outline"
                 size="sm"
-                className="h-auto min-h-6 max-w-full whitespace-normal"
+                className="ui-control-sm"
                 onClick={onRefresh}
               >
                 {m.thread_post_refresh()}

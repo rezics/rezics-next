@@ -80,7 +80,7 @@ function MapOrigin({ area, disabled }: { area: string; disabled: boolean }) {
           search={{ area }}
           preload={false}
           aria-describedby={description}
-          className={buttonVariants({ variant: 'outline', className: 'h-auto min-h-11 max-w-full whitespace-normal' })}
+          className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
         >
           <MapIcon aria-hidden="true" />
           {m.geography_view_map()}
@@ -203,10 +203,10 @@ function ConditionEditor({
         </fieldset>
         {invalid ? <p role="alert">{m.geo_subscription_invalid()}</p> : null}
         <div className="flex flex-wrap gap-2">
-          <Button type="submit" disabled={stale}>
+          <Button className="ui-control" type="submit" disabled={stale}>
             {m.settings_notification_save()}
           </Button>
-          <Button type="button" variant="outline" onClick={onCancel}>
+          <Button className="ui-control" type="button" variant="outline" onClick={onCancel}>
             {m.action_cancel()}
           </Button>
         </div>
@@ -250,7 +250,7 @@ export function GeoSubscriptionsPage(props: PageProps) {
         <PageHeading>{m.geo_subscription_heading()}</PageHeading>
         <p role="status">{checking ? m.access_loading() : m.geo_subscription_unavailable()}</p>
         {!checking && (
-          <Button type="button" variant="outline" onClick={() => void router.invalidate()}>
+          <Button className="ui-control" type="button" variant="outline" onClick={() => void router.invalidate()}>
             {m.geography_check_access()}
           </Button>
         )}
@@ -453,12 +453,12 @@ export function SubscriptionInventory({
             <span>{noticeText}</span>
           </div>
           {pending && notice === 'uncertain' && (
-            <Button type="button" disabled={busy} onClick={() => submit(pending)}>
+            <Button className="ui-control" type="button" disabled={busy} onClick={() => submit(pending)}>
               {m.guide_retry()}
             </Button>
           )}
           {stale && (
-            <Button type="button" variant="outline" disabled={disabled} onClick={reload}>
+            <Button className="ui-control" type="button" variant="outline" disabled={disabled} onClick={reload}>
               {m.settings_reload()}
             </Button>
           )}
@@ -468,7 +468,7 @@ export function SubscriptionInventory({
       {page.kind !== 'ready' ? (
         <div className="space-y-3">
           <p role="status">{page.kind === 'denied' ? m.geo_subscription_denied() : m.geo_subscription_unavailable()}</p>
-          <Button type="button" variant="outline" disabled={busy} onClick={reload}>
+          <Button className="ui-control" type="button" variant="outline" disabled={busy} onClick={reload}>
             {m.guide_retry()}
           </Button>
         </div>
@@ -505,6 +505,7 @@ export function SubscriptionInventory({
               </h2>
               <div className={hideActions ? 'hidden' : 'flex flex-wrap items-center gap-2'}>
                 <Button
+                  className="ui-touch-target"
                   type="button"
                   variant="ghost"
                   size="icon-lg"
@@ -519,7 +520,7 @@ export function SubscriptionInventory({
                   <Button
                     ref={newButton}
                     type="button"
-                    className="h-auto min-h-10 max-w-full whitespace-normal"
+                    className="ui-control"
                     disabled={busy || hideActions}
                     onClick={(e) => {
                       opener.current = e.currentTarget;
@@ -585,7 +586,7 @@ export function SubscriptionInventory({
                           size="sm"
                           type="button"
                           variant="outline"
-                          className="min-h-10"
+                          className="ui-control-sm"
                           disabled={busy || hideActions}
                           onClick={(e) => {
                             opener.current = e.currentTarget;
@@ -598,7 +599,7 @@ export function SubscriptionInventory({
                           size="sm"
                           type="button"
                           variant="outline"
-                          className="min-h-10"
+                          className="ui-control-sm"
                           disabled={busy || hideActions}
                           onClick={() =>
                             write({
@@ -615,7 +616,7 @@ export function SubscriptionInventory({
                           size="sm"
                           type="button"
                           variant="ghost"
-                          className="min-h-10"
+                          className="ui-control-sm"
                           disabled={busy || hideActions}
                           onClick={() => setDeleteTarget(row)}
                         >

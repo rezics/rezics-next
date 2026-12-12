@@ -242,7 +242,7 @@ export function FieldGuidanceList({
               <Button
                 type="button"
                 variant="outline"
-                className="h-auto min-h-7 max-w-full whitespace-normal text-start"
+                className="ui-control text-start"
                 onClick={() => onCorrect(guidance.target!)}
               >
                 {m.zone_recovery_correct({ field: guidance.label }, options)}

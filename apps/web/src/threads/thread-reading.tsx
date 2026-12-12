@@ -73,7 +73,7 @@ function PollDirectoryReturn({ href, current }: { href: string; current: () => b
     <a
       data-slot="realm-polls-return"
       href={href}
-      className="inline-flex min-h-8 items-center rounded-sm text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11"
+      className="ui-touch-target inline-flex min-h-8 items-center rounded-sm text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
       onClick={(event) => {
         if (!current() || !currentPollDirectoryViewer(client, viewer)) event.preventDefault();
       }}
@@ -716,7 +716,7 @@ export function ThreadReading({
       <Button
         variant="outline"
         size="sm"
-        className="h-auto min-h-7 max-w-full whitespace-normal"
+        className="ui-control-sm"
         disabled={answerCommand.disabled}
         onClick={() => void answerCommand.send(null)}
       >
@@ -785,7 +785,7 @@ export function ThreadReading({
                 type="button"
                 size="sm"
                 variant="outline"
-                className="h-auto min-h-9 max-w-full whitespace-normal pointer-coarse:min-h-11"
+                className="ui-control-sm"
                 onClick={() => {
                   if (isPageCallbackCurrent()) selectReplyParent(replyTargetRef.current.parentId);
                 }}
@@ -961,7 +961,7 @@ export function ThreadReading({
                           <Button
                             variant="ghost"
                             size="sm"
-                            className="h-auto min-h-7 max-w-full whitespace-normal"
+                            className="ui-control-sm"
                             disabled={answerCommand.disabled}
                             onClick={() => void answerCommand.send(reply)}
                           >
@@ -1027,7 +1027,7 @@ export function ThreadReading({
             <div role="status" data-slot="thread-reply-receipt" className="flex flex-wrap items-center gap-2 text-sm">
               <a
                 href={replyLink}
-                className="inline-flex min-h-11 items-center text-primary underline underline-offset-4"
+                className="inline-flex ui-control items-center text-primary underline underline-offset-4"
                 onClick={(event) => {
                   if (!isPageCallbackCurrent() || observation.snapshot() !== sessionRevision) {
                     event.preventDefault();
@@ -1162,7 +1162,7 @@ export function ThreadReading({
               <Collapsible data-slot="thread-actions" className="min-w-0">
                 <CollapsibleTrigger
                   aria-controls={`thread-actions-${thread.id}`}
-                  render={<Button variant="ghost" size="sm" />}
+                  render={<Button className="ui-control-sm" variant="ghost" size="sm" />}
                 >
                   {m.thread_content_more_actions()}
                 </CollapsibleTrigger>

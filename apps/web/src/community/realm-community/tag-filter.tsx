@@ -29,7 +29,7 @@ export function useTagFilter<T>(
         }}
         aria-label={label}
         placeholder={label}
-        className={directory ? 'min-h-11 scroll-my-28' : 'min-h-11 max-w-md'}
+        className={directory ? 'scroll-my-28' : 'max-w-md'}
       />
       <p role="status" className="text-sm text-muted-foreground empty:hidden">
         {needle && rows.length > 0

@@ -199,6 +199,7 @@ function DocumentImageDisclosure({
           </div>
           {admitted && (phase === 'failed' || recovering) ? (
             <Button
+              className="ui-control-sm"
               type="button"
               variant="link"
               size="sm"

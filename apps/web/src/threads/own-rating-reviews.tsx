@@ -53,7 +53,7 @@ function OwnRatingReviewPage({ subjectId, questionId, locale }: Props) {
         <Button
           variant="outline"
           type="button"
-          className="h-auto min-h-10 max-w-full whitespace-normal wrap-anywhere"
+          className="ui-control"
           onClick={() => setEnabled(true)}
         >
           {m.review_rating_find_links()}

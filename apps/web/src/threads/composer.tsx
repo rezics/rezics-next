@@ -97,7 +97,7 @@ type WritingRequest<Result, Value> = {
 
 // Deliberate form actions only; the rich editor owns its formatting and image controls.
 const authoringActionClassName =
-  'h-auto min-h-7 max-w-full shrink leading-snug whitespace-normal [overflow-wrap:anywhere] max-sm:min-h-11 pointer-coarse:min-h-11';
+  'ui-control shrink leading-snug';
 
 function writingActionLabel(action: WritingAction): string {
   switch (action) {

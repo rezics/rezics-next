@@ -279,7 +279,7 @@ function DirectDeparture({
           <Button
             type="button"
             variant="ghost"
-            className="h-auto min-h-11 max-w-full whitespace-normal text-muted-foreground"
+            className="ui-control text-muted-foreground"
             disabled={status === 'pending'}
           />
         }

@@ -326,7 +326,7 @@ function LoadSelection({ id, address }: PageProps) {
       <>
         <ReadFailure error={query.error} retry={() => void query.refetch()} />
         {!visit.signedIn ? (
-          <a className={buttonVariants()} href={websiteSignInHref(detailHref(locale, id, selection.revision))}>
+          <a className={buttonVariants({ className: 'ui-control' })} href={websiteSignInHref(detailHref(locale, id, selection.revision))}>
             {m.account_sign_in()}
           </a>
         ) : null}

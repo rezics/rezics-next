@@ -13,7 +13,7 @@ import {
   type WritingScope,
 } from './local-writing-draft';
 
-const action = 'h-auto min-h-7 max-w-full whitespace-normal text-left leading-snug [overflow-wrap:anywhere]';
+const action = 'ui-control text-left leading-snug';
 const date = (value: number) =>
   new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeStyle: 'short' }).format(value);
 

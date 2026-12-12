@@ -23,7 +23,7 @@ import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
 import { branchTaken, dateInRange, maxDate, renameBranch, usedBranches } from './studio-model';
 
-export const actionSize = 'h-auto min-h-9 max-w-full whitespace-normal wrap-anywhere pointer-coarse:min-h-11';
+export const actionSize = 'ui-control';
 export const fieldStyle = 'grid min-w-0 gap-1 text-sm';
 
 export type DefinitionFields = { definition: AtlasDefinition; update: (next: AtlasDefinition) => void };
@@ -141,7 +141,7 @@ function Branches({ definition, update }: DefinitionFields) {
         <Button
           type="button"
           size="sm"
-          className={actionSize}
+          className="ui-control-sm"
           variant="outline"
           disabled={branches.length >= 12}
           onClick={() => open()}
@@ -158,7 +158,7 @@ function Branches({ definition, update }: DefinitionFields) {
           <Button
             type="button"
             size="icon-sm"
-            className="pointer-coarse:size-11"
+            className="ui-touch-target"
             variant="ghost"
             aria-label={m.studio_book_rename() + ' ' + branch}
             onClick={() => open(branch)}
@@ -171,7 +171,7 @@ function Branches({ definition, update }: DefinitionFields) {
             <Button
               type="button"
               size="icon-sm"
-              className="pointer-coarse:size-11"
+              className="ui-touch-target"
               variant="ghost"
               aria-label={m.library_remove() + ' ' + branch}
               onClick={() => update({ ...definition, branches: branches.filter((value) => value !== branch) })}
@@ -367,7 +367,7 @@ export function RemoveItem({ label, detail, remove }: { label: string; detail: s
   return (
     <AlertDialog open={open} onOpenChange={show}>
       <AlertDialogTrigger
-        render={<Button type="button" size="sm" className={actionSize + ' text-destructive'} variant="ghost" />}
+        render={<Button type="button" size="sm" className="ui-control-sm text-destructive" variant="ghost" />}
       >
         <Trash2 aria-hidden />
         {label}

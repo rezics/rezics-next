@@ -91,7 +91,7 @@ export function BoardExport({ board, root }: { board: SubjectBoard; root: RefObj
           size="sm"
           variant="outline"
           disabled={busy}
-          className="h-auto min-h-8 max-w-full whitespace-normal wrap-anywhere pointer-coarse:min-h-11"
+          className="ui-control-sm"
           onClick={() => void save(index)}
         >
           <DownloadIcon aria-hidden="true" />

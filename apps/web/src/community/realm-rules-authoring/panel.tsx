@@ -392,6 +392,7 @@ export function RealmRulesAuthoringPanel({
               ) : null}
               <div className="flex flex-wrap gap-2">
                 <Button
+                  className="ui-control"
                   type="button"
                   variant="outline"
                   disabled={mode !== 'closed' || !createPermitted || pendingCandidate}
@@ -401,6 +402,7 @@ export function RealmRulesAuthoringPanel({
                 </Button>
                 {prepared.value.current.state === 'available' ? (
                   <Button
+                    className="ui-control"
                     type="button"
                     variant="outline"
                     disabled={mode !== 'closed' || editAdvice !== 'allowed' || pendingCandidate}
@@ -558,6 +560,7 @@ export function RealmRulesAuthoringPanel({
               <p id={ids + '-exit-copy'}>{m.realm_rules_authoring_exit()}</p>
               <div className="flex flex-wrap gap-2">
                 <Button
+                  className="ui-control"
                   type="button"
                   onClick={() => {
                     setConfirmExit(false);
@@ -566,7 +569,7 @@ export function RealmRulesAuthoringPanel({
                 >
                   {m.thread_authoring_discard()}
                 </Button>
-                <Button type="button" variant="outline" onClick={() => setConfirmExit(false)}>
+                <Button className="ui-control" type="button" variant="outline" onClick={() => setConfirmExit(false)}>
                   {m.thread_authoring_stay()}
                 </Button>
               </div>
@@ -615,6 +618,7 @@ export function RealmRulesAuthoringPanel({
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <Button
+                      className="ui-control"
                       type="button"
                       variant="outline"
                       disabled={attaching || state.busy}
@@ -624,6 +628,7 @@ export function RealmRulesAuthoringPanel({
                     </Button>
                     {state.reviewed && canAttach ? (
                       <Button
+                        className="ui-control"
                         type="button"
                         disabled={attaching || control.getSnapshot().phase === 'conflict'}
                         onClick={() => void attachExactRevision()}
@@ -637,7 +642,7 @@ export function RealmRulesAuthoringPanel({
               {attachOutcome === 'uncertain' ? (
                 <div role="alert" className="space-y-2">
                   <p>{m.realm_appearance_uncertain()}</p>
-                  <Button type="button" disabled={attaching} onClick={() => void retryOriginalAttach()}>
+                  <Button className="ui-control" type="button" disabled={attaching} onClick={() => void retryOriginalAttach()}>
                     {m.realm_appearance_retry()}
                   </Button>
                 </div>
@@ -652,6 +657,7 @@ export function RealmRulesAuthoringPanel({
               ) : null}
               {attachOutcome === 'none' && !candidateAttached ? (
                 <Button
+                  className="ui-control"
                   type="button"
                   disabled={
                     attaching ||
@@ -664,7 +670,7 @@ export function RealmRulesAuthoringPanel({
                   {attaching ? m.realm_appearance_saving() : m.realm_rules_authoring_attach()}
                 </Button>
               ) : null}
-              <Button type="button" variant="outline" onClick={() => setMode('closed')}>
+              <Button className="ui-control" type="button" variant="outline" onClick={() => setMode('closed')}>
                 {m.editor_cancel()}
               </Button>
             </section>
@@ -710,6 +716,7 @@ export function RealmRulesAuthoringPanel({
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <Button
+                      className="ui-control"
                       type="button"
                       variant="outline"
                       disabled={attaching || state.busy}
@@ -719,6 +726,7 @@ export function RealmRulesAuthoringPanel({
                     </Button>
                     {state.reviewed && canAttach ? (
                       <Button
+                        className="ui-control"
                         type="button"
                         disabled={attaching || control.getSnapshot().phase === 'conflict'}
                         onClick={() => void attachExactRevision()}
@@ -732,21 +740,21 @@ export function RealmRulesAuthoringPanel({
               {attachOutcome === 'uncertain' ? (
                 <div role="alert" className="space-y-2">
                   <p>{m.realm_appearance_uncertain()}</p>
-                  <Button type="button" disabled={attaching} onClick={() => void retryOriginalAttach()}>
+                  <Button className="ui-control" type="button" disabled={attaching} onClick={() => void retryOriginalAttach()}>
                     {m.realm_appearance_retry()}
                   </Button>
                 </div>
               ) : null}
               {attachOutcome === 'denied' ? <p role="alert">{m.community_management_denied()}</p> : null}
               {attachOutcome === 'unavailable' ? <p role="status">{m.realm_appearance_unavailable()}</p> : null}
-              <Button type="button" variant="outline" onClick={openReview}>
+              <Button className="ui-control" type="button" variant="outline" onClick={openReview}>
                 {m.realm_rules_authoring_review()}
               </Button>
             </section>
           ) : null}
 
           {mode === 'create' && !confirmExit ? (
-            <Button type="button" variant="outline" onClick={leaveEditor}>
+            <Button className="ui-control" type="button" variant="outline" onClick={leaveEditor}>
               {m.thread_edit_cancel()}
             </Button>
           ) : null}

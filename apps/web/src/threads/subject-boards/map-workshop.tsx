@@ -116,7 +116,7 @@ export function MapWorkshop({
               type="button"
               size="icon-sm"
               variant="ghost"
-              className="pointer-coarse:size-11"
+              className="ui-touch-target"
               aria-label={direction === 'undo' ? m.editor_undo() : m.editor_redo()}
               disabled={files.busy || !history[direction].length}
               onClick={() => {
@@ -167,7 +167,7 @@ export function MapWorkshop({
                 type="button"
                 size="icon-sm"
                 variant="ghost"
-                className="text-destructive pointer-coarse:size-11"
+                className="ui-touch-target text-destructive"
                 disabled={files.busy}
                 aria-label={m.subject_map_edit_remove()}
                 title={m.subject_map_edit_remove()}
@@ -287,7 +287,7 @@ export function MapWorkshop({
                   <p className="text-muted-foreground">{m.subject_map_edit_title()}</p>
                 ) : null}
                 {ids.some(records.error) ? (
-                  <Button type="button" variant="outline" onClick={() => records.retry()}>
+                  <Button className="ui-control" type="button" variant="outline" onClick={() => records.retry()}>
                     {m.document_image_retry()}
                   </Button>
                 ) : null}
@@ -361,10 +361,11 @@ export function MapWorkshop({
                 {confirm === 'remove' ? m.subject_map_edit_confirm_remove() : m.subject_map_edit_discard()}
               </DialogTitle>
               <div className="flex flex-wrap justify-end gap-2">
-                <Button type="button" variant="outline" onClick={() => setConfirm(null)}>
+                <Button className="ui-control" type="button" variant="outline" onClick={() => setConfirm(null)}>
                   {m.action_cancel()}
                 </Button>
                 <Button
+                  className="ui-control"
                   type="button"
                   variant="destructive"
                   onClick={() => {

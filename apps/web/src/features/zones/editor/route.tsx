@@ -74,7 +74,7 @@ export function ZoneEditorRoute({
         {sessionState === 'signed-out' ? (
           <>
             <EditorFailure failure={{ kind: 'failure', status: 401, code: 'unauthorized' }} />
-            <a className={buttonVariants({ variant: 'link' })} href={websiteSignInHref(location.publicHref)}>
+            <a className={buttonVariants({ variant: 'link', className: 'ui-control' })} href={websiteSignInHref(location.publicHref)}>
               {m.zones_owner_sign_in({}, { locale: locale as never })}
             </a>
           </>
@@ -84,6 +84,7 @@ export function ZoneEditorRoute({
           <EditorLoading />
         )}
         <Button
+          className="ui-control"
           onClick={() => {
             if (lifetime.isCurrent(capture)) void router.invalidate();
           }}

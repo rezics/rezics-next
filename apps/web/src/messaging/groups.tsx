@@ -145,7 +145,7 @@ function AccountLookup({
                 setResult(null);
               }}
             />
-            <Button type="submit" variant="outline" disabled={disabled || !normalized || result === 'pending'}>
+            <Button className="ui-control" type="submit" variant="outline" disabled={disabled || !normalized || result === 'pending'}>
               {result === 'pending' ? copy.finding : copy.find}
             </Button>
           </div>
@@ -169,7 +169,7 @@ function AccountLookup({
           {own || duplicate ? (
             <span className="text-sm text-muted-foreground">{own ? copy.ownAccount : copy.alreadySelected}</span>
           ) : (
-            <Button type="button" variant="secondary" disabled={disabled} onClick={() => choose(matched)}>
+            <Button className="ui-control" type="button" variant="secondary" disabled={disabled} onClick={() => choose(matched)}>
               {action}
             </Button>
           )}
@@ -284,7 +284,7 @@ export function MessagingStart({
   return (
     <section
       aria-labelledby={heading}
-      className="min-w-0 space-y-5 pointer-coarse:[&_button]:min-h-11 pointer-coarse:[&_input]:min-h-11"
+      className="min-w-0 space-y-5"
     >
       <h1 id={heading} className="text-2xl font-semibold tracking-tight">
         {isGroup ? copy.group : isInvite ? copy.invite : copy.direct}
@@ -316,6 +316,7 @@ export function MessagingStart({
                   <AccountName recipient={account} />
                   <ListRowControl>
                     <Button
+                      className="ui-control-sm"
                       type="button"
                       size="sm"
                       variant="ghost"
@@ -337,6 +338,7 @@ export function MessagingStart({
           <AccountName recipient={otherRecipient} />
           {!preset ? (
             <Button
+              className="ui-control"
               type="button"
               variant="ghost"
               disabled={working}
@@ -415,7 +417,7 @@ export function MessagingStart({
             {!existingDirect && !invited && (!isInvite || choices.length > 0) ? (
               <Button
                 type="submit"
-                className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere"
+                className="ui-control"
                 disabled={working || (isGroup ? !title.trim() : isInvite ? !validGroup : !body.trim())}
               >
                 {working ? copy.working : isGroup ? copy.create : isInvite ? copy.inviteAction : copy.sendRequest}
@@ -425,7 +427,7 @@ export function MessagingStart({
               <Button
                 type="button"
                 variant="outline"
-                className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere"
+                className="ui-control"
                 disabled={loadingMore || working}
                 onClick={loadMore}
               >
@@ -569,7 +571,7 @@ export function MessagingGroup({
     <NativeDisclosure
       ref={container}
       label={copy.details}
-      className="max-w-full open:w-full open:[&>div]:max-h-[40dvh] open:[&>div]:overflow-y-auto pointer-coarse:[&_button]:min-h-11 pointer-coarse:[&_input]:min-h-11"
+      className="max-w-full open:w-full open:[&>div]:max-h-[40dvh] open:[&>div]:overflow-y-auto"
     >
       <div className="space-y-5">
         <section className="space-y-2" aria-label={copy.members}>
@@ -590,6 +592,7 @@ export function MessagingGroup({
                   <ListRowControl className="flex flex-wrap items-center gap-1">
                     {member.membership === 'active' ? (
                       <Button
+                        className="ui-control-sm"
                         type="button"
                         variant="ghost"
                         size="sm"
@@ -601,6 +604,7 @@ export function MessagingGroup({
                       </Button>
                     ) : null}
                     <Button
+                      className="ui-control-sm"
                       type="button"
                       variant="ghost"
                       size="sm"
@@ -622,10 +626,11 @@ export function MessagingGroup({
             {recipient ? (
               <div className="flex flex-wrap items-center gap-2">
                 <AccountName recipient={recipient} />
-                <Button type="button" size="sm" disabled={inviting || acting} onClick={() => void sendInvitation()}>
+                <Button className="ui-control-sm" type="button" size="sm" disabled={inviting || acting} onClick={() => void sendInvitation()}>
                   {inviting ? startCopy.working : startCopy.inviteAction}
                 </Button>
                 <Button
+                  className="ui-control-sm"
                   type="button"
                   variant="ghost"
                   size="sm"
@@ -666,6 +671,7 @@ export function MessagingGroup({
         ) : null}
         <div className="space-y-2">
           <Button
+            className="ui-control"
             type="button"
             variant="outline"
             disabled={acting || inviting}
@@ -702,12 +708,12 @@ export function MessagingGroup({
             </p>
           ) : null}
           <AlertDialogFooter>
-            <AlertDialogCancel className="pointer-coarse:min-h-11" disabled={acting}>
+            <AlertDialogCancel className="ui-control" disabled={acting}>
               {copy.cancel}
             </AlertDialogCancel>
             <AlertDialogAction
               type="button"
-              className="pointer-coarse:min-h-11"
+              className="ui-control"
               variant={action?.kind === 'transfer' ? 'default' : 'destructive'}
               disabled={acting || !action}
               onClick={() => void confirm()}

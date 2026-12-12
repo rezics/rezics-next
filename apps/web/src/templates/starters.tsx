@@ -7,7 +7,6 @@ import { m } from '../paraglide/messages.js';
 import { createBoard } from '../threads/subject-boards/layout';
 import { boardNames } from '../threads/subject-boards/model';
 import { boardTemplate } from '../threads/template-application';
-import { actionClass } from './visit';
 
 type Layout = BoardLayoutKind | 'reaction' | 'review';
 
@@ -66,7 +65,7 @@ export function TemplateStarters({
             type="button"
             variant="outline"
             size="sm"
-            className={actionClass}
+            className="ui-control-sm"
             onClick={() => choose(starterDefinition(layout, label), label)}
           >
             <Icon aria-hidden />

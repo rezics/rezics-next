@@ -35,7 +35,7 @@ function explain(reason: Reason) {
   return { off_topic: m.gaplock_topic, safety: m.gaplock_safety, concluded: m.gaplock_concluded }[reason]();
 }
 
-const actionClass = 'h-auto min-h-8 max-w-full whitespace-normal text-start pointer-coarse:min-h-11';
+const actionClass = 'ui-control-sm text-start';
 
 function ManageReplies({ lock, send }: { lock: ReplyLock; send: (next: ReplyLock['reason']) => void }) {
   const id = useId();

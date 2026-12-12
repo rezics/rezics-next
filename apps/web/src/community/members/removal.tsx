@@ -62,7 +62,7 @@ export function MemberRemoval({
   if (!review)
     return (
       <div className="space-y-3">
-        <Button ref={opener} variant="outline" onClick={begin}>
+        <Button className="ui-control" ref={opener} variant="outline" onClick={begin}>
           {m.realm_members_remove()}
         </Button>
         {state.kind === 'rejected' ? <p role="alert">{m.realm_members_remove_rejected()}</p> : null}
@@ -84,15 +84,15 @@ export function MemberRemoval({
       actions={
         state.kind === 'review' ? (
           <>
-            <Button variant="destructive" onClick={() => void confirm(state.intent)}>
+            <Button className="ui-control" variant="destructive" onClick={() => void confirm(state.intent)}>
               {m.realm_members_remove()}
             </Button>
-            <Button variant="outline" onClick={cancel}>
+            <Button className="ui-control" variant="outline" onClick={cancel}>
               {m.realm_bans_cancel()}
             </Button>
           </>
         ) : state.kind === 'unknown' ? (
-          <Button variant="outline" onClick={() => void confirm(state.intent)}>
+          <Button className="ui-control" variant="outline" onClick={() => void confirm(state.intent)}>
             {m.realm_members_retry_command()}
           </Button>
         ) : null

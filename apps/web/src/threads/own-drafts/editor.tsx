@@ -185,7 +185,7 @@ export function OwnDraftEditor({
           <Button
             type="button"
             variant="outline"
-            className="h-auto min-h-10 max-w-full whitespace-normal wrap-anywhere"
+            className="ui-control"
             disabled={readback === 'reading'}
             onClick={readCurrent}
           >

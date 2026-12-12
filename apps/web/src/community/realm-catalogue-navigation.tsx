@@ -9,7 +9,7 @@ import { searchOverlayHref } from '../search/search-overlay-address';
 import type { RealmCatalogueEntry } from './realm-catalogue-entry';
 import { realmCatalogueOverlayHost } from './realm-community/views';
 
-const actionClass = 'h-auto min-h-11 max-w-full whitespace-normal sm:justify-start';
+const actionClass = 'ui-control sm:justify-start';
 
 /** Entry only: Search owns results, supported populations, preparation, facets and ranking. */
 export function RealmCatalogueNavigation({

@@ -431,7 +431,7 @@ function BookHomeLink({ visit, path, children }: { visit: SampleVisit; path: str
       id={sampleSectionAnchor(path)}
       href={visit.href(path, visit.homeQuery)}
       onClick={rememberSectionHeading}
-      className="inline-flex min-h-11 items-center gap-2"
+      className="inline-flex ui-control items-center gap-2"
     >
       <span className="line-clamp-2 wrap-anywhere">{children}</span>
       <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
@@ -680,7 +680,7 @@ function BookDetail({
   const back = bookReturn(visit, work, zone);
   return (
     <div className="zone-sample-reading">
-      <Button nativeButton={false} render={<a href={back.href} role="link" />} variant="link">
+      <Button className="ui-control" nativeButton={false} render={<a href={back.href} role="link" />} variant="link">
         <ArrowLeft data-icon="inline-start" aria-hidden="true" />
         {back.label}
       </Button>

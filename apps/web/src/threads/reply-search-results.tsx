@@ -10,8 +10,8 @@ export type ReplyPosition = { cursor: string | null; previous: readonly (string 
 export type ReplyPage = { position: ReplyPosition; result: ReplySearchResult | { state: 'loading' } };
 
 const first: ReplyPosition = { cursor: null, previous: [] };
-const control = 'h-auto min-h-9 max-w-full whitespace-normal wrap-anywhere pointer-coarse:min-h-11';
-const link = 'inline-flex min-h-9 items-center gap-1 underline underline-offset-4 pointer-coarse:min-h-11';
+const control = 'ui-control';
+const link = 'ui-touch-target inline-flex min-h-9 items-center gap-1 underline underline-offset-4';
 const external = { target: '_blank', rel: 'noopener noreferrer', className: link } as const;
 
 function status(result: ReplyPage['result']) {
