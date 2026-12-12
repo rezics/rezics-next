@@ -1,11 +1,12 @@
+import { cloudCommands as agent, type CloudApi as Agent } from './agent-cloud';
 import { cloudCommands as activity, type CloudApi as Activity } from './activity-cloud';
 import { cloudCommands as library, type CloudApi as Library } from './library-cloud';
 import { cloudCommands as profiles, type CloudApi as Profiles } from './profiles-cloud';
 import { cloudCommands as saves, type CloudApi as Saves } from './saves-cloud';
 import { cloudCommands as sync, type CloudApi as Sync } from './sync-cloud';
 
-export type CloudCommands = Activity & Library & Profiles & Saves & Sync;
-export const cloudCommands = [...activity, ...library, ...profiles, ...saves, ...sync] as const satisfies readonly (keyof CloudCommands)[];
+export type CloudCommands = Agent & Activity & Library & Profiles & Saves & Sync;
+export const cloudCommands = [...agent, ...activity, ...library, ...profiles, ...saves, ...sync] as const satisfies readonly (keyof CloudCommands)[];
 export type CloudCommand = (typeof cloudCommands)[number];
 
 export interface CloudBridge {

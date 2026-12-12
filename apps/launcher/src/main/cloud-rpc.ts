@@ -1,3 +1,4 @@
+import { createCloud as agent } from './agent-cloud';
 import { cloudCommands, type CloudCommand, type CloudCommands } from '../shared/cloud';
 import type { CloudContext } from './cloud-context';
 import { createCloud as activity } from './activity-cloud';
@@ -29,7 +30,7 @@ function accountServices(services: Services, accountId: string, signal: AbortSig
   const session: Services = {
     ...services,
     currentAccount: () => {
-      check();
+      if (signal.aborted || services.currentAccount()?.accountId !== accountId) return undefined;
       return { accountId, signal };
     },
     async authorize(scopes) {
@@ -41,7 +42,7 @@ function accountServices(services: Services, accountId: string, signal: AbortSig
     },
   };
   const context = { ...session, sync: createSyncQueue(session) };
-  const groups: Group[] = [activity(context), library(context), profiles(context), saves(context), sync(context)];
+  const groups: Group[] = [agent(context), activity(context), library(context), profiles(context), saves(context), sync(context)];
   const handlers: Partial<CloudCommands> = Object.assign({}, ...groups.map((group) => group.handlers));
   return {
     signal,
@@ -68,6 +69,7 @@ export function cloudRpc(services: Services) {
 
   function release() {
     const previous = active;
+    if (!previous) return;
     active = undefined;
     lifetime.abort();
     lifetime = new AbortController();
@@ -86,6 +88,10 @@ export function cloudRpc(services: Services) {
         void release();
         const signal = AbortSignal.any([lifetime.signal, current.signal]);
         active = accountServices(services, current.accountId, signal);
+        // Expire review state and any local agent offer even if no other account opens the panel.
+        signal.addEventListener('abort', () => {
+          if (active?.signal === signal) void release();
+        }, { once: true });
       }
       const request = active.run(name, args);
       pending.add(request);

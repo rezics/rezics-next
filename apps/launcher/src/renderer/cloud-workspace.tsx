@@ -1,3 +1,4 @@
+import { CloudPanel as Agent } from './agent-cloud';
 import type { Instance } from '@rezics/launcher-contract';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -18,6 +19,7 @@ const destinations = [
   { id: 'profiles', label: 'Game profiles', Panel: Profiles },
   { id: 'saves', label: 'Cloud saves', Panel: Saves },
   { id: 'activity', label: 'Activity', Panel: Activity },
+  { id: 'agent', label: 'Agent review', Panel: Agent },
   { id: 'sync', label: 'Data and sync', Panel: Sync },
 ] as const;
 type Destination = (typeof destinations)[number]['id'];
