@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ownDraftNativeReader } from '../threads';
+import { AuthoringDepartureBoundary } from '../threads/authoring-departure';
 import type { HistoricalReaderSource } from '../threads/historical-reader-provenance';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
@@ -21,6 +22,7 @@ import { admitPublicHostedRelease } from './hosted-release-reader-link-public';
 import { hostedSourceConsentTransport } from './hosted-source-consent-actions';
 import { HostedChapterStudio } from './hosted-chapter-studio';
 import { hostedOwnerBookHref } from './hosted-inventory';
+import { workbenchCopy } from './workbench-copy';
 import type { NarrataChoiceBinding } from './narrata-choice';
 
 type Props = {
@@ -141,12 +143,14 @@ export function HostedDraftPointEntry(props: Props) {
   ) {
     if (mounted.kind === 'publication')
       return (
-        <HostedPublicationPointView
-          visit={mounted.visit}
-          locale={locale}
-          onBack={() => setPublication(false)}
-          preparationHref={`${hostedOwnerBookHref(owner.item, owner.viewer)}&prepare=1`}
-        />
+        <AuthoringDepartureBoundary sessionBound={false} navigationMessages={workbenchCopy[locale].departure}>
+          <HostedPublicationPointView
+            visit={mounted.visit}
+            locale={locale}
+            onBack={() => setPublication(false)}
+            preparationHref={`${hostedOwnerBookHref(owner.item, owner.viewer)}&prepare=1`}
+          />
+        </AuthoringDepartureBoundary>
       );
     if (mounted.kind === 'draft' && source && csrfToken)
       return (
@@ -343,15 +347,17 @@ function HostedDraftPointWorkspace({
         </dl>
       ) : null}
       {chapter && selection?.action === 'permission' ? (
-        <HostedDraftPointConsent
-          chapter={chapter}
-          outline={visit}
-          owner={owner}
-          source={source}
-          csrfToken={csrfToken}
-          locale={locale}
-          onBack={() => setSelection(undefined)}
-        />
+        <AuthoringDepartureBoundary sessionBound={false} navigationMessages={workbenchCopy[locale].departure}>
+          <HostedDraftPointConsent
+            chapter={chapter}
+            outline={visit}
+            owner={owner}
+            source={source}
+            csrfToken={csrfToken}
+            locale={locale}
+            onBack={() => setSelection(undefined)}
+          />
+        </AuthoringDepartureBoundary>
       ) : chapter ? (
         <HostedChapterStudio
           chapter={chapter}

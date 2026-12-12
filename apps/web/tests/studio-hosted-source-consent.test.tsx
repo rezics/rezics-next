@@ -162,6 +162,34 @@ function pointFixture() {
   return { ...s, visit, consent, publish, chapter };
 }
 
+test('an interrupted permission write keeps the reviewed chapter available for exact retry before publication', async () => {
+  const f = pointFixture();
+  try {
+    await f.visit.refresh();
+    f.visit.observeDraft(f.chapter.occurrenceId);
+    await f.visit.readVersion();
+    f.visit.review();
+    f.consent.mockImplementationOnce(async () => {
+      throw new Error('Lost permission reply');
+    });
+    const consent = f.visit.sourceConsent!;
+    await consent.issue();
+    expect(consent.hasPendingCommand()).toBe(true);
+    f.visit.cancelReview();
+    await f.visit.submit();
+    expect(f.visit.snapshot()).toMatchObject({ phase: 'review' });
+    expect(f.publish.mock.calls).toHaveLength(0);
+    await consent.replay();
+    expect(f.consent.mock.calls[1]![0]).toBe(f.consent.mock.calls[0]![0]);
+    expect(consent.hasPendingCommand()).toBe(false);
+    expect(f.publish.mock.calls).toHaveLength(0);
+    await f.visit.submit();
+    expect(f.publish.mock.calls).toHaveLength(1);
+  } finally {
+    f.visit.dispose();
+  }
+});
+
 // Mounted flow pins explicit user actions and leaves publication independently callable after source denial.
 test('point review makes no consent request; issue and exact revoke never publish, and native denial leaves Book admission independent', async () => {
   const f = pointFixture();

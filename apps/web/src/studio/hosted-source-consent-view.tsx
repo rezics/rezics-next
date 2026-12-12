@@ -2,7 +2,34 @@ import { useSyncExternalStore } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
+import { useAuthoringDeparture } from '../threads/authoring-departure';
 import type { HostedSourceConsentVisit } from './hosted-source-consent';
+import { workbenchCopy } from './workbench-copy';
+
+const noCommand = () => false;
+const noSubscription = () => () => {};
+
+/** A lookup may be abandoned. Leaving a write also discards the ability to retry that exact command. */
+export function usePointDeparture(
+  consent: HostedSourceConsentVisit | null,
+  locale: Locale,
+  publishing: () => boolean = noCommand,
+) {
+  const hasCommand = consent?.hasPendingCommand ?? noCommand;
+  const permissionPending = useSyncExternalStore(consent?.subscribe ?? noSubscription, hasCommand, noCommand);
+  const pending = () => hasCommand() || publishing();
+  const { requestNavigation } = useAuthoringDeparture(
+    pending,
+    pending,
+    'book-point',
+    undefined,
+    undefined,
+    undefined,
+    workbenchCopy[locale].departure,
+    (location) => JSON.stringify([location.pathname, location.search]),
+  );
+  return { permissionPending, requestNavigation };
+}
 
 /** The surrounding review owns the saved body and exact tuple. Receipts and command keys stay private. */
 export function HostedSourceConsentView({

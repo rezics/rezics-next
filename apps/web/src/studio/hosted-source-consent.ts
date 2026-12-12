@@ -50,6 +50,7 @@ export class HostedSourceConsentVisit {
     if (!this.isCurrent()) this.retire();
   }
   snapshot = (): SourceConsentState => this.state;
+  hasPendingCommand = () => this.pending !== null && this.isCurrent();
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
@@ -182,9 +183,9 @@ export class HostedSourceConsentVisit {
     this.request = request;
     this.update({ kind: 'active', phase: 'working', operation: command.kind, failure: null });
     try {
-      const result = await this.options.native(command, request.signal, this.options.csrfToken);
+      const result = await this.options.native(command, request.signal, this.options.csrfToken).catch(() => null);
       if (!this.current() || request.signal.aborted || this.request !== request || this.pending !== command) return;
-      if (!result.ok && result.error.kind === 'uncertain') {
+      if (!result || (!result.ok && result.error.kind === 'uncertain')) {
         // A lost reply may already have committed. Only this exact command can resolve it.
         this.update({ kind: 'active', phase: 'uncertain', operation: command.kind, failure: 'uncertain' });
         return;

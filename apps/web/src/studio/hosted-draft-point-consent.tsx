@@ -9,7 +9,7 @@ import { sameHostedTarget, type HostedOwnedBook } from './hosted-contract';
 import type { EditableHostedChapter, HostedDraftPointVisit } from './hosted-draft-points';
 import { HostedSourceConsentVisit } from './hosted-source-consent';
 import { hostedSourceConsentTransport } from './hosted-source-consent-actions';
-import { HostedSourceConsentView } from './hosted-source-consent-view';
+import { HostedSourceConsentView, usePointDeparture } from './hosted-source-consent-view';
 import { createPostDocumentPort } from './post-document-port';
 
 /** Inspect the observed Post pin without changing the writer's draft operation or selecting a release. */
@@ -34,6 +34,7 @@ export function HostedDraftPointConsent({
     { version: StudioRevision; consent: HostedSourceConsentVisit } | 'failed' | null
   >(null);
   const back = useRef<HTMLButtonElement>(null);
+  const { requestNavigation } = usePointDeparture(read && read !== 'failed' ? read.consent : null, locale);
   const options = { locale };
   useEffect(() => {
     back.current?.focus();
@@ -100,7 +101,7 @@ export function HostedDraftPointConsent({
   return (
     <section className="studio-workspace studio-stack mx-auto w-full max-w-4xl px-4 py-8 wrap-anywhere">
       <div className="studio-action-row">
-        <Button ref={back} type="button" variant="outline" onClick={onBack}>
+        <Button ref={back} type="button" variant="outline" onClick={() => requestNavigation(onBack)}>
           {m.studio_point_back_draft({}, options)}
         </Button>
       </div>
