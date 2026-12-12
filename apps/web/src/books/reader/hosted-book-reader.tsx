@@ -566,7 +566,10 @@ function BookReaderView({
               >
                 {!offline &&
                   destination(
-                    contentsReturn ?? page.contents,
+                    contentsReturn &&
+                      sameBookLanguagePreference(contentsReturn.languagePreference, page.address.languagePreference)
+                      ? contentsReturn
+                      : page.contents,
                     <>
                       <List aria-hidden="true" className="size-4 shrink-0" />
                       {labels.contents}
