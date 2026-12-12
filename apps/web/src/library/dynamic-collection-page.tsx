@@ -364,6 +364,9 @@ function DynamicCollectionPageLifetime({
                 </a>
               ) : null}
               <CollectionReadActions
+                key={observation}
+                id={current.id}
+                current={() => active.current && observed.current === observation}
                 onShare={() => copyLink(`/${locale}/collections/${encodeURIComponent(current.id)}`)}
               />
               <FollowTargetControl targetId={current.id} following={current.following ?? null} />
