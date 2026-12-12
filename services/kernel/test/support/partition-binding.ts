@@ -138,6 +138,17 @@ function directParameter(expression: string, alias: string, key: string): number
   return Number(normalized.match(left)?.[1] ?? normalized.match(right)?.[1]) || null;
 }
 
+// A point on the route and its own home can share one route parameter.
+// Accept only the integer division in partitionOf, and require a direct route witness below.
+function routeHomeParameter(expression: string, alias: string): number | null {
+  const sides = stripParens(expression).split(/\s*=\s*/);
+  if (sides.length !== 2) return null;
+  const key = new RegExp(`^"?${escapeRegex(alias)}"?\\."?partition_no"?$`, 'i');
+  const [left, right] = sides as [string, string];
+  const operand = key.test(left) ? right : key.test(right) ? left : null;
+  return operand ? Number(stripParens(operand).match(/^\$(\d+)\s*\/\s*16$/)?.[1]) || null : null;
+}
+
 function rangeParameter(expressions: string[], alias: string, key: string): number | null {
   const column = `(?:"?${escapeRegex(alias)}"?\\.)"?${escapeRegex(key)}"?`;
   const lower = new RegExp(`^${column}\\s*>=\\s*\\(?(?:\\$(\\d+)\\s*\\*\\s*16)\\)?$`, 'i');
@@ -164,6 +175,9 @@ export async function checkStatement(
   const root = rows[0]?.['QUERY PLAN']?.[0]?.Plan;
   if (!root) return { bound: false, reason: 'EXPLAIN returned no plan' };
   const bindings = new Set<number>();
+  const routePoints = new Set<number>();
+  const derivedHomes = new Set<number>();
+  let usesPartitionParameter = false;
   const failures = new Set<string>();
 
   const visit = (node: PlanNode): void => {
@@ -175,22 +189,35 @@ export async function checkStatement(
         const output = node.Plans?.at(-1)?.Output ?? [];
         const leadingPosition = relation.columns.findIndex((column) => column.name === relation.key);
         const match = output[leadingPosition]?.trim().match(/^\$(\d+)$/);
-        if (match) bindings.add(Number(match[1]));
-        else failures.add(`${relation.schema}.${relation.name} INSERT is not from one route parameter`);
+        if (match) {
+          bindings.add(Number(match[1]));
+          if (relation.key === 'partition_no') usesPartitionParameter = true;
+        } else failures.add(`${relation.schema}.${relation.name} INSERT is not from one route parameter`);
       } else if (node['Node Type'] !== 'ModifyTable') {
         const expressions = [node['Index Cond'], node['Recheck Cond'], node.Filter]
           .filter((expression): expression is string => Boolean(expression))
           .flatMap(conjuncts);
-        const parameter =
-          expressions.map((expression) => directParameter(expression, alias, relation.key)).find(Boolean) ??
-          rangeParameter(expressions, alias, relation.key);
-        if (parameter) bindings.add(parameter);
-        else failures.add(`${relation.schema}.${relation.name} has no condition on ${relation.key}`);
+        const point = expressions.map((part) => directParameter(part, alias, relation.key)).find(Boolean);
+        const home =
+          relation.schema === 'core' && relation.name === 'partition' && relation.key === 'partition_no'
+            ? expressions.map((part) => routeHomeParameter(part, alias)).find(Boolean)
+            : null;
+        const parameter = point ?? home ?? rangeParameter(expressions, alias, relation.key);
+        if (parameter) {
+          bindings.add(parameter);
+          if (point && relation.key === 'route') routePoints.add(parameter);
+          else if (!point && home) derivedHomes.add(parameter);
+          else usesPartitionParameter = true;
+        } else failures.add(`${relation.schema}.${relation.name} has no condition on ${relation.key}`);
       }
     }
     for (const child of node.Plans ?? []) visit(child);
   };
   visit(root);
+  for (const source of derivedHomes) {
+    if (!routePoints.has(source) || usesPartitionParameter)
+      failures.add('derived home requires a direct route point and no independent partition input');
+  }
   if (failures.size) return { bound: false, reason: [...failures].sort().join('; ') };
   if (bindings.size > 1) {
     const parameters = [...bindings]

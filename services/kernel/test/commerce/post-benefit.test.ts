@@ -12,7 +12,7 @@ import buyerSnapshot from '../../src/commerce/content-post-buyer-fact.sql';
 import type { CapturedContentPost } from '../../src/commerce/model.ts';
 import { createStripePort } from '../../src/commerce/stripe.ts';
 import { createKernel, type Kernel } from '../../src/http/kernel.ts';
-import { partitionOf, routeOf } from '../../src/route/route.ts';
+import { routeOf } from '../../src/route/route.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import {
   HIGH_RATE_OVERRIDES,
@@ -226,7 +226,6 @@ test('one Post purchase covers eligible history and future revisions while fixed
   const currentBuyer = (at: number) =>
     buyerSnapshot.run(native.database.pool, {
       route: buyerRoute,
-      partition_no: partitionOf(buyerRoute),
       account_id: buyer.actor.accountId,
       at_ms: at,
       benefit: JSON.stringify(postOffer.contentPost.benefit),

@@ -11,7 +11,7 @@ import type { KernelClock } from '../clock.ts';
 import { authoritativeTimeValue } from '../command/command.ts';
 import { discardConnection, withConnection } from '../database/pool.ts';
 import { ProblemError } from '../http/problem.ts';
-import { partitionOf, routeOf } from '../route/route.ts';
+import { routeOf } from '../route/route.ts';
 import { decodeCapturedContentPost } from './benefit.ts';
 import lookup from './content-post-buyer-fact.sql';
 
@@ -37,7 +37,6 @@ export function createContentPostBuyerFactReader(config: {
           await bounded.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
           await bounded.query(`SET LOCAL statement_timeout = '${Math.max(1, Math.floor(deadline - Date.now()))}ms'`);
           const rows = await lookup.run(bounded, {
-            partition_no: partitionOf(route),
             route,
             account_id: buyerAccountId,
             at_ms: Date.parse(at),

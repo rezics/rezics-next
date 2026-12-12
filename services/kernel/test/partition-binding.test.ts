@@ -91,6 +91,31 @@ const statements: [string, string, string[], Binding | { bound: false }][] = [
     ['partition_no', 'payload'],
     partition,
   ],
+  [
+    'one routed resource and its home',
+    'SELECT s.sort_key, p.epoch FROM fixture.subject s JOIN core.partition p ON p.partition_no = $1 / 16 WHERE s.route = $1',
+    ['route'],
+    route,
+  ],
+  [
+    'different route behind the home',
+    'SELECT s.sort_key, p.epoch FROM fixture.subject s JOIN core.partition p ON p.partition_no = $2 / 16 WHERE s.route = $1',
+    ['route', 'other_route'],
+    { bound: false },
+  ],
+  [
+    'wrong route divisor',
+    'SELECT s.sort_key, p.epoch FROM fixture.subject s JOIN core.partition p ON p.partition_no = $1 / 8 WHERE s.route = $1',
+    ['route'],
+    { bound: false },
+  ],
+  [
+    'a derived partition cannot double as a direct partition input',
+    `SELECT s.sort_key, p.epoch, l.position FROM fixture.subject s, core.partition p, fixture.log l
+     WHERE s.route = $1 AND p.partition_no = $1 / 16 AND l.partition_no = $1`,
+    ['route'],
+    { bound: false },
+  ],
   ['no authoritative table', 'SELECT now()', [], { bound: true, parameter: null }],
   ['filter off the key', 'SELECT route FROM fixture.subject WHERE sort_key = $1', ['sort_key'], { bound: false }],
   ['several routes', 'SELECT sort_key FROM fixture.subject WHERE route IN ($1, $2)', ['a', 'b'], { bound: false }],
