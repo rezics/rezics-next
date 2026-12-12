@@ -654,6 +654,63 @@ sensitivity, not a measured gain. Reject a changed cursor, any missed withdrawal
 a visible private field or a repeatable loss for other readers. Repeat the same
 signed and guest pages with idle, concentrated and distributed voting.
 
+#### Paired reading on A
+
+A `mxkmf89l-1cf47741` compared the same published opening and twenty replies.
+Use `783e7f6b722d2` as the reference for this offer. Enable the
+[paired interval](../../../services/kernel/src/content/reads.ts) at `6ef27c04333ac`,
+the [two Watch points](../../../services/kernel/src/content/reading-page.ts)
+at `51db94626def9`, or both. All four arms keep the prepared direct permission
+and buyer queries. The Watch change uses the already authorized Thread on each
+side of enrichment. It keeps two current independent points for the same account.
+The standalone Watch operation continues to establish its own authority.
+
+All [144 timed individual visits](models/forum_visits.csv) and
+[160 simultaneous visits](models/forum_simultaneous.csv) returned the expected result.
+The SQL observer ran on 20 other calls. The table shows median / p95 / p99 in ms.
+Each joint release has four members and one guest. Charge the complete response to
+each intended arrival, including dispatch. There were eight such releases per arm.
+
+| Change | Single member, 12 | Single guest, 12 | Joint member, 32 | Joint guest, 8 |
+| --- | ---: | ---: | ---: | ---: |
+| Reference | 393 / 557 / 557 | 151 / 197 / 197 | 641 / 795 / 798 | 237 / 306 / 306 |
+| Interval | 332 / 458 / 458 | 144 / 193 / 193 | 490 / 570 / 578 | 183 / 250 / 250 |
+| Watch | 392 / 477 / 477 | 156 / 251 / 251 | 622 / 778 / 783 | 264 / 348 / 348 |
+| Both | 278 / 382 / 382 | 127 / 179 / 179 | 407 / 488 / 528 | 196 / 235 / 235 |
+
+For the two endpoints of that comparison, the full 127,762-byte member response took
+1,089 → 677 submissions, with 84 → 42 buyer points and 88 → 44 direct decisions.
+Each arm still read one personal reaction batch, one total batch and both Watch points.
+The 412 saved submissions match the model, with four more in each measured plan.
+The measured median ratio was 0.706 versus the sensitivity of 0.727 on the older trace.
+The two reductions together beat the corresponding member in all 12 individual and
+32 shared positions, but only 3/12 and 0/32 completed within 250 ms.
+Watch alone lost 20/32 shared member comparisons. Joint guest misses changed from
+3/8 to 0/8 with both changes. The interval alone missed one by 0.223 ms.
+On the separate edited return, 12/12 completed in each arm. With both changes
+p50/p95/p99 moved from 283/412/412 to 262/364/364. Nine still missed 250 ms.
+
+Across the [eight simultaneous releases](models/forum_resources.csv), pool peak held
+at five of ten. Checkouts fell from 15,240 to 9,144, database hold time from 21.517 to
+14.212 s and measured process CPU from 5.743 to 3.578 s. No scheduled work disappeared.
+In the [separate member trace](models/forum_sql.csv) with both changes, calls classified
+by the first relation `access.principal_assignment` occupied 63.938 ms exclusively.
+Public counts took 0.615 ms. Even making public totals free buys little here.
+A budget of 250 ms at the joint median would require saving another 157 ms.
+Compare permission work and the effect of active voting on the same visits before
+changing a visible contract. The [browser timings](web-visits.md#text-and-actions-after-connection)
+use an earlier source and cannot establish the Web gain from this comparison.
+
+The [private Watch case](../../../services/kernel/test/content/thread-reading-watch.test.ts)
+completed. A separate [ancestor case](../../../services/kernel/test/content/post-page-batch.test.ts)
+stopped before the withdrawal interleaving. Its observer recognized only the general
+permission statement. The revised assertion binds each statement's own resource and
+requires one exact decision on each side of hydration. Its result remains open.
+Keep the failed enclosing run with the [separate credit comparison](launch-costs.md#one-validated-key-per-credit).
+For the returned directory run `thread_preparation.py --forum` on `f2-windows.jsonl`
+with `--table visits`, `simultaneous` or `resources`. Use `thread_sql_cost.py --forum`
+on the directory for the clock partition.
+
 ### Confirmed reactions across the same visits
 
 The paired [vote and worker counts](models/combined_votes.csv) include 168 correct
