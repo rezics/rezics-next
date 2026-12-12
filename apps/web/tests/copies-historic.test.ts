@@ -1,4 +1,4 @@
-import { expect, mock, test } from 'bun:test';
+import { afterAll, expect, mock, test } from 'bun:test';
 import { createElement, Fragment, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
@@ -57,6 +57,21 @@ mock.module('../src/kernel/exposure', () => ({
   readAdmitted: async () => [],
   readAdmittedResult: async () => ({ state: 'ready', admitted: [] }),
 }));
+// A closed portal has no option text in static HTML. Render the choices provided by the form.
+const select = await import('@rezics/ui/shadcn/select');
+const originalSelect = { ...select };
+mock.module('@rezics/ui/shadcn/select', () => ({
+  ...originalSelect,
+  Select: ({ name, value, items }: { name: string; value: string; items: { value: string; label: string }[] }) =>
+    createElement(
+      'select',
+      { name, defaultValue: value },
+      items.map((item) => createElement('option', { key: item.value, value: item.value }, item.label)),
+    ),
+}));
+afterAll(() => {
+  mock.module('@rezics/ui/shadcn/select', () => originalSelect);
+});
 const { CopyForm, CopiesPage } = await import('../src/library/copies-page');
 const id = '01a17a3b-7065-7048-8c7f-f4ccfae1f400';
 const key = '10203040-5060-4070-8090-102030405060';
@@ -451,7 +466,7 @@ test('bounded accepted-meaning view preserves old labels despite renamed current
   expect(html).not.toContain('Changed today');
   expect(html).not.toContain('<select');
   expect(html).not.toContain('name="kind"');
-  expect(html).toContain(m.library_copy_status_unsupported());
+  expect(html).toContain(renderToStaticMarkup(m.library_copy_status_unsupported()));
   expect(html).toContain(m.library_copy_save());
   expect(html).toContain(m.library_copy_delete());
 });
