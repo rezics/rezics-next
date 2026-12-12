@@ -14,7 +14,7 @@ and adds selectable references and the original timestamp. The reference list us
 
 | Field              | Report                                                                                         | Appeal                                        | Missing value                  |
 | ------------------ | ---------------------------------------------------------------------------------------------- | --------------------------------------------- | ------------------------------ |
-| Target type        | board / thread / post / Realm / Subject                                                                | same                                          | —                              |
+| Target type        | board / thread / post / Realm / Subject                                                         | same                                          | —                              |
 | Target ID          | native                                                                                         | native                                        | —                              |
 | Created            | UTC readable time plus timezone name                                                           | same                                          | omitted                        |
 | Exact native time  | `createdAt` string in details                                                                  | same                                          | omitted when unreadable        |
@@ -33,9 +33,6 @@ Evidence and statements render as safe text (`whitespace-pre-wrap`, overflow wra
 Queue fields are the native list record: report-time reason, evidence, creation time and the report's own resolution.
 They do not prove that the target is currently readable. Current target content and decision actions stay on the
 existing selected-case interface.
-
-Decision: pending reports show "Pending review" for a null outcome; that is an honest absence of resolution, not a
-fabricated native decision.
 
 ## Private retirement
 
