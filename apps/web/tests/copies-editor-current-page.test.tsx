@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeEach, describe, expect, mock, spyOn, test } from 'bun:test';
-import { waitFor } from '@testing-library/dom';
+import { waitFor, within } from '@testing-library/dom';
 import { dirname } from 'node:path';
 import { act, createContext, useContext, useLayoutEffect, type ComponentProps, type ReactNode } from 'react';
 import type { CopiesPageData, CopyItem, CopyRemoved } from '../src/library/copies-read';
@@ -24,6 +24,14 @@ const globals = {
   navigator: window.navigator,
   HTMLElement: window.HTMLElement,
   HTMLInputElement: window.HTMLInputElement,
+  HTMLButtonElement: window.HTMLButtonElement,
+  Document: window.Document,
+  ShadowRoot: window.ShadowRoot,
+  NodeFilter: window.NodeFilter,
+  PointerEvent: window.PointerEvent,
+  KeyboardEvent: window.KeyboardEvent,
+  MouseEvent: window.MouseEvent,
+  CSS: window.CSS,
   HTMLTextAreaElement: window.HTMLTextAreaElement,
   scrollTo: window.scrollTo.bind(window),
   Element: window.Element,
@@ -320,6 +328,49 @@ function field(label: string) {
   return window.document.getElementById(fieldLabel.htmlFor)! as HTMLInputElement;
 }
 
+test('switching copy kind replaces status choices and submits the new pair once', async () => {
+  const { userEvent } = await import('storybook/test');
+  const user = userEvent.setup({ document });
+  const page = pageOf();
+  page.profile = {
+    kinds: [
+      {
+        id: 'print',
+        label: 'Print',
+        statuses: [
+          { id: 'shelf', label: 'On shelf' },
+          { id: 'loan', label: 'On loan' },
+        ],
+      },
+      { id: 'digital', label: 'Digital', statuses: [{ id: 'available', label: 'Available' }] },
+    ],
+  };
+  await render(page);
+  await click(m.library_copy_add());
+  const ui = within(form());
+  const status = ui.getByRole('combobox', { name: m.library_copy_status() });
+  expect(status.textContent).toContain('On shelf');
+  const choose = async (trigger: HTMLElement, choice: string, options: string[]) => {
+    await act(async () => user.click(trigger));
+    const menu = within(document.body);
+    expect((await menu.findAllByRole('option')).map((option) => option.textContent)).toEqual(options);
+    await act(async () => user.click(menu.getByRole('option', { name: choice })));
+  };
+  await choose(status, 'On loan', ['On shelf', 'On loan']);
+  await choose(ui.getByRole('combobox', { name: m.library_copy_kind() }), 'Digital', ['Print', 'Digital']);
+  const next = ui.getByRole('combobox', { name: m.library_copy_status() });
+  expect(next.textContent).toContain('Available');
+  await choose(next, 'Available', ['Available']);
+  await click(m.library_copy_add_submit(), form());
+  expect(calls.create).toHaveLength(1);
+  expect(latest('create').input).toMatchObject({
+    data: { subjectId: page.subjectId, idempotencyKey: page.addKey, kind: 'digital', status: 'available' },
+  });
+  await settle(latest('create'), { ok: false, reason: 'unsupported' });
+  expect(form().textContent).toContain(m.library_copy_unsupported());
+  expect(calls.create).toHaveLength(1);
+});
+
 test('downloads the exact label for the selected second copy of one Edition', async () => {
   const subject = {
     id: '0192f3a0-6c1e-7b2a-9d4e-000000000010',
@@ -415,6 +466,7 @@ describe('Late Copy editor and Undo responses cannot modify a replacement page o
     const page = pageOf(item());
     await render(page);
     await click(m.library_copy_add());
+    expect(within(form()).queryByRole('combobox', { name: m.library_copy_kind() })).toBeNull();
     await click(m.library_copy_more(), form());
     await text(m.library_copy_note(), 'Another copy of the same edition');
     const current = form();

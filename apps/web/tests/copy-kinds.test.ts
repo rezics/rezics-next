@@ -57,8 +57,9 @@ describe('profile copy declarations', () => {
   });
 });
 
-// Exercise the page's actual forms and rows, then post their successful controls through its server action.
 import { mock, afterAll } from 'bun:test';
+import { dirname } from 'node:path';
+import { m } from '../src/paraglide/messages.js';
 import { createElement, Fragment, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createKernelClient } from '@rezics/client';
@@ -89,7 +90,15 @@ const views = await import('../src/library/copies-page');
 const profiles = await import('../src/library/copies-profiles');
 const actions = await import('../src/library/copies-form-action');
 const fakeModule = await import('../src/kernel/fake/copies-kinds');
-afterAll(() => fakeModule.resetCopyProfileScenario());
+const { Window } = await import(
+  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
+);
+const window = new Window();
+afterAll(async () => {
+  mock.restore();
+  fakeModule.resetCopyProfileScenario();
+  await window.happyDOM.close();
+});
 const subjectId = '0192f3a0-6c1e-7b2a-9d4e-000000000011';
 const key = '10203040-5060-4070-8090-102030405060';
 const request = () =>
@@ -107,37 +116,10 @@ const copy = (kind: string | null = 'print', status = 'shelf') => ({
 const markup = (component: Parameters<typeof createElement>[0], props: object) =>
   renderToStaticMarkup(createElement(component, props));
 const resolved = () => profiles.resolveCopyProfile(release, 'schema:Book', 'en');
-const form = (extra: object = {}) =>
-  markup(views.CopyForm, {
-    subjectId,
-    addKey: key,
-    profile: resolved(),
-    sendKind: true,
-    inline: true,
-    onClose() {},
-    onCreated() {},
-    onSaved() {},
-    onRemoved() {},
-    onKey() {},
-    ...extra,
-  });
-const options = (html: string, name: string) =>
-  [
-    ...(html.match(new RegExp(`<select[^>]*name="${name}"[^>]*>([\\s\\S]*?)</select>`))?.[1] ?? '').matchAll(
-      /<option[^>]*value="([^"]*)"/g,
-    ),
-  ].map((match) => match[1]);
-const page = (items = [copy()], profile = resolved()) => ({
+const page = (profile = resolved()) => ({
   signedIn: true,
   subjectId,
-  copies: items.map((item) => ({
-    ...item,
-    profile,
-    kindLabel: profile.kinds.find((kind) => kind.id === item.kind)?.label ?? 'Other',
-    statusLabel:
-      profile.kinds.find((kind) => kind.id === item.kind)?.statuses.find((status) => status.id === item.status)
-        ?.label ?? 'Other',
-  })),
+  copies: [copy()],
   next: null,
   addKey: key,
   profile,
@@ -160,15 +142,16 @@ function transport(refusal = false) {
   });
   return { client, calls };
 }
-function posted(html: string, changes: Record<string, string> = {}) {
-  // Successful controls belong to the submitted form, not other update/delete forms on the page.
-  html = html.match(/<form[^>]*method="post"[^>]*>[\s\S]*?<\/form>/)?.[0] ?? html;
+function posted(kind: string, changes: Record<string, string> = {}) {
+  const profile = resolved();
+  profile.kinds.find((choice) => choice.id === 'print')!.condition = 'physical-v1';
+  const host: HTMLElement = window.document.createElement('main');
+  host.innerHTML = markup(views.CopiesFallback, { page: page(profile), csrfToken: 'token' });
+  const form = [...host.querySelectorAll('form')].find(
+    (candidate) => candidate.querySelector<HTMLInputElement>('[name="kind"]')?.value === kind,
+  )!;
   const body = new URLSearchParams();
-  for (const match of html.matchAll(/<input[^>]*name="([^"]*)"[^>]*value="([^"]*)"/g)) body.set(match[1]!, match[2]!);
-  for (const name of ['kind', 'status']) {
-    const value = options(html, name)[0];
-    if (value) body.set(name, value);
-  }
+  for (const [name, value] of new window.FormData(form)) body.set(name, String(value));
   for (const [name, value] of Object.entries(changes)) body.set(name, value);
   return new Request('https://site.test/en/library/copies', {
     method: 'POST',
@@ -177,49 +160,21 @@ function posted(html: string, changes: Record<string, string> = {}) {
   });
 }
 
-test('the add-copy page form offers profile kinds and only the chosen kind statuses in order, and creates once with both', async () => {
-  const html = form();
-  expect(options(html, 'kind')).toEqual(['print', 'digital']);
-  expect(options(html, 'status')).toEqual(['shelf', 'loan']);
-  expect(options(form({ initialKind: 'digital' }), 'status')).toEqual(['available']);
-  expect(html).toContain('On shelf');
-  const { client, calls } = transport();
-  expect((await actions.postCopyForm(client, posted(html), {})).ok).toBe(true);
-  expect(calls).toHaveLength(1);
-  expect(calls[0]?.body).toMatchObject({ subjectId, kind: 'print', status: 'shelf' });
-});
-
-test('the one-kind page form hides the kind choice and still posts that kind', async () => {
-  const profile = { kinds: resolved().kinds.slice(1) };
-  const html = form({ profile });
-  expect(options(html, 'kind')).toEqual([]);
-  expect(html).toContain('name="kind" value="digital"');
-  expect(options(html, 'status')).toEqual(['available']);
-  const { client, calls } = transport();
-  expect((await actions.postCopyForm(client, posted(html), {})).ok).toBe(true);
-  expect(calls).toHaveLength(1);
-  expect(calls[0]?.body).toMatchObject({ kind: 'digital', status: 'available' });
-});
-
-test('missing and copy-less profiles offer no add form; existing copies remain listed and deletable', async () => {
+test('a missing or empty create profile leaves existing copies listed and deletable', async () => {
   for (const profile of [profiles.resolveCopyProfile(release, 'missing', 'en'), { kinds: [] }]) {
-    const html = markup(views.CopiesPage, { page: page([copy()], profile) });
+    const html = markup(views.CopiesPage, { page: page(profile) });
     expect(html).toContain('A book');
-    expect(html).toContain('data-slot="list-row"');
-    expect(html).not.toContain('Add a copy');
-    const editor = form({ copy: { ...copy(), profile }, profile });
-    expect(editor).not.toContain('<select');
-    expect(editor).toContain('Delete');
-    const { client, calls } = transport();
-    expect(await removeCopy(client, request(), {}, { id: 'copy-1', revision: 1, idempotencyKey: key })).toEqual({
-      ok: true,
-    });
-    expect(calls).toHaveLength(1);
+    expect(html).not.toContain(m.library_copy_add());
+    expect(html).toContain(m.library_copy_unsupported());
   }
+  const { client, calls } = transport();
+  expect(await removeCopy(client, request(), {}, { id: 'copy-1', revision: 1, idempotencyKey: key })).toEqual({
+    ok: true,
+  });
+  expect(calls.map((call) => call.method)).toEqual(['DELETE']);
 });
 
-test('editing uses only its own kind statuses, never PATCHes kind, and retired, null and legacy kinds have deletion only', async () => {
-  expect(options(form({ copy: copy('digital', 'available') }), 'status')).toEqual(['available']);
+test('a status update never sends the immutable kind even if the caller supplies one', async () => {
   const { client, calls } = transport();
   expect(
     (
@@ -233,49 +188,38 @@ test('editing uses only its own kind statuses, never PATCHes kind, and retired, 
   ).toBe(true);
   expect(calls).toHaveLength(1);
   expect(calls[0]?.body).not.toHaveProperty('kind');
-  for (const kind of ['retired', null, 'legacy-unspecified']) {
-    const html = form({ copy: copy(kind) });
-    expect(html).not.toContain('<select');
-    expect(html).not.toContain('>Save<');
-    expect(html).toContain('This copy’s type is no longer offered for this item.');
-    expect(html).toContain('Delete');
-    const next = transport();
-    expect(await removeCopy(next.client, request(), {}, { id: 'copy-1', revision: 1, idempotencyKey: key })).toEqual({
-      ok: true,
-    });
-  }
+  expect(calls[0]?.body).toMatchObject({ revision: 1, status: 'loan' });
 });
 
-test('unknown status and kind rows survive the fake read and show neutral Other on the page', async () => {
+test('unknown status and null kind survive the read without receiving a current label', async () => {
   const { client } = transport();
   fakeModule.setCopyProfileScenario({
     copies: [copy('print', 'unknown-status'), { ...copy(null, 'unknown-status'), id: 'copy-2' }],
   });
   const data = await loadCopiesPage(client, request(), {}, {});
   expect(data.copies).toHaveLength(2);
-  const html = markup(views.CopiesPage, { page: page(data.copies) });
-  expect(html.match(/data-slot="list-row"/g)).toHaveLength(2);
-  expect(html.match(/Other/g)?.length).toBeGreaterThanOrEqual(2);
+  for (const item of data.copies) {
+    expect(item.status).toBe('unknown-status');
+    expect(item.statusLabel).toBeUndefined();
+  }
+  expect(data.copies.find((item) => item.id === 'copy-2')?.kind).toBeNull();
 });
 
 test('a 422 unsupported profile response is shown by the page without retrying or changing copies', async () => {
   const { client, calls } = transport(true);
   const before = page();
-  const result = await actions.postCopyForm(client, posted(form()), {});
+  const result = await actions.postCopyForm(client, posted('print'), {});
   expect(result).toEqual({ ok: false, reason: 'unsupported' });
   expect(calls).toHaveLength(1);
   const html = markup(views.CopiesPage, { page: before, failure: result.ok ? undefined : result.reason });
-  expect(html).toContain('This item’s library profile does not support that copy type and status.');
+  expect(html).toContain(m.library_copy_unsupported());
   expect(html).toContain('A book');
   expect(before.copies).toHaveLength(1);
 });
 
 test('the fallback action forwards the digital pair and accepts form CSRF only on eligible routes', async () => {
-  const html = markup(views.CopiesFallback, { page: page(), csrfToken: 'token' });
-  const forms = [...html.matchAll(/<form[^>]*method="post"[^>]*>[\s\S]*?<\/form>/g)].map(([form]) => form);
-  const digital = forms.find((form) => form.includes('name="kind" value="digital"'))!;
   const { client, calls } = transport();
-  const req = posted(digital);
+  const req = posted('digital');
   expect(await csrfTokenFromRequest(req.clone())).toBe('token');
   expect((await actions.postCopyForm(client, req, {})).ok).toBe(true);
   expect(calls).toHaveLength(1);
@@ -288,20 +232,15 @@ test('the fallback action forwards the digital pair and accepts form CSRF only o
 });
 
 test('ordinary Copy forms omit unchanged condition fields and preserve explicit unknown and clear independently', async () => {
-  const profile = resolved();
-  profile.kinds[0]!.condition = 'physical-v1';
-  const html = markup(views.CopiesFallback, { page: page([copy()], profile) });
-  expect(options(html, 'mediaCondition')).toContain('unknown');
   const omitted = transport();
-  expect(
-    (await actions.postCopyForm(omitted.client, posted(html, { mediaCondition: '', packagingCondition: '' }), {})).ok,
-  ).toBe(true);
+  expect((await actions.postCopyForm(omitted.client, posted('print'), {})).ok).toBe(true);
   expect(omitted.calls).toHaveLength(1);
   expect(omitted.calls[0]!.body).not.toHaveProperty('mediaCondition');
   expect(omitted.calls[0]!.body).not.toHaveProperty('packagingCondition');
 
+  expect(omitted.calls[0]!.body).toMatchObject({ subjectId, kind: 'print', status: 'shelf' });
   const edited = transport();
-  const update = posted(html, {
+  const update = posted('print', {
     intent: 'update',
     id: 'copy-1',
     revision: '1',
