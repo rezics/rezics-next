@@ -436,6 +436,25 @@ account read. A saved place grants no access. A hidden thread supplies no entry.
 the remaining entry leads back to the opening. A sparse page can still offer a next page. Opening the list
 neither saves a new position nor advances one. There are no unread counts or implied read receipts.
 
+## Unread markers
+
+Use the book icon on a post to mark everything through that post as read, or mark the post itself as
+the point to read next. The header can recheck, jump to the first readable unread post or clear the
+marker. These are explicit account actions. Scrolling, loading and visiting a post leave the marker,
+saved place, watches, notifications and Library progress alone.
+
+Open Saved discussions and choose Unread markers to find marked conversations, including ones without a
+saved place. A page examines four markers. Discussions with a confirmed next post come first on this
+page, and the filter affects only these four candidates. A hidden opening drops the entry. A lost
+marker offers a restart. A sparse window with more replies offers a continuation without claiming
+the reader is caught up. Opening another page, switching tabs and refreshing each make a new private
+read. The dialog retains at most eight prior cursors per tab and clears them on close or session loss.
+
+The [account marker](../../../../services/kernel/src/content/README.md#private-unread-markers) has a
+version. A different browser can replace it. The post control sends the version it observed and offers
+the exact request again after uncertain delivery. A conflicting write refreshes the control. Before a
+header jump the server checks the current destination again. No action creates a public read receipt.
+
 ## Thread watch
 
 A publication watch covers new discussions in the selected Realm or Global. A thread watch covers later published

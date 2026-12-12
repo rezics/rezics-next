@@ -858,6 +858,7 @@ export function SubjectCommunityRegion({
                             <CommunityNativePresentation
                               card={thread.nativeCard}
                               summary={thread.summary}
+                              spoilerPreview={thread.spoilerPreview}
                               locale={locale}
                               now={now}
                               href={threadHref}

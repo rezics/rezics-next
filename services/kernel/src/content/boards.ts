@@ -35,6 +35,7 @@ import {
 } from './reads.ts';
 import { withBoardReadSnapshot } from './board-read-connection.ts';
 import { readBoardQuestionStatus, type BoardQuestionStatus } from './board-question-status.ts';
+import { selectBoardPublicReplies, type PublicReplyObservation } from './board-public-replies.ts';
 import type { ContentRuntime } from './runtime.ts';
 
 export type ContentBoardDependencies = ContentReadDependencies &
@@ -51,10 +52,12 @@ export type BoardPageInput = {
   questionStatus?: BoardQuestionStatus;
 };
 export type BoardOpeningPageInput = Omit<BoardPageInput, 'limit'>;
+type PublicationPageInput = BoardPageInput & { includePublicReplies?: '1' };
 export type BoardQuestion = Readonly<{ threadId: string; status: BoardQuestionStatus }>;
 export type BoardThreadPage = Page<ThreadView> & {
   pinnedThreads: readonly ThreadView[];
   questions?: readonly BoardQuestion[];
+  publicReplies?: readonly PublicReplyObservation[];
   /** The native generation observed with this page's candidates and confirmed after disclosure. */
   pinRevision: string;
   anchors: readonly AnchoredPosition[];
@@ -119,7 +122,7 @@ export async function listBoardThreads(
   dependencies: ContentBoardDependencies,
   boardId: string,
   context: ReadContext,
-  input: BoardPageInput = {},
+  input: PublicationPageInput = {},
 ): Promise<BoardThreadPage> {
   return listBoardThreadsFromSource(dependencies, boardId, context, input, false);
 }
@@ -223,7 +226,7 @@ async function listBoardThreadsFromSource(
   dependencies: ContentBoardDependencies,
   boardId: string,
   context: ReadContext,
-  input: BoardPageInput,
+  input: PublicationPageInput,
   openingPage: boolean,
 ): Promise<BoardThreadPage> {
   const limit = input.limit ?? 20;
@@ -334,6 +337,8 @@ async function listBoardThreadsFromSource(
   );
   if (!candidateSnapshot) throw new ContentNotFoundError();
   const board = candidateSnapshot.board;
+  if (input.includePublicReplies && (board.purpose !== 'discussion' || limit > 20 || openingPage))
+    throw new ProblemError('invalid_request');
   if (questionsOnly && board.purpose !== 'discussion') throw new ProblemError('invalid_request');
   const questionsEnabled =
     (board.realmId ?? GLOBAL_CONTEXT) === dependencies.acceptedAnswerPlaceId && board.purpose === 'discussion';
@@ -462,6 +467,9 @@ async function listBoardThreadsFromSource(
         : [],
     );
   }
+  const replySelection = input.includePublicReplies
+    ? await selectBoardPublicReplies(dependencies, board, [...pinnedThreads, ...pageEntries], context, anchors)
+    : undefined;
   // Close both disclosure witnesses after the same independent-work boundary.
   await dependencies.pageDisclosureBarrier?.({ boardId });
   const questions: BoardQuestion[] = [];
@@ -476,13 +484,25 @@ async function listBoardThreadsFromSource(
       if (status !== undefined) questions.push({ threadId: thread.id, status });
     }
   }
+  const replies = replySelection ? await replySelection.confirm() : undefined;
   // Release every thread/parent disclosure snapshot before taking the final
   // board-home observation. A changed cohort (including pin/unpin ABA) cannot
   // issue a token under an old exclusion set. Parent access is current here too.
-  const finalObservation = await readBoardPageCandidateSnapshot(dependencies, boardId, context, decisions, (client) =>
-    readBoardPinRevision(client, boardId),
+  const finalObservation = await readBoardPageCandidateSnapshot(
+    dependencies,
+    boardId,
+    context,
+    replies?.decisions ?? decisions,
+    (client) => readBoardPinRevision(client, boardId),
   );
   if (!finalObservation) throw new ContentNotFoundError();
+  if (
+    replies &&
+    (finalObservation.board.securityRevision !== board.securityRevision ||
+      finalObservation.board.realmId !== board.realmId ||
+      finalObservation.board.purpose !== board.purpose)
+  )
+    throw new ContentNotFoundError();
   if (finalObservation.candidate !== selected.pinRevision || finalObservation.anchor.anchor.epoch !== selected.epoch)
     throw new TypeError('Invalid content cursor');
   anchors.push(finalObservation.anchor.anchor);
@@ -514,6 +534,7 @@ async function listBoardThreadsFromSource(
     entries: pageEntries,
     pinnedThreads,
     ...(questionsEnabled ? { questions } : {}),
+    ...(replies ? { publicReplies: replies.observations } : {}),
     pinRevision: selected.pinRevision,
     anchor: finalState.boardAnchor,
     anchors,

@@ -105,7 +105,13 @@ function DiscussionList({
   const { realmId, locale, cursor } = page.selection;
   const comparison = compareDiscussions(page, days);
   const selected = comparison[window];
-  const { control: questionFilter, rowsId, rows, statusFor, remember } = usePeriodQuestions(owner, page, selected, busy);
+  const { control: discussionFilter, rowsId, rows, statusFor, replyFor, remember } = usePeriodQuestions(
+    owner,
+    page,
+    selected,
+    busy,
+    current,
+  );
   const scale = selected.count.partial ? 0 : Math.max(comparison.current.count.value, comparison.previous.count.value);
   const paged = !!cursor || !!page.next;
 
@@ -180,7 +186,7 @@ function DiscussionList({
         {!selected.count.partial && <p>{m.rw_insights_covered()}</p>}
       </div>
       <div id={listId} className="min-w-0">
-        {questionFilter}
+        {discussionFilter}
         {rows.length ? (
           <FeedRows
             id={rowsId}
@@ -196,6 +202,7 @@ function DiscussionList({
           >
             {rows.map((row) => {
               const status = statusFor(row.id);
+              const reply = replyFor(row.id);
               return (
                 <ContentItem
                   key={row.id}
@@ -208,6 +215,15 @@ function DiscussionList({
                       <time dateTime={row.publishedAt}>{time(row.publishedAt)}</time>
                       {row.pinned && <Badge variant="secondary">{m.board_pin_badge()}</Badge>}
                       {status && <QuestionStatus status={status} />}
+                      {reply && (
+                        <span className="text-xs font-medium">
+                          {reply === 'none'
+                            ? m.rwreplies_zero()
+                            : reply === 'present'
+                              ? m.rwreplies_with()
+                              : m.rwreplies_unconfirmed()}
+                        </span>
+                      )}
                     </>
                   }
                   railPlacement="beside"
@@ -217,8 +233,12 @@ function DiscussionList({
             })}
           </FeedRows>
         ) : (
-          <p role="status" className="py-5">
-            {selected.count.partial ? m.rw_activity_empty_page() : m.rw_insights_empty()}
+          <p id={rowsId} role="status" className="py-5">
+            {selected.rows.length
+              ? m.rwreplies_empty()
+              : selected.count.partial
+                ? m.rw_activity_empty_page()
+                : m.rw_insights_empty()}
           </p>
         )}
       </div>

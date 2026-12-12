@@ -74,6 +74,27 @@ It carries no release, occurrence, body selection, chapter position, branch or c
 chapter, language choices and neighbouring chapters stay on the selected release. Browser Back reopens the
 earlier address under fresh admission.
 
+On an earlier online chapter, **Open this chapter in the current publication** resolves the same catalogue
+and stable occurrence under the prepared viewer and the reader's explicit language preference. Only activation
+requests current public metadata for that occurrence and confirms the public head. Both must match the release
+and structure observed independently by the page. A match opens a new visit with the exact newly selected
+body and the first Contents page of its current parent, retaining the admitted work and chooser returns.
+Browser Back returns to the earlier chapter. The action carries no earlier body selector, block, draft or
+contents cursor and never searches by title or position. If the chapter disappears, access changes or the
+publication moves again, the reader keeps the earlier page and the separate root link. Transient failures
+allow retry. A change of viewer or page retires any pending response.
+
+**Compare with the current publication** keeps the earlier chapter open and asks for that same placement
+plus one native next slot in the observed current release. The reader compares the exact selected source,
+revision, digest and language locally. Different selections can follow from language fallback. The result
+describes neither a textual edit nor the reader's progress. Compare successor order only when both releases
+provide evidence. A withheld or sparse slot cannot prove an end and never triggers another page.
+
+**Continue to the next chapter in the current publication** rechecks the anchor, the displayed successor
+and the public head before opening the exact successor in its own parent. A mismatch keeps the original
+chapter open. Closing the comparison discards the result. Ordinary Previous and Next stay on the earlier
+release. No body prefetch, checkpoint, notification or subscription participates in this comparison.
+
 ## Book opening
 
 An author can share the opening of an original Book before releasing any chapters. Open it from
@@ -262,7 +283,8 @@ slots. Sparse or empty windows can continue. Expand reveals one immediate branch
 Pages separately report current release/structure, bounded ancestors and previous/next. Known ends and unavailable
 navigation remain different states. Returning to contents retains the exact selection and focuses its row when
 present, otherwise the heading. A moved selection retains its exact chapter return. The current-location control
-only opens a branch within the same publication. Earlier publications offer the separate current contents link.
+only opens a branch within the same publication. The [current publication actions](#chapter-body-languages)
+stay separate from frozen navigation.
 
 `native-api.ts` calls the generated `KernelClient.hostedCatalogues` catalogue, children, occurrence and navigation
 operations, including occurrence metadata. Response types derive from those operations; runtime schemas validate external responses. Canonical

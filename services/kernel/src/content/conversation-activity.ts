@@ -434,6 +434,7 @@ type ActivityAdjustmentSource = Readonly<{
   post_availability: string | null;
   author_erased: boolean | null;
   head_availability: string | null;
+  head_public: boolean;
   first_post_id: string | null;
   thread_visibility: string | null;
   thread_availability: string | null;
@@ -500,6 +501,7 @@ async function adjustActivityCoverage(
       ['published', 'protected'].includes(row.post_visibility ?? '');
     const publicEligible =
       nativeEligible &&
+      row.head_public &&
       row.post_visibility === 'published' &&
       row.thread_visibility === 'published' &&
       row.thread_availability === 'available' &&
@@ -707,11 +709,9 @@ export function createConversationActivityEffect(pool: Pool): Effect {
         await invalidateActivityCoverage(client, [input.threadId!], identity);
         return;
       }
-      if (
-        event.type === 'com.rezics.content.post.created.v1' ||
-        event.type === 'com.rezics.content.revision.created.v1'
-      )
-        return;
+      if (event.type === 'com.rezics.content.post.created.v1') return;
+      // A new head can replace a restricted revision. Recompute its public membership at the
+      // original contribution time, just as on a restriction or restoration of the head.
       if (input.postIds.length) {
         await adjustActivityCoverage(client, input, identity);
         return;

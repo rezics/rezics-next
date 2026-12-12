@@ -2,7 +2,9 @@ import { m } from '../../paraglide/messages.js';
 import { RevisionProvenance } from '../../threads/revision-provenance-view';
 import { conversationActivity } from '../../threads/activity';
 import { PostImageGallery } from '../../threads/post-image-gallery';
+import { exactRevisionHref } from '../../threads/exact-revision-href';
 import type { PageAuthor } from '../../identity/read-contract';
+import type { CommunityThread } from './subject-community';
 import type { CommunityCard, CommunityNativeCard } from './subject-community-card';
 import { Byline } from '../../threads/byline';
 import { SpoilerGate } from './values';
@@ -29,33 +31,50 @@ export function CommunityNativeByline({
 export function CommunityNativePresentation({
   card,
   summary,
+  spoilerPreview,
   locale,
   retryHref,
   href,
 }: {
   card: CommunityNativeCard;
   summary: string;
+  spoilerPreview?: CommunityThread['spoilerPreview'];
   locale: string;
   now: string;
   retryHref?: string;
   href: string;
 }) {
   const options = { locale: locale as never };
+  const reveal = card.presentation?.spoiler ? spoilerPreview : undefined;
+  const preview = reveal?.text ?? summary;
   const content = card.presentation ? (
     <div lang={card.presentation.language ?? undefined} className="min-w-0 space-y-2">
-      {summary ? (
+      {preview ? (
         <p data-content-item-slot="preview" className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
-          {summary}
+          {preview}
         </p>
       ) : null}
       <PostImageGallery images={card.media} href={href} locale={locale} />
+      {card.presentation.spoiler && (
+        <a
+          className="inline-flex min-h-9 items-center text-sm font-medium text-primary underline-offset-4 hover:underline pointer-coarse:min-h-11"
+          href={reveal ? exactRevisionHref(reveal, locale) : href}
+        >
+          {m.gapspoiler_open({}, options)}
+        </a>
+      )}
     </div>
   ) : null;
   const activity = conversationActivity(card.comments ?? undefined);
   return (
     <div className="min-w-0 space-y-2">
       {card.presentation?.spoiler ? (
-        <SpoilerGate label={m.subject_spoiler_show({}, options)} hideLabel={m.subject_spoiler_hide({}, options)}>
+        <SpoilerGate
+          key={JSON.stringify([locale, href, reveal?.postId, reveal?.revisionId])}
+          label={m.subject_spoiler_show({}, options)}
+          hideLabel={m.subject_spoiler_hide({}, options)}
+          unmountOnHide
+        >
           {content}
         </SpoilerGate>
       ) : (

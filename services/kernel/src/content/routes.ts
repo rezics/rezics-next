@@ -10,7 +10,11 @@ import {
   moderationDirectoryPageIssues,
 } from './moderation-directory-schemas.ts';
 import { locateThreadPost } from './post-location.ts';
+import { readDiscussionLists, setDiscussionList } from './discussion-lists.ts';
+import { DiscussionListCommandSchema, DiscussionListsSchema } from './discussion-list-schemas.ts';
 import { locateReplyTail } from './reply-tail.ts';
+import { FRONTIER_PAGE_SIZE, listThreadFrontiers, readThreadFrontier, setThreadFrontier } from './thread-read-frontier.ts';
+import { ThreadFrontierItemSchema, ThreadReadFrontierCommandSchema, ThreadReadFrontierSchema } from './thread-read-frontier-schemas.ts';
 import { editionRoutes } from './edition-routes.ts';
 import { listAuthorThreads, listAuthorPosts } from './author-item-reads.ts';
 import { readAuthorContributionActions } from './author-contribution-actions.ts';
@@ -1426,6 +1430,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
           {
             ...BoardThreadsQuerySchema.properties,
             kind: t.Union([t.Literal('discussion'), t.Literal('review')]),
+            includePublicReplies: t.Optional(t.Literal('1')),
           },
           { additionalProperties: false },
         ),
@@ -1435,6 +1440,18 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
               {
                 ...BoardThreadsResponseSchema().properties,
                 placeId: t.String({ format: 'uuid' }),
+                publicReplies: t.Optional(
+                  t.Array(
+                    t.Object(
+                      {
+                        threadId: ContentIdSchema,
+                        status: t.Union([t.Literal('none'), t.Literal('present'), t.Literal('unavailable')]),
+                      },
+                      { additionalProperties: false },
+                    ),
+                    { maxItems: 25 },
+                  ),
+                ),
               },
               { additionalProperties: false },
             ),
@@ -1455,15 +1472,23 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
         contentOperation(() =>
           admission.run('normal', job, async () => {
             set.headers['cache-control'] = 'private, no-store';
+            if (query.includePublicReplies && (kind !== 'discussion' || (query.limit ?? 20) > 20))
+              throw new ProblemError('invalid_request');
             const policy = await readPublicationPolicy(dependencies.pool, { placeId, kind }, job.deadline);
             if (!policy) throw new ProblemError('not_found');
             const page = await listBoardThreads(dependencies, policy, { actor, deadline: job.deadline }, query);
+            if (
+              query.includePublicReplies &&
+              (await readPublicationPolicy(dependencies.pool, { placeId, kind }, job.deadline)) !== policy
+            )
+              throw new ProblemError('not_found');
             for (const anchor of page.anchors) session.record(sessionComponent(anchor));
             return {
               placeId,
               pinnedThreads: [...page.pinnedThreads] as ThreadView[],
               threads: [...page.entries] as ThreadView[],
               ...(page.questions === undefined ? {} : { questions: [...page.questions] }),
+              ...(page.publicReplies === undefined ? {} : { publicReplies: [...page.publicReplies] }),
               next: page.nextCursor,
               rankRefreshedAt: page.rankRefreshedAt,
             };
@@ -2145,6 +2170,168 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
         );
         for (const anchor of page.anchors) session.record(sessionComponent(anchor));
         return page.value;
+      },
+    )
+    .get(
+      '/v1/me/discussion-lists',
+      {
+        query: t.Object({ slot: t.Optional(t.String({ pattern: '^[1-8]$' })) }, { additionalProperties: false }),
+        transform: ({ request }) => {
+          const slots = new URL(request.url).searchParams.getAll('slot');
+          if (slots.length > 1 || slots.some((value) => !/^[1-8]$/u.test(value)))
+            throw new ProblemError('invalid_request');
+        },
+        response: {
+          ...readFailures(),
+          200: withHeaders(DiscussionListsSchema, sessionHeader()),
+          403: problemSchema('forbidden', 'platform_closed', 'account_suspended'),
+        },
+        detail: {
+          operationId: 'discussion_list.list',
+          'x-exposure': 'public',
+          'x-private-response': true,
+          'x-action': 'account:read',
+          security: writeSecurity,
+        },
+      },
+      async ({ query, actor, admission, job, session, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        const slot = query.slot === undefined ? undefined : Number(query.slot);
+        const page = await contentOperation(() =>
+          admission.run('normal', job, () => readDiscussionLists(dependencies, actor, slot, job.deadline)),
+        );
+        session.record(sessionComponent(page.anchor));
+        return page.value;
+      },
+    )
+    .put(
+      '/v1/me/discussion-lists',
+      {
+        headers: commandHeaders(),
+        body: strictContentSchema(DiscussionListCommandSchema),
+        response: {
+          ...writeFailures(),
+          204: withHeaders(t.Void(), sessionHeader()),
+          409: problemSchema('conflict'),
+        },
+        detail: {
+          operationId: 'discussion_list.set',
+          'x-exposure': 'public',
+          'x-private-response': true,
+          'x-action': 'account:update',
+          'x-rate-limit': writeRate(),
+          security: writeSecurity,
+        },
+      },
+      async ({ body, actor, request, admission, job, session, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        const result = await contentOperation(() =>
+          admission.run('normal', job, () =>
+            setDiscussionList(dependencies, actor, body, requestContext(request, job.deadline, dependencies)),
+          ),
+        );
+        session.record(result);
+        set.status = 204;
+      },
+    )
+    .get(
+      '/v1/me/thread-read-frontiers',
+      {
+        query: t.Object({ cursor: t.Optional(positionCursor) }, { additionalProperties: false }),
+        transform: ({ request }) => {
+          const cursors = new URL(request.url).searchParams.getAll('cursor');
+          if (cursors.length > 1 || cursors.some((cursor) => !cursor || cursor.length > 4096))
+            throw new ProblemError('invalid_cursor');
+        },
+        response: {
+          ...readFailures(),
+          200: withHeaders(
+            t.Object(
+              {
+                items: t.Array(ThreadFrontierItemSchema, { maxItems: FRONTIER_PAGE_SIZE }),
+                next: t.Union([positionCursor, t.Null()]),
+              },
+              { additionalProperties: false },
+            ),
+            sessionHeader(),
+          ),
+          400: problemSchema('invalid_request', 'invalid_cursor'),
+          403: problemSchema('forbidden', 'platform_closed', 'account_suspended'),
+        },
+        detail: {
+          operationId: 'thread.read_frontiers',
+          'x-exposure': 'public',
+          'x-private-response': true,
+          'x-action': 'account:read',
+          security: writeSecurity,
+        },
+      },
+      async ({ query, actor, admission, job, session, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        const page = await contentOperation(() =>
+          admission.run('normal', job, () =>
+            listThreadFrontiers(dependencies, actor, query.cursor, job.deadline),
+          ),
+        );
+        for (const anchor of page.anchors) session.record(sessionComponent(anchor));
+        return page.value;
+      },
+    )
+    .get(
+      '/v1/threads/:id/read-frontier',
+      {
+        params,
+        response: {
+          ...readFailures(),
+          200: withHeaders(ThreadReadFrontierSchema, sessionHeader()),
+          403: problemSchema('forbidden', 'platform_closed', 'account_suspended'),
+        },
+        detail: {
+          operationId: 'thread.read_frontier',
+          'x-exposure': 'public',
+          'x-private-response': true,
+          'x-action': 'account:read',
+          security: writeSecurity,
+        },
+      },
+      async ({ params: { id }, actor, admission, job, session, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        const result = await contentOperation(() =>
+          admission.run('normal', job, () => readThreadFrontier(dependencies, actor, id, job.deadline)),
+        );
+        for (const anchor of result.anchors) session.record(sessionComponent(anchor));
+        return result.value;
+      },
+    )
+    .put(
+      '/v1/threads/:id/read-frontier',
+      {
+        params,
+        headers: commandHeaders(),
+        body: strictContentSchema(ThreadReadFrontierCommandSchema),
+        response: {
+          ...writeFailures(),
+          204: withHeaders(t.Void(), sessionHeader()),
+          409: problemSchema('conflict'),
+        },
+        detail: {
+          operationId: 'thread.set_read_frontier',
+          'x-exposure': 'public',
+          'x-private-response': true,
+          'x-action': 'account:update',
+          'x-rate-limit': writeRate(),
+          security: writeSecurity,
+        },
+      },
+      async ({ params: { id }, body, actor, request, admission, job, session, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        const result = await contentOperation(() =>
+          admission.run('normal', job, () =>
+            setThreadFrontier(dependencies, actor, id, body, requestContext(request, job.deadline, dependencies)),
+          ),
+        );
+        session.record(result);
+        set.status = 204;
       },
     )
     .get(

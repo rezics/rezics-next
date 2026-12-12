@@ -12,6 +12,7 @@ export type ReferenceInspection =
       documentId: string;
       revisionId: string;
       sha256: string;
+      publicBodyDigest?: string;
       title: string;
       body: DocumentSnapshot;
       mediaSelection?: KnowledgeMediaSelection;
@@ -34,6 +35,7 @@ export async function inspectKnowledgeReference(
   const target = input.target;
   if (target.kind === 'subject') return { state: 'unavailable' };
   let citationDigest: string;
+  let publicBodyDigest: string | undefined;
   let mediaSelection: KnowledgeMediaSelection;
   let document: { documentId: string; revisionId: string; title: string; body: DocumentSnapshot };
   if (input.notebookId !== null) {
@@ -69,6 +71,7 @@ export async function inspectKnowledgeReference(
     if (result.state !== 'ready') return { state: result.state === 'preparing' ? 'unavailable' : result.state };
     document = result.document;
     citationDigest = result.document.sourceSha256;
+    publicBodyDigest = result.document.sha256;
     mediaSelection = {
       representation: 'public',
       documentId: document.documentId,
@@ -89,6 +92,7 @@ export async function inspectKnowledgeReference(
     documentId: document.documentId,
     revisionId: document.revisionId,
     sha256: citationDigest,
+    ...(publicBodyDigest ? { publicBodyDigest } : {}),
     mediaSelection,
     title: document.title,
     body: document.body,

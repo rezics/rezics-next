@@ -15,9 +15,27 @@ import {
   readKnowledgeNavigationVisit,
 } from './private-server';
 import { KnowledgeTransferEntry, type PrivateTransferState } from './transfer-panel';
-import type { KnowledgePublicReusePreview } from './public-read';
+import { admitKnowledgePublicProvenance, knowledgePublicDisclosure, type KnowledgePublicReusePreview } from './public-read';
+import { parseReferenceManifest } from './reference-model';
 import type { KnowledgeTransferBinding, KnowledgeTransferSource } from './transfer';
 import type { KnowledgeTransferOperations } from './transfer-visit';
+
+/** Compare the already admitted native envelope with the reading, without reserializing the download. */
+function matchesPublicExport(bytes: string, disclosure: string) {
+  const envelope = JSON.parse(bytes) as {
+    selection: Parameters<typeof knowledgePublicDisclosure>[0] & { representation: string };
+    references: unknown;
+    provenance: unknown;
+  };
+  const references = parseReferenceManifest(envelope.references);
+  const provenance = admitKnowledgePublicProvenance(envelope.provenance);
+  return (
+    envelope.selection.representation === 'public' &&
+    !!references &&
+    (envelope.provenance === null || !!provenance) &&
+    knowledgePublicDisclosure({ ...envelope.selection, references, provenance }) === disclosure
+  );
+}
 
 /** Every callback rechecks the same caller lifetime; replacement closes private review and local download bytes. */
 export function KnowledgeTransferCaller({
@@ -83,6 +101,7 @@ export function KnowledgeTransferCaller({
   const signInHref = signInReturn && session.state === 'signed-out' ? websiteSignInHref(signInReturn) : undefined;
   const owner = JSON.stringify([
     source,
+    publicPreview?.disclosure,
     viewer,
     csrfToken,
     sessionRevision,
@@ -123,10 +142,18 @@ export function KnowledgeTransferCaller({
           stopObservation();
         };
       },
-      export: (selected) =>
-        selected.representation === 'public'
-          ? exportKnowledgePublicTransferRequest({ data: selected })
-          : exportKnowledgeOwnTransferRequest({ data: { source: selected, expected }, headers }),
+      export: async (selected) => {
+        if (selected.representation === 'authoring')
+          return exportKnowledgeOwnTransferRequest({ data: { source: selected, expected }, headers });
+        const exported = await exportKnowledgePublicTransferRequest({ data: selected });
+        if (
+          exported.state === 'ready' &&
+          publicPreview?.disclosure &&
+          !matchesPublicExport(exported.bytes, publicPreview.disclosure)
+        )
+          return { state: 'changed' };
+        return exported;
+      },
       prepare: () => prepareKnowledgeTransferRequest({ data: expected, headers }),
       navigate: (request) => readKnowledgeNavigationVisit({ data: { request, expected }, headers }),
       copy: (intent) => copyKnowledgeTransferRequest({ data: { ...intent, ...intent.binding }, headers }),

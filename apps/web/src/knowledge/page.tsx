@@ -26,6 +26,7 @@ export type KnowledgeDocumentPageProps = {
   request: KnowledgeReadRequest;
   page: KnowledgeReadState;
   onRetry?: () => void;
+  onSourceLost?: () => void;
   retrying?: boolean;
   clipboard?: KnowledgeCitationClipboard | null;
   origin?: string;
@@ -212,6 +213,7 @@ export function KnowledgeDocumentPage({
   request,
   page,
   onRetry,
+  onSourceLost,
   retrying = false,
   clipboard,
   origin,
@@ -221,6 +223,10 @@ export function KnowledgeDocumentPage({
   const locale = getLocale();
   const exact = request.revisionId !== null;
   const [lostPage, setLostPage] = useState<KnowledgeReadState | null>(null);
+  const loseSource = () => {
+    setLostPage(page);
+    onSourceLost?.();
+  };
   const document = lostPage === page ? null : admittedDocument(request, page);
   const displayed: KnowledgeReadState =
     page.state === 'ready' && !document ? { state: 'unavailable', status: 502 } : page;
@@ -376,7 +382,7 @@ export function KnowledgeDocumentPage({
                     : {}),
                 })
               }
-              onSourceLost={() => setLostPage(page)}
+              onSourceLost={loseSource}
             />
           )}
           <div className="min-w-0 border-t border-border pt-6">
@@ -389,7 +395,7 @@ export function KnowledgeDocumentPage({
               clipboard={clipboard}
             />
           </div>
-          {transfer?.(document, () => setLostPage(page))}
+          {transfer?.(document, loseSource)}
           {exact ? (
             <a href={liveHref} className={knowledgeLink}>
               {m.knowledge_current_open()}

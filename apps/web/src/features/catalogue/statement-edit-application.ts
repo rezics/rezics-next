@@ -328,7 +328,14 @@ export function matchEditorRead(next: EditorRead, original: Extract<EditorRead, 
   if (next.source) {
     if (!correctionProperty(next.release, subject.type, next.source.property.id))
       return { ok: false, reason: 'invalid' };
-    if (validateStatement(statementInput(next.source)).length) return { ok: false, reason: 'unavailable' };
+    // Reload may restore an uncited source so the contributor can supply its first citation.
+    // The proposal still goes through the complete validator, including the citation requirement.
+    const source = statementInput(next.source);
+    const invalid = validateStatement(source).some(
+      (error) =>
+        source.references.length !== 0 || error.pointer !== '/statement/references' || error.code !== 'required',
+    );
+    if (invalid) return { ok: false, reason: 'unavailable' };
   }
   return next;
 }

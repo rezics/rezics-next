@@ -791,6 +791,11 @@ function RealmHome({
           <RealmMembership
             realm={page.realm}
             returnTo={participationReturn}
+            guide={
+              navigation && nativeReader && viewer && !managementRestricted
+                ? { realm: page.realm, navigation, reader: viewer, locale }
+                : undefined
+            }
             onCompleted={onRealmCompleted}
             onCheckMembership={!visit || currentView === 'home' ? onCheckMembership : undefined}
             admissionReader={
@@ -906,7 +911,16 @@ function RealmHome({
             </h2>
             <RealmHomeDetails realm={page.realm} summary showBanner rulesTarget />
             {readingSchedule !== undefined ? (
-              <ReadingScheduleView schedule={readingSchedule} locale={locale} currentHref={localizedHref} />
+              <ReadingScheduleView
+                schedule={readingSchedule}
+                locale={locale}
+                currentHref={localizedHref}
+                discussion={
+                  nativeReader && !waitingForReader && !orphaned && nativeObservation?.actions.participate === 'admitted'
+                    ? { realmId: page.realm.id, current: discussionControls.isCurrent }
+                    : null
+                }
+              />
             ) : null}
           </section>
         ) : null}

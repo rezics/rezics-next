@@ -5,6 +5,8 @@ import { usePublicationSlowMode } from '../community/realm-community/publication
 import { SlowModePortProvider } from './slow-mode';
 import { admittedPublicationReturn } from './publication-return';
 import { realmReadingReturn } from '../community/realm-reading-return';
+import type { DiscussionMeeting } from '../community/reading-schedule';
+import { ReadingMeetingPreview } from '../community/reading-schedule-copy-preview';
 import type { QueryClient } from '@tanstack/react-query';
 import { notFound, useRouter } from '@tanstack/react-router';
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -58,6 +60,7 @@ type NewThreadCompositionProps = {
   idempotencyKey: string;
   readerAdmission: ThreadCreationReaderAdmission;
   returnTo?: string;
+  meeting?: DiscussionMeeting & { readId: string };
   presetSubject?: string;
   presetSubjectTitle?: string;
   publication: ThreadPublication;
@@ -68,7 +71,7 @@ type NewThreadCompositionProps = {
 export function NewThreadComposition(props: NewThreadCompositionProps) {
   const subjectRoot = props.publication.subjectId;
   const destination = JSON.stringify(props.publication);
-  const context = threadCreationEditorKey(destination, props.presetSubject, subjectRoot);
+  const context = threadCreationEditorKey(destination, props.presetSubject, subjectRoot, props.meeting?.id);
   const [editor, setEditor] = useState(() => ({ context, key: props.idempotencyKey }));
   if (editor.context !== context) {
     // Search navigation can reuse loader data. A replacement must never borrow the retired intent's key.
@@ -83,6 +86,7 @@ function NewThreadEditor({
   idempotencyKey,
   readerAdmission,
   returnTo,
+  meeting,
   presetSubject,
   presetSubjectTitle,
   subjectRoot,
@@ -320,7 +324,7 @@ function NewThreadEditor({
           className={`mx-auto w-full min-w-0 space-y-5 text-foreground wrap-anywhere ${hasRules ? 'max-w-6xl' : 'max-w-3xl'}`}
         >
           <header className="min-w-0 space-y-2">
-            {origin.returnTo ? <CompositionReturn href={origin.returnTo} /> : null}
+            {origin.returnTo ? <CompositionReturn href={origin.returnTo} meeting={!!meeting} /> : null}
             <PageHeading>{heading}</PageHeading>
             {!lifetime.csrfToken ? <p role="status">{m.rw_drafts_read_only()}</p> : null}
             <dl className="flex min-w-0 flex-wrap gap-x-6 gap-y-1 text-sm">
@@ -352,6 +356,14 @@ function NewThreadEditor({
               <p className="text-sm leading-relaxed text-muted-foreground">{m.composition_destination_subjects_help()}</p>
             ) : null}
             {!hasRules ? rules : null}
+            {meeting && origin.returnTo && board.realmId === placeId && destination && editable ? (
+              <ReadingMeetingPreview
+                key={meeting.readId}
+                meeting={meeting}
+                href={origin.returnTo}
+                current={() => destinationIsCurrent(destination) && lifetime.isEditable(ticket)}
+              />
+            ) : null}
           </header>
           <div
             className={
@@ -490,7 +502,7 @@ function NewThreadEditor({
   );
 }
 
-function CompositionReturn({ href }: { href: string }) {
+function CompositionReturn({ href, meeting }: { href: string; meeting: boolean }) {
   const router = useRouter({ warn: false });
   return (
     <a
@@ -513,11 +525,13 @@ function CompositionReturn({ href }: { href: string }) {
       }}
     >
       <span aria-hidden="true">←</span>
-      {realmReadingReturn(href)
-        ? m.realm_reading_return()
-        : admittedPublicationReturn(href)
-          ? m.board_directory_discussion()
-          : m.library_subject_return_reader()}
+      {meeting
+        ? m.gapmeeting_return()
+        : realmReadingReturn(href)
+          ? m.realm_reading_return()
+          : admittedPublicationReturn(href)
+            ? m.board_directory_discussion()
+            : m.library_subject_return_reader()}
     </a>
   );
 }

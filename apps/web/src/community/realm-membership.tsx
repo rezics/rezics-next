@@ -36,6 +36,7 @@ import {
 } from './realm-leave-recovery';
 import { RealmLeaveRecovery, type RealmLeaveCheck } from './realm-leave-recovery.tsx';
 import type { NativeRealmHomeObservation } from './realm-home-native';
+import { RealmMemberGuide, type RealmMemberGuideSource } from './realm-membership-guide';
 import { useRealmPageLifetime } from './realm-page-lifetime';
 import {
   useRealmCompletionFocus,
@@ -63,6 +64,7 @@ type MembershipFocus = {
 export function RealmMembership({
   realm,
   returnTo,
+  guide,
   memberLabel,
   admittedAction,
   admissionReader,
@@ -74,6 +76,7 @@ export function RealmMembership({
 }: {
   realm: Pick<RealmHome, 'id' | 'viewer'> & { visibility: RealmHome['visibility'] | 'unknown' };
   returnTo: string;
+  guide?: RealmMemberGuideSource | undefined;
   memberLabel?: string;
   admittedAction?: 'join' | 'leave' | 'sign-in' | null | undefined;
   admissionReader?: string | null;
@@ -94,6 +97,7 @@ export function RealmMembership({
         realmId={realm.id}
         visibility={realm.visibility}
         returnTo={returnTo}
+        guide={guide}
         observation={nativeObservation}
         onCheckMembership={onCheckMembership}
         admissionAccountId={admissionAccountId}
@@ -147,6 +151,7 @@ function NativeMembership({
   realmId,
   visibility,
   returnTo,
+  guide,
   observation,
   admissionAccountId,
   onCheckMembership,
@@ -160,6 +165,7 @@ function NativeMembership({
   realmId: string;
   visibility: RealmHome['visibility'] | 'unknown';
   returnTo: string;
+  guide: RealmMemberGuideSource | undefined;
   observation: NativeRealmHomeObservation;
   admissionAccountId: string | null;
   onCheckMembership: (() => Promise<unknown>) | undefined;
@@ -413,6 +419,16 @@ function NativeMembership({
 
   const joined =
     compact && session === 'signed-in' && source.viewer.state === 'member' && source.viewer.membership === 'member';
+  const guideCurrent = () =>
+    !!guide &&
+    joined &&
+    guide.reader === subject &&
+    guide.realm.id === realmId &&
+    guide.realm.nativeObservation === source &&
+    guide.navigation.current() &&
+    current() &&
+    caller.isCurrent() &&
+    !caller.store.nativeCommand(realmId, guide.reader);
   if (
     !standingMessage &&
     !admissionMessage &&
@@ -524,6 +540,17 @@ function NativeMembership({
           </Button>
         ) : null}
       </div>
+      {guide && !attempt && guideCurrent() ? (
+        <RealmMemberGuide
+          key={`${lifetime?.admission.readId}:${observationVersion}:${caller.revision}`}
+          source={guide}
+          initiallyOpen={
+            completed?.receipt.action === 'join' && completed.receipt.membership === 'member' && completed.receipt.current()
+          }
+          current={guideCurrent}
+          checkMembership={onCheckMembership}
+        />
+      ) : null}
     </section>
   );
 }

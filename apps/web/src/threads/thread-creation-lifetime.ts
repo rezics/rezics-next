@@ -53,20 +53,22 @@ export function threadCreationSubjectRealm(
     return realm;
 }
 
-/** Include the preset and required root intent while leaving unrelated queries and anchors alone. */
+/** Changing a meeting, preset or required root leaves the current editor. */
 export function threadCreationNavigationContext({ pathname, search }: AuthoringLocation): string {
   const { subject, returnTo } = threadCreationPreset(search);
   const realm = threadCreationSubjectRealm(subject, returnTo);
-  return JSON.stringify([pathname, subject ?? null, realm ?? null]);
+  const meeting = search.meeting;
+  return JSON.stringify([pathname, subject ?? null, realm ?? null, ...(meeting === undefined ? [] : [meeting])]);
 }
 
-/** A committed change of Board, preset or required root starts a replacement editor. */
+/** A committed change of Board, preset, required root or meeting starts a replacement editor. */
 export function threadCreationEditorKey(
   boardId: string,
   presetSubject: string | undefined,
   subjectRoot?: string,
+  meetingId?: string,
 ): string {
-  return JSON.stringify([boardId, presetSubject ?? null, subjectRoot ?? null]);
+  return JSON.stringify([boardId, presetSubject ?? null, subjectRoot ?? null, ...(meetingId ? [meetingId] : [])]);
 }
 
 export type ThreadCreationSession = {

@@ -45,7 +45,13 @@ export function KnowledgeTransferEntry({
   onSourceLost?: () => void;
   onPrivateStateChange?: (state: PrivateTransferState) => void;
 }) {
-  const [visit] = useState(() => new KnowledgeTransferVisit(source, operations, saver, binding, onSourceLost));
+  const sourceLost = useRef(onSourceLost);
+  useLayoutEffect(() => {
+    sourceLost.current = onSourceLost;
+  }, [onSourceLost]);
+  const [visit] = useState(
+    () => new KnowledgeTransferVisit(source, operations, saver, binding, () => sourceLost.current?.()),
+  );
   const snapshot = useSyncExternalStore(visit.subscribe, visit.snapshot, visit.snapshot);
   const heading = useId();
   const region = useRef<HTMLElement>(null);
@@ -192,7 +198,7 @@ export function KnowledgeTransferEntry({
               type="button"
               variant="outline"
               className={control}
-              disabled={exporting || (source.representation === 'authoring' && (command || awaitingReadback))}
+              disabled={exporting || command || awaitingReadback}
               onClick={() => void visit.exportFresh()}
             >
               {m.knowledge_transfer_export({}, options)}
@@ -407,7 +413,7 @@ export function KnowledgeTransferEntry({
                       <Button
                         type="button"
                         className={control}
-                        disabled={source.representation === 'authoring' && exporting}
+                        disabled={exporting}
                         onClick={(event) => destinationAction(event, () => visit.confirm())}
                       >
                         {m.knowledge_transfer_confirm({}, options)}

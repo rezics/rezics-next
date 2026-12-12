@@ -1,3 +1,4 @@
+import type { PublicationThreadsResponse } from '@rezics/client';
 import * as v from 'valibot';
 import { discussionCursor, realmPlace } from '../../community/realm-community/discussion-address';
 import type { PrivateReaderOrigin } from '../../moderation/private-reader-origin';
@@ -13,6 +14,7 @@ export const participationInput = v.strictObject({
 
 export type Selection = v.InferOutput<typeof participationInput>;
 export type Discussion = { id: string; title: string | null; publishedAt: string; pinned: boolean };
+export type PublicReply = NonNullable<PublicationThreadsResponse['publicReplies']>[number];
 export type Observation = {
   kind: 'ready';
   selection: Selection;
@@ -21,6 +23,7 @@ export type Observation = {
   observedAt: string;
   discussions: Discussion[];
   questions?: BoardQuestion[];
+  publicReplies?: PublicReply[];
   missingDates: boolean;
   next: string | null;
 };
