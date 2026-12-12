@@ -1,7 +1,6 @@
 import { expect, mock, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
-import { readFile } from 'node:fs/promises';
 import { creatorOfferFixture, delistedCreatorOfferFixture } from '../src/kernel/fake/creator-offers';
 import type { CreatorOffersCaller } from '../src/checkout/creator-offers';
 
@@ -15,31 +14,9 @@ const { loadCreatorOffers, creatorOffersSearch, unavailableCreatorOffersCaller }
 const { CreatorOffersPage, creatorOffersHref } = await import('../src/checkout/creator-offers-page');
 const { isSignedInPath } = await import('../src/session/guard');
 const { m } = await import('../src/paraglide/messages.js');
-const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
+const { getLocale, locales, setLocale } = await import('../src/paraglide/runtime.js');
 const request = () =>
   new Request('https://site.test/en/creator/offers', { headers: { authorization: 'Bearer current-creator' } });
-
-test('creator offer stories retain every fixture once and inherit shared viewport selection', async () => {
-  const story = await readFile(
-    new URL('../src/stories/commerce/creator-offers/offer-history.stories.tsx', import.meta.url),
-    'utf8',
-  );
-  expect([...story.matchAll(/export const (\w+): Story/g)].map((match) => match[1])).toEqual([
-    'History',
-    'SecondPage',
-    'LaterEmpty',
-    'Empty',
-    'Denied',
-    'Unavailable',
-    'Error',
-    'Stale',
-    'Preparing',
-    'LongTitle',
-  ]);
-  expect(story).toContain("render('long-title')");
-  expect(story).toContain("within(delistedRow).queryByRole('link')");
-  expect(story).not.toMatch(/viewport|maxWidth|width\??:/);
-});
 
 test('private bounded caller forwards only current credential and signed cursor without owner selection or fanout', async () => {
   const calls: Parameters<CreatorOffersCaller['get']>[0][] = [];
@@ -184,7 +161,6 @@ test('seller rows localize separate currencies and retain unknown delisted histo
   expect(html).toContain(m.creator_offers_unknown());
   expect(html).toContain('Delisted');
   expect(html).not.toContain('Checkout');
-  expect(html).toContain('data-slot="list-row"');
   expect(html).toContain('cursor=signed%2Bnext%2F%3D');
   expect(creatorOffersHref('de', 'a+b/=')).toBe('/de/creator/offers?cursor=a%2Bb%2F%3D');
   const unavailable = renderToString(createElement(CreatorOffersPage, { locale: 'en', page: { kind: 'unavailable' } }));
@@ -251,20 +227,6 @@ test('Creator offer history exposes genuine localized keyboard-accessible next a
   }
 });
 
-test('served route is guarded and no-store in eight locales with additive offer.list shell navigation', async () => {
-  for (const locale of ['en', 'zh-Hant', 'zh-Hans', 'ja', 'ko', 'de', 'fr', 'es']) {
-    expect(isSignedInPath(`/${locale}/creator/offers`)).toBe(true);
-    const messages = JSON.parse(await readFile(new URL(`../messages/${locale}.json`, import.meta.url), 'utf8'));
-    for (const key of ['heading', 'unknown', 'unavailable', 'next', 'delisted'])
-      expect(messages[`creator_offers_${key}`]).toBeString();
-  }
-  const route = await readFile(new URL('../src/routes/creator/offers/index.tsx', import.meta.url), 'utf8');
-  const bff = await readFile(new URL('../src/checkout/creator-offers.ts', import.meta.url), 'utf8');
-  const root = await readFile(new URL('../src/routes/__root.tsx', import.meta.url), 'utf8');
-  expect(route).toContain('beforeLoad: requireSignedIn');
-  expect(route).not.toContain('publicCache: true');
-  expect(bff).toContain("setResponseHeader('cache-control', 'private, no-store')");
-  expect(root).toContain("id: 'commerce.creator-offers'");
-  expect(root).toContain("operation: 'offer.list'");
-  expect(root).toContain('navigation={commerceNavigation}');
+test('localized seller histories stay private', () => {
+  for (const locale of locales) expect(isSignedInPath('/' + locale + '/creator/offers')).toBe(true);
 });

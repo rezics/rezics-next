@@ -224,11 +224,11 @@ test('revoked, refund, dispute, null and absent historical mappings never offer 
       expect(html).not.toContain('/download');
       expect(html).not.toContain('data-slot="document-body"');
     }
-    expect(detail(activeEntitlement, locale)).toContain(m.entitlements_delivery_unknown());
+    expect(detail(activeEntitlement, locale)).toContain(m.benefit_details_unknown());
     const historical = await loadBuyerEntitlement(legacyClient, newRequest('/entitlements'), {}, absent.id);
     expect(historical.kind).toBe('ready');
     const html = renderToString(createElement(EntitlementPage, { page: historical, locale }));
-    expect(html).toContain(m.entitlements_delivery_unknown());
+    expect(html).toContain(m.benefit_details_unknown());
     expect(html).not.toContain('/editions/');
   }
   setLocale('en', { reload: false });

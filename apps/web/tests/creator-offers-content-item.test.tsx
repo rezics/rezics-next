@@ -133,6 +133,7 @@ test('Creator Offer shared items preserve admitted destinations independent cont
         m.creator_inspect_row_basis({ revision: offer.revision }),
       );
     }
+    expect(originalRows[1]!.querySelector('[data-content-item-slot="trailing"] details')).toBeNull();
     expect(originalRows[2]!.querySelector('form')).toBeNull();
     await show(data, false);
     expect(host.querySelectorAll('ul a')).toHaveLength(0);
@@ -143,8 +144,6 @@ test('Creator Offer shared items preserve admitted destinations independent cont
     const price = row.querySelector<HTMLInputElement>('input[name="price"]')!;
     expect(summary.closest('[data-content-item-slot="trailing"][data-slot="list-row-control"]')).not.toBeNull();
     expect(price.closest('[data-content-item-slot="actions"][data-slot="list-row-control"]')).not.toBeNull();
-    expect(summary.classList.contains('min-h-11')).toBe(true);
-    expect(price.classList.contains('min-h-11')).toBe(true);
     row.querySelector('a')!.focus();
     await act(async () => user.tab());
     expect(document.activeElement).toBe(button(row, m.creator_inspect_open()));

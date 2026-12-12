@@ -288,8 +288,11 @@ test('mounted actual routes keep only current viewer/address data across hydrati
   const { Route: ListRoute } = await import('../src/routes/creator/statements/index');
   const { Route: DetailRoute } = await import('../src/routes/creator/statements/$id');
   const { requireSignedIn } = await import('../src/session/guard');
-  expect(ListRoute.options.beforeLoad).toBe(requireSignedIn);
-  expect(DetailRoute.options.beforeLoad).toBe(requireSignedIn);
+  for (const route of [ListRoute, DetailRoute]) {
+    expect(route.options.beforeLoad).toBe(requireSignedIn);
+    expect(route.options.gcTime).toBe(0);
+    expect(route.options.staticData?.publicCache).not.toBe(true);
+  }
   const pending: (ReturnType<typeof deferred<CurrentRead>> & { address: CreatorStatementsAddress })[] = [];
   const enqueue = (address: CreatorStatementsAddress) => {
     const work = { ...deferred<CurrentRead>(), address };

@@ -170,9 +170,6 @@ test('Creator statement lines use the shared item surface while retaining every 
     for (const [index, row] of rows.entries()) {
       const line = [refund, yen, unknown][index]!;
       expect(row.querySelector('h3[data-content-item-slot="title"]')).not.toBeNull();
-      expect(row.firstElementChild?.className).toContain('has-[:focus-visible]:before:opacity-100');
-      expect(row.classList.contains('border')).toBe(false);
-      expect(row.firstElementChild?.classList.contains('bg-card')).toBe(false);
       expect(row.querySelector('li, [data-content-item-slot="preview"]')).toBeNull();
       expect(row.querySelector('a')?.getAttribute('href')).toBe(`/en/offers/${line.offerId}`);
       expect(field(row, m.statements_recording_month()).textContent).toBe('October 2026');

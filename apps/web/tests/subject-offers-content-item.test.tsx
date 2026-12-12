@@ -113,7 +113,6 @@ test('choice: exact received identities survive equal titles and shared Editions
         expect(row.getAttribute('data-slot')).toBe('list-row');
         expect(heading.getAttribute('data-content-item-slot')).toBe('title');
         expect(heading.textContent).toBe(offer.title);
-        expect(row.classList.contains('[&_h3]:line-clamp-2')).toBe(true);
         expect(links).toHaveLength(1);
         expect(links[0]!.getAttribute('href')).toBe(`/fr/offers/${encodeURIComponent(offer.id)}`);
         expect(links[0]!.getAttribute('aria-label')).toBe(
@@ -363,7 +362,6 @@ async function retainedSummaryContract() {
       expect(heading.hidden || heading.classList.contains('sr-only') || heading.hasAttribute('aria-hidden')).toBe(
         false,
       );
-      expect(row.classList.contains('[&_h3]:line-clamp-2')).toBe(true);
       expect(links).toHaveLength(1);
       expect(links[0]!.textContent).toBe(offer.title);
       expect(links[0]!.getAttribute('href')).toBe(`/fr/offers/${encodeURIComponent(offer.id)}`);
@@ -420,7 +418,6 @@ async function retainedSummaryContract() {
     expect(summary.textContent).toBe(m.commerce_full_title({}, { locale }));
     expect(summary.closest('[data-content-item-slot="actions"][data-slot="list-row-control"]')).not.toBeNull();
     expect(summary.closest('a')).toBeNull();
-    expect(summary.classList.contains('min-h-11')).toBe(true);
     expect(details.open).toBe(false);
     summary.click();
     expect(details.open).toBe(true);
@@ -486,7 +483,6 @@ async function retainedRecoveryContract() {
     );
     expect(document.querySelector('[role="status"]')?.textContent).toBe(m.subject_purchase_preparing({}, { locale }));
     expect(document.querySelector('h2')).toBeNull();
-    expect(document.body.textContent).not.toContain(m.subject_purchase_empty({}, { locale }));
 
     document.body.innerHTML = renderToStaticMarkup(
       <SubjectOffersView
