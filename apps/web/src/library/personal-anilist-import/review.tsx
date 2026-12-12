@@ -1,11 +1,13 @@
 import { ImportPageNavigation, ImportReviewHeader, useImportPageFocus } from '../personal-list-import/page-navigation';
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
+import { ImportReviewJump } from '../personal-list-import/review-jump';
 import type { AniListRow, AniListRowMeta } from './contract';
 import { ImportDetails, ImportEmpty } from '../personal-list-import/presentation';
 import { m } from '../../paraglide/messages.js';
 import type { AniListJourneySnapshot } from './controller';
 import { ImportAction } from '../../features/import-review/controls';
 import { AniListRowReview, type RowDraft } from './row';
+import { aniListTitle } from './meaning';
 
 export function AniListReviewPage({
   snap,
@@ -28,6 +30,7 @@ export function AniListReviewPage({
   onRefreshQuestion: () => void;
   renderLabels?: (row: AniListRow, meta: AniListRowMeta | undefined) => ReactNode;
 }) {
+  const reviewListId = useId();
   const pageStatus = useImportPageFocus(snap.pageRevision);
   const metadata = new Map(snap.meta.map((row) => [row.ordinal, row]));
   return (
@@ -68,7 +71,16 @@ export function AniListReviewPage({
         </div>
       </ImportDetails>
       {snap.page.length === 0 ? <ImportEmpty /> : null}
-      <ul className="grid min-w-0 gap-4 xl:grid-cols-2">
+      <ImportReviewJump
+        key={`${snap.owner}:${snap.importId}:${snap.pageRevision}`}
+        listId={reviewListId}
+        busy={busy || snap.cancelled}
+        rows={snap.page.map((row) => ({
+          title: aniListTitle(row.source.evidence, m.library_anilist_untitled()),
+          reviewed: Boolean(metadata.get(row.ordinal)?.reviewId),
+        }))}
+      />
+      <ul id={reviewListId} className="grid min-w-0 gap-4 xl:grid-cols-2">
         {snap.page.map((row) => {
           const meta = metadata.get(row.ordinal);
           return (
