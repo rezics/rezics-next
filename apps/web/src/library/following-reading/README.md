@@ -46,9 +46,12 @@ All-kind and Zone-only pages share the existing bounded index, sparse removal, o
 and kind-bound return descriptor. A fresh native page retires selected identity and retained destination callbacks;
 browser return suspends opening until that page arrives. Account, locale and exposure retirement use the same owners.
 
-A Realm Characters follow uses its own native target ID and the Realm/category pair supplied by FULL.
-The row opens that Realm's Characters category, and the Characters filter uses the `realm_category` kind.
-A withheld destination retains the removable follow.
+The Realm categories filter selects the native `realm_category` population. FULL supplies a category target ID,
+the Realm title and a distinct Realm ID. Only a matching category identity with a disclosed `characters`, `works`
+or `concepts` destination opens `/{locale}/realms/{realmId}?node={key}#realm-{key}-heading`. The row and inspection
+show the translated category beside the Realm title. Accessible action names distinguish categories in the same
+Realm. A withheld or invalid pair stays generic and removable. Inspection, return focus and removal use the
+category target ID, without a Realm read, membership action or category count.
 
 Explicit inspection may make one typed `client.realms({realmId}).get` under the same prepared viewer and current
 exposure. The response names its reader, target and locale. The selected request checks those against its parent
