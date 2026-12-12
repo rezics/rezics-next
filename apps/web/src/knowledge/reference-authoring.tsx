@@ -1,8 +1,9 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { useCallback, useEffect, useId, useRef, useState, type MouseEvent } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
+import { Textarea } from '@rezics/ui/shadcn/textarea';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import {
   parseReferenceTarget,
@@ -17,6 +18,7 @@ import {
   type KnowledgeReference,
   type ReferenceDraft,
 } from './reference-model';
+import { inspectPastedReference, referenceAddressLimit } from './reference-paste';
 import { referenceCopy } from './reference-copy';
 import { KnowledgeReferenceList, ReferenceIdentity, referenceControl, referenceInput } from './reference-view';
 import type { ReferenceInspector } from './reference-read';
@@ -83,6 +85,17 @@ export function KnowledgeReferenceAuthoring({
   disabledRef.current = disabled;
   const [editing, setEditing] = useState<Entry | null>(null);
   const [invalid, setInvalid] = useState(false);
+  const [address, setAddress] = useState('');
+  const [pasteState, setPasteState] = useState<'idle' | 'loading' | 'invalid' | 'unavailable' | 'ready'>('idle');
+  const pasteSequence = useRef(0);
+  const canInspect = !!inspect;
+  useLayoutEffect(() => {
+    if (!canInspect) setAddress('');
+    setPasteState('idle');
+    return () => {
+      pasteSequence.current++;
+    };
+  }, [locale, disabled, canInspect]);
   const issues = referenceIssues(draft);
   const blocks = referenceBlocks(draft.body);
   const cancelFocusRequest = useCallback(() => {
@@ -147,9 +160,32 @@ export function KnowledgeReferenceAuthoring({
     if (focusable(add)) return add;
     return headingRef.current;
   }
+  function changeAddress(value: string) {
+    pasteSequence.current++;
+    setAddress(value);
+    setPasteState('idle');
+  }
+  async function fillTarget() {
+    if (!inspect || disabled || editing?.kind !== 'revision' || pasteState === 'loading') return;
+    const ticket = ++pasteSequence.current;
+    setPasteState('loading');
+    const result = await inspectPastedReference(address, window.location.origin, locale, inspect);
+    if (ticket !== pasteSequence.current || disabledRef.current) return;
+    setPasteState(result.state);
+    if (result.state !== 'ready') return;
+    const { target } = result;
+    setEditing((current) =>
+      current?.id === editing.id && current.kind === 'revision'
+        ? { ...current, ...target, blockId: target.blockId ?? '' }
+        : current,
+    );
+    setAddress('');
+    setInvalid(false);
+  }
   function finishEntry(event: MouseEvent<HTMLButtonElement>) {
     const origin = originAction.current;
     originAction.current = null;
+    changeAddress('');
     setEditing(null);
     onEditingChange(false);
     setInvalid(false);
@@ -186,6 +222,7 @@ export function KnowledgeReferenceAuthoring({
           disabled={disabled}
           onChange={(event) => {
             setInvalid(false);
+            if (name !== 'label') changeAddress('');
             setEditing({ ...editing!, [name]: event.currentTarget.value });
           }}
         />
@@ -207,6 +244,7 @@ export function KnowledgeReferenceAuthoring({
           disabled={disabled}
           onValueChange={(value) => {
             setInvalid(false);
+            if (name === 'kind') changeAddress('');
             setEditing({ ...editing!, [name]: value ?? '' });
           }}
         >
@@ -231,7 +269,7 @@ export function KnowledgeReferenceAuthoring({
     );
   }
   function apply(event: MouseEvent<HTMLButtonElement>) {
-    if (!editing) return;
+    if (!editing || address) return;
     const e = editing;
     const target = parseReferenceTarget(
       e.kind === 'unavailable'
@@ -363,6 +401,40 @@ export function KnowledgeReferenceAuthoring({
                   referenceRoles.map((role) => ({ value: role, label: copy.roles[role] })),
                 )}
               </div>
+              {editing.kind === 'revision' && inspect && (
+                <Field className="min-w-0">
+                  <FieldLabel htmlFor={`${fields}-address`}>{copy.paste}</FieldLabel>
+                  <Textarea
+                    id={`${fields}-address`}
+                    value={address}
+                    className={referenceInput}
+                    rows={2}
+                    dir="ltr"
+                    autoComplete="off"
+                    spellCheck={false}
+                    maxLength={referenceAddressLimit + 1}
+                    aria-describedby={`${fields}-paste-hint`}
+                    aria-invalid={pasteState === 'invalid'}
+                    onChange={(event) => changeAddress(event.currentTarget.value)}
+                  />
+                  <p id={`${fields}-paste-hint`} className="text-sm text-muted-foreground">
+                    {copy.pasteHint}
+                  </p>
+                  {pasteState === 'invalid' && <p role="alert">{copy.pasteInvalid}</p>}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className={referenceControl}
+                    disabled={!address || disabled || pasteState === 'loading'}
+                    onClick={() => void fillTarget()}
+                  >
+                    {copy.pasteFill}
+                  </Button>
+                  {pasteState === 'loading' && <p role="status">{copy.loading}</p>}
+                  {pasteState === 'unavailable' && <p role="alert">{copy.pasteUnavailable}</p>}
+                  {pasteState === 'ready' && <p role="status">{copy.pasteReview}</p>}
+                </Field>
+              )}
               {editing.kind === 'subject'
                 ? field('subjectId', copy.subjectId, 36)
                 : editing.kind !== 'unavailable'
@@ -388,7 +460,7 @@ export function KnowledgeReferenceAuthoring({
               </p>
               {invalid ? <p role="alert">{copy.invalid}</p> : null}
               <div className="flex flex-wrap gap-3">
-                <Button type="button" className={referenceControl} onClick={apply}>
+                <Button type="button" className={referenceControl} disabled={!!address} onClick={apply}>
                   {copy.apply}
                 </Button>
                 <Button type="button" variant="outline" className={referenceControl} onClick={finishEntry}>
