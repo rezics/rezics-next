@@ -11756,6 +11756,8 @@
   "revision_return_to_history": "Volver al historial de revisiones",
   "revision_return_unavailable": "Esta revisión no tiene una selección de historial en esta pestaña. No se puede restaurar la selección anterior. El enlace al hilo actual solo aparece cuando está disponible.",
   "revision_return_unsupported": "No puedes volver a esta revisión en la misma pestaña desde aquí. Reinicia el historial desde el hilo actual y, después, abre aquí la revisión.",
+  "rm_admit_my_account_id": "Mi ID de cuenta",
+  "rm_admit_private_share": "Para unirte, copia este ID y compártelo en privado con un propietario del Realm.",
   "route_error_description": "No se pudo cargar esta página. Puedes volver a intentarlo o elegir otro destino.",
   "route_loading_description": "La página se está cargando. Puedes seguir usando la navegación.",
   "route_loading_detail": "Cargando detalles…",
