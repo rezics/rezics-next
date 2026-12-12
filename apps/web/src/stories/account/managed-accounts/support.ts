@@ -1,5 +1,10 @@
 import { expect, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
+
+export function directoryLinkName(account: { displayName: string; handle: string }) {
+  return `${account.displayName} · ${m.acctdirectory_details({ handle: `@${account.handle}` })}`;
+}
+
 export const reviewParameters = {
   layout: 'fullscreen',
   admitted: ['organizations'],

@@ -74,7 +74,11 @@ const ready = {
     kind: 'ready',
     edition: {
       editionId: id(1),
-      editionRevision: id(2),
+      editionRevision: '2',
+      identity: {
+        subject: { id: id(3), kind: 'available', label: { value: '夜の航路', language: 'ja' } },
+        revisionCreatedAt: '2026-10-31T12:00:00.000Z',
+      },
       state: 'published',
       targetSubjectId: id(3),
       creatorAccountId: id(4),
@@ -115,7 +119,14 @@ describe('Offer creation edition meaning precedes optional exact technical prove
       const ordinary = page.show();
       expect(ordinary.querySelector('h1')?.textContent).toBe(m.creator_new_offer());
       expect(ordinary.querySelector('h2')?.textContent).toBe(m.creator_edition());
-      for (const fact of [m.creator_fixed_version(), m.creator_licence(), 'CC-BY-4.0', m.creator_current_rights()])
+      expect(ordinary.querySelector('section [lang="ja"]')?.textContent).toBe('夜の航路');
+      for (const fact of [
+        m.creator_editions_version({ version: '2' }),
+        m.creator_fixed_version(),
+        m.creator_licence(),
+        'CC-BY-4.0',
+        m.creator_current_rights(),
+      ])
         expect(ordinary.textContent).toContain(fact);
       for (const value of [
         ready.editor.edition.editionId,
@@ -327,11 +338,29 @@ test('disclosure and failed reads retain full draft, captured edition/rules and 
       await page.render();
       await page.fill();
       const form = page.host.querySelector('form');
+      const edition = ready.editor.edition;
+      await page.render({
+        ...ready,
+        editor: {
+          ...ready.editor,
+          edition: {
+            ...edition,
+            identity: {
+              ...edition.identity,
+              subject: { id: edition.targetSubjectId, kind: 'withheld', label: null },
+            },
+          },
+        },
+      });
+      expect(page.host.textContent).toContain(m.edition_identity_withheld());
+      expect(page.host.textContent).not.toContain(edition.identity.subject.label.value);
+      expect(page.host.querySelector('form')).toBe(form);
       const details = page.host.querySelector('details')!;
       // Keep native disclosure state independent of the form's captured operands.
       details.querySelector('summary')!.click();
       expect(details.open).toBe(true);
       await page.render({ ...ready, createKey: id(60), editor: { kind: 'unavailable' } });
+      expect(page.host.textContent).toContain(m.edition_identity_unavailable());
       expect(page.host.querySelector('form')).toBe(form);
       expect(page.field('title').value).toBe('  Exact original offer title  ');
       expect(page.field('currency').value).toBe('usd');

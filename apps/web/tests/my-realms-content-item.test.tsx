@@ -113,10 +113,8 @@ test('My Realms renders supplied descriptions, current media and only independen
         expect(itemMarkup).toContain(m.my_realms_read_only({}, { locale }));
       const media = [realm.current.avatar, realm.current.banner];
       if (media.some((image) => image.state === 'available')) expect(itemMarkup).toMatch(/<(?:img|picture)\b/iu);
-      if (media.some((image) => image.state === 'none'))
-        expect(itemMarkup).toContain(m.realm_appearance_no_image({}, { locale }));
-      if (media.some((image) => image.state === 'unavailable'))
-        expect(itemMarkup).toContain(m.realm_appearance_image_unavailable({}, { locale }));
+      expect(itemMarkup).not.toContain(m.realm_appearance_no_image({}, { locale }));
+      expect(itemMarkup).not.toContain(m.realm_appearance_image_unavailable({}, { locale }));
     });
     cursorFromContinuation(markup, locale);
   }

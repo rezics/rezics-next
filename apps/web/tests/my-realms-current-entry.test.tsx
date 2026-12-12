@@ -201,9 +201,8 @@ test('rendered current rows expose only admitted destinations and retain supplie
         expect(actionLinks[1]![1]).toContain(`href="/${locale}/realms/${realm.realmId}/members"`);
         for (const [, attributes] of actionLinks) expect(attributes).not.toMatch(/\brole=/u);
         expect(row).not.toContain('<button'); // Explanatory read-only copy is not a Leave action.
-        if (realm.current.avatar.state === 'none') expect(row).toContain(m.realm_appearance_no_image({}, { locale }));
-        if (realm.current.avatar.state === 'unavailable')
-          expect(row).toContain(m.realm_appearance_image_unavailable({}, { locale }));
+        expect(row).not.toContain(m.realm_appearance_no_image({}, { locale }));
+        expect(row).not.toContain(m.realm_appearance_image_unavailable({}, { locale }));
       });
       const continuation = markup.match(/<a\b([^>]*)>([\s\S]*?)<\/a>/gu)?.find((anchor) => /[?&]cursor=/u.test(anchor));
       expect(continuation).toBeDefined();
