@@ -53,6 +53,26 @@ A damaged backup cannot be restored. A damaged active record is isolated for
 damage. Anyone able to rewrite the whole profile can also replace local checksums. There is no
 publisher signature, revocation service or multi-version archive.
 
+## Extension activity
+
+In **Extensions**, open **Extension activity** to see the latest 100 actions in this local profile,
+including those requested through the host. Choose **Refresh activity** to read newer entries.
+Each entry shows when the action finished, its outcome and the extension or contribution ID when
+available. Reviews, installs, settings, activation, safe mode, repair, rollback, removal, commands
+and mod operations share this history. An install includes a replacement or reload.
+
+**Timed out** means the [script deadline](extension-sdk.md#script-contract) expired. If a provider
+keeps timing out, disable it or restore a reviewed version. **Runtime busy** can be retried after other
+actions finish. **Stopped for play** means a game launch interrupted a loader script.
+For **Runtime unavailable**, check the installed host executable. **Applied, refresh needed** means
+a mod change reached disk but the following read failed. Refresh the list after closing the game.
+
+The profile stores `workbench/activity.json` locally. Entries exclude arguments, script text, results,
+settings values, game names, paths, credentials and raw errors. Launcher keeps them out of extension
+input, preference sync and automation responses. **Clear history** removes this file after confirmation
+and preserves installed extensions and their settings. New actions resume recording. A damaged history
+can be cleared separately. Storage failures can leave gaps and anyone with profile access can modify it.
+
 ## Authors and agents
 
 Use [preview and install](commands.md) with the same source and review revision. Preview returns

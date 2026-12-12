@@ -29,6 +29,8 @@ function fixture() {
   };
   let current = remote;
   const api = {
+    listExtensionActivity: async () => [],
+    clearExtensionActivity: async () => {},
     listWorkbenchExtensions: async () => state,
     onExtensionsChanged: () => () => {},
     chooseWorkbenchExtension: async () => null,

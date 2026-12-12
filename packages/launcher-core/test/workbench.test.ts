@@ -1,10 +1,10 @@
-import { maxExtensionBytes, type ExtensionManifest } from '@rezics/launcher-contract';
+import { extensionActivityLimit, maxExtensionBytes, type ExtensionManifest } from '@rezics/launcher-contract';
 import { afterEach, expect, test } from 'bun:test';
 import { fixtureDirectories } from './fixtures/directories.ts';
 import { mkdir, readFile, readdir, rename, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { planModChange } from '../src/extensions/mods.ts';
-import { evaluateProvider } from '../src/extensions/runtime.ts';
+import { evaluateProvider, runProvider } from '../src/extensions/runtime.ts';
 import { createLauncher, type Launcher } from '../src/index.ts';
 import { Instances } from '../src/instances.ts';
 
@@ -283,6 +283,118 @@ test('script errors and interrupts cover serialization and leave the next provid
   await expect(evaluateProvider('() => { while (true) {} }', {})).rejects.toThrow('time limit');
   await expect(evaluateProvider('() => ({ get data() { while (true) {} } })', {})).rejects.toThrow('time limit');
   expect(await evaluateProvider('({ value }) => value', { value: 'recovered' })).toBe('recovered');
+});
+
+test('the parent stops stalled or broken workers without echoing their diagnostics or executing a fallback', async () => {
+  const request = { scripts: ['() => "fallback"'], data: '{}', compileOnly: false };
+  const helper = (code: string) => ({ command: { executable: process.execPath, args: ['-e', code] } });
+  const stalled = helper('setInterval(() => {}, 1000)');
+  await expect(runProvider(request, { ...stalled, timeout: 150 })).rejects.toThrow('time limit');
+  const play = new AbortController();
+  const running = runProvider(request, { ...stalled, signal: play.signal });
+  play.abort();
+  await expect(running).rejects.toThrow('game startup');
+  await expect(runProvider(request, helper('console.log("private diagnostics")'))).rejects.toThrow(
+    /^The isolated extension runtime is unavailable/u,
+  );
+  await expect(runProvider(request, helper('process.stdout.write("x".repeat(600000))'))).rejects.toThrow(
+    'output is too large',
+  );
+  await expect(
+    runProvider(request, { command: { executable: join(await directories.create(), 'missing'), args: [] } }),
+  ).rejects.toThrow('runtime is unavailable');
+  expect(await evaluateProvider('() => "fresh"', {})).toBe('fresh');
+});
+
+test('a running command releases the game panel read and leaves only local action metadata after a timeout', async () => {
+  const { workbench, open, root, profile, instanceId } = await fixture(['starlight']);
+  const source = local(join(root, 'private.rezext'));
+  const command = 'fixture.runtime/stall';
+  await writeFile(
+    source.file,
+    JSON.stringify({
+      schemaVersion: 1,
+      id: 'fixture.runtime',
+      name: 'Private name',
+      version: '1.0.0',
+      contributes: {
+        commands: [
+          { id: 'stall', title: 'Stall', script: '() => { while (true) {} }' },
+          { id: 'echo', title: 'Echo', script: '({ argument }) => argument' },
+        ],
+      },
+    } satisfies ExtensionManifest),
+  );
+  await install(workbench, source);
+  const instance = await new Instances(profile).find(instanceId);
+  const stopped = workbench.invoke({ command, argument: 'private text' }).catch((error: Error) => error.message);
+  const panels = workbench.panels(instance);
+  expect(await Promise.race([stopped, panels])).toMatchObject([{ id: 'workbench:example.starlight/guide' }]);
+  expect(await stopped).toContain('time limit');
+  expect(await workbench.invoke({ command: 'fixture.runtime/echo', argument: 'private text' })).toBe('private text');
+  const rows = await open().workbench.listActivity();
+  expect(rows.slice(0, 3)).toEqual([
+    { at: expect.any(Number), action: 'command', target: 'fixture.runtime/echo', outcome: 'completed' },
+    { at: expect.any(Number), action: 'command', target: command, outcome: 'timeout' },
+    { at: expect.any(Number), action: 'install', target: 'fixture.runtime', outcome: 'completed' },
+  ]);
+  const persisted = await text(join(profile, 'workbench', 'activity.json'));
+  expect(persisted).not.toContain('private');
+  expect(persisted).not.toContain('while');
+  expect(persisted).not.toContain(instanceId);
+  expect(await workbench.list()).not.toHaveProperty('activity');
+  await workbench.clearActivity();
+  expect(await open().workbench.listActivity()).toEqual([]);
+  expect((await workbench.list()).extensions).toHaveLength(2);
+});
+
+test('a timed-out loader cannot publish a pending change or keep the game locked', async () => {
+  const { workbench, game, root, mods, instanceId, open } = await fixture(['starlight']);
+  const extension = await manifest('starlight-loader');
+  const loader = extension.contributes.loaders![0];
+  if (loader.strategy !== 'script') throw new Error('Expected a script loader.');
+  loader.script =
+    '({ files, mods }) => { if (mods) while (true) {} return files.map(name => ({ name, enabled: true })); }';
+  const source = local(join(root, 'busy-loader.rezext'));
+  await writeFile(source.file, JSON.stringify(extension));
+  await install(workbench, source);
+  const directory = join(game, 'Mods');
+  await mkdir(directory);
+  await writeFile(join(directory, 'alpha.pak'), 'original');
+  await writeFile(join(directory, 'loader.json'), 'unchanged');
+  await expect(workbench.previewMods({ ...mods, action: 'toggle', name: 'alpha.pak', enabled: false })).rejects.toThrow(
+    'time limit',
+  );
+  expect(await text(join(directory, 'loader.json'))).toBe('unchanged');
+  expect((await workbench.listActivity())[0]).toMatchObject({
+    target: mods.loader,
+    action: 'preview-mods',
+    outcome: 'timeout',
+  });
+  const launcher = open();
+  const pending = launcher.workbench.readMods(mods);
+  const startup = launcher.launch('missing-game').catch(() => undefined);
+  await expect(pending).rejects.toThrow('game startup');
+  await startup;
+  expect((await launcher.workbench.readMods(mods)).instanceId).toBe(instanceId);
+});
+
+test('history rotates, rejects untrusted records, and can be reset independently of safe mode', async () => {
+  const { workbench, profile } = await fixture(['shelves']);
+  const file = join(profile, 'workbench', 'activity.json');
+  const row = { at: 1, target: null, action: 'pause', outcome: 'completed' };
+  await writeFile(file, JSON.stringify(Array.from({ length: extensionActivityLimit }, (_, i) => ({ ...row, at: i }))));
+  await workbench.edit({ action: 'safe-mode', enabled: true });
+  const rows = await workbench.listActivity();
+  expect(rows).toHaveLength(extensionActivityLimit);
+  expect(rows.at(-1)?.at).toBe(extensionActivityLimit - 2);
+  await writeFile(file, JSON.stringify([{ ...row, target: '/private/path', diagnostic: 'secret' }]));
+  await expect(workbench.listActivity()).rejects.toThrow('Could not read extension activity');
+  await workbench.edit({ action: 'safe-mode', enabled: false });
+  expect((await workbench.context()).libraries).toHaveLength(2);
+  await workbench.clearActivity();
+  expect(await workbench.listActivity()).toEqual([]);
+  expect((await workbench.list()).safeMode).toBe(false);
 });
 
 const folders = ['starlight-folders', 'starlight'];

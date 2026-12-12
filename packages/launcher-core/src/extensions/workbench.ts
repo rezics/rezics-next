@@ -12,6 +12,7 @@ import {
   type ExtensionEdit,
   type ExtensionLoader,
   type MinecraftModelProvider,
+  type ExtensionReview,
   type ExtensionSource,
   type LoaderSelection,
   type OverlayPanel,
@@ -21,12 +22,14 @@ import {
 } from '@rezics/launcher-contract';
 import { basename } from 'node:path';
 import type { StoredInstance } from '../instances.ts';
+import { AppliedModRefreshError, ExtensionActivityLog } from './activity.ts';
 import { planModChange, readLoader, type LoaderAccess, type LoaderRequest } from './mods.ts';
 import { ExtensionRegistry } from './registry.ts';
 import { evaluateProvider } from './runtime.ts';
 
 type Ports = {
   profile: string;
+  playSignal?: () => AbortSignal;
   fetcher: typeof fetch;
   find: (id: string) => Promise<StoredInstance>;
   withClosedGame: <T>(id: string, run: (game: StoredInstance) => Promise<T>) => Promise<T>;
@@ -136,8 +139,18 @@ function resolveContributions(state: WorkbenchState, instance?: StoredInstance) 
 
 export class Workbench {
   private readonly registry: ExtensionRegistry;
+  private readonly activity: ExtensionActivityLog;
   constructor(private readonly ports: Ports) {
     this.registry = new ExtensionRegistry(ports.profile, ports.fetcher);
+    this.activity = new ExtensionActivityLog(ports.profile);
+  }
+
+  listActivity() {
+    return this.activity.list();
+  }
+
+  clearActivity() {
+    return this.activity.clear();
   }
 
   list() {
@@ -153,18 +166,32 @@ export class Workbench {
   }
 
   preview(source: ExtensionSource, signal?: AbortSignal) {
-    return this.registry.review(source, signal);
+    return this.activity.track<ExtensionReview>(
+      'review',
+      (result) => result.manifest.id,
+      () => this.registry.review(source, signal),
+    );
   }
 
   async install(source: ExtensionSource, revision: string, signal?: AbortSignal) {
     if (typeof revision !== 'string' || !revision) throw new Error('Review the extension before installation.');
-    const receipt = await this.registry.review(source, signal, revision);
+    const receipt = await this.activity.track<ExtensionReview>(
+      'install',
+      (result) => result.manifest.id,
+      () => this.registry.review(source, signal, revision),
+    );
     await this.ports.refreshPanels();
     return receipt;
   }
 
   async edit(change: ExtensionEdit) {
-    const state = await this.registry.edit(change);
+    const apply = () => this.registry.edit(change);
+    const state =
+      change.action === 'favorites'
+        ? await apply()
+        : change.action === 'safe-mode'
+          ? await this.activity.track(change.enabled ? 'pause' : 'resume', undefined, apply)
+          : await this.activity.track(change.action, change.id, apply);
     await this.ports.refreshPanels();
     return state;
   }
@@ -216,23 +243,28 @@ export class Workbench {
   async invoke({ command, instanceId, argument = '' }: CommandInvocation) {
     if (typeof argument !== 'string' || argument.length > 4096)
       throw new Error('Use up to 4096 characters for command input.');
-    const instance = instanceId === undefined ? undefined : await this.ports.find(instanceId);
-    return this.registry.withSnapshot(async (state) => {
-      const match = resolveContributions(state, instance).commands.get(command);
-      if (!match) throw new Error('This extension command is unavailable in the current context.');
-      const result = await evaluateProvider(match.contribution.script, {
-        argument,
-        settings: match.owner.settings,
-        ...(instance && {
-          instance: {
-            name: instance.name,
-            kind: instance.kind,
-            ...(instance.minecraft && {
-              minecraft: { version: instance.minecraft.version, loader: instance.minecraft.loader },
-            }),
-          },
-        }),
+    return this.activity.track('command', command, async () => {
+      const instance = instanceId === undefined ? undefined : await this.ports.find(instanceId);
+      // Commands only return text. Start from an authorized snapshot and release the registry before waiting.
+      const { pending } = await this.registry.withSnapshot(async (state) => {
+        const match = resolveContributions(state, instance).commands.get(command);
+        if (!match) throw new Error('This extension command is unavailable in the current context.');
+        const pending = evaluateProvider(match.contribution.script, {
+          argument,
+          settings: match.owner.settings,
+          ...(instance && {
+            instance: {
+              name: instance.name,
+              kind: instance.kind,
+              ...(instance.minecraft && {
+                minecraft: { version: instance.minecraft.version, loader: instance.minecraft.loader },
+              }),
+            },
+          }),
+        });
+        return { pending };
       });
+      const result = await pending;
       if (typeof result !== 'string' || result.length > 16384)
         throw new Error('Extension commands must return up to 16384 characters of text.');
       return result;
@@ -240,6 +272,7 @@ export class Workbench {
   }
 
   private withLoader<T>({ instanceId, loader }: LoaderSelection, use: (access: LoaderAccess) => Promise<T>) {
+    const playSignal = this.ports.playSignal?.();
     return this.ports.withClosedGame(instanceId, (instance) =>
       this.registry.withSnapshot(async (state) => {
         const { loaders, targets } = resolveContributions(state, instance);
@@ -248,6 +281,7 @@ export class Workbench {
           throw new Error('This mod loader is unavailable for the selected game.');
         return use({
           profile: this.ports.profile,
+          ...(playSignal && { playSignal }),
           instance,
           owner: match.owner,
           loader: match.contribution,
@@ -259,19 +293,30 @@ export class Workbench {
   }
 
   readMods(selection: LoaderSelection) {
-    return this.withLoader(selection, async (access) => (await readLoader(access, selection)).view);
+    return this.activity.track('read-mods', selection.loader, () =>
+      this.withLoader(selection, async (access) => (await readLoader(access, selection)).view),
+    );
   }
 
   previewMods(request: LoaderRequest) {
-    return this.withLoader(request, async (access) => (await planModChange(access, request)).review);
+    return this.activity.track('preview-mods', request.loader, () =>
+      this.withLoader(request, async (access) => (await planModChange(access, request)).review),
+    );
   }
 
   applyMods(request: LoaderRequest, revision: string) {
-    return this.withLoader(request, async (access) => {
-      const { review, publish } = await planModChange(access, request);
-      if (revision !== review.revision) throw new Error('The mod plan has changed. Review it again.');
-      await publish();
-      return (await readLoader(access, request)).view;
-    });
+    return this.activity.track('apply-mods', request.loader, () =>
+      this.withLoader(request, async (access) => {
+        const { review, publish } = await planModChange(access, request);
+        if (revision !== review.revision) throw new Error('The mod plan has changed. Review it again.');
+        await publish();
+        try {
+          return (await readLoader(access, request)).view;
+        } catch {
+          // Play can preempt the final read after the approved change is already on disk.
+          throw new AppliedModRefreshError();
+        }
+      }),
+    );
   }
 }

@@ -16,6 +16,7 @@ import { FileUp, Star } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { DesktopApi } from '../shared/desktop';
 import type { MarketplaceApi, MarketplaceRepository } from '../shared/marketplace';
+import { ExtensionActivityPanel } from './extension-activity';
 import { ExtensionRollbackAction, ExtensionTrust } from './extension-trust';
 import { Marketplace, ShareExtension, TargetNotice } from './marketplace';
 import {
@@ -34,6 +35,8 @@ import { useConnection } from './launcher-mode';
 type ExtensionApi = Pick<
   DesktopApi,
   | 'listWorkbenchExtensions'
+  | 'listExtensionActivity'
+  | 'clearExtensionActivity'
   | 'onExtensionsChanged'
   | 'chooseWorkbenchExtension'
   | 'previewGitHubExtension'
@@ -509,6 +512,7 @@ export function WorkbenchExtensions({ api, offline }: { api: ExtensionApi; offli
           {notice}
         </p>
       )}
+      <ExtensionActivityPanel api={api} />
       {state.pending && !installed && <Pending>Reading installed extensions…</Pending>}
       <Failure error={state.error} retry={reload} />
       {installed && (

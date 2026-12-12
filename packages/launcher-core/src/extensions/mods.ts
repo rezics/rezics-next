@@ -21,6 +21,7 @@ export type LoaderRequest = ModRequest | (LoaderSelection & { action: 'import'; 
 export type LoaderAccess = {
   instance: LocalInstance;
   profile: string;
+  playSignal?: AbortSignal;
   loader: ExtensionLoader;
   owner: WorkbenchExtension;
   targetRevision: string;
@@ -57,11 +58,16 @@ async function decode(access: LoaderAccess, files: ModFile[], state: string): Pr
     }
     return [...result, ...Array.from(names, (name) => ({ name, enabled: false }))];
   }
-  const output = await evaluateProvider(loader.script, {
-    state: body(state),
-    files: [...names],
-    settings: owner.settings,
-  });
+  const output = await evaluateProvider(
+    loader.script,
+    {
+      state: body(state),
+      files: [...names],
+      settings: owner.settings,
+    },
+    false,
+    access.playSignal,
+  );
   if (!Array.isArray(output) || output.length !== files.length)
     throw new Error('The loader must report each file once.');
   return output.map((item) => {
@@ -78,12 +84,17 @@ async function encode(access: LoaderAccess, files: ModFile[], state: string, mod
   const ending = state.includes('\r\n') ? '\r\n' : '\n';
   const output =
     loader.strategy === 'script'
-      ? await evaluateProvider(loader.script, {
-          state: body(state),
-          files: files.map(({ name }) => name),
-          settings: owner.settings,
-          mods,
-        })
+      ? await evaluateProvider(
+          loader.script,
+          {
+            state: body(state),
+            files: files.map(({ name }) => name),
+            settings: owner.settings,
+            mods,
+          },
+          false,
+          access.playSignal,
+        )
       : active.join(ending) + (active.length ? ending : '');
   const result = typeof output === 'string' && state.startsWith(bom) && !output.startsWith(bom) ? bom + output : output;
   if (

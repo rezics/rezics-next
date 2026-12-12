@@ -16,6 +16,8 @@ export const hostDesktopCommands = [
   'searchMarketplace',
   'copyMarketplaceLink',
   'listWorkbenchExtensions',
+  'listExtensionActivity',
+  'clearExtensionActivity',
   'chooseWorkbenchExtension',
   'previewGitHubExtension',
   'installWorkbenchExtension',

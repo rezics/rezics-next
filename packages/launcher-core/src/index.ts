@@ -315,8 +315,10 @@ export function createLauncher(options: LauncherOptions): Launcher {
 
   const novelPresets = createVisualNovelPresets(root, instances, locks, closed);
   let contributedPanels: OverlayPanel[] = [];
+  let loaderScripts = new AbortController();
   const workbench = new Workbench({
     profile: root,
+    playSignal: () => loaderScripts.signal,
     fetcher,
     find: (id) => instances.find(id),
     withClosedGame: (id, run) =>
@@ -1306,6 +1308,9 @@ export function createLauncher(options: LauncherOptions): Launcher {
     signOutMinecraft: () => auth.signOut(),
     launch(id) {
       gameStarts++;
+      // Preempt script work ahead of play. Keep the session lock until any file publication finishes.
+      loaderScripts.abort();
+      loaderScripts = new AbortController();
       const starting = locks.run('session', () => {
         if (preparation.active(id)) throw new Error(preparationInProgress);
         return locks.run(instanceLock(id), () =>

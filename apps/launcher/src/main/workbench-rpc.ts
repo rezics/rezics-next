@@ -34,6 +34,8 @@ export function workbenchRpc(
   const handlers: Pick<DesktopRpcHandlers, keyof WorkbenchDesktopApi | keyof MarketplaceApi> = {
     ...market.handlers,
     listWorkbenchExtensions: () => workbench.list(),
+    listExtensionActivity: () => workbench.listActivity(),
+    clearExtensionActivity: () => workbench.clearActivity(),
     async chooseWorkbenchExtension() {
       const epoch = generation;
       const file = await pick({
