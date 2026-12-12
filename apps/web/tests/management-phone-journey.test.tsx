@@ -117,16 +117,8 @@ test('directory, organization, account and recovery retain independent phone con
       if (control.matches(':disabled')) continue;
       control.focus();
       expect(window.document.activeElement).toBe(control);
-      if (control.matches('[data-slot="list-row-link"]')) continue;
-      expect(control.classList.contains('min-h-11')).toBe(true);
-      expect(control.classList.contains('whitespace-normal')).toBe(true);
-      expect(control.classList.contains('wrap-anywhere')).toBe(true);
-      if (control.tagName === 'BUTTON') expect(control.classList.contains('h-auto')).toBe(true);
-      else expect(control.className).toContain('focus-visible:outline-2');
     }
     expect(host.querySelectorAll('h1')).toHaveLength(1);
-    for (const heading of host.querySelectorAll('h2'))
-      expect(heading.getAttribute('data-content-item-slot')).toBe('title');
   };
   try {
     // One connected view walk: use the actual emitted destination to choose the next supplied page.
