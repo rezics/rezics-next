@@ -115,6 +115,15 @@ async function mountPage(api: YearlyGoalPageApi, year = 2026, viewerSubject = 'o
   };
 }
 
+function expectCurrentGoal(container: HTMLElement, target: number) {
+  const section = container.querySelector('section[aria-labelledby="yearly-goal-target"]')!;
+  const tally = m.rw_progress_goal_tally({ completed: '9007199254740993123', target });
+  expect(section.querySelector('p[tabindex="-1"]')?.textContent).toBe(String(target));
+  expect(section.querySelectorAll('[data-slot="progress-row"]')).toHaveLength(1);
+  expect(section.querySelector('[data-slot="progress-row"] > span:last-child')?.textContent).toBe(tally);
+  expect(section.querySelector('[role="progressbar"]')?.getAttribute('aria-label')).toBe(tally);
+}
+
 async function click(container: HTMLElement, label: string) {
   const button = [...container.querySelectorAll('button')].find((item) => item.textContent?.trim() === label);
   if (!button) throw new Error(`Missing button: ${label}`);
@@ -247,9 +256,7 @@ test('mounted owner reads native progress, sets and clears a target, and reads b
     expect(page.container.querySelector('#yearly-goal-target-value')?.hasAttribute('aria-invalid')).toBe(false);
     await submitTarget(page.container);
     expect(window.document.activeElement?.textContent).toBe('12');
-    expect(page.container.querySelector('[data-slot="progress-row"]')?.textContent).toBe(
-      m.rw_progress_goal_tally({ completed: '9007199254740993123', target: 12 }),
-    );
+    expectCurrentGoal(page.container, 12);
     expect(native.calls[0]).toMatchObject({
       year: 2026,
       metric: 'completed_consumption_occurrences',
@@ -553,6 +560,7 @@ test('source, locale and same-account reader replacement retire drafts and late 
   try {
     await click(page.container, m.library_yearly_goal_edit());
     await setTargetInput(page.container, '99');
+    expect(page.container.querySelector<HTMLInputElement>('#yearly-goal-target-value')?.value).toBe('99');
     await submitTarget(page.container);
     const movedFocus = page.container.querySelector<HTMLAnchorElement>('a[href="/en/library"]')!;
     await act(async () => movedFocus.focus());
@@ -568,13 +576,14 @@ test('source, locale and same-account reader replacement retire drafts and late 
     expect(oldWrites).toBe(1);
     expect(window.document.activeElement).toBe(focusAfterReplacement);
     expect(page.container.textContent).not.toContain(m.library_yearly_goal_saved());
-    expect(page.container.textContent).not.toContain('99');
+    expectCurrentGoal(page.container, 7);
     await click(page.container, m.library_yearly_goal_edit());
     await setTargetInput(page.container, '98');
+    expect(page.container.querySelector<HTMLInputElement>('#yearly-goal-target-value')?.value).toBe('98');
     overwriteGetLocale(() => 'fr');
     await page.render(2026, 'owner', next.api);
     expect(page.container.querySelector('#yearly-goal-target-value')).toBeNull();
-    expect(page.container.textContent).not.toContain('98');
+    expectCurrentGoal(page.container, 7);
     expect(
       page.container.querySelector(
         'a[href="/fr/library/history?year=2026&returnTo=%2Ffr%2Flibrary%2Fgoals%3Fyear%3D2026"]',
