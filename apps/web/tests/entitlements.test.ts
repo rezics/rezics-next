@@ -8,6 +8,7 @@ import { EntitlementPage } from '../src/checkout/entitlement-page';
 import { OrdersPage } from '../src/checkout/orders-page';
 import { activeEntitlement, revokedEntitlement } from '../src/kernel/fake/entitlements';
 import { isSignedInPath } from '../src/session/guard';
+import { m } from '../src/paraglide/messages.js';
 import { setLocale } from '../src/paraglide/runtime.js';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
@@ -53,7 +54,7 @@ test('Buyers can find current purchased-access records without mistaking history
   expect(revoked.toLowerCase()).toContain(`datetime="${revokedEntitlement.revokedAt}"`.toLowerCase());
   expect(revoked.replace(/<!--.*?-->/g, '')).toContain('(refund)');
   expect(revoked).toContain(`/en/orders/${activeEntitlement.orderId}`);
-  expect(revoked).toContain('Benefit delivery is unavailable');
+  expect(revoked).toContain(m.entitlements_refund_consequence());
   expect(revoked).not.toMatch(/href="[^"]*(?:library|download)|>Use<|>Download</);
   const orders = renderToString(createElement(OrdersPage, { page: { orders: [], next: null }, locale: 'en' }));
   expect(orders).toContain('href="/en/entitlements"');
@@ -144,10 +145,11 @@ test('legacy unknown delivery and undisclosed subjects never become a file licen
   const legacy: BuyerEntitlement = { ...activeEntitlement, summary: null };
   const html = renderDetail({ kind: 'ready', data: legacy });
   expect(html).toContain('Subject unavailable');
-  expect(html).toContain('mapped to a specific benefit');
+  expect(html).toContain(m.benefit_details_unknown());
   expect(html).not.toContain(`/subjects/${legacy.targetSubjectId}`);
   expect(html).not.toMatch(/href="[^"]*(?:library|download)|>Use<|>Download</);
   const disclosed = renderDetail({ kind: 'ready', data: activeEntitlement });
   expect(disclosed).toContain(`/en/subjects/${legacy.targetSubjectId}`);
-  expect(disclosed).toContain('Viewing the subject does not grant access to its files.');
+  expect(disclosed).toContain(m.benefit_details_unknown());
+  expect(disclosed).not.toContain('/editions/');
 });
