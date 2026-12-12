@@ -298,6 +298,7 @@
   "album_tracks_unavailable": "Cette page de l’album est indisponible. Réessayez cette page.",
   "album_tracks_unconfigured": "Les détails des pistes ou des parutions sont indisponibles. Aucune liste de pistes n’a été présumée.",
   "album_tracks_withheld": "Cet album ou cette appartenance ne vous est pas divulgué.",
+  "arc_activate_withdraw_opening": "Cette action retire la table des matières actuelle. La visibilité de l’introduction reste inchangée.",
   "arc_author_compare_excerpt": "Première modification du texte visible",
   "arc_author_compare_subject_order": "L’ordre des références aux sujets a changé.",
   "arc_author_compare_subjects": "Références aux sujets · ajouts : {added}, retraits : {removed}",

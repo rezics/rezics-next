@@ -298,6 +298,7 @@
   "album_tracks_unavailable": "Esta página del álbum no está disponible. Vuelve a intentar esta página.",
   "album_tracks_unconfigured": "Los detalles de pistas o ediciones no están disponibles. No se ha supuesto ninguna lista de pistas.",
   "album_tracks_withheld": "Este álbum o esta pertenencia no se te divulga.",
+  "arc_activate_withdraw_opening": "Se retirará el índice actual. La visibilidad de la introducción no cambiará.",
   "arc_author_compare_excerpt": "Primer cambio en el texto visible",
   "arc_author_compare_subject_order": "Cambió el orden de las referencias a temas.",
   "arc_author_compare_subjects": "Referencias a temas · {added} añadidas, {removed} eliminadas",

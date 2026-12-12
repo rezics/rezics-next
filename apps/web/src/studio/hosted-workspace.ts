@@ -336,13 +336,14 @@ export async function openHostedStudio(
         item.publicationId !== request.expectedPublicationId
       )
         return hostedFailure('stale', 'The current published book changed. Reopen it before reviewing withdrawal.');
-      const release = await book.readPublication(options.catalogueId, requestSignal, item.publicationId);
-      if (!current() || requestSignal.aborted) return ended();
-      if (!release.ok) return release;
-      if (release.value.placements.length === 0)
-        return hostedFailure('stale', 'This book is already withdrawn. Reopen it to read its current release.');
+      // This immutable release was already observed as nonempty. Chapter disclosure can change independently.
+      if (
+        currentPublication?.state !== 'published' ||
+        currentPublication.publicationId !== item.publicationId ||
+        currentPublication.revision !== item.publicationId
+      )
+        return hostedFailure('stale', 'Reopen the book to review the current release.');
       publicationId = item.publicationId;
-      currentPublication = publicationRecord(publicationId, release.value);
       await releaseReader.confirm(item, currentPublication, requestSignal);
       if (!current() || requestSignal.aborted) return ended();
       return {
@@ -356,7 +357,7 @@ export async function openHostedStudio(
             structureRevision: structure.revision,
             chapters: [],
           },
-          withdrawal: { publicationId, revision: release.value.revision.revisionId },
+          withdrawal: { publicationId, revision: publicationId },
           expectedPublicationRevision: publicationId,
           expiresAt: new Date(Date.now() + 5 * 60_000).toISOString(),
           bookOutline: { ...structure, placements: [] },
