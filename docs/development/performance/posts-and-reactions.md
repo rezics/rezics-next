@@ -855,6 +855,34 @@ Rebuild the counts with `python3 voting_counts.py` in the models directory.
 The [latency comparison](decision-model.md#an-independent-voting-offer)
 uses the earlier fraction without fitting it to these results.
 
+### Live policy and action decisions
+
+The [first A offer](models/forum_actions_rejected.csv) on `mxksrhkz-cf155728` lost
+141 of 324 comparisons despite HTTP success. The Global resource was checked against
+a nonexistent Account, reducing the signed result from 127,740 to 25,160 bytes. The
+policy branch also lost its marker at the bounded query wrapper. Retain five rejected
+instrumented calls, 72 solo timings and 64 simultaneous arrivals. They supply no speed
+estimate. Fix both selecting the real Global resource and enrolling only the specific
+bounded decision in its live read snapshot before measuring again.
+
+The B calibration `mxktl41v-61538a50` used the same four arms on `cdb3143d4867f`.
+[All 324 calls](models/private/mxktl41v/coverage.csv) matched. The member trace kept
+127,762 bytes, 42 independent buyer observations and two watches throughout. Policy
+activated 20 grouped reads and saved 19 statements net. Two grouped advice reads
+saved another 16. The return saved 24 and 16. Guest, point and locator statement counts
+were constant. The [solo member](models/private/mxktl41v/visits.csv) went from
+222/283/283 to 163/190/190 ms at p50/p95/p99. The return went from 177/224/224
+to 131/157/157. The slowest observation sets both tails with 12 visits.
+
+[Joint member](models/private/mxktl41v/simultaneous.csv) p50/p95/p99 went from
+312/395/406 to 278/324/330 ms. Timely visits went from 0 to 5 of 32. The eight guests
+went from 138/181/181 to 150/183/183. Only three of eight improved. The paired
+[release totals](models/private/mxktl41v/resources.csv) give 3,059 → 2,528 process CPU
+ms and 11,087 → 9,534 connection ms at 9,144 checkouts in each arm with a peak of
+five of ten connections and no acquisition waits. [Individual SQL](models/private/mxktl41v/sql.csv)
+covers 104 ms of the combined signed sample. These are calibration measurements.
+Keep [A transfer](decision-model.md#can-cheaper-page-decisions-cross-hosts) separate.
+
 ## J7 participation and return
 
 The [17 first-public cases](../../../apps/web/scripts/first-public-journeys-paths.ts) still require

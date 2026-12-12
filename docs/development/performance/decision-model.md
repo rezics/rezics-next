@@ -121,6 +121,35 @@ Two apparently cheap shortcuts fail the product conditions.
   effective time. Preserve a live buyer observation per selected Post and the independent ancestor
   check. See the [buyer contract](posts-and-reactions.md#direct-post-decisions-on-the-signed-page).
 
+### Can cheaper page decisions cross hosts?
+
+Freeze [the next A prediction](models/forum_forecast.csv) using the earlier A combined page
+and the later [B calibration](models/private/mxktl41v/visits.csv). For each shape, arrival and
+quantile use its own B treatment to control ratio. Compare that with two simpler models on
+the **same A control** once returned. One holds latency fixed. The other prices every call
+equally at the measured solo statement ratio. Record fixed predictions separately so that
+a change in the reference latency is visible. Count an invalid comparison as a rejected
+offer. Require a matched current member page, guest, return, the same actor and all the
+same private choices and actions. Reject a latency forecast that loses to the unchanged
+control on either member p95 or predicts success on a missed 250 ms boundary.
+
+| Signed page | Earlier A p95 | All calls priced equally | Transfer B time factor | Further cut to 250 |
+| --- | ---: | ---: | ---: | ---: |
+| 12 solo | 381.54 | 361.81 | 255.81 | 2.27% |
+| 32 in eight releases | 488.37 | 463.12 | 400.70 | 37.61% |
+
+Each release still has one guest. Both forecasts assume exactly 642 statements per full
+member page and 489 on return. One measures policy inputs together within each already
+open transaction. The other fetches action operands together. Neither retains a result
+between decisions. Thus a cheaper decision may be worth keeping even if the time forecast
+fails. Demand no loss of disclosure, a reduced statement count and record the concurrent
+effect on the other readers and CPU independently.
+
+Use [forum_actions.py](models/forum_actions.py) with the artifact directory and each of
+`coverage`, `visits`, `simultaneous`, `resources` and `sql`. Save the tables by those names.
+Run [forum_transfer.py](models/forum_transfer.py) with the calibration directory for the
+frozen forecast, then with the independent directory as a second argument to score it.
+
 ## Can an empty discussion make the Character page fast enough?
 
 On [the matching validator and entry reader](character-journeys.md#reconfirming-the-same-empty-range-on-a),
