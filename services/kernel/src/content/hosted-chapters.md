@@ -815,6 +815,11 @@ between the selection and the close. Use only the closing title and anchor. An o
 structure, publication stamp or later tree operation keeps its own admission and confirmation. If the
 opening becomes unavailable during selection, the description and title must both disappear.
 
+A description selecting the current publication by default or by `kind=publication` checks its publication
+pointer again in the closing opening snapshot. A replacement, including an empty publication, returns 412
+after successful disclosure. A missing opening or pointer remains 404. Explicit `revisionId` selections
+keep their own current access checks even after the publication pointer changes.
+
 An original Book has a manuscript opening on the author's route. Its private working documents are available
 through the [author APIs](manuscript.md). Publishing the opening lets readers see the Book's released outline.
 A public chapter read also requires a live chapter occurrence in the selected publication. Content resolves that
