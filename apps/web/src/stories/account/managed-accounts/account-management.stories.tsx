@@ -5,7 +5,7 @@ import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { AccountManagementPage } from '../../../accounts/management/pages';
 import { PageStory, PatternStory } from '../../page';
-import { ready, reviewParameters } from './support';
+import { directoryLinkName, ready, reviewParameters } from './support';
 const meta = {
   title: 'Account/Managed Accounts/Account Management',
   id: 'pages-account-management-account',
@@ -33,7 +33,7 @@ export const OwnAccount: Story = {
     const canvas = within(context.canvasElement);
     const responsibility = canvas.getByRole('heading', { level: 3, name: automation.displayName }).closest('li')!;
     await expect(responsibility).toHaveRole('listitem');
-    await expect(within(responsibility).getByRole('link', { name: automation.displayName })).toHaveAttribute(
+    await expect(within(responsibility).getByRole('link', { name: directoryLinkName(automation) })).toHaveAttribute(
       'href',
       `/${getLocale()}/accounts/${automation.id}`,
     );

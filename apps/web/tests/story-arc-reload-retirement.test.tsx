@@ -24,6 +24,7 @@ test('same-identity reload retires the old page observation and keeps its privat
   const previous = Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
   Object.assign(globalThis, globals);
   mock.module('cloudflare:workers', () => ({ env: {} }));
+  const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { StoryArcProfile } = await import('../src/features/catalogue/story-arc-profile-view');
@@ -76,14 +77,16 @@ test('same-identity reload retires the old page observation and keeps its privat
     await settle(() =>
       root.render(
         <QueryClientProvider client={client}>
-          <StoryArcProfile
-            {...fixture.props}
-            locale="en"
-            id={storyArcProfileId}
-            work={fixture.work.id}
-            transport={transport}
-            facts={facts}
-          />
+          <PageVisitBinding>
+            <StoryArcProfile
+              {...fixture.props}
+              locale="en"
+              id={storyArcProfileId}
+              work={fixture.work.id}
+              transport={transport}
+              facts={facts}
+            />
+          </PageVisitBinding>
         </QueryClientProvider>,
       ),
     );
@@ -94,7 +97,7 @@ test('same-identity reload retires the old page observation and keeps its privat
     await settle(() =>
       [...url.querySelectorAll('button')].find((node) => node.textContent === m.facts_edit_field())!.click(),
     );
-    const draft = host.querySelector<HTMLInputElement>('input[type="url"]')!;
+    const draft = url.querySelector<HTMLInputElement>('input[type="url"]')!;
     await settle(() => {
       Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(
         draft,
@@ -103,8 +106,11 @@ test('same-identity reload retires the old page observation and keeps its privat
       draft.dispatchEvent(new window.Event('input', { bubbles: true }));
     });
     const work = button(m.story_arc_work());
+    const workHeading = window.document.getElementById(work.getAttribute('aria-controls')!);
+    expect(workHeading?.textContent).toBe(m.story_arc_work());
     await settle(() => work.click());
-    expect(window.document.activeElement?.id).toBe(work.getAttribute('aria-controls'));
+    expect(window.document.activeElement).toBe(workHeading);
+    expect(workHeading?.closest('section')?.getAttribute('aria-label')).toBe(m.story_arc_work());
     expect(draft.value).toBe('https://draft.test');
     const form = draft.closest('form')!;
     const propsKey = Object.keys(form).find((key) => key.startsWith('__reactProps'))!;

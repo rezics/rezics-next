@@ -1,3 +1,4 @@
+import { chooseSelect, selectOptions, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, useSyncExternalStore } from 'react';
@@ -17,6 +18,10 @@ test('independent publication creation, local corrections, immutable recovery an
     document: window.document,
     navigator: window.navigator,
     HTMLElement: window.HTMLElement,
+    HTMLButtonElement: window.HTMLButtonElement,
+    Document: window.Document,
+    NodeFilter: window.NodeFilter,
+    ShadowRoot: window.ShadowRoot,
     HTMLInputElement: window.HTMLInputElement,
     HTMLTextAreaElement: window.HTMLTextAreaElement,
     Element: window.Element,
@@ -178,13 +183,13 @@ test('independent publication creation, local corrections, immutable recovery an
     article(index).querySelector(`[data-publication-property="${property}"]`) as HTMLElement;
   const urlIn = (section: HTMLElement) =>
     within(section).getByRole('textbox', { name: m.correction_url() }) as HTMLInputElement;
-  const add = (property: string, index = 0) =>
-    act(async () => {
-      const choice = scope(index).getByRole('combobox', { name: m.publication_field() });
-      await user.selectOptions(choice, property);
-      const fieldset = choice.closest('fieldset')!;
-      await user.click(within(fieldset).getByRole('button', { name: m.correction_add() }));
-    });
+  const add = async (property: string, index = 0) => {
+    const choice = scope(index).getByRole('combobox', { name: m.publication_field() });
+    await chooseSelect(choice, property);
+    expect(selectValue(choice)).toBe(property);
+    const fieldset = choice.closest('fieldset')!;
+    await act(async () => user.click(within(fieldset).getByRole('button', { name: m.correction_add() })));
+  };
   const ready = async (index = 0) => {
     await scope(index).findByRole('textbox', { name: m.catalogue_create_label() });
     await replace(input(m.catalogue_create_label(), index), 'A distinct edition');
@@ -239,10 +244,10 @@ test('independent publication creation, local corrections, immutable recovery an
       expect(description.textContent).toContain(m.guide_fallback({ language: profile.descriptionLang }));
     expect(scope().getByRole('heading', { name: m.publication_work_link() })).toBeDefined();
     expect(urlIn(workSection()).type).toBe('url');
-    const options = scope().getByRole('combobox', { name: m.publication_field() }) as HTMLSelectElement;
-    expect([...options.options].map((option) => option.value)).toEqual(['', ...profile.fields]);
-    const relations = scope().getByRole('combobox', { name: m.relation_property() }) as HTMLSelectElement;
-    expect([...relations.options].map((option) => option.value)).toEqual(profile.relations);
+    const options = scope().getByRole('combobox', { name: m.publication_field() });
+    expect((await selectOptions(options)).map((option) => option.dataset.value)).toEqual(['', ...profile.fields]);
+    const relations = scope().getByRole('combobox', { name: m.relation_property() });
+    expect((await selectOptions(relations)).map((option) => option.dataset.value)).toEqual(profile.relations);
     const back = subjectHref(
       { id: first.fixture.work.subject.id, label: first.fixture.work.subject.labels.en! },
       'en',
@@ -288,12 +293,12 @@ test('independent publication creation, local corrections, immutable recovery an
     await add('schema:isbn');
     await replace(input(m.correction_value()), '978-0-140-44430-8');
     await add('schema:datePublished');
-    await act(async () => user.selectOptions(scope().getByRole('combobox', { name: m.correction_precision() }), '10'));
+    await chooseSelect(scope().getByRole('combobox', { name: m.correction_precision() }), m.correction_month());
     await replace(input(m.correction_year()), '2026');
     await replace(scope().getByRole('spinbutton', { name: m.correction_month() }), '10');
     await add('schema:numberOfPages');
     await replace(input(m.correction_amount()), '+240');
-    await act(async () => user.selectOptions(scope().getByRole('combobox', { name: m.correction_unit() }), '1'));
+    await chooseSelect(scope().getByRole('combobox', { name: m.correction_unit() }), m.correction_unitless());
     await replace(urlIn(workSection()), 'https://publisher.example/work');
     await replace(urlIn(factSection('schema:isbn')), 'https://publisher.example/isbn');
     await create();
@@ -340,7 +345,7 @@ test('independent publication creation, local corrections, immutable recovery an
     ]);
     expect(original.item.statements['schema:datePublished']![0]!.references).toEqual([]);
     expect(original.item.statements['schema:numberOfPages']![0]!.references).toEqual([]);
-    for (const control of article().querySelectorAll('input, select'))
+    for (const control of article().querySelectorAll('input, textarea, select, [data-slot="select-trigger"]'))
       expect(control.closest('fieldset[disabled]')).not.toBeNull();
     expect(uncertain.fixture.calls).toHaveLength(7); // initial 3 + current work/release 3 + one lost POST
     expect(scope().queryByRole('link', { name: m.catalogue_create_open() })).toBeNull();
@@ -392,14 +397,14 @@ test('independent publication creation, local corrections, immutable recovery an
     await mount(correction);
     await ready();
     await add('schema:datePublished');
-    const precision = scope().getByRole('combobox', { name: m.correction_precision() }) as HTMLSelectElement;
-    await act(async () => user.selectOptions(precision, '10'));
+    const precision = scope().getByRole('combobox', { name: m.correction_precision() });
+    await chooseSelect(precision, m.correction_month());
     await replace(input(m.correction_year()), '2026');
     await replace(scope().getByRole('spinbutton', { name: m.correction_month() }), '10');
     await add('schema:numberOfPages');
     const amount = input(m.correction_amount());
     await replace(amount, '+240');
-    await act(async () => user.selectOptions(scope().getByRole('combobox', { name: m.correction_unit() }), '1'));
+    await chooseSelect(scope().getByRole('combobox', { name: m.correction_unit() }), m.correction_unitless());
     await add('schema:publisher');
     const publisherLabel = correction.fixture.release.properties['schema:publisher']!.labels.en!;
     await act(async () => user.type(scope().getByRole('combobox', { name: publisherLabel }), 'Press'));
@@ -415,7 +420,7 @@ test('independent publication creation, local corrections, immutable recovery an
     const citation = urlIn(workSection());
     const references = workSection().querySelector('[id$="-references"]') as HTMLElement;
     const invalidAmount = input(m.correction_amount());
-    const invalidPrecision = scope().getByRole('combobox', { name: m.correction_precision() }) as HTMLSelectElement;
+    const invalidPrecision = scope().getByRole('combobox', { name: m.correction_precision() });
     const targetFor = (control: HTMLElement) =>
       [...article().querySelectorAll<HTMLAnchorElement>('a[href^="#"]')].find(
         (link) => decodeURIComponent(link.hash.slice(1)) === control.id,
@@ -427,14 +432,14 @@ test('independent publication creation, local corrections, immutable recovery an
     expect(invalidPrecision.getAttribute('aria-invalid')).toBe('true');
     expect(article().textContent).toContain(m.correction_citation_hint());
     expect(invalidAmount.value).toBe('+240');
-    expect(invalidPrecision.value).toBe('10');
+    expect(selectValue(invalidPrecision)).toBe('10');
     expect((scope().getByRole('combobox', { name: publisherLabel }) as HTMLInputElement).value).toBe(
       'Supplied publisher',
     );
     await associations(0);
 
     await replace(invalidAmount, '+241');
-    await act(async () => user.selectOptions(invalidPrecision, '9'));
+    await chooseSelect(invalidPrecision, m.correction_year());
     await replace(citation, 'https://publisher.example/edition');
     await create();
     await scope().findByRole('link', { name: m.catalogue_create_open() });
@@ -545,9 +550,7 @@ test('independent publication creation, local corrections, immutable recovery an
     await mount(recovery);
     await ready();
     await replace(input(m.catalogue_create_language()), 'en-GB');
-    await act(async () =>
-      user.selectOptions(scope().getByRole('combobox', { name: m.relation_property() }), 'bf:hasPart'),
-    );
+    await chooseSelect(scope().getByRole('combobox', { name: m.relation_property() }), 'bf:hasPart');
     await add('schema:inLanguage');
     await replace(input(m.correction_value()), 'ja');
     await add('schema:publisher');
@@ -564,17 +567,17 @@ test('independent publication creation, local corrections, immutable recovery an
     const recoveryButton = () =>
       scope().getByRole('button', { name: m.catalogue_create_review_new() }) as HTMLButtonElement;
     expect(recoveryButton().disabled).toBe(true);
-    const stagedRelation = scope().getByRole('combobox', { name: m.relation_property() }) as HTMLSelectElement;
-    expect([...stagedRelation.options].some((option) => option.textContent === stagedRelationLabel)).toBe(true);
-    expect(stagedRelation.value).toBe('bf:hasPart');
+    const stagedRelation = scope().getByRole('combobox', { name: m.relation_property() });
+    const withdrawn = (await selectOptions(stagedRelation)).find((option) => option.dataset.value === 'bf:hasPart');
+    expect(withdrawn?.textContent).toBe(stagedRelationLabel);
+    expect(withdrawn?.getAttribute('aria-disabled')).toBe('true');
+    expect(selectValue(stagedRelation)).toBe('bf:hasPart');
     expect(article().textContent).toContain('"ja"');
     expect(input(m.catalogue_create_language()).value).toBe('en-GB');
     expect(urlIn(workSection()).value).toBe('https://publisher.example/edition');
     await review();
     expect(recovery.commands).toHaveLength(1);
-    await act(async () =>
-      user.selectOptions(scope().getByRole('combobox', { name: m.relation_property() }), 'schema:exampleOfWork'),
-    );
+    await chooseSelect(scope().getByRole('combobox', { name: m.relation_property() }), 'schema:exampleOfWork');
     const removedFact = scope().getByRole('heading', { name: 'language', level: 3 }).closest('fieldset')!;
     await act(async () => user.click(within(removedFact).getByRole('button', { name: m.relation_remove() })));
     await act(async () => user.click(within(removedFact).getByRole('button', { name: m.relation_remove() })));
@@ -722,7 +725,7 @@ test('independent publication creation, local corrections, immutable recovery an
     await replace(urlIn(factSection('schema:isbn')), 'https://publisher.example/isbn');
     await add('schema:numberOfPages');
     await replace(input(m.correction_amount()), '+240');
-    await act(async () => user.selectOptions(scope().getByRole('combobox', { name: m.correction_unit() }), '1'));
+    await chooseSelect(scope().getByRole('combobox', { name: m.correction_unit() }), m.correction_unitless());
     await review();
     const wholeReview = await scope().findByRole('heading', { name: m.publication_review() });
     expect(document.activeElement).toBe(wholeReview);
@@ -769,9 +772,9 @@ test('independent publication creation, local corrections, immutable recovery an
     const film = tracked('ready', 'schema:Movie');
     await mount(film);
     await ready();
-    const relation = scope().getByRole('combobox', { name: m.relation_property() }) as HTMLSelectElement;
-    expect([...relation.options].map((option) => option.value)).toEqual(['schema:exampleOfWork', 'bf:hasPart']);
-    await act(async () => user.selectOptions(relation, 'bf:hasPart'));
+    const relation = scope().getByRole('combobox', { name: m.relation_property() });
+    expect((await selectOptions(relation)).map((option) => option.dataset.value)).toEqual(['schema:exampleOfWork', 'bf:hasPart']);
+    await chooseSelect(relation, 'bf:hasPart');
     await create();
     await scope().findByRole('link', { name: m.catalogue_create_open() });
     expect(film.commands[0]!.relation).toBe('bf:hasPart');
@@ -901,9 +904,12 @@ test('independent publication creation, local corrections, immutable recovery an
     await act(async () => user.click(departureChoice));
     await replace(urlIn(workSection()), 'https://publisher.example/edition');
     const snapshot = () =>
-      [...article().querySelectorAll('input, select')].map((element) => {
-        const control = element as HTMLInputElement;
-        return [control.id, control.value, control.checked];
+      [...article().querySelectorAll('input, textarea, select, [data-slot="select-trigger"]')].map((control) => {
+        if (control.matches('[data-slot="select-trigger"]')) return [control.id, selectValue(control)];
+        if (control instanceof HTMLInputElement) return [control.id, control.value, control.checked];
+        if (control instanceof HTMLTextAreaElement || control instanceof window.HTMLSelectElement)
+          return [control.id, control.value];
+        throw new Error('Unexpected publication control');
       });
     const originalDraft = snapshot();
     const duplicateSearch = scope().getByRole('link', { name: m.publication_search() });

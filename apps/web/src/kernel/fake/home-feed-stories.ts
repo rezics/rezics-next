@@ -78,7 +78,19 @@ export function selectHomeFeedStory(state: HomeFeedStory = 'mixed', active = tru
 const coverObligations = v.array(v.picklist(['cc:Attribution', 'cc:ShareAlike', 'cc:Notice', 'cc:SourceCode']));
 
 /** Home examples reuse the Book, Realm and thread route fixtures, including their real local destinations. */
-function readingPage(locale: string, personal: boolean, long: boolean, continued: FeedItem): FeedPage {
+function readingPage(
+  locale: string,
+  personal: boolean,
+  long: boolean,
+  continued: Extract<FeedItem, { source: 'continue' }>,
+): FeedPage {
+  const votes = (targetId: string) => ({
+    target: { targetKind: 'subject' as const, targetId },
+    counts: { state: 'available' as const, values: { upvote: 17, downvote: 2 }, asOf: null },
+    ...(personal
+      ? { viewer: { state: 'available' as const, kind: null }, action: 'allowed' as const }
+      : { action: 'sign_in' as const }),
+  });
   function work(id: string): FeedItem {
     const { cover, ...summary } = bookSummary(id, locale);
     return {
@@ -88,6 +100,7 @@ function readingPage(locale: string, personal: boolean, long: boolean, continued
       key: { owner: 'semantic', kind: summary.type, route: 0, id },
       summary: {
         ...summary,
+        subjectReactions: votes(id),
         cover: cover
           ? {
               ...cover,
@@ -110,6 +123,12 @@ function readingPage(locale: string, personal: boolean, long: boolean, continued
       summary: {
         id: review.id,
         kind: 'review',
+        reactionTarget: { targetKind: 'thread', targetId: review.id },
+        reactions: { upvote: 8 },
+        reactionAdvice: personal
+          ? { target: { targetKind: 'thread', targetId: review.id }, state: 'current', allowed: ['upvote', 'downvote'] }
+          : { target: { targetKind: 'thread', targetId: review.id }, state: 'sign_in' },
+        ...(personal ? { viewerReaction: null } : {}),
         title: review.title,
         excerpt: review.firstPost.body.doc.content[0]!.content[0]!.text,
         subject: { id: subjectRecording.summary.id, title: subjectRecording.summary.label.value },
@@ -128,6 +147,7 @@ function readingPage(locale: string, personal: boolean, long: boolean, continued
   ];
   const page = {
     feedItems: discovery,
+    reactionsAsOf: null,
     next: null,
     asOf: '2026-11-01T00:00:00.000Z',
     sources: { discovery: 'ready', following: 'not_requested', continue: 'not_requested' },
@@ -155,7 +175,13 @@ function readingPage(locale: string, personal: boolean, long: boolean, continued
   };
   return {
     ...page,
-    feedItems: [continued, discussion.item, discovery[0]!, collectionItem, ...discovery.slice(1)],
+    feedItems: [
+      { ...continued, summary: { ...continued.summary, subjectReactions: votes(continued.summary.id) } },
+      discussion.item,
+      discovery[0]!,
+      collectionItem,
+      ...discovery.slice(1),
+    ],
     sources: { discovery: 'ready', following: 'ready', continue: 'ready' },
     reactionsAsOf: discussion.reactionsAsOf,
     // The recording has one matching Entry. It supplies no personal rating or write grant.

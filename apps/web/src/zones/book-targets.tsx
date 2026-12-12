@@ -1,4 +1,4 @@
-import { useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useContext, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { QueryClientContext } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
 import {
@@ -31,6 +31,7 @@ import type { Locale } from '../paraglide/runtime.js';
 import { readerSessionSource } from '../reader/lifetime';
 import { PostReadingBody } from '../threads/post-reading-body';
 import { threadLocation } from '../threads/thread-href';
+import { rememberBookOrigin } from './book-origin';
 import { isZoneSubjectId } from './destinations';
 
 /** The enclosing list supplies only currently disclosed rows and owns the scoped Work return. */
@@ -86,11 +87,19 @@ export type BookChapterTargetProps = Omit<BookTargetProps, 'workId' | 'title'> &
 const linkClass =
   'inline-flex min-w-0 items-center rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11';
 
-function TargetLinks({ workTitle, workHref, title, href, children }: BookTargetProps & { href: string }) {
+function TargetLinks({
+  workTitle,
+  workHref,
+  title,
+  href,
+  children,
+  targetKey,
+  opener,
+}: BookTargetProps & { href: string; targetKey: string; opener?: RefObject<HTMLAnchorElement | null> }) {
   return (
     <div className="min-w-0 [overflow-wrap:anywhere]">
       <div className="flex flex-col items-start">
-        <a href={href} className={linkClass + ' font-medium'}>
+        <a ref={opener} href={href} className={linkClass + ' font-medium'} data-book-target={targetKey}>
           <bdi>{title}</bdi>
         </a>
         <a href={workHref} className={linkClass + ' text-sm text-muted-foreground'}>
@@ -107,6 +116,7 @@ export function BookReviewTarget({ threadId, author, excerpt, title, children, .
   return (
     <TargetLinks
       {...work}
+      targetKey={JSON.stringify([work.workId, threadId])}
       title={title?.trim() || author || m.conversation_review({}, { locale: work.locale })}
       href={threadLocation(work.locale, { id: threadId })}
     >
@@ -124,6 +134,7 @@ type Sample = 'loading' | 'unavailable' | 'withdrawn' | { page: BookChapterPage;
 
 type ChapterRowProps = BookTargetProps & {
   href: string;
+  targetKey: string;
   input: HostedBookVisitInput;
   selection: BookSelection;
   onWithdraw?: () => void;
@@ -201,6 +212,15 @@ export function BookChapterTarget({ target, ...props }: BookChapterTargetProps) 
     <ChapterRow
       key={JSON.stringify([workId, href])}
       {...props}
+      targetKey={JSON.stringify([
+        workId,
+        editionId,
+        catalogueId,
+        occurrenceId,
+        releaseRevisionId,
+        language,
+        targetRevisionId,
+      ])}
       workId={workId}
       title={title}
       href={href}
@@ -215,6 +235,7 @@ function ChapterRow(props: ChapterRowProps) {
   const options = { locale };
   const session = readerSessionSource(useContext(QueryClientContext));
   const trigger = useRef<HTMLButtonElement>(null);
+  const opener = useRef<HTMLAnchorElement>(null);
   const fallback = useRef<HTMLParagraphElement>(null);
   const request = useRef<AbortController | null>(null);
   const [sample, setSample] = useState<Sample | null>(null);
@@ -260,7 +281,7 @@ function ChapterRow(props: ChapterRowProps) {
         </p>
       ) : (
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
-          <TargetLinks {...props} />
+          <TargetLinks {...props} opener={opener} />
           <DialogTrigger ref={trigger} render={<Button type="button" variant="outline" className="min-h-11" />}>
             {m.authored_preview_step({}, options)}
             <span className="sr-only"> {title}</span>
@@ -270,7 +291,7 @@ function ChapterRow(props: ChapterRowProps) {
       <DialogContent
         finalFocus={() => trigger.current ?? fallback.current}
         showCloseButton={false}
-        className="max-h-[90dvh] grid-rows-[auto_minmax(0,1fr)] gap-3 p-4 sm:max-w-2xl sm:p-6"
+        className="max-h-[90dvh] grid-rows-[auto_minmax(0,1fr)_auto] gap-3 p-4 sm:max-w-2xl sm:p-6"
       >
         <div className="flex min-w-0 items-start justify-between gap-2">
           <div className="min-w-0 [overflow-wrap:anywhere]">
@@ -315,6 +336,16 @@ function ChapterRow(props: ChapterRowProps) {
               returnFromFootnotes
             />
           </article>
+        )}
+        {page && (
+          <a
+            href={href}
+            className={linkClass + ' min-h-11 w-fit max-w-full text-sm font-medium underline'}
+            onClick={(event) => rememberBookOrigin(event, { opener: opener.current })}
+          >
+            {m.book_reader_open_chapter({}, options)}
+            <span className="sr-only"> {title}</span>
+          </a>
         )}
       </DialogContent>
     </Dialog>

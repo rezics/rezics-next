@@ -13,7 +13,7 @@ import { publicCollectionDirectoryHref } from '../../search/contracts/collection
 import { FeedResults, type FeedResultsResult } from '../feed/feed-results';
 import { homeFeedRecoveryMessages, type FeedEmptyContext } from '../feed/feed-empty-state';
 import { homeFeedItemPresentation } from '../feed/home-feed-item';
-import { HomeFeedActions } from '../feed/home-feed-actions';
+import { HomeFeedActions, HomeFeedHeader } from '../feed/home-feed-actions';
 import { HomeWorkLibraryProvider } from '../feed/home-work-library/view';
 import { HomeOwnerFollows } from '../feed/home-public-owner/follows';
 import type {
@@ -247,6 +247,18 @@ export function HomeFeed({
             const presentation = homeFeedItemPresentation(item, locale, reactions.origin, item === lead);
             return {
               ...presentation,
+              context: (
+                <HomeFeedHeader
+                  item={item}
+                  locale={locale}
+                  signedIn={signedIn}
+                  verification={verification}
+                  origin={reactions.origin}
+                  sourceIsCurrent={() => currentMenuWindow.current === menuWindow && !menuWindow.busy}
+                >
+                  {presentation.context}
+                </HomeFeedHeader>
+              ),
               actions: (
                 <HomeFeedActions
                   key={item.id}
@@ -263,9 +275,7 @@ export function HomeFeed({
                   reactionPending={recovery.pending(item.id)}
                   locale={locale}
                   signedIn={signedIn}
-                  verification={verification}
                   origin={reactions.origin}
-                  sourceIsCurrent={() => currentMenuWindow.current === menuWindow && !menuWindow.busy}
                   onRetry={onRetry}
                   busy={busy}
                   reactionsAsOf={page?.reactionsAsOf}

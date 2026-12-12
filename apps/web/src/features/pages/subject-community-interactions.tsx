@@ -1,5 +1,5 @@
 import { QueryClientContext } from '@tanstack/react-query';
-import { useContext, useMemo, useSyncExternalStore } from 'react';
+import { type ReactNode, useContext, useMemo, useSyncExternalStore } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { normalizeSessionObservation } from '../../session/browser-state';
 import { browserObservation, type BrowserObservationSnapshot } from '../../session';
@@ -10,7 +10,7 @@ import { ThreadWatch, type ThreadWatchProps } from '../../threads/thread-watch';
 import type { CommunityReactionFreshness, CommunityThread } from './subject-community';
 import { useSubjectCommunityLifetime } from './subject-community-lifetime';
 import { FeedActionBar } from '../feed/action-bar';
-import { ThreadCardMenu } from '../feed/thread-card-menu';
+import { ThreadCardMenu, ThreadCardSave } from '../feed/thread-card-menu';
 import { subjectReviewReplyCount } from './subject-review-row';
 import type { VerificationConfig } from '../../report/turnstile';
 
@@ -35,6 +35,7 @@ export function SubjectCommunityInteractions({
   verification,
   review = false,
   compact = false,
+  children,
 }: {
   thread: CommunityThread;
   subject: { id: string; label: string };
@@ -50,6 +51,7 @@ export function SubjectCommunityInteractions({
   verification?: VerificationConfig;
   review?: boolean;
   compact?: boolean;
+  children(actions: ReactNode, menu: ReactNode): ReactNode;
 }) {
   const client = useContext(QueryClientContext);
   const observationStore = client ? browserObservation(client) : undefined;
@@ -182,8 +184,11 @@ export function SubjectCommunityInteractions({
   );
 
   const privateControls = canReact || canWatch || canShowWatchAdvice;
-  return (
-    <div className="w-full min-w-0" data-slot={privateControls ? 'community-actions' : undefined}>
+  const actions = (
+    <div
+      className="flex w-full min-w-0 flex-wrap items-center gap-3 [&_[data-slot=feed-action-bar]]:w-auto"
+      data-slot={privateControls ? 'community-actions' : undefined}
+    >
       <FeedActionBar
         locale={locale}
         href={href}
@@ -195,12 +200,21 @@ export function SubjectCommunityInteractions({
         viewerReactionUnavailable={sessionMatches && viewerReaction === undefined}
         replyCount={replyCount}
         reply={{ href: threadCommentsHref(href), public: true }}
-        overflow={review ? <div data-slot="subject-review-overflow">{overflow}</div> : overflow}
-        allowGuestOverflow
         layout="engagement"
       >
-        {review ? null : watch}
+        <ThreadCardSave threadId={thread.id} title={title} href={href} origin={lifetime} reader={actionReader} />
       </FeedActionBar>
+      {review ? null : watch}
     </div>
+  );
+  return children(
+    actions,
+    review ? (
+      <div className="contents" data-slot="subject-review-overflow">
+        {overflow}
+      </div>
+    ) : (
+      overflow
+    ),
   );
 }

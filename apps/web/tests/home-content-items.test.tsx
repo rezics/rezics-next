@@ -7,7 +7,7 @@ import { selectTrigger, selectValue } from './support/select';
 import { HomeFeed } from '../src/features/pages/home-feed';
 import { HomeFeedKindControl } from '../src/features/pages/home-feed-kind-control';
 import { createHomeKindChoices, homeKindChoice } from '../src/features/pages/home-feed-kinds';
-import { homeFeedDestination, homeFeedResume, homeFeedTitle } from '../src/features/pages/home-feed-destination';
+import { homeFeedDestination, homeFeedTitle } from '../src/features/pages/home-feed-destination';
 import { continueProgress } from '../src/library/continue-source';
 import { progressView } from '../src/library/progress-label';
 import { m } from '../src/paraglide/messages.js';
@@ -125,10 +125,7 @@ test('Home composes ordered ContentItems and keeps bounded filters accessible in
       expect([...row.querySelectorAll('a')].filter((link) => link.getAttribute('href') === destination)).toHaveLength(
         'label' in item.summary || 'avatar' in item.summary ? 2 : 1,
       );
-      const resume = homeFeedResume(item, 'en');
-      if (resume) {
-        expect([...row.querySelectorAll('a')].filter((link) => link.getAttribute('href') === resume)).toHaveLength(1);
-      }
+      expect(row.querySelector('a[href*="/library/progress"]')).toBeNull();
     }
     const jumps = host.querySelectorAll<HTMLButtonElement>('[data-home-outline] button');
     expect(jumps).toHaveLength(2);
@@ -145,19 +142,14 @@ test('Home composes ordered ContentItems and keeps bounded filters accessible in
     expect(continuedRow.querySelector('[data-content-item-slot="state"]')?.textContent).toBe(
       `${progressView(progress, 'en')?.text} chapters`,
     );
-    expect(continuedRow.querySelector('[data-content-item-slot="actions"] a')?.getAttribute('href')).toBe(
-      homeFeedResume(continued, 'en'),
-    );
+    expect(continuedRow.querySelector('[data-slot="feed-reaction-cluster"]')).not.toBeNull();
     const subject = page!.feedItems.find((item) => 'label' in item.summary)!;
     const subjectRow = rows.find((row) => row.getAttribute('data-feed-id') === subject.id)!;
     expect(subjectRow.querySelector('[data-content-item-slot="visual"]')).not.toBeNull();
     expect(subjectRow.querySelector('img')).toBeNull();
     expect(host.querySelectorAll('[data-slot="home-lead-work"]')).toHaveLength(1);
     expect(subjectRow.querySelector('[data-slot="home-lead-work"]')).not.toBeNull();
-    expect(subjectRow.querySelector('[data-slot="home-work-collections"]')?.getAttribute('href')).toBe(
-      `/en/collections?subject=${subject.key.id}`,
-    );
-    expect(continuedRow.querySelector('[data-slot="home-work-collections"]')).toBeNull();
+    expect(subjectRow.querySelector('[data-slot="feed-card-menu"] button')).not.toBeNull();
     const thread = page!.feedItems.find((item) => 'title' in item.summary)!;
     expect(
       homeFeedDestination(

@@ -59,7 +59,9 @@ export async function readOwnReaction(
     });
     signal.throwIfAborted();
     if (own.status !== 200 || !isOwnReactionResponse(own.data)) return null;
-    if (own.data.kind === null) return { reader: preparedReader, value: null };
+    // The read-only emoji header has no selected chip when a feed vote holds this slot.
+    if (own.data.kind === null || own.data.kind === 'upvote' || own.data.kind === 'downvote')
+      return { reader: preparedReader, value: null };
     if (typeof own.data.kind !== 'string' || !admitted.has(own.data.kind)) return null;
     return { reader: preparedReader, value: own.data.kind as SubjectReactionKind };
   } catch {

@@ -301,6 +301,14 @@ not grant a wire field or permission to publish.
    restoration keep them hidden during the fresh read. If it stalls, Retry uses the same scoped
    address, including the selection, continuation and focus locator.
 
+   Opening a Work, Edition, chapter or review in the current tab leaves a single focus hint on
+   that browser history entry. Opening a chapter from a successful sample uses the same pinned
+   reader destination and returns to its list title. On Back the list consumes the hint and
+   matches the section, row and exact destination against fresh links. A missing match falls
+   back to the section or page. A changed chapter release cannot focus a replacement chapter.
+   The hint carries no title, body or permission. Other tabs and copied links keep the normal
+   public address, including the explicit Work return when available.
+
 Use the [Zone page outcomes](zone-membership.md#native-routes-and-disclosure) as a unit.
 A complete empty result is meaningful. A source-free section, an optional decoration and a required
 ordered list have different dependencies. A progressing preparation returns 202 with continuation.

@@ -39,9 +39,9 @@ import targetStatement from './reaction-target.sql';
 export { REACTION_KINDS };
 export type ReactionKind = (typeof REACTION_KINDS)[number];
 
-/** The mounted product enables voting on discussions; retained storage kinds remain readable. */
-export function isReactionSetEnabled(targetKind: ReactionTarget['targetKind'], kind: ReactionKind): boolean {
-  return (targetKind === 'thread' || targetKind === 'post') && isEnabledContentVote(kind);
+/** The mounted product enables voting on discussions and Subjects; retained storage kinds remain readable. */
+export function isReactionSetEnabled(_targetKind: ReactionTarget['targetKind'], kind: ReactionKind): boolean {
+  return isEnabledContentVote(kind);
 }
 export type ReactionDependencies = Readonly<{
   pool: Pool;
@@ -77,8 +77,6 @@ async function mutate(
   if (!['thread', 'post', 'subject'].includes(input.targetKind)) throw new TypeError('Invalid reaction target kind');
   if (actor.kind !== 'account') throw new GrantDeniedError();
   const body = { targetKind: input.targetKind, targetId: input.targetId, kind };
-  if (body.targetKind === 'subject' && (kind === 'upvote' || kind === 'downvote'))
-    throw new TypeError('Invalid reaction kind');
   const home = route(actor.accountId);
   let targetId = body.targetId;
   if (body.targetKind === 'subject') {

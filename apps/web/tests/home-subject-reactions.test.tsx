@@ -35,11 +35,11 @@ const writes: Request[] = [];
 const reads: Request[] = [];
 const changeReaction = async (request: Request) => {
   writes.push(request);
-  throw new Error('Unexpected write for paused Subject reactions');
+  return { ok: true };
 };
 const readReaction = async (request: Request) => {
   reads.push(request);
-  throw new Error('Unexpected point read for paused Subject reactions');
+  throw new Error('Unexpected point read for Home Subject votes');
 };
 
 mock.module('@tanstack/react-start', () => import('../.storybook/react-start'));
@@ -49,7 +49,6 @@ mock.module('../src/threads/reactions', () => ({ changeReaction, readReaction })
 
 const { createRoot } = await import('react-dom/client');
 const { HomeFeed } = await import('../src/features/pages/home-feed');
-const { m } = await import('../src/paraglide/messages.js');
 const nativeFetch = spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Unexpected native request'));
 const original = homeFeedStoryPage().feedItems.find((item) => item.destination.kind === 'subject')!;
 const subjectId = original.destination.kind === 'subject' ? original.destination.id : '';
@@ -126,28 +125,49 @@ afterAll(async () => {
   }
 });
 
-for (const [scenario, projection, signedIn] of [
-  ['stored member selection', mountedProjection('love'), true],
-  ['guest sign-in advice', { ...mountedProjection(null), action: 'sign_in' }, false],
-  ['unavailable coverage', { ...mountedProjection(null), counts: { state: 'unavailable' } }, true],
-  [
-    'another target',
-    { ...mountedProjection('love'), target: { targetKind: 'subject', targetId: 'another-subject' } },
-    false,
-  ],
-] as const) {
-  test(`Home keeps Subject reactions paused with ${scenario}`, async () => {
-    if (!signedIn) client.setQueryData(['session'], { state: 'signed-out', subject: null, csrfToken: null });
-    let retries = 0;
-    await paint(item(projection), signedIn, () => retries++);
+test('Home sends the exact Subject vote, including its first vote without totals', async () => {
+  const projection = { ...mountedProjection(null), counts: { state: 'unavailable' } };
+  await paint(item(projection));
+  const vote = host.querySelector<HTMLButtonElement>('[data-slot="vote-control"] button')!;
+  expect(vote.disabled).toBe(false);
+  expect(host.querySelector('output')?.textContent).toBe('—');
+  expect(host.querySelector('[data-slot="feed-share-button"]')).toBeNull();
+  expect(writes).toHaveLength(0);
+  await act(async () => {
+    vote.click();
+    await tick();
+  });
+  expect(writes.map(({ data }) => data)).toEqual([
+    expect.objectContaining({ target: 'subject', id: subjectId, kind: 'upvote', expectedReader: 'reader-one' }),
+  ]);
+  expect(reads).toHaveLength(0);
+});
 
-    const actionBar = host.querySelector('[data-slot="feed-action-bar"]');
-    expect(Boolean(actionBar)).toBe(true);
-    expect(actionBar?.textContent).toContain(m.thread_reading_share());
-    expect(Boolean(actionBar?.querySelector('[data-slot="reactions"]'))).toBe(false);
-    expect(Boolean(actionBar?.querySelector('[data-slot="feed-reaction-admission"]'))).toBe(false);
-    expect(actionBar?.textContent).not.toContain(m.reaction_react());
-    expect(retries).toBe(0);
+test('Subject votes show the signed score, clear the selected vote and link guests to sign in', async () => {
+  await paint(item(mountedProjection('downvote', { upvote: 8, downvote: 3, love: 10 })));
+  expect(host.querySelector('output')?.textContent).toBe('5');
+  const selected = host.querySelector<HTMLButtonElement>('[data-slot="vote-control"] [aria-pressed="true"]')!;
+  await act(async () => {
+    selected.click();
+    await tick();
+  });
+  expect(writes[0]?.data.kind).toBeNull();
+  await act(async () => {
+    client.setQueryData(['session'], { state: 'signed-out', subject: null, csrfToken: null });
+  });
+  await paint(item({ ...mountedProjection(null), viewer: undefined, action: 'sign_in' }), false);
+  expect(host.querySelectorAll('[data-slot="vote-control"] a[href*="/auth/sign-in"]')).toHaveLength(2);
+});
+
+for (const [scenario, projection] of [
+  ['another target', { ...mountedProjection('upvote'), target: { targetKind: 'subject', targetId: 'another' } }],
+  ['missing viewer', { ...mountedProjection('downvote'), viewer: { state: 'unavailable' } }],
+  ['denied grant', { ...mountedProjection(null), action: 'denied' }],
+] as const) {
+  test(`Home prevents Subject votes with ${scenario}`, async () => {
+    await paint(item(projection));
+    const control = host.querySelector('[data-slot="vote-control"]')!;
+    expect(control.querySelectorAll('button:disabled')).toHaveLength(2);
     expect(writes).toHaveLength(0);
     expect(reads).toHaveLength(0);
     expect(nativeFetch).not.toHaveBeenCalled();
