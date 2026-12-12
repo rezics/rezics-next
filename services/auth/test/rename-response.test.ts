@@ -86,5 +86,7 @@ test('rename projection refuses invalid approval before execute and leaves incom
   expect((await send('approve')).status).toBe(503);
   expect(calls).toBe(before);
   expect(await (await send('approve', 'organization')).json()).toEqual(nativeApproval);
+  expect((await send('execute', 'organization')).status).toBe(503);
+  result = { accountId: 'organization-account' };
   expect(await (await send('execute', 'organization')).json()).toEqual(result);
 });

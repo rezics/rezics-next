@@ -9,10 +9,12 @@ import { agentAccount, avatarSummary, demoAgentSubjects } from '../src/kernel/ag
 import { createFakeKernelFetch, type FixtureAccount } from '../src/kernel/fake.ts';
 import fixtures from '../src/kernel/fixtures.json';
 import type { PageMessages } from '../src/features/pages/data.tsx';
-import { agentPath, continueAgentList, loadAgentPage } from '../src/features/pages/agent.tsx';
+import { agentPath, continueAgentList, loadAgentPage, loadAgentPages } from '../src/features/pages/agent.tsx';
 import { SubjectPage as SubjectPageContent, type SubjectPageData } from '../src/features/pages/subject.tsx';
 import { subjectTabs } from '../src/features/pages/views.ts';
 import type { ViewTabLabels } from '../src/features/pages/view-tabs.tsx';
+import { plannedAccountProfileSource } from '../src/features/pages/account-profile-reading';
+import { renderedDocument } from './support/rendered-document';
 import { withPageVisitHost } from './helpers/subject-render';
 
 const SubjectPage = withPageVisitHost(SubjectPageContent);
@@ -61,7 +63,7 @@ const accounts: FixtureAccount[] = [
     },
     { reviews: 3, posts: 5, collections: 2 },
   ),
-  // No avatar: the placeholder; no activity at all: no activity view.
+  // No avatar or activity. Reviews still offers a public, empty read.
   agentAccount({ id: id(0x7002), handle: 'plain', displayName: 'Plain Reader' }),
   agentAccount(
     {
@@ -136,8 +138,10 @@ const names: Record<View, string> = {
 const labels: ViewTabLabels = { views: 'Agent views', names };
 
 const loaded = async (handle: string, view?: View) => {
-  const result = await loadAgentPage(client, handle, view);
+  const [result, overview] = await loadAgentPages(client, handle, view, 'en');
   if (result.kind !== 'page') throw new Error(`expected a page for @${handle}, got ${result.kind}`);
+  if (overview?.kind === 'page')
+    return { ...result.page, accountProfileSource: plannedAccountProfileSource(overview.page) };
   return result.page;
 };
 const render = (
@@ -148,7 +152,7 @@ const render = (
   admitted = ['collections'],
 ) => {
   const queryClient = new QueryClient();
-  queryClient.setQueryData(['exposure', 'anonymous'], admitted);
+  queryClient.setQueryData(['exposure', 'anonymous'], { state: 'ready', admitted });
   return renderToString(
     createElement(QueryClientProvider, {
       client: queryClient,
@@ -169,7 +173,7 @@ const render = (
   );
 };
 const section = (html: string, slot: string) =>
-  new RegExp(`<section[^>]*data-slot="${slot}"[\\s\\S]*?</section>`).exec(html)?.[0] ?? '';
+  renderedDocument(html).querySelector(`[data-slot="${slot}"]`)?.outerHTML ?? '';
 const items = (html: string, slot: string) => (section(html, slot).match(/<li\b/g) ?? []).length;
 const tabViews = (page: SubjectPageData) => subjectTabs(page).map((tab) => tab.view);
 
@@ -184,7 +188,7 @@ test("/@handle renders the agent's subject page, with the account's display name
   expect(page.template).toEqual({ scope: 'type', key: 'schema:Person' });
 
   const html = render(page, 'mira');
-  const header = /<div[^>]*data-slot="agent-header"[\s\S]*?(?=<nav|<section)/.exec(html)?.[0] ?? '';
+  const header = renderedDocument(html).querySelector('[data-slot="agent-header"]')!.outerHTML;
   expect(header).toMatch(/<h1[^>]*>Mira Okabe<\/h1>/);
   expect(header).toContain('@mira');
   expect(header).toContain('Reads on trains. Keeps lists.');
@@ -208,22 +212,22 @@ test("/@handle renders the agent's subject page, with the account's display name
 
 test('an agent with an account offers Posts, Reviews and Collections views beside Works and Characters, each a bounded page with a continuation', async () => {
   const novelistPage = await loaded('haruka');
-  expect(tabViews(novelistPage)).toEqual(['overview', 'posts', 'reviews', 'discussion', 'collections', 'details']);
+  expect(tabViews(novelistPage)).toEqual(['overview', 'posts', 'reviews', 'collections', 'details']);
   // The graph's views come from the subject; the others from the account.
   const overview = render(novelistPage, 'haruka');
   expect(overview).toContain('River Atlas');
   expect(overview).toContain('Captain Ume');
-  // Each preview is bounded by its limit and links to its view.
+  // Collection destinations stay gated until the client confirms exposure.
   for (const [slot, view] of [
     ['account-posts', 'posts'],
     ['account-reviews', 'reviews'],
     ['account-collections', 'collections'],
   ] as const) {
-    expect(items(overview, slot)).toBe(4);
-    expect(section(overview, slot)).toContain(`href="/en/@haruka/${view}"`);
+    expect(items(overview, slot), slot).toBe(view === 'collections' ? 3 : 4);
+    if (view === 'collections') expect(section(overview, slot)).not.toContain('href=');
+    else expect(section(overview, slot)).toContain(`href="/en/@haruka/${view}"`);
   }
-  for (const view of ['posts', 'reviews', 'discussion', 'collections', 'details'] as const)
-    expect(overview).toContain(`href="/en/@haruka/${view}"`);
+  for (const view of ['posts', 'reviews', 'details'] as const) expect(overview).toContain(`href="/en/@haruka/${view}"`);
 
   // A view is one bounded page of its list, and a continuation reads the rest through the list's own route.
   const prolific = await loaded('prolific');
@@ -235,16 +239,27 @@ test('an agent with an account offers Posts, Reviews and Collections views besid
   ] as const) {
     sent.length = 0;
     const first = await loaded('prolific', view);
-    expect(sent).toEqual([
-      `POST /v1/pages:read ${JSON.stringify({ target: { account: 'prolific', view }, languages: ['en'] })}`,
-    ]);
+    expect(sent.toSorted()).toEqual(
+      [
+        `POST /v1/pages:read ${JSON.stringify({ target: { account: 'prolific', view }, languages: ['en'] })}`,
+        `POST /v1/pages:read ${JSON.stringify({ target: { account: 'prolific' }, languages: ['en'] })}`,
+      ].toSorted(),
+    );
     const firstHtml = render(first, 'prolific', view, prolificTabs);
     expect(items(firstHtml, slot)).toBe(limit);
     expect(firstHtml).toMatch(new RegExp(`<h1[^>]*>${names[view]}</h1>`));
-    expect(firstHtml).toMatch(
-      /data-slot="continuation"[^>]*href="\?cursor=c\d+"|href="\?cursor=c\d+"[^>]*data-slot="continuation"/,
-    );
-    const cursor = /href="\?cursor=([^"]+)"/.exec(firstHtml)![1]!;
+    let cursor: string;
+    if (view === 'collections') {
+      expect(firstHtml).not.toContain('data-slot="continuation"');
+      const reads = Object.values(first.reads) as { body?: { collections?: unknown[]; next?: string } }[];
+      cursor = reads.find((read) => Array.isArray(read.body?.collections))?.body?.next ?? '';
+      expect(cursor).toMatch(/^c\d+$/);
+    } else {
+      const link = renderedDocument(firstHtml).querySelector('[data-slot="continuation"]');
+      const href = link?.getAttribute('href') ?? '';
+      expect(href).toMatch(/^\?cursor=c\d+$/);
+      cursor = href.slice('?cursor='.length);
+    }
     sent.length = 0;
     const next = await continueAgentList(client, first as never, decodeURIComponent(cursor));
     expect(sent).toHaveLength(1);
@@ -256,10 +271,10 @@ test('an agent with an account offers Posts, Reviews and Collections views besid
     expect(nextHtml).not.toContain('data-slot="continuation"');
   }
 
-  // A view is offered only with data, and only when the agent makes it public.
-  expect(tabViews(await loaded('plain'))).toEqual(['overview', 'discussion', 'details']);
+  // A public Reviews read can be empty. Hidden activity stays private.
+  expect(tabViews(await loaded('plain'))).toEqual(['overview', 'reviews', 'details']);
   const press = await loaded('lanternpress');
-  expect(tabViews(press)).toEqual(['overview', 'discussion', 'details']);
+  expect(tabViews(press)).toEqual(['overview', 'details']);
   expect(render(press, 'lanternpress')).not.toContain('data-slot="account-reviews"');
   // Hiding a view hides only that list: the others stay.
   expect(items(render(press, 'lanternpress'), 'account-posts')).toBe(2);
@@ -289,7 +304,7 @@ test("an account verified as a catalogue person or organization renders that sub
   expect(houseHtml).toContain('Paper Lanterns');
 
   // The page is the same either way: an unverified agent has the same sections from its own node.
-  expect(tabViews(await loaded('mira'))).toEqual(['overview', 'posts', 'reviews', 'discussion', 'details']);
+  expect(tabViews(await loaded('mira'))).toEqual(['overview', 'posts', 'reviews', 'details']);
 });
 
 test('an unknown handle, a reserved handle and a deleted account answer the same not-found page', async () => {

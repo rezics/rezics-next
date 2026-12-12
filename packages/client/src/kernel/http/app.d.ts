@@ -6,11 +6,13 @@ import { Admission, type AdmissionYield } from './admission.ts';
 import { type WriteRateLimiter } from '../access/write-rate.ts';
 import { type WriteRateStageOptions } from '../access/write-rate-stage.ts';
 export declare function REQUEST_DEADLINE_MS(): number;
-export declare function createApp({ pool, healthPool, requestDeadlineMs, admission, ingressBody, access, tokens, writeRate, rateAttribution, ratePeer, clock, }: {
+export declare function createApp({ pool, healthPool, requestDeadlineMs, admission, prepareJsonBodies, ingressBody, access, tokens, writeRate, rateAttribution, ratePeer, clock, }: {
     pool: Pool;
     healthPool?: Pool;
     requestDeadlineMs?: number;
     admission?: Admission;
+    /** Operation IDs whose unchanged raw JSON checks the listener prepares before accepting traffic. */
+    prepareJsonBodies?: readonly string[];
     ingressBody?: {
         permits: number;
         queue: number;

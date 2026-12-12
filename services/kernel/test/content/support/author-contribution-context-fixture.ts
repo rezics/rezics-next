@@ -1,3 +1,4 @@
+import { deliverAuthorItems } from './deliver-author-items.ts';
 import { fromPlainText, normalizeDocument } from '@rezics/document';
 import { STANDARD_QUESTION_ID } from '../../../src/rating/votes.ts';
 import { routeOf } from '../../../src/route/route.ts';
@@ -33,14 +34,15 @@ export async function createContextReview(
       title,
       body: fromPlainText(`${title} body`),
       licence: 'CC0-1.0',
-      boardId: fixture.boardId,
-      subjectIds: [subjectId],
+      placeId: fixture.placeId,
+      subjectId,
       voteCitation: citation,
       visibility: 'published',
     },
   });
   if (result.response.status !== 201)
     throw new Error(`Could not create review: ${result.response.status} ${result.text}`);
+  await deliverAuthorItems(result.value.thread.id, fixture.system.database.pool);
   return {
     threadId: result.value.thread.id as string,
     openingId: result.value.thread.firstPost.id as string,
@@ -78,6 +80,7 @@ export async function createContextReply(
   });
   if (result.response.status !== 201)
     throw new Error(`Could not create reply: ${result.response.status} ${result.text}`);
+  await deliverAuthorItems(result.value.post.id, fixture.system.database.pool);
   return { id: result.value.post.id as string, revisionId: result.value.post.revisionId as string };
 }
 
@@ -85,11 +88,10 @@ export async function setAuthorViews(
   fixture: ReviewLifecycleFixture,
   value: Readonly<{ posts: boolean; reviews: boolean }>,
 ): Promise<void> {
-  await fixture.admin.query('UPDATE access.account SET public_views=$3::jsonb WHERE route=$1 AND account_id=$2', [
-    routeOf(fixture.author.accountId),
-    fixture.author.accountId,
-    JSON.stringify(value),
-  ]);
+  await fixture.admin.query(
+    'UPDATE access.account SET public_views=public_views || $3::jsonb WHERE route=$1 AND account_id=$2',
+    [routeOf(fixture.author.accountId), fixture.author.accountId, JSON.stringify(value)],
+  );
 }
 
 export async function grantAuthorEditor(fixture: ReviewLifecycleFixture, editorId: string): Promise<void> {

@@ -29,7 +29,7 @@ function OpeningEntry({ failFirstReview = false }: { failFirstReview?: boolean }
     const opening = createRoute({
       getParentRoute: () => root,
       path: '/automated/open',
-      component: Route.options.component,
+      component: Route.options.component!,
     });
     return createRouter({
       history: createMemoryHistory({ initialEntries: ['/automated/open'] }),

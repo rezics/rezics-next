@@ -199,7 +199,15 @@ test('reader image ports receive full independent occurrences and concealed imag
         },
         {
           type: 'image',
-          attrs: { id: 'concealed', src: 'same-media', alt: 'Concealed', width: 320, height: 160, conceal: true },
+          attrs: {
+            id: 'concealed',
+            src: 'same-media',
+            alt: 'Hidden description',
+            title: 'Hidden title',
+            width: 320,
+            height: 160,
+            conceal: true,
+          },
         },
       ],
     },
@@ -228,7 +236,8 @@ test('reader image ports receive full independent occurrences and concealed imag
   ]);
   expect(html).toContain('Admitted preview');
   expect(html).toContain('Reveal image');
-  expect(html).toContain('Concealed');
+  expect(html).not.toContain('Hidden description');
+  expect(html).not.toContain('Hidden title');
 });
 
 test('local accepted previews never enter JSON and revoke on removal, source replacement and visit retirement', () => {

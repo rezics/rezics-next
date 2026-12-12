@@ -188,6 +188,8 @@ test(
         expect(editor.state.doc.eq(bold)).toBe(true);
         const boldHistoryEnd = performance.now();
         editor.view.dispatch(closeHistory(editor.state.tr));
+        // Native redo moves the caret to a changed mark. Select the full document again before clearing.
+        editor.commands.setTextSelection({ from: 1, to: bold.content.size - 1 });
         const clearStart = performance.now();
         markCommands.find((command) => command.id === 'clearFormatting')!.run(editor, () => undefined);
         const cleared = performance.now();

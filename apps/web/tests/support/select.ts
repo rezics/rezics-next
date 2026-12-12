@@ -80,16 +80,17 @@ export async function selectOptions(trigger: Element | null): Promise<HTMLElemen
   }
 }
 
-/** Installed Base UI items expose their label. A data-value is usable only when explicitly supplied. */
-export async function chooseSelect(trigger: Element | null, choice: string): Promise<void> {
+/** Installed Base UI items expose their label. Use the option index for repeated labels in distinct groups. */
+export async function chooseSelect(trigger: Element | null, choice: string | number): Promise<void> {
   const control = selectControl(trigger);
   // Retained callbacks test attempts against disabled controls as well as enabled ones.
   if (disabled(control) || control.getAttribute('aria-readonly') === 'true') return;
   try {
     const options = await openOptions(control);
-    const matches = options.filter(
-      (item) =>
-        item.dataset.value === choice || (item.getAttribute('aria-label') ?? item.textContent?.trim()) === choice,
+    const matches = options.filter((item, index) =>
+      typeof choice === 'number'
+        ? index === choice
+        : item.dataset.value === choice || (item.getAttribute('aria-label') ?? item.textContent?.trim()) === choice,
     );
     const option = matches[0];
     if (!option || matches.length !== 1)

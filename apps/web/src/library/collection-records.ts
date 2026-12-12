@@ -36,7 +36,10 @@ export async function readCollectionViewerActions(
 ): Promise<CollectionViewerActions> {
   try {
     const input: ViewerActionsInput = { resources: [{ type: 'library.collection', id }] };
-    const result = await client.viewerActions.post(input, authorization ? { headers: { authorization } } : {});
+    const result = await client.viewerActions.post(input, {
+      ...(authorization ? { headers: { authorization } } : {}),
+      fetch: { cache: 'no-store', redirect: 'manual' },
+    });
     if (result.error || result.status !== 200) return { state: 'unavailable' };
     const resource = result.data?.resources.find((value) => value.type === 'library.collection' && value.id === id);
     return resource && 'viewerActions' in resource
@@ -451,6 +454,7 @@ export async function readCollectionFollow(
   try {
     const result = await client.follows({ targetId: collectionId }).get({
       query: { view: 'FULL' },
+      fetch: { cache: 'no-store', redirect: 'manual' },
       headers: { authorization },
     });
     const status = typeof result.status === 'number' ? result.status : result.error?.status;

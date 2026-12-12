@@ -176,7 +176,10 @@ function journey(system: NativeContentSystem, writer: ContentCredential) {
         occurrence: { occurrenceId, kind: 'chapter', availability: 'available', title: chapterTitle },
       });
       expect(result.occurrence).toHaveProperty('target', target);
-      expect(result.document).toEqual(documentEvidence(draft, authorId));
+      expect(result.document).toEqual({
+        ...documentEvidence(draft, authorId),
+        ...('documentId' in target ? { subjectIds: draft.subjectIds } : {}),
+      });
       expect(JSON.stringify(result)).not.toContain(draft.title);
     }
 

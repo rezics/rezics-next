@@ -1,12 +1,24 @@
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
+import { renderToStaticMarkup as render } from 'react-dom/server';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { LibraryApplicationContext } from '../src/library/application';
+import { libraryApplication } from '../src/session/library-application';
 import { withPlatformClosedRecognition } from '../src/kernel/platform-closed.ts';
 import { DynamicCollectionPage } from '../src/library/dynamic-collection-page.tsx';
 import { m } from '../src/paraglide/messages.js';
 import { dynamicCollectionTitle } from '../src/library/dynamic-collection.ts';
 import { loadDynamicMembers, loadEditableCollectionPage } from '../src/library/collection-load.ts';
+
+function renderToStaticMarkup(content: React.ReactNode) {
+  return render(
+    createElement(QueryClientProvider, {
+      client: new QueryClient(),
+      children: createElement(LibraryApplicationContext, { value: libraryApplication }, content),
+    }),
+  );
+}
 
 const stamp = '2026-10-29T00:00:00.000Z';
 const locales = ['en', 'ja', 'zh-Hans'] as const;

@@ -11,13 +11,16 @@ export type ScopeRuntime = Omit<Parameters<typeof createSearchScopeSource>[0], '
     realmSubjectsForReader?: (reader: LeafOptions) => RealmSubjectSource | undefined;
     library?: SearchLibraryScopePort;
 };
+export type BoundScopeRuntime = ScopeRuntime & {
+    runIndexRequest<T>(metered: ScopeRuntime['client'], read: () => Promise<T>): Promise<T>;
+};
 /**
  * INTERNAL constructor handoff. Only createSearchService in search/service.ts may call this,
  * with its resolved pool, client, prefix, source and release reader. Never register an injected
  * service, clone or mock, and never expose this runtime to a scope consumer.
  * Registration records ownership; it asserts no canonical, source or evidence capability.
  */
-export declare function registerSearchScopeRuntime(service: SearchService, runtime: ScopeRuntime): void;
+export declare function registerSearchScopeRuntime(service: SearchService, runtime: BoundScopeRuntime): void;
 /** Only the constructor's installed public runtime can admit a complete Zone window. */
 export declare function readCompleteBookWindow(service: SearchService, options: LeafOptions, releaseDigest: string, pageSize: number, allowance: WorkAllowance): Promise<CompleteBookWindow>;
 /**

@@ -20,7 +20,7 @@
  * Current candidate index retains only current owned IDs and original request
  * attachment/signature, not history or adopted community statements. Page seeks
  * exact source/external/group plus exclusive candidate cursor, <=100 entries.
- * At most 100 current/pending candidates per group, 300 per record, bounded
+ * At most 640 current/pending facts and 100 each for summary and cover, bounded
  * request/status bytes; historical journals may remain keyed, never scanned by
  * current operations. Rejections are atomic and diagnostics never echo inputs.
  *
@@ -52,8 +52,8 @@ export const CAPS = {
   responseBytes: 65536,
   depth: 32,
   page: 100,
-  groupCandidates: 100,
-  recordCandidates: 300,
+  factCandidates: 640,
+  recordCandidates: 840,
 } as const;
 export interface Owner {
   source: string;

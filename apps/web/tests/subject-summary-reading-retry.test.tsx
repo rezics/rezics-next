@@ -1,3 +1,4 @@
+import { chooseSelect, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { act, type ReactNode } from 'react';
@@ -52,6 +53,11 @@ test('an explicit missing synopsis reports failed retry and accepts only its exa
     getComputedStyle: window.getComputedStyle.bind(window),
     requestAnimationFrame: window.requestAnimationFrame.bind(window),
     cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
+    HTMLButtonElement: window.HTMLButtonElement,
+    HTMLInputElement: window.HTMLInputElement,
+    PointerEvent: window.PointerEvent,
+    MouseEvent: window.MouseEvent,
+    KeyboardEvent: window.KeyboardEvent,
     IS_REACT_ACT_ENVIRONMENT: true,
   };
   const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
@@ -164,17 +170,18 @@ test('an explicit missing synopsis reports failed retry and accepts only its exa
     readPublicSubjectDocument.mockReset();
     readPublicSubjectDocument.mockResolvedValue({ ok: false });
     await show();
-    const select = host.querySelector('select') as HTMLSelectElement;
-    expect(select.value).toBe(missing.id);
+    const select = host.querySelector('[id$="-synopsis-choice"]');
+    expect(selectValue(select)).toBe(missing.id);
     expect(host.textContent).toContain('not available yet');
-    select.value = other.id;
-    await act(async () => select.dispatchEvent(new window.Event('change', { bubbles: true })));
+    await chooseSelect(select, 1);
+    expect(selectValue(select)).toBe(other.id);
     expect(host.textContent).toContain('Other language body.');
     expect(readPublicSubjectDocument).not.toHaveBeenCalled();
-    select.value = missing.id;
-    await act(async () => select.dispatchEvent(new window.Event('change', { bubbles: true })));
+    await chooseSelect(select, 0);
+    expect(selectValue(select)).toBe(missing.id);
     const retry = host.querySelector('[data-slot="subject-text-unavailable"] a') as HTMLAnchorElement;
-    expect(retry.textContent).toContain('Retry');
+    const { m } = await import('../src/paraglide/messages.js');
+    expect(retry.textContent).toBe(m.subject_synopsis_retry({}, { locale: 'en' }));
     await act(async () => {
       retry.click();
       await Promise.resolve();
@@ -203,11 +210,11 @@ test('an explicit missing synopsis reports failed retry and accepts only its exa
       (host.querySelector('[data-slot="subject-text-unavailable"] a') as HTMLAnchorElement).click();
       await Promise.resolve();
     });
-    select.value = other.id;
-    await act(async () => select.dispatchEvent(new window.Event('change', { bubbles: true })));
+    await chooseSelect(select, 1);
+    expect(selectValue(select)).toBe(other.id);
     expect(retiredSignal?.aborted).toBe(true);
-    select.value = missing.id;
-    await act(async () => select.dispatchEvent(new window.Event('change', { bubbles: true })));
+    await chooseSelect(select, 0);
+    expect(selectValue(select)).toBe(missing.id);
     readPublicSubjectDocument.mockImplementationOnce((input) => {
       currentSignal = input.signal;
       return new Promise((resolve) => (finishCurrent = resolve));

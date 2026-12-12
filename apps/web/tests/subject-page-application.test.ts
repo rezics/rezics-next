@@ -1,13 +1,9 @@
 import { expect, test } from 'bun:test';
 import type { Release } from '@rezics/definitions';
 
-const [{ pageRenderBinding }, { installSemanticRenderPort, selectSubjectPageProfiles }] = await Promise.all([
-  import('../src/features/catalogue/page-render-binding'),
-  import('../src/features/pages/subject-page-application'),
-]);
+import { selectSubjectPageProfiles } from '../src/features/pages/subject-page-composition';
 
-test('the installed Semantic binding selects current Subject profiles from released definitions', () => {
-  installSemanticRenderPort(pageRenderBinding);
+test('the Subject page composition selects current Subject profiles from released definitions', () => {
   const definitions = {
     types: {
       'schema:VideoGame': { bases: [], properties: ['schema:gamePlatform'] },

@@ -95,5 +95,9 @@ test('evidence contract exports only the verifier and has no runtime dependencie
   const transpiler = new Bun.Transpiler({ loader: 'ts', target: 'bun' });
   expect(transpiler.scanImports(source)).toEqual([]);
   expect(transpiler.scan(transpiler.transformSync(source)).exports).toEqual(['createRecoveryEstablishmentVerifier']);
-  expect(Object.keys(auth).filter((name) => /recovery/i.test(name))).toEqual(['createRecoveryEstablishmentVerifier']);
+  expect(
+    Object.keys(auth)
+      .filter((name) => /recovery/i.test(name))
+      .sort(),
+  ).toEqual(['createRecoveryEstablishmentVerifier', 'readRecoveryCopySource', 'readRecoveryCopySourcePage']);
 });

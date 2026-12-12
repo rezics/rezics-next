@@ -3,7 +3,7 @@ import { createPurchaseReaderOrigin, purchaseHistoryHref, type PurchaseHistoryPo
 import { Exposure } from '../kernel/exposure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { useRouter } from '@tanstack/react-router';
-import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import type { CurrentEntitlement, OrderPageData, Settlement } from './order';
@@ -77,12 +77,21 @@ function OrderReceipt(
   },
 ) {
   const { locale, session, benefit, budget } = props;
-  const [loaded, setLoaded] = useState(props.order);
-  const [order, setOrder] = useState(props.order);
-  if (loaded !== props.order) {
-    setLoaded(props.order);
-    setOrder(props.order);
-  }
+  // Keep the loader identity and its status updates in one queue. React may replay a pending
+  // poll after a synchronous loader replacement, even when the order ID did not change.
+  const [receipt, setReceipt] = useState({ loaded: props.order, order: props.order });
+  if (receipt.loaded !== props.order) setReceipt({ loaded: props.order, order: props.order });
+  const { order } = receipt;
+  const setOrder = useCallback<Dispatch<SetStateAction<OrderPageData>>>(
+    (update) => {
+      setReceipt((current) => {
+        if (current.loaded !== props.order) return current;
+        const next = typeof update === 'function' ? update(current.order) : update;
+        return next === current.order ? current : { ...current, order: next };
+      });
+    },
+    [props.order],
+  );
   // The loaded access result can belong to its first actual viewer only. Re-admission or viewer ABA
   // needs a fresh page result before it can advertise protected use again; history remains a receipt.
   const [access, setAccess] = useState(() => ({
@@ -295,7 +304,7 @@ function OrderLifetime({
       release();
       stop();
     };
-  }, [shouldPoll, order.id, order.offerId, refreshQueued, origin]);
+  }, [shouldPoll, order.id, order.offerId, refreshQueued, origin, setOrder]);
 
   const pending = openSettlement.has(order.settlement);
   const canceled = checkout === 'canceled' && order.settlement !== 'paid';

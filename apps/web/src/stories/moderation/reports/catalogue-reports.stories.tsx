@@ -35,7 +35,7 @@ const reports: CatalogueReport[] = [
     resolvedAt: '2026-10-28T09:00:00.000Z',
   },
 ];
-const loaded: CatalogueReportsPageState = {
+const loaded: Extract<CatalogueReportsPageState, { state: 'loaded' }> = {
   state: 'loaded',
   reports,
   next: 'native-catalogue-cursor-next',

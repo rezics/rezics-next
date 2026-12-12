@@ -31,7 +31,7 @@ const categorySubjectPage: FakeRoute['story'] = async ({ request }) => {
   const languages = languageList(input.languages);
   const { realm, publications } = interfaceRealmHome(false, languages);
   const summary = publications.items.find(({ publication }) => publication.subjectId === subject)?.summary;
-  if (!summary?.label) return;
+  if (!summary?.label || !realm.contextId) return;
   const { id, type, label } = summary;
   const { release, digest } = classicBookDefinitions;
   const context: SelectedContext = {

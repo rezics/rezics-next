@@ -2,7 +2,12 @@ import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, StrictMode, createElement, type ReactNode } from 'react';
 import * as start from '../.storybook/react-start';
-import type { ProfileReadResult, ProfileSaveResult, ProfileValues } from '../src/settings/profile-model';
+import {
+  profileChanges,
+  type ProfileReadResult,
+  type ProfileSaveResult,
+  type ProfileValues,
+} from '../src/settings/profile-model';
 import type { ProfileAttempt, ProfileEditor } from '../src/settings/profile-write';
 import { createBrowserSettingsAmbient } from '../src/settings/adapters/ambient';
 import { performanceAmbientTree } from './performance-ambient';
@@ -29,7 +34,8 @@ const accountA = '019a0000-0000-7000-8000-000000000101';
 const accountB = '019a0000-0000-7000-8000-000000000102';
 const avatarId = '019a0000-0000-7000-8000-000000000201';
 const readRequests: Deferred<ProfileReadResult>[] = [];
-const saveRequests: { attempt: ProfileAttempt; headers: Headers; result: Deferred<ProfileSaveResult> }[] = [];
+type ProfileCommand = Pick<ProfileAttempt, 'before' | 'after' | 'idempotencyKey'>;
+const saveRequests: { attempt: ProfileCommand; headers: Headers; result: Deferred<ProfileSaveResult> }[] = [];
 const uploadRequests: {
   accountId: string;
   file: File;
@@ -43,7 +49,7 @@ function readProfileBoundary() {
   return request.promise;
 }
 
-function saveProfileBoundary(input: { data: ProfileAttempt; headers?: HeadersInit }) {
+function saveProfileBoundary(input: { data: ProfileCommand; headers?: HeadersInit }) {
   const request = { attempt: input.data, headers: new Headers(input.headers), result: deferred<ProfileSaveResult>() };
   saveRequests.push(request);
   return request.result.promise;
@@ -72,7 +78,7 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 mock.module('../src/settings/actions', () => ({ readProfile: readProfileBoundary, saveProfile: saveProfileBoundary }));
 mock.module('../src/threads/upload', () => ({
   createMediaReservationIntent: () => undefined,
-  readSiteAvatarUploadAdvice: async () => avatarAdvice(),
+  readSiteAvatarUploadAdvice: async () => ({ ok: true, body: avatarAdvice(), status: 200, responseTime: Date.now() }),
   UploadRefusal: MockUploadRefusal,
   uploadAvatar: uploadAvatarBoundary,
   resumeReplyImageUpload: uploadAvatarBoundary,
@@ -129,7 +135,6 @@ function avatarAdvice() {
 
 const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
-// This complete supported-reader journey is authored for the landing acceptance and intentionally UNRUN here.
 test('the connected Profile and Public activity journey shares safe reads and permanently retires replaced owners', async () => {
   readRequests.length = 0;
   saveRequests.length = 0;
@@ -188,7 +193,7 @@ test('the connected Profile and Public activity journey shares safe reads and pe
       routerApi,
       sessionApi,
       profileApi,
-      settingsContent,
+      { settingsContent },
       activityApi,
       hookApi,
       accountApi,
@@ -236,7 +241,7 @@ test('the connected Profile and Public activity journey shares safe reads and pe
       return createElement(
         'main',
         null,
-        createElement(ProfileSection, { content: settingsContent.settingsContent }),
+        createElement(ProfileSection, { content: settingsContent }),
         createElement(PublicViewsSection, { mediaFailure: settingsContent.mediaFailure }),
         createElement(Probe),
         createElement(Probe),
@@ -267,7 +272,13 @@ test('the connected Profile and Public activity journey shares safe reads and pe
     };
     const render = async (node: ReactNode = createElement(RouterProvider, { router })) =>
       act(async () => {
-        root!.render(createElement(QueryClientProvider, { client: client! }, createElement(StrictMode, null, node)));
+        root!.render(
+          createElement(
+            QueryClientProvider,
+            { client: client! },
+            createElement(StrictMode, null, performanceAmbientTree(node)),
+          ),
+        );
         await Promise.resolve();
       });
     const until = async (predicate: () => boolean, label: string) => {
@@ -342,7 +353,7 @@ test('the connected Profile and Public activity journey shares safe reads and pe
       renderToStaticMarkup(
         performanceAmbientTree(
           createElement(ProfileCard, {
-            content: settingsContent.settingsContent,
+            content: settingsContent,
             editor: readOnlyEditor,
             writable: false,
             readable: true,
@@ -446,7 +457,7 @@ test('the connected Profile and Public activity journey shares safe reads and pe
     const profileCommand = saveRequests[profileSaveCount]!;
     expect(profileCommand.attempt.before.accountId).toBe(accountA);
     expect(profileCommand.attempt.after.accountId).toBe(accountA);
-    expect(profileCommand.attempt.patch).toEqual({
+    expect(profileChanges(profileCommand.attempt.before, profileCommand.attempt.after)).toEqual({
       displayName: 'Updated organization',
       biography: 'Updated biography',
       links: [{ label: 'Updated site', url: 'https://updated.example.test' }],
@@ -494,8 +505,10 @@ test('the connected Profile and Public activity journey shares safe reads and pe
     await click(button(m.settings_profile_save_activity()));
     await until(() => saveRequests.length === viewSaveCount + 1, 'the public activity command');
     const viewCommand = saveRequests[viewSaveCount]!;
-    expect(viewCommand.attempt.scope).toBe('views');
-    expect(viewCommand.attempt.patch).toEqual({ publicViews: { reviews: false } });
+    expect(writableEditor.snapshot().attempt?.scope).toBe('views');
+    expect(profileChanges(viewCommand.attempt.before, viewCommand.attempt.after)).toEqual({
+      publicViews: { reviews: false },
+    });
     expect(viewCommand.headers.get('X-CSRF-Token')).toBe('csrf-secret-one');
     const viewsAfter = viewCommand.attempt.after;
     const viewsReadback = readRequests.length;
@@ -511,7 +524,9 @@ test('the connected Profile and Public activity journey shares safe reads and pe
     await click(button(m.settings_profile_save_activity()));
     await until(() => saveRequests.length === speakerSaveCount + 1, 'organization speaker listing command');
     const speakerCommand = saveRequests[speakerSaveCount]!;
-    expect(speakerCommand.attempt.patch).toEqual({ speakersListed: true });
+    expect(profileChanges(speakerCommand.attempt.before, speakerCommand.attempt.after)).toEqual({
+      speakersListed: true,
+    });
     const speakersAfter = speakerCommand.attempt.after;
     const speakerReadback = readRequests.length;
     await resolveWrite(speakerSaveCount, { ok: true, profile: speakersAfter }, speakersAfter);
@@ -524,8 +539,14 @@ test('the connected Profile and Public activity journey shares safe reads and pe
     const uncertainWrite = saveRequests.length;
     await click(button(m.settings_profile_save()));
     await until(() => saveRequests.length === uncertainWrite + 1, 'the original uncertain command');
-    const originalAttempt = saveRequests[uncertainWrite]!.attempt;
-    expect(originalAttempt.patch).toEqual({
+    const originalAttempt = writableEditor.snapshot().attempt!;
+    const originalCommand = saveRequests[uncertainWrite]!.attempt;
+    expect(originalCommand).toEqual({
+      before: originalAttempt.before,
+      after: originalAttempt.after,
+      idempotencyKey: originalAttempt.idempotencyKey,
+    });
+    expect(profileChanges(originalAttempt.before, originalAttempt.after)).toEqual({
       displayName: 'Current organization',
       biography: 'Uncertain original command',
     });
@@ -542,7 +563,7 @@ test('the connected Profile and Public activity journey shares safe reads and pe
     const retryWrite = saveRequests.length;
     await click(button(m.settings_profile_retry_save()));
     await until(() => saveRequests.length === retryWrite + 1, 'the exact original retry');
-    expect(saveRequests[retryWrite]!.attempt).toBe(originalAttempt);
+    expect(saveRequests[retryWrite]!.attempt).toEqual(originalCommand);
     expect(saveRequests[retryWrite]!.attempt.idempotencyKey).toBe(originalAttempt.idempotencyKey);
     expect(saveRequests[retryWrite]!.headers.get('X-CSRF-Token')).toBe('csrf-secret-one');
     const retryAfter = originalAttempt.after;
@@ -794,7 +815,7 @@ test('the connected Profile and Public activity journey shares safe reads and pe
         createElement(
           'div',
           null,
-          createElement(ProfileCard, { content: settingsContent.settingsContent, editor: standalone }),
+          createElement(ProfileCard, { content: settingsContent, editor: standalone }),
           createElement(PublicViewsCard, { editor: standalone }),
         ),
       ),
@@ -812,7 +833,7 @@ test('the connected Profile and Public activity journey shares safe reads and pe
         createElement(
           'div',
           null,
-          createElement(ProfileCard, { content: settingsContent.settingsContent, editor: standalone, writable: false }),
+          createElement(ProfileCard, { content: settingsContent, editor: standalone, writable: false }),
           createElement(PublicViewsCard, { editor: standalone, writable: false }),
         ),
       ),
@@ -825,7 +846,7 @@ test('the connected Profile and Public activity journey shares safe reads and pe
           'div',
           null,
           createElement(ProfileCard, {
-            content: settingsContent.settingsContent,
+            content: settingsContent,
             editor: standalone,
             writable: false,
             readable: true,

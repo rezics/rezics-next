@@ -805,6 +805,7 @@
       ],
       "facets": [
         "schema:author",
+        "schema:character",
         "schema:genre",
         "schema:keywords",
         "wdt:P179",

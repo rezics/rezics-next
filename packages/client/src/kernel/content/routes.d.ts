@@ -11,6 +11,8 @@ export type Dependencies = ContentCommandDependencies & ContentBoardDependencies
     now: () => number;
     id: () => string;
 }>;
+/** First-page lists and the first reply share a listener with concurrent readers. */
+export declare function prepareContentHttpValidators(): void;
 export declare function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependencies: Dependencies): import("elysia/types").AddRoute<"", "local", import("elysia").DefaultSingleton, {
     typebox: {};
     error: [{

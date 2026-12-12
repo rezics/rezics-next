@@ -4,21 +4,17 @@ import type { SessionEnv } from '../src/session/client.ts';
 import type { SessionStore } from '../src/session/store.ts';
 import { loadReader } from '../src/subject/load-reader.ts';
 import { defaultReader } from '../src/subject/reader.ts';
-import recording from '../src/kernel/recorded/agent-page.json';
+import { profilePage } from '../src/stories/account/profile/fixtures';
 import { createFakeKernelFetch, type FakeKernelCall } from '../src/kernel/fake.ts';
 import fixtures from '../src/kernel/fixtures.json';
-import { loadAgentPage } from '../src/features/pages/agent.tsx';
+import { loadAgentPages } from '../src/features/pages/agent.tsx';
 import { agentPageHead, agentPagePaths, agentPathView, agentViewAvailable } from '../src/features/pages/agent-page.ts';
 import { pageLinks } from '../src/shell/head.ts';
 
 type Page = Parameters<typeof agentPageHead>[0];
 
 function page(kind: 'actor' | 'organization' = 'actor', avatar = true): Page {
-  const recorded = structuredClone(recording);
-  const value = {
-    ...recorded,
-    account: { id: recorded.account, handle: recorded.handle },
-  } as unknown as Page;
+  const value = profilePage({ verified: true }) as Page;
   const reads = value.reads as Record<string, { status: number; body: any }>;
   const accountRead = Object.values(reads).find((read) => Array.isArray(read.body?.accounts))!;
   const account = accountRead.body.accounts[0];
@@ -174,9 +170,7 @@ test('agent page kernel reads keep the same bound and split reader preferences a
         }) as typeof fetch,
       });
 
-      const pageRead = loadAgentPage(client, 'haruka', view);
-      const overviewRead = view ? loadAgentPage(client, 'haruka') : Promise.resolve(undefined);
-      const [page, overview] = await Promise.all([pageRead, overviewRead]);
+      const [page, overview] = await loadAgentPages(client, 'haruka', view, 'en');
       expect(page.kind).toBe('page');
       if (view) expect(overview?.kind).toBe('page');
       const expectedPublicReads = view ? 2 : 1;

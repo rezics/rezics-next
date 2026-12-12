@@ -1,4 +1,4 @@
-import { useRouter, type AnyRouter } from '@tanstack/react-router';
+import { useRouter, type AnyRouter, type RouterHistory } from '@tanstack/react-router';
 import { useLayoutEffect } from 'react';
 import { isLocale } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
@@ -27,14 +27,15 @@ export function openSubjectReview(
   review: string,
   keyboard: boolean,
 ) {
-  const from = router.history.location;
+  const history: RouterHistory = router.history;
+  const from = history.location;
   const detailKey = from.state.__TSR_key;
   if (!scope || !detailKey) return router.navigate({ href: review });
   if (router.state.resolvedLocation?.state.__TSR_key !== detailKey || from.href.split(/[?#]/, 1)[0] !== detail) return;
   if (from.href !== detail) return router.navigate({ href: review });
 
   origins.delete(scope.key);
-  const stop = router.history.subscribe(({ location, action }) => {
+  const stop = history.subscribe(({ location, action }) => {
     stop();
     const reviewKey = location.state.__TSR_key;
     if (

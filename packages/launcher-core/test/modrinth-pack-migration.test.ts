@@ -426,15 +426,19 @@ test('keeps a downloading migration invisible and rejects a selected world repla
 });
 
 test.skipIf(process.platform === 'win32')('refuses to copy worlds used by an active overlapping game', async () => {
-  const { directory, launcher, source, game, next, incoming, staging } = await setup();
+  const { directory, launcher, instances, source, game, next, incoming, staging } = await setup();
   const script = join(directory, 'running-fixture');
   await writeFile(script, '#!/bin/sh\nexec sleep 20\n', { mode: 0o700 });
   const local = await launcher.importInstance({
     kind: 'local',
     name: 'Sharing the world directory',
     executable: script,
-    workingDirectory: game,
+    workingDirectory: directory,
   });
+  // Current imports cannot select managed storage. An existing profile can still have an overlapping save root.
+  const stored = await instances.find(local.id);
+  if (stored.kind !== 'local') throw new Error('Expected a local game');
+  await instances.write({ ...stored, saveDirectory: join(game, 'saves') });
   const finished = Promise.withResolvers<void>();
   let notices = 0;
   const detach = launcher.subscribe((session) => {

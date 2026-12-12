@@ -1,4 +1,4 @@
-import { selectTrigger, chooseSelect } from './support/select';
+import { selectTrigger, chooseSelect, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement, StrictMode } from 'react';
@@ -575,7 +575,9 @@ test('the StrictMode Settings page retires synchronous away/back callbacks and r
   });
   const router = createRouter({
     routeTree: route,
-    history: createMemoryHistory({ initialEntries: ['/en/settings?managedAccount=invalid&source=email#notifications'] }),
+    history: createMemoryHistory({
+      initialEntries: ['/en/settings?managedAccount=invalid&source=email#notifications'],
+    }),
   });
   await router.load();
   const host = window.document.createElement('div');
@@ -589,7 +591,9 @@ test('the StrictMode Settings page retires synchronous away/back callbacks and r
         createElement(
           StrictMode,
           null,
-          performanceAmbientTree(createElement(QueryClientProvider, { client }, createElement(RouterProvider, { router }))),
+          performanceAmbientTree(
+            createElement(QueryClientProvider, { client }, createElement(RouterProvider, { router })),
+          ),
         ),
       );
     });
@@ -618,7 +622,9 @@ test('the StrictMode Settings page retires synchronous away/back callbacks and r
     });
     await act(async () => {
       root.render(
-        performanceAmbientTree(createElement(QueryClientProvider, { client }, createElement(RouterProvider, { router }))),
+        performanceAmbientTree(
+          createElement(QueryClientProvider, { client }, createElement(RouterProvider, { router })),
+        ),
       );
     });
     const fresh = host.querySelector('#notifications [role="switch"]');
@@ -981,6 +987,7 @@ for (const [name, transition] of Object.entries(transitions)) {
     const pendingRow = deferred<{ ok: true; value: typeof collection }>();
     const pendingVerification = deferred<VerificationSnapshot>();
     const pendingList = deferred<{ ok: true; value: { collections: (typeof collection)[]; next: null } }>();
+    const verificationStarted = Promise.withResolvers<void>();
     let dispatched = 0;
     let confirmed = 0;
     const preferences = accountPreferenceIO(
@@ -1041,6 +1048,7 @@ for (const [name, transition] of Object.entries(transitions)) {
       verificationRecoveryIO(h.owner, h.client, settingsAmbient, {
         read: () => {
           dispatched++;
+          verificationStarted.resolve();
           return pendingVerification.promise;
         },
         request: async () => {
@@ -1055,6 +1063,9 @@ for (const [name, transition] of Object.entries(transitions)) {
       h.owner.isCurrent,
     );
     const loading = [notices.reload(), row.reload(), pager.load(), verification.reload()];
+    // Verification cancels prior reads asynchronously. Retire only after all four transports have started.
+    await Promise.race([verificationStarted.promise, loading[3]]);
+    expect(dispatched).toBe(4);
     expect(notices.snapshot().phase).toBe('reloading');
     const before = [row.snapshot(), pager.snapshot(), verification.snapshot()];
     try {
@@ -1397,7 +1408,7 @@ test('standalone injected CollectionRow has usable controls, exact uncertain ret
     expect(JSON.stringify(calls[1])).toBe(bytes);
     expect(Object.isFrozen(original)).toBe(true);
     expect(reads).toBe(1);
-    expect(select.textContent).toBe(m.settings_privacy_unlisted());
+    expect(selectValue(select)).toBe('unlisted');
     expect(host.textContent).toContain(m.settings_privacy_current({ visibility: m.settings_privacy_public() }));
     expect(host.textContent).toContain(m.settings_privacy_review_title());
     await render(null);
@@ -1458,7 +1469,7 @@ for (const invalid of ['null-token', 'query-error', 'retired', 'missing-query', 
           // This viewer may still see the collection, but cannot change it.
           const select = selectTrigger(host);
           expect(select.disabled).toBe(true);
-          expect(select.textContent).toBe(m.settings_privacy_private());
+          expect(selectValue(select)).toBe('private');
           await choose(select, m.settings_privacy_public());
         } else {
           expect(host.querySelector('[role="combobox"]')).toBeNull();

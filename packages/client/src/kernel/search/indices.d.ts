@@ -34,6 +34,7 @@ declare function readPhysicalSearchIdentity(search: OpenSearch, index: string, a
     observeResponse?(body: unknown): void;
     lexical?: boolean;
     requireDiscoveryFormat?: true;
+    strictAlias?: true;
     servingCopies?: true;
     bookRankBirth?: true;
 }): Promise<DiscoveryPhysicalIdentity | null>;
@@ -46,6 +47,7 @@ type DiscoveryPhysicalTarget = Readonly<{
     uuid: string;
     incarnation: string;
 }>;
+export declare function currentDiscoveryAliasMatches(search: OpenSearch, target: DiscoveryPhysicalTarget): Promise<boolean>;
 export declare function discoveryPhysicalTargetMatches(search: OpenSearch, target: DiscoveryPhysicalTarget, mode?: 'current' | 'historical' | 'canonical'): Promise<boolean>;
 export declare function matchDiscoveryPhysicalTarget(search: OpenSearch, target: DiscoveryPhysicalTarget, mode?: 'current' | 'historical' | 'canonical', servingCopies?: true): Promise<DiscoveryPhysicalIdentity | null>;
 type BookPhysicalRead = Readonly<{

@@ -27,6 +27,7 @@ const dependencies = [
   '@noble/hashes',
   'canonicalize',
   'typebox',
+  'typebox-historical',
   'recheck',
   'recheck-historical',
 ];

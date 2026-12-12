@@ -823,6 +823,21 @@ export function RichTextEditor({
     renderedProfile.current === value.profile &&
     documentEpoch.current === mediaEpoch &&
     mediaSource.current === mediaVisitKey;
+  // ProseMirror clears view.composing before invoking its handler when the incoming
+  // event reports isComposing=false. Remember the editor state at the DOM boundary.
+  const composingInputs = useMemo(() => new WeakSet<Event>(), []);
+  useLayoutEffect(() => {
+    if (!editor || editor.isDestroyed) return;
+    const view = editor.view;
+    const dom = view.dom;
+    const rememberComposition = (event: Event) => {
+      if (view.composing) composingInputs.add(event);
+      else composingInputs.delete(event);
+    };
+    dom.addEventListener('beforeinput', rememberComposition, true);
+    return () => dom.removeEventListener('beforeinput', rememberComposition, true);
+  }, [editor, composingInputs]);
+
   const handleHistoryInput = useCallback(
     (view: EditorView, event: Event): boolean => {
       const input = event as InputEvent;
@@ -833,6 +848,7 @@ export function RichTextEditor({
         event.defaultPrevented ||
         !event.cancelable ||
         input.isComposing ||
+        composingInputs.has(event) ||
         !isCurrent() ||
         !editor ||
         view !== editor.view ||
@@ -847,7 +863,7 @@ export function RichTextEditor({
       event.preventDefault();
       return true;
     },
-    [editor, isCurrent],
+    [editor, isCurrent, composingInputs],
   );
   const isCurrentLinkRange = useCallback(
     (range: LinkVisitRange) => {

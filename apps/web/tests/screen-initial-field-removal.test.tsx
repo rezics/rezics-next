@@ -1,3 +1,5 @@
+import { chooseSelect } from './support/select';
+import { QueryClient } from '@tanstack/react-query';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
@@ -44,8 +46,15 @@ test('Screen initial facts recover removals and focus only current keyboard addi
     Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   mock.module('cloudflare:workers', () => ({ env: {} }));
   const { createRoot } = await import('react-dom/client');
-  const { ScreenInitialFields, screenCreationControl, screenRowId } =
-    await import('../src/features/catalogue/screen-profile-fields');
+  const { PageVisitQueryProvider } = await import('./helpers/page-visit');
+  const { catalogueEditor } = await import('../src/features/catalogue/editor-lifetime');
+  const {
+    ScreenInitialFields: ScreenFields,
+    screenCreationControl,
+    screenRowId,
+  } = await import('../src/features/catalogue/screen-profile-fields');
+  const ScreenInitialFields = catalogueEditor(ScreenFields);
+  const { screenName } = await import('../src/features/catalogue/screen-profile');
   const { m } = await import('../src/paraglide/messages.js');
   const storybook = dirname(Bun.resolveSync('storybook/test', import.meta.dir));
   const { within } = await import(Bun.resolveSync('@testing-library/dom', storybook));
@@ -53,6 +62,7 @@ test('Screen initial facts recover removals and focus only current keyboard addi
   const user = userEvent.setup({ document: window.document });
   const host = window.document.createElement('main') as unknown as HTMLElement;
   window.document.body.append(host);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const root = createRoot(host),
     release = definitions.release as Release;
   const row = (key: string, content = ''): ScreenRow => ({
@@ -77,28 +87,30 @@ test('Screen initial facts recover removals and focus only current keyboard addi
     deferRows = false;
   const paint = () =>
     root.render(
-      <form>
-        <input aria-label="Name" defaultValue="Sibling terms" />
-        <ScreenInitialFields
-          type="schema:Movie"
-          rows={rows}
-          release={release}
-          locale="en"
-          search={async () => []}
-          disabled={disabled}
-          change={(next) => {
-            changes++;
-            if (deferRows) deferredRows = next;
-            else {
-              rows = next;
-              paint();
-            }
-          }}
-        />
-      </form>,
+      <PageVisitQueryProvider client={client}>
+        <form>
+          <input aria-label="Name" defaultValue="Sibling terms" />
+          <ScreenInitialFields
+            type="schema:Movie"
+            rows={rows}
+            release={release}
+            locale="en"
+            search={async () => []}
+            disabled={disabled}
+            change={(next) => {
+              changes++;
+              if (deferRows) deferredRows = next;
+              else {
+                rows = next;
+                paint();
+              }
+            }}
+          />
+        </form>
+      </PageVisitQueryProvider>,
     );
   const render = () => act(async () => paint());
-  const region = (item: ScreenRow) => host.querySelector<HTMLElement>(`#${screenRowId(item)}`)!;
+  const region = (item: ScreenRow) => window.document.getElementById(screenRowId(item))! as unknown as HTMLElement;
   const remove = (item: ScreenRow) =>
     within(region(item)).getAllByRole('button', { name: m.relation_remove() }).at(-1)!;
   const click = (button: HTMLElement) => act(async () => user.click(button));
@@ -174,15 +186,22 @@ test('Screen initial facts recover removals and focus only current keyboard addi
     await render();
     await click(remove(empty));
     expect(rows).toEqual([]);
-    expect(window.document.activeElement).toBe(within(host).getByRole('button', { name: m.correction_add() }));
+    expect(window.document.activeElement).toBe(within(host).getByRole('combobox', { name: m.character_add_fact() }));
 
     rows = [complete];
     await render();
     const completeSection = region(complete);
     const selectGenre = () =>
-      act(async () => user.selectOptions(within(host).getByLabelText(m.character_add_fact()), 'schema:genre'));
+      chooseSelect(
+        within(host).getByRole('combobox', { name: m.character_add_fact() }),
+        screenName(release, 'schema:genre', 'en').text,
+      );
     await selectGenre();
-    const keyboardAdd = within(host).getByRole('button', { name: m.correction_add() });
+    const addFact = () =>
+      within(host)
+        .getAllByRole('button', { name: m.correction_add() })
+        .find((control) => !control.closest('section'))!;
+    const keyboardAdd = addFact();
     await act(async () => {
       keyboardAdd.focus();
       await user.keyboard('{Enter}');
@@ -193,7 +212,7 @@ test('Screen initial facts recover removals and focus only current keyboard addi
     expect(region(complete)).toBe(completeSection);
 
     await selectGenre();
-    const pointerAdd = within(host).getByRole('button', { name: m.correction_add() });
+    const pointerAdd = addFact();
     await click(pointerAdd);
     const pointerRow = rows.at(-1)!;
     expect(pointerRow.statement.property.id).toBe('schema:genre');
@@ -202,7 +221,7 @@ test('Screen initial facts recover removals and focus only current keyboard addi
     deferRows = true;
     deferredRows = undefined;
     await selectGenre();
-    const deferredAdd = within(host).getByRole('button', { name: m.correction_add() });
+    const deferredAdd = addFact();
     const siblingInput = within(host).getByRole('textbox', { name: 'Name' });
     await act(async () => {
       deferredAdd.focus();
@@ -216,6 +235,7 @@ test('Screen initial facts recover removals and focus only current keyboard addi
     expect(window.document.activeElement).toBe(siblingInput);
   } finally {
     await act(async () => root.unmount());
+    client.clear();
     window.happyDOM.abort();
     for (const [key, descriptor] of previous)
       if (descriptor) Object.defineProperty(globalThis, key, descriptor);

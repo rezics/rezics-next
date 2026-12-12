@@ -11,7 +11,7 @@ import type {
 import { fixedEditionTerms, mappedEntitlement } from '../src/kernel/fake/entitlements';
 import type { SessionEnv } from '../src/session/client';
 
-// UNRUN: authored for controller integration. Constructed HTTP inputs and the installed DOM
+// Constructed HTTP inputs and the installed DOM
 // exercise actual server exports, route components, session/exposure hooks and presentation.
 // They do not establish native sale/use authority or browser/visual acceptance.
 type Preparation = { status: 'active' | 'absent' | 'unavailable'; subject?: string; accessToken?: string };
@@ -28,6 +28,7 @@ const env = {
   WEBSITE_SCOPES: 'openid entitlement:read',
   WEBSITE_CLIENT_ID: 'web',
   WEBSITE_CLIENT_KEY: '{}',
+  SITE_ORIGINS: 'https://site.test',
   SESSIONS: { idFromName: (id: string) => id, get: () => ({ credential, credentialIfFresh: credential }) },
 };
 const request = () =>
@@ -37,7 +38,10 @@ const request = () =>
 let currentRequest = request();
 const responseHeaders = new Headers();
 mock.module('cloudflare:workers', () => ({ env }));
-mock.module('@tanstack/react-start', () => start);
+mock.module('@tanstack/react-start', () => ({
+  ...start,
+  createIsomorphicFn: () => ({ server: (handler: unknown) => ({ client: () => handler }) }),
+}));
 mock.module('@tanstack/react-start/server', () => ({
   ...start,
   getRequest: () => currentRequest,
@@ -77,6 +81,35 @@ function detail(viewer: string, pointId = id(1), locale = 'en'): BuyerEntitlemen
     page: { kind: 'ready', data: { ...record(viewer), id: pointId }, creatorName: `Creator ${viewer}` },
   };
 }
+
+// The browser-only personalRead flag is captured when the production query module loads.
+async function installBrowser() {
+  const { Window } = await import(
+    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
+  );
+  const window = new Window({ url: 'https://site.test/en/entitlements' });
+  const globals = {
+    window,
+    document: window.document,
+    navigator: window.navigator,
+    HTMLElement: window.HTMLElement,
+    Element: window.Element,
+    Node: window.Node,
+    Document: window.Document,
+    DocumentFragment: window.DocumentFragment,
+    MutationObserver: window.MutationObserver,
+    ResizeObserver: window.ResizeObserver,
+    getComputedStyle: window.getComputedStyle.bind(window),
+    requestAnimationFrame: window.requestAnimationFrame.bind(window),
+    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
+    IS_REACT_ACT_ENVIRONMENT: true,
+  };
+  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  for (const [key, value] of Object.entries(globals))
+    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  return { window, previous };
+}
+const { window, previous } = await installBrowser();
 
 test('actual server reads bind the exact consumed preparation, preserve old exports and refuse stale associations before IO', async () => {
   const reads = await import('../src/checkout/entitlements');
@@ -169,8 +202,8 @@ test('actual server reads bind the exact consumed preparation, preserve old expo
     expect(viewerCredential(currentRequest)).toBe('Bearer credential-A');
     expect(calls).toHaveLength(0);
     preparations = [{ status: 'unavailable' }, { status: 'unavailable' }];
-    await expect(page()).rejects.toMatchObject({ problem: { status: 502, code: 'dependency_unavailable' } });
-    await expect(one()).rejects.toMatchObject({ problem: { status: 502, code: 'dependency_unavailable' } });
+    await expect(page()).rejects.toMatchObject({ problem: { status: 502, code: 'session_unavailable' } });
+    await expect(one()).rejects.toMatchObject({ problem: { status: 502, code: 'session_unavailable' } });
     expect(calls).toHaveLength(0);
 
     for (const headers of [
@@ -264,32 +297,15 @@ test('actual server reads bind the exact consumed preparation, preserve old expo
 });
 
 test('actual list and detail retire viewer/admission/address lifetimes during render and ignore obsolete callbacks, results and loader payloads including ABA', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
-  const window = new Window({ url: 'https://site.test/en/entitlements' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   const { createRoot, hydrateRoot } = await import('react-dom/client');
   const { renderToString } = await import('react-dom/server');
   const { flushSync } = await import('react-dom');
+  const { createRouter, createRootRoute, createMemoryHistory, RouterContextProvider } =
+    await import('@tanstack/react-router');
+  const router = createRouter({
+    routeTree: createRootRoute(),
+    history: createMemoryHistory({ initialEntries: ['/en/entitlements'] }),
+  });
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const reads = await import('../src/checkout/entitlements');
   const { Route: ListRoute } = await import('../src/routes/entitlements/index');
@@ -297,21 +313,23 @@ test('actual list and detail retire viewer/admission/address lifetimes during re
   const listView = await import('../src/checkout/entitlements-page');
   const detailView = await import('../src/checkout/entitlement-page');
   const { m } = await import('../src/paraglide/messages.js');
-  const { setLocale } = await import('../src/paraglide/runtime.js');
-  setLocale('en', { reload: false });
+  const { getLocale, overwriteGetLocale } = await import('../src/paraglide/runtime.js');
   let initialList = list('A');
   let initialDetail = detail('A');
   let cursor: string | undefined;
   let pointId = id(1);
   let locale: 'en' | 'zh-Hant' = 'en';
+  const priorLocale = getLocale;
+  overwriteGetLocale(() => locale);
   let mode: 'list' | 'detail' = 'list';
   let currentRetry: (() => void) | undefined;
   const originalList = listView.EntitlementsPage;
   const originalDetail = detailView.EntitlementPage;
   const spies = [
     spyOn(ListRoute, 'useLoaderData').mockImplementation(() => initialList),
-    spyOn(ListRoute, 'useSearch').mockImplementation(() => (cursor ? { cursor } : {})),
+    spyOn(ListRoute, 'useSearch').mockImplementation(() => ({ address: { kind: 'list' as const, cursor } })),
     spyOn(DetailRoute, 'useLoaderData').mockImplementation(() => initialDetail),
+    spyOn(DetailRoute, 'useSearch').mockImplementation(() => ({})),
     spyOn(DetailRoute, 'useParams').mockImplementation(() => ({ id: pointId })),
     spyOn(listView, 'EntitlementsPage').mockImplementation((props) => {
       currentRetry = props.retry;
@@ -343,8 +361,19 @@ test('actual list and detail retire viewer/admission/address lifetimes during re
     ({ data }) => enqueue({ kind: 'detail', locale: data.locale, id: data.id }) as Promise<BuyerEntitlementCurrentRead>,
   );
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const lifetime = viewerExposureLifetime(client);
+  const release = lifetime.subscribe(() => {});
+  const admit = (allowed: boolean) => {
+    const current = lifetime.getSnapshot();
+    if (current.state !== 'signed-in') return;
+    client.setQueryData(viewerExposureQuery(current.observation).queryKey, {
+      subject: current.observation.subject,
+      admitted: allowed ? ['purchases'] : [],
+    });
+  };
   const host = document.createElement('div');
-  document.body.append(host);
+  document.body.appendChild(host);
   let root: ReturnType<typeof createRoot> | undefined;
   const hydrationErrors: unknown[] = [];
   const tree = () => {
@@ -352,7 +381,9 @@ test('actual list and detail retire viewer/admission/address lifetimes during re
     return (
       <StrictMode>
         <QueryClientProvider client={client}>
-          <Component />
+          <RouterContextProvider router={router}>
+            <Component />
+          </RouterContextProvider>
         </QueryClientProvider>
       </StrictMode>
     );
@@ -362,10 +393,18 @@ test('actual list and detail retire viewer/admission/address lifetimes during re
   const show = async (viewer = buyer('A'), admitted = true) => {
     await act(async () => {
       flushSync(() => {
-        client.setQueryData(['session'], viewer);
-        client.setQueryData(['exposure', 'viewer'], admitted ? ['purchases'] : []);
+        // Rendering the same route does not commit a new authoritative session result.
+        const current = client.getQueryData<Viewer>(['session']);
+        if (
+          !current ||
+          current.state !== viewer.state ||
+          current.subject !== viewer.subject ||
+          current.csrfToken !== viewer.csrfToken
+        ) {
+          client.setQueryData(['session'], viewer);
+        }
+        admit(admitted);
         client.setQueryData(['exposure', 'anonymous'], []);
-        setLocale(locale, { reload: false });
         if (root) root.render(tree());
       });
     });
@@ -402,9 +441,10 @@ test('actual list and detail retire viewer/admission/address lifetimes during re
   };
   try {
     const loadList = ListRoute.options.loader as (input: {
-      deps: { cursor: string };
+      deps: { kind: 'list'; cursor: string };
+      context: Record<string, never>;
     }) => Promise<BuyerEntitlementsCurrentRead>;
-    const loadedList = loadList({ deps: { cursor: 'loader+/=' } });
+    const loadedList = loadList({ deps: { kind: 'list', cursor: 'loader+/=' }, context: {} });
     expect(pending[0]!.address).toEqual({ kind: 'list', locale: 'en', cursor: 'loader+/=' });
     pending[0]!.work.resolve(list('A', 'loader+/='));
     expect(await loadedList).toEqual(list('A', 'loader+/='));
@@ -427,6 +467,17 @@ test('actual list and detail retire viewer/admission/address lifetimes during re
     expect(hydrationErrors).toEqual([]);
     expect(host.textContent).toContain('Private A');
     expect(pending).toHaveLength(0); // The genuine matching loader read seeds only this initial lifetime.
+
+    // Equal session data can still open a new authority lifetime. Never seed
+    // that lifetime from the initial server result, even while it is fresh.
+    await act(async () => {
+      client.setQueryData(['session'], buyer('A'));
+      admit(true);
+    });
+    retired('A');
+    expect(pending).toHaveLength(1);
+    await settle(0);
+    expect(host.textContent).toContain('Private A');
 
     for (const surface of ['list', 'detail'] as const) {
       mode = surface;
@@ -592,6 +643,8 @@ test('actual list and detail retire viewer/admission/address lifetimes during re
     expect(host.textContent).toBe('');
   } finally {
     if (root) await act(async () => root!.unmount());
+    overwriteGetLocale(priorLocale);
+    release();
     client.clear();
     listTransport.mockRestore();
     detailTransport.mockRestore();

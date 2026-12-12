@@ -165,15 +165,16 @@ trusted `pageshow` events had `persisted === false`, so the case exited nonzero 
 Chromium reported no-store for the document and a script request, no browsing instance swap and cookie
 modification. The locale cookie expiry advanced on both navigations. Its causal role is unproven.
 
-On `04bbaa4d9fbf1` the prebuilt case repeated both cold returns with the same exclusions. Each trusted
+The prebuilt case repeated both cold returns with the same exclusions on `04bbaa4d9fbf1` and on
+`ffbda5cd21cc2` (managed B `mxkjt6fz-58cd0094`). Each trusted
 `pageshow` had `persisted === false` and a different document identity. Neither view showed the withdrawn
 listing, description or Next. The separately public Collection returned 200. Restored-document privacy
 remains **inconclusive**.
 
 Profile Web can repeat the native check when a supported internal environment can restore the original
 documents with the existing cookie, network and cache policies. The [mounted route checks](../../apps/web/tests/public-account-collection-windows.test.tsx)
-added in `02ebbe89b4988` cover withdrawal, late responses and retry under simulated transitions.
-They remain unexecuted and cannot establish browser eligibility or first-frame privacy.
+passed all four cases on `806a3a9f1763e`, including withdrawal, late responses and retry under simulated
+transitions. They cannot establish browser eligibility or first-frame privacy.
 
 ### BD · Browse and return in Books · P1
 
@@ -198,9 +199,31 @@ An out-of-scope Subject was refused. The selected Book opened in a second tab wi
 address. The owner returned to the filtered list with focus on the same Book, reloaded and cleared the
 filters to recover both rows.
 
-The result covers this owner and configuration. An independent visitor, withdrawal between reads and a sparse
-continuation still need their own observations. The subsequent shared filter observation and spillover
-handling in `f39978693156b` have source review only.
+The owner result predates the shared filter and spillover handling in `f39978693156b`.
+The independent visitor case on `ffbda5cd21cc2` stopped at a one-row slot. Its nine candidate keys
+cannot cover five checks for each of two works. The [bounded window case](../../services/kernel/test/zones/book-window.test.ts)
+confirms this read charges the lookahead and never treats a partial publication as complete.
+
+On `806a3a9f1763e`, three works with two displayed rows reached the first admitted read. It returned
+`503 index_not_ready` before the visitor could choose a keyword. The [cold Search case](../../services/kernel/test/search/zone-book-window.test.ts)
+reproduced a missing hit template on a fresh OpenSearch prefix. The Books reader now uses Search's
+installation state and charges template writes and readbacks to its own slot. The case passed on
+`5484afd95b7f3`, including repeat use, failed installation and loss of a stored script.
+
+Managed B `mxkl94d3-f7f1d93d` on `5484afd95b7f3` reached the independently admitted visitor's filtered
+Works page. The shared keyword returned two of three works with a continuation. The visitor opened one
+in a second tab. After a moderator hid it, the visitor's Zone Subject read returned 404 and that work
+left the Book rank. The filtered reread returned `503 semantic_not_ready` at the
+[opening population check](../../services/kernel/src/search/zone-book-window.ts). The failed predicate
+is unknown. The return, surviving shortcuts, focus, original Book address and sparse
+continuation after withdrawal remain unverified.
+
+A local simulation with OpenSearch and an unproved opening population left 67,276 of the two-row slot's
+77,824 bytes. With or without a keyword, the saved Zone scopes require a
+[release read](../../services/kernel/src/search/scope-source.ts) charged at 262,144 bytes before a general
+TypeList can run. Neither request qualifies for the [type-only Book search](../../services/kernel/src/search/request.ts)
+that checks settled withdrawals against a point-in-time snapshot. Search and Semantic need to establish
+current coverage for the surviving works within the slot. Keep both opening and final population checks.
 
 ### CI-GROWTH-01 · Open Check-in for the current Space · verified
 

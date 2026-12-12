@@ -3,6 +3,8 @@ import { createCurrentConsentReader } from '@rezics/auth/current-consent';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { fromPlainText } from '@rezics/document';
 import { randomUUID } from 'node:crypto';
+import { createWriteRateLimiter } from '../../../src/access/write-rate.ts';
+import type { ContentEditionConsentReader } from '../../../src/content/edition-sale.ts';
 import { createKernel, type Kernel } from '../../../src/http/kernel.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../../src/semantic/definitions.ts';
 import { routeOf } from '../../../src/route/route.ts';
@@ -56,15 +58,25 @@ export function editionFixtures() {
     const native = system;
     await bootstrapRelease(native.database.pool, bundledRelease);
     const consent = createCurrentConsentReader({ database: native.database.authPool });
+    const readConsent: ContentEditionConsentReader = ({ actorAccountId, clientId }) =>
+      consent.readCurrentConsent({ actorAccountId, clientId });
+    async function currentActor(credential: typeof native.actors.author) {
+      const actor = await native.access.authenticate(credential.bearer, {
+        pool: native.database.pool,
+        deadline: Date.now() + 10000,
+      });
+      if (actor.kind !== 'account' || actor.accountId !== credential.actor.accountId)
+        throw new Error('Unexpected edition actor');
+      return actor;
+    }
     app = createKernel({
       pool: native.database.pool,
       routeKey: native.routeKey,
       tokens: native.tokenKeys,
       receiptKeys: testReceiptKeys(),
       access: native.access,
-      content: {
-        readConsent: ({ actorAccountId, clientId }) => consent.readCurrentConsent({ actorAccountId, clientId }),
-      },
+      writeRate: createWriteRateLimiter({ secret: 'native-edition-authorization-test-secret' }),
+      content: { readConsent },
     });
     const author = native.actors.author;
     const buyer = native.actors.other;
@@ -96,24 +108,6 @@ export function editionFixtures() {
       }),
       201,
     );
-    await value(
-      wire(
-        token,
-        `/v1/realms/${realm.realm.realmId}/boardScheme`,
-        'PUT',
-        { schemeId: scheme.subject.id },
-        realm.realm.headRevisionId,
-      ),
-      200,
-    );
-    const board = await value<{ board: { id: string } }>(
-      wire(token, `/v1/realms/${realm.realm.realmId}/audiences`, 'POST', {
-        conceptId: concept.subject.id,
-        title: 'Edition board',
-        visibility: 'published',
-      }),
-      201,
-    );
     const body = fromPlainText('Exact authored edition snapshot');
     const created = await value<{
       thread: { id: string; firstPost: { id: string; revisionId: string; sha256: string } };
@@ -123,7 +117,7 @@ export function editionFixtures() {
         body,
         licence: 'CC0-1.0',
         subjectIds: [concept.subject.id],
-        boardId: board.board.id,
+        placeId: realm.realm.realmId,
         visibility: 'protected',
       }),
       201,
@@ -143,6 +137,8 @@ export function editionFixtures() {
     );
     return {
       app,
+      readConsent,
+      currentActor,
       native,
       author,
       buyer,

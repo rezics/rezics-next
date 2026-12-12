@@ -181,6 +181,7 @@ function collectionMembersReader(
       return await client.collections({ collectionId: id }).members.get({
         query: { ...libraryListQuery(cursor), ...filterQuery } as never,
         ...headers,
+        fetch: { cache: 'no-store', redirect: 'manual' },
       });
     } catch (error) {
       if (![202, 400, 409, 422, 503].includes(resultStatus(error) ?? 0)) throw error;
@@ -379,9 +380,11 @@ export async function loadEditableCollectionPage(
   const headers = authorization ? { headers: { authorization } } : {};
   let collectionResult: Awaited<ReturnType<ReturnType<typeof client.collections>['get']>>;
   try {
-    collectionResult = await client
-      .collections({ collectionId: input.id })
-      .get({ query: { ...libraryFullQuery(), ...(input.editor ? { ownerManagement: true } : {}) }, ...headers });
+    collectionResult = await client.collections({ collectionId: input.id }).get({
+      query: { ...libraryFullQuery(), ...(input.editor ? { ownerManagement: true } : {}) },
+      ...headers,
+      fetch: { cache: 'no-store', redirect: 'manual' },
+    });
   } catch (error) {
     if (error instanceof TypeError)
       throw new CollectionReadError({ status: 503, code: 'dependency_unavailable', retryAfter: '1' });
@@ -482,7 +485,12 @@ export async function loadEditableCollectionPage(
     resultStatus(membersResult) === 200
   ) {
     try {
-      const privatePage = await collectionMembersReader(client, input.id, headers, input.filter)(input.cursor);
+      const privatePage = await collectionMembersReader(
+        client,
+        input.id,
+        headers,
+        input.filter,
+      )(first.stale ? undefined : input.cursor);
       if (resultStatus(privatePage) === 200) {
         const payload = record(record(privatePage).data);
         privateViewerFacts = payload.viewerFacts as CollectionViewerFacts | undefined;
@@ -552,7 +560,7 @@ export async function loadEditableCollectionPage(
     );
     const dynamicMembers = {
       members: page.members.map((member, index) => ({
-        ...(member.subjectId ? { subjectId: member.subjectId } : {}),
+        ...(member.subject && member.subjectId ? { subjectId: member.subjectId } : {}),
         viewerRowKey: String(index),
         subject: subjectOf(member.subject as Parameters<typeof subjectOf>[0]),
         ...(member.subject && member.facts !== undefined ? { facts: member.facts } : {}),
@@ -648,7 +656,7 @@ export async function loadEditableCollectionPage(
       : {}),
     members: (canonical ? [] : visibleMembers).map((member) => ({
       id: member.id,
-      ...(member.subjectId ? { subjectId: member.subjectId } : {}),
+      ...(member.subject && member.subjectId ? { subjectId: member.subjectId } : {}),
       note: member.note,
       addedAt: member.addedAt,
       subject: subjectOf(member.subject),
@@ -660,7 +668,7 @@ export async function loadEditableCollectionPage(
           filteredMembers: canonical.members
             .map((member, index) => ({
               subject: subjectOf(member.subject as Parameters<typeof subjectOf>[0]),
-              subjectId: member.subjectId,
+              ...(member.subject && member.subjectId ? { subjectId: member.subjectId } : {}),
               viewerRowKey: String(index),
               ...(member.subject && member.facts !== undefined ? { facts: member.facts } : {}),
             }))

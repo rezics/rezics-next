@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import type { GeoSearchCriteria } from '@rezics/geo-contract';
 import { ProblemError } from '../../src/http/problem-error.ts';
 import { parseCollectionRule } from '../../src/library/collection-rules.ts';
 
@@ -32,8 +33,8 @@ test('the rule input is closed: source is exactly one owner or catalogue object,
 });
 
 test('a catalogue rule stores one Geo selection and its native radius order without a synthetic filter', () => {
-  const source = { kind: 'catalogue' };
-  const geo = { window: { kind: 'radius', center: [139.76, 35.68], radiusMeters: 1500 } };
+  const source = { kind: 'catalogue' } as const;
+  const geo: GeoSearchCriteria = { window: { kind: 'radius', center: [139.76, 35.68], radiusMeters: 1500 } };
   expect(parseCollectionRule({ geo, sort: 'distance', source })).toEqual({ geo, sort: 'distance', source });
   expect(parseCollectionRule({ filter, geo, source })).toEqual({ filter, geo, sort: 'id', source });
   expect(parseCollectionRule({ filter, geo, sort: 'distance', source })).toEqual({

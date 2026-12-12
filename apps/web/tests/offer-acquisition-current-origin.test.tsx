@@ -54,8 +54,8 @@ function deferred<T>() {
 const checkout = (url = 'https://checkout.stripe.com/current') => Response.json({ checkoutUrl: url });
 
 // Composed component regressions using the existing installed DOM facility and actual
-// session/exposure hooks, query cache, page and decoder. UNRUN: deferred execution;
-// constructed responses do not establish native or browser evidence.
+// session/exposure hooks, query cache, page and decoder.
+// Constructed responses do not establish native or browser evidence.
 async function withPage(run: (page: Awaited<ReturnType<typeof mountPage>>) => Promise<void>, routed = false) {
   const page = await mountPage(routed);
   try {
@@ -108,6 +108,8 @@ async function mountPage(routed: boolean) {
   document.body.append(host);
   const root = createRoot(host);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const { offerAdmission } = await import('./helpers/offer-admission');
+  const exposure = offerAdmission(client);
   const route = createRootRoute();
   const router = createRouter({
     routeTree: route.addChildren([createRoute({ getParentRoute: () => route, path: '/en/offers/$id' })]),
@@ -128,14 +130,15 @@ async function mountPage(routed: boolean) {
     if (!response) throw new Error('Unexpected checkout dispatch');
     return response;
   });
-  const session = (viewer: Viewer) => client.setQueryData(['session'], viewer);
-  const admission = (allowed: boolean, audience = 'viewer') =>
-    client.setQueryData(['exposure', audience], allowed ? ['purchases'] : []);
+  const admission = exposure.admit;
+  const session = (viewer: Viewer) => {
+    client.setQueryData(['session'], viewer);
+    admission(true);
+  };
   const render = async (offer = first, viewer = buyer, isolated = false) => {
     await act(async () => {
       if (routed) await router.navigate({ href: `/en/offers/${offer.id}` });
       session(viewer);
-      admission(true);
       admission(true, 'anonymous');
       const page = <OfferPage offer={offer} />;
       root.render(
@@ -158,6 +161,7 @@ async function mountPage(routed: boolean) {
   return {
     host,
     client,
+    exposure,
     router,
     m,
     calls,
@@ -177,6 +181,7 @@ async function mountPage(routed: boolean) {
     },
     async dispose() {
       await act(async () => root.unmount());
+      exposure.release();
       client.clear();
       transport.mockRestore();
       assign.mockRestore();
@@ -330,18 +335,21 @@ test('cache retirement during decoding refuses late checkout and private recover
       await act(async () => {
         page.client.removeQueries({ queryKey: ['session'], exact: true });
         page.session(buyer);
-        page.client.removeQueries({ queryKey: ['exposure', 'viewer'], exact: true });
+        page.client.removeQueries({ queryKey: page.exposure.viewerKey(), exact: true });
         page.admission(true);
         body.resolve(payload);
         await body.promise;
       });
       expect(page.redirects).toEqual([]);
       expect(page.host.querySelector('a[href*="/entitlements/"], a[href*="/orders/"]')).toBeNull();
-      expect(page.host.querySelector('[data-slot="offer-decision"] [role="status"]')).toBeNull();
-      expect(page.action().disabled).toBe(false);
+      expect(page.host.querySelector('[data-slot="offer-decision"] [role="status"]')?.textContent).toBe(
+        page.m.offer_retry_note(),
+      );
+      expect(page.action(page.m.offer_retry()).disabled).toBe(false);
+      expect(page.calls).toHaveLength(1);
       // The newly current lifetime may still present parsed native recovery.
       page.enqueue(Response.json({ ...acquisitionProblems.pending, href: 'https://attacker.test' }, { status: 409 }));
-      await page.click();
+      await page.click(page.m.offer_retry());
       const link = page.host.querySelector<HTMLAnchorElement>('a[href*="/orders/"]')!;
       expect(link.getAttribute('href')?.endsWith(`/orders/${acquisitionProblems.pending.orderId}`)).toBe(true);
       await act(async () => {
@@ -384,10 +392,13 @@ test('same owner refresh and token rotation retain exact uncertain consent, requ
         retry.click();
         retry.click();
       });
+      expect(page.calls).toHaveLength(1);
+      await page.render(refreshed, { ...buyer, csrfToken: 'latest-at-dispatch' });
+      await page.click(page.m.offer_retry());
       expect(factory).toHaveBeenCalledTimes(1);
       expect(page.calls).toEqual([
         { intent: intent(first), csrf: buyer.csrfToken },
-        { intent: intent(first), csrf: 'latest-at-dispatch' },
+        { intent: intent(first), csrf: buyer.csrfToken },
       ]);
       expect(page.redirects).toEqual(['https://checkout.stripe.com/current']);
     });

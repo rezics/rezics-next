@@ -26,7 +26,8 @@ export const SelectedRevision: Story = {
     await expect(canvas.getByText(selected.licence, { exact: true })).toBeVisible();
     await expect(canvas.getByText('The original edition leaves room for the reader to pause.')).toBeVisible();
     const link = canvas.getByRole('link', { name: m.exact_revision_back() });
-    for (let step = 0; step < 40 && canvasElement.ownerDocument.activeElement !== link; step += 1) await userEvent.tab();
+    for (let step = 0; step < 40 && canvasElement.ownerDocument.activeElement !== link; step += 1)
+      await userEvent.tab();
     await expect(link).toHaveFocus();
     await expect(link).toHaveAttribute('href', threadLocation(getLocale(), ready.thread, undefined, selected.id));
   },
@@ -85,7 +86,7 @@ export const DifferentCurrentHead: Story = {
 
 const rulesRealm = { id: id(52), title: 'Quiet Novel Club', adopted: true };
 const rulesText = 'Mark spoilers beyond chapter six. Start each reading group with the last chapter you have read.';
-const { voteCitation: _vote, ...rulesRevision } = selected;
+const rulesRevision = { ...selected, voteCitation: null };
 export const AdoptedRealmRules: Story = {
   args: {
     initial: {

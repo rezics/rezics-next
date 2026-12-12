@@ -8,7 +8,7 @@
  * scoped acknowledge forwards the actual record ownership guard. prepare is the
  * private bounded record-plan entry point, not a competing public bulk schema.
  *
- * prepare atomically validates <=300 commands and <=2MiB JSON UTF-8 input bytes,
+ * prepare atomically validates <=1680 commands and <=2MiB JSON UTF-8 input bytes,
  * checks source/record/group ownership and duplicate keys over the ENTIRE plan,
  * and journals all commands, ordered keys and exact envelope bytes before any
  * dispatch. Each actual BatchWriteRequest uses the real portable validators,
@@ -49,7 +49,7 @@ import type { Evidence, Omission, Run, RunStoreDriver } from './imports-run-stor
 export const MISSING_RUN_PLANS_DRIVER =
   'IMPORT_RUN_PLANS_DRIVER is required: bind real durable importer multi-envelope run plans';
 export const PLAN_CAPS = {
-  commands: 300,
+  commands: 1680,
   bytes: 2 * 1024 * 1024,
   envelopeCommands: 100,
   envelopeBytes: 65536,

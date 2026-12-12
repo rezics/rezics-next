@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
+import { afterEach, beforeEach, expect, setDefaultTimeout, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
 import { routeOf } from '../../src/route/route.ts';
 import { postPublicationFixture } from './support/post-publication-fixture.ts';
@@ -6,11 +6,11 @@ import { postPublicationFixture } from './support/post-publication-fixture.ts';
 setDefaultTimeout(180_000);
 let fixture: Awaited<ReturnType<typeof postPublicationFixture>>;
 
-beforeAll(async () => {
+beforeEach(async () => {
   fixture = await postPublicationFixture();
 });
 
-afterAll(async () => {
+afterEach(async () => {
   await fixture?.close();
 });
 
@@ -119,6 +119,7 @@ test('owners reload paged notebooks and current outlines, then review publicatio
   ]);
 
   const selected = documents[0]!;
+  if (!selected.documentId) throw new Error('The selected document must have an ID');
   const privatePath = `/v1/accounts/${accountId}/knowledge/notebooks/${notebook.notebookId}/documents/${selected.documentId}`;
   const initialRead = await fixture.call('GET', privatePath);
   expect(initialRead.status).toBe(200);

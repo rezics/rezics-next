@@ -265,6 +265,7 @@ test(
       const sections = page.getByRole('heading', { level: 2 });
       expect(await sections.allTextContents()).toEqual([
         'Signed-in account',
+        'Sign-in and recovery email',
         'Password',
         'Passkeys',
         'Sessions',

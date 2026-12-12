@@ -76,7 +76,7 @@ test('Following refuses an actually stale prepared session before any child read
   expect(calls).toHaveLength(0);
 
   current.status = 'unavailable';
-  const unavailable = { problem: { status: 502, code: 'dependency_unavailable' } };
+  const unavailable = { problem: { status: 502, code: 'session_unavailable' } };
   await expect(loadMineFollowingPage(client, cached, env, {})).rejects.toMatchObject(unavailable);
   await expect(unfollowFollow(client, cached, env, input)).rejects.toMatchObject(unavailable);
   expect(await loadFollowState(client, cached, env, targetId)).toEqual({ state: 'unavailable' });
@@ -121,7 +121,7 @@ test('healthy Following preserves current authorization, restrictive bounded rea
               reason: 'explicit',
               target: { id: 'current-canonical-target', type: 'Book', label: { value: '本', language: 'ja' } },
             },
-            { targetId: 'hidden-space', targetType: 'space', state: 'following', reason: 'membership', target: null },
+            { targetId: 'hidden-realm', targetType: 'realm', state: 'following', reason: 'membership', target: null },
           ],
           next: nextCursor,
         });
@@ -140,7 +140,7 @@ test('healthy Following preserves current authorization, restrictive bounded rea
   expect(page.next).toBe(nextCursor);
   expect(page.follows.map(({ targetId, targetType, reason }) => [targetId, targetType, reason])).toEqual([
     [targetId, 'subject', 'explicit'],
-    ['hidden-space', 'space', 'membership'],
+    ['hidden-realm', 'realm', 'membership'],
   ]);
   expect(page.follows[0]?.target).toMatchObject({
     id: 'current-canonical-target',
@@ -151,8 +151,8 @@ test('healthy Following preserves current authorization, restrictive bounded rea
   expect(page.follows.every((follow) => !('followerCount' in follow))).toBe(true);
   expect(calls).toHaveLength(2);
   expect(calls.map((call) => Object.fromEntries(new URL(call.url).searchParams))).toEqual([
-    { view: 'FULL', limit: '100', cursor: staleCursor },
-    { view: 'FULL', limit: '100' },
+    { view: 'FULL', limit: '20', cursor: staleCursor },
+    { view: 'FULL', limit: '20' },
   ]);
   expect(calls.every((call) => call.headers.get('authorization') === 'Bearer current-list-viewer')).toBe(true);
 

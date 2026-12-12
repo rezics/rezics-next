@@ -418,10 +418,10 @@ async function lifetimeCaret(canvasElement: HTMLElement, offset = 7) {
   const text = textbox.querySelector('p')?.firstChild;
   if (text?.nodeType !== Node.TEXT_NODE) throw new Error('The lifetime fixture needs its first paragraph text node');
   const target = Math.min(offset, text.textContent?.length ?? 0);
-  window.getSelection()?.collapse(text, target);
-  document.dispatchEvent(new Event('selectionchange'));
   const editor = (textbox as HTMLElement & { editor: Editor }).editor;
   const position = editor.view.posAtDOM(text, target);
+  editor.commands.setTextSelection(position);
+  editor.view.focus();
   await waitFor(() => expect(editor.state.selection.empty && editor.state.selection.from === position).toBe(true));
   return textbox;
 }

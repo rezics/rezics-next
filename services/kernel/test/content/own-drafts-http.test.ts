@@ -3,8 +3,7 @@ import { fromPlainText } from '@rezics/document';
 import type { Pool } from 'pg';
 import { createAuthorItemEffect } from '../../src/content/author-item-index.ts';
 import { repairOwnDraftPage } from '../../src/content/own-drafts-index.ts';
-import { readBatch } from '../../src/events/log.ts';
-import { partitionOf, routeOf } from '../../src/route/route.ts';
+import { deliverAuthorItems } from './support/deliver-author-items.ts';
 import { postPublicationFixture } from './support/post-publication-fixture.ts';
 import { createReviewLifecycleFixture } from './review-native-lifecycle-fixture.ts';
 import * as reads from '../../src/content/reads.ts';
@@ -19,25 +18,8 @@ afterAll(async () => {
   await f?.close();
 });
 
-// The same registered effect consumes real committed envelopes after releasing
-// the source log checkout, as in production. No locator is fixture-seeded.
-async function deliver(id: string, pool: Pool = f.pool) {
-  const events: Parameters<ReturnType<typeof createAuthorItemEffect>['run']>[0][] = [];
-  const effect = createAuthorItemEffect(pool);
-  for (;;) {
-    const page = await readBatch(pool, {
-      partition: partitionOf(routeOf(id)!),
-      consumer: `drafts_${id.replaceAll('-', '')}`,
-      apply: async (envelopes) => {
-        for (const envelope of envelopes)
-          events.push(...envelope.events.filter((event) => effect.types.includes(event.type)));
-      },
-    });
-    if (page.status !== 'read') throw new Error('Native draft source log is unavailable');
-    if (page.envelopes < 64) break;
-  }
-  for (const event of events) await effect.run(event);
-  return events;
+function deliver(id: string, pool: Pool = f.pool) {
+  return deliverAuthorItems(id, pool);
 }
 
 const home = () => `/v1/accounts/${f.author.actor.accountId}/drafts`;
@@ -63,13 +45,14 @@ test('final private admission cannot return an earlier head or self-certify a re
   const thread = await f.thread('draft');
   const post = thread.firstPost;
   const path = `${home()}/${post.id}?threadId=${thread.id}`;
+  const changedBody = fromPlainText('Changed during return');
   const stale = await duringFinalAdmission(path, async () => {
-    expect((await f.revise(post, { body: fromPlainText('Changed during return') })).status).toBe(200);
+    expect((await f.revise(post, { body: changedBody })).status).toBe(200);
   });
   expect(stale.status).toBe(404);
   const retry = await f.call('GET', path);
   expect(retry.status).toBe(200);
-  expect(retry.value.post.body).toEqual(fromPlainText('Changed during return'));
+  expect(retry.value.post.body).toEqual(changedBody);
   await deliver(post.id);
   const page = await duringFinalAdmission(home(), async () => {
     expect((await f.revise(retry.value.post, { visibility: 'published' })).status).toBe(200);
@@ -219,8 +202,8 @@ test('private inventory denies anonymous and unrelated actors and never widens p
   await deliver(thread.firstPost.id);
   expect((await f.call('GET', home(), undefined, { anonymous: true })).status).toBe(401);
   expect((await f.call('GET', home(), undefined, { other: true })).status).toBe(404);
-  const publicPage = await f.call('GET', `/v1/accounts/${f.author.actor.accountId}/threads`);
-  expect(publicPage.status).toBe(200);
+  const publicPage = await f.call('GET', `/v1/accounts/${f.author.actor.accountId}/threads?kind=discussion`);
+  expect(publicPage.status, JSON.stringify(publicPage.value)).toBe(200);
   expect(publicPage.value.threads.some((item: any) => item.id === thread.id)).toBe(false);
   const page = await f.call('GET', `${home()}?limit=1`);
   expect(page.status).toBe(200);
@@ -279,12 +262,12 @@ test('pending locators are preparing, bounded repair returns the draft, and late
 });
 
 test('missing locator coverage is unavailable and an exact cursor retry remains usable', async () => {
-  await f.pool.query('UPDATE content.own_draft_progress SET complete=false WHERE singleton=0');
-  await f.thread('draft');
-  await f.thread('draft');
-  let complete = false;
-  for (let page = 0; page < 20 && !complete; page++) complete = (await repairOwnDraftPage(f.pool)).complete;
-  expect(complete).toBe(true);
+  // Populate both locators through the committed event stream. Rewinding the
+  // repair frontier would reuse an earlier progress receipt with a new digest.
+  for (let index = 0; index < 2; index++) {
+    const thread = await f.thread('draft');
+    await deliver(thread.firstPost.id);
+  }
 
   await f.pool.query('UPDATE content.own_draft_progress SET complete=false WHERE singleton=0');
   const progress = await f.pool.query<{ after_route: number; after_thread: string; after_post: string }>(
@@ -321,9 +304,11 @@ test('missing locator coverage is unavailable and an exact cursor retry remains 
 });
 
 test('native review draft retains original Subject, root language, licence and canonical bytes on return', async () => {
+  // A process can own only one native Auth workflow host at a time.
+  await f.close();
   const r = await createReviewLifecycleFixture();
   try {
-    const body = fromPlainText('Review retained through another session');
+    const body = structuredClone(fromPlainText('Review retained through another session'));
     body.doc.attrs = { ...body.doc.attrs, lang: 'zh-Hant' };
     const created = await r.call('POST', '/v1/threads', {
       bearer: r.author.bearer,
@@ -332,8 +317,8 @@ test('native review draft retains original Subject, root language, licence and c
         title: 'Private review',
         body,
         licence: 'CC-BY-4.0',
-        boardId: r.boardId,
-        subjectIds: [r.subjectId],
+        placeId: r.placeId,
+        subjectId: r.subjectId,
         visibility: 'draft',
       },
     });

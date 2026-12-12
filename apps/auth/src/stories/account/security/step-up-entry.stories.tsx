@@ -30,7 +30,7 @@ const observations = new WeakMap<Element, Observation>();
 
 function installStepUpResponses(scenario: Scenario, observation: Observation) {
   const previous = globalThis.fetch;
-  const receive: typeof fetch = async (input, init) => {
+  const handle = async (...[input, init]: Parameters<typeof fetch>) => {
     const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
     const method = init?.method ?? (input instanceof Request ? input.method : 'GET');
     if (url.origin !== window.location.origin || method !== 'POST') return previous(input, init);
@@ -53,6 +53,7 @@ function installStepUpResponses(scenario: Scenario, observation: Observation) {
     }
     return previous(input, init);
   };
+  const receive = Object.assign(handle, { preconnect: previous.preconnect });
   globalThis.fetch = receive;
   return () => {
     if (globalThis.fetch === receive) globalThis.fetch = previous;

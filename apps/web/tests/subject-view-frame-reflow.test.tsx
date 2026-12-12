@@ -1,6 +1,6 @@
 import { describe, expect, mock, test } from 'bun:test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
+import { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } from '@tanstack/react-router';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { ComponentProps } from 'react';
 import { visitorLibraryMarkup } from './subject-library-view.fixture';
@@ -25,6 +25,8 @@ const { subjectTabs } = await import('../src/features/pages/views');
 const { WriteReviewAction } = await import('../src/subject/write-review');
 const { sessionQuery } = await import('../src/session/query');
 
+const { LibraryApplicationContext } = await import('../src/library/application');
+const { libraryApplication } = await import('../src/session/library-application');
 const translated = 'Donaudampfschifffahrtsgesellschaftskapitän'.repeat(5) + ' — 翻訳された長い題名 / 긴 번역 제목';
 const original = '原題のすべてを省略せずに読むための長い題名'.repeat(8);
 const heading = 'AusgabenUndVeröffentlichungsgeschichte'.repeat(5) + ' / 関連する作品と資料';
@@ -133,15 +135,20 @@ async function mount({
     />
   );
   const router = createRouter({
-    routeTree: createRootRoute({ component: withPageVisitHost(() => content) }),
+    routeTree: createRootRoute(),
     history: createMemoryHistory({ initialEntries: [currentHref] }),
     origin: location.origin,
   });
   try {
     await router.load();
+    const Page = withPageVisitHost(() => content);
     const tree = (
       <QueryClientProvider client={client}>
-        <RouterProvider router={router} />
+        <LibraryApplicationContext value={libraryApplication}>
+          <RouterContextProvider router={router}>
+            <Page />
+          </RouterContextProvider>
+        </LibraryApplicationContext>
       </QueryClientProvider>
     );
     const html = renderToStaticMarkup(tree);

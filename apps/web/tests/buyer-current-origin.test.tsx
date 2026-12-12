@@ -9,8 +9,6 @@ import { mappedEntitlement, fixedEditionTerms } from '../src/kernel/fake/entitle
 import { receiptStoryMoney } from '../src/kernel/fake/checkout';
 import paid from '../src/kernel/recorded/order-paid.json';
 
-// UNRUN: composed source regressions for the actual QueryClient observation boundary. Native,
-// original acceptance and browser proof remain integration obligations at this launch boundary.
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
@@ -36,9 +34,12 @@ const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPr
 for (const [key, value] of Object.entries(globals))
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
 
+const { createRootRoute, createRouter, createMemoryHistory, RouterContextProvider } =
+  await import('@tanstack/react-router');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const { createRoot } = await import('react-dom/client');
 const { flushSync } = await import('react-dom');
+const scoped = await import('../src/kernel/viewer-exposure');
 const orders = await import('../src/checkout/orders');
 const entitlements = await import('../src/checkout/entitlements');
 const reconciliation = await import('../src/checkout/order-reconcile');
@@ -140,14 +141,32 @@ const settle = async <T,>(work: ReturnType<typeof deferred<T>>, value: T) => {
 async function mount(render: () => ReactNode) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   client.setQueryData(['session'], viewer());
-  client.setQueryData(['exposure', 'viewer'], ['purchases']);
+  const lifetime = scoped.viewerExposureLifetime(client);
+  const release = lifetime.subscribe(() => {});
+  const exposureKey = () => {
+    const snapshot = lifetime.getSnapshot();
+    if (snapshot.state !== 'signed-in') throw new Error('Buyer session missing');
+    return scoped.viewerExposureQuery(snapshot.observation).queryKey;
+  };
+  const admit = (admitted: readonly string[] = ['purchases']) => {
+    const key = exposureKey();
+    client.setQueryData(key, { subject: key[2], admitted });
+  };
+  const session = (...args: Parameters<typeof viewer>) => {
+    client.setQueryData(['session'], viewer(...args));
+    admit();
+  };
+  admit();
   client.setQueryData(['exposure', 'anonymous'], []);
   const host = document.createElement('main');
   document.body.append(host);
   const root = createRoot(host);
+  const router = createRouter({ routeTree: createRootRoute(), history: createMemoryHistory() });
   const tree = () => (
     <StrictMode>
-      <QueryClientProvider client={client}>{render()}</QueryClientProvider>
+      <QueryClientProvider client={client}>
+        <RouterContextProvider router={router}>{render()}</RouterContextProvider>
+      </QueryClientProvider>
     </StrictMode>
   );
   const show = () => act(() => flushSync(() => root.render(tree())));
@@ -155,11 +174,15 @@ async function mount(render: () => ReactNode) {
   await tick();
   return {
     client,
+    session,
+    admit,
+    exposureKey,
     host,
     show,
     transition: () => act(() => startTransition(() => root.render(tree()))),
     async close() {
       await act(async () => root.unmount());
+      release();
       client.clear();
       host.remove();
     },
@@ -233,14 +256,18 @@ test('Buyer history benefits and receipt continuations retire observed viewer ad
     expect(h.host.textContent).toContain(m.benefit_open_reader());
     expect(listReads).toHaveLength(0);
     expect(detailReads).toHaveLength(0);
+    // A seeded history page does not refetch on mount. Exercise its real retry path.
+    act(() => {
+      void h.client.refetchQueries({ queryKey: ['orders-current'] });
+    });
     await act(async () => orderReads[0]!.reject(new Error('explicit retry')));
     await tick();
     const retained = [orderRetry!, listRetry!, detailRetry!];
     const counts = [orderReads.length, listReads.length, detailReads.length];
     act(() => {
       // Both replacements happen while React still displays A, including an old error's retry.
-      h.client.setQueryData(['session'], viewer('B'));
-      h.client.setQueryData(['session'], viewer('A'));
+      h.session('B');
+      h.session('A');
       retained.forEach((retry) => retry());
       expect([orderReads.length, listReads.length, detailReads.length]).toEqual(counts);
     });
@@ -254,7 +281,7 @@ test('Buyer history benefits and receipt continuations retire observed viewer ad
     // B's healthy read stays independent of late A successes, errors and completion bookkeeping.
     const oldList = listReads.at(-1)!;
     const oldDetail = detailReads.at(-1)!;
-    act(() => h.client.setQueryData(['session'], viewer('B')));
+    act(() => h.session('B'));
     h.show();
     await tick();
     await settle(orderReads.at(-1)!, history('B'));
@@ -270,8 +297,8 @@ test('Buyer history benefits and receipt continuations retire observed viewer ad
     expect(h.host.textContent).not.toContain('Purchase A');
     const oldCallbacks = [listRetry!, detailRetry!];
     act(() => {
-      h.client.setQueryData(['exposure', 'viewer'], []);
-      h.client.setQueryData(['exposure', 'viewer'], ['purchases']);
+      h.admit([]);
+      h.admit();
       oldCallbacks.forEach((retry) => retry());
     });
     h.show();
@@ -367,8 +394,8 @@ test('Prepared list/detail provenance rejects wrong viewer address locale and em
       expect(h.host.textContent).not.toContain(m.entitlements_empty());
       expect(h.host.textContent).not.toContain(m.benefit_open_reader());
       act(() => {
-        h.client.setQueryData(['session'], viewer('A', null));
-        h.client.setQueryData(['session'], viewer());
+        h.session('A', null);
+        h.session();
       });
       h.show();
       await tick();
@@ -383,7 +410,7 @@ test('Prepared list/detail provenance rejects wrong viewer address locale and em
     act(() => {
       const session = h.client.getQueryCache().find({ queryKey: ['session'], exact: true })!;
       session.setState({ status: 'error', error: new Error('session unavailable') });
-      h.client.setQueryData(['session'], viewer());
+      h.session();
     });
     h.show();
     await tick();
@@ -451,7 +478,9 @@ test('Receipt retained callbacks fence late fetch and JSON, preserve rotated unc
       if (!next || next[1].at > end) break;
       now = next[1].at;
       timers.delete(next[0]);
-      await act(async () => next[1].run());
+      await act(async () => {
+        void next[1].run();
+      });
     }
     now = end;
   };
@@ -484,8 +513,8 @@ test('Receipt retained callbacks fence late fetch and JSON, preserve rotated unc
     await advance();
     const oldReconcile = callbacks.get(m.order_reconcile_action())!;
     act(() => {
-      h.client.setQueryData(['session'], viewer('B'));
-      h.client.setQueryData(['session'], viewer());
+      h.session('B');
+      h.session();
       oldReconcile();
       oldTimer();
       expect(reads[0]!.signal!.aborted).toBe(true);
@@ -497,7 +526,7 @@ test('Receipt retained callbacks fence late fetch and JSON, preserve rotated unc
     const fetching = deferred<Response>();
     responses.push(fetching.promise);
     await advance();
-    act(() => h.client.setQueryData(['session'], viewer('B')));
+    act(() => h.session('B'));
     order = receipt(id(1));
     h.show();
     await tick();
@@ -517,7 +546,7 @@ test('Receipt retained callbacks fence late fetch and JSON, preserve rotated unc
     expect(h.host.textContent).toContain(m.order_reconcile_refreshing());
     expect(h.host.textContent).not.toContain(m.order_reconcile_queued());
     expect(h.host.textContent).not.toContain(m.order_entitlement_refresh());
-    act(() => h.client.setQueryData(['session'], viewer('B', 'rotated-B')));
+    act(() => h.session('B', 'rotated-B'));
     await settle(uncertain, { kind: 'retry' });
     replies.push({ kind: 'queued', orderId: order.id, reconciliation: 'queued' });
     click(m.order_reconcile_retry());
@@ -525,6 +554,9 @@ test('Receipt retained callbacks fence late fetch and JSON, preserve rotated unc
     expect(sends).toHaveLength(3);
     expect(sends[2]!.intent).toEqual(sends[1]!.intent);
     expect(sends[2]!.token).toBe('csrf-B');
+    order = { ...order, entitlement: { kind: 'refresh' }, canUseBenefit: false };
+    h.show();
+    await tick();
     const oldReload = callbacks.get(m.order_refresh())!;
     const accepted = callbacks.get(m.order_reconcile_action())!;
     act(() => accepted());
@@ -533,9 +565,9 @@ test('Receipt retained callbacks fence late fetch and JSON, preserve rotated unc
     expect(h.host.textContent).toContain(m.order_reconcile_queued());
     expect(h.host.textContent).not.toContain(m.benefit_open_reader());
     act(() => {
-      const exposure = h.client.getQueryCache().find({ queryKey: ['exposure', 'viewer'], exact: true })!;
+      const exposure = h.client.getQueryCache().find({ queryKey: h.exposureKey(), exact: true })!;
       exposure.setState({ status: 'error', error: new Error('admission failed') });
-      h.client.setQueryData(['exposure', 'viewer'], ['purchases']);
+      h.admit();
       oldReload();
       accepted();
       expect(reload).not.toHaveBeenCalled();
@@ -550,8 +582,8 @@ test('Receipt retained callbacks fence late fetch and JSON, preserve rotated unc
     expect(reads).toHaveLength(15);
     expect(h.host.querySelector('h1')!.textContent).toBe(m.order_still_processing());
     act(() => {
-      h.client.setQueryData(['session'], viewer());
-      h.client.setQueryData(['session'], viewer('B'));
+      h.session();
+      h.session('B');
     });
     setLocale('fr', { reload: false });
     h.show();

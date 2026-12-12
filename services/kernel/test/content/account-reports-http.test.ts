@@ -148,7 +148,9 @@ test('current public Account reports keep exact private receipts and use indepen
     'moderation:read_reports',
     'moderation:takedown',
   ]);
-  expect((await call('GET', `/v1/publication-places/${board.realmId}/reports?kind=discussion`, moderatorReader)).status).toBe(200);
+  expect(
+    (await call('GET', `/v1/publication-places/${board.realmId}/reports?kind=discussion`, moderatorReader)).status,
+  ).toBe(200);
   expect(
     (await call('PATCH', profilePath, { ...accountReader, body: { displayName: 'Original public profile' } })).status,
   ).toBe(200);
@@ -159,7 +161,7 @@ test('current public Account reports keep exact private receipts and use indepen
 
   const body = { target, profileVersion: shown.reportProfileVersion, reason: 'spam', evidence: 'My own submission' };
   const submit = (input: typeof body, key?: string) =>
-    call('POST', '/v1/reports', { ...reporterReader, body: input, key });
+    call('POST', '/v1/reports', { ...reporterReader, body: input, ...(key === undefined ? {} : { key }) });
   expect((await call('POST', '/v1/reports', { body })).status).toBe(401);
   expect(
     (

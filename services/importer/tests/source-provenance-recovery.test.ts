@@ -162,7 +162,7 @@ test('source provenance refresh preserves acknowledged proposals through partial
     expect(importer.session.store.source('bangumi')).toEqual(baseline);
     expect(importer.session.store.activeRun('bangumi')!.id).toBe(runId);
     const uncertain = requests.at(-1)!;
-    expect(uncertain).toEqual(plan);
+    expect(uncertain).toEqual({ commands: [retractions[0]] });
     await importer.close();
     importer = open();
     fault = null;

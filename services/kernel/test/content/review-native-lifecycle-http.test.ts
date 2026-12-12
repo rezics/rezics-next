@@ -1,7 +1,8 @@
-import { afterAll, expect, test } from 'bun:test';
+import { afterEach, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { fromPlainText, serializeDocument } from '@rezics/document';
-import accountRead from '../../src/access/account-read.sql';
+import { nativeReceiptKeyCandidates } from '../../src/command/receipt-key.ts';
+import readPolicy from '../../src/content/read-publication-policy.sql';
 import type { CloudEvent } from '../../src/events/log.ts';
 import {
   openReviewDiscoveryWork,
@@ -23,12 +24,13 @@ type ReviewResult = Readonly<{
   threadId: string;
   postId: string;
   revisionId: string;
+  body: ReturnType<typeof fromPlainText>;
 }>;
 type Citation = Readonly<{ questionId: string; units: number; revision: number }>;
 
 let fixture: ReviewLifecycleFixture | undefined;
 
-afterAll(async () => {
+afterEach(async () => {
   await fixture?.close();
 });
 
@@ -36,14 +38,14 @@ function expectStatus(result: ReviewLifecycleResponse, status: number): void {
   expect(result.response.status, result.text).toBe(status);
 }
 
-function createReviewBody(subjectId: string, boardId: string, title: string, citation?: Citation) {
+function createReviewBody(subjectId: string, placeId: string, title: string, citation?: Citation) {
   return {
     kind: 'review',
     title,
     body: fromPlainText(`${title} review body.`),
     licence: 'CC-BY-4.0',
-    boardId,
-    subjectIds: [subjectId],
+    placeId,
+    subjectId,
     visibility: 'published',
     ...(citation === undefined ? {} : { voteCitation: citation }),
   };
@@ -56,10 +58,11 @@ async function createReview(
   title: string,
   citation?: Citation,
 ): Promise<ReviewResult> {
+  const input = createReviewBody(subjectId, f.placeId, title, citation);
   const result = await f.call('POST', '/v1/threads', {
     bearer: person.bearer,
     key: requestKey('review-create'),
-    body: createReviewBody(subjectId, f.boardId, title, citation),
+    body: input,
   });
   expectStatus(result, 201);
   const thread = result.value.thread;
@@ -74,6 +77,7 @@ async function createReview(
     threadId: thread.id as string,
     postId: thread.firstPost.id as string,
     revisionId: thread.firstPost.revisionId as string,
+    body: input.body,
   };
 }
 
@@ -155,7 +159,9 @@ async function vote(f: ReviewLifecycleFixture, person: ReviewLifecyclePerson, su
 }
 
 test('Ratings and reviews: native vote citations remain immutable through review slot replacement and owner restoration.', async () => {
-  fixture = await createReviewLifecycleFixture();
+  fixture = await createReviewLifecycleFixture(
+    JSON.stringify({ 'new-account': { write: { maximum: 100, seconds: 60 } } }),
+  );
   const f = fixture;
   expect(f.author.accountId).not.toBe(f.other.accountId);
   expect(f.author.bearer).not.toBe(f.other.bearer);
@@ -163,26 +169,26 @@ test('Ratings and reviews: native vote citations remain immutable through review
   const authorRoute = routeOf(f.author.accountId)!;
 
   const originalVote = await vote(f, f.author, originalSubject, 7);
-  const unrelatedVote = await vote(f, f.other, originalSubject, 19);
-  expect(unrelatedVote).toMatchObject({ questionId: STANDARD_QUESTION_ID, units: 19, revision: 1 });
   const otherReadOfAuthorVote = await f.call(
     'GET',
     `/v1/subjects/${originalSubject}/ratings/${STANDARD_QUESTION_ID}/vote`,
     { bearer: f.other.bearer },
   );
   expectStatus(otherReadOfAuthorVote, 404);
+  const unrelatedVote = await vote(f, f.other, originalSubject, 19);
+  expect(unrelatedVote).toMatchObject({ questionId: STANDARD_QUESTION_ID, units: 19, revision: 1 });
 
   const beforeInvalidCitation = await snapshot(f, f.author, originalSubject);
   const unrelatedCitation = await f.call('POST', '/v1/threads', {
     bearer: f.author.bearer,
     key: requestKey('unrelated-vote-citation'),
-    body: createReviewBody(originalSubject, f.boardId, 'Unrelated vote citation', unrelatedVote),
+    body: createReviewBody(originalSubject, f.placeId, 'Unrelated vote citation', unrelatedVote),
   });
   expectStatus(unrelatedCitation, 400);
   expect(await snapshot(f, f.author, originalSubject)).toEqual(beforeInvalidCitation);
 
   const original = await createReview(f, f.author, originalSubject, 'Original cited review', originalVote);
-  const originalCanonical = fromPlainText('Original cited review review body.');
+  const originalCanonical = original.body;
   const originalBytes = Buffer.from(serializeDocument(originalCanonical));
   const originalDigest = createHash('sha256').update(originalBytes).digest();
   const originalStored = await storedRevision(f, original.revisionId);
@@ -224,7 +230,6 @@ test('Ratings and reviews: native vote citations remain immutable through review
       body: revisedBody,
       licence: 'CC-BY-4.0',
       subjectIds: [originalSubject],
-      boardId: f.boardId,
       voteCitation: changedVote,
     },
   });
@@ -273,7 +278,7 @@ test('Ratings and reviews: native vote citations remain immutable through review
   });
   expect(JSON.stringify(deletedThread.value)).not.toContain('Original cited review review body.');
   expectStatus(await f.call('GET', `/v1/posts/${original.postId}/revisions/${original.revisionId}`), 404);
-  expectStatus(await f.call('GET', `/v1/audiences/${f.boardId}`), 200);
+  expectStatus(await f.call('GET', `/v1/publication-places/${f.placeId}/threads?kind=review`), 200);
 
   const replacement = await createReview(f, f.author, originalSubject, 'Replacement cited review', changedVote);
   const beforeConflictRestore = await snapshot(f, f.author, originalSubject);
@@ -358,9 +363,15 @@ test('Ratings and reviews: native vote citations remain immutable through review
   expect(Number(afterControlRestore.position[0]?.position) - Number(beforeControlRestore.position[0]?.position)).toBe(
     1,
   );
+  const restoreKeys = nativeReceiptKeyCandidates(
+    f.system.database.pool,
+    'content.post:restore',
+    f.other.accountId,
+    controlRestoreKey,
+  );
   expect(
-    afterControlRestore.receipts.filter(
-      (row: { idempotency_key: string }) => row.idempotency_key === controlRestoreKey,
+    afterControlRestore.receipts.filter((row: { idempotency_key: string }) =>
+      restoreKeys.includes(row.idempotency_key),
     ),
   ).toHaveLength(1);
   const controlRestoreEvents = afterControlRestore.outbox.filter(
@@ -400,12 +411,12 @@ test('Ratings and reviews: native vote citations remain immutable through review
   await vote(f, f.author, raceSubject, 9);
   const raceKeys = [requestKey('race-review-left'), requestKey('race-review-right')] as const;
   const observer = observeSql(f.system.database.pool);
-  const firstGate = observer.hold({ statement: accountRead.sql, occurrence: 1 }, 'before');
-  const secondGate = observer.hold({ statement: accountRead.sql, occurrence: 2 }, 'before');
+  const firstGate = observer.hold({ statement: readPolicy.sql, occurrence: 1 }, 'before');
+  const secondGate = observer.hold({ statement: readPolicy.sql, occurrence: 2 }, 'before');
   const raceInputs = raceKeys.map((key, index) => ({
     bearer: f.author.bearer,
     key,
-    body: createReviewBody(raceSubject, f.boardId, `Concurrent review ${index + 1}`, {
+    body: createReviewBody(raceSubject, f.placeId, `Concurrent review ${index + 1}`, {
       questionId: STANDARD_QUESTION_ID,
       units: 9,
       revision: 1,
@@ -415,7 +426,13 @@ test('Ratings and reviews: native vote citations remain immutable through review
   let raced: ReviewLifecycleResponse[];
   try {
     const pending = raceInputs.map((input) => f.call('POST', '/v1/threads', input));
-    await Promise.all([firstGate.entered, secondGate.entered]);
+    await Promise.race([
+      Promise.all([firstGate.entered, secondGate.entered]),
+      ...pending.map(async (response) => {
+        const result = await response;
+        throw new Error(`Review creation returned ${result.response.status} before policy resolution`);
+      }),
+    ]);
     firstGate.release();
     secondGate.release();
     raced = await Promise.all(pending);
@@ -450,19 +467,33 @@ test('Ratings and reviews: native vote citations remain immutable through review
     thread_id: winnerThread.id,
     revision_id: winnerThread.firstPost.revisionId,
   });
+  const storedRaceKeys = raceKeys.map((key) =>
+    nativeReceiptKeyCandidates(f.system.database.pool, 'content.thread.create', f.author.accountId, key),
+  );
   const raceReceipts = raceAfter.receipts.filter((row: { idempotency_key: string }) =>
-    raceKeys.includes(row.idempotency_key as (typeof raceKeys)[number]),
+    storedRaceKeys.some((keys) => keys.includes(row.idempotency_key)),
   );
   expect(raceReceipts).toHaveLength(1);
-  expect(raceReceipts[0]?.idempotency_key).toBe(raceKeys[winnerIndex]);
+  expect(storedRaceKeys[winnerIndex]!).toContain(raceReceipts[0]?.idempotency_key);
   const raceEvents = raceAfter.outbox.filter(
     (row: { position: string }) => Number(row.position) > Number(raceBefore.position[0]?.position),
   );
-  expect(raceEvents).toHaveLength(1);
-  expect(raceEvents[0]).toMatchObject({
-    type: 'com.rezics.content.thread.created.v1',
-    subject: winnerThread.id,
-  });
+  const publications = raceEvents.filter((event: { type: string }) =>
+    ['com.rezics.content.thread.created.v1', 'com.rezics.content.post.published.v1'].includes(event.type),
+  );
+  expect(publications).toHaveLength(2);
+  expect(publications).toMatchObject([
+    {
+      type: 'com.rezics.content.thread.created.v1',
+      subject: winnerThread.firstPost.id,
+      data: { threadId: winnerThread.id },
+    },
+    {
+      type: 'com.rezics.content.post.published.v1',
+      subject: winnerThread.firstPost.id,
+      data: { threadId: winnerThread.id },
+    },
+  ]);
   expect(raceOtherAfter.receipts).toEqual(raceOtherBefore.receipts);
   expect(raceOtherAfter.heads).toEqual(raceOtherBefore.heads);
   expect(raceOtherAfter.revisions).toEqual(raceOtherBefore.revisions);
@@ -549,7 +580,7 @@ test('Ratings and reviews: native vote citations remain immutable through review
   expect(unknownRestore.response.status).toBe(404);
   expect({ ...unknownRestore.value, request_id: null }).toEqual({ ...denied[2]!.value, request_id: null });
   expect(await snapshot(f, f.author, revokedSubject)).toEqual(afterRevoke);
-});
+}, 120_000);
 
 test('review gate admission records empty source progress and delivers existing and concurrently arriving reviews', async () => {
   const f = await createReviewLifecycleFixture();

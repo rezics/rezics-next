@@ -8,6 +8,7 @@ import { type AnyDiscoveryIndexAction, type DiscoveryDocumentKey, type SecondSco
 import { type AccountDiscoverySource, type AccountFrontier, type AccountPage, type AccountSnapshot } from './discovery.ts';
 import type { DiscoveryMetadataKind, DiscoveryMetadataProducers, DiscoveryOmittedKind } from './index.ts';
 import type { ReviewDiscoveryRefresh } from '../content/index.ts';
+import { type CreditDependents } from './credit-dependent-run.ts';
 import type { SubjectSource } from './source.ts';
 /** A creator change selects works citing it; a release activation selects works with any stale release stamp. */
 export type CreditDependentQuery = {
@@ -97,7 +98,7 @@ export declare function createDiscoveryProjection(options: {
         skip(): void;
         dispatch(write: Omit<BookBirthWrite, 'home'>): Promise<BookBirthDisposition>;
     };
-    creditDependents: (query: CreditDependentQuery) => Promise<DiscoveryKey[]>;
+    creditDependents: (query: CreditDependentQuery) => Promise<CreditDependents>;
     prepareRepair: (id: string, obligation: bigint, owner?: DiscoveryKey['owner']) => Promise<DiscoveryIndexAction[]>;
     applyRepair: (actions: readonly DiscoveryIndexAction[]) => Promise<Readonly<{
         key: DiscoveryKey;

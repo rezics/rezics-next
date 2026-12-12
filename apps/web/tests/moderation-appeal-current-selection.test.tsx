@@ -176,7 +176,10 @@ test('same-input inspection retries recover keyboard focus and show a resolved s
   expect(host.textContent).toContain(m.moderation_appeal_upheld());
   expect(host.textContent).not.toContain('private-account');
   expect(document.activeElement).toBe(host.querySelector('article'));
-  expect(host.querySelector('a')?.getAttribute('href')).toContain('cursor=captured');
+  const returnLink = [...host.querySelectorAll('a')].find(
+    (link) => link.textContent === m.moderation_workbench_history_return(),
+  );
+  expect(returnLink?.getAttribute('href')).toContain('cursor=captured');
 });
 
 test('pointer retry and moved focus do not steal focus; session replacement fences late inspection', async () => {

@@ -31,7 +31,21 @@ type ReadingPage = {
       operations: { action: string; operationId: string; state: string }[];
     }[];
   };
-  replies: { items: (PublicationPost & { availability: string })[] };
+  replies: {
+    items: (
+      | (PublicationPost & { availability: 'available' })
+      | {
+          id: string;
+          threadId: string;
+          route: number;
+          parentId: string | null;
+          availability: 'withheld' | 'erased';
+          removed: true;
+          body: null;
+          sha256: null;
+        }
+    )[];
+  };
 };
 type ViewerAdvice = {
   resources: { id: string; type: string; viewerActions?: { action: string; operations: string[] }[] }[];
@@ -114,7 +128,8 @@ test('the question author and Realm moderator manage the exact accepted reply at
       JSON.parse(await call(kernel, readingPage, 200, actor));
     const shown = (page: ReadingPage, postId: string) => {
       const post = page.replies.items.find(({ id, availability }) => id === postId && availability === 'available');
-      if (!post) throw new Error(`Reply ${postId} was absent from the admitted reading page`);
+      if (!post || post.availability !== 'available')
+        throw new Error(`Reply ${postId} was absent from the admitted reading page`);
       return answerOf(post);
     };
     const moderationTarget = { type: 'community.realm', id: fixture.realm.realmId };
@@ -175,7 +190,13 @@ test('the question author and Realm moderator manage the exact accepted reply at
     // Conceal the reply while the first exact selection remains held.
     await fixture.command(`/v1/posts/${first.id}:takeDown`, { reason: 'Withhold the original reply' }, 200);
     const writerOpening = { revisionId: firstPost.revisionId, securityRevision: expect.any(String) };
-    const concealed = { selectionId: chosen.selectionId, answer: null, canChange: true, writerOpening, canClear: true };
+    const concealed: Selection = {
+      selectionId: chosen.selectionId,
+      answer: null,
+      canChange: true,
+      writerOpening,
+      canClear: true,
+    };
     expect(await read(author)).toEqual(concealed);
     expect(await read(moderator)).toEqual({ selectionId: null, answer: null });
     expect(await read()).toEqual({ selectionId: null, answer: null });
@@ -184,7 +205,7 @@ test('the question author and Realm moderator manage the exact accepted reply at
     expect(concealedPage.replies.items.find(({ id }) => id === first.id)).toEqual({
       id: first.id,
       threadId,
-      route: routeOf(first.id),
+      route: routeOf(first.id)!,
       parentId: null,
       availability: 'withheld',
       removed: true,

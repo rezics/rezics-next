@@ -199,7 +199,7 @@ function present(identity: SessionIdentity, collection: RawCollection, members: 
     visibility: owner ? collection.visibility : null,
     members: members.members.map((member) => ({
       id: member.id,
-      ...(member.subjectId ? { subjectId: member.subjectId } : {}),
+      ...(member.subject && member.subjectId ? { subjectId: member.subjectId } : {}),
       note: member.note,
       addedAt: member.addedAt,
       subject: subjectOf(member.subject),

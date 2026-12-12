@@ -67,6 +67,8 @@ mock.module('../src/library/progress-server', () => ({
 const { createRoot } = await import('react-dom/client');
 const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } =
   await import('@tanstack/react-router');
+const { LibraryQueryProvider } = await import('./helpers/library-query');
+const { QueryClient } = await import('@tanstack/react-query');
 const { ProgressIndexPage } = await import('../src/library/progress-page');
 const { m } = await import('../src/paraglide/messages.js');
 const { setLocale } = await import('../src/paraglide/runtime.js');
@@ -136,6 +138,7 @@ async function mount(sessions: Session[], returnSelection?: ProgressIndexReturnS
   const host = window.document.createElement('div');
   window.document.body.append(host);
   const root = createRoot(host as unknown as HTMLElement);
+  const client = new QueryClient();
   const router = createRouter({
     routeTree: createRootRoute(),
     history: createMemoryHistory({ initialEntries: ['/en/library/progress'] }),
@@ -144,13 +147,15 @@ async function mount(sessions: Session[], returnSelection?: ProgressIndexReturnS
   await act(async () =>
     root.render(
       <StrictMode>
-        <RouterContextProvider router={router}>
-          <ProgressIndexPage
-            page={page}
-            cursor={returnSelection?.indexSearch?.cursor}
-            returnSelection={returnSelection}
-          />
-        </RouterContextProvider>
+        <LibraryQueryProvider client={client}>
+          <RouterContextProvider router={router}>
+            <ProgressIndexPage
+              page={page}
+              cursor={returnSelection?.indexSearch?.cursor}
+              returnSelection={returnSelection}
+            />
+          </RouterContextProvider>
+        </LibraryQueryProvider>
       </StrictMode>,
     ),
   );
@@ -158,6 +163,7 @@ async function mount(sessions: Session[], returnSelection?: ProgressIndexReturnS
     host,
     close: async () => {
       await act(async () => root.unmount());
+      client.clear();
       host.remove();
     },
   };

@@ -155,6 +155,9 @@ test('native private favorites preserve the owner’s notes and order through cu
       { id: discussionId, note: null, target: { ...threadTarget, postId: null, title: 'Reply notices' } },
     ]);
     expect(next.nextCursor).toBeNull();
+    const [replyFavorite] = first.entries;
+    const [threadFavorite] = next.entries;
+    if (!replyFavorite || !threadFavorite) throw new Error('Both pages must contain a favorite');
     const oldest = await page(owner, '?sort=oldest');
     const newest = await page(owner, '?sort=newest');
     expect(newest.entries.map(({ id }) => id)).toEqual(oldest.entries.map(({ id }) => id).reverse());
@@ -162,14 +165,14 @@ test('native private favorites preserve the owner’s notes and order through cu
     const secondDevice = await fixture.newReadClient(owner);
     expect(await secondDevice(favorites)).toMatchObject({
       status: 200,
-      value: { entries: [first.entries[0], next.entries[0]], nextCursor: null },
+      value: { entries: [replyFavorite, threadFavorite], nextCursor: null },
     });
     expect((await secondDevice(postPath)).status).toBe(200);
 
     await seedResourceDenial(fixture.db.pool, routeOf(reply.id)!, reply.id, owner, ['post:read']);
     expect((await secondDevice(postPath)).status).toBe(404);
     expect((await secondDevice(threadPath)).status).toBe(200);
-    expect((await page(owner)).entries).toEqual([{ ...first.entries[0], target: null }, next.entries[0]]);
+    expect((await page(owner)).entries).toEqual([{ ...replyFavorite, target: null }, threadFavorite]);
     expect(await states(owner, thread.id, reply.id)).toMatchObject({
       status: 200,
       value: { threadId: thread.id, threadFavoriteId: discussionId, posts: [] },
@@ -190,13 +193,13 @@ test('native private favorites preserve the owner’s notes and order through cu
     expect((await secondDevice(threadPath)).status).toBe(404);
     expect((await secondDevice(postPath)).status).toBe(404);
     expect((await page(owner)).entries).toEqual([
-      { ...first.entries[0], target: null },
-      { ...next.entries[0], target: null },
+      { ...replyFavorite, target: null },
+      { ...threadFavorite, target: null },
     ]);
     expect((await save(owner, threadTarget)).status).toBe(404);
     expect((await save(owner, replyTarget)).status).toBe(404);
     await restorePostRead(opener);
-    expect((await page(owner)).entries).toEqual([first.entries[0], next.entries[0]]);
+    expect((await page(owner)).entries).toEqual([replyFavorite, threadFavorite]);
 
     for (const actor of [owner, peer])
       await seedResourceDenial(fixture.db.pool, routeOf(thread.id)!, thread.id, actor, ['thread:read']);
@@ -204,8 +207,8 @@ test('native private favorites preserve the owner’s notes and order through cu
     expect((await get(author, threadPath)).status).toBe(200);
     const redacted = await page(owner);
     expect(redacted.entries).toEqual([
-      { ...first.entries[0], target: null },
-      { ...next.entries[0], target: null },
+      { ...replyFavorite, target: null },
+      { ...threadFavorite, target: null },
     ]);
     for (const secret of [thread.id, reply.id, 'Reply notices']) {
       expect(JSON.stringify(redacted)).not.toContain(secret);
@@ -240,7 +243,7 @@ test('native private favorites preserve the owner’s notes and order through cu
     expect(await remove(owner, replyId, removeKey)).toMatchObject({ status: 200, value: {} });
     expect(await remove(owner, replyId, removeKey)).toMatchObject({ status: 200, value: {} });
     expect(await remove(owner, replyId)).toMatchObject({ status: 200, value: {} });
-    expect((await page(owner)).entries).toEqual([{ ...next.entries[0], target: null }]);
+    expect((await page(owner)).entries).toEqual([{ ...threadFavorite, target: null }]);
   } finally {
     await fixture.close();
   }

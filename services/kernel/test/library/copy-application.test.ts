@@ -268,7 +268,13 @@ test('filtered maximum inventory uses one sentinel in each observation without r
     status: 'owned',
     cursor: 'cursor',
   });
-  expect(page).toEqual({ copies: [copy], next: null, accountEpoch: 4, filterOptions: { kinds: ['physical'] } });
+  expect(page).toEqual({
+    copies: [copy],
+    next: null,
+    continuation: null,
+    accountEpoch: 4,
+    filterOptions: { kinds: ['physical'] },
+  });
   expect(calls).toEqual([
     'fund-read',
     'read-owner',

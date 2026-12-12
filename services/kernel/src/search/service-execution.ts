@@ -412,14 +412,14 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
 
   let templatesInstalled = false;
   let installing: { deadline: number; done: Promise<void> } | undefined;
-  function requestIndex() {
+  function requestIndex(installationClient = client) {
     return createSearchIndexRequest({
       async install() {
         if (templatesInstalled) return;
         const deadline = requestDeadline();
         // A caller with a shorter lifetime must keep its own transport deadline.
         if (installing && installing.deadline <= deadline) return installing.done;
-        const done = installTemplates(client, prefix);
+        const done = installTemplates(installationClient, prefix);
         installing = { deadline, done };
         try {
           await done;
@@ -2901,6 +2901,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
     executeRequest(context, (bounded) => suggest(q, limit, languages, bounded));
   service.savedCatalogueMembers = (input) => executeRequest(input.scope, () => savedCatalogueMembers(input));
   registerSearchScopeRuntime(service, {
+    runIndexRequest: (metered, read) => requestIndex(metered)(read),
     pool,
     client,
     prefix,

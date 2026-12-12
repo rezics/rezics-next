@@ -651,7 +651,7 @@ test('the default private reporter-status journey refreshes outcomes, retries fa
 });
 
 test('all native own target kinds preserve exact identity and disposition with translated labels and no target links', () => {
-  for (const kind of ['board', 'thread', 'post', 'subject', 'space', 'realm', 'account'] as const) {
+  for (const kind of ['board', 'thread', 'post', 'subject', 'realm', 'account'] as const) {
     for (const outcome of [null, 'actioned', 'dismissed'] as const) {
       const own = {
         ...submission,
@@ -671,6 +671,7 @@ test('all native own target kinds preserve exact identity and disposition with t
     // A public profile is versioned at admission, with no Post or Thread revision in the receipt.
     { target: { kind: 'account', id: submission.target.id } },
     { target: { kind: 'realm', id: '' } },
+    { target: { kind: 'space', id: submission.target.id } },
     { id: '' },
     { reporterId: '' },
     { revisionId: 'not-an-id' },
@@ -683,16 +684,16 @@ test('all native own target kinds preserve exact identity and disposition with t
     expect(() => reporterStatusResponse({ report: { ...submission, ...invalid } })).toThrow();
 });
 
-test('Subject, Space and Realm status labels are readable in the retained journey locales', () => {
+test('Subject and Realm status labels are readable in the retained journey locales', () => {
   const previous = getLocale;
   try {
     for (const [locale, labels] of [
-      ['en', ['Subject', 'Space', 'Realm']],
-      ['zh-Hant', ['條目', '空間', '社群']],
-      ['ja', ['項目', 'スペース', 'コミュニティ']],
+      ['en', ['Subject', 'Realm']],
+      ['zh-Hant', ['條目', '社群']],
+      ['ja', ['項目', 'コミュニティ']],
     ] as const) {
       overwriteGetLocale(() => locale);
-      for (const [index, kind] of ['subject', 'space', 'realm'].entries()) {
+      for (const [index, kind] of ['subject', 'realm'].entries()) {
         const report = reporterStatusResponse({
           report: { ...submission, target: { kind, id: submission.target.id } },
         });

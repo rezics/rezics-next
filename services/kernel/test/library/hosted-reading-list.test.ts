@@ -651,7 +651,7 @@ async function checkpointPages(bodyReads: ChapterBodyReads) {
     { key: crypto.randomUUID() },
   );
   expect(retired.status, JSON.stringify(retired.value)).toBe(200);
-  const beforeRejectedSave = await f.native.pool.query(
+  const beforeRetiredPublicationSave = await f.native.pool.query(
     `SELECT revision::text,activity_sequence::text,changed_at::text,publication_revision_id,occurrence_id
      FROM library.hosted_reading WHERE route=$1 AND account_id=$2 AND subject_id=$3`,
     [ownerRoute, ownerId, subjectTwo],
@@ -667,12 +667,12 @@ async function checkpointPages(bodyReads: ChapterBodyReads) {
     { other: true, key: crypto.randomUUID() },
   );
   expect(retiredSave.status).toBe(404);
-  const afterRejectedSave = await f.native.pool.query(
+  const afterRetiredPublicationSave = await f.native.pool.query(
     `SELECT revision::text,activity_sequence::text,changed_at::text,publication_revision_id,occurrence_id
      FROM library.hosted_reading WHERE route=$1 AND account_id=$2 AND subject_id=$3`,
     [ownerRoute, ownerId, subjectTwo],
   );
-  expect(afterRejectedSave.rows).toEqual(beforeRejectedSave.rows);
+  expect(afterRetiredPublicationSave.rows).toEqual(beforeRetiredPublicationSave.rows);
 
   const moved = await f.native.call(
     'POST',

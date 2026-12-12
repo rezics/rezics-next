@@ -20,6 +20,7 @@ const globals = {
   getComputedStyle: window.getComputedStyle.bind(window),
   requestAnimationFrame: window.requestAnimationFrame.bind(window),
   cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
+  scrollTo: window.scrollTo.bind(window),
   IS_REACT_ACT_ENVIRONMENT: true,
 };
 const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
@@ -132,18 +133,18 @@ afterAll(() => {
 });
 
 test('an applied range can be removed while blank drafts stay invalid and committed changes reset the editor', async () => {
-  const inputs = [...host.querySelectorAll<HTMLInputElement>('input[type="number"]')];
+  const inputs = () => host.querySelectorAll<HTMLInputElement>('input[type="number"]');
   await act(async () => {
-    setValue(inputs[0]!, '');
-    setValue(inputs[1]!, '');
+    setValue(inputs()[0]!, '');
+    setValue(inputs()[1]!, '');
   });
   await act(async () => control(m.search_apply()).click());
   expect(host.querySelector('[role="alert"]')?.textContent).toBe(m.refinement_invalid_range());
   expect(navigations).toHaveLength(0);
 
   await act(async () => {
-    setValue(inputs[0]!, '1900');
-    setValue(inputs[1]!, '1950');
+    setValue(inputs()[0]!, '1900');
+    setValue(inputs()[1]!, '1950');
   });
   expect(host.querySelector('[role="alert"]')).toBeNull();
   await act(async () => control(m.search_apply()).click());
@@ -152,8 +153,8 @@ test('an applied range can be removed while blank drafts stay invalid and commit
   );
 
   await replace({ conditions: conditions({ gte: 2000, lte: 2010 }) });
-  expect(inputs[0]!.value).toBe('2000');
-  expect(inputs[1]!.value).toBe('2010');
+  expect(inputs()[0]!.value).toBe('2000');
+  expect(inputs()[1]!.value).toBe('2010');
   navigations.length = 0;
   await act(async () => control(m.refinement_range_remove_action()).click());
 
@@ -174,8 +175,8 @@ test('an applied range can be removed while blank drafts stay invalid and commit
   expect(params.has('cursor')).toBe(false);
 
   await replace({ conditions: conditions() });
-  expect(inputs[0]!.value).toBe('');
-  expect(inputs[1]!.value).toBe('');
+  expect(inputs()[0]!.value).toBe('');
+  expect(inputs()[1]!.value).toBe('');
   expect(
     [...host.querySelectorAll('a')].some((link) => link.textContent?.trim() === m.refinement_range_remove_action()),
   ).toBe(false);

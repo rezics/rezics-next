@@ -1,7 +1,8 @@
+import { PageVisitQueryProvider } from './helpers/page-visit';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { act, createElement as h, type ReactNode } from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient } from '@tanstack/react-query';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
@@ -57,7 +58,7 @@ async function withHost(run: (host: HTMLElement, render: (node: ReactNode) => Pr
   const render = async (node: ReactNode) =>
     act(async () =>
       root.render(
-        h(QueryClientProvider, { client: new QueryClient({ defaultOptions: { queries: { retry: false } } }) }, node),
+        h(PageVisitQueryProvider, { client: new QueryClient({ defaultOptions: { queries: { retry: false } } }) }, node),
       ),
     );
   try {

@@ -1,3 +1,6 @@
+import { testReceiptKeys } from '../support/receipt-keys.ts';
+import { readPublicationPolicy } from '../../src/content/publication-policy.ts';
+import { GLOBAL_CONTEXT } from '../../src/semantic/contract/global-context.ts';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { normalizeDocument } from '@rezics/document';
 import { createHash, randomUUID } from 'node:crypto';
@@ -29,7 +32,7 @@ describe('post revise precondition through the mounted kernel', () => {
   let fixture: Awaited<ReturnType<typeof standingFixture>>;
   let actor: AccountActor;
   let bearer: string;
-  const boardId = newId(0x4321);
+  let boardId: string;
   const subjectIds = [newId(0x6789)];
 
   beforeAll(async () => {
@@ -51,20 +54,22 @@ describe('post revise precondition through the mounted kernel', () => {
       pool: db.pool,
       routeKey,
       tokens,
+      receiptKeys: testReceiptKeys(),
       access: fixture.access,
       writeRate: createWriteRateLimiter({
         secret: 'content-revise-precondition-secret-32b',
         overrides: '{"new-account":{"write":{"maximum":100000,"seconds":60}}}',
       }),
     });
-    await fixture.grant(actor.accountId, 'thread:create', { route: routeOf(boardId)!, id: boardId });
-    await fixture.grant(actor.accountId, 'board:read', { route: routeOf(boardId)!, id: boardId });
-    await db.admin.query(
-      `INSERT INTO content.board
-         (route, board_id, subject_id, title, visibility, security_revision, recorded_transaction_id)
-       VALUES ($1, $2, $3, 'Revise board', 'published', 1, $4)`,
-      [routeOf(boardId), boardId, subjectIds[0], randomUUID()],
+    const policy = await readPublicationPolicy(
+      db.pool,
+      { placeId: GLOBAL_CONTEXT, kind: 'discussion' },
+      Date.now() + 10_000,
     );
+    if (!policy) throw new Error('Missing Global discussion policy');
+    boardId = policy;
+    await fixture.grant(actor.accountId, 'thread:create', { route: 0, id: GLOBAL_CONTEXT });
+    await fixture.grant(actor.accountId, 'board:read', { route: 0, id: boardId });
   });
   afterAll(async () => {
     await fixture?.close();
@@ -100,7 +105,7 @@ describe('post revise precondition through the mounted kernel', () => {
       body: snapshot(text),
       licence: 'CC-BY-SA-4.0',
       subjectIds,
-      boardId,
+      placeId: GLOBAL_CONTEXT,
       visibility: 'published',
     });
     expect(result.response.status).toBe(201);
@@ -253,10 +258,10 @@ describe('post revise precondition through the mounted kernel', () => {
     const distractorThreadId = newId(thread.route);
     await db.admin.query(
       `INSERT INTO content.thread
-           (route, thread_id, author_account_id, board_id, title, visibility, security_revision, recorded_transaction_id, publication_place_id, publication_audience_id)
+           (route, thread_id, author_account_id, board_id, title, visibility, security_revision, recorded_transaction_id, publication_place_id)
          VALUES ($1, $2, $3, $4, 'Distractor thread', 'published', 1, $5,
-         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
-      [thread.route, distractorThreadId, actor.accountId, boardId, randomUUID()],
+         $6)`,
+      [thread.route, distractorThreadId, actor.accountId, boardId, randomUUID(), GLOBAL_CONTEXT],
     );
     const bytes = Buffer.from('seed');
     const digest = createHash('sha256').update(bytes).digest();
@@ -303,7 +308,6 @@ describe('post revise precondition through the mounted kernel', () => {
     };
     const report = await checkGrowth(db, {
       name: 'post revise precondition and revisedAt read',
-      rule: 'series',
       scales: [64, 512, 4096],
       bounds: { rows: 'constant', statements: 'constant', blocks: 'logarithmic' },
       repetitions: 3,

@@ -9,6 +9,8 @@ const draft = (note: string, location = 'Study'): CopyDraft => ({
   source: 'Shop',
   acquiredOn: '2020-02-29',
   disposedOn: '',
+  mediaCondition: '',
+  packagingCondition: '',
   note,
 });
 
@@ -57,6 +59,8 @@ test('untouched drafts take every newly read field including a blank stored valu
     source: 'Shop',
     acquiredOn: '2020-02-29',
     disposedOn: '',
+    mediaCondition: '',
+    packagingCondition: '',
     note: 'Current note',
   });
   expect(adopted.copy.location).toBeNull();

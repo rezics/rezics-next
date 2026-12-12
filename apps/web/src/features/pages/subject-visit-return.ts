@@ -2,7 +2,7 @@ import { questionListReturn } from '../../threads/publication-return';
 import { realmReadingReturn } from '../../community/realm-reading-return';
 import { subjectHref } from '../../subject/subject-href';
 import { sharedCollectionMemberReturn } from '../../subject/collection-return';
-import { savedQueryDirectoryReturn } from '../../library/saved-query-results';
+import { savedQueryReturnTo as savedQueryDirectoryReturn } from '../../library/saved-query-management/return-to';
 import { realmCatalogueReturnHref } from '../../search/realm-catalogue-handoff';
 import { isView, parseSubjectReviewQuery } from '@rezics/composition';
 import { copiesAddress } from '../../library/copies-query';

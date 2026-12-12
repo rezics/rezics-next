@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readdirSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { bundledSources } from '../src/bundled.ts';
 import { CatalogueError, compileCatalogue } from '../src/compile.ts';
 
@@ -120,6 +120,11 @@ test('every catalogue and presentation file is bundled with no code edit', () =>
     .sort();
   for (const group of groups) {
     const groupLocales = yamlNames(new URL(`${group}/`, presentation)).map((name) => name.replace(/\.yaml$/u, ''));
+    if (groupLocales.length === 0) {
+      const zone = JSON.parse(readFileSync(new URL(`${group}/zone.json`, presentation), 'utf8'));
+      expect(Object.keys(zone.labels).sort()).toEqual(locales);
+      continue;
+    }
     expect(groupLocales).toEqual(locales);
     for (const locale of groupLocales) keys.push(`${group}/${locale}`);
   }

@@ -1,3 +1,5 @@
+-- Keep the bulk JSON parameters out of the row joined to every binding.
+-- Erased chapters alone need indexed access to their original input rows.
 WITH write_input AS (
   SELECT
     $1::integer AS route,
@@ -5,13 +7,12 @@ WITH write_input AS (
     $3::uuid AS generation_id,
     $4::bigint AS next_sequence,
     $5::bigint AS expected_sequence,
-    $6::jsonb AS node_rows,
-    $7::jsonb AS occurrence_rows,
-    $8::jsonb AS sibling_root_rows,
     $9::uuid AS preorder_root_id,
     $10::uuid AS chapter_root_id,
     $11::bigint AS placement_count,
     $12::bigint AS chapter_count
+), payload AS (
+  SELECT $6::jsonb AS node_rows, $7::jsonb AS occurrence_rows, $8::jsonb AS sibling_root_rows
 ), conflict AS (
   -- Never advance the head if any changed payload would repurpose a permanent occurrence.
   SELECT 1
@@ -45,14 +46,14 @@ WITH write_input AS (
           WHERE NOT previous.is_deleted
             AND (binding.occurrence_offset IS NOT NULL OR cardinality(binding.node_offsets)>0)
             AND (binding.occurrence_offset IS NULL OR (
-              input.occurrence_rows->binding.occurrence_offset->>'occurrence_id'=binding.occurrence_id::text
-              AND input.occurrence_rows->binding.occurrence_offset->'occurrence_state'=previous.occurrence_state
+              (SELECT occurrence_rows FROM payload)->binding.occurrence_offset->>'occurrence_id'=binding.occurrence_id::text
+              AND (SELECT occurrence_rows FROM payload)->binding.occurrence_offset->'occurrence_state'=previous.occurrence_state
             ))
             -- Check each index independently. Its tree links and aggregates can change,
             -- but its encoded product value must be an exact copy at that same key.
             AND NOT EXISTS (
               SELECT FROM unnest(binding.node_offsets) AS changed(row_offset)
-              CROSS JOIN LATERAL (SELECT input.node_rows->changed.row_offset AS node) incoming
+              CROSS JOIN LATERAL (SELECT (SELECT node_rows FROM payload)->changed.row_offset AS node) incoming
               WHERE NOT EXISTS (
                 SELECT FROM (
                   SELECT node_state FROM content.hosted_order_node_version
@@ -90,8 +91,7 @@ WITH write_input AS (
     node.tree_parent_id,node.node_state,node.is_deleted,node.subtree_height,node.maximum_subtree_height,
     node.maximum_subtree_occurrence_id
   FROM advanced head
-  CROSS JOIN write_input
-  CROSS JOIN LATERAL jsonb_to_recordset(write_input.node_rows) AS node(
+  CROSS JOIN LATERAL jsonb_to_recordset((SELECT node_rows FROM payload)) AS node(
     index_kind text,node_id uuid,tree_parent_id uuid,node_state jsonb,is_deleted boolean,
     subtree_height smallint,maximum_subtree_height smallint,maximum_subtree_occurrence_id uuid
   )
@@ -104,8 +104,7 @@ WITH write_input AS (
     occurrence.parent_occurrence_id,occurrence.subtree_size,occurrence.occurrence_state,occurrence.is_deleted,
     occurrence.subtree_height
   FROM advanced head
-  CROSS JOIN write_input
-  CROSS JOIN LATERAL jsonb_to_recordset(write_input.occurrence_rows) AS occurrence(
+  CROSS JOIN LATERAL jsonb_to_recordset((SELECT occurrence_rows FROM payload)) AS occurrence(
     occurrence_id uuid,parent_occurrence_id uuid,subtree_size bigint,occurrence_state jsonb,is_deleted boolean,
     subtree_height smallint
   )
@@ -116,8 +115,7 @@ WITH write_input AS (
   SELECT head.route,head.catalogue_id,head.generation_id,root.parent_id,root.parent_is_null,root.parent_key,
     head.head_sequence,root.root_node_id
   FROM advanced head
-  CROSS JOIN write_input
-  CROSS JOIN LATERAL jsonb_to_recordset(write_input.sibling_root_rows) AS root(
+  CROSS JOIN LATERAL jsonb_to_recordset((SELECT sibling_root_rows FROM payload)) AS root(
     parent_id uuid,parent_is_null boolean,parent_key uuid,root_node_id uuid
   )
   RETURNING parent_key
