@@ -1,3 +1,4 @@
+import { ChevronDown } from 'lucide-react';
 import { cn } from '@rezics/ui/utils';
 import {
   useId,
@@ -224,6 +225,7 @@ function GameWindow({
   completeReturnFocus: () => void;
 }) {
   const o = { locale: locale as never };
+  const inspectionId = useId();
   const [selected, setSelected] = useState<EditionSelection | undefined>(undefined);
   const focus = useReaderFocus(current, focusHeading);
   const window = useEditionWindow({
@@ -382,9 +384,10 @@ function GameWindow({
           {m.subject_section_more({ label: m.subject_editions({}, o) }, o)}
         </GameDestination>
       ) : null}
-      <details data-slot="game-release-destination" className="min-w-0 border-t border-border">
-        <NativeDisclosureSummary className="py-3 text-sm font-medium text-primary">
+      <details data-slot="game-release-destination" className="group/editions min-w-0 border-y border-border">
+        <NativeDisclosureSummary className="flex min-h-11 items-center justify-between gap-3 py-3 text-base font-semibold wrap-anywhere">
           {m.subject_editions({}, o)}
+          <ChevronDown aria-hidden="true" className="size-4 shrink-0 group-open/editions:rotate-180" />
         </NativeDisclosureSummary>
         <section
           key={window.revision}
@@ -392,7 +395,9 @@ function GameWindow({
           className="min-w-0 space-y-4 border-t border-border py-4"
           data-slot="game-editions"
         >
-          <p className="text-sm text-muted-foreground">{m.game_reader_editions_scope({}, o)}</p>
+          <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
+            {m.game_reader_editions_scope({}, o)}
+          </p>
           {busy ? (
             <p role="status">{m.candidate_loading({}, o)}</p>
           ) : failure ? (
@@ -435,84 +440,92 @@ function GameWindow({
                       },
                     ]),
                   );
+                  const destination =
+                    summary &&
+                    title?.value &&
+                    statement &&
+                    summary.id === row.subject &&
+                    page.editionTypes.includes(summary.type)
+                      ? subjectHref({ id: summary.id, label: title.value }, locale)
+                      : undefined;
+                  const inspection = selected?.page === page && selected.row === row ? selected : undefined;
                   const body = (
                     <>
-                      <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
-                        {summary &&
-                        title?.value &&
-                        statement &&
-                        summary.id === row.subject &&
-                        page.editionTypes.includes(summary.type) ? (
-                          <>
-                            <GameDestination
-                              className="w-full text-base text-foreground [overflow-wrap:anywhere] sm:w-auto sm:flex-1"
-                              href={contextHref(
-                                subjectHref({ id: summary.id, label: title.value }, locale).href,
-                                realm,
-                              )}
-                              lang={title.language}
-                              target="_blank"
-                              rel="noopener"
-                              onClick={focus.navigate}
-                            >
-                              {title.value}
-                            </GameDestination>
-                            <Link
-                              href={subjectUrlForView(
-                                subjectHref({ id: summary.id, label: title.value }, locale),
-                                'release',
-                              )}
-                            >
-                              {m.game_reader_release_detail({}, o)}
-                            </Link>
-                          </>
-                        ) : (
-                          <p className="text-sm text-muted-foreground">{m.work_parts_unresolved({}, o)}</p>
+                      {destination && title ? (
+                        <h3 className="min-w-0">
+                          <GameDestination
+                            className="w-full text-lg leading-snug text-foreground wrap-anywhere"
+                            href={contextHref(destination.href, realm)}
+                            lang={title.language}
+                            target="_blank"
+                            rel="noopener"
+                            onClick={focus.navigate}
+                          >
+                            <span className="min-w-0">{title.value}</span>
+                          </GameDestination>
+                        </h3>
+                      ) : (
+                        <p className="text-sm text-muted-foreground">{m.work_parts_unresolved({}, o)}</p>
+                      )}
+                      {card ? (
+                        <WorkReleaseComparison card={card} page={page} locale={locale} link={Link} spoiler={spoiler} />
+                      ) : null}
+                      <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1">
+                        {destination && (
+                          <Link
+                            className="inline-flex min-h-11 max-w-full items-center text-sm font-medium text-primary underline-offset-4 wrap-anywhere hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:pointer-fine:min-h-8"
+                            href={subjectUrlForView(destination, 'release')}
+                          >
+                            {m.game_reader_release_detail({}, o)}
+                          </Link>
                         )}
                         <Button
                           type="button"
                           variant="outline"
                           size="sm"
-                          aria-expanded={selected?.page === page && selected.row === row}
-                          className={cn(action, 'pointer-coarse:min-h-11')}
+                          aria-expanded={!!inspection}
+                          aria-controls={inspection ? inspectionId : undefined}
+                          className={cn(action, 'min-h-11 md:pointer-fine:min-h-8')}
                           onClick={(event) => {
-                            if (current())
-                              setSelected({
-                                page,
-                                row,
-                                opener: event.currentTarget,
-                                keyboard: event.detail === 0,
-                              });
+                            if (!current()) return;
+                            setSelected(
+                              inspection
+                                ? undefined
+                                : {
+                                    page,
+                                    row,
+                                    opener: event.currentTarget,
+                                    keyboard: event.detail === 0,
+                                  },
+                            );
                           }}
                         >
                           {m.game_reader_inspect({}, o)}
                         </Button>
                       </div>
-                      {card ? (
-                        <WorkReleaseComparison card={card} page={page} locale={locale} link={Link} spoiler={spoiler} />
-                      ) : null}
-                      {statement ? (
-                        <GameEvidence statement={statement} page={page} related={related} locale={locale} link={Link} />
-                      ) : (
-                        <p>{m.game_reader_assertion_unavailable({}, o)}</p>
-                      )}
-                      {selected && selected.page === page && selected.row === row ? (
+                      {inspection && (
                         <EditionInspection
-                          selection={selected}
+                          panelId={inspectionId}
+                          selection={inspection}
                           page={page}
                           locale={locale}
                           current={current}
                           link={Link}
                           close={() => setSelected(undefined)}
                         />
-                      ) : null}
+                      )}
+                      {statement ? (
+                        <GameEvidence statement={statement} page={page} related={related} locale={locale} link={Link} />
+                      ) : (
+                        <p>{m.game_reader_assertion_unavailable({}, o)}</p>
+                      )}
                     </>
                   );
                   return (
                     <li
                       key={`${row.subject}:${row.statement}`}
                       data-slot="game-release-membership"
-                      className="min-w-0 space-y-3 py-4"
+                      className="@container/edition min-w-0 space-y-2 py-3 wrap-anywhere [&_a]:min-h-11 [&_summary]:min-h-11 md:pointer-fine:[&_a]:min-h-8 md:pointer-fine:[&_summary]:min-h-8"
                     >
                       {statement ? gate(statement, body) : body}
                     </li>

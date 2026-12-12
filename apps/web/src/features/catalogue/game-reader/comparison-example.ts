@@ -2,7 +2,22 @@ import type { WorkReleaseCard } from '@rezics/client';
 import { gameExample, type GameExample } from './examples';
 import type { GameStatement } from './model';
 
-export type ComparisonExample = 'partial' | 'tba' | 'withheld' | 'advice-unavailable' | 'sparse' | 'retirement';
+export type ComparisonExample =
+  | 'partial'
+  | 'long'
+  | 'tba'
+  | 'withheld'
+  | 'advice-unavailable'
+  | 'sparse'
+  | 'retirement';
+
+export const longReleaseTitle =
+  'Harbour Lights · 海港の灯 — International Festival Preview including the winter epilogue and director’s commentary';
+export const longPublisher =
+  'Harbour Digital Publishing Cooperative — North Pacific Distribution and Archival Editions';
+export const longVersion =
+  'Windows-x86_64-harbour-lights-international-festival-preview-revision-20240528-ja-JP-debug-symbols-excluded';
+export const longCitation = 'https://example.test/harbour/releases/' + longVersion;
 
 const publisherId = '00000000-0000-4000-8000-00000000c401';
 const producerId = '00000000-0000-4000-8000-00000000c402';
@@ -58,7 +73,24 @@ export function workReleaseComparisonExample(scenario: ComparisonExample = 'part
   const platformId = Object.entries(fixture.publicRead.related).find(([, value]) => value.type === 'skos:Concept')?.[0];
   if (!platformId) throw new Error('Comparison example requires a disclosed platform concept');
   const platform = summary(platformId, 'skos:Concept', 'Windows', locale);
-  const publisher = summary(publisherId, 'schema:Organization', 'Harbour Digital', locale);
+  if (scenario === 'long') {
+    row.label = longReleaseTitle;
+    row.summary.label = { language: 'en', value: longReleaseTitle };
+    row.assertion.qualifiers.push({
+      property: { id: 'source:version', data_type: 'string' },
+      value: { type: 'value', content: longVersion },
+    });
+    row.assertion.references.push({
+      hash: 'release-manifest',
+      parts: [{ property: { id: 'schema:url', data_type: 'url' }, value: { type: 'value', content: longCitation } }],
+    });
+  }
+  const publisher = summary(
+    publisherId,
+    'schema:Organization',
+    scenario === 'long' ? longPublisher : 'Harbour Digital',
+    locale,
+  );
   const producer = summary(producerId, 'schema:Organization', 'Harbour Release Producer', locale);
   const developer = summary(developerId, 'schema:Organization', 'Harbour Development', locale);
   const status = summary(statusId, 'skos:Concept', 'Early access', locale);

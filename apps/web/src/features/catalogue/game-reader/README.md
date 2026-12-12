@@ -68,6 +68,13 @@ unavailable, not an empty set of qualifiers; a missing summary never supplies a 
 labels do not select another assertion. Inspection uses the exact admitted row object, and page replacement removes
 it even when an equal response or the same row object returns. Spoiler hiding also hides its inspection.
 
+The Editions disclosure keeps each admitted release title with its platform, language and date at the
+supplied precision. Comparison exposes the release fields and names each field's evidence control.
+Long labels and evidence wrap within the available column. The association opener toggles the adjacent
+panel for that exact membership. It identifies the open panel and keeps comparison disclosure independent.
+Expanding or inspecting adds no native reads. Browser review uses Enter and Space on the native summaries.
+Storybook checks tab order and native click activation because synthetic key events omit that browser action.
+
 Previous keeps a stack of at most eight accepted prior addresses, evicting the oldest first. Only successful next
 navigation pushes an address; successful Previous pops it. Pending and failed navigation do neither. Start requests
 the first window and clears traversal metadata only after accepted success. Pending and failed addresses are named

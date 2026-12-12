@@ -88,26 +88,43 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+async function laterReleases(canvasElement: HTMLElement) {
+  const canvas = within(canvasElement);
+  const next = await canvas.findByRole('button', { name: m.release_fidelity_next() });
+  const related = within(next.closest<HTMLElement>('[data-slot="release-related"]')!);
+  await userEvent.click(next);
+  // A pending read retains the previous rows. Wait for the admitted page before picking an occurrence.
+  await expect(await related.findByRole('button', { name: m.prq_previous() })).toBeEnabled();
+  await expect(related.queryByRole('button', { name: m.release_fidelity_next() })).toBeNull();
+  const repeated = related.getAllByRole('button', { name: m.release_fidelity_select_detail() });
+  await expect(repeated).toHaveLength(2);
+  for (const button of repeated) await expect(button.closest('li')).toHaveTextContent('Repeated hardcover');
+  return repeated;
+}
+
 export const AdmittedLaterPage: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await chooseSelectOptionByName(await canvas.findByRole('combobox', { name: m.work_parts_relation() }), 'based on');
-    await canvas.findByRole('button', { name: m.release_fidelity_next() });
-    await userEvent.click(await canvas.findByRole('button', { name: m.release_fidelity_next() }));
-    const repeated = await canvas.findAllByRole('button', { name: m.release_fidelity_select_detail() });
-    await expect(repeated).toHaveLength(2);
-    const chosen = repeated[0]!.closest('li');
+    const repeated = await laterReleases(canvasElement);
+    const chosen = repeated[0]!.closest('li')!;
     await userEvent.click(repeated[0]!);
-    await canvas.findByText('978-1-11-000020-0');
-    await expect(canvas.getByText('2019-11', { exact: false })).toBeInTheDocument();
+    const occurrence = within(chosen);
+    await expect(await occurrence.findByText('978-1-11-000020-0')).toBeVisible();
+    await expect(occurrence.getByText('2019-11', { exact: false })).toHaveAttribute('datetime', '2019-11');
+    await expect(chosen).toHaveAttribute('aria-current', 'location');
+    await expect(repeated[1]!).toHaveAttribute('aria-expanded', 'false');
     await expect(canvasElement.querySelector('[data-slot="release-detail"]')?.closest('li')).toBe(chosen);
-    await userEvent.click(canvas.getByRole('button', { name: m.correction_title() }));
+    await userEvent.click(occurrence.getByRole('button', { name: m.correction_title() }));
     await canvas.findByRole('region', { name: m.relation_title() });
     await userEvent.click(canvas.getByRole('button', { name: m.work_parts_draft_close() }));
-    await canvas.findByText('978-1-11-000020-0');
+    await expect(occurrence.getByText('978-1-11-000020-0')).toBeVisible();
+    await expect(occurrence.getByRole('heading', { name: m.release_fidelity_inspector_title() })).toHaveFocus();
     await userEvent.keyboard('{Escape}');
     const restored = await canvas.findAllByRole('button', { name: m.release_fidelity_select_detail() });
+    await expect(restored).toHaveLength(2);
     await expect(restored[0]).toHaveFocus();
+    await expect(chosen.querySelector('[data-slot="release-detail"]')).toBeNull();
   },
 };
 
@@ -115,8 +132,8 @@ export const DetailUnavailable: Story = {
   args: { scenario: 'detail-unavailable' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole('button', { name: m.release_fidelity_next() }));
-    await userEvent.click((await canvas.findAllByRole('button', { name: m.release_fidelity_select_detail() }))[0]!);
+    const repeated = await laterReleases(canvasElement);
+    await userEvent.click(repeated[0]!);
     await canvas.findByText(m.release_fidelity_detail_unavailable());
     await expect(canvasElement.querySelectorAll('[data-slot="release-related"] > ul > li')).toHaveLength(2);
   },
