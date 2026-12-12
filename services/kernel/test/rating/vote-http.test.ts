@@ -202,10 +202,19 @@ test('votes use strict integer JSON, require idempotency keys, and can be read o
       scale: { min: 0, max: 20, displayStep: 1 },
     },
   };
+  await problem(
+    await request('PUT', base, { units: 7 }, 'owner', randomUUID(), {
+      ...observation,
+      ownVoteRevision: null,
+    }),
+    409,
+  );
+  const reviewed = { ...observation, ownVoteRevision: 1 };
   const observedKey = randomUUID();
-  const observed = await json(await request('PUT', base, { units: 8 }, 'owner', observedKey, observation));
+  const observed = await json(await request('PUT', base, { units: 8 }, 'owner', observedKey, reviewed));
   expect(observed).toEqual({ units: 8, revision: 2, at: expect.any(String) });
-  expect(await json(await request('PUT', base, { units: 8 }, 'owner', observedKey, observation))).toEqual(observed);
+  expect(await json(await request('PUT', base, { units: 8 }, 'owner', observedKey, reviewed))).toEqual(observed);
+  await problem(await request('DELETE', base, undefined, 'owner', randomUUID(), reviewed), 409);
   expect(await json(await request('GET', base))).toEqual(observed);
 
   expect((await request('DELETE', base, undefined, 'owner')).status).toBe(204);

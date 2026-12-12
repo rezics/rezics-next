@@ -5,6 +5,8 @@ import { VoteReviewStaleError, VoteReviewUnavailableError } from './own-votes-re
 /** The immutable Global provider supports a question-bound write; conditional providers require their held guard. */
 export type VoteObservation = Readonly<{
   subjectId: string;
+  /** null means no visible vote, including a cleared vote. */
+  ownVoteRevision?: number | null;
   question: Readonly<{
     id: string;
     revision: number;
@@ -23,6 +25,9 @@ export function parseVoteObservation(value: string | undefined): VoteObservation
     !input ||
     typeof input.subjectId !== 'string' ||
     input.subjectId.length > 128 ||
+    (input.ownVoteRevision !== undefined &&
+      input.ownVoteRevision !== null &&
+      (!Number.isSafeInteger(input.ownVoteRevision) || input.ownVoteRevision < 1)) ||
     !q ||
     typeof q.id !== 'string' ||
     !Number.isSafeInteger(q.revision) ||
