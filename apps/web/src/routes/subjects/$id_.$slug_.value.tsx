@@ -43,5 +43,15 @@ function ValueRoute() {
   const search = Route.useSearch();
   const initial = Route.useLoaderData();
   const locale = getLocale();
-  return <ValueExplanationSession id={id} address={search} locale={locale} episode={initial} />;
+  if (!search.property || !search.statement)
+    return <ValueExplanationPage locale={locale} result={{ kind: 'invalid' }} />;
+  return (
+    <ValueExplanationSession
+      key={JSON.stringify([id, locale, search.property, search.statement, search.context])}
+      id={id}
+      address={search}
+      locale={locale}
+      episode={initial}
+    />
+  );
 }

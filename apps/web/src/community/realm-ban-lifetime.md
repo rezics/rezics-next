@@ -1,11 +1,17 @@
 # Realm ban management lifetime
 
-`RealmPage` supplies `page.realm.id` to its default `RealmBansPanel`. The Panel still renders the original
-`RealmBansControl`; its callbacks call `space-actions`'s `readRealmBans`, `resolveRealmBanTarget` and
-`changeRealmBan`. Those original server functions validate inputs and use `loadRealmBans`,
-`loadRealmBanTarget` and `writeRealmBan` with the generated native client. No replacement authority or transport
-is introduced. Explicit standalone Control fixtures retain their existing props; the optional `lifetime` prop
-carries default Panel admission.
+`/realms/$id/manage?section=bans` mounts `RealmBansPanel` for an admitted operator. A bans-only
+operator enters through Realm bans on the public Realm. View Realm returns to the original public
+address and restores focus to that entry. Direct entry without the grant shows denial without the panel.
+A selected member can also supply the panel's Realm and selection through the member visit.
+
+The panel binds `RealmBansControl` to `realm-actions` for list reads, target resolution and commands.
+After a successful read, Ban account and Inspect current ban precede the current window. Opening either
+disclosure is local. The former accepts an exact handle or local profile URL. Enter in that field can
+request lookup only. Review the returned name, current handle and any alias change before selecting.
+Selection focuses the reason field. Confirmation exposes the exact account key beside the reviewed identity.
+Inspection uses an exact account ID. A command refusal that retires access removes the private controls and
+receipts and announces the denial once.
 
 The browser Panel requires both `useSession` and its actual QueryClient session cache to describe the same
 signed-in account with a nonempty CSRF token. Unknown, preparing, signed-out and missing-token sessions admit
@@ -26,12 +32,11 @@ a distinct initial object is an explicitly supplied new read generation for stan
 The Panel and standalone Control also bind the original locale. A locale change fences pending sends
 and settlements before rerender; rendering the new locale starts a fresh visit.
 
-The mounted Realm Home and its carrying Space reuse the current personal Viewer Actions batch that supplies
-report links. Exact `realm:ban` advice for `realm.bans` on that Realm opens the same management workspace for
-moderators. The panel then makes its existing private list request for each opening, including reentry after a close.
-The list supplies private facts and authorizes the displayed ban controls. Each command checks its own authority.
-Closing the workspace retires the list, pending responses, and drafts. Standalone older Home fixtures retain the
-hidden-region admission read. Realm setup, appearance and roster continue to use their own admission.
+Realm entry uses the current viewer's exact `realm:ban` advice for `realm.bans` on that Realm.
+The workspace mounts the panel on first entry and can retain it while another section is open. Revoking
+the grant or leaving the workspace retires its list, pending responses and drafts. The private list
+authorizes displayed controls. Each command checks its own authority. Setup, appearance and roster retain
+their independent grants.
 
 Layout cleanup disconnects synchronously and invalidates connection tickets. Strict Mode may reconnect the same
 visit, restarting its outstanding read; previously disconnected work remains obsolete. A weak initial-read
@@ -127,8 +132,8 @@ Accounts completed membership removal. A missing exact observation stays unavail
 Every operational row remains visible. Disclosed target/moderator labels and handles use only the native
 identity projection. Links admit only its canonical `/@handle` destination. Concealed identities use the
 localized Account label and operational key without a link; a null native actor means an erased moderator.
-The actual reason, start and scheduled end, jointly disclosed Realm/Space context and episode-bound native unban advice appear
-with the row. Advice describes an observation; the original command still reauthorizes, including protected
+The admitted Realm title identifies the window. Each row shows the actual reason, start, scheduled end and
+episode-bound native unban advice. Advice describes an observation; the original command still reauthorizes, including protected
 role refusal. A removal observation cannot establish workflow completion.
 
 Decision: retain four-field standalone observations with safe account-key fallbacks; the default Panel uses installed composition and only its admitted exact selection can establish operational absence.

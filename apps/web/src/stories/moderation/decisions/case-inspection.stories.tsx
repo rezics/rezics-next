@@ -6,7 +6,8 @@ import type { Report, ResolvedReportTarget } from '../../../moderation/reports-r
 import { m } from '../../../paraglide/messages.js';
 import { localizeHref } from '../../../paraglide/runtime.js';
 import { AppShell } from '../../../shell/shell';
-import { PatternStory } from '../../page';
+import { prepareReportReads } from '../reports/fixtures';
+import { PageStory, PatternStory } from '../../page';
 import { queueViewports } from '../queues/fixtures';
 
 const report: Report = {
@@ -14,11 +15,8 @@ const report: Report = {
   target: { kind: 'post', id: '0192f3a0-6c1e-7b2a-9d4e-000000000202' },
   revisionId: '0192f3a0-6c1e-7b2a-9d4e-000000000203',
   reason: 'spam',
-  evidence: Array.from(
-    { length: 7 },
-    (_, index) =>
-      `Evidence paragraph ${index + 1}: this is the complete reporter statement attached to the selected case.`,
-  ).join('\n\n'),
+  evidence:
+    'This post links to an unrelated shop. I saw the same invitation on three other reading group threads this morning.',
   createdAt: '2026-10-01T09:30:00.000Z',
   outcome: null,
   resolvedAt: null,
@@ -31,7 +29,8 @@ const current: ResolvedReportTarget = {
     post: {
       id: report.target.id,
       availability: 'available',
-      body: 'The current post after the reported revision changed.',
+      revisionId: '0192f3a0-6c1e-7b2a-9d4e-000000000206',
+      body: 'I removed the shop link. Can we still meet by the station at six?',
     },
   },
 };
@@ -41,7 +40,7 @@ const revision = {
     id: report.target.id,
     revisionId: report.revisionId,
     availability: 'available',
-    body: 'The exact revision selected when the report was created.',
+    body: 'Join our reading group and order a new phone at half price today!',
   },
 };
 
@@ -58,13 +57,16 @@ const meta = {
   component: WorkbenchCaseDetail,
   parameters: { layout: 'fullscreen', viewport: { options: queueViewports } },
   decorators: [
-    (Story) => (
-      <PatternStory visitor="Signed In" path={`/moderation/cases/${report.id}?boardId=${placeId}&cursor=old`}>
-        <AppShell>
-          <Story />
-        </AppShell>
-      </PatternStory>
-    ),
+    (Story, context) =>
+      context.parameters.routed ? (
+        <Story />
+      ) : (
+        <PatternStory visitor="Signed In" path={`/moderation/cases/${report.id}?boardId=${placeId}&cursor=old`}>
+          <AppShell>
+            <Story />
+          </AppShell>
+        </PatternStory>
+      ),
   ],
   args: {
     report,
@@ -89,9 +91,9 @@ export const ReportedAndCurrent: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByText(m.moderation_admission_current())).toBeVisible();
     await expect(canvas.getByRole('heading', { name: m.moderation_reported_revision_label() })).toBeVisible();
-    await expect(canvas.getByText('The exact revision selected when the report was created.')).toBeVisible();
-    await expect(canvas.getByText('The current post after the reported revision changed.')).toBeVisible();
-    await expect(canvas.getByText(/Evidence paragraph 7/)).toBeVisible();
+    await expect(canvas.getByText('Join our reading group and order a new phone at half price today!')).toBeVisible();
+    await expect(canvas.getByText('I removed the shop link. Can we still meet by the station at six?')).toBeVisible();
+    await expect(canvas.getByText(report.evidence!)).toBeVisible();
     await expect(canvas.getByRole('navigation', { name: m.moderation_current_destination() })).toBeVisible();
     const thread = canvas.getByRole('link', {
       name: m.moderation_current_thread({ id: currentDestination.threadId }),
@@ -122,9 +124,12 @@ export const CurrentTargetWithheld: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('status')).toHaveTextContent(m.moderation_target_withheld());
-    await expect(canvas.queryByText('PRIVATE CURRENT BODY')).not.toBeInTheDocument();
-    await expect(canvas.getByText('The exact revision selected when the report was created.')).toBeVisible();
+    await expect(canvas.getByText(m.moderation_target_withheld())).toBeVisible();
+    await expect(
+      canvas.queryByText('I removed the shop link. Can we still meet by the station at six?'),
+    ).not.toBeInTheDocument();
+    await expect(canvas.queryByRole('button', { name: m.moderation_queue_review() })).toBeNull();
+    await expect(canvas.getByText('Join our reading group and order a new phone at half price today!')).toBeVisible();
     await expect(
       canvas.queryByRole('navigation', { name: m.moderation_current_destination() }),
     ).not.toBeInTheDocument();
@@ -143,12 +148,66 @@ export const ResolvedCase: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByText(m.moderation_dismissed(), { exact: true })).toBeVisible();
-    await expect(canvas.getByText('The exact revision selected when the report was created.')).toBeVisible();
-    await expect(canvas.getByText(/Evidence paragraph 7/)).toBeVisible();
+    await expect(canvas.getByText('Join our reading group and order a new phone at half price today!')).toBeVisible();
+    await expect(canvas.getByText(report.evidence!)).toBeVisible();
     await expect(canvas.getByText(m.moderation_target_withheld())).toBeVisible();
     await expect(canvas.queryByRole('button', { name: m.moderation_queue_review() })).not.toBeInTheDocument();
     await userEvent.click(canvas.getByText(m.moderation_queue_details_reference(), { exact: true }));
-    await expect(canvas.getByText(report.id, { exact: true })).toBeVisible();
+    await expect(
+      within(canvasElement.querySelector<HTMLElement>('article[aria-labelledby] details')!).getByText(report.id, {
+        exact: true,
+      }),
+    ).toBeVisible();
     await expect(args.onAction).not.toHaveBeenCalled();
+  },
+};
+
+const prepareCase = prepareReportReads((url) => {
+  if (url.pathname !== `/v1/reports/${report.id}` || url.searchParams.has('view')) return;
+  return {
+    report,
+    inspection: {
+      reportedRevision: { state: 'available', value: revision.post, destination: null },
+      currentTarget: {
+        state: 'available',
+        value: {
+          id: report.target.id,
+          revisionId: '0192f3a0-6c1e-7b2a-9d4e-000000000206',
+          availability: 'available',
+          body: 'I removed the shop link. Can we still meet by the station at six?',
+        },
+        destination: currentDestination,
+      },
+      viewer: { canDismiss: true, canTakeDown: true },
+    },
+  };
+});
+
+export const CurrentRevisionReview: Story = {
+  tags: ['interaction'],
+  parameters: { routed: true },
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      path={`/moderation/cases/${report.id}?boardId=${placeId}&cursor=page-two&order=oldest&targetKind=post`}
+      prepareFixture={prepareCase}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    await expect(await view.findByText(report.evidence!)).toBeVisible();
+    const back = view.getByRole('link', { name: m.moderation_workbench_history_return() });
+    const url = new URL(back.getAttribute('href')!, window.location.origin);
+    await expect(url.searchParams.get('cursor')).toBe('page-two');
+    await expect(url.searchParams.get('place')).toBe(placeId);
+    const open = view.getByRole('button', { name: m.moderation_queue_review() });
+    open.focus();
+    await userEvent.keyboard('{Enter}');
+    const form = within(await view.findByRole('form', { name: m.moderation_queue_review() }));
+    await expect(form.getByText('0192f3a0-6c1e-7b2a-9d4e-000000000206')).toBeVisible();
+    await expect(form.queryByText(report.revisionId!)).toBeNull();
+    await expect(form.getByRole('textbox')).toBeRequired();
+    await expect(form.getByRole('button', { name: m.moderation_take_down() })).toBeEnabled();
   },
 };

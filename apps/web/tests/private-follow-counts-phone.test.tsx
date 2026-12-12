@@ -285,7 +285,10 @@ test('invalid target context keeps outgoing zero, gives context guidance and dis
   await paint();
   expect(scalars()).toEqual(['0']);
   expect(targetRegion().querySelector('[role="status"]')!.textContent).toBe(m.library_follow_counts_invalid_context());
-  expect(targetRegion().querySelector('a')).toBeNull();
+  const exits = [...targetRegion().querySelectorAll('a')];
+  expect(exits.map((link) => link.getAttribute('href'))).toEqual(['/en/library/follow-counts']);
+  expect(exits[0]?.textContent).toBe(m.library_follow_count_context_clear());
+  expect(targetRegion().querySelector('details')).toBeNull();
   expect(calls).toHaveLength(1);
   expect(new URL(calls[0]!.url).pathname).toBe('/v1/followCounts/outgoing');
   await focusAndResize();

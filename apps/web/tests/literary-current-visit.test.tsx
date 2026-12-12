@@ -1,3 +1,4 @@
+import { chooseSelect, selectTrigger } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { act } from 'react';
@@ -312,15 +313,14 @@ test('a current visit inspects one fresh exact assertion, retires stale and late
       ),
     );
   const inspection = () => host.querySelector<HTMLElement>('[data-literary-assertion-inspection]')!;
-  const select = async (statement: string) => {
-    const control = inspection().querySelector('select')!;
-    await act(async () => {
-      control.value = JSON.stringify(['schema:wordCount', statement]);
-      control.dispatchEvent(new window.Event('change', { bubbles: true }));
-    });
-  };
+  const select = (statement: string) =>
+    chooseSelect(selectTrigger(inspection()), JSON.stringify(['schema:wordCount', statement]));
+  const inspectButton = () =>
+    [...inspection().querySelectorAll('button')].find(
+      (button) => button.textContent?.trim() === m.literary_visit_inspect({}, { locale: 'en' }),
+    )!;
   const inspect = async (detail = 1) => {
-    const button = inspection().querySelector('button')!;
+    const button = inspectButton();
     await act(async () =>
       button.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true, detail })),
     );
@@ -329,7 +329,9 @@ test('a current visit inspects one fresh exact assertion, retires stale and late
   const until = (check: () => void) => act(async () => void (await waitFor(check)));
   try {
     await draw();
-    await until(() => expect(host.querySelector('[data-literary-assertion-inspection] select')).not.toBeNull());
+    await until(() =>
+      expect(host.querySelector('[data-literary-assertion-inspection] [data-slot=select-trigger]')).not.toBeNull(),
+    );
     expect(profileRequests.at(-1)).toEqual({
       id: literaryWorkId,
       type: 'schema:Book',
@@ -341,6 +343,13 @@ test('a current visit inspects one fresh exact assertion, retires stale and late
     )!;
     expect(returnLink.href).toBe(`https://site.test${sourceA}`);
 
+    const bibliography = [...host.querySelectorAll('button')].find(
+      (button) => button.textContent?.trim() === m.literary_bibliography({}, { locale: 'en' }),
+    )!;
+    const requests = profileRequests.length;
+    await act(async () => bibliography.click());
+    expect(window.document.activeElement?.id).toBe(bibliography.getAttribute('aria-controls'));
+    expect(profileRequests).toHaveLength(requests);
     await select(duplicate.id);
     await inspect();
     await until(() => expect(inspection().querySelector('article')).not.toBeNull());
@@ -351,7 +360,7 @@ test('a current visit inspects one fresh exact assertion, retires stale and late
 
     const keyboardRead = deferred<EditorRead>();
     nextRead = keyboardRead;
-    const keyboardButton = inspection().querySelector('button')!;
+    const keyboardButton = inspectButton();
     keyboardButton.focus();
     await act(async () =>
       keyboardButton.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true, detail: 0 })),
@@ -408,7 +417,7 @@ test('a current visit inspects one fresh exact assertion, retires stale and late
     const priorLoads = profileRequests.length;
     await draw();
     await until(() => expect(profileRequests.length).toBeGreaterThan(priorLoads));
-    await until(() => expect(inspection().querySelector('select')).not.toBeNull());
+    await until(() => expect(inspection().querySelector('[data-slot=select-trigger]')).not.toBeNull());
     await act(async () => {
       late.resolve(structuredClone(current));
       await late.promise;
@@ -418,7 +427,7 @@ test('a current visit inspects one fresh exact assertion, retires stale and late
     input = globalVisit;
     address = globalAddress;
     await draw();
-    await until(() => expect(inspection().querySelector('select')).not.toBeNull());
+    await until(() => expect(inspection().querySelector('[data-slot=select-trigger]')).not.toBeNull());
     const field = (property: string) => {
       const label = current.release.properties[property]!.labels.en;
       return [...host.querySelectorAll<HTMLElement>('section[aria-label]')].find(
@@ -426,12 +435,8 @@ test('a current visit inspects one fresh exact assertion, retires stale and late
       )!;
     };
     const wordCount = field('schema:wordCount');
-    const sourcePicker = wordCount.querySelector<HTMLSelectElement>(
-      `select[aria-label="${m.facts_choose_value({}, { locale: 'en' as never })}"]`,
-    )!;
+    await chooseSelect(selectTrigger(wordCount), first.id);
     await act(async () => {
-      sourcePicker.value = first.id;
-      sourcePicker.dispatchEvent(new window.Event('change', { bubbles: true }));
       [...wordCount.querySelectorAll<HTMLButtonElement>('button')]
         .find((button) => button.textContent?.trim() === m.facts_edit_field({}, { locale: 'en' as never }))!
         .click();
@@ -469,7 +474,7 @@ test('a current visit inspects one fresh exact assertion, retires stale and late
     await until(() => expect(host.querySelector('[data-literary-assertion-inspection]')).toBeNull());
     profileAnswer = structuredClone(initialProfile);
     await act(async () => correctionReload().click());
-    await until(() => expect(inspection().querySelector('select')).not.toBeNull());
+    await until(() => expect(inspection().querySelector('[data-slot=select-trigger]')).not.toBeNull());
     await until(() => expect(host.textContent).toContain(m.correction_proposed({}, { locale: 'en' as never })));
     expect(proposalCalls).toHaveLength(1);
     await act(async () =>

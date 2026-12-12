@@ -17,15 +17,24 @@ Closing the collaborator list clears its account selection and returns focus to 
 change must be resolved first. Rename, trash, backup and restore live under Manage notebook. Structure commands and
 history remain a separate disclosure.
 
-An admitted document provides a notebook return link in the main canvas even with navigation collapsed. Only an
-admitted outline takes the shell's workspace rail or phone menu. The document and its departure guard live above
-that host. Opening a branch reads at most twenty placements, with no body prefetch or guessed child count.
+An admitted document provides a notebook return link in the main canvas even with navigation collapsed. Directory
+and notebook links match their exact routes. Keyboard return to an outline marks the selected document as current
+and restores focus to the original placement after the page is admitted again. Only an admitted outline takes
+the shell's workspace rail or phone menu. The document and its departure guard live above that host.
+Opening a branch reads at most twenty placements, with no body prefetch or guessed child count.
 An outline refusal leaves the independently admitted draft intact. Read-only collaborators see the body and role.
 Writers see the editable title, draft status, preview and save. Local preview uses the current draft, keeps the
 editor mounted and makes no revision or publication decision. Pending editor changes and unresolved references
 block entry to preview. Returning to editing, closing the phone menu and retrying a branch preserve the draft.
 The saved history remains independently available. Document actions group saved-source publication, transfer and
 lifecycle controls. A collaborator receives no owner actions. Conflicts and uncertain saves stay by the save control.
+
+The editor admits a head only for the current viewer, notebook and document. A mismatched document during conflict
+review leaves the draft intact and allows another read. A matching read shows both versions’ metadata and bodies
+before the writer chooses a new base. An unresolved save locks new edits and new saves while exact retry reuses
+the original payload and key. After creation, retrying a failed first read keeps the receipt and issues no new
+creation command. The [private editor stories](../stories/content/knowledge/knowledge-private.stories.tsx)
+exercise these transitions.
 
 The [November 11, 2026 workspace study](../../../../docs/research/knowledge-workspaces-product-astra.md) describes
 Notion's source permissions and Obsidian's explicit publication selection. Keep notebook membership separate from
@@ -215,8 +224,10 @@ again before exposing editing. Creation keeps its acknowledgement visible while 
 reads the new private head. Returning to the notebook rereads its outline with the existing navigation flow.
 
 Unsaved edits and other pending authoring operations prevent lifecycle review. Confirmation locks editing and
-other mutations. Pending or uncertain lifecycle commands join the existing departure protection; cancelling an
-unsubmitted review does not discard a draft. Refresh cannot interrupt a reviewed or unresolved command.
+other mutations. Document actions stay open through confirmation and unresolved commands so the writer can
+cancel a review or retry the exact request. During subtree recovery the restore receipt can still name the action,
+but only refresh is available. Pending or uncertain lifecycle commands join the existing departure protection.
+Cancelling an unsubmitted review keeps the draft. Refresh cannot interrupt a reviewed or unresolved command.
 
 Focused lifecycle wire and mounted acceptance tests cover subtree trash, reload with durable progress, explicit
 refresh, large decimal counts, fresh-head reopening without republication, unsaved edits, exact retries, conflicts,

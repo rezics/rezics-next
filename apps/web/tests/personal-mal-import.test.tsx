@@ -16,7 +16,7 @@ import type {
 } from '../src/library/personal-mal-import/contract';
 import { labelReviewRow } from '../src/library/personal-mal-import/labels.fixture';
 import { kernelMalPort } from '../src/library/personal-mal-import/native';
-import { MAL_STANDARD_QUESTION_ID } from '../src/library/personal-mal-import/contract';
+import { MAL_STANDARD_QUESTION_ID, MAL_UPLOAD_BYTES } from '../src/library/personal-mal-import/contract';
 import type { SessionEnv } from '../src/session/client';
 import { SESSION_COOKIE } from '../src/session/cookies';
 import { libraryNavigation } from '../src/library/navigation';
@@ -123,7 +123,42 @@ function row(changes: Partial<MalPreviewRow> = {}): MalPreviewRow {
     status: value('value', { raw: 'Reading', value: 'Reading' }),
     role: 'active',
     score: value('zero', { value: 0, scale: { min: 1, max: 10, step: 1 } }),
-    progress: { my_read_chapters: value('value', { value: 12 }), my_read_volumes: value('value', { value: 2 }) },
+    progress: null,
+    progressMeasures: [
+      {
+        field: 'my_read_chapters',
+        unit: 'chapter',
+        state: 'value',
+        amount: '12',
+        unitSupported: false,
+        eligibility: 'unsupported',
+        reason: 'current-profile-does-not-admit-scalar-unit',
+      },
+      {
+        field: 'my_read_volumes',
+        unit: 'volume',
+        state: 'value',
+        amount: '2',
+        unitSupported: false,
+        eligibility: 'unsupported',
+        reason: 'current-profile-does-not-admit-scalar-unit',
+      },
+    ],
+    scoreReviewState: null,
+    currentScoreVote: null,
+    dateReview: null,
+    dateOutcome: null,
+    labelOutcomes: [],
+    tagEvidence: {
+      grammar: 'mal-comma-v1',
+      kind: 'supported',
+      raw: 'a,b',
+      reason: null,
+      values: [
+        { index: 0, raw: 'a', value: 'a', duplicateOf: null },
+        { index: 1, raw: 'b', value: 'b', duplicateOf: null },
+      ],
+    },
     dates: {
       started: value('value', { value: '2024', precision: 'year' }),
       finished: value('unknown', { raw: '0000-00-00' }),
@@ -408,13 +443,25 @@ test('an account round trip in one React batch discards private import evidence 
   expect(button(m.library_mal_upload())).toBeDefined();
 });
 
-test('an unreadable export stays at upload and reports the error on the file field', async () => {
+test('missing, oversized and unreadable exports stay at upload with a field error until a valid selection', async () => {
   const preview = mock<MalImportPort['preview']>(async () => ({ kind: 'previewed', id }));
   await mount({
     preview,
     page: async () => ({ kind: 'page', page: pageOf([labelReviewRow]) }),
   } as MalImportPort);
   const field = host.querySelector<HTMLInputElement>('input[type=file]')!;
+  const back = [...host.querySelectorAll('a')].find((link) => link.textContent === m.library_anilist_return_library());
+  expect(back?.getAttribute('href')).toMatch(/\/library$/);
+  await click(m.library_mal_upload());
+  expect(host.querySelector('[role=alert]')?.textContent).toBe(m.library_import_file_choose_or_drop());
+  const oversized = new File(['<myanimelist/>'], 'oversized.xml', { type: 'text/xml' });
+  const read = mock(async () => '<myanimelist/>');
+  Object.defineProperties(oversized, { size: { value: MAL_UPLOAD_BYTES + 1 }, text: { value: read } });
+  Object.defineProperty(field, 'files', { configurable: true, value: [oversized] });
+  await click(m.library_mal_upload());
+  expect(host.querySelector('[role=alert]')?.textContent).toBe(m.library_mal_too_large());
+  expect(read).not.toHaveBeenCalled();
+  expect(preview).not.toHaveBeenCalled();
   const file = new File(['<myanimelist/>'], 'unreadable.xml', { type: 'text/xml' });
   Object.defineProperty(file, 'text', { value: () => Promise.reject(new Error('File read failed')) });
   Object.defineProperty(field, 'files', { configurable: true, value: [file] });
@@ -716,6 +763,16 @@ test('adopt and clear use separate consent, exact retry, guarded partial results
     row({
       index: 1,
       kind: 'anime',
+      progressMeasures: [
+        {
+          field: 'my_watched_episodes',
+          unit: 'episode',
+          state: 'missing',
+          unitSupported: false,
+          eligibility: 'missing',
+          reason: 'current-profile-does-not-admit-scalar-unit',
+        },
+      ],
       title: 'Private anime',
       identifier: { namespace: 'https://myanimelist.net/anime', source: 'mal_anime', value: '8' },
       match: 'matched',

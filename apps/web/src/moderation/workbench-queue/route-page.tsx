@@ -22,8 +22,18 @@ export function WorkbenchRoutePage({
   const visitId = useMemo(() => crypto.randomUUID(), [page.readNavigation.key]);
   const navigation = useMemo(() => {
     const matches = bindPrivateReaderRoute(router, page);
+    let reloading = false;
     return {
       visitId,
+      isReloading: () => reloading,
+      reload: async () => {
+        reloading = true;
+        try {
+          await router.invalidate({ sync: true });
+        } finally {
+          reloading = false;
+        }
+      },
       isCurrent: () => getLocale() === page.locale && matches(router.state.location),
       subscribe: (retire: () => void) => {
         const leave = router.subscribe('onBeforeNavigate', ({ toLocation }) => {
@@ -61,8 +71,8 @@ export function WorkbenchRoutePage({
       navigation={navigation}
       onSearch={onSearch}
       onOpenCase={(_item, href) => void router.navigate({ href })}
-      onRetry={() => void router.invalidate({ sync: true })}
-      onRefresh={() => router.invalidate({ sync: true })}
+      onRetry={() => void navigation.reload()}
+      onRefresh={navigation.reload}
     />
   );
 }

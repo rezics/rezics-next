@@ -1,5 +1,9 @@
 # Page story coverage map
 
+Each preview keeps its interface language in its own document. Check a second preview in a different
+language, then open a menu in the first one. Its labels, links and actions must keep the original locale.
+The Storybook toolbar and scripted language changes leave the site's language cookie alone.
+
 ## Book Library visit
 
 `apps/web/src/stories/library/reading/book-library-catalogue.stories.tsx` mounts the public `/books` entry and its installed destination
@@ -673,6 +677,11 @@ Readers Across Languages exercises the public and signed-in home, Categories, Ca
 | apps/web/src/routes/realms/index.tsx | error                   | suspended | missing                                          | missing                                                       |
 
 ## apps/web/src/routes/search.tsx
+
+`apps/web/src/stories/discover/search/search-rating.stories.tsx#MemberBookReturn`
+(`pages-discovery-search--member-book-return`) opens a Book with Enter and checks the restored Search address,
+results and composer focus after Back on phone and desktop. SignedOut and SignedIn check both recorded Books
+through an illustrative discovery response. Facets and ActiveFacet cover loading and restoring genre choices.
 
 | Route                          | State                   | Viewer                          | Desktop                                                                  | Phone   |
 | ------------------------------ | ----------------------- | ------------------------------- | ------------------------------------------------------------------------ | ------- |

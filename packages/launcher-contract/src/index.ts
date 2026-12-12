@@ -18,6 +18,7 @@ import type {
 export * from './minecraft-preparation.ts';
 export * from './save-management.ts';
 export * from './bundled-plugins.ts';
+export * from './workbench.ts';
 
 export type DestinationId = 'info' | 'guide' | 'community';
 

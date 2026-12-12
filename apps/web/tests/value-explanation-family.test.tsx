@@ -376,6 +376,8 @@ test('selected-value evidence has independent family sections, complete supplied
       },
     });
     expect(text(section(container, m.value_change()))).toContain(m.changes_proposal_detail());
+    expect(text(section(container, m.value_change()))).not.toContain(m.changes_correction_unavailable());
+    expect(text(section(container, m.value_change()))).not.toContain(m.changes_review_notice());
     const document = valueExplanationFixture('document');
     await show(await document.transport());
     expect(text(container)).toContain(m.candidate_value_unavailable());
@@ -497,9 +499,9 @@ test('selected-value evidence has independent family sections, complete supplied
     expect(requests.at(-1)).toEqual({ cursor: undefined, session: 'value-session' });
     await resolve({ kind: 'denied' });
     expect(container.querySelector('details,section,nav')).toBeNull();
-    const reload = button(container, m.candidate_reload());
-    reload.focus();
-    await act(async () => reload.click());
+    const reloadButton = button(container, m.candidate_reload());
+    reloadButton.focus();
+    await act(async () => reloadButton.click());
     expect(requests.at(-1)).toEqual({ cursor: undefined, session: undefined });
     await resolve({ kind: 'unavailable' });
     expect(window.document.activeElement).toBe(container.querySelector('h1'));

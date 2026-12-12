@@ -6,6 +6,8 @@ import { CandidateReaderBoundary } from '../subject/candidate-lifetime';
 import { Button } from '@rezics/ui/shadcn/button';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { CharacterProfile } from '../features/catalogue/character-profile-view';
+import { candidateContext } from '../features/catalogue/candidate-context';
+import { readCorrectionActions } from '../features/catalogue/statement-editor';
 import {
   characterProfileFixture,
   characterProfileId,
@@ -57,14 +59,23 @@ function Example({
   const transport = useMemo(
     () => ({
       ...fixture.transport,
-      load: retired ? async () => ({ ok: false as const, reason: 'denied' as const }) : fixture.transport.load,
+      load: async (address: Parameters<typeof fixture.transport.load>[0]) => {
+        if (retired) return { ok: false as const, reason: 'denied' as const };
+        const read = await fixture.transport.load(address);
+        if (!read.ok || !read.character || read.context !== candidateContext || read.realm || scenario === 'signed-out')
+          return read;
+        return {
+          ...read,
+          actions: await readCorrectionActions(fixture.client, 'Bearer fixture', read.character.subject.id),
+        };
+      },
       create: async (command: Parameters<typeof fixture.transport.create>[0]) => {
         const result = await fixture.transport.create(command);
         onCreate?.(structuredClone(fixture.calls));
         return result;
       },
     }),
-    [fixture, onCreate, retired],
+    [fixture, onCreate, retired, scenario],
   );
   const profile = (
     <CharacterProfile
@@ -79,8 +90,16 @@ function Example({
       {...(realm ? { realm } : {})}
     />
   );
+  const selection = new URLSearchParams();
+  if (work) selection.set('work', fixture.work.id);
+  if (context) selection.set('context', context);
+  if (realm) selection.set('realm', realm);
+  const path = existing ? `/subjects/${characterProfileId}/the-traveler/character` : '/catalogue/character';
   return (
-    <PatternStory visitor={scenario === 'signed-out' ? 'Signed Out' : 'Signed In'}>
+    <PatternStory
+      visitor={scenario === 'signed-out' ? 'Signed Out' : 'Signed In'}
+      path={selection.size ? `${path}?${selection}` : path}
+    >
       <AppShell>
         {retirement ? (
           <>
@@ -164,12 +183,33 @@ export const LanguageRowRecovery: Story = {
     await expect(await canvas.findByRole('link', { name: m.character_correct() })).toBeVisible();
   },
 };
-export const CurrentIdentity: Story = { args: { existing: true } };
+export const CurrentIdentity: Story = {
+  args: { existing: true },
+  play: async ({ canvasElement }) => {
+    const button = await within(canvasElement).findByRole('button', { name: m.character_credits() });
+    button.focus();
+    await userEvent.keyboard('{Enter}');
+    const target = canvasElement.ownerDocument.getElementById(button.getAttribute('aria-controls')!)!;
+    await expect(target).toHaveFocus();
+    await expect(within(target).getByRole('heading', { name: m.character_credits() })).toBeVisible();
+  },
+};
 export const SelectedContextReadOnly: Story = {
   args: {
     existing: true,
     context: '019a1b2c-3d4e-7f00-8a00-000000000011',
     realm: '019a1b2c-3d4e-7f00-8a00-000000000022',
+  },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    const global = await canvas.findByRole('link', { name: m.character_visit_global() });
+    const choice = new URL((global as HTMLAnchorElement).href);
+    await expect(choice.searchParams.get('context')).toEqual(candidateContext);
+    await expect(choice.searchParams.has('realm')).toBe(false);
+    const back = canvas.getByRole('link', { name: m.candidate_view_public() }) as HTMLAnchorElement;
+    await expect(new URL(back.href).searchParams.get('realm')).toBe(args.realm);
+    await expect(canvas.queryByRole('button', { name: m.facts_submit() })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: m.facts_title() })).toBeNull();
   },
 };
 export const WorkCredits: Story = {

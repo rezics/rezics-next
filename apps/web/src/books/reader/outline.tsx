@@ -1,4 +1,5 @@
 import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { BookOpen, ListTree } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import type { BookReader } from './reader-state';
@@ -124,7 +125,7 @@ export function BookOutlineView({ reader, locale, page, selection, destination, 
   return (
     <div id={outlineId} className="grid min-w-0 gap-3 [overflow-wrap:anywhere]" data-slot="book-outline">
       {page?.kind === 'chapter' ? (
-        <p className="grid gap-1 px-2 text-sm" aria-live="polite">
+        <p className="grid gap-1 border-b px-2 pb-3 text-sm" aria-live="polite">
           <span className="text-xs text-muted-foreground">{m.book_reader_selected({}, options)}</span>
           <bdi className="font-medium">{page.title}</bdi>
         </p>
@@ -163,11 +164,13 @@ export function BookOutlineView({ reader, locale, page, selection, destination, 
                     parentOccurrenceId: null,
                     cursor: null,
                     selection: page.address.selection,
+                    ...(page.address.languagePreference ? { languagePreference: page.address.languagePreference } : {}),
                   }),
                 event.detail === 0,
               )
             }
           >
+            <ListTree aria-hidden="true" className="size-4 shrink-0" />
             {m.book_reader_root({}, options)}
           </Button>
         </nav>
@@ -224,9 +227,12 @@ const OutlineBranch = memo(function BookOutlineBranchView({
                 'chapter' in row
                   ? destination(
                       row.chapter,
-                      <span className="min-w-0 leading-relaxed">
-                        <span className="sr-only">{m.book_reader_open_chapter({}, options)} · </span>
-                        <bdi>{row.title}</bdi>
+                      <span className="flex min-w-0 items-start gap-2 leading-relaxed">
+                        {selected && <BookOpen aria-hidden="true" className="mt-0.5 size-4 shrink-0" />}
+                        <span className="min-w-0 wrap-anywhere">
+                          <span className="sr-only">{m.book_reader_open_chapter({}, options)} · </span>
+                          <bdi>{row.title}</bdi>
+                        </span>
                       </span>,
                       { selected, row: row.occurrenceId, appearance: 'row' },
                     )

@@ -16,9 +16,10 @@ import {
   type TermPresence,
 } from './subject-terms-resolution';
 
-const actionClassName = 'h-auto min-h-7 max-w-full whitespace-normal break-words text-center';
+const actionClassName =
+  'h-auto min-h-7 max-md:min-h-11 pointer-coarse:min-h-11 max-w-full whitespace-normal break-words text-center';
 const frameClassName = 'm-1 flex min-w-0 flex-col gap-4 p-3 sm:p-4';
-const selectClassName = 'w-full min-w-0 max-w-full';
+const selectClassName = 'max-md:min-h-11 pointer-coarse:min-h-11 w-full min-w-0 max-w-full';
 
 function readout(presence: TermPresence, language: string, absent: string) {
   return (
@@ -101,7 +102,7 @@ export function TermsConflictResolution({
               </FieldLegend>
               <ContentItemFrame as="div" className={frameClassName}>
                 <p className="text-sm text-muted-foreground">{m.catalogue_terms_class_overlap({}, options)}</p>
-                <dl className="flex min-w-0 flex-col gap-2 text-sm">
+                <dl className="grid min-w-0 gap-3 border-y border-border py-4 text-sm sm:grid-cols-3 sm:gap-5 [&_dd]:whitespace-pre-wrap [&_dd]:wrap-anywhere">
                   <div>
                     <dt className="text-muted-foreground">{m.catalogue_terms_original({}, options)}</dt>
                     <dd className="mt-1">{readout(change.original, change.language, absent)}</dd>
@@ -120,10 +121,12 @@ export function TermsConflictResolution({
                     {m.catalogue_terms_resolve_choice({}, options)}
                   </FieldLabel>
                   <Select
+                    disabled={disabled}
                     value={kind === '' ? null : kind}
-                    onValueChange={(nextSelectValue) =>
-                      onChoose(change.language, change.field, (nextSelectValue ?? '') as ResolutionKind | '')
-                    }
+                    onValueChange={(next) => {
+                      if (next === null || next === 'draft' || next === 'current' || next === 'replacement')
+                        onChoose(change.language, change.field, next ?? '');
+                    }}
                   >
                     <SelectTrigger
                       className={selectClassName}

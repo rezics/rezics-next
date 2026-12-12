@@ -1,6 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo, useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
+import { game, gameAddOns, gameSummary } from '../kernel/fixtures/game-showcase';
+import { subjectHref } from '../subject/subject-href';
+import { SpecialistVisit } from '../features/catalogue/specialist-profile';
 import { AddonProfile } from '../features/catalogue/addon-profile-view';
 import {
   addonProfileFixture,
@@ -53,16 +56,25 @@ function Example({
     return fixture;
   }, [scenario, locale, reference]);
   return (
-    <PatternStory visitor={scenario === 'signed-out' || session === 'signed-out' ? 'Signed Out' : 'Signed In'}>
+    <PatternStory
+      path={
+        existing
+          ? `/subjects/${addonProfileId}/harbor-northern-lights/addon${work ? `?work=${addonWorkId}` : ''}`
+          : '/catalogue/addon'
+      }
+      visitor={scenario === 'signed-out' || session === 'signed-out' ? 'Signed Out' : 'Signed In'}
+    >
       <AppShell>
-        <AddonProfile
-          key={`${scenario}:${existing}:${work}:${locale}`}
-          locale={locale}
-          {...fixture.props}
-          {...(session ? { session } : {})}
-          {...(existing ? { id: addonProfileId } : {})}
-          {...(work ? { work: addonWorkId } : {})}
-        />
+        <SpecialistVisit>
+          <AddonProfile
+            key={`${scenario}:${existing}:${work}:${locale}`}
+            locale={locale}
+            {...fixture.props}
+            {...(session ? { session } : {})}
+            {...(existing ? { id: addonProfileId } : {})}
+            {...(work ? { work: addonWorkId } : {})}
+          />
+        </SpecialistVisit>
       </AppShell>
     </PatternStory>
   );
@@ -122,6 +134,8 @@ export const Proposed: Story = {
   args: { existing: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    const facts = await canvas.findByText(m.facts_title(), { selector: 'summary' });
+    await userEvent.click(facts);
     const field = within(
       await canvas.findByRole('region', {
         name: pageText(addonProfileFixture().release.properties['schema:inLanguage']!.labels, getLocale()).text,
@@ -140,6 +154,8 @@ export const Partial: Story = {
   args: { existing: true, scenario: 'partial' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    const facts = await canvas.findByText(m.facts_title(), { selector: 'summary' });
+    await userEvent.click(facts);
     for (const [property, value] of [
       ['schema:inLanguage', 'fr'],
       ['schema:url', 'https://example.org/addon'],
@@ -222,7 +238,52 @@ export const LongWorkReferences: Story = {
 };
 export const CurrentWithBaseWork: Story = { args: { existing: true, work: true } };
 export const CurrentWithoutSuppliedWork: Story = { args: { existing: true } };
-export const CurrentSignedOut: Story = { args: { existing: true, work: true, session: 'signed-out' } };
+export const CurrentSignedOut: Story = {
+  args: { existing: true, work: true, session: 'signed-out' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole('heading', { name: m.addon_base_current_title() })).toBeVisible();
+    await expect(canvas.getByRole('heading', { name: m.addon_base_context_title() })).toBeVisible();
+    await expect(canvas.getByRole('heading', { name: m.candidate_current() })).toBeVisible();
+    const signIn = within(
+      canvas.getByRole('heading', { name: m.addon_base_current_title() }).closest('article')!,
+    ).getByRole('link', { name: m.account_sign_in() });
+    await expect(new URL(signIn.getAttribute('href')!, 'https://example.test').searchParams.get('return_to')).toContain(
+      `/addon?work=${addonWorkId}`,
+    );
+    await expect(canvasElement.querySelector('[data-slot="specialist-task"],[data-addon-classification]')).toBeNull();
+  },
+};
+function addonRoute() {
+  const locale = getLocale();
+  const { id, label } = gameSummary(gameAddOns[0]!.id, locale);
+  return `${subjectHref({ id, label: label.value }, locale).href}/addon`;
+}
+export const PublicAddonRoute: Story = {
+  globals: { locale: 'en' },
+  render: () => <PageStory visitor="Signed Out" path={`${addonRoute()}?work=${game.id}`} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const current = await canvas.findByRole('heading', { name: m.addon_base_current_title() });
+    await expect(current.closest('section')).toHaveTextContent(game.label);
+    const context = canvas.getByRole('heading', { name: m.addon_base_context_title() });
+    await expect(within(context.closest('section')!).getByRole('link', { name: game.label })).toHaveAttribute(
+      'href',
+      subjectHref(game, getLocale()).href,
+    );
+    await expect(canvasElement.querySelector('[data-slot="specialist-task"]')).toBeNull();
+  },
+};
+export const InvalidOriginRoute: Story = {
+  globals: { locale: 'en' },
+  render: () => <PageStory visitor="Signed In" path={`${addonRoute()}?origin=invalid`} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText(m.addon_origin_invalid())).toBeVisible();
+    await expect(canvas.getByRole('link', { name: m.addon_origin_global() })).toBeVisible();
+    await expect(canvasElement.querySelector('[data-slot="specialist-task"]')).toBeNull();
+  },
+};
 export const CurrentSessionUnknown: Story = { args: { existing: true, work: true, session: 'unknown' } };
 export const CurrentSessionUnavailable: Story = { args: { existing: true, work: true, session: 'unavailable' } };
 export const ReferenceReloadFailure: Story = {
