@@ -306,6 +306,8 @@
   "arc_point_publish_manuscript": "Al confirmar, se publicarán esta versión exacta del capítulo y todas las versiones en otros idiomas asociadas.",
   "arc_point_renew_consent": "Renovar el permiso para esta versión y este libro",
   "arc_point_replace_help": "El reemplazo conserva el título público, la sección superior y el orden. Se usarán el texto fijado, el idioma predeterminado y las versiones en otros idiomas del borrador.",
+  "arc_protect_opening_actions": "Más acciones para el inicio de este libro",
+  "arc_protect_report_opening": "Denunciar el inicio de este libro",
   "arc_reader_appearance_label": "Apariciones filtradas",
   "arc_reader_appearances": "Solo las apariciones de esta obra que corresponden a este arco.",
   "arc_reader_arc_filter": "Filtro de arco narrativo",

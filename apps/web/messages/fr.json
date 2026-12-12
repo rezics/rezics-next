@@ -306,6 +306,8 @@
   "arc_point_publish_manuscript": "La confirmation rend publiques cette version précise du chapitre et toutes les versions linguistiques associées.",
   "arc_point_renew_consent": "Renouveler l’autorisation pour cette version et ce livre",
   "arc_point_replace_help": "Le remplacement conserve le titre public, la section parente et l’ordre. Il reprend le texte épinglé, la langue par défaut et les versions linguistiques associées au brouillon.",
+  "arc_protect_opening_actions": "Autres actions pour le début de ce livre",
+  "arc_protect_report_opening": "Signaler le début de ce livre",
   "arc_reader_appearance_label": "Apparitions filtrées",
   "arc_reader_appearances": "Uniquement les apparitions qualifiées pour cet arc sur cette œuvre.",
   "arc_reader_arc_filter": "Filtre d’arc narratif",
