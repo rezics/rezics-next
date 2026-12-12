@@ -45,6 +45,10 @@ confirmation, affected identity, warnings and truthful outcomes together inside 
 native ordering explanations use About this Collection view. Member-read failures and viewer-action availability
 remain at their reading locations. The editing organizer keeps its separate canvas and owner controls.
 
+Filtered curated results expose subjects without editable occurrence IDs or notes. Visitor pages omit concealed
+subjects and retain each visible row's original response index for binding viewer facts. The collection total
+stays withheld on filtered and partial visitor pages.
+
 An exhausted empty first members page shows the Collection or filter empty state. An empty continuing or
 later page reports page-local absence and retains the available continuation. A later page can restart at
 the first members page while preserving layout and accepted filters. Preparing, failed and unavailable reads
