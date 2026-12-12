@@ -23,6 +23,7 @@ import {
   setupAttempt,
   setupMetadataChanges,
   retainSetupAttempt,
+  type SetupRealm,
   type SetupSnapshot,
   type SetupFailure,
   type SetupCommand,
@@ -67,9 +68,14 @@ function problemText(problem: SetupFailure) {
   }
 }
 
-type RealmSetupFormProps = { initial: SetupSnapshot | SetupFailure; transport: SetupTransport };
+type RealmSetupFormProps = {
+  initial: SetupSnapshot | SetupFailure;
+  transport: SetupTransport;
+  settingsOrigin?: (realm: SetupRealm) => string | undefined;
+};
 
-export function RealmSetupForm({ initial, transport }: RealmSetupFormProps) {
+export function RealmSetupForm(props: RealmSetupFormProps) {
+  const { initial, transport } = props;
   const inherited = useContext(RealmSetupCallerLifetimeContext);
   const initialIdentity = JSON.stringify(initial);
   const standalone = useMemo(() => standaloneRealmSetupLifetime(), [initialIdentity, transport]);
@@ -85,7 +91,7 @@ export function RealmSetupForm({ initial, transport }: RealmSetupFormProps) {
         pending: m.realm_setup_leave_pending(),
       }}
     >
-      <RealmSetupFormVisit initial={initial} transport={transport} caller={caller} />
+      <RealmSetupFormVisit {...props} caller={caller} />
     </AuthoringDepartureProvider>
   );
 }
@@ -93,6 +99,7 @@ export function RealmSetupForm({ initial, transport }: RealmSetupFormProps) {
 function RealmSetupFormVisit({
   initial,
   transport,
+  settingsOrigin,
   caller,
 }: RealmSetupFormProps & { caller: RealmSetupCallerLifetime }) {
   const revision = useSyncExternalStore(caller.subscribe, caller.snapshot, caller.snapshot);
@@ -138,6 +145,9 @@ function RealmSetupFormVisit({
   const active = caller.current();
   const readReady = caller.binding.readReady ?? caller.binding.ready;
   const commandReady = caller.binding.commandReady ?? caller.binding.ready;
+  const canReturn =
+    loaded && active && !readOnly && problem?.reason !== 'denied' && (created || permitted.settings || permitted.address);
+  const from = canReturn && realm && !needsRefresh && !pending ? settingsOrigin?.(realm) : undefined;
   const locked = busy || pending !== null || needsRefresh || !active || !commandReady;
   const settingsDisabled = locked || !title.trim() || incomplete || (realm !== null && !settingsChanged);
   const departure = useAuthoringDeparture(
@@ -269,7 +279,7 @@ function RealmSetupFormVisit({
           <Link className="text-primary underline underline-offset-4" to="/realms/$id" params={{ id: realm.id }}>
             {m.realm_setup_home()}
           </Link>
-          {saved === 'catalogue' && active && !context.edited ? (
+          {canReturn && !needsRefresh && !pending && !context.edited && isRealmContextId(realm.contextId) ? (
             <Link
               ref={catalogueLink}
               className="text-primary underline underline-offset-4"
@@ -281,15 +291,15 @@ function RealmSetupFormVisit({
               {m.realm_view_catalogue()}
             </Link>
           ) : null}
-          {created ? (
+          {canReturn ? (
             <Link
               className="text-primary underline underline-offset-4"
               to="/realms/$id/manage"
               params={{ id: realm.id }}
-              search={{ section: 'settings' }}
+              search={{ section: 'settings', ...(from ? { from } : {}) }}
               preload={false}
             >
-              {m.realm_setup_entry()}
+              {created ? m.realm_setup_entry() : m.realm_view_settings()}
             </Link>
           ) : null}
         </div>
