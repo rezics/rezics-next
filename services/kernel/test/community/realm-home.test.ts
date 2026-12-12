@@ -17,6 +17,8 @@ import { repairConversationActivityPage } from '../../src/content/conversation-a
 import { observeSql } from '../content/support/sql-observer.ts';
 import { closeCommunityDrivers, communityFixtureRuntime, createCommunityDriver } from './community-driver.ts';
 
+const memberCountSql = memberCount['~standard'].query.text;
+const summariesSql = summaries['~standard'].query.text;
 type Home = ReturnType<typeof realmHomeResponse>;
 let driver: CommunityDriver;
 let people: Fixture;
@@ -227,7 +229,7 @@ test('community retains original thread sources across foreign hydration and ret
   const created = await thread('Original opening');
   await driver.settle();
   const observer = observeSql(runtime.system.database.pool);
-  const barrier = observer.hold({ statement: memberCount.sql }, 'after');
+  const barrier = observer.hold({ statement: memberCountSql }, 'after');
   const pending = read(`/v1/realms/${target.realmId}/home`);
   try {
     await barrier.entered;
@@ -279,7 +281,7 @@ test('mounted empty home keeps carrier, identity, optional states, and anonymous
   const fault = observeSql(runtime.system.database.pool);
   try {
     fault.armFault({
-      match: { statement: memberCount.sql },
+      match: { statement: memberCountSql },
       boundary: 'before',
       error: new AccessUnavailableError('overloaded'),
     });
@@ -323,7 +325,7 @@ test('discussion and publication windows have independent continuations', async 
     expect(page.threads).toHaveLength(1);
     expect(page.next).toBeNull();
     expect(initial.discussions.threads.map(({ thread }) => thread.id)).not.toContain(page.threads[0].id);
-    expect(observed.records.some((entry) => entry.statement === summaries.sql)).toBe(false);
+    expect(observed.records.some((entry) => entry.statement === summariesSql)).toBe(false);
   } finally {
     await observed.close();
   }
@@ -334,7 +336,9 @@ test('discussion and publication windows have independent continuations', async 
     );
     expect(response.status).toBe(200);
     expect((await response.json()).items).toHaveLength(1);
-    expect(observedPublications.records.some((entry) => entry.statement === discussionPolicy.sql)).toBe(false);
+    expect(
+      observedPublications.records.some((entry) => entry.statement === discussionPolicy['~standard'].query.text),
+    ).toBe(false);
   } finally {
     await observedPublications.close();
   }
@@ -365,7 +369,7 @@ test('retained observations reject late publication replacement and required hyd
   const fault = observeSql(runtime.system.database.pool);
   try {
     fault.armFault({
-      match: { statement: summaries.sql },
+      match: { statement: summariesSql },
       boundary: 'before',
       error: new AccessUnavailableError('overloaded'),
     });
@@ -390,7 +394,7 @@ test('retained observations reject late publication replacement and required hyd
   expect(await selected!.current()).toBe(false);
   await driver.settle();
   const barrierObserver = observeSql(runtime.system.database.pool);
-  const barrier = barrierObserver.hold({ statement: summaries.sql }, 'after');
+  const barrier = barrierObserver.hold({ statement: summariesSql }, 'after');
   const pending = read(`/v1/realms/${target.realmId}/home`);
   try {
     await barrier.entered;
@@ -414,7 +418,7 @@ test('first configuration retires the original social-only Home and shelf observ
   expect(shelf?.page).toEqual({ items: [], next: null });
   expect(await shelf?.current()).toBe(true);
   const observer = observeSql(runtime.system.database.pool);
-  const pause = observer.hold({ statement: memberCount.sql }, 'after');
+  const pause = observer.hold({ statement: memberCountSql }, 'after');
   const pending = read(`${path}/home`);
   try {
     await pause.entered;
@@ -560,7 +564,7 @@ test('home retires a replaced explicit owner source even when leave advice stays
   expect(leave(before.actions)).toMatchObject({ state: 'available', method: 'DELETE' });
 
   const observer = observeSql(runtime.system.database.pool);
-  const barrier = observer.hold({ statement: memberCount.sql }, 'after');
+  const barrier = observer.hold({ statement: memberCountSql }, 'after');
   const pending = read(`/v1/realms/${target.realmId}/home`, people.owner);
   try {
     await barrier.entered;
@@ -609,7 +613,7 @@ test('home retries on leave/rejoin, Realm revision change and management revocat
   await joinMember();
 
   const membershipObserver = observeSql(runtime.system.database.pool);
-  const membershipBarrier = membershipObserver.hold({ statement: summaries.sql }, 'after');
+  const membershipBarrier = membershipObserver.hold({ statement: summariesSql }, 'after');
   const memberPage = read(`/v1/realms/${target.realmId}/home`, people.member);
   try {
     await membershipBarrier.entered;
@@ -630,7 +634,7 @@ test('home retries on leave/rejoin, Realm revision change and management revocat
   });
 
   const realmObserver = observeSql(runtime.system.database.pool);
-  const realmBarrier = realmObserver.hold({ statement: summaries.sql }, 'after');
+  const realmBarrier = realmObserver.hold({ statement: summariesSql }, 'after');
   const pendingRealm = read(`/v1/realms/${target.realmId}/home`, people.member);
   try {
     await realmBarrier.entered;
@@ -660,7 +664,7 @@ test('home retries on leave/rejoin, Realm revision change and management revocat
     throw new Error('Moderation advice was not current before revocation');
   const managePath = beforeRole.actions.manage.path;
   const roleObserver = observeSql(runtime.system.database.pool);
-  const roleBarrier = roleObserver.hold({ statement: summaries.sql }, 'after');
+  const roleBarrier = roleObserver.hold({ statement: summariesSql }, 'after');
   const pendingRole = read(`/v1/realms/${target.realmId}/home`, people.moderator);
   try {
     await roleBarrier.entered;
@@ -687,7 +691,7 @@ test('home retries on leave/rejoin, Realm revision change and management revocat
   expect((await driver.request({ actor: people.moderator, method: 'GET', path: managePath })).status).toBe(404);
 
   const actorObserver = observeSql(runtime.system.database.pool);
-  const actorBarrier = actorObserver.hold({ statement: summaries.sql }, 'after');
+  const actorBarrier = actorObserver.hold({ statement: summariesSql }, 'after');
   const mutableContext = context();
   const pendingActor = createRealmHomeReader(deps())(target.realmId, mutableContext);
   try {
