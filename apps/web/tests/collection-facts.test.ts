@@ -120,11 +120,16 @@ test('Collection Book and Film member rows show actual supplied released key fac
       for (const member of page.members) {
         if (!member.subject) expect(Object.hasOwn(member, 'facts')).toBe(false);
         expect(Object.hasOwn(member, 'privateRule')).toBe(false);
-        expect(Object.hasOwn(member, 'subjectId')).toBe(kind === 'dynamic' && editor && member.subject !== null);
+        // Original identifiers bind visible rows to their viewer facts and preserve aliases for publication.
+        if (member.subject)
+          expect(member.subjectId).toBe(supplied.find((row) => row.subject?.id === member.subject!.id)!.subjectId);
+        else expect(member).not.toHaveProperty('subjectId');
       }
       expect(Object.hasOwn(page, 'rule')).toBe(false);
       const memberReads = calls.filter((call) => call.path.endsWith('/members'));
-      expect(memberReads).toHaveLength(1);
+      const privateFacts = kind === 'curated' && viewer === 'owner-browse';
+      expect(memberReads).toHaveLength(privateFacts ? 2 : 1);
+      if (privateFacts) expect(memberReads[1]!.authorization).toBe('Bearer fixture');
       expect(memberReads[0]!.query.get('view')).toBe('FULL');
       expect(memberReads[0]!.query.get('limit')).toBe('100');
       expect(memberReads[0]!.authorization).toBe(editor ? 'Bearer fixture' : null);
@@ -138,7 +143,8 @@ test('Collection Book and Film member rows show actual supplied released key fac
         expect(html.indexOf('Supplied author')).toBeLessThan(html.indexOf('1943'));
         expect(html.indexOf('Supplied director')).toBeLessThan(html.indexOf('95 min'));
         expect(html.match(/data-slot="member-list-row-facts"/g)).toHaveLength(2);
-        expect(html).toContain(recording.members[2]!.note!);
+        if (kind === 'curated') expect(html).toContain(recording.members[2]!.note!);
+        else expect(html).not.toContain(recording.members[2]!.note!);
         expect(html).toContain(`/en/subjects/${supplied[0]!.subject!.id}/`);
         expect(html).not.toContain('film-original');
         expect(html).not.toContain('must not reach rows');
@@ -161,6 +167,7 @@ test('dynamic refresh and the earlier curated reader retain supplied, empty and 
     { id: collectionId },
   );
   expect(earlier.members.map((member) => member.facts)).toEqual([bookFacts, filmFacts, {}, undefined, undefined]);
+  expect(earlier.members[4]).not.toHaveProperty('subjectId');
   expect(curated.calls).toHaveLength(2);
 });
 

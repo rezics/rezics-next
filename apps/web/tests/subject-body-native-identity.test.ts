@@ -3,18 +3,20 @@ import { agentPageHead, type AgentPage } from '../src/features/pages/agent-page'
 import { subjectPageJsonLd, subjectPageTitle } from '../src/features/pages/subject';
 import { subjectBody } from '../src/features/pages/subject-read';
 import recording from '../src/kernel/recorded/agent-page.json';
+import { profilePage } from '../src/stories/account/profile/fixtures';
 
 const origin = 'https://rezics.test';
 function pageOf(id: unknown = recording.subject, status = 200): AgentPage {
-  const page = structuredClone(recording);
-  Object.assign(page.reads.r1.body.accounts[0]!, { avatar: null });
-  Object.assign(page.reads.r0.body.subject, { id, descriptions: { en: 'Subject description' } });
-  Object.assign(page.reads.r0, { status });
-  Object.assign(page.reads.r0.body, {
+  const page = profilePage({ verified: true }) as AgentPage;
+  const reads = page.reads as unknown as typeof recording.reads;
+  Object.assign(reads.r1.body.accounts[0]!, { avatar: null });
+  Object.assign(reads.r0.body.subject, { id, descriptions: { en: 'Subject description' } });
+  Object.assign(reads.r0, { status });
+  Object.assign(reads.r0.body, {
     documents: { selected: 'Subject document' },
     summary: { cover: { ...recording.reads.r1.body.accounts[0]!.avatar, media: 'subject-cover' } },
   });
-  return { ...page, account: { id: page.account, handle: page.handle } } as AgentPage;
+  return page;
 }
 const entityOf = (page: AgentPage) =>
   JSON.parse(agentPageHead(page, 'en', origin).scripts[0]!.children)['@graph'][0].mainEntity;

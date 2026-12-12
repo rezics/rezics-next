@@ -44,10 +44,8 @@ export async function requestUnread(
   try {
     if (data.intent) {
       const { key, ...body } = data.intent;
-      const result = await endpoint.put(body, {
-        fetch,
-        headers: { authorization, 'idempotency-key': JSON.stringify(key) },
-      });
+      const headers = { authorization, 'idempotency-key': JSON.stringify(key) };
+      const result = await endpoint.put(body, { fetch, headers });
       if (result.status === 204 && !result.error) return { kind: 'confirmed' };
       if (result.status === 409) return { kind: 'conflict' };
       if ([401, 403, 404].includes(result.status)) return { kind: 'denied' };

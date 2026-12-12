@@ -37,7 +37,7 @@ test('missing or malformed successful own votes stay unavailable, including non-
 test('native absence stays ready/null and integer votes need no scale or extra read', async () => {
   const reader = await preparedRatingReader(request(), authorization);
   for (const units of [-1, 0, 17, 21, Number.MAX_SAFE_INTEGER, null]) {
-    const { client, calls } = fixture(units === null ? undefined : { units }, units === null ? 404 : 200);
+    const { client, calls } = fixture(units === null ? { code: 'not_found' } : { units }, units === null ? 404 : 200);
     expect(await readOwnRating(client, request(), {}, 'subject', reader)).toEqual({ reader, kind: 'ready', units });
     expect(calls.map((call) => [new URL(call.url).pathname, call.headers.get('authorization')])).toEqual([
       [`/v1/subjects/subject/ratings/${QUESTION}/vote`, authorization],

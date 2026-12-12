@@ -176,10 +176,12 @@ function sessionEnv(): Partial<SessionEnv> {
 }
 
 function collectionReadSource(failPrivateProjection = false) {
+  const requests: Request[] = [];
   const memberCalls: { authorization: string | null; cursor: string | null; limit: string | null }[] = [];
   const client = createKernelClient('https://kernel.test', {
     fetch: async (input, init) => {
       const request = new Request(input, init);
+      requests.push(request);
       const url = new URL(request.url);
       const authorization = request.headers.get('authorization');
       if (url.pathname === `/v1/collections/${collectionId}/members`) {
@@ -188,6 +190,8 @@ function collectionReadSource(failPrivateProjection = false) {
           cursor: url.searchParams.get('cursor'),
           limit: url.searchParams.get('limit'),
         });
+        if (url.searchParams.get('cursor') === 'expired')
+          return Response.json({ code: 'stale_cursor' }, { status: 409 });
         if (authorization && failPrivateProjection) return Response.json({ unavailable: true }, { status: 503 });
         return Response.json({
           members,
@@ -215,11 +219,11 @@ function collectionReadSource(failPrivateProjection = false) {
       return Response.json({ code: 'not_found' }, { status: 404 });
     },
   });
-  return { client, memberCalls };
+  return { client, memberCalls, requests };
 }
 
 test('one bounded authenticated member-page projection preserves public duplicate occurrences and pagination', async () => {
-  const { client, memberCalls } = collectionReadSource();
+  const { client, memberCalls, requests } = collectionReadSource();
   const page = await loadEditableCollectionPage(
     client,
     new Request(`https://rezics.test/en/collections/${collectionId}?cursor=page-two`, {
@@ -237,10 +241,29 @@ test('one bounded authenticated member-page projection preserves public duplicat
   expect(page.next).toBe('page-three');
   expect(page.viewerFacts).toEqual(facts);
   expect(memberCalls).toHaveLength(2);
+  expect(requests.every((request) => request.cache === 'no-store' && request.redirect === 'manual')).toBe(true);
   expect(memberCalls.map(({ authorization, cursor, limit }) => [Boolean(authorization), cursor, limit])).toEqual([
     [false, 'page-two', '100'],
     [true, 'page-two', '100'],
   ]);
+});
+
+test('a stale visitor cursor restarts both public members and signed-in personal facts on the first page', async () => {
+  const { client, memberCalls } = collectionReadSource();
+  const page = await loadEditableCollectionPage(
+    client,
+    new Request(`https://rezics.test/en/collections/${collectionId}?cursor=expired`, {
+      headers: { cookie: `__Host-rezics_session=${'a'.repeat(43)}` },
+    }),
+    sessionEnv(),
+    { id: collectionId, cursor: 'expired' },
+  );
+  expect(memberCalls.map(({ authorization, cursor }) => [Boolean(authorization), cursor])).toEqual([
+    [false, 'expired'],
+    [false, null],
+    [true, null],
+  ]);
+  expect(page).toMatchObject({ firstPage: true, viewerFacts: facts });
 });
 
 test('a failed private projection does not fail or empty the admitted public Collection page', async () => {

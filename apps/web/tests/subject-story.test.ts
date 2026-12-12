@@ -1,15 +1,12 @@
 import { expect, test } from 'bun:test';
 import { createElement } from 'react';
-import { renderToString } from 'react-dom/server';
 import { createKernelClient } from '@rezics/client';
 import { createRecordedKernelFetch, type KernelRecording } from '../src/kernel/fake.ts';
 import page from '../src/kernel/recorded/subject-page.json';
 import missing from '../src/kernel/recorded/missing-subject-page.json';
 import subject from '../src/kernel/recorded/subject.json';
-import { loadSubjectPage, SubjectPage as SubjectPageContent } from '../src/features/pages/subject.tsx';
-import { withPageVisitHost } from './helpers/subject-render';
-
-const SubjectPage = withPageVisitHost(SubjectPageContent);
+import { loadSubjectPage, SubjectPage } from '../src/features/pages/subject.tsx';
+import { renderSubject } from './helpers/subject-render';
 
 const recordings: Record<string, KernelRecording> = {
   'subject-page': page as KernelRecording,
@@ -32,7 +29,10 @@ test('the recorded page read replays as the kernel answered it', async () => {
 test('the recorded Subject renders a localized heading and structured data', async () => {
   const loaded = await loadSubjectPage(client, id, undefined, 'fr');
   if (loaded.kind !== 'page') throw new Error('expected the recorded page');
-  const html = renderToString(createElement(SubjectPage, { page: loaded.page, locale: 'fr', messages }));
+  const html = await renderSubject(
+    createElement(SubjectPage, { page: loaded.page, locale: 'fr', messages }),
+    `/fr/subjects/${id}/le-petit-prince`,
+  );
   expect(html).toMatch(/<h1[^>]*>Le Petit Prince<\/h1>/);
   expect(html).toContain('application/ld+json');
 });

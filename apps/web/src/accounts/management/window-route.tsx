@@ -147,7 +147,8 @@ export function useManagementWindow<T extends Inventory | Detail>({
       render();
     }
     if (accepted && target === 'inventory' && visit.origin) {
-      const inventory = page.state === 'ready' && 'viewer' in page.value ? page.value : null;
+      const value: Inventory | Detail | null = page.state === 'ready' ? page.value : null;
+      const inventory = value && 'viewer' in value ? value : null;
       restoreDirectoryRow(snapshot, visit.origin, inventory, directory.current);
       visit.origin = undefined;
     }

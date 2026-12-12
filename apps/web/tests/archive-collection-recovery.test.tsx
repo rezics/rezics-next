@@ -47,7 +47,7 @@ const target: EntityPickerSubject = {
   cover: null,
 };
 
-mock.module('../src/kernel/exposure', () => ({ useOperationAdmission: () => 'available' }));
+mock.module('../src/kernel/exposure', () => ({ useOperationAdmission: () => 'available', useOperation: () => true }));
 mock.module('../src/threads/content-subject-search', () => ({
   ContentSubjectSearchError: class ContentSubjectSearchError extends Error {},
   searchContentSubjects: async () => [target],
