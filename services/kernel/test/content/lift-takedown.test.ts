@@ -19,6 +19,7 @@ import type { CloudEvent } from '../../src/events/log.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { actionCatalogue } from '../../src/http/request.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
+import { readPublicationPolicy } from '../../src/content/publication-policy.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { standingFixture } from '../access/standing-fixture.ts';
 
@@ -44,7 +45,6 @@ const reader = () => ({ actor, deadline: Date.now() + 30000 });
 
 beforeAll(async () => {
   f = await standingFixture();
-  actor = (await f.context()).actor;
   // The standing fixture mounts bearer-only actions. Feeds use the native public read catalogue.
   sitemapAccess = createAccess({ actions: actionCatalogue(createKernel({ pool: f.pool, routeKey, tokens })) });
 });
@@ -72,25 +72,27 @@ async function outbox(outcome: Pick<CommandOutcome<unknown>, 'partition' | 'posi
   }));
 }
 async function fixture() {
+  actor = (await f.context()).actor;
   const subjectId = newId(0x4321);
-  const boardId = newId(0x9abc);
+  const boardId = await readPublicationPolicy(
+    f.pool,
+    { placeId: GLOBAL_CONTEXT, kind: 'discussion' },
+    Date.now() + 30_000,
+  );
+  if (!boardId) throw new Error('Missing Global discussion policy');
   await f.reader.query(
     `INSERT INTO semantic.subject(route,subject_id,type,recorded_transaction_id,visibility,security_revision) VALUES ($1,$2,'schema:Book',$2,'visible',1)`,
     [routeOf(subjectId), subjectId],
   );
   await f.grant(actor.accountId, 'subject:read', { route: routeOf(subjectId)!, id: subjectId });
-  await f.reader.query(
-    `INSERT INTO content.board(route,board_id,subject_id,title,visibility,security_revision,recorded_transaction_id) VALUES ($1,$2,$3,'Restorable board','published',1,$2)`,
-    [routeOf(boardId), boardId, subjectId],
-  );
-  await f.grant(actor.accountId, 'thread:create', { route: routeOf(boardId)!, id: boardId });
+  await f.grant(actor.accountId, 'thread:create', { route: 0, id: GLOBAL_CONTEXT });
   await f.grant(actor.accountId, 'board:read', { route: routeOf(boardId)!, id: boardId });
   const created = await createThread(
     deps(),
     actor,
     {
-      boardId,
-      subjectIds: [subjectId],
+      placeId: GLOBAL_CONTEXT,
+      subjectId,
       title: 'Retained title',
       body: fromPlainText('Retained opening'),
       licence: 'MIT',
@@ -106,9 +108,13 @@ async function fixture() {
   );
   for (const outcome of [created, reply]) {
     for (const event of await outbox(outcome)) {
-      await createAuthorItemEffect(f.pool).run(event);
-      await createBoardEffect(f.pool).run(event);
-      await createSubjectThreadEffect(f.pool).run(event);
+      for (const effect of [
+        createAuthorItemEffect(f.pool),
+        createBoardEffect(f.pool),
+        createSubjectThreadEffect(f.pool),
+      ]) {
+        if (effect.types.includes(event.type)) await effect.run(event);
+      }
     }
   }
   return { ...created.value, postId: reply.value.itemId, subjectId, boardId };
