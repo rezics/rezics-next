@@ -16,18 +16,20 @@ export const SubjectTermsSession = candidateSession(function SubjectTermsSession
   id,
   locale,
   returnToChanges,
+  signInSearch,
   via,
 }: {
   id: string;
   locale: string;
   returnToChanges?: boolean;
+  signInSearch?: string;
   via?: string | undefined;
 }) {
-  const work = useCatalogueLifetime('terms-transport');
+  const work = useCatalogueLifetime(JSON.stringify([id, locale, signInSearch, returnToChanges, via]));
   const { state, csrfToken, subject: reader } = useSession();
   const returnHref =
     returnToChanges && state === 'signed-in' && reader
-      ? subjectChangesReturnForCorrection({ kind: 'terms', subject: id }, reader)?.href
+      ? subjectChangesReturnForCorrection({ kind: 'terms', subject: id }, reader, locale)?.href
       : undefined;
   const definitions = useQuery({
     queryKey: ['catalogue-create', 'definitions', locale],
@@ -55,14 +57,26 @@ export const SubjectTermsSession = candidateSession(function SubjectTermsSession
       {returnHref && (
         <div className="mx-auto w-full max-w-4xl px-6 pt-4">
           <Link
-            className="inline-flex items-center text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="inline-flex min-h-11 items-center text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             to={returnHref as never}
           >
             {m.changes_return_to_changes()}
           </Link>
         </div>
       )}
-      <SubjectTermsPage id={id} locale={locale} session={state} typeLabels={typeLabels} transport={transport} />
+      {returnToChanges && state === 'signed-in' && !returnHref && (
+        <p className="mx-auto w-full max-w-4xl px-4 pt-4 text-sm sm:px-6" role="status">
+          {m.changes_return_unavailable()}
+        </p>
+      )}
+      <SubjectTermsPage
+        signInSearch={signInSearch}
+        id={id}
+        locale={locale}
+        session={state}
+        typeLabels={typeLabels}
+        transport={transport}
+      />
     </>
   );
 });

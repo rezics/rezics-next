@@ -1,3 +1,4 @@
+import { ReportedMonths, monthLink } from '../reported-months';
 import { LibraryDisclosureSummary } from '../disclosure-summary';
 import type { ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
@@ -8,16 +9,16 @@ import { buttonVariants } from '@rezics/ui/shadcn/button';
 
 export const insightLink = buttonVariants({
   variant: 'link',
-  className: 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]',
+  className: 'h-auto min-h-11 px-0 max-w-full whitespace-normal [overflow-wrap:anywhere]',
 });
-const cell = 'border-b border-border px-3 py-3 text-start align-top tabular-nums';
+const cell = 'border-b border-border py-3 pe-2 text-start align-top tabular-nums [overflow-wrap:anywhere]';
 export function Facts({ values }: { values: readonly (readonly [string, ReactNode])[] }) {
   return (
-    <dl className="grid min-w-0 gap-3 sm:grid-cols-2">
+    <dl className="grid min-w-0 grid-cols-2 gap-x-5 gap-y-3">
       {values.map(([name, value]) => (
         <div key={name} className="min-w-0">
           <dt className="text-sm text-muted-foreground">{name}</dt>
-          <dd className="h-auto break-words font-medium tabular-nums">{value}</dd>
+          <dd className="h-auto break-words font-semibold tabular-nums">{value}</dd>
         </div>
       ))}
     </dl>
@@ -87,7 +88,7 @@ export function InsightsPanel<T>({
   failedContent?: ReactNode;
 }) {
   return (
-    <section aria-labelledby={id} className="min-w-0 space-y-4">
+    <section aria-labelledby={id} className="min-w-0 space-y-3 py-5 first:pt-0">
       <h2 id={id} className="text-xl font-semibold">
         {title}
       </h2>
@@ -123,15 +124,12 @@ function completionFacts(value: CompletionCounts) {
 export function AllTimePanel({ value }: { value: PanelValue<'allTime'> }) {
   return (
     <>
-      <Facts values={completionFacts(value)} />
+      <div className="[&_dd]:text-xl">
+        <Facts values={completionFacts(value)} />
+      </div>
       <p className="text-sm text-muted-foreground">{m.library_insights_native_only()}</p>
       <Snapshot value={value.currentness} />
     </>
-  );
-}
-export function monthName(month: number) {
-  return new Intl.DateTimeFormat(getLocale(), { month: 'long', timeZone: 'UTC' }).format(
-    new Date(Date.UTC(2000, month - 1, 1)),
   );
 }
 export function YearPanel({
@@ -144,19 +142,13 @@ export function YearPanel({
   current: () => boolean;
 }) {
   const locale = getLocale();
-  const monthRows = [
-    ...value.months.map((row) => ({
-      row,
-      label: monthName(row.month),
-      action: actions.months.find((action) => action.month === row.month)!,
-    })),
-    { row: value.monthUnallocated, label: m.library_insights_unallocated(), action: actions.unallocatedMonth },
-  ];
   return (
     <>
-      <p className="text-sm text-muted-foreground">{m.library_insights_year_help()}</p>
-      <Facts values={completionFacts(value)} />
-      <nav aria-label={m.library_insights_diary()} className="flex flex-wrap gap-x-4">
+      <p className="max-w-prose text-sm text-muted-foreground">{m.library_insights_year_help()}</p>
+      <div className="py-1 [&_dd]:text-2xl [&_dd]:tracking-tight [&_dl]:items-end @min-[36rem]/insights:[&_dl]:grid-cols-4">
+        <Facts values={completionFacts(value)} />
+      </div>
+      <nav aria-label={m.library_insights_diary()} className="flex flex-wrap gap-x-5">
         <a
           href={insightsDiaryHref(actions.diary, locale)}
           className={insightLink}
@@ -166,55 +158,36 @@ export function YearPanel({
         >
           {m.library_insights_diary()}
         </a>
+        <a
+          href={`/${locale}/library/goals?year=${value.year}`}
+          className={insightLink}
+          onClick={(event) => {
+            if (!current()) event.preventDefault();
+          }}
+        >
+          {m.library_yearly_goal_title()}
+        </a>
       </nav>
-      <div
-        className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        role="group"
-        aria-label={m.library_insights_reported_year({ year: value.year })}
-        tabIndex={0}
-      >
-        <table className="min-w-[44rem] w-full text-sm">
-          <caption className="pb-3 text-start font-medium">
-            {m.library_insights_reported_year({ year: value.year })}
-          </caption>
-          <thead>
-            <tr>
-              {[
-                m.library_insights_month(),
-                m.library_insights_completed(),
-                m.library_insights_distinct(),
-                m.library_insights_repeats(),
-                m.library_insights_unknown_profile(),
-              ].map((name) => (
-                <th key={name} scope="col" className={cell}>
-                  {name}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {monthRows.map(({ row, label, action }) => (
-              <tr key={label}>
-                <th scope="row" className={cell}>
-                  <a
-                    className={insightLink}
-                    href={insightsDiaryHref(action, locale)}
-                    onClick={(event) => {
-                      if (!current()) event.preventDefault();
-                    }}
-                  >
-                    {label}
-                  </a>
-                </th>
-                <td className={cell}>{row.completedOccurrences}</td>
-                <td className={cell}>{row.distinctCompletedSubjects}</td>
-                <td className={cell}>{row.repeatOccurrences}</td>
-                <td className={cell}>{row.completedOccurrencesWithUnknownProfile}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <ReportedMonths
+        summary={value}
+        unallocated={m.library_insights_unallocated()}
+        link={(month, label) => {
+          const action =
+            month === 'unallocated' ? actions.unallocatedMonth : actions.months.find((item) => item.month === month);
+          if (!action) return label;
+          return (
+            <a
+              className={monthLink}
+              href={insightsDiaryHref(action, locale)}
+              onClick={(event) => {
+                if (!current()) event.preventDefault();
+              }}
+            >
+              {label}
+            </a>
+          );
+        }}
+      />
       <p className="text-sm text-muted-foreground">{m.library_insights_unallocated_help()}</p>
       <Facts
         values={[
@@ -222,50 +195,16 @@ export function YearPanel({
           [m.library_insights_unsupported_finish(), value.coverage.completedOccurrencesWithUnsupportedFinish],
         ]}
       />
-      <p className="text-sm text-muted-foreground">{m.library_insights_native_only()}</p>
-      <Coverage value={value.coverage} />
-      <details>
-        <LibraryDisclosureSummary className="py-3">{m.library_insights_precision()}</LibraryDisclosureSummary>
-        <div
-          className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          role="region"
-          aria-label={m.library_insights_precision()}
-          tabIndex={0}
-        >
-          <table className="min-w-[32rem] w-full text-sm">
-            <caption className="sr-only">{m.library_insights_precision()}</caption>
-            <thead>
-              <tr>
-                {[
-                  m.library_insights_month(),
-                  m.library_insights_precision_year(),
-                  m.library_insights_precision_month(),
-                  m.library_insights_precision_day(),
-                ].map((label) => (
-                  <th key={label} scope="col" className={cell}>
-                    {label}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {[{ row: value, label: m.library_insights_reported_year({ year: value.year }) }, ...monthRows].map(
-                ({ row, label }) => (
-                  <tr key={label}>
-                    <th scope="row" className={cell}>
-                      {label}
-                    </th>
-                    <td className={cell}>{row.finishPrecision.year}</td>
-                    <td className={cell}>{row.finishPrecision.month}</td>
-                    <td className={cell}>{row.finishPrecision.day}</td>
-                  </tr>
-                ),
-              )}
-            </tbody>
-          </table>
+      <details className="text-sm">
+        <LibraryDisclosureSummary>{m.rw_progress_about_counts()}</LibraryDisclosureSummary>
+        <div className="space-y-2">
+          <p>{m.library_insights_native_only()}</p>
+          <Coverage value={value.coverage} />
+          <p>{m.library_insights_precision()}</p>
+          <p>{m.library_diary_year_precision_counts(value.finishPrecision)}</p>
+          <Snapshot value={value.currentness} />
         </div>
       </details>
-      <Snapshot value={value.currentness} />
     </>
   );
 }
@@ -296,6 +235,7 @@ export function ProfilesPanel({ value }: { value: PanelValue<'profiles'> }) {
   ];
   return (
     <>
+      <p className="font-medium">{m.library_diary_period_year({ year: value.year })}</p>
       <p className="text-sm text-muted-foreground">{m.library_insights_profile_help()}</p>
       <Facts
         values={[
@@ -303,13 +243,8 @@ export function ProfilesPanel({ value }: { value: PanelValue<'profiles'> }) {
           [m.library_insights_within_profile(), value.totals.repeatOccurrencesWithinProfile],
         ]}
       />
-      <div
-        className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        role="group"
-        aria-label={m.library_insights_profiles()}
-        tabIndex={0}
-      >
-        <table className="min-w-[32rem] w-full text-sm">
+      <div className="min-w-0">
+        <table className="w-full table-fixed text-sm [&_th:first-child]:w-[44%]">
           <caption className="sr-only">{m.library_insights_profiles()}</caption>
           <thead>
             <tr>
@@ -324,25 +259,30 @@ export function ProfilesPanel({ value }: { value: PanelValue<'profiles'> }) {
               ))}
             </tr>
           </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.key}>
+          {rows.map((row) => (
+            <tbody key={row.key}>
+              <tr>
                 <th scope="row" className={cell}>
                   {row.label}
-                  {row.profile ? (
-                    <details className="mt-2 font-normal">
-                      <LibraryDisclosureSummary className="py-2">
-                        {m.library_insights_exact_details()}
-                      </LibraryDisclosureSummary>
-                      <ProfilePin value={row.profile} />
-                    </details>
-                  ) : null}
                 </th>
                 <td className={cell}>{row.completedOccurrences}</td>
                 <td className={cell}>{row.repeatOccurrencesWithinProfile}</td>
               </tr>
-            ))}
-          </tbody>
+              {row.profile ? (
+                <tr>
+                  <td colSpan={3} className="border-b">
+                    <details className="pb-2">
+                      <LibraryDisclosureSummary>
+                        {m.library_insights_exact_details()}
+                        <span className="sr-only"> · {row.label}</span>
+                      </LibraryDisclosureSummary>
+                      <ProfilePin value={row.profile} />
+                    </details>
+                  </td>
+                </tr>
+              ) : null}
+            </tbody>
+          ))}
         </table>
       </div>
       <p className="text-sm text-muted-foreground">{m.library_insights_native_only()}</p>
@@ -365,10 +305,28 @@ function GroupCounts({ value }: { value: Omit<Progress['active']['remainder'], '
     </p>
   );
 }
-function ProgressScope({ value, title }: { value: Progress['active']; title: string }) {
+function ProgressScope({
+  value,
+  state,
+  current,
+}: {
+  value: Progress['active'];
+  state: 'active' | 'abandoned';
+  current: () => boolean;
+}) {
   return (
     <section className="space-y-4">
-      <h3 className="text-lg font-medium">{title}</h3>
+      <h3 className="text-lg font-medium">
+        <a
+          className={monthLink}
+          href={`/${getLocale()}/library/progress?state=${state}`}
+          onClick={(event) => {
+            if (!current()) event.preventDefault();
+          }}
+        >
+          {state === 'active' ? m.library_insights_active() : m.library_insights_backlog()}
+        </a>
+      </h3>
       <p>{m.library_insights_scope_counts({ sessions: value.sessionCount, covered: value.coveredSessions })}</p>
       {value.sessionCount === '0' ? <p>{m.library_insights_none()}</p> : null}
       <ul className="space-y-4">
@@ -381,7 +339,7 @@ function ProgressScope({ value, title }: { value: Progress['active']; title: str
                 ? m.library_insights_current_units()
                 : m.library_insights_current_amount();
           return (
-            <li key={JSON.stringify(meaning)} className="min-w-0 space-y-3 rounded-lg bg-muted/40 p-4">
+            <li key={JSON.stringify(meaning)} className="min-w-0 space-y-2 border-t pt-3">
               <h4 className="font-medium">
                 {meaning.unit} · {m.library_insights_revision({ revision: meaning.meaningRevision })}
               </h4>
@@ -429,7 +387,7 @@ function ProgressScope({ value, title }: { value: Progress['active']; title: str
     </section>
   );
 }
-export function ProgressPanel({ value }: { value: PanelValue<'currentProgress'> }) {
+export function ProgressPanel({ value, current }: { value: PanelValue<'currentProgress'>; current: () => boolean }) {
   if (value.state === 'unavailable') return <Unavailable value={value} />;
   return (
     <>
@@ -447,9 +405,9 @@ export function ProgressPanel({ value }: { value: PanelValue<'currentProgress'> 
         ]}
       />
       <p className="text-sm text-muted-foreground">{m.library_insights_group_help()}</p>
-      <div className="grid min-w-0 gap-6 xl:grid-cols-2">
-        <ProgressScope title={m.library_insights_active()} value={value.active} />
-        <ProgressScope title={m.library_insights_backlog()} value={value.backlog} />
+      <div className="grid min-w-0 items-start gap-6 @min-[42rem]/insights:grid-cols-2">
+        <ProgressScope state="active" current={current} value={value.active} />
+        <ProgressScope state="abandoned" current={current} value={value.backlog} />
       </div>
       <Coverage value={value.coverage} />
       <Snapshot value={value.currentness} />
@@ -468,7 +426,7 @@ export function AssessmentsPanel({ value }: { value: PanelValue<'assessments'> }
         })}
       </p>
       {value.coverage.includedSessions === '0' ? <p>{m.library_insights_none()}</p> : null}
-      <ul className="space-y-5">
+      <ul className="grid min-w-0 gap-6 @min-[42rem]/insights:grid-cols-2">
         {value.revisions.map((row) => (
           <li key={row.meaningRevision} className="min-w-0 space-y-3 border-t border-border pt-4">
             <h3 className="font-medium">{m.library_insights_revision({ revision: row.meaningRevision })}</h3>
@@ -480,13 +438,8 @@ export function AssessmentsPanel({ value }: { value: PanelValue<'assessments'> }
                 [m.library_insights_historical_unknown(), row.counts.historicalUnknown],
               ]}
             />
-            <div
-              className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              role="region"
-              aria-label={m.library_insights_revision({ revision: row.meaningRevision })}
-              tabIndex={0}
-            >
-              <table className="min-w-[20rem] w-full text-sm">
+            <div className="min-w-0">
+              <table className="w-full table-fixed text-sm">
                 <caption className="sr-only">{m.library_insights_revision({ revision: row.meaningRevision })}</caption>
                 <thead>
                   <tr>

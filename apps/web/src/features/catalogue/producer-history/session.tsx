@@ -1,5 +1,7 @@
 import { candidateSession, useCandidateReading } from '../../pages/candidate-reading-application';
 import { editorRequest } from '../editor-request';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { useSession } from '../../../session/query';
 import { csrfHeaders } from '../../../threads/composer';
@@ -16,6 +18,14 @@ import { withProducerHistoryReturn } from './visit';
 
 export const ProducerHistorySession = candidateSession(ProducerHistorySessionLive);
 
+const historyPage = 'mx-auto w-full min-w-0 max-w-3xl space-y-4 px-4 py-6 leading-7 [overflow-wrap:anywhere] sm:px-6';
+const returnControl =
+  'inline-flex min-h-11 max-w-full items-center underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring';
+const destination = buttonVariants({
+  variant: 'outline',
+  className: 'h-auto min-h-11 max-w-full whitespace-normal text-start [overflow-wrap:anywhere]',
+});
+
 export function ProducerHistoryOriginChoice({
   id,
   locale,
@@ -30,14 +40,15 @@ export function ProducerHistoryOriginChoice({
   const globalHref = returnTo ? withProducerHistoryReturn(global.href, returnTo, { id, locale }) : global.href;
   if (!globalHref) throw new Error('Expected the admitted Organization return to fit a Global producer visit');
   return (
-    <section className="space-y-3" aria-label={m.producer_history_title()}>
-      <p>{m.producer_history_context_unavailable()}</p>
-      <p>{m.producer_history_global_notice()}</p>
-      <div className="flex flex-wrap gap-3">
-        <a className="underline" href={returnTo ?? overview}>
+    <section className={historyPage} aria-label={m.producer_history_title()}>
+      <h1 className="text-2xl font-semibold tracking-tight">{m.producer_history_title()}</h1>
+      <p role="status">{m.producer_history_context_unavailable()}</p>
+      <p className="text-sm leading-6 text-muted-foreground">{m.producer_history_global_notice()}</p>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+        <a className={returnControl} href={returnTo ?? overview}>
           {m.producer_history_back()}
         </a>
-        <a className="underline" href={globalHref}>
+        <a className={destination} href={globalHref}>
           {m.producer_history_global_visit()}
         </a>
       </div>
@@ -51,18 +62,21 @@ function ProducerHistorySessionLive({
   context,
   realm,
   via,
+  returnAfterSignIn,
 }: {
   id: string;
   locale: string;
   context?: string | undefined;
   realm?: string | undefined;
   via?: string | undefined;
+  returnAfterSignIn?: string;
 }) {
   const editorWork = useCandidateReading({
     candidate: 'producer-history-transport',
     locale,
     address: [id, context, realm, via],
   });
+  const client = useQueryClient();
   const observed = useSession();
   const { state } = observed;
   const search = useCallback(
@@ -71,7 +85,34 @@ function ProducerHistorySessionLive({
   );
   if (realm || (context && context !== candidateContext))
     return <ProducerHistoryOriginChoice id={id} locale={locale} returnTo={via} />;
-  if (state !== 'signed-in') return <p>{state === 'signed-out' ? m.relation_sign_in() : m.candidate_loading()}</p>;
+  if (state !== 'signed-in')
+    return (
+      <article className={historyPage}>
+        <h1 className="text-2xl font-semibold tracking-tight">{m.producer_history_title()}</h1>
+        <p role="status">
+          {state === 'signed-out'
+            ? m.relation_sign_in()
+            : state === 'unavailable'
+              ? m.catalogue_create_unavailable()
+              : m.candidate_loading()}
+        </p>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          <a className={returnControl} href={via ?? subjectHref({ id, label: '' }, locale).href}>
+            {m.producer_history_back()}
+          </a>
+          {state === 'signed-out' && returnAfterSignIn && (
+            <a className={destination} href={`/auth/sign-in?return_to=${encodeURIComponent(returnAfterSignIn)}`}>
+              {m.account_sign_in()}
+            </a>
+          )}
+          {state === 'unavailable' && (
+            <Button variant="outline" onClick={() => void client.invalidateQueries({ queryKey: ['session'] })}>
+              {m.correction_retry()}
+            </Button>
+          )}
+        </div>
+      </article>
+    );
   return (
     <ProducerHistoryAdmission observed={observed} address={`${id}:${locale}`} locale={locale}>
       <ProducerHistoryPage

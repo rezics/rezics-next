@@ -32,6 +32,9 @@ import {
   AlertDialogTitle,
 } from '@rezics/ui/shadcn/alert-dialog';
 import { m } from '../../paraglide/messages.js';
+import { ShellContextNavigation, useShellContextNavigationSelection } from '../../shell/contextual-navigation';
+import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
+import { PageHeading } from '../../shell/page-heading';
 import { RouteState } from '../../shell/route-state';
 import {
   addCompanionView,
@@ -98,10 +101,10 @@ import type { DraftPreviewRead } from './draft-preview';
 
 const PageEditor = lazy(() => import('./editor').then((module) => ({ default: module.PageEditor })));
 
-const editorControlClass = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]';
+const editorControlClass = 'h-auto min-h-11 max-w-full whitespace-normal [overflow-wrap:anywhere]';
 const editorSelectClass = 'w-full min-w-0 max-w-full';
 const editorDisclosureClass =
-  'cursor-pointer text-muted-foreground [overflow-wrap:anywhere] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2';
+  'min-h-11 cursor-pointer content-center text-muted-foreground [overflow-wrap:anywhere] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2';
 // Scope consumer styling to editor-owned recovery, leaving the supplied preview and Puck untouched.
 const editorRecoveryClass =
   'contents [&_button]:h-auto [&_button]:max-w-full [&_button]:whitespace-normal [&_button]:[overflow-wrap:anywhere] [&_summary]:cursor-pointer [&_summary]:[overflow-wrap:anywhere] [&_summary]:focus-visible:outline-none [&_summary]:focus-visible:ring-2 [&_summary]:focus-visible:ring-ring [&_summary]:focus-visible:ring-offset-2 [&_pre]:focus-visible:ring-2 [&_pre]:focus-visible:ring-ring';
@@ -624,6 +627,7 @@ function AdmittedPresentationViewEditor({
   const [failureProfile, setFailureProfile] = useState(initial.ok ? initial.profile : null);
   const [message, setMessage] = useState('');
   const [loadingProfile, setLoadingProfile] = useState(false);
+  useLoadingFeedback(adviceRefreshing || loadingProfile);
   const publication = retained.publication;
   const lifetime = useRef({ active: false, epoch });
   lifetime.current.epoch = epoch;
@@ -721,6 +725,19 @@ function AdmittedPresentationViewEditor({
   const [correction, setCorrection] = useState<CorrectionTarget | null>(null);
   const editorRegion = useRef<HTMLElement>(null);
   const pageRegion = useRef<HTMLElement>(null);
+  const templatesRegion = useRef<HTMLElement>(null);
+  const adviceRegion = useRef<HTMLElement>(null);
+  const draftRegion = useRef<HTMLDivElement>(null);
+  const publishedRegion = useRef<HTMLDivElement>(null);
+  const openButton = useRef<HTMLButtonElement>(null);
+  const restoreOpenButton = useRef(false);
+  const selectSection = useShellContextNavigationSelection(visit ?? undefined);
+
+  useLayoutEffect(() => {
+    if (editorOpen || !restoreOpenButton.current) return;
+    restoreOpenButton.current = false;
+    if (isCurrent()) openButton.current?.focus();
+  }, [editorOpen]);
   const confirmTrigger = useRef<HTMLElement | null>(null);
   const restoreConfirm = useRef(true);
   const confirmWasOpen = useRef(false);
@@ -1102,6 +1119,7 @@ function AdmittedPresentationViewEditor({
     }
     setOwned(setDraft, { ...draft, profile, selection: { template, view: 'overview' } });
     setOwned(setEditorOpen, true);
+    setOwned(setFocusRegion, (value) => value + 1);
     setOwned(setKey, '');
     setOwned(setFailure, null);
     setOwned(setMessage, m.curation_added({}, options));
@@ -1201,50 +1219,92 @@ function AdmittedPresentationViewEditor({
     <article
       ref={pageRegion}
       tabIndex={-1}
-      className="min-w-0 space-y-6 rounded-md font-sans text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="min-w-0 space-y-5 rounded-md font-sans wrap-anywhere text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       aria-busy={busy}
     >
       {navigationGuard}
+      {lease && (
+        <ShellContextNavigation workspace label={m.curation_heading({}, options)}>
+          <div className="grid min-w-0 gap-1">
+            {[
+              { label: m.curation_templates({}, options), target: templatesRegion },
+              { label: m.curation_advice_heading({}, options), target: adviceRegion },
+              ...(transport.previewDraft ? [{ label: m.draft_preview_title({}, options), target: draftRegion }] : []),
+              ...(preview ? [{ label: m.presentation_preview_title({}, options), target: publishedRegion }] : []),
+            ].map(({ label, target }) => (
+              <Button
+                key={label}
+                type="button"
+                variant="ghost"
+                className="h-auto min-h-11 min-w-0 justify-start px-2 text-start whitespace-normal wrap-anywhere"
+                onClick={() => {
+                  if (!isCurrent() || !target.current) return;
+                  selectSection(true, () => {
+                    if (!isCurrent()) return null;
+                    target.current?.scrollIntoView({ block: 'start' });
+                    return target.current;
+                  });
+                }}
+              >
+                {label}
+              </Button>
+            ))}
+          </div>
+        </ShellContextNavigation>
+      )}
       <header className="space-y-2">
-        <h1 className="text-3xl font-semibold tracking-tight">{m.curation_heading({}, options)}</h1>
-        <p className="text-muted-foreground">{m.presentation_editor_draft_summary({}, options)}</p>
-        <p className="text-sm text-muted-foreground">{m.curation_instructions({}, options)}</p>
-        <p role="status" className="text-sm">
-          {invalidPublication && pendingPublication
-            ? laterChanges && dirty
-              ? m.curation_invalid_later({}, options)
-              : m.curation_invalid_retained({}, options)
-            : dirty
-              ? m.curation_unsaved({}, options)
-              : m.curation_saved({}, options)}
-        </p>
-        <details className="text-sm">
-          <DisclosureSummary className={editorDisclosureClass}>
-            {m.presentation_editor_saved_version_details({}, options)}
-          </DisclosureSummary>
-          <p className="mt-2 break-all font-mono">
-            {m.presentation_editor_version_reference({ head: saved.head, digest: saved.digest }, options)}
+        <PageHeading>{m.curation_heading({}, options)}</PageHeading>
+        <p className="max-w-prose text-sm text-muted-foreground">{m.curation_basis({ head: saved.head }, options)}</p>
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-4">
+          <p role="status" className="text-sm font-medium">
+            {invalidPublication && pendingPublication
+              ? laterChanges && dirty
+                ? m.curation_invalid_later({}, options)
+                : m.curation_invalid_retained({}, options)
+              : dirty
+                ? m.curation_unsaved({}, options)
+                : m.curation_saved({}, options)}
           </p>
-        </details>
+          <details className="text-sm">
+            <DisclosureSummary className={editorDisclosureClass}>
+              {m.presentation_editor_saved_version_details({}, options)}
+            </DisclosureSummary>
+            <p className="mt-2 break-all font-mono">
+              {m.presentation_editor_version_reference({ head: saved.head, digest: saved.digest }, options)}
+            </p>
+          </details>
+        </div>
       </header>
       <section
-        aria-labelledby="curation-advice-heading"
+        ref={adviceRegion}
+        tabIndex={-1}
+        aria-labelledby={`${formId}-advice`}
         aria-live="polite"
-        className="space-y-3 border-t border-border pt-4"
+        className="scroll-mt-24 space-y-1 border-t pt-2 focus-visible:outline-2 focus-visible:outline-ring"
       >
-        <h2 id="curation-advice-heading" className="font-semibold">
-          {m.curation_advice_heading({}, options)}
-        </h2>
-        <dl className="grid gap-2 text-sm sm:grid-cols-2">
-          <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-md bg-muted/40 p-3">
-            <dt>{m.curation_advice_publish_label({}, options)}</dt>
-            <dd className="font-medium">{adviceLabel(currentAdvice.publish)}</dd>
-          </div>
-          <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-md bg-muted/40 p-3">
-            <dt>{m.curation_advice_activate_label({}, options)}</dt>
-            <dd className="font-medium">{adviceLabel(currentAdvice.activate)}</dd>
-          </div>
-        </dl>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+          <h2 id={`${formId}-advice`} className="sr-only">
+            {m.curation_advice_heading({}, options)}
+          </h2>
+          <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+            <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+              <dt>{m.curation_advice_publish_label({}, options)}</dt>
+              <dd className="font-medium">{adviceLabel(currentAdvice.publish)}</dd>
+            </div>
+            <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+              <dt>{m.curation_advice_activate_label({}, options)}</dt>
+              <dd className="font-medium">{adviceLabel(currentAdvice.activate)}</dd>
+            </div>
+          </dl>
+          <Button
+            className={editorControlClass}
+            variant="ghost"
+            disabled={adviceRefreshing || busy || waiting}
+            onClick={() => void refreshAdvice()}
+          >
+            {adviceRefreshing ? m.curation_advice_checking({}, options) : m.curation_advice_refresh({}, options)}
+          </Button>
+        </div>
         <p className="text-sm text-muted-foreground">{m.curation_advice_help({}, options)}</p>
         {currentAdvice.publish === 'allowed' && currentAdvice.activate === 'denied' ? (
           <p role="status" className="text-sm">
@@ -1257,14 +1317,6 @@ function AdmittedPresentationViewEditor({
           </p>
         ) : null}
         {adviceFailure ? <CurationFailureNotice failure={adviceFailure} locale={locale} /> : null}
-        <Button
-          className={editorControlClass}
-          variant="outline"
-          disabled={adviceRefreshing || busy || waiting}
-          onClick={() => void refreshAdvice()}
-        >
-          {adviceRefreshing ? m.curation_advice_checking({}, options) : m.curation_advice_refresh({}, options)}
-        </Button>
       </section>
       {message && (
         <p role="status" className="text-sm text-muted-foreground">
@@ -1276,19 +1328,6 @@ function AdmittedPresentationViewEditor({
           <CurationFailureNotice failure={failure} correction={validationCorrection(failureProfile)} locale={locale} />
         </div>
       )}
-      {lease && transport.previewDraft && (
-        <DraftPreviewPanel
-          profile={profile}
-          locale={locale}
-          lease={lease}
-          read={transport.previewDraft}
-          onReturn={() => {
-            if (isCurrent()) pageRegion.current?.focus();
-          }}
-          {...(previewFocusHandoff ? { focusHandoff: previewFocusHandoff } : {})}
-        />
-      )}
-      {preview}
       <div className={editorRecoveryClass}>
         <CurationPublicationRecovery
           publication={publication}
@@ -1365,9 +1404,12 @@ function AdmittedPresentationViewEditor({
           </Button>
         </div>
         <section
-          className="min-w-0 space-y-4 border-t border-border pt-4"
+          ref={templatesRegion}
+          tabIndex={-1}
+          className="min-w-0 scroll-mt-24 space-y-4 border-t pt-5 focus-visible:outline-2 focus-visible:outline-ring"
           aria-label={m.curation_templates({}, options)}
         >
+          <h2 className="sr-only">{m.curation_templates({}, options)}</h2>
           <div className="grid min-w-0 gap-4 sm:grid-cols-2">
             <Field className="min-w-0">
               <FieldLabel htmlFor={`${formId}-template`}>{m.curation_template({}, options)}</FieldLabel>
@@ -1397,7 +1439,11 @@ function AdmittedPresentationViewEditor({
                 <SharedSelect.SelectContent>
                   <SharedSelect.SelectGroup>
                     {templates.map((template) => (
-                      <SharedSelect.SelectItem key={JSON.stringify(template)} value={JSON.stringify(template)}>
+                      <SharedSelect.SelectItem
+                        className="[&>span]:min-w-0 [&>span]:whitespace-normal [&>span]:wrap-anywhere"
+                        key={JSON.stringify(template)}
+                        value={JSON.stringify(template)}
+                      >
                         {templateLabel(template)}
                       </SharedSelect.SelectItem>
                     ))}
@@ -1459,6 +1505,81 @@ function AdmittedPresentationViewEditor({
               </SharedSelect.Select>
             </Field>
           </div>
+          {editorOpen ? (
+            <section
+              ref={editorRegion}
+              tabIndex={-1}
+              className="min-w-0 scroll-mt-24 space-y-3 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              aria-label={m.curation_editor({}, options)}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="min-w-0 flex-1 font-semibold [overflow-wrap:anywhere]">
+                  {templateLabel(selection.template)} · {viewNames[selection.view]}
+                </h2>
+                <Button
+                  className={editorControlClass}
+                  variant="outline"
+                  onClick={() => {
+                    if (!isCurrent()) return;
+                    restoreOpenButton.current = true;
+                    setOwned(setEditorOpen, false);
+                  }}
+                >
+                  {m.curation_close({}, options)}
+                </Button>
+              </div>
+              <div className="overflow-auto rounded-xl bg-card [&_h1]:font-sans" style={editorTheme} inert={busy}>
+                <ClientOnly fallback={loading}>
+                  <Suspense fallback={loading}>
+                    <PageEditor
+                      key={`${generation}:${editorKey}`}
+                      document={document}
+                      draft={editors[editorKey]}
+                      locale={locale}
+                      pointerPrefix={viewPointer(profile, selection.template, selection.view)}
+                      publishDisabled={
+                        !dirty ||
+                        currentAdvice.publish !== 'allowed' ||
+                        adviceRefreshing ||
+                        unresolvedPublication ||
+                        busy ||
+                        (invalidPublication && !laterChanges)
+                      }
+                      correction={correction}
+                      onInvalid={(errors, document) => {
+                        if (!isCurrent()) return;
+                        const invalid = withView(profile, selection.template, selection.view, document);
+                        setOwned(setFailure, {
+                          ok: false,
+                          reason: 'invalid',
+                          errors: errors.map((error) => ({
+                            ...error,
+                            pointer: viewPointer(profile, selection.template, selection.view) + error.pointer,
+                          })),
+                        });
+                        setOwned(setFailureProfile, invalid);
+                      }}
+                      onChange={change}
+                      onPublish={(edited) => void publish(edited)}
+                    />
+                  </Suspense>
+                </ClientOnly>
+              </div>
+            </section>
+          ) : (
+            <Button
+              ref={openButton}
+              className={editorControlClass}
+              variant="outline"
+              onClick={() => {
+                if (!isCurrent()) return;
+                setOwned(setEditorOpen, true);
+                setOwned(setFocusRegion, (value) => value + 1);
+              }}
+            >
+              {m.rw_editions_edit_view({}, options)}
+            </Button>
+          )}
           <CurationCompanionViews
             key={JSON.stringify(selection.template)}
             profile={profile}
@@ -1476,73 +1597,7 @@ function AdmittedPresentationViewEditor({
             <p className="mt-2 text-muted-foreground">{m.curation_fallback({}, options)}</p>
           </details>
         </section>
-        {editorOpen ? (
-          <section
-            ref={editorRegion}
-            tabIndex={-1}
-            className="min-w-0 space-y-3 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            aria-label={m.curation_editor({}, options)}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="min-w-0 flex-1 font-semibold [overflow-wrap:anywhere]">
-                {templateLabel(selection.template)} · {viewNames[selection.view]}
-              </h2>
-              <Button
-                className={editorControlClass}
-                variant="outline"
-                onClick={() => isCurrent() && setOwned(setEditorOpen, false)}
-              >
-                {m.curation_close({}, options)}
-              </Button>
-            </div>
-            <div className="overflow-auto rounded-xl bg-card [&_h1]:font-sans" style={editorTheme} inert={busy}>
-              <ClientOnly fallback={loading}>
-                <Suspense fallback={loading}>
-                  <PageEditor
-                    key={`${generation}:${editorKey}`}
-                    document={document}
-                    draft={editors[editorKey]}
-                    locale={locale}
-                    pointerPrefix={viewPointer(profile, selection.template, selection.view)}
-                    publishDisabled={
-                      !dirty ||
-                      currentAdvice.publish !== 'allowed' ||
-                      adviceRefreshing ||
-                      unresolvedPublication ||
-                      busy ||
-                      (invalidPublication && !laterChanges)
-                    }
-                    correction={correction}
-                    onInvalid={(errors, document) => {
-                      if (!isCurrent()) return;
-                      const invalid = withView(profile, selection.template, selection.view, document);
-                      setOwned(setFailure, {
-                        ok: false,
-                        reason: 'invalid',
-                        errors: errors.map((error) => ({
-                          ...error,
-                          pointer: viewPointer(profile, selection.template, selection.view) + error.pointer,
-                        })),
-                      });
-                      setOwned(setFailureProfile, invalid);
-                    }}
-                    onChange={change}
-                    onPublish={(edited) => void publish(edited)}
-                  />
-                </Suspense>
-              </ClientOnly>
-            </div>
-          </section>
-        ) : (
-          <Button
-            className={editorControlClass}
-            variant="outline"
-            onClick={() => isCurrent() && setOwned(setEditorOpen, true)}
-          >
-            {selection.template.scope}: {selection.template.key ?? m.curation_generic({}, options)}
-          </Button>
-        )}
-        <form className="min-w-0 space-y-3 border-t border-border pt-4" onSubmit={addTemplate}>
+        <form className="min-w-0 space-y-3 border-t pt-5" onSubmit={addTemplate}>
           <h2 className="font-semibold">{m.curation_add({}, options)}</h2>
           <p id={`${formId}-add-hint`} className="text-sm text-muted-foreground">
             {m.curation_add_hint({}, options)}
@@ -1595,6 +1650,33 @@ function AdmittedPresentationViewEditor({
           </div>
         </form>
       </fieldset>
+      {lease && transport.previewDraft && (
+        <div
+          ref={draftRegion}
+          tabIndex={-1}
+          className="min-w-0 scroll-mt-24 border-t pt-6 focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          <DraftPreviewPanel
+            profile={profile}
+            locale={locale}
+            lease={lease}
+            read={transport.previewDraft}
+            onReturn={() => {
+              if (isCurrent()) (editorRegion.current ?? templatesRegion.current)?.focus();
+            }}
+            {...(previewFocusHandoff ? { focusHandoff: previewFocusHandoff } : {})}
+          />
+        </div>
+      )}
+      {preview && (
+        <div
+          ref={publishedRegion}
+          tabIndex={-1}
+          className="min-w-0 scroll-mt-24 border-t pt-6 focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          {preview}
+        </div>
+      )}
       <AlertDialog
         open={activeRemoval !== null}
         onOpenChange={(open) => {

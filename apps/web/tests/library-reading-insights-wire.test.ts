@@ -40,11 +40,17 @@ test('one admitted overview request preserves all five panel values and exact di
   expect(new URL(request.url).search).toBe('?year=1');
   expect(request.headers.get('authorization')).toBe('Bearer owner-credential');
   expect(request.cache).toBe('no-store');
-  expect(insightsDiaryHref(value.actions.diary, 'ja')).toBe('/ja/library/history?year=1');
-  expect(insightsDiaryHref(value.actions.months[11]!, 'en')).toBe('/en/library/history?year=1&month=12');
-  expect(insightsDiaryHref(value.actions.unallocatedMonth, 'zh-Hant')).toBe(
-    '/zh-Hant/library/history?year=1&month=unallocated',
-  );
+  for (const [locale, action, query] of [
+    ['ja', value.actions.diary, 'year=1'],
+    ['en', value.actions.months[11]!, 'year=1&month=12'],
+    ['zh-Hant', value.actions.unallocatedMonth, 'year=1&month=unallocated'],
+  ] as const) {
+    const url = new URL(insightsDiaryHref(action, locale), 'https://site.test');
+    expect(url.pathname).toBe(`/${locale}/library/history`);
+    expect(url.searchParams.get('returnTo')).toBe(`/${locale}/library/insights?year=1`);
+    url.searchParams.delete('returnTo');
+    expect(url.searchParams.toString()).toBe(query);
+  }
 });
 
 test('independent failure, historical unknown, exact decimal and available zero survive receiving', () => {

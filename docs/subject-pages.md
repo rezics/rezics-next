@@ -130,6 +130,16 @@ subject uses that grain's released fields and Library pin; Bangumi episode famil
 series page. A Screen work reader can still browse already-admitted TVSeason and Episode members from the released
 work-parts relation; this does not create an episode family or imply personal completion.
 
+An album reader can choose an edition before reading the full credits. The
+[Discogs review](research/subject-page-ia-deep.md) showed why a particular pressing needs its own destination.
+The edition keeps its format and date beside its album relationship. Album contents and music releases share
+[listing rows](../apps/web/src/features/catalogue/music-listing-row.tsx). Show supplied positions and slot labels
+in native order, including gaps and repeated recordings. Leave an absent position blank. A withheld summary
+offers no inspection, identifier or link. One action opens the exact occurrence under its row. Escape returns
+to its control. On phones the action wraps below the title. Recording facts keep their own qualified credits
+and statement return. Album correction section controls move focus within the mounted editor, preserving
+drafts and review state. Opening Global from a public reading keeps the original return available.
+
 Correction uses the existing album and screen editors: an explicit proposal, native candidate review, and a current
 reread of the same subject. Empty, loading, denied, stale and unavailable readings keep useful copy and a bounded retry;
 retry never creates. A contributor list previews the credits view.
@@ -729,6 +739,12 @@ native reader; it is never treated as a Context or replaced with Global. Canonic
 Context and preserve only validated review and return intent. The mounted caller session retains its original
 admission, query key and retirement rules.
 
+Identify the current release, work and date together. Show the relationship selector beside the related
+releases and files, before supporting fact groups and sources. A current selection opens directly under
+its occurrence, including on a phone. Close or Escape returns to the exact disclosed control if it survives,
+otherwise to the relationship heading. An open correction keeps the existing draft protection.
+A stale selection without a current row reports its status at the list boundary.
+
 Decision: explicit non-Global release visits offer other release companions in that exact Context; Work, File,
 Sources and Changes visits are unavailable until those destination owners expose a compatible Context selector.
 Their Global visits use the existing Subject `via` return facility. File and Changes routes expose that validated
@@ -1069,6 +1085,13 @@ companion page starts reads after browser session preparation. It follows the na
 opaque continuation unchanged, including an empty page with another continuation. The current public subject
 read supplies its identity, title and return address; it is independent of the authorized revisions read.
 
+The adoption filter sits above the revisions it affects. A single explanation follows its revision in reading
+order and sits alongside it when space allows. Filtering out the selected revision hides its explanation. Clearing
+the filter restores that selection without another request. A return from correction, Terms or candidate review
+uses the saved revision and bounded history once, for the same Subject, reader and locale. The handoff must match
+the current operation and its exact operands. A missing return explains the lost context without granting access
+to history or preselecting an assertion.
+
 Choosing a revision clears any previous detail and asks the same session BFF for its safe explanation. A failed
 detail read preserves the revision list and selection and offers an exact retry. Missing or concealed detail has
 one neutral state. A current subject refusal clears the page. No historical value, source input or current value
@@ -1105,8 +1128,19 @@ The Character and Work visits use only their selected current native windows. Re
 
 The subject header and compact view frame offer **Edit facts** at
 `/{locale}/subjects/{id}/{slug}/edit`. Without a selected `property`, this is the multi-field catalogue workspace.
-A property/statement address still opens the existing single-field correction form. Both keep the canonical subject
-identity and its current released Type. This workspace is catalogue data, separate from Puck presentation editing.
+A property and statement together open the single-assertion correction form. A property alone, including a
+Changes handoff, opens just that released field in the workspace and requires the usual current selection or
+addition. A recorded change never supplies a draft value. An incomplete or malformed statement address refuses
+entry. Both forms keep the canonical Subject identity and its current released Type. This workspace is catalogue
+data, separate from Puck presentation editing.
+
+Follow the [statement and reference study](research/catalogue-editorial-journey-design.md#claims-references-ranks-and-collision-handling)
+when moving between Sources, Why this value and correction. Keep each assertion beside its qualifiers and citations
+even when two assertions display the same text. Show selection and decision evidence separately. On wide screens
+compare original and proposed values side by side. On phones keep them together in reading order. The local field
+index on longer pages moves within the reading without resetting drafts. Review focuses the current comparison.
+Returning from it to an included field requires another review before sending new proposals. Language edits
+pair each original with its explicit action, and consent remains a separate decision about one addressed candidate.
 
 The private session BFF starts the ordinary public subject and active-definition reads together, then resolves the
 immutable release. Effective emitted Type properties determine the field inventory and order; scalar datatypes
@@ -1125,7 +1159,33 @@ Character classification uses one profile-level Stay/Leave decision across all h
 Character and StoryArc classification keyboard Edit/Add focuses the new private draft's entity picker; pointer activation, refused staging and read refresh stay quiet, and moved focus or retired holder, reading or admission cancels the opening intent.
 Classification correction feedback links unknown or withdrawn pointers to the nearest rendered labelled statement group; unknown statement-level pointers link to the labelled correction-fields group.
 
-Generic fact corrections protect pathname and search-address departure and browser unload for all changed private drafts, including excluded drafts and drafts retained during read recovery, and pending or unknown proposals; Stay preserves exact retries and siblings, while Leave retires local recovery without undoing sent proposals. Confirmed results alone do not block departure, and their inline candidate review remains available without leaving the workspace.
+Generic fact, identifier and single-assertion corrections protect pathname and search-address departure and browser unload for all changed private drafts, including excluded drafts and drafts retained during read recovery, and pending or unknown proposals; Stay preserves exact retries and siblings, while Leave retires local recovery without undoing sent proposals. Confirmed results alone do not block departure, and their inline candidate review remains available without leaving the workspace.
+
+### Screen, game, add-on and file companions
+
+The [2026-10-31 product comparison](research/subject-page-ia-current.md#comparative-product-evidence) informs
+the reading order. Bangumi gives episodes their own place alongside credits. Steam keeps key facts near the
+work identity. VNDB's API distinguishes the work from its releases. Here the Screen reader keeps each episode's
+native position with its title, and the Game reader previews disclosed platform, date and language beside the
+specific edition. Opening evidence preserves its holder and source. A returned selection opens once per visit
+and can be closed or replaced. Keyboard dismissal returns to the surviving trigger.
+
+On the four specialist routes, keep the current Subject title and immediate return above the reading. Show
+selected facts with their qualifiers and grouped sources. Collect unfilled Screen and Game fields in a separate
+disclosure. On an add-on, distinguish the selected base from the supplied work even when both are present.
+Each admitted correction task opens in place and retains its independent draft and review when folded. An
+admitted review handoff opens its task. Folding never changes authority, refresh or departure rules. Guests
+keep the public reading where available and can sign in with the routed return address. File correction still
+requires the private session.
+
+For a file association, the current readable row must identify both the exact statement and its opposite endpoint.
+A forward row leads to its value and an inverse row to its holder. An unrelated qualifier, historical statement,
+concealed endpoint or mismatched summary supplies no destination, inspection or correction action. Inspecting
+a repeated destination expands only the chosen assertion. Pending optional reads keep the last admitted list
+in place. No speculative lookup or additional stream is needed.
+
+At phone and desktop widths, verify long names, exact hash strings and citations wrap without clipping. Exercise
+keyboard inspection, close and return, a draft folded across another task, refusal after refresh and a guest visit.
 
 ### Facts correction public origin and return
 

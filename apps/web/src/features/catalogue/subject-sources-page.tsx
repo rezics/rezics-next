@@ -1,3 +1,5 @@
+import { websiteSignInHref } from '../../session/return-target';
+import { SubjectFieldIndex } from './subject-edit-layout';
 import { useId, type MouseEventHandler, type Ref } from 'react';
 import { ContextNavigation, contextHref } from '../pages/context-navigation';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -11,7 +13,11 @@ import { defaultReader } from '../../subject/reader';
 import { m } from '../../paraglide/messages.js';
 import type { SourcePart, SourcesPageData, SourcesResult } from './subject-sources';
 import { SourceObservationReader } from './source-observation/reader';
-import type { SourceObservationInspect, SourceObservationProvider } from './source-observation/contract';
+import {
+  sourceObservationHref,
+  type SourceObservationInspect,
+  type SourceObservationProvider,
+} from './source-observation/contract';
 import { NamesReturnAnchor } from './work-names/navigation';
 import { summaryReadingReturn } from '../pages/subject-visit-navigation';
 import { SourceUpdateReports, type SourceUpdateReportsPort } from './source-update-reports';
@@ -34,7 +40,7 @@ type Props = {
   returnTo?: string;
 };
 const linkClassName =
-  'inline-flex max-w-full items-center underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'inline-flex min-h-11 max-w-full items-center underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 function CitationPart({
   part,
@@ -100,7 +106,7 @@ export function SubjectSourcesPage({
         {onRetry && !['loading', 'missing', 'unsupported'].includes(result.kind) && (
           <Button
             variant="outline"
-            className="h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]"
+            className="h-auto min-h-11 max-w-full whitespace-normal [overflow-wrap:anywhere]"
             disabled={busy}
             onClick={onRetry}
           >
@@ -116,6 +122,14 @@ export function SubjectSourcesPage({
     );
   const { page } = result;
   const sourcesReturnHref = `${contextHref(page.sourcesHref, page.realm)}#subject-sources-heading`;
+  const signInReturn = new URL(page.sourcesHref, 'https://rezics.invalid');
+  if (returnTo) signInReturn.searchParams.set('via', returnTo);
+  const readingHref = signInReturn.pathname + signInReturn.search;
+  const signInHref = websiteSignInHref(
+    observation
+      ? (sourceObservationHref(readingHref, observation.source, observation.digest) ?? readingHref)
+      : readingHref,
+  );
   const mayProposeCorrection =
     !page.realm &&
     page.viewer?.actions.state === 'available' &&
@@ -149,7 +163,7 @@ export function SubjectSourcesPage({
     <article
       data-source-reader={page.viewer?.state}
       data-slot="subject-sources-detail"
-      className="flex min-w-0 flex-col gap-8 [overflow-wrap:anywhere]"
+      className="mx-auto flex w-full min-w-0 max-w-5xl flex-col gap-5 [overflow-wrap:anywhere]"
     >
       {page.selectedSynopsis && page.selectedSynopsis !== 'matched' && (
         <p role="status">
@@ -185,32 +199,25 @@ export function SubjectSourcesPage({
             <a className={linkClassName} href={contextHref(`${page.href.split('?', 1)[0]}/details`, page.realm)}>
               {m.subject_details({}, o)}
             </a>
-            <span aria-current="page" className="font-medium">
-              {m.subject_sources({}, o)}
-            </span>
           </nav>
         }
       />
+      <div className="space-y-2">
+        <ViewHeading
+          label={m.subject_sources({}, o)}
+          headingId="subject-sources-heading"
+          headingClassName="scroll-mt-24 font-sans focus-visible:outline-2 focus-visible:outline-ring"
+          headingRef={headingRef}
+          headingTabIndex={-1}
+        />
+        <p className="text-sm text-muted-foreground">{m.sources_intro({}, o)}</p>
+      </div>
       <ContextNavigation
         context={page.context}
         realm={page.realm}
         href={page.sourcesHref.split('?', 1)[0]!}
         locale={locale}
       />
-      <p role="status" className="text-sm text-muted-foreground">
-        {page.realm
-          ? m.sources_scope_unavailable({}, o)
-          : page.viewer?.actions.state !== 'available'
-            ? m.sources_actions_unavailable({}, o)
-            : !mayProposeCorrection
-              ? m.sources_correction_denied({}, o)
-              : m.sources_current_reading({}, o)}
-      </p>
-      {!page.realm && page.viewer?.state !== 'signed-in' && (
-        <a className={linkClassName} href={`/auth/sign-in?return_to=${encodeURIComponent(page.sourcesHref)}`}>
-          {m.account_sign_in({}, o)}
-        </a>
-      )}
       {observation && (
         <SourceObservationReader
           key={observation.visitKey}
@@ -222,52 +229,77 @@ export function SubjectSourcesPage({
           inspect={observation.inspect}
         />
       )}
-      <div className="space-y-2">
-        <ViewHeading
-          label={m.subject_sources({}, o)}
-          headingId="subject-sources-heading"
-          headingClassName="font-sans focus-visible:outline-2 focus-visible:outline-ring"
-          headingRef={headingRef}
-          headingTabIndex={-1}
-        />
-        <p className="text-sm text-muted-foreground">{m.sources_intro({}, o)}</p>
-      </div>
-      {reports && <SourceUpdateReports key={`${page.id}:${locale}`} locale={locale} {...reports} />}
-      <section aria-labelledby={`${headingId}-selected-facts-title`} className="min-w-0 space-y-5">
-        <h2 id={`${headingId}-selected-facts-title`} className="text-xl font-semibold">
-          {m.sources_selected({}, o)}
-        </h2>
-        {reports && mayProposeCorrection && (
-          <a className={linkClassName} href={`${page.href}/edit`}>
-            {m.correction_title({}, o)}
-          </a>
-        )}
+      <section aria-labelledby={`${headingId}-selected-facts-title`} className="min-w-0 space-y-3">
+        <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-4">
+          <h2 id={`${headingId}-selected-facts-title`} className="text-xl font-semibold">
+            {m.sources_selected({}, o)}
+          </h2>
+          <SubjectFieldIndex
+            label={m.candidate_choose_field({}, o)}
+            fields={page.fields.map((field, index) => ({
+              id: `${headingId}-source-field-${index}`,
+              label: field.label.text || unlabelled,
+              lang: field.label.lang,
+            }))}
+          />
+        </div>
+        <div className="flex min-w-0 flex-wrap items-center gap-x-4 text-sm">
+          <p role="status" className="text-sm text-muted-foreground">
+            {page.realm
+              ? m.sources_scope_unavailable({}, o)
+              : page.viewer?.actions.state !== 'available'
+                ? m.sources_actions_unavailable({}, o)
+                : !mayProposeCorrection
+                  ? m.sources_correction_denied({}, o)
+                  : m.sources_current_reading({}, o)}
+          </p>
+          {!page.realm && page.viewer?.state === 'signed-out' && (
+            <a className={linkClassName} href={signInHref}>
+              {m.account_sign_in({}, o)}
+            </a>
+          )}
+          {reports && (
+            <a className={linkClassName} href={`#${headingId}-updates`}>
+              {m.sources_updates_title({}, o)}
+            </a>
+          )}
+          {reports && mayProposeCorrection && (
+            <a className={linkClassName} href={`${page.href}/edit`}>
+              {m.correction_title({}, o)}
+            </a>
+          )}
+        </div>
         {!page.fields.length && <p className="text-muted-foreground">{m.sources_empty({}, o)}</p>}
         {page.fields.map((field, index) => (
           <section key={field.property} aria-labelledby={`${headingId}-source-field-${index}`} className="min-w-0">
-            <ContentItemFrame as="div" data-slot="source-property" className="min-w-0 space-y-3 py-3 sm:py-4">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <ContentItemFrame
+              as="div"
+              data-slot="source-property"
+              className="grid min-w-0 gap-x-8 gap-y-2 border-t border-border py-4 md:grid-cols-[minmax(0,1fr)_minmax(0,2.4fr)] md:py-6"
+            >
+              <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 md:flex-col md:justify-start">
                 <ContentItemHeading
                   level={3}
                   id={`${headingId}-source-field-${index}`}
                   lang={field.label.lang}
-                  className="min-w-0 font-semibold [overflow-wrap:anywhere]"
+                  tabIndex={-1}
+                  className="min-w-0 scroll-mt-24 font-semibold [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-ring"
                 >
                   {field.label.text || unlabelled}
                 </ContentItemHeading>
-                {field.compareHref && (
+                {field.compareHref && mayProposeCorrection && (
                   <a className={`${linkClassName} text-sm text-primary`} href={field.compareHref}>
                     {m.sources_compare({}, o)}
                   </a>
                 )}
               </div>
-              <ul className="space-y-1">
+              <ul className="min-w-0 divide-y divide-border">
                 {field.facts.map((fact, factIndex) => (
-                  <li key={factIndex} className="min-w-0">
+                  <li key={factIndex} className="min-w-0 first:[&>div]:pt-0">
                     <ContentItemFrame
                       as="div"
                       data-slot="source-statement"
-                      className="min-w-0 space-y-2 py-3 [overflow-wrap:anywhere] sm:py-4 [&_a]:inline-flex [&_a]:max-w-full [&_a]:items-center [&_a]:rounded-sm [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2 [&_a:focus-visible]:outline-ring"
+                      className="min-w-0 space-y-2 py-3 [overflow-wrap:anywhere] [&_a]:inline-flex [&_a]:min-h-11 [&_a]:min-w-11 [&_a]:max-w-full [&_a]:items-center [&_a]:rounded-sm [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2 [&_a:focus-visible]:outline-ring"
                     >
                       <ContentItemHeading
                         level={4}
@@ -281,11 +313,6 @@ export function SubjectSourcesPage({
                           <CandidateValue snak={fact.snak} related={page.related} locale={locale} link={ContextLink} />
                         )}
                       </ContentItemHeading>
-                      {fact.correctionHref && (
-                        <a className={linkClassName} href={fact.correctionHref}>
-                          {m.correction_title({}, o)}
-                        </a>
-                      )}
                       {!!fact.qualifiers.length && (
                         <div data-content-item-slot="metadata" className="min-w-0 space-y-1 text-sm">
                           {fact.qualifiers.map((part, i) => (
@@ -293,7 +320,10 @@ export function SubjectSourcesPage({
                           ))}
                         </div>
                       )}
-                      <div data-content-item-slot="preview" className="min-w-0 space-y-2 text-sm leading-relaxed">
+                      <div
+                        data-content-item-slot="preview"
+                        className="min-w-0 space-y-2 border-s-2 border-border ps-4 text-sm leading-relaxed"
+                      >
                         {fact.citations.length ? (
                           <div className="space-y-2">
                             <p className="text-sm text-muted-foreground">{m.sources_citations({}, o)}</p>
@@ -311,6 +341,11 @@ export function SubjectSourcesPage({
                           <p className="text-sm text-muted-foreground">{m.sources_no_citations({}, o)}</p>
                         )}
                       </div>
+                      {fact.correctionHref && mayProposeCorrection && (
+                        <a className={`${linkClassName} text-sm text-primary`} href={fact.correctionHref}>
+                          {m.correction_title({}, o)}
+                        </a>
+                      )}
                     </ContentItemFrame>
                   </li>
                 ))}
@@ -319,7 +354,7 @@ export function SubjectSourcesPage({
           </section>
         ))}
       </section>
-      <div className="min-w-0 space-y-3 [&_a]:inline-flex [&_a]:max-w-full [&_a]:items-center [&_a]:rounded-sm [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2 [&_a:focus-visible]:outline-ring">
+      <div className="min-w-0 space-y-3 border-t border-border pt-5 [&_a]:inline-flex [&_a]:max-w-full [&_a]:items-center [&_a]:rounded-sm [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2 [&_a:focus-visible]:outline-ring">
         <SourcesSection value={value} sources={page.sources} />
         <p className="text-sm text-muted-foreground">{m.sources_rights_scope({}, o)}</p>
         {!records.length && <p className="text-sm text-muted-foreground">{m.sources_metadata_unavailable({}, o)}</p>}
@@ -336,6 +371,15 @@ export function SubjectSourcesPage({
           <p className="text-sm text-muted-foreground">{m.sources_cover_unknown({}, o)}</p>
         )}
       </div>
+      {reports && (
+        <div
+          id={`${headingId}-updates`}
+          tabIndex={-1}
+          className="min-w-0 scroll-mt-24 border-t border-border pt-6 focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          <SourceUpdateReports key={`${page.id}:${locale}`} locale={locale} {...reports} />
+        </div>
+      )}
     </article>
   );
 }

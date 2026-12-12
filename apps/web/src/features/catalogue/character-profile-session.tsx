@@ -1,3 +1,5 @@
+import { profileAdvice } from './profile-correction';
+import { loadProfileCorrectionActions } from './profile-correction-actions';
 import { editorRequest } from './editor-request';
 import { useCatalogueLifetime } from '../../subject/candidate-lifetime';
 import { candidateSession } from '../../subject/candidate-lifetime';
@@ -5,6 +7,7 @@ import { useCallback } from 'react';
 import { useSession } from '../../session/query';
 import { csrfHeaders } from '../../threads/composer';
 import { CharacterProfile } from './character-profile-view';
+import { candidateContext } from '../pages/visit-host-port';
 import { characterFacts, type CharacterAddress } from './character-profile';
 import { loadCharacterProfile, createCatalogueCharacter } from './character-profile-actions';
 import { readCatalogueCreateEligibility, readCreatedCatalogueSubject } from './create-subject-actions';
@@ -18,14 +21,28 @@ function CharacterProfileSessionLive({
   locale,
   label,
   classificationHandoffToken,
+  returnAfterSignIn,
   ...address
-}: CharacterAddress & { locale: string; label?: string; classificationHandoffToken?: string }) {
+}: CharacterAddress & {
+  locale: string;
+  label?: string;
+  classificationHandoffToken?: string;
+  returnAfterSignIn?: string;
+}) {
   const editorWork = useCatalogueLifetime('transport');
   const { state } = useSession();
   const search = useCallback(
     (text: string, signal: AbortSignal) => relationTargetSearch(text, signal, locale),
     [locale],
   );
+  const load = async (data: CharacterAddress) => {
+    const read = await loadCharacterProfile({ data });
+    if (!read.ok || !read.character || data.realm || read.realm || read.context !== candidateContext) return read;
+    const advice = await profileAdvice(editorWork, state, data.id, read.character.subject, (request) =>
+      loadProfileCorrectionActions({ data: request, headers: csrfHeaders() }),
+    );
+    return { ...read, ...advice };
+  };
   return (
     <CharacterProfile
       {...(address.id !== undefined ? { id: address.id } : {})}
@@ -35,9 +52,10 @@ function CharacterProfileSessionLive({
       {...(label !== undefined ? { label } : {})}
       locale={locale}
       session={state}
+      {...(returnAfterSignIn ? { returnAfterSignIn } : {})}
       search={search}
       transport={{
-        load: (data) => loadCharacterProfile({ data }),
+        load,
         create: (data) => createCatalogueCharacter({ data: editorRequest(data, editorWork), headers: csrfHeaders() }),
         read: (data) => readCreatedCatalogueSubject({ data }),
         workType: (data) => readCurrentTypeDescriptor({ data }),
@@ -45,13 +63,7 @@ function CharacterProfileSessionLive({
       }}
       facts={(id) => ({
         read: async () => {
-          const read = await loadCharacterProfile({
-            data: {
-              id,
-              ...(address.context !== undefined ? { context: address.context } : {}),
-              ...(address.realm !== undefined ? { realm: address.realm } : {}),
-            },
-          });
+          const read = await load({ id, context: address.context, realm: address.realm });
           return read.ok ? characterFacts(read) : read;
         },
         propose: (data) => submitFactCorrection({ data: editorRequest(data, editorWork), headers: csrfHeaders() }),

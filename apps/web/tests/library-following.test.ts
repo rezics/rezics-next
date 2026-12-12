@@ -564,3 +564,29 @@ test('Following marks only a successful single stale-cursor fallback and never r
     expect(calls).toBe(1);
   }
 });
+
+test('live contribution attribution names the Subject without substituting an account ID or linking a deletion', async () => {
+  const account = '0192f3a0-6c1e-7b2a-9d4e-000000000022';
+  const agent = '0192f3a0-6c1e-7b2a-9d4e-000000000023';
+  const target = { id: account, kind: 'actor', displayName: 'Mina Chen' };
+  const edge = { targetType: 'subject', state: 'following', reason: 'explicit', updatedAt: stamp };
+  const client = createKernelClient('https://kernel.example.test', {
+    fetch: async () =>
+      Response.json({
+        follows: [
+          { ...edge, targetId: agent, target },
+          { ...edge, targetId: 'removed', target: { displayName: 'Deleted account' } },
+        ],
+        next: null,
+      }),
+  });
+  const page = await loadMineFollowingPage(client, pageRequest('/en/library/following'), sessionEnv(), {});
+  const { prepareFollowing } = await import('../src/library/following-reading/presentation');
+  const { rows } = prepareFollowing(page, 'en');
+  expect(rows[0]?.title.text).toBe('Mina Chen');
+  expect(rows[0]?.follow.target?.accountKind).toBe('actor');
+  expect(rows[0]?.destination?.href).toContain(`/en/subjects/${agent}/`);
+  expect(JSON.stringify(rows)).not.toContain(account);
+  expect(rows[1]?.follow.target).toBeNull();
+  expect(rows[1]?.destination).toBeNull();
+});

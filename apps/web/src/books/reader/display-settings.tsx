@@ -1,7 +1,7 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Minus, Plus } from 'lucide-react';
+import { ChevronDown, Minus, Plus, Type } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
 import './display-settings.css';
 
@@ -81,6 +81,19 @@ export function useBookDisplay() {
   return { display, change, storageAvailable };
 }
 
+export function bookDisplayAttributes(display: BookDisplay) {
+  return {
+    'data-size': display.size,
+    'data-width': display.width,
+    'data-face': display.face,
+    'data-indent': display.indent,
+    'data-spacing': display.spacing,
+    'data-line-spacing': display.lineSpacing,
+    'data-paragraph-spacing': display.paragraphSpacing,
+    'data-punctuation': display.punctuation,
+  };
+}
+
 type DisplayOwner = ReturnType<typeof useBookDisplay>;
 const control = 'h-auto min-h-11 min-w-0 max-w-full whitespace-normal text-start wrap-anywhere sm:min-h-8';
 const sizeControl = 'min-h-11 min-w-11 sm:min-h-8 sm:min-w-8';
@@ -113,11 +126,16 @@ export function BookDisplaySettings({ display, change, storageAvailable, locale 
     </fieldset>
   );
   return (
-    <details data-slot="book-display-settings" className="min-w-0 border-b pb-3">
-      <NativeDisclosureSummary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm font-medium wrap-anywhere sm:min-h-8 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
-        {m.book_reader_display_settings({}, options)}
+    <details data-slot="book-display-settings" className="group/appearance min-w-0 open:basis-full open:pb-3">
+      <NativeDisclosureSummary
+        title={m.book_reader_display_settings({}, options)}
+        className="flex min-h-11 min-w-11 w-fit max-w-full items-center justify-center gap-2 px-2 text-sm font-medium wrap-anywhere no-underline hover:bg-muted sm:min-h-8 sm:min-w-8"
+      >
+        <Type aria-hidden="true" className="size-4 shrink-0" />
+        <span className="book-tool-label">{m.book_reader_display_settings({}, options)}</span>
+        <ChevronDown aria-hidden="true" className="size-3.5 shrink-0 group-open/appearance:rotate-180" />
       </NativeDisclosureSummary>
-      <div className="grid min-w-0 gap-5 pt-4 sm:grid-cols-2">
+      <div className="grid min-w-0 gap-4 border-t px-2 pt-4 sm:grid-cols-2">
         <fieldset className="min-w-0 space-y-2">
           <legend className="text-sm font-medium">{m.book_reader_display_size({}, options)}</legend>
           <div className="flex flex-wrap items-center gap-3">
