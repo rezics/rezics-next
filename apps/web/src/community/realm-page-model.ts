@@ -44,6 +44,8 @@ export type PublishedSubject = {
   id: string;
   /** Native publication head; used only for Realm shelf decisions. */
   publicationId?: string;
+  /** Native summary type. The released type closure has no preferred order. */
+  primaryType?: string;
   types: string[];
   typeName?: string;
   labels: Record<string, string>;
