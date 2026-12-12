@@ -130,6 +130,16 @@ subject uses that grain's released fields and Library pin; Bangumi episode famil
 series page. A Screen work reader can still browse already-admitted TVSeason and Episode members from the released
 work-parts relation; this does not create an episode family or imply personal completion.
 
+An album reader can choose an edition before reading the full credits. The
+[Discogs review](research/subject-page-ia-deep.md) showed why a particular pressing needs its own destination.
+The edition keeps its format and date beside its album relationship. Album contents and music releases share
+[listing rows](../apps/web/src/features/catalogue/music-listing-row.tsx). Show supplied positions and slot labels
+in native order, including gaps and repeated recordings. Leave an absent position blank. A withheld summary
+offers no inspection, identifier or link. One action opens the exact occurrence under its row. Escape returns
+to its control. On phones the action wraps below the title. Recording facts keep their own qualified credits
+and statement return. Album correction section controls move focus within the mounted editor, preserving
+drafts and review state. Opening Global from a public reading keeps the original return available.
+
 Correction uses the existing album and screen editors: an explicit proposal, native candidate review, and a current
 reread of the same subject. Empty, loading, denied, stale and unavailable readings keep useful copy and a bounded retry;
 retry never creates. A contributor list previews the credits view.
@@ -730,6 +740,12 @@ Malformed selectors and unsupported search intent are rejected. A `realm` addres
 native reader; it is never treated as a Context or replaced with Global. Canonical identity reads use that selected
 Context and preserve only validated review and return intent. The mounted caller session retains its original
 admission, query key and retirement rules.
+
+Identify the current release, work and date together. Show the relationship selector beside the related
+releases and files, before supporting fact groups and sources. A current selection opens directly under
+its occurrence, including on a phone. Close or Escape returns to the exact disclosed control if it survives,
+otherwise to the relationship heading. An open correction keeps the existing draft protection.
+A stale selection without a current row reports its status at the list boundary.
 
 Decision: explicit non-Global release visits offer other release companions in that exact Context; Work, File,
 Sources and Changes visits are unavailable until those destination owners expose a compatible Context selector.
