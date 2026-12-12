@@ -2,7 +2,11 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { createSubject } from '../../src/semantic/subject.ts';
-import { listSubjectLinks } from '../../src/semantic/links.ts';
+import { createKernel } from '../../src/http/kernel.ts';
+import type { Statement } from '../../src/semantic/item.ts';
+import { testReceiptKeys } from '../support/receipt-keys.ts';
+import { inverseHolders } from './support/inverse-holders.ts';
+import { seedSubjectBirths } from './support/seed-subject-births.ts';
 import { newId } from '../../src/route/route.ts';
 import { createRealAccess, subjectIdentityEditor } from './real-access.ts';
 import { checkGrowth, measure, openGrowthDatabase, settle, type GrowthDatabase } from '../support/growth.ts';
@@ -29,6 +33,8 @@ beforeAll(async () => {
   await editor.grant({ route: 0, id: GLOBAL_CONTEXT }, 'editor', 'subject:create');
   for (const [id, at, type] of [
     [anchor, route, 'schema:Person'],
+    [role, route, 'skos:Concept'],
+    [arc, route, 'wd:Q2620972'],
     [holder, route + 16, 'schema:Book'],
   ] as const) {
     await createSubject(db.pool, {
@@ -45,23 +51,43 @@ afterAll(async () => {
 });
 
 test("an inverse page examines the same rows whatever the anchor's in-degree", async () => {
+  const reader = createKernel({
+    pool: db.pool,
+    receiptKeys: testReceiptKeys(),
+    routeKey: new Uint8Array(32).fill(1),
+    tokens: ring,
+  });
   for (const middle of [false, true]) {
-    let cursor: string | undefined;
+    const property = middle ? 'schema:translator' : 'schema:author';
     const unrelated = unrelatedSemanticPopulation(`inverse-${middle ? 'middle' : 'first'}-unrelated`, route >>> 4);
+    const { population, ids } = inverseHolders({ subject: anchor, property, role, arc });
+    async function open(limit: number, offset: number, cursor?: string) {
+      const query = new URLSearchParams({ property, filter: arc, limit: String(limit), language: 'en' });
+      if (cursor) query.set('cursor', cursor);
+      const response = await reader.handle(new Request(`https://kernel.test/v1/subjects/${anchor}/links?${query}`));
+      const result = (await response.json()) as {
+        links: { subject: string; statement: string; assertion: Statement; summary: { id: string } }[];
+        next: string | null;
+      };
+      expect(response.status, JSON.stringify(result)).toBe(200);
+      expect(result.links).toHaveLength(limit);
+      expect(result.links.map((row) => row.subject)).toEqual(ids.slice(offset, offset + limit));
+      for (const row of result.links) {
+        expect(row.summary.id).toBe(row.subject);
+        expect(row.assertion.id).toBe(row.statement);
+        expect(row.assertion.value).toEqual({ type: 'value', content: anchor });
+        expect(row.assertion.qualifiers.map((snak) => snak.value)).toEqual([
+          { type: 'value', content: role },
+          { type: 'value', content: arc },
+        ]);
+      }
+      if (!result.next) throw new Error('Expected another inverse credit page');
+      return result.next;
+    }
+    let cursor: string | undefined;
+    let start = 0;
     const page = async () => {
-      const result = await listSubjectLinks(db.pool, ring, {
-        routeKey: new Uint8Array(32).fill(1),
-        subject: anchor,
-        property: middle ? 'schema:translator' : 'schema:author',
-        filter: arc,
-        limit: 25,
-        ...(cursor ? { cursor } : {}),
-        seen: [],
-        caughtUp: true,
-        authorize: async () => true,
-      });
-      expect(result.links).toHaveLength(25);
-      expect(result.next).not.toBeNull();
+      await open(25, start, cursor);
     };
     const report = await checkGrowth(db, {
       name: `Inverse ${middle ? 'middle' : 'first'} page`,
@@ -69,52 +95,15 @@ test("an inverse page examines the same rows whatever the anchor's in-degree", a
       bounds: { rows: 'constant' as const, blocks: 'constant' as const, statements: 'constant' as const },
       grow: async (_: GrowthDatabase, scale: number, previous: number) => {
         await seedSemanticPopulation(db, unrelated.population, { from: previous * 500, to: scale * 500 });
-        await db.admin.query(
-          `INSERT INTO semantic.inbound_link(route,subject_id,property,source_subject_id,statement_id,source_revision,present,recorded_transaction_id,source_type,order_key,filter_value)
-          SELECT $1,$2,$3,$4,gen_random_uuid(),1,true,gen_random_uuid(),'schema:Book',lpad(n::text,8,'0'),filter_value
-          FROM generate_series($5::int,$6::int) n CROSS JOIN unnest($7::uuid[]) filter_value`,
-          [
-            route,
-            anchor,
-            middle ? 'schema:translator' : 'schema:author',
-            holder,
-            previous,
-            scale - 1,
-            ['00000000-0000-0000-0000-000000000000', role, arc],
-          ],
-        );
-        await db.admin.query(
-          `INSERT INTO semantic.inbound_link_count(route,subject_id,property,filter_value,value)
-          SELECT $1,$2,$3,filter_value,$4 FROM unnest($5::uuid[]) filter_value
-          ON CONFLICT(route,subject_id,property,filter_value) DO UPDATE SET value=excluded.value`,
-          [
-            route,
-            anchor,
-            middle ? 'schema:translator' : 'schema:author',
-            scale,
-            ['00000000-0000-0000-0000-000000000000', role, arc],
-          ],
-        );
-        if (middle) {
-          const { encodeCursor } = await import('../../src/tokens/cursor.ts');
-          cursor = encodeCursor(
-            ring,
-            {
-              operation: 'subject.links',
-              parameters: { subject: anchor, property: 'schema:translator', filter: arc, type: null, language: null },
-            },
-            {
-              epoch: 1,
-              after: [
-                String(Math.floor(scale / 2)).padStart(8, '0'),
-                '00000000-0000-0000-0000-000000000000',
-                '00000000-0000-0000-0000-000000000000',
-              ],
-            },
-          );
-        }
+        await seedSubjectBirths(db, population, { from: previous, to: scale });
       },
       prepare: async (_database, scale) => {
+        start = middle ? Math.floor(scale / 2) : 0;
+        cursor = undefined;
+        // The receiver signs the bookmark with the real release, selection and
+        // epoch. No forged cursor or offset query enters the measured operation.
+        for (let offset = 0; offset < start; offset += 100)
+          cursor = await open(Math.min(100, start - offset), offset, cursor);
         await captureUnforcedIndexes(db, `Inverse ${middle ? 'middle' : 'first'} page`, scale, page, {
           'semantic.subject': 'subject_pkey',
           'semantic.fact': 'fact_pkey',
