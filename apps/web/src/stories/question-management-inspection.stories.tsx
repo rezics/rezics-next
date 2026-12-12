@@ -50,7 +50,7 @@ const page: QuestionManagementPageData = {
     history: `/v1/rating-questions/${retiredId}/labels`,
     actions: {
       caption: { method: 'PUT', href: `/v1/rating-questions/${retiredId}/label`, expectedLabelRevision: 2 },
-      lifecycle: { method: 'POST', href: `/v1/rating-questions/${retiredId}/$restore`, expectedLifecycleRevision: 2 },
+      lifecycle: { method: 'POST', href: `/v1/rating-questions/${retiredId}:restore`, expectedLifecycleRevision: 2 },
     },
   },
 };
@@ -66,7 +66,7 @@ const activePage: QuestionManagementPageData = {
       caption: { method: 'PUT', href: `/v1/rating-questions/${activeId}/label`, expectedLabelRevision: 1 },
       lifecycle: {
         method: 'POST',
-        href: `/v1/rating-questions/${activeId}/$retire`,
+        href: `/v1/rating-questions/${activeId}:retire`,
         expectedLifecycleRevision: 1,
       },
     },
