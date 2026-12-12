@@ -55,3 +55,19 @@ test('keeps full large panel snapshots for a capable Overlay and keeps fitting p
     encodeOverlaySession({ ...session, title: '文'.repeat(overlayFrameLimit) }, overlayFrameLimit),
   ).toBeUndefined();
 });
+
+test('the native host gets a job identity only while its observer is attached', () => {
+  const session: Session = {
+    sessionId: '2a79d9c5-17f0-46eb-93e5-c34a95b1672c',
+    instanceId: 'game',
+    pid: 8376,
+    startedAt: 123,
+    title: 'Fixture',
+    destinations: [],
+  };
+  const frame = (lifetime: Session['lifetime']) =>
+    JSON.parse(encodeOverlaySession({ ...session, lifetime }, overlaySessionFrameLimit)!).session;
+  expect(frame('job')).toEqual({ ...session, gameJob: true });
+  expect(frame('manual')).toEqual(session);
+  expect(encodeOverlaySession({ ...session, pid: 0, lifetime: 'lost' }, overlaySessionFrameLimit)).toBeUndefined();
+});

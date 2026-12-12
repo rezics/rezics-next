@@ -3,6 +3,7 @@ import {
   credentialEffectResponseByteBudgets,
   securityFixedResponseByteBudgets,
   type CredentialEffectErrorResponse,
+  type NamedDevice,
 } from '@rezics/auth-contract';
 import { readNativeAccountSessionAuthority } from './account-session';
 import { securityResponseLimits } from '@rezics/auth-contract';
@@ -35,6 +36,7 @@ export type SecuritySession = {
   current: boolean;
   client_display_name?: string | null;
   revoke?: SecurityAdvice;
+  device?: NamedDevice;
 };
 
 function isCredentialEffectError(value: unknown): value is CredentialEffectErrorResponse {

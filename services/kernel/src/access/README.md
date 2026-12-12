@@ -2270,6 +2270,12 @@ Realm membership port dispatch adds no query. Each denial write probes the exact
 
 Bearer scope claims are bounded once at authenticator creation to 129 characters per distinct known scope (`openid`, `offline_access`, `media:complete` and every mounted action), defaulting to 12,900 characters without a catalogue, while each scope retains its 128-character limit and character rules.
 
+Launcher additionally requires [current device admission](gates/README.md) after signature and claim
+verification, before the acting-account read. Each such invocation reserves one issuer round trip, at most
+208 JSON bytes and one bodyless verdict, bounded by three seconds and the remaining request deadline.
+Issuer-side lookups use an exact family index, current client and owner keys and the direct Global gate.
+Only the cryptographic verification result may be reused across requests.
+
 - Touches: `actorOf` parses headers (absent header gives anonymous with no SQL); `authenticate.ts` locally verifies ES256 JWT and claims against JWKS, then performs the existing one acting-account point read (0–1 rows) via `account_pkey` on the account anchor; with `requested_by`, adds time plus 0–1 `principal_assignment` via its `(route,principal_id,request_id)` B-tree and 0–1 principal `account` via its key, both on the principal partition. Invalid bearer evidence retains HTTP 401. No writes. Grow A and D, fixing token, JWKS and identities.
 - Bound: Constant rows; 1 or 3 SQL statements; blocks `L(A)+d(L(D)+L(A))`. Per-factory JWKS cache lasts 300 s, fetch timeout 2 s and request deadline apply; warm matching keys need no fetch, cold/expired/unknown keys can fetch (cooldown 0). JWT bytes and JWKS key count are additional input costs, not A-dependent; the adapter does not cap their raw sizes.
 - Growth check: `test/access/growth-authenticate.test.ts`: `Bearer verification stays within its bound as A grows`
@@ -3778,6 +3784,10 @@ cover retained fields and the absence of a deletion trigger; command citations i
 closes through this inventory. Its implementing capability must pass its named native acceptance test first.
 
 ### Identity and allocation stores
+
+- [Private save storage](../private-files/README.md) binds each archive to the acting account. After the
+  account fence, native erasure removes `access.private_file_chunk`, `access.private_file` and
+  `access.private_file_identity` in indexed pages. Removal includes partial transfers and spent IDs.
 
 - `access.account`, subject profile: [the barrier](lifecycle-fence.sql) clears handle, name, avatars, biography,
   links, birth date, content preferences, suspension reason, registration and own operator/controller fields;

@@ -188,6 +188,14 @@
         "executable": {
           "$ref": "#/$defs/filename"
         },
+        "evidence": {
+          "description": "Require all marker files beside or below the executable.",
+          "$ref": "#/$defs/providerPaths"
+        },
+        "saveDirectories": {
+          "description": "Offer these relative folders for a separate player review.",
+          "$ref": "#/$defs/providerPaths"
+        },
         "collection": {
           "type": "boolean",
           "description": "Offer a detachable library collection for matching installations."
@@ -304,6 +312,13 @@
         "format": { "const": "zip" }
       }
     },
+    "providerPaths": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/loader/properties/directory" }
+    },
     "loader": {
       "type": "object",
       "additionalProperties": false,
@@ -334,6 +349,22 @@
             "pattern": "^\\.[a-z0-9]{1,12}$",
             "not": {
               "enum": [".disabled", ".exe", ".com", ".bat", ".cmd", ".ps1", ".lnk", ".msi"]
+            }
+          }
+        },
+        "additionalRoots": {
+          "description": "Disjoint content directories with unique suffixes across all roots. Only the primary directory holds state.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 7,
+          "uniqueItems": true,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["directory", "extensions"],
+            "properties": {
+              "directory": { "$ref": "#/$defs/loader/properties/directory" },
+              "extensions": { "$ref": "#/$defs/loader/properties/extensions" }
             }
           }
         },

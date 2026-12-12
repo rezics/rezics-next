@@ -73,6 +73,8 @@ pub struct Session {
     pub session_id: String,
     pub instance_id: String,
     pub pid: u32,
+    #[serde(default)]
+    pub game_job: bool,
     pub title: String,
     pub started_at: u64,
     pub destinations: Vec<Destination>,

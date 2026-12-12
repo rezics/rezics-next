@@ -17,7 +17,7 @@ await build({
     win: { icon: resolve('assets/launcher.svg') },
     nsis: { include: resolve('scripts/windows-installer.nsh') },
     directories: { output: '.temp/installers' },
-    files: ['.temp/app/**/*', 'package.json'],
+    files: ['.temp/app/**/*', '!.temp/app/provider-child.cjs', 'package.json'],
     extraResources: [{ from: resources, to: '.', filter: files }],
     extraFiles: [
       { from: resources, to: '.', filter: [hostCommand] },

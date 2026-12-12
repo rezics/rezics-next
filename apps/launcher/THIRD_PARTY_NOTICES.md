@@ -9,12 +9,12 @@ REZICS checkout. Place the output beside `REZICS Launcher.exe` so it can find th
 [REZICS Launcher source](https://github.com/rezics/rezics-next/tree/main/apps/launcher)
 
 ```powershell
-bun build scripts/host.ts --compile --compile-executable-path 'C:\rebuilt\bun.exe' --define REZICS_PACKAGED_LAUNCHER_HOST=true --no-compile-autoload-dotenv --no-compile-autoload-bunfig --outfile rezics-launcher-host.exe
+bun build scripts/packaged-host.ts --compile --compile-executable-path 'C:\rebuilt\bun.exe' --define REZICS_PACKAGED_LAUNCHER_HOST=true --no-compile-autoload-dotenv --no-compile-autoload-bunfig --outfile rezics-launcher-host.exe
 ```
 
 ## Extension script runtime
 
-The desktop and command-line hosts embed QuickJS through `quickjs-emscripten-core` and
+The desktop and command-line hosts run a child process with QuickJS through `quickjs-emscripten-core` and
 `@jitl/quickjs-singlefile-cjs-release-sync` version 0.32.0.
 
 ```text

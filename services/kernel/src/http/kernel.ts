@@ -197,6 +197,7 @@ import { templateRoutes } from '../templates/routes.ts';
 import { applicationDataRoutes } from '../application-data/routes.ts';
 import { atlasExplorationRoutes } from '../application-data/atlas.ts';
 import { footprintRoutes } from '../footprint/routes.ts';
+import { privateFileRoutes } from '../private-files/routes.ts';
 import type { SteamPlaytimeLookup } from '../footprint/steam.ts';
 import { actionCatalogue, bindKernelActionCatalogue, type MountedRoute } from './request.ts';
 import { declareKernelWriteRates } from './write-rate-routes.ts';
@@ -1360,6 +1361,11 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
   };
   atlasRoutes(zones as unknown as ReturnType<typeof createApp>, publicationReaders);
   templateRoutes(zones as unknown as ReturnType<typeof createApp>, publicationReaders);
+  privateFileRoutes(zones as unknown as ReturnType<typeof createApp>, {
+    pool: dependencies.pool,
+    clock,
+    routeKey: dependencies.routeKey,
+  });
   const applicationData = {
     pool: dependencies.pool,
     clock,
@@ -1489,6 +1495,7 @@ type KernelComposition = ZoneComposition &
   ReturnType<typeof applicationDataRoutes> &
   ReturnType<typeof atlasExplorationRoutes> &
   ReturnType<typeof footprintRoutes> &
+  ReturnType<typeof privateFileRoutes> &
   ReturnType<typeof profileContributionSearchRoutes> &
   ReturnType<typeof recentSearchRoutes> &
   ReturnType<typeof viewerActionsRoutes> &

@@ -1,4 +1,4 @@
-import type { ExtensionManifest, ExtensionReview, WorkbenchState } from '@rezics/launcher-contract';
+import type { CatalogueSelection, ExtensionManifest, ExtensionReview, WorkbenchState } from '@rezics/launcher-contract';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -20,6 +20,7 @@ import {
   missingTargets,
   type MarketplaceFilter,
 } from './marketplace-model';
+import { CatalogueSearch } from './extension-catalogue';
 import './marketplace.css';
 
 type CopyValue = MarketplaceApi['copyMarketplaceLink'] | undefined;
@@ -82,6 +83,7 @@ type Props = {
   filter: MarketplaceFilter;
   setFilter: (filter: MarketplaceFilter) => void;
   previewExample: (id: string) => void;
+  previewListing: (selection: CatalogueSelection) => void;
   previewRepository: (repository: MarketplaceRepository) => void;
 };
 
@@ -221,6 +223,7 @@ export function Marketplace({
   setFilter,
   previewExample,
   previewRepository,
+  previewListing,
 }: Props) {
   const { query, category } = filter;
   const [expanded, setExpanded] = useState(false);
@@ -250,8 +253,16 @@ export function Marketplace({
             onChange={(event) => setFilter({ ...filter, query: event.target.value })}
           />
         </label>
+        <CatalogueSearch
+          key={'catalogue-' + query.trim()}
+          api={api}
+          disabled={!online || locked}
+          state={state}
+          query={query.trim()}
+          review={previewListing}
+        />
         <GitHubSearch
-          key={query.trim()}
+          key={'github-' + query.trim()}
           api={api}
           online={online}
           locked={locked}
@@ -260,7 +271,7 @@ export function Marketplace({
         />
         <p className="muted">
           {online
-            ? 'Filter local extensions as you type. Choose Search GitHub to send your keywords.'
+            ? 'Typing filters this device. Search REZICS by title prefix or send keywords to GitHub. Leave blank to browse.'
             : 'No connection. Browse included examples and installed extensions offline.'}
         </p>
       </div>

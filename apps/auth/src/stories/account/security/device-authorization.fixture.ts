@@ -65,6 +65,7 @@ export function installDeviceResponses(scenario: DeviceScenario, requests: Devic
         review: pendingReview,
         clientName: launcherName,
         accountLabel,
+        deviceName: null,
         scopes: [...DEVICE_AUTHORIZATION_SCOPES],
       };
       return Response.json(advice);

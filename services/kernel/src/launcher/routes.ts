@@ -6,12 +6,35 @@ import type { createApp } from '../http/app.ts';
 import { customMethod, defineRateLimit } from '../http/route-metadata.ts';
 import { IDEMPOTENCY_HEADER, idempotencyKeyOf } from '../http/request.ts';
 import { problemSchema, ProblemError } from '../http/problem.ts';
+import { routeOf } from '../route/route.ts';
 import { AuthenticationError } from '../request/access.ts';
 import type { KeyRing } from '../tokens/seal.ts';
-import { getLauncherPackage, getLauncherRelease, listLauncherPackages, listLauncherReleases } from './catalogue.ts';
-import { publishLauncherRelease, withdrawLauncherRelease } from './commands.ts';
+import {
+  getExtensionStatus,
+  listExtensionHistory,
+  listExtensionReports,
+  getLauncherPackage,
+  getLauncherRelease,
+  listLauncherPackages,
+  listLauncherReleases,
+} from './catalogue.ts';
+import {
+  revokeExtension,
+  reportExtension,
+  resolveExtensionReport,
+  submitExtension,
+  publishLauncherRelease,
+  withdrawLauncherRelease,
+} from './commands.ts';
 import {
   cataloguePackage,
+  extensionSubmission,
+  extensionStatus,
+  extensionHistoryEntry,
+  reportReference,
+  reportRecord,
+  reportResolution,
+  reasonInput,
   cataloguePage,
   catalogueRelease,
   handoffCreateInput,
@@ -31,11 +54,32 @@ const packagePath = `${packages}/:packageId`;
 const releases = `${packagePath}/releases`;
 const release = `${releases}/:releaseId`;
 
-function readDetail(verb: 'list_packages' | 'read_package' | 'list_releases' | 'read_release') {
+function readDetail(
+  verb: 'list_packages' | 'read_package' | 'list_releases' | 'read_release' | 'extension_status' | 'extension_history',
+) {
   return { operationId: `launcher.${verb}`, 'x-action': 'launcher:read', 'x-exposure': 'public', security: [{}] };
 }
 
-function writeDetail(verb: 'publish' | 'withdraw') {
+function ownerDetail(verb: 'submit' | 'report') {
+  return {
+    operationId: `launcher.${verb}`,
+    'x-action': `launcher:${verb}`,
+    'x-exposure': 'gate:launcher_distribution',
+    'x-authority-anchor': 'own-account',
+    'x-authority-resource-types': ['access.account'],
+    'x-private-response': true,
+    'x-rate-limit': defineRateLimit({ family: verb === 'report' ? 'report' : 'write', units: 1 }),
+    security: [{ bearerAuth: [] }],
+  };
+}
+
+function accountResource(id: string) {
+  const route = routeOf(id);
+  if (route === null) throw new ProblemError('forbidden');
+  return { id, route };
+}
+
+function writeDetail(verb: 'publish' | 'withdraw' | 'revoke' | 'moderate') {
   return {
     operationId: `launcher.${verb}`,
     'x-action': `launcher:${verb}`,
@@ -85,7 +129,180 @@ export function launcherDistributionRoutes(
       'rate_limit_unavailable',
     ),
   };
+  const reports = '/v1/launcher/reports';
   return app
+    .get(
+      `${release}/status`,
+      {
+        params: releaseReference,
+        response: { 200: extensionStatus, ...failedRead },
+        detail: readDetail('extension_status'),
+      },
+      async ({ params, job, admission, set }) => {
+        set.headers['cache-control'] = 'no-store';
+        return admission.run('normal', job, () =>
+          getExtensionStatus(config, params.packageId, params.releaseId, job.deadline),
+        );
+      },
+    )
+    .get(
+      `${packagePath}/history`,
+      {
+        params: packageParams,
+        query: releaseQuery,
+        response: { 200: cataloguePage(extensionHistoryEntry), ...failedRead },
+        detail: readDetail('extension_history'),
+      },
+      async ({ params, query, job, admission, set }) => {
+        set.headers['cache-control'] = 'no-store';
+        return admission.run('normal', job, () =>
+          listExtensionHistory(config, params.packageId, query.cursor, job.deadline),
+        );
+      },
+    )
+    .post(
+      '/v1/launcher/submissions',
+      {
+        headers,
+        body: extensionSubmission,
+        response: { 201: releaseReference, ...failedWrite },
+        detail: { ...ownerDetail('submit'), 'x-body-limit': 368640 },
+      },
+      async ({ actor, headers, body, job, session, set, admission, authorizeCommand }) => {
+        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
+        set.headers['cache-control'] = 'private, no-store';
+        const key = idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]);
+        const authorization = await authorizeCommand(
+          accountResource(actor.accountId),
+          () => new ProblemError('forbidden'),
+        );
+        const outcome = await admission.run('normal', job, () =>
+          submitExtension(config, { actor, deadline: job.deadline, key, authorization }, body),
+        );
+        session.record(outcome);
+        set.status = 201;
+        return outcome.value;
+      },
+    )
+    .post(
+      customMethod(releases, 'publishExtension'),
+      {
+        headers,
+        params: packageParams,
+        body: extensionSubmission,
+        response: { 201: catalogueRelease, ...failedWrite },
+        detail: { ...writeDetail('publish'), operationId: 'launcher.publish_extension', 'x-body-limit': 368640 },
+      },
+      async ({ actor, headers, body, params, job, session, set, admission, authorizeCommand }) => {
+        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
+        const key = idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]);
+        const authorization = await authorizeCommand(PLATFORM_RESOURCE, () => new ProblemError('forbidden'));
+        const outcome = await admission.run('normal', job, () =>
+          publishLauncherRelease(config, { actor, deadline: job.deadline, key, authorization }, params.packageId, body),
+        );
+        session.record(outcome);
+        set.status = 201;
+        return outcome.value;
+      },
+    )
+    .post(
+      customMethod(release, 'revoke'),
+      {
+        headers,
+        params: releaseReference,
+        body: reasonInput,
+        response: { 200: t.Object({ revoked: t.Literal(true) }, { additionalProperties: false }), ...failedWrite },
+        detail: { ...writeDetail('revoke'), 'x-body-limit': 8192 },
+      },
+      async ({ actor, headers, params, body, job, session, admission, authorizeCommand }) => {
+        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
+        const key = idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]);
+        const authorization = await authorizeCommand(PLATFORM_RESOURCE, () => new ProblemError('forbidden'));
+        const outcome = await admission.run('normal', job, () =>
+          revokeExtension(config, { actor, deadline: job.deadline, key, authorization }, params, body.reason),
+        );
+        session.record(outcome);
+        return outcome.value;
+      },
+    )
+    .post(
+      `${release}/reports`,
+      {
+        headers,
+        params: releaseReference,
+        body: reasonInput,
+        response: { 201: reportReference, ...failedWrite },
+        detail: { ...ownerDetail('report'), 'x-body-limit': 8192 },
+      },
+      async ({ actor, headers, params, body, job, session, set, admission, authorizeCommand }) => {
+        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
+        set.headers['cache-control'] = 'private, no-store';
+        const key = idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]);
+        const authorization = await authorizeCommand(
+          accountResource(actor.accountId),
+          () => new ProblemError('forbidden'),
+        );
+        const outcome = await admission.run('normal', job, () =>
+          reportExtension(config, { actor, deadline: job.deadline, key, authorization }, params, body.reason),
+        );
+        session.record(outcome);
+        set.status = 201;
+        return outcome.value;
+      },
+    )
+    .get(
+      reports,
+      {
+        query: releaseQuery,
+        response: {
+          200: cataloguePage(reportRecord),
+          ...failedRead,
+          401: problemSchema('authentication_required', 'invalid_credentials'),
+          403: problemSchema('forbidden', 'platform_closed'),
+        },
+        detail: {
+          operationId: 'launcher.list_reports',
+          'x-action': 'launcher:moderate',
+          'x-private-response': true,
+          'x-authority-resource-types': ['semantic.context'],
+          'x-authority-resource-id': PLATFORM_RESOURCE.id,
+          'x-exposure': 'gate:launcher_distribution',
+          security: [{ bearerAuth: [] }],
+        },
+      },
+      async ({ actor, query, job, admission, set, authorize }) => {
+        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
+        set.headers['cache-control'] = 'private, no-store';
+        const check = await authorize(PLATFORM_RESOURCE);
+        return admission.run('normal', job, () => listExtensionReports(config, check, query.cursor, job.deadline));
+      },
+    )
+    .post(
+      customMethod(`${reports}/:reportId`, 'resolve'),
+      {
+        headers,
+        params: reportReference,
+        body: reportResolution,
+        response: { 200: reportReference, ...failedWrite },
+        detail: { ...writeDetail('moderate'), 'x-private-response': true, 'x-body-limit': 1024 },
+      },
+      async ({ actor, headers, params, body, job, session, set, admission, authorizeCommand }) => {
+        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
+        set.headers['cache-control'] = 'private, no-store';
+        const key = idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]);
+        const authorization = await authorizeCommand(PLATFORM_RESOURCE, () => new ProblemError('forbidden'));
+        const outcome = await admission.run('normal', job, () =>
+          resolveExtensionReport(
+            config,
+            { actor, deadline: job.deadline, key, authorization },
+            params.reportId,
+            body.decision,
+          ),
+        );
+        session.record(outcome);
+        return outcome.value;
+      },
+    )
     .get(
       packages,
       {

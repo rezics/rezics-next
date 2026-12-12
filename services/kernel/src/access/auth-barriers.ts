@@ -181,26 +181,19 @@ export function createAuthBarrierCapabilities({
   return { ...capabilities, trustedAccess };
 }
 
-/** Each protocol can retire its own authenticated session's token floor.
+/** Website revocation can retire the account epoch of its authenticated session.
  * Consent, recovery and account-wide revocation retain their separate fences.
  */
-export function createProtocolSessionInvalidation(config: {
+export function createWebsiteSessionInvalidation(config: {
   pool: Pool;
   access: Access;
-  protocol: 'website' | 'device';
   verify(input: unknown): boolean;
 }): NonNullable<TrustedAccessPorts['invalidateAccount']> {
-  const device = config.protocol === 'device';
-  const operation = device ? 'device-session-floor' : 'website-session-floor';
-  const event = device
-    ? 'com.rezics.access.device-session-floor-advanced.v1'
-    : 'com.rezics.access.website-session-floor-advanced.v1';
+  const operation = 'website-session-floor';
+  const event = 'com.rezics.access.website-session-floor-advanced.v1';
   return async (input) => {
-    const { accountId, previousEpoch, reason, websiteSessionId, deviceSessionId } = input;
-    const sessionId = device ? deviceSessionId : websiteSessionId;
-    const reasonAllowed = device
-      ? reason === 'session-revocation'
-      : ['session-revocation', 'logout', 'refresh-replay'].includes(reason);
+    const { accountId, previousEpoch, reason, websiteSessionId: sessionId } = input;
+    const reasonAllowed = ['session-revocation', 'logout', 'refresh-replay'].includes(reason);
     const route = routeOf(accountId);
     allowed(
       route !== null &&
@@ -208,7 +201,6 @@ export function createProtocolSessionInvalidation(config: {
         previousEpoch > 0 &&
         previousEpoch < 2147483647 &&
         reasonAllowed &&
-        (device ? websiteSessionId === undefined : deviceSessionId === undefined) &&
         typeof sessionId === 'string' &&
         sessionId.length > 0 &&
         sessionId.length <= 1024 &&

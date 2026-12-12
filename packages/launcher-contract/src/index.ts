@@ -51,7 +51,9 @@ export type OverlayPanel = {
 export type Session = {
   sessionId: string;
   instanceId: string;
+  /** Direct process or Job Object observer. Zero while no verified process is attached. */
   pid: number;
+  lifetime?: 'job' | 'manual' | 'confirm' | 'lost' | 'interrupted' | 'cleanup';
   title: string;
   startedAt: number;
   destinations: { id: DestinationId; label: string }[];
@@ -73,7 +75,11 @@ export function isOverlayShortcut(value: unknown): value is OverlayShortcut {
   return typeof value === 'string' && Object.hasOwn(overlayShortcutLabels, value);
 }
 
-export type OverlayInput = { v: 1; type: 'session'; session: Session | null };
+export type OverlayInput = {
+  v: 1;
+  type: 'session';
+  session: (Omit<Session, 'lifetime'> & { gameJob?: true }) | null;
+};
 export type OverlayOutput =
   | { v: 1; type: 'ready'; sessionFrameLimit?: typeof overlaySessionFrameLimit; shortcut?: OverlayShortcut }
   | { v: 1; type: 'hotkey-unavailable' }
@@ -652,7 +658,8 @@ export interface LauncherApi
   selectMinecraftAccount(accountId: string): Promise<void>;
   forgetMinecraftAccount(accountId: string): Promise<void>;
   signOutMinecraft(): Promise<void>;
-  launch(instanceId: string): Promise<Session>;
+  launch(instanceId: string, mode?: 'handoff' | 'confirm'): Promise<Session>;
+  confirmGameClosed(sessionId: string): Promise<void>;
   stopGame(sessionId: string): Promise<void>;
   currentSession(): Promise<Session | null>;
   readLaunchReport(instanceId: string): Promise<LaunchReport | null>;

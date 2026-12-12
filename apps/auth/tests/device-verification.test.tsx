@@ -13,6 +13,7 @@ const review = {
   review: 'issuer-review-handle',
   clientName: 'REZICS Launcher',
   accountLabel: 'first@example.test',
+  deviceName: 'Living room',
   scopes: ['subject:read'],
 };
 const paths = { viewer: '/signin/page', inspect: '/device/verify/inspect', decide: '/device/verify/decide' };
@@ -100,6 +101,8 @@ test('approval sends only the issuer review after the person sees the account, a
   expect(input.value).toBe('');
   expect(host.textContent).toContain(review.accountLabel);
   expect(host.textContent).toContain(review.clientName);
+  expect(host.textContent).toContain(review.deviceName);
+  expect(host.textContent).toContain(m.auth_device_renewable());
   expect(host.textContent).toContain(review.scopes[0]!);
   expect(host.querySelector(`a[href="${deviceSwitchAccountHref}"]`)).not.toBeNull();
 
@@ -148,4 +151,16 @@ test('a late acknowledgement after pagehide preserves only an unresolved outcome
   expect(host.textContent).not.toContain(m.auth_device_approved());
   expect(button(host, m.auth_consent_approve())).toBeUndefined();
   expect(calls).toHaveLength(3);
+});
+
+test('the unnamed CLI approval shows only its short read session', async () => {
+  serve({
+    inspection: () =>
+      Response.json({ ...review, deviceName: null, scopes: ['library_entry:list', 'progress_session:list'] }),
+  });
+  const { host } = await mountPage(<DeviceVerificationPage />);
+  await inspect(host);
+  expect(host.textContent).toContain(m.auth_device_once());
+  expect(host.textContent).not.toContain(m.auth_device_renewable());
+  expect(host.textContent).not.toContain(review.deviceName);
 });

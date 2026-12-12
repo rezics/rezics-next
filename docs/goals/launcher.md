@@ -65,6 +65,20 @@ exercise the first two game families.
   and move a portable backup to another local installation. Tests preserve unrelated worlds, instances
   and files across restore and interruption.
 
+## Connected desktop outcomes
+
+- A player grants a named device only the operations they choose. The selected device can be removed
+  without ending the browser or a second device session. Signing out keeps local play available.
+- A player selects ordered Library sources, opens either of two installations linked to the same Subject
+  and chooses which edition to take to a second device. Review independent journal and save conflicts.
+- Pending edits and transfers survive interruption. A cleared cloud namespace refuses older pending writes.
+  An account switch hides the old reviews, transfer history and private account controls.
+- A player reviews completed runs independently of personal status, progress and rating. An agent can
+  propose a match and selected changes. The player controls confirmation and sees the result.
+- A local task remains inspectable after interruption and can be retried where its owner supports retry.
+  A disconnected player can still recover locally. An extension author can publish a signed release
+  and a player can inspect its identity, report it and recover from a withdrawn release.
+
 ## Scope
 
 The [capability inventory](../launcher/workbench.md#capabilities-and-gaps) distinguishes usable features,
@@ -75,7 +89,11 @@ owns portable data classes. [Public scope](../scope.md) still governs access to 
 
 `apps/launcher`, `apps/overlay`, `packages/launcher-core` and `packages/launcher-contract` own desktop entry
 points, lifecycle and bundled features. Reuse `packages/ui` and `packages/client` within their existing ownership.
-The Kernel distribution module owns its catalogue and artifact metadata. Access owns account preferences.
+Auth owns device grants and renewal. Kernel Access owns account preferences, admission and account erasure.
+[Application Data](../../services/kernel/src/application-data/README.md) owns portable records.
+[Private files](../../services/kernel/src/private-files/README.md) owns snapshot storage and quota.
+The [distribution module](../../services/kernel/src/launcher/README.md) owns publisher admission, catalogue,
+artifact metadata and reports. Each desktop Host owns local task progress and recovery.
 The [acceptance matrix](launcher.capabilities.md) maps player and author journeys to executable checks.
 
 Verify the shared UI at desktop widths in both themes. Use a fixture executable and recorded provider
@@ -90,7 +108,7 @@ and input. Licensed Minecraft qualification also needs the REZICS public-client 
 Services and a licensed Java account to verify sign-in, world entry and a second launch. Provider integrations
 follow their own approval and distribution rules.
 
-The distribution build opens the REZICS Web Library for sign-in. [Desktop shelf authorization](../launcher/rezics-shelf.md)
-is an explicit, short-lived read. Production preference grants and service-side publishing extensions remain
-in the [cloud](../launcher/cloud-sync.md#rezics-service-responsibilities) and [marketplace](../launcher/marketplace.md#rezics-catalogue-boundary)
-inventories.
+A connected release also needs an admitted Auth issuer and Kernel. Follow the
+[device flow](../accounts.md#launcher-device-authorization), the [two-computer journey](../launcher/cloud-sync.md#acceptance)
+and [extension discovery](../launcher/marketplace.md) against the installed application. Public service exposure
+and release qualification retain their own decisions.

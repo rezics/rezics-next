@@ -1,3 +1,4 @@
+import { DEVICE_AUTHORIZATION_CLIENT_ID } from '@rezics/auth-contract';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Pool, PoolClient } from 'pg';
 import { AUTH_CURSOR_VERSION, requireErasureCursorVersion } from './erasure-cursor-cutover.ts';
@@ -203,7 +204,10 @@ export function clientAuthority(
   async function materialize(accountId: string, clientId: string, scopes: string[], firstParty: boolean) {
     if (issuance.getStore()?.clientId !== clientId) deny();
     if (firstParty) {
-      const granted = normalize(scopes);
+      const ceiling = normalize(scopes);
+      // Device approvals are session-specific. Keep the owner in the client
+      // reduction frontier without granting authority to account-wide consumers.
+      const granted = clientId === DEVICE_AUTHORIZATION_CLIENT_ID ? [] : ceiling;
       // Repeated proof signing reuses an established consent. Scheduling a writer
       // here can wait on the client lock held by the credential transaction that
       // called us. The issuance barrier keeps this exact current read stable.
@@ -246,7 +250,7 @@ export function clientAuthority(
                 [clientId],
               )
             ).rows[0];
-            if (!client || !client.first_party || !sameScopes(client.scopes, granted)) return;
+            if (!client || !client.first_party || !sameScopes(client.scopes, ceiling)) return;
             await connection.query(
               `INSERT INTO auth_consent (account_id,client_id,scopes) VALUES ($1,$2,$3)
                ON CONFLICT (account_id,client_id) DO UPDATE SET scopes=EXCLUDED.scopes
@@ -716,7 +720,7 @@ export function clientAuthority(
               SELECT account_id FROM auth_erasure WHERE account_id=owner.id LIMIT 1
             ) AS erased ON true
             WHERE erased.account_id IS NULL ON CONFLICT (account_id,client_id) DO NOTHING`,
-            [items, input.clientId, coverage.scopes],
+            [items, input.clientId, input.clientId === DEVICE_AUTHORIZATION_CLIENT_ID ? [] : coverage.scopes],
           );
         const next = rows.length > input.limit ? page.at(-1)!.traversal_ordinal : null;
         const ready = next === null && coverage.drained;

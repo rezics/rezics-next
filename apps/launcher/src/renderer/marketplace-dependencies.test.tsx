@@ -36,6 +36,8 @@ function fixture(...dependencies: ResolvedDependency[]) {
     dependencyPlan: empty,
   };
   const api = {
+    listExtensionActivity: async () => [],
+    clearExtensionActivity: async () => {},
     listWorkbenchExtensions: async () => state,
     onExtensionsChanged: () => () => {},
     previewMarketplaceExample: mock(async (_id: string) => example),

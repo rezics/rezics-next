@@ -148,6 +148,23 @@ class Recording {
     this.error = issue.summary;
   }
 
+  tracking(mode: 'manual' | 'job') {
+    this.tail = mode === 'job'
+      ? 'Tracking the Windows process tree. The launch result will follow game closure.'
+      : 'Manual tracking. Confirm game closure in Active game to finish this session.';
+  }
+
+  handoff(code: number | null, outcome: 'drained' | 'confirm' | 'lost') {
+    this.state = code === null || code === 0 ? 'exited' : 'failed';
+    this.exitCode = code;
+    this.tail = {
+      drained: 'Windows reported that the game process tree closed.',
+      confirm: 'The player confirmed game closure after the starting program exited.',
+      lost: 'Process tracking was interrupted. The player confirmed closure. No final process result is available.',
+    }[outcome];
+    if (code !== null) this.tail += ' Exit code refers to the starting program. Game output was not captured.';
+  }
+
   stopped() {
     this.userStopped = true;
   }
@@ -380,6 +397,13 @@ class GameLogs {
               .then(resolve, resolve);
           });
         }));
+      },
+      tracking(mode: 'manual' | 'job') {
+        recording.tracking(mode);
+      },
+      handoff(code: number | null, outcome: 'drained' | 'confirm' | 'lost') {
+        recording.handoff(code, outcome);
+        return (completion ??= persist());
       },
       fail(error: unknown) {
         // Once a child is observed, its close owns the terminal report and final output.

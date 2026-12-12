@@ -3998,6 +3998,8 @@ CREATE TABLE public.auth_copy_work (
 
 CREATE UNLOGGED TABLE public.auth_device_authorization (
     device_hash text NOT NULL,
+    device_name text,
+    requested_scope text NOT NULL,
     user_hash text NOT NULL,
     expires_at timestamp with time zone NOT NULL,
     next_poll_at timestamp with time zone NOT NULL,
@@ -4009,7 +4011,9 @@ CREATE UNLOGGED TABLE public.auth_device_authorization (
     CONSTRAINT auth_device_authorization_check CHECK (((status = 'approved'::text) = (source_session_id IS NOT NULL))),
     CONSTRAINT auth_device_authorization_check1 CHECK (((status = 'approved'::text) = (source_binding IS NOT NULL))),
     CONSTRAINT auth_device_authorization_check2 CHECK (((status = 'approved'::text) = (source_slot IS NOT NULL))),
+    CONSTRAINT auth_device_authorization_device_name_check CHECK (((char_length(device_name) >= 1) AND (char_length(device_name) <= 64))),
     CONSTRAINT auth_device_authorization_interval_seconds_check CHECK (((interval_seconds >= 5) AND (interval_seconds <= 600))),
+    CONSTRAINT auth_device_authorization_requested_scope_check CHECK (((octet_length(requested_scope) >= 1) AND (octet_length(requested_scope) <= 512))),
     CONSTRAINT auth_device_authorization_source_slot_check CHECK (((source_slot >= 1) AND (source_slot <= 8))),
     CONSTRAINT auth_device_authorization_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'denied'::text, 'consumed'::text])))
 );
@@ -5163,7 +5167,14 @@ CREATE TABLE public.session (
     erasure_role_xid bigint,
     erasure_client_owner_id text,
     erasure_source_client_owner_id text,
+    device_grant_id text,
+    device_name text,
+    device_generation integer DEFAULT 0 NOT NULL,
     CONSTRAINT session_authentication CHECK ((("authnEpoch" >= 0) AND ("authTime" >= 0) AND ("authMethods" = ANY (ARRAY['pwd'::text, 'pop'::text, 'private_key_jwt'::text, 'operator'::text, 'pwd otp mfa'::text, 'pop otp mfa'::text])))),
+    CONSTRAINT session_device_generation_check CHECK ((device_generation >= 0)),
+    CONSTRAINT session_device_grant CHECK ((((device_grant_id IS NULL) OR ("clientId" = 'rezics-launcher'::text)) AND ((device_name IS NULL) OR (device_grant_id IS NOT NULL)) AND ((device_generation = 0) OR (device_name IS NOT NULL)))),
+    CONSTRAINT session_device_grant_id_check CHECK ((device_grant_id ~ '^[A-Za-z0-9_-]{43}$'::text)),
+    CONSTRAINT session_device_name_check CHECK (((char_length(device_name) >= 1) AND (char_length(device_name) <= 64))),
     CONSTRAINT session_erasure_client_owner_id_check CHECK ((octet_length(erasure_client_owner_id) <= 1024)),
     CONSTRAINT session_erasure_role_version_check CHECK ((erasure_role_version = ANY (ARRAY['-1'::integer, 0, 1]))),
     CONSTRAINT session_erasure_source_client_owner_id_check CHECK ((octet_length(erasure_source_client_owner_id) <= 1024))
@@ -7520,6 +7531,13 @@ CREATE INDEX recovery_copy_source_owner ON public.auth_recovery_copy_source USIN
 --
 
 CREATE INDEX recovery_copy_subject ON public.auth_recovery_copy_source USING btree (account_id, delivery_id);
+
+
+--
+-- Name: session_device_grant_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX session_device_grant_idx ON public.session USING btree (device_grant_id) WHERE (device_grant_id IS NOT NULL);
 
 
 --

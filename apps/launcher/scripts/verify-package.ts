@@ -80,7 +80,7 @@ async function boot(first: boolean) {
       assert.equal(await page.getByText(/mock account/i).count(), 0);
       await capture('first-launch');
       await context.setOffline(false);
-      await page.getByText('Sign-in opens your REZICS library in your browser.', { exact: true }).waitFor();
+      await page.getByText('Choose permissions, then approve this device in your browser.', { exact: true }).waitFor();
       assert.equal(await button('Sign in to REZICS').isEnabled(), true);
       await context.setOffline(true);
       await page.getByText('No connection. You can still use your local library.', { exact: true }).waitFor();
@@ -91,6 +91,23 @@ async function boot(first: boolean) {
     await button('Visual novels collection, 0 games').waitFor();
     assert.equal(await button('New instance').count(), 0);
     await capture(first ? 'offline-library' : 'restarted');
+    if (first) {
+      // Packaged Electron must reach its sibling worker even without a development runtime or network.
+      const id = await page.evaluate(
+        async () => (await window.launcher.previewMarketplaceExample('example.starlight-loader')).manifest.id,
+      );
+      assert.equal(id, 'example.starlight-loader');
+    } else {
+      await button('Extensions').click();
+      await page.getByText('Extension activity', { exact: true }).click();
+      const history = page.getByRole('list', { name: 'Recent extension actions' });
+      await history.getByText(/example\.starlight-loader/u).waitFor();
+      await history.getByText('Completed', { exact: true }).waitFor();
+      await button('Clear history').click();
+      await page.getByRole('alertdialog').getByRole('button', { name: 'Clear history' }).click();
+      await page.getByText('No extension activity yet.', { exact: true }).waitFor();
+      await button('Library').click();
+    }
     // A synthetic value checks OS-backed encryption across two real processes. Never touch a player profile.
     if (first) {
       sealedProbe = await application.evaluate(async ({ safeStorage }) => {

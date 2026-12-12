@@ -1,0 +1,14 @@
+import type { LauncherHost } from './host';
+import type { CloudSync } from './sync-queue';
+
+export type CloudAccount = { accountId: string; signal: AbortSignal };
+
+export type CloudContext = Pick<LauncherHost, 'core' | 'overlay' | 'tasks'> & {
+  dataDir: string;
+  catalogUrl: string;
+  locale: string;
+  currentAccount(): CloudAccount | undefined;
+  authorize(scopes: readonly string[]): Promise<CloudAccount & { token: string }>;
+  changed(): void;
+  sync: CloudSync;
+};

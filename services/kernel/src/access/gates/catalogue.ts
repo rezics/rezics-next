@@ -76,6 +76,7 @@ export function requiresExplicitExposureGrant(group: string): boolean {
     group === 'community_poll_directory' ||
     group === 'realm_thread_tags' ||
     group === LAUNCHER_RELEASE_HANDOFF_GATE ||
+    group === 'private_files' ||
     group === CHECKIN_GLOBAL_XP_GATE ||
     group === CHECKIN_REALM_XP_GATE ||
     group === KNOWLEDGE_PORTABILITY_GATE ||

@@ -15,6 +15,31 @@ Windows scales on their behalf.
 If WebView2 loses its main renderer or browser process, Overlay closes and returns focus to the game when
 it still owns the foreground. Launcher restarts Overlay once for the current session.
 
+## Tracking games started by another program
+
+The [desktop choice](../../docs/launcher/local-game.md#when-another-program-starts-the-game) can launch
+a separate invocation of this executable with `--track-game`. This observer runs independently of the
+hotkey, WebView and Overlay preferences. Main supplies the reviewed executable, working directory,
+argument array and random session UUID over a private input pipe. The observer creates an exclusive
+session-local [Windows Job Object](https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects)
+and joins it before spawning the game. Ordinary children inherit membership. The observer sets no
+breakaway or termination flags and gives the game private null streams.
+
+The observer reports `started` once the starting program belongs to the job. After that program exits,
+[accounting queries](https://learn.microsoft.com/en-us/windows/win32/api/jobapi2/nf-jobapi2-queryinformationjobobject)
+check the active count every 250 ms while descendants remain. Only the observer stays permanently.
+A successful `drained` result requires a child still active after the starter and the count later
+returning to one. An immediate return to one needs player confirmation. A job creation refusal
+before launch allows a manual launch. Unknown outcomes never trigger a replay.
+
+A native session frame with `gameJob: true` identifies the observer by PID and start time. Overlay
+opens the corresponding job for query only, checks the pinned observer's membership and checks
+[window owner membership](https://learn.microsoft.com/en-us/windows/win32/api/jobapi/nf-jobapi-isprocessinjob)
+on the exact foreground or pinned window. It never searches the process list. A closed observer
+invalidates the session. Manual confirmation without an attached process has no Overlay session.
+The [Windows fixture](tests/game_job.rs) runs a short-lived starter, a longer-lived child and an
+unrelated process. Qualify focus and hotkeys separately on a Windows x64 desktop.
+
 ## Build and check
 
 Build on Windows x64 with Rust, Bun and the WebView2 runtime. The Bun build creates the embedded assets before Cargo

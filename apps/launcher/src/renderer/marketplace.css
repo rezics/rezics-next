@@ -16,6 +16,22 @@
   min-width: 0;
   flex-basis: 100%;
 }
+.market-search > .market-community {
+  order: 1;
+}
+.market-community,
+.market-community .row-item {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.market-installed button,
+.market-community button {
+  max-inline-size: 100%;
+  height: auto;
+  min-height: 2rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .market-search > .installed-search {
   max-width: none;
 }

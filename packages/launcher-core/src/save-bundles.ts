@@ -84,7 +84,7 @@ export function parseStoredSnapshot(value: unknown, id: string): SnapshotRecord 
   }
 }
 
-function validateManifest(value: unknown): Manifest {
+export function validateManifest(value: unknown): Manifest {
   const result = v.safeParse(manifestSchema, value);
   if (!result.success) throw new Error('The folder does not contain a supported REZICS backup.');
   const { roots, snapshot } = result.output;

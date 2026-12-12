@@ -2,7 +2,14 @@ import { packExtension, validateExtensionFile } from '@rezics/launcher-core';
 import { isAbsolute, resolve } from 'node:path';
 import type { RegisteredAutomationHandler } from './automation-types';
 import { optionalText, record, reviewRevision, text } from './rpc-values';
-import { extensionEdit, extensionSource, invocation, loaderSelection, modRequest } from './workbench-values';
+import {
+  extensionEdit,
+  extensionSource,
+  invocation,
+  loaderSelection,
+  modRequest,
+  providerSave,
+} from './workbench-values';
 
 function request(argument: unknown) {
   const { base, batch } = record(argument);
@@ -84,6 +91,21 @@ export const workbenchCommands = {
     input: 'json',
     description: 'Run an extension command with optional instanceId and argument.',
     run: async ({ workbench }, argument) => ({ value: await workbench.invoke(invocation(argument)) }),
+  },
+  'preview-extension-save': {
+    input: 'json',
+    description: 'Review an active game provider’s suggested save folder for a local instance.',
+    run: async ({ workbench }, argument) => ({ value: await workbench.previewSave(providerSave(argument)) }),
+  },
+  'apply-extension-save': {
+    input: 'json',
+    description: 'Use a reviewed save folder without copying or moving files.',
+    async run({ workbench }, argument) {
+      const selection = providerSave(argument);
+      const revision = reviewRevision(record(argument).revision, 'save folder');
+      const value = await workbench.applySave(selection, revision);
+      return { value, installedChanged: true, saveHistoryChanged: selection.instanceId, extensionsChanged: true };
+    },
   },
   'extension-mods': {
     input: 'json',

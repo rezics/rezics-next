@@ -8,6 +8,8 @@ try these examples on a disposable profile.
 | Start with | What the player gains | Dependencies |
 | --- | --- | --- |
 | [Shelves](shelves/manifest.json) | A compact list and game shelves in Library | Any local games |
+| [Orchard editions](orchard/manifest.json) | Distinguish two editions and review their save folders | `Game.exe` and matching edition markers |
+| [Dawn scenery](orchard-loader/manifest.json) | Import scenery and sound to separate folders with one load order | Orchard at dawn, [author fixture](orchard/fixture.json) |
 | [Starlight](starlight/manifest.json) | A game match, game details and an Overlay panel | An imported `Starlight.exe` fixture |
 | [Starlight folders](starlight-folders/manifest.json) | Ordered packs and skins enabled by filename | Starlight |
 | [Starlight loader](starlight-loader/manifest.json) | A JSON load order, a command and a setting | Starlight |

@@ -53,6 +53,7 @@ function productEventTypes() {
         ...COMMUNITY_EVENTS(),
         ...contentDeclaredEvents(),
         ...FOOTPRINT_EVENTS,
+        'com.rezics.access.private-file.changed.v1': Type.Object({}, { additionalProperties: false }),
         ...PLACE_EVENTS,
         ...spatialEvents,
         ...LIBRARY_EVENTS,

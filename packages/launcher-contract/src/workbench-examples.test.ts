@@ -36,6 +36,8 @@ test('the exported schema and host share extension IDs, built-in targets and con
   const kinds = schema.properties.contributes.properties;
   const workspaces = ['minecraft-workspace', 'novel-workspace', 'starlight-workspace'];
   for (const name of [
+    'orchard',
+    'orchard-loader',
     'starlight',
     'starlight-loader',
     'starlight-folders',
@@ -73,6 +75,11 @@ test('the host rejects unsafe SDK edits and conflicts that need cross-field chec
   const manifest = example('starlight-loader');
   const loader = manifest.contributes.loaders![0];
   for (const change of [
+    { additionalRoots: [{ directory: 'Other', extensions: ['.pak'] }] },
+    { additionalRoots: [{ directory: 'mods/nested', extensions: ['.other'] }] },
+    { additionalRoots: [{ directory: '../Bad', extensions: ['.other'] }] },
+    { additionalRoots: [{ directory: 'Data', extensions: ['.exe'] }] },
+    { additionalRoots: [{ directory: 'Data', extensions: ['.other'], stateFile: 'override.txt' }] },
     { directory: '../Saves' },
     { directory: 'Mods/CON' },
     { directory: 'C:/Game' },
@@ -110,5 +117,15 @@ test('library examples contribute layouts without gaining access to files or cod
     expect(() =>
       validateExtensionManifest({ ...manifest, contributes: { libraries: [{ ...grid, ...change }] } }),
     ).toThrow();
+  }
+});
+
+test('edition markers and save suggestions cannot escape or alias the installation', () => {
+  const manifest = example('orchard');
+  for (const field of ['evidence', 'saveDirectories']) {
+    for (const value of [['../save'], ['/home'], ['data', 'DATA'], ['Bad/CON'], ['C:/outside'], [], ['dir/*']]) {
+      const game = { ...manifest.contributes.games![0], [field]: value };
+      expect(() => validateExtensionManifest({ ...manifest, contributes: { games: [game] } })).toThrow(field);
+    }
   }
 });

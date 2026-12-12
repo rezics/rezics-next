@@ -427,3 +427,53 @@ test('the original producer refuses a caller deadline that differs from its Acce
   expect(fetches).toBe(fetchCount);
   expect(metered.reservations).toEqual([]);
 });
+
+test('Launcher authentication requires a fresh issuer verdict even with a cached JWT signature', async () => {
+  let status = 204;
+  let verdict = 'active';
+  let calls = 0;
+  const launcher = createAccess({
+    actions,
+    auth: {
+      issuer,
+      audience,
+      jwksUrl: issuer + '/.well-known/jwks.json',
+      fetch: async () => Response.json({ keys: [jwk] }),
+      async deviceStatusFetch(request) {
+        calls++;
+        expect(request.url).toBe(issuer + '/device/status');
+        expect(request.method).toBe('POST');
+        expect(request.redirect).toBe('error');
+        expect(request.credentials).toBe('omit');
+        const text = await request.text();
+        expect(text.includes(actorId)).toBe(false);
+        expect(text.includes('test-session')).toBe(false);
+        return new Response(null, { status, headers: { 'x-rezics-device-status': verdict } });
+      },
+    },
+  });
+  const fields = {
+    client_id: 'rezics-launcher',
+    scope: 'library_entry:list',
+    sid: 'test-session',
+    grant_id: 'X'.repeat(43),
+    device_check: 'Y'.repeat(43),
+  };
+  const value = await token(fields);
+  const authenticate = (value: string) => {
+    const deadline = Date.now() + 5000;
+    return observeActor(launcher, bearer(value), { pool, deadline, work: accounting(deadline).work });
+  };
+  for (const malformed of [{ device_check: null }, { scope: 'account:manage' }, { sid: '' }])
+    await expect(authenticate(await token({ ...fields, ...malformed }))).rejects.toMatchObject({ status: 401 });
+  expect(calls).toBe(0);
+  expect(await authenticate(value)).toMatchObject({ accountId: actorId });
+  status = 401;
+  await expect(authenticate(value)).rejects.toMatchObject({ status: 401 });
+  status = 503;
+  await expect(authenticate(value)).rejects.toMatchObject({ reason: 'overloaded' });
+  status = 204;
+  verdict = '';
+  await expect(authenticate(value)).rejects.toMatchObject({ reason: 'overloaded' });
+  expect(calls).toBe(4);
+});

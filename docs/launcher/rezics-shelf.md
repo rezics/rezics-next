@@ -1,78 +1,98 @@
-# Read a REZICS shelf on the desktop
+# Sign in to Launcher and read a REZICS shelf
 
-Open **REZICS online** and use **Read a Library shelf** to look up a page of video games or visual
-novels. You can open a matching installation from the results. Local play works independently of this
-feature. Opening the online page or switching shelves makes no device authorization request.
+Choose **Offline mode** to use the local library without contacting REZICS. Local installations, saves,
+mods and settings stay available when a connection fails or the player changes REZICS accounts.
+Minecraft uses [its own accounts](minecraft-accounts.md). Development sign-in uses a mock account.
+Choose **Device access** from the mock session to request real access separately.
 
-## Read one page
+## Connect a device
 
-1. Choose **Video games** or **Visual novels**, then **Request access**.
-2. Choose **Open verification page** or open the displayed issuer address in a browser. Sign in there
-   and enter the code you requested. Check the Launcher client, selected account, Library permission
-   and reading progress permission before deciding whether to approve. Never approve someone else's code.
-3. After approval, Launcher displays up to 24 entries in recent activity order. **Installed only**
-   filters the current page on this device. It can hide every item on a page that has a next page.
-4. Choose **Open** beside a linked installation to visit that local game. Each installation sharing
-   the same REZICS Subject has its own button. Unlinked games remain available in the local library.
-5. **Request next page** starts a new approval and clears the visible page. Check the account again.
-   **Request first page** starts over. **Clear shelf** removes the results and continuation.
+1. Choose **Sign in to REZICS**. Give this computer a recognizable name without personal details or
+   file paths. The name appears in REZICS Security.
+2. Select the permissions needed on this computer. Only Library shelf and progress reads start selected.
+   Collections, Launcher data, private files, Footprints, Library edits, progress updates, ratings and
+   extension reports each have separate choices. Enabling a write permission never starts an upload.
+3. Leave **Remember this device in protected storage** off for a session that ends when Launcher quits.
+   Closing the window keeps Launcher running in the tray. Enable it to keep access across restarts.
+4. Choose **Request sign-in code** and **Open verification page**. You can also open the displayed
+   issuer address manually. Enter only a code you requested. Check the selected account, device name,
+   permissions and duration before approving in your browser.
+5. Return to **REZICS online**. Check the device account before working with private data. The Web
+   Library can be signed in to a different account.
 
-Use **Cancel request** while waiting. Changing views, going offline, signing out of the launcher or
-closing the renderer also clears the current operation. Launcher cannot close an external browser tab
-or undo consent the issuer already accepted. Discard a cancelled code. A later reconnect never starts a
-new authorization by itself.
+**Cancel sign-in** stops polling and discards the offer. Launcher cannot close the browser tab or undo
+approval in the browser. Discard cancelled codes. If a code expires or the account lacks permission,
+request another code when ready. A rate limit requires waiting. Device authorization requires the
+[issuer gate and account grants](../accounts.md#launcher-device-authorization). Each service also
+checks the requested operation.
 
-## Access and recovery
+## Change or end access
 
-The [existing Launcher device grant](../accounts.md#launcher-device-authorization) requires an eligible
-account, direct permission for device authorization, and the normal Library and reading progress checks.
-A mock sign-in does not grant this access. Browser sign-in alone does not supply the desktop credential.
+- **Use offline mode** pauses access and cancels in-flight operations. Select **Sign in to REZICS**
+  and **Resume session** to use a saved account again. A temporary network loss hides private views
+  and cancels pending approvals. Reconnection can resume the selected device without starting a new
+  approval or uploading anything.
+- **Manage device** shows the selected account, approved permissions and storage status. **Switch
+  account or permissions** signs out and requests revocation before a new approval. Check the account
+  in your browser again. **Sign out and revoke** also removes the local sign-in.
+- **Forget locally** works without a connection. The issuer can still list the grant. Revoke it in
+  REZICS Security after reconnecting. Do the same if Launcher could not confirm revocation.
+- If protected storage is unavailable, sign in without remembering the device. If a stored sign-in
+  cannot be opened, unlock storage and restart or explicitly forget the saved sign-in. Check the
+  REZICS Security device list before replacing an inaccessible grant.
+- A rejected, expired or interrupted renewal can require fresh approval. A narrower grant in Security
+  cancels active work when detected on renewal. Review the new permissions before retrying.
 
-- **Code expired or denied.** Request a new code when ready. If denied again, check the selected
-  account and its access with the platform administrator. A rate limit requires waiting.
-- **Verification page unavailable.** While a code is active, the exact issuer address can be opened
-  manually. A mismatched issuer or API configuration stops before any sign-in request.
-- **Shelf changed.** Request the first page again. The cursor might no longer be valid for this
-  account or shelf.
-- **Missing titles.** If the full view is unavailable during semantic indexing, the reader tries
-  the same page in basic view. Subject IDs and local links still work.
-- **Local library unavailable.** Launcher keeps the authorized online rows and reports that it
-  could not check local matches. Retry when the local library is available.
+## Read a Library shelf
 
-## Data boundary
+Choose **Video games** or **Visual novels** and **Read shelf**. The connected account needs
+`library_entry:list` and `progress_session:list`. Results show up to 24 entries, most recent activity
+first. **Installed only** filters the current page locally. An empty page can still have a continuation.
+Choose **Open** beside a linked installation to visit that local game. Each installation sharing a
+Subject has its own button. **Request next page** keeps the account and uses its existing permission.
+**Request first page** starts over if the shelf or cursor changed.
 
-The [main process](../../apps/launcher/src/main/rezics-shelf.ts) uses the same
-[device client](../../apps/launcher/scripts/rezics-device-authorization.ts) and
-[Library reader](../../packages/launcher-core/src/rezics-library.ts) as the headless host.
-The production pair is `https://auth.rezics.com` and `https://api.rezics.com`. For development,
-configure both `REZICS_AUTH_URL` and `REZICS_CATALOG_URL` as loopback HTTP endpoints.
+**Use browser only** opens the Web Library without authorizing a desktop session. In that mode or
+with a development mock, **Request access** starts a separate, short-lived shelf approval for one page.
+Each additional page needs its own code. The [headless host](../../apps/launcher/README.md#headless-launcher-host)
+also keeps its own one-command credential.
 
-The renderer chooses one of two shelves and supplies a fresh request ID. The main process validates
-the ID, binds the active offer and controls the browser destination. The issuer must return its exact
-`/device` address. Neither the user code nor the private device code travels in that URL. The browser
-and issuer handle passwords and consent.
+**Cancel request** stops a pending read. **Clear shelf**, leaving the view, disconnecting or changing
+account clears results and continuation. If titles are temporarily unavailable during semantic indexing,
+the reader retries the same page in basic view. Subject IDs still work. If local matching fails, Launcher
+keeps the online results and explains that it could not check installations.
 
-Only `library_entry:list` and `progress_session:list` are accepted. The bearer stays in main-process
-memory for one page read and is dropped afterward. It expires within five minutes. The issuer may
-show a Launcher session in Security until expiry. The desktop avoids automatic revocation because
-[revocation can invalidate other sessions for the same account](../accounts.md#launcher-device-authorization).
-There is no refresh, credential store, preferences API, shelf write, installation upload or background sync.
-[Preference sync](cloud-sync.md) is a separate operation with separate permissions.
+## Credential boundary
 
-Only a validated offer, typed failure or display rows and local installation IDs cross the desktop
-bridge. The next cursor stays in main memory and is usable only for the same shelf and prior request.
-Local matching uses Subject IDs. The renderer checks each match against the current installation
-before offering navigation. No shelf data goes to the extension runtime.
+[Electron main](../../apps/launcher/src/main/rezics-device.ts) owns polling, token rotation, renewal
+and revocation. The [device client](../../apps/launcher/scripts/rezics-device-authorization.ts) requires
+the production pair `https://auth.rezics.com` and `https://api.rezics.com`. For development configure
+both `REZICS_AUTH_URL` and `REZICS_CATALOG_URL` as loopback HTTP endpoints. Main opens only the exact
+issuer `/device` address. Neither code travels in that URL.
+
+A five-minute maximum bearer stays in memory. Only an explicitly remembered device stores a rotating
+refresh credential in the profile's `rezics-device.vault`. The whole record is protected by Electron
+safeStorage and bound to the profile, issuer and API origins. Linux requires a supported protected
+backend and encrypted provider bytes. Launcher never writes a plaintext fallback. Concurrent uses
+share a renewal. Main consumes the saved refresh credential before exchange and commits the replacement
+through a private temporary file. An uncertain response requires new approval to avoid reuse.
+
+Preload exposes the display code and URL, device name, account ID, approved permissions, storage
+status and sanitized failures. The [shelf reader](../../apps/launcher/src/main/rezics-shelf.ts)
+retains the cursor in main and sends display rows and local installation IDs. Credentials stay out of
+renderer, CLI, automation, extension and Overlay messages. Only the selected account's active operations
+receive main-process access. Losing the renderer or switching accounts invalidates their cancellation
+signals. [Cloud actions](cloud-sync.md) must still check those signals before applying a response.
 
 ## Verification
 
 Use the synthetic issuer and Library fixtures from the repository root.
 
 ```sh
-bun test ./apps/launcher/src/main/rezics-shelf.test.ts ./apps/launcher/src/renderer/rezics-shelf.test.tsx ./apps/launcher/scripts/rezics-device-authorization.test.ts ./packages/launcher-core/test/rezics-library.test.ts
+bun test ./apps/launcher/src/main/rezics-device.test.ts ./apps/launcher/src/renderer/launcher-mode.test.tsx ./apps/launcher/src/main/rezics-shelf.test.ts ./apps/launcher/src/renderer/rezics-shelf.test.tsx ./apps/launcher/scripts/rezics-device-authorization.test.ts ./packages/launcher-core/test/rezics-library.test.ts
 ```
 
-For a live check, use an authorized human test account with a known linked Subject. Check the issuer
-origin and scopes, approve one page, open a matching installation, then request a fresh code and
-cancel. Confirm that returning to the online page shows no previous shelf. Keep codes, credentials
-and private titles out of logs and screenshots.
+For release qualification use two admitted test accounts and a protected Windows profile. Check temporary
+and remembered sign-in across full quits, paging and cancellation, grant reduction, offline play, sign-out,
+switching and revocation during a read. Confirm that the previous account's pages and queued work never
+appear under the replacement account. Keep codes, credentials and private titles out of logs and screenshots.

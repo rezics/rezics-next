@@ -1,6 +1,8 @@
 import {
   extensionIdPattern,
   isPortableFilename,
+  isProviderPath,
+  loaderDestination,
   isMinecraftModelScope,
   type ExtensionDependencyPlan,
   type ExtensionManifest,
@@ -110,7 +112,18 @@ export function parseFixture(input: unknown): Fixture {
   if (game !== undefined) {
     text(record(game).name, 120);
     if (record(game).kind === 'minecraft') fields(game, ['kind', 'name']);
-    else filename(fields(game, ['name', 'executable']).executable);
+    else {
+      const { executable, evidence } = fields(game, ['name', 'executable', 'evidence']);
+      filename(executable);
+      if (
+        evidence !== undefined &&
+        (!Array.isArray(evidence) ||
+          evidence.length > 8 ||
+          evidence.some((path) => typeof path !== 'string' || !isProviderPath(path)))
+      ) {
+        throw new Error('Use up to eight relative marker filenames in game.evidence.');
+      }
+    }
   }
   if (settings !== undefined && Object.values(record(settings)).some((value) => typeof value !== 'boolean'))
     throw new Error('Use boolean fixture settings.');
@@ -144,7 +157,12 @@ async function seedLoader(game: string, manifest: ExtensionManifest, check: Extr
   if (!loader) throw new Error('Choose a loader declared in the manifest.');
   const directory = join(game, loader.directory);
   await mkdir(directory, { recursive: true });
-  for (const name of check.files) await writeFile(join(directory, name), '', { flag: 'wx' });
+  for (const name of check.files) {
+    const route = loaderDestination(loader, loader.strategy === 'rename' ? name.replace(/\.disabled$/u, '') : name);
+    const folder = route ? join(game, route.directory) : directory;
+    await mkdir(folder, { recursive: true });
+    await writeFile(join(folder, name), '', { flag: 'wx' });
+  }
   if (check.state !== undefined) {
     if (loader.strategy === 'rename') throw new Error('Rename loaders have no state file.');
     await writeFile(join(directory, loader.stateFile), check.state, { flag: 'wx' });
@@ -190,11 +208,12 @@ function inactiveReason(manifest: ExtensionManifest, check: Check, hasGame: bool
       return (
         'Inactive target ' +
         entry.game +
-        '. Check the game executable name and supply its provider in companions if maintained separately.'
+        '. Check game.executable and game.evidence, then supply its provider in companions if maintained separately.'
       );
     return 'Target ' + entry.game + ' does not match this local game fixture.';
   }
-  if (check.kind === 'games') return 'Supply game.name and a game.executable matching the registered filename.';
+  if (check.kind === 'games')
+    return 'Supply game.name and a game.executable matching the registered filename with any required game.evidence.';
   if (hasGame) return 'Check the contribution location. Omit game for a library check.';
   return 'Check the contribution location and supply a matching game fixture.';
 }
@@ -256,6 +275,11 @@ export async function runFixture(root: string, file: string, fixture: Fixture, d
     await mkdir(game);
     const executable = join(game, fixture.game.executable);
     await writeFile(executable, '', { flag: 'wx' });
+    for (const path of fixture.game.evidence ?? []) {
+      const marker = join(game, path);
+      await mkdir(dirname(marker), { recursive: true });
+      await writeFile(marker, '', { flag: 'wx' });
+    }
     return (await core.importInstance({ kind: 'local', name: fixture.game.name, executable })).id;
   }
   const instanceId = fixture.game ? await importGame(join(root, 'game')) : undefined;
