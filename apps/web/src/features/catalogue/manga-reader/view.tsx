@@ -344,32 +344,26 @@ export function MangaReader({
                 </li>
               ))}
             </ul>
-            <div className="min-w-0 space-y-2 border-t border-border pt-4 text-sm text-muted-foreground">
-              {view !== 'contents' && (
-                <p className="[overflow-wrap:anywhere]">{m.manga_reader_chapters_unsupported({}, options(locale))}</p>
-              )}
-              {measures.length > 0 && (
-                <ul className="space-y-1">
-                  {measures.map((measure) => (
-                    <li key={measure.key} className="[overflow-wrap:anywhere]">
-                      {m.manga_reader_public_count(
-                        {
-                          label: measure.label || measure.property,
-                          count: measure.count.value,
-                          accuracy:
-                            measure.count.relation === 'exact'
-                              ? m.manga_reader_exact({}, options(locale))
-                              : m.manga_reader_at_least({}, options(locale)),
-                        },
-                        options(locale),
-                      )}
-                      {measure.continued ? ` · ${m.manga_reader_more_window({}, options(locale))}` : ''}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <p className="[overflow-wrap:anywhere]">{m.manga_reader_public_count_scope({}, options(locale))}</p>
-            </div>
+            {measures.length > 0 && (
+              <ul className="min-w-0 space-y-1 border-t border-border pt-4 text-sm text-muted-foreground">
+                {measures.map((measure) => (
+                  <li key={measure.key} className="[overflow-wrap:anywhere]">
+                    {m.manga_reader_public_count(
+                      {
+                        label: measure.label || measure.property,
+                        count: measure.count.value,
+                        accuracy:
+                          measure.count.relation === 'exact'
+                            ? m.manga_reader_exact({}, options(locale))
+                            : m.manga_reader_at_least({}, options(locale)),
+                      },
+                      options(locale),
+                    )}
+                    {measure.continued ? ` · ${m.manga_reader_more_window({}, options(locale))}` : ''}
+                  </li>
+                ))}
+              </ul>
+            )}
             {groups.size > 0 && (
               <section className="min-w-0 space-y-3">
                 <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">

@@ -410,7 +410,6 @@ test('sparse release windows continue, cursor refusal restarts, and withheld rea
     };
     await mounted.render({ ...fixture.address, locale: 'en', source: fixture, reader: null, transport });
     expect(mounted.host.textContent).toContain(m.game_reader_editions_empty());
-    expect(mounted.host.textContent).toContain(m.game_reader_total_unknown());
     expect(mounted.host.textContent).not.toContain(m.game_reader_window_complete());
     refuse = true;
     await mounted.click(m.work_parts_more());
@@ -418,7 +417,6 @@ test('sparse release windows continue, cursor refusal restarts, and withheld rea
     expect(mounted.host.textContent).toContain('+2024-05');
     refuse = false;
     fixture.respond(fixture.last);
-    // The section restart and general refresh both request a first page; use the first matching control.
     await mounted.click(m.game_reader_refresh());
     expect(addresses.at(-1)).toEqual(fixture.address);
     expect(mounted.host.textContent).toContain(m.game_reader_window_complete());

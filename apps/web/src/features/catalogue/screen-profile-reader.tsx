@@ -28,7 +28,7 @@ import {
 import { ScreenEpisodeList } from './screen-episode-reader/view';
 import type { ScreenEpisodeRead, ScreenProfileReaderLoad } from './screen-episode-reader/read';
 import { useScreenEpisodeVisit, type ScreenEpisodeVisit } from './screen-episode-reader/visit/owner';
-import { ProfileBoundNotes, ProfileLibraryNote, ProfileSourceList } from './music-reader-view';
+import { ProfileBoundNotes, ProfileSourceList } from './music-reader-view';
 import type { ProfileBound, ProfileField, ProfileReaderState } from './music-reader';
 import {
   screenCurrentEntryId,
@@ -633,10 +633,6 @@ export function ScreenProfileReader({
             {m.screen_visit_return({}, o)}
           </a>
         ) : null}
-        {!compact && visit.type === 'schema:Movie' ? (
-          <p className="text-sm text-muted-foreground">{m.screen_reader_episodes_unpublished({}, o)}</p>
-        ) : null}
-        {!compact && <ProfileLibraryNote library={visit.library} locale={locale} kind="screen" />}
       </header>
       {returnNotice ? <p role="status">{m.screen_visit_occurrence_missing({}, o)}</p> : null}
       {(visit.type === 'schema:TVSeason' || visit.type === 'schema:Episode') &&
@@ -809,19 +805,13 @@ export function ScreenProfileReader({
             </details>
           ))
         : null}
-      <details data-slot="screen-reading-details" className="min-w-0 border-t border-border pt-3">
-        <NativeDisclosureSummary className={`${actionClass} cursor-pointer list-none text-primary marker:content-none`}>
-          {m.subject_sources({}, o)}
-        </NativeDisclosureSummary>
-        <div className="space-y-4 pt-3">
-          {compact && <ProfileLibraryNote library={visit.library} locale={locale} kind="screen" />}
-          <ProfileBoundNotes bounds={visit.bounds} locale={locale} />
-          <ProfileSourceList sources={visit.sources} locale={locale} />
-          {compact && sourcesHref ? (
-            <ScreenDetailDestination href={sourcesHref} label={m.subject_sources({}, o)} locale={locale} link={link} />
-          ) : null}
-        </div>
-      </details>
+      <footer data-slot="screen-reading-details" className="min-w-0 space-y-3 empty:hidden">
+        <ProfileBoundNotes bounds={visit.bounds} locale={locale} />
+        <ProfileSourceList sources={visit.sources} locale={locale} />
+        {compact && sourcesHref ? (
+          <ScreenDetailDestination href={sourcesHref} label={m.subject_sources({}, o)} locale={locale} link={link} />
+        ) : null}
+      </footer>
       {unsupportedCorrection ? (
         <section className="min-w-0 space-y-3" data-slot="screen-correction-unsupported">
           <p role="status">{m.screen_visit_unsupported({}, o)}</p>
