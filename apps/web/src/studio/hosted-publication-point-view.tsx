@@ -1,6 +1,6 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
-import { HostedPointVersion } from './hosted-draft-point-version-view';
+import { HostedPointPin, HostedPointVersion } from './hosted-draft-point-version-view';
 import { m } from '../paraglide/messages.js';
 import { localizeHref, type Locale } from '../paraglide/runtime.js';
 import type { HostedOutlineWindow } from './hosted-outline-window';
@@ -9,15 +9,16 @@ import {
   type HostedPublicationPointVisit,
   type PublicationPointAnchor,
 } from './hosted-publication-point';
+import { releaseSelectionCopy } from './hosted-release-selection-copy';
 import { HostedReleaseReaderLink } from './hosted-release-reader-link-action';
 import { HostedSourceConsentView } from './hosted-source-consent-view';
 import './studio.css';
 
-function Anchor({ anchor, empty }: { anchor: PublicationPointAnchor | null; empty: string }) {
+function Anchor({ anchor, empty, locale }: { anchor: PublicationPointAnchor | null; empty: string; locale: Locale }) {
   return anchor ? (
     <span>
       {anchor.item.title}
-      <br />
+      {anchor.item.kind === 'chapter' ? <HostedPointPin item={anchor.item} locale={locale} /> : <br />}
       <span className="studio-help break-all">{anchor.item.occurrenceId}</span>
     </span>
   ) : (
@@ -64,6 +65,9 @@ function Window({
             {state.page.items.map((item) => (
               <li key={item.occurrenceId} className="studio-stack">
                 <p>{item.availability === 'available' ? item.title : m.studio_draft_point_unavailable({}, options)}</p>
+                {item.availability === 'available' && item.kind === 'chapter' ? (
+                  <HostedPointPin item={item} locale={locale} />
+                ) : null}
                 <p className="studio-help break-all">{item.occurrenceId}</p>
                 <p className="studio-help break-all">
                   {m.studio_draft_point_parent({}, options)}: {item.parentId ?? m.studio_draft_point_root({}, options)}
@@ -239,13 +243,13 @@ export function HostedPublicationPointView({
           </div>
           <p>
             {state.operation === 'replace'
-              ? m.studio_point_replace_help({}, options)
+              ? m.arc_point_replace_help({}, options)
               : m.studio_point_ancestor_help({}, options)}
           </p>
-          <Anchor anchor={state.chapter} empty={m.studio_point_choose_chapter({}, options)} />
+          <Anchor locale={locale} anchor={state.chapter} empty={m.studio_point_choose_chapter({}, options)} />
           {state.operation === 'replace' ? (
             <>
-              <Anchor anchor={state.replacement} empty={m.studio_point_choose_public({}, options)} />
+              <Anchor locale={locale} anchor={state.replacement} empty={m.studio_point_choose_public({}, options)} />
               {state.replacement ? (
                 <dl className="grid min-w-0 gap-2 break-all sm:grid-cols-[auto_minmax(0,1fr)]">
                   <dt>{m.studio_draft_point_parent({}, options)}</dt>
@@ -270,7 +274,7 @@ export function HostedPublicationPointView({
             <ol className="studio-draft-list">
               {state.ancestors.map((a) => (
                 <li className="studio-stack" key={a.draft.item.occurrenceId}>
-                  <Anchor anchor={a.draft} empty="" />
+                  <Anchor locale={locale} anchor={a.draft} empty="" />
                   {a.public && !a.include ? (
                     <p>{m.studio_point_already_public({ title: a.public.item.title }, options)}</p>
                   ) : null}
@@ -303,7 +307,7 @@ export function HostedPublicationPointView({
                         >
                           {m.studio_point_place_ancestor({ title: a.draft.item.title }, options)}
                         </Button>
-                        <Anchor anchor={a.before} empty={m.studio_draft_point_end({}, options)} />
+                        <Anchor locale={locale} anchor={a.before} empty={m.studio_draft_point_end({}, options)} />
                       </>
                     ) : null}
                   </div>
@@ -314,11 +318,11 @@ export function HostedPublicationPointView({
             <dl className="grid min-w-0 gap-2 break-all sm:grid-cols-[auto_minmax(0,1fr)]">
               <dt>{m.studio_draft_point_parent({}, options)}</dt>
               <dd>
-                <Anchor anchor={state.parent} empty={m.studio_draft_point_root({}, options)} />
+                <Anchor locale={locale} anchor={state.parent} empty={m.studio_draft_point_root({}, options)} />
               </dd>
               <dt>{m.studio_draft_point_before({}, options)}</dt>
               <dd>
-                <Anchor anchor={state.before} empty={m.studio_draft_point_end({}, options)} />
+                <Anchor locale={locale} anchor={state.before} empty={m.studio_draft_point_end({}, options)} />
               </dd>
             </dl>
             <p className="studio-help break-all">
@@ -406,7 +410,9 @@ export function HostedPublicationPointView({
             </p>
           ) : null}
           {state.readbackError ? <p role="alert">{m.studio_point_readback_help({}, options)}</p> : null}
-          {review && manuscript && !acknowledged ? <p>{m.studio_point_manuscript_public({}, options)}</p> : null}
+          {review && !acknowledged ? (
+            <p>{manuscript ? m.arc_point_publish_manuscript({}, options) : releaseSelectionCopy[locale].languageScope}</p>
+          ) : null}
           {review && !manuscript && visit.sourceConsent ? (
             <HostedSourceConsentView
               visit={visit.sourceConsent}

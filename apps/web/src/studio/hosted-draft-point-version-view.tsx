@@ -1,8 +1,24 @@
 import { DocumentBody } from '../document-body';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
+import type { EditableHostedChapter } from './hosted-draft-points';
+import { releaseSelectionCopy } from './hosted-release-selection-copy';
 import { useManuscriptImages } from './manuscript-editor-media';
 import type { PointManuscript, PointVersion } from './hosted-draft-point-version';
+
+export function HostedPointPin({ item, locale }: { item: EditableHostedChapter['item']; locale: Locale }) {
+  const copy = releaseSelectionCopy[locale];
+  const { target, selectedLanguage } = item;
+  return (
+    <span className="studio-help block break-all">
+      {'documentId' in target ? m.studio_point_manuscript_document({}, { locale }) : m.studio_root_append_post({}, { locale })}
+      {' · '}
+      {copy.defaultLanguage} <bdi>{selectedLanguage ?? copy.unlabelledLanguage}</bdi>
+      {' · '}
+      {m.studio_book_pinned_version({ revision: target.revisionId }, { locale })}
+    </span>
+  );
+}
 
 type Props = { version: PointVersion; locale: Locale; current: () => boolean };
 

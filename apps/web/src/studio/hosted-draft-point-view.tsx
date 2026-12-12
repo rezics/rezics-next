@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useSyncExternalStore } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Label } from '@rezics/ui/shadcn/label';
-import { HostedPointVersion } from './hosted-draft-point-version-view';
+import { HostedPointPin, HostedPointVersion } from './hosted-draft-point-version-view';
 import { m } from '../paraglide/messages.js';
 import { localizeHref, type Locale } from '../paraglide/runtime.js';
 import { HostedDraftPickerView } from './hosted-draft-picker-view';
@@ -17,6 +17,7 @@ function Anchor({ anchor, fallback, locale }: { anchor: DraftPointAnchor | null;
   return anchor ? (
     <div className="studio-stack gap-1">
       <span>{anchor.item.title}</span>
+      {anchor.item.kind === 'chapter' ? <HostedPointPin item={anchor.item} locale={locale} /> : null}
       <span className="studio-help break-all">{anchor.item.occurrenceId}</span>
       <span className="studio-help break-all">
         {m.studio_draft_point_observed({ revisionId: anchor.revisionId }, options)}
@@ -81,6 +82,9 @@ function Outline({
                   {' · '}
                   {m.studio_draft_point_position({ position: positions.format(item.position) }, options)}
                 </p>
+                {item.availability === 'available' && item.kind === 'chapter' ? (
+                  <HostedPointPin item={item} locale={locale} />
+                ) : null}
                 <p className="studio-help break-all">{item.occurrenceId}</p>
                 <p className="studio-help break-all">
                   {m.studio_draft_point_parent({}, options)}: {item.parentId ?? m.studio_draft_point_root({}, options)}
