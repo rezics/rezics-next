@@ -35,6 +35,7 @@ type Props = {
   onRetry?: MouseEventHandler<HTMLButtonElement>;
   busy?: boolean;
   headingRef?: Ref<HTMLHeadingElement>;
+  readerHeadingId?: string;
   observation?: SourceObservationMount;
   reports?: SourceUpdateReportsPort;
   returnTo?: string;
@@ -54,13 +55,15 @@ function CitationPart({
   link: PageLink;
 }) {
   return (
-    <div className="min-w-0 break-words text-sm">
+    <div className="min-w-0 space-y-0.5 text-sm leading-relaxed wrap-anywhere">
       {part.label.text && (
-        <span lang={part.label.lang} className="me-2 text-muted-foreground">
+        <p lang={part.label.lang} dir="auto" className="text-muted-foreground">
           {part.label.text}
-        </span>
+        </p>
       )}
-      <CandidateValue snak={part.snak} related={page.related} locale={locale} link={link} />
+      <div dir="auto" className="min-w-0">
+        <CandidateValue snak={part.snak} related={page.related} locale={locale} link={link} />
+      </div>
     </div>
   );
 }
@@ -72,6 +75,7 @@ export function SubjectSourcesPage({
   onRetry,
   busy = false,
   headingRef,
+  readerHeadingId = 'subject-sources-heading',
   observation,
   reports,
   returnTo,
@@ -83,7 +87,7 @@ export function SubjectSourcesPage({
       <article className="space-y-4" aria-busy={busy || result.kind === 'loading'}>
         <ViewHeading
           label={m.subject_sources({}, o)}
-          headingId="subject-sources-heading"
+          headingId={readerHeadingId}
           headingClassName="font-sans focus-visible:outline-2 focus-visible:outline-ring"
           headingRef={headingRef}
           headingTabIndex={-1}
@@ -161,6 +165,7 @@ export function SubjectSourcesPage({
   const records = page.sources.records as { name: string; licence?: unknown; attribution?: string }[];
   return (
     <article
+      lang={locale}
       data-source-reader={page.viewer?.state}
       data-slot="subject-sources-detail"
       className="mx-auto flex w-full min-w-0 max-w-5xl flex-col gap-5 [overflow-wrap:anywhere]"
@@ -205,7 +210,7 @@ export function SubjectSourcesPage({
       <div className="space-y-2">
         <ViewHeading
           label={m.subject_sources({}, o)}
-          headingId="subject-sources-heading"
+          headingId={readerHeadingId}
           headingClassName="scroll-mt-24 font-sans focus-visible:outline-2 focus-visible:outline-ring"
           headingRef={headingRef}
           headingTabIndex={-1}
@@ -277,13 +282,13 @@ export function SubjectSourcesPage({
               data-slot="source-property"
               className="grid min-w-0 gap-x-8 gap-y-2 border-t border-border py-4 md:grid-cols-[minmax(0,1fr)_minmax(0,2.4fr)] md:py-6"
             >
-              <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 md:flex-col md:justify-start">
+              <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 md:flex-col md:items-start md:justify-start">
                 <ContentItemHeading
                   level={3}
                   id={`${headingId}-source-field-${index}`}
                   lang={field.label.lang}
                   tabIndex={-1}
-                  className="min-w-0 scroll-mt-24 font-semibold [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-ring"
+                  className="min-w-0 max-w-full scroll-mt-32 font-semibold [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-ring"
                 >
                   {field.label.text || unlabelled}
                 </ContentItemHeading>
@@ -303,7 +308,8 @@ export function SubjectSourcesPage({
                     >
                       <ContentItemHeading
                         level={4}
-                        className="text-[17px] font-semibold leading-snug sm:text-lg md:text-xl"
+                        dir="auto"
+                        className="min-w-0 text-[17px] font-semibold leading-snug wrap-anywhere sm:text-lg md:text-xl"
                       >
                         {fact.display === 'document' ? (
                           m.sources_authored({}, o)
@@ -327,9 +333,9 @@ export function SubjectSourcesPage({
                         {fact.citations.length ? (
                           <div className="space-y-2">
                             <p className="text-sm text-muted-foreground">{m.sources_citations({}, o)}</p>
-                            <ol className="list-decimal space-y-2 ps-5">
+                            <ol className="min-w-0 list-decimal space-y-4 ps-5 marker:text-muted-foreground">
                               {fact.citations.map((citation, i) => (
-                                <li key={i}>
+                                <li key={i} className="min-w-0 space-y-2">
                                   {citation.map((part, j) => (
                                     <CitationPart key={j} part={part} page={page} locale={locale} link={ContextLink} />
                                   ))}
