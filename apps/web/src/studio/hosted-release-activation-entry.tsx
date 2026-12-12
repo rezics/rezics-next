@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Locale } from '../paraglide/runtime.js';
 import type { HistoricalReaderSource } from '../threads/historical-reader-provenance';
 import type { HostedOwnedBook } from './hosted-contract';
@@ -7,6 +7,7 @@ import type { HostedReleaseActivationTransport } from './hosted-release-activati
 import { HostedReleaseActivationVisit, preparedActivationReview } from './hosted-release-activation';
 import { HostedReleaseActivationView } from './hosted-release-activation-view';
 import { activationCopy } from './hosted-release-activation-copy';
+import { releaseCopy } from './hosted-release-preparation-copy';
 
 export type HostedReleaseActivationBinding = {
   source: HistoricalReaderSource;
@@ -23,13 +24,14 @@ type Props = HostedReleaseActivationBinding & {
 export function HostedReleaseActivationEntry(props: Props) {
   const { owner, prepared, locale, source, csrfToken, native } = props;
   const [mounted, setMounted] = useState<{ props: Props; visit: HostedReleaseActivationVisit } | null>(null);
+  const review = useMemo(() => preparedActivationReview(owner, prepared), [owner, prepared]);
   useEffect(() => {
-    const review = preparedActivationReview(owner, prepared);
     if (!review) return;
     const visit = new HostedReleaseActivationVisit({ owner, review, locale, source, csrfToken, native });
     setMounted({ props, visit });
     return visit.dispose;
-  }, [owner, prepared, locale, source, csrfToken, native]);
+  }, [owner, prepared, review, locale, source, csrfToken, native]);
+  if (!review) return <p role="alert">{releaseCopy[locale].unavailable}</p>;
   if (
     mounted &&
     mounted.props.owner === owner &&
