@@ -8,6 +8,7 @@ Archived sessions, grants, queue entries and commands confer no authority on a n
 
 Start a fresh visible Codex chat and native Goal in the assigned worktree for a new lane. Use the configured
 project, pool and capacity. Confirm the actual thread and worktree before recording the assignment locally.
+Include the [worker contact instructions](delivery.md#worker-questions) and verify the return path.
 Reconcile an uncertain launch before retrying. If dispatch is unavailable, leave the brief unassigned.
 
 ## Execution units
@@ -39,8 +40,9 @@ Group repeated failures into one owner repair and continue independent work.
 
 ## Questions for the maintainer
 
-Escalate decisions about spending, third-party accounts, product direction, irreversible actions or standing
-instructions. Include the recommendation and the work that can proceed independently.
+Follow [worker questions](delivery.md#worker-questions). The top-level manager consolidates unresolved
+decisions about spending, third-party accounts, product direction, irreversible actions or standing instructions.
+Include the recommendation and work that can proceed independently.
 
 ## Resident supervision
 

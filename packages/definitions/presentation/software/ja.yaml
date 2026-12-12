@@ -1,4 +1,5 @@
 types:
+  schema:SoftwareApplication: ソフトウェアアプリケーション
   rezics:SoftwareRelease: 'ソフトウェアリリース'
 properties:
   rezics:releaseOfSoftware: 'アプリケーション'
@@ -7,3 +8,5 @@ properties:
   rezics:softwareLicense: 'ソフトウェアのライセンス'
 inverseProperties:
   rezics:releaseOfSoftware: 'リリース履歴'
+typeDescriptions:
+  schema:SoftwareApplication: '閲覧ツールなど、個別に識別できるアプリケーション。ゲーム作品とそのリリースには別の型があります。'

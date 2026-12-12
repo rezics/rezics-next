@@ -1,4 +1,5 @@
 types:
+  schema:SoftwareApplication: 軟體應用程式
   rezics:SoftwareRelease: '軟體發行版'
 properties:
   rezics:releaseOfSoftware: '應用程式'
@@ -7,3 +8,5 @@ properties:
   rezics:softwareLicense: '軟體授權'
 inverseProperties:
   rezics:releaseOfSoftware: '發行記錄'
+typeDescriptions:
+  schema:SoftwareApplication: '可獨立識別的軟體應用程式，例如閱讀工具；遊戲作品與其發行版各有專用類型。'

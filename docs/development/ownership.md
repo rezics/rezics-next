@@ -10,7 +10,8 @@ with its own authority. Bounded research may use temporary native subagents dire
 ## Owner communication
 
 Send decisions, evidence and blockers to the affected owner. Include options and a recommendation for cross-owner
-conflicts. Keep routine progress and completion evidence in the owner record. The Supermanager reports project
+conflicts. Route [worker questions](delivery.md#worker-questions) through the dispatching manager.
+Keep routine progress and completion evidence in the owner record. The Supermanager reports project
 status on request. Pause only the operation that needs a decision, approval, dependency or clearance under an
 existing safety, tool, release or authority rule.
 

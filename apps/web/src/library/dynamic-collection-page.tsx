@@ -236,7 +236,21 @@ function DynamicCollectionPageLifetime({
     if (membersReady) {
       const admitted = windowNavigation.admit(current);
       if (admitted.changed) setWindowObservation((value) => value + 1);
-      if (admitted.focus?.keyboard && admitted.focus.eligible()) resultsHeading.current?.focus();
+      const heading = resultsHeading.current;
+      if (admitted.focus?.keyboard && admitted.focus.eligible()) heading?.focus();
+      // Rule return can show the public loader before the owner's results replace it.
+      // Complete the shell's focus handoff only while its main region still owns focus.
+      else if (
+        admitted.changed &&
+        !windows?.pendingTarget &&
+        !current.cursorRestarted &&
+        viewerId &&
+        viewerId === current.curatorAccountId &&
+        heading &&
+        heading.ownerDocument.activeElement === heading.closest('main#main-content')
+      ) {
+        heading.focus({ preventScroll: true });
+      }
     } else if (
       current.unavailable ||
       current.filterStatus === 'unsupported' ||
@@ -245,7 +259,7 @@ function DynamicCollectionPageLifetime({
     ) {
       if (windowNavigation.fail(current)) setWindowObservation((value) => value + 1);
     }
-  }, [current, membersReady, incompleteFilter, windowNavigation, windowObservation]);
+  }, [current, membersReady, incompleteFilter, viewerId, windowNavigation, windowObservation, windows?.pendingTarget]);
   function activateWindow(event: MouseEvent<HTMLAnchorElement>, target: ResultsCursor, movement: ResultsWindowMove) {
     if (
       !windowNavigation ||
