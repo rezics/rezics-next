@@ -117,6 +117,9 @@ export async function stageStudioUpdate(origin: string) {
       console.info('Studio offline interrupted ' + JSON.stringify({ failed: serving.cache, transfers }));
       expect(transfers.filter((item) => item.path === entry).map((item) => item.status)).toEqual([503]);
       expect(await studioCaches(page)).toEqual(serving === active ? [] : [active.cache]);
+    },
+    // Keep the entry unavailable through the offline reopen. Only measure downloads from the explicit retry.
+    restoreEntry() {
       fail = false;
       transfers.length = 0;
     },

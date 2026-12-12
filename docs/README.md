@@ -93,6 +93,12 @@ If a source is withdrawn, a saved reference cannot restore access to it.
 [Subject discussions](subject-pages.md#subject-discussion-and-questions) ·
 [Knowledge workspaces](knowledge-workspaces.md#product-decision) · [Content identity and publication](architecture.md#content-identity-publication-and-routed-presentation)
 
+## Playing and extending games
+
+The [desktop Launcher](launcher.md) manages local games, Minecraft instances, mods and saves offline.
+Players can add support for another game, share the extension through GitHub and optionally link games to
+REZICS Subjects. [Building a game extension](launcher/extension-sdk.md) · [Cloud sync](launcher/cloud-sync.md)
+
 ## For contributors
 
 - [First release scope](scope.md#public-systems) and [Goals](goals/README.md) explain which work is in scope and how it is verified.

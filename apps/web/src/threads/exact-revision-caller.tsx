@@ -234,12 +234,7 @@ export function ExactRevisionCaller({
   const router = useRouter();
   const source = historicalReaderSource(queryClient);
   useSyncExternalStore(source.subscribe, source.revision, source.revision);
-  const returnRouteKey = JSON.stringify([
-    historyReturnToken,
-    identity.postId,
-    identity.revisionId,
-    locale,
-  ]);
+  const returnRouteKey = JSON.stringify([historyReturnToken, identity.postId, identity.revisionId, locale]);
   const currentReturnRoute = useRef(returnRouteKey);
   currentReturnRoute.current = returnRouteKey;
   const returnEffectGeneration = useRef(0);
@@ -329,7 +324,7 @@ export function ExactRevisionCaller({
       <ExactRevisionView
         identity={identity}
         page={page}
-        {...(historyReturn ? { historyReturn } : {})}
+        {...(historyReturnToken ? { historyReturn: historyReturn ?? null } : {})}
         onRetry={retry}
         readingIdentity={visit}
         isReadingCurrent={() =>

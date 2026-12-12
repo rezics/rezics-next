@@ -427,7 +427,7 @@ export const InvalidFields: Story = {
       await expect(name).toHaveAttribute('aria-invalid', 'false');
       await expect(secondName).toHaveAttribute('aria-invalid', 'true');
       await expect(canvas.queryByRole('link', { name: m.catalogue_create_open() })).toBeNull();
-      const alert = canvas.getByRole('alert');
+      const alert = canvas.getByText(m.catalogue_create_invalid()).closest<HTMLElement>('[role="alert"]')!;
       await expect(within(alert).getByRole('link', { name: m.catalogue_create_label() })).toHaveAttribute(
         'href',
         '#create-label-1',
@@ -440,9 +440,9 @@ export const RejectedValuesRefreshTypes: Story = {
   args: { scenario: 'invalid' },
   play: async ({ canvasElement }) => {
     const canvas = await submit(canvasElement);
-    expect(await canvas.findByRole('alert')).toHaveTextContent(m.catalogue_create_refresh());
+    const alert = (await canvas.findByText(m.catalogue_create_invalid())).closest<HTMLElement>('[role="alert"]')!;
+    expect(alert).toHaveTextContent(m.catalogue_create_refresh());
     expect(canvas.getByRole('textbox', { name: m.catalogue_create_label() })).toHaveAttribute('aria-invalid', 'true');
-    const alert = canvas.getByRole('alert');
     const correction = within(alert).getByRole('link', { name: m.catalogue_create_label() });
     expect(correction).toHaveAttribute('href', '#create-label-0');
     expect(correction).not.toHaveTextContent('/labels/en');

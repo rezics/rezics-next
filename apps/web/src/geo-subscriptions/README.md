@@ -11,11 +11,13 @@ session witness. Current Inbox visibility and the optional area-subscription pre
 [Content notification contract](../../../../services/kernel/src/content/README.md#notifications).
 
 The ordinary visit starts with saved conditions. **Follow this area** opens the prefilled editor above them.
+The prefill belongs to that first draft. After saving or cancelling, **New subscription** starts blank.
 At the 20-condition limit, keep edit and delete available and explain how to make room. Only one editor owns
 a draft. Switching condition type preserves both drafts and submits only the visible fields. Latitude and longitude
 are labelled separately and serialized as longitude then latitude. The inventory supplies area IDs, so link each
 ID to its Subject without adding per-row reads. Confirm deletion against the exact saved condition.
 
-On phone and desktop, opening an editor focuses its heading and cancelling returns to its opener. Keep other
+On phone and desktop, opening an editor from the inventory focuses its heading. Cancelling returns to its opener,
+or to **New subscription** for a direct map entry. Cancelling deletion returns to the saved row’s delete button. Keep other
 commands disabled while an editor or an uncertain write owns the condition. An account or credential mismatch
 removes the inventory, drafts and confirmation.

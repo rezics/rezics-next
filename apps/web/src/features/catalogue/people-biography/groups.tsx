@@ -1,22 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { buttonVariants } from '@rezics/ui/shadcn/button';
-import { cn } from '@rezics/ui/utils';
+import { profileTarget } from '../profile-sections';
+import { ProducerHistoryEntry } from '../producer-history/entry';
 import type { EntityPickerSearch } from '@rezics/ui/entity-picker';
 import { ContentItemHeading } from '@rezics/ui/content-item';
 import { m } from '../../../paraglide/messages.js';
 import { subjectHref } from '../../../subject/subject-href';
 import { defaultReader } from '../../../subject/reader';
-import {
-  personBiographyReturn,
-  withSubjectVisitReturn,
-  type PersonBiographyReturn,
-} from '../../pages/subject-visit-navigation';
+import { personBiographyReturn, type PersonBiographyReturn } from '../../pages/subject-visit-navigation';
 import { spoilerLevel } from '../../pages/shared';
 import type { CandidateTransport } from '../../../subject/candidate-review';
 import type { FactsCurrent, FactsTransport } from '../subject-facts';
 import { PeopleBiographyDocuments } from './biography';
 import { PeopleSelectedItems } from './items';
-import { PeopleBiographyOuterReturn, peopleBiographyAddress } from './current-visit';
+import { PeopleBiographyOuterReturn } from './current-visit';
 import { peopleBiographyAssertionAnchor, peopleBiographyFieldAnchor } from './assertion';
 import { useCurrentReadingActive, useCurrentReadingVisible } from '../editor-lifetime';
 import {
@@ -27,13 +23,7 @@ import {
   type PeopleBiographyKind,
 } from './index';
 
-const actionClass = cn(
-  buttonVariants({ variant: 'link' }),
-  'h-auto min-h-7 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]',
-  'underline',
-);
-
-function groupTitle(kind: PeopleBiographyKind, locale: string) {
+export function groupTitle(kind: PeopleBiographyKind, locale: string) {
   const o = { locale: locale as never };
   return kind === 'biography'
     ? m.people_biography_title({}, o)
@@ -72,18 +62,17 @@ function BiographyGroup({
   review: (property: string, session?: string) => CandidateTransport;
   restoredAssertion?: string | undefined;
 }) {
-  const o = { locale: locale as never };
   return (
     <section
       id={`people-group-${group.kind}`}
       tabIndex={-1}
       data-slot={`people-group-${group.kind}`}
-      className="min-w-0 space-y-3 [overflow-wrap:anywhere] "
+      className={profileTarget + ' space-y-2 py-5'}
     >
-      <ContentItemHeading level={2} className="text-xl font-semibold">
+      <ContentItemHeading level={2} className="text-xl font-semibold tracking-tight">
         {groupTitle(group.kind, locale)}
       </ContentItemHeading>
-      <p className="text-sm text-muted-foreground">{groupHelp(group.kind, locale)}</p>
+      <p className="max-w-prose text-sm leading-6 text-muted-foreground">{groupHelp(group.kind, locale)}</p>
       {group.fields.map((field) =>
         field.kind === 'biography' ? (
           <PeopleBiographyDocuments
@@ -191,15 +180,9 @@ export function PeopleBiographyGroups({
         ?.facts.find((entry) => entry.id === visit.locator.assertion);
       return fact && spoilerLevel(fact.statement) <= defaultReader.spoilerLevel ? visit.locator.assertion : undefined;
     })();
-  const returnAddress = (window: PersonBiographyReturn['window'], field: string, assertion?: string) =>
-    peopleBiographyAddress(subject.id, title, locale, subject.context, window, field, assertion, returnHref);
-  const affiliationField = groups.find((group) => group.kind === 'affiliations')?.fields[0];
-  const historyReturn = affiliationField
-    ? returnAddress('affiliations', affiliationField.id)
-    : `${subjectHref({ id: subject.id, label: title }, locale).href}/people?context=${encodeURIComponent(subject.context)}`;
   return (
     <PeopleBiographyOuterReturn value={returnHref}>
-      <div className="min-w-0 space-y-6 [overflow-wrap:anywhere]">
+      <div hidden={!visible} className="min-w-0 divide-y divide-border [overflow-wrap:anywhere]">
         {visit && !visit.current ? <p role="status">{m.people_facts_changed({}, o)}</p> : null}
         {groups.map((group) => (
           <BiographyGroup
@@ -213,29 +196,21 @@ export function PeopleBiographyGroups({
             restoredAssertion={restore(group.kind)}
           />
         ))}
-        {agent === 'schema:Organization' ? (
-          <section data-slot="people-organization-history" className="min-w-0 space-y-3">
-            <ContentItemHeading level={2} className="text-xl font-semibold">
-              {m.producer_history_title({}, o)}
-            </ContentItemHeading>
-            <p className="text-sm text-muted-foreground">{m.producer_history_intro({}, o)}</p>
-            <a
-              className={actionClass}
-              href={withSubjectVisitReturn(
-                (() => {
-                  const url = new URL(
-                    `${subjectHref({ id: subject.id, label: title }, locale).href}/producer`,
-                    'https://rezics.invalid',
-                  );
-                  url.searchParams.set('context', subject.context);
-                  return `${url.pathname}${url.search}`;
-                })(),
-                historyReturn,
-                locale,
-              )}
-            >
-              {m.producer_history_title({}, o)}
-            </a>
+        {visible && agent === 'schema:Organization' ? (
+          <section
+            id="people-group-history"
+            tabIndex={-1}
+            data-slot="people-organization-history"
+            className={profileTarget + ' flex flex-wrap items-center gap-x-6 gap-y-2 py-5'}
+          >
+            <ProducerHistoryEntry
+              id={subject.id}
+              label={title}
+              locale={locale}
+              context={subject.context}
+              currentHref={subjectHref({ id: subject.id, label: title }, locale).href}
+            />
+            <p className="max-w-prose text-sm leading-6 text-muted-foreground">{m.producer_history_intro({}, o)}</p>
           </section>
         ) : null}
       </div>

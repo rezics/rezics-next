@@ -2,6 +2,16 @@ import type { QueryClient } from '@tanstack/react-query';
 import { preparePrivateReaderRead } from '../moderation/private-reader-lifetime';
 import type { Response, Result, Scope } from './contract';
 
+type Address = { pathname: string; searchStr: string };
+
+/** Only the address of the private read owns its lifetime. Days filter the same observation. */
+export function sameInsightsSource(from: Address | undefined, to: Address) {
+  if (from?.pathname !== to.pathname) return false;
+  const initial = new URLSearchParams(from.searchStr);
+  const next = new URLSearchParams(to.searchStr);
+  return initial.get('catalogueId') === next.get('catalogueId') && initial.get('revisionId') === next.get('revisionId');
+}
+
 /** Admit a response only for the original session, selected scope and exact version. */
 export async function observeInsights(
   client: QueryClient,

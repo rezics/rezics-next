@@ -4,6 +4,8 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import type { BrowserContext, Page } from 'playwright';
 import { writeAtomicJson } from '../../../../scripts/check-custody.ts';
+import en from '../../messages/en.json';
+import { threadLocation } from '../../src/threads/thread-href.ts';
 import type { StartedThread } from '../../src/threads/post-writes.ts';
 import { startAuthStack, type NativeAuthStack } from './auth-stack.ts';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle.ts';
@@ -35,6 +37,7 @@ const touchedLabels = [
   'editor_retry_upload',
   'editor_upload_type',
   'thread_attachment_replace',
+  'thread_attachment_reservation_unknown',
   'thread_attachment_exact_retry',
   'thread_authoring_stay',
   'thread_authoring_leave',
@@ -98,7 +101,7 @@ async function waitForAvailableMedia(id: string, page: Page): Promise<NativeAtta
   let lastState = 'unknown';
   while (Date.now() < deadline) {
     const response = await page.request.get(`${stack.web}/media/${id}`);
-    if (!response.ok)
+    if (!response.ok())
       throw new Error(`Reservation read failed while waiting for processing (${response.status()} ${id})`);
     const media = ((await response.json()) as { media: NativeAttachment }).media;
     lastState = media.state;
@@ -215,32 +218,42 @@ async function publishAttachmentAndReply(signal: AbortSignal) {
   const originalReservationKey = await originalReservation.headerValue('idempotency-key');
   expect(originalReservationKey).toBeTruthy();
   sequence.push('author-reserve-503');
-  const failedRow = authorPage.getByRole('group').filter({ hasText: 'Opening chart' });
-  await expectVisible(failedRow.getByRole('status'));
-  await expectVisible(failedRow.getByRole('button', { name: 'Retry upload', exact: true }));
-  expect(await failedRow.innerText()).toMatch(/original reservation/i);
+  const failedRow = authorPage.getByRole('group', { name: 'Opening chart', exact: true });
+  const retry = failedRow.getByRole('button', { name: en.editor_retry_upload, exact: true });
+  await expectVisible(retry);
+  const status = failedRow.getByRole('status');
+  await expectVisible(status);
+  expect(await status.innerText()).toBe(en.thread_attachment_reservation_unknown);
+  await expectVisible(failedRow.getByText(en.thread_attachment_exact_retry, { exact: true }));
+  expect(await failedRow.getByRole('button', { name: en.thread_attachment_replace, exact: true }).count()).toBe(0);
+  sequence.push('author-exact-retry-offered');
 
   const reserved = authorPage.waitForResponse(
     (response) => new URL(response.url()).pathname === '/media' && response.request().method() === 'POST',
   );
   const uploaded = waitForUploadResponse(authorPage);
-  await failedRow.getByRole('button', { name: 'Retry upload', exact: true }).click();
+  await retry.click();
   const reservation = await reserved;
   const reservationStatus = reservation.status();
   sequence.push(`author-reserve-retry:${reservationStatus}`);
   expect(reservationStatus).toBe(201);
   expect(await reservation.request().headerValue('idempotency-key')).toBe(originalReservationKey);
   expect(reservation.request().postData()).toBe(originalReservation.postData());
-  const mediaId = ((await reservation.json()) as { media: NativeAttachment }).media.id;
-  expect((await uploaded).status()).toBe(200);
+  const { id: mediaId, containerId: threadId } = ((await reservation.json()) as { media: NativeAttachment }).media;
+  expect(threadId).toMatch(/^[0-9a-f-]{36}$/i);
+  const upload = await uploaded;
+  expect(upload.status()).toBe(200);
+  expect(upload.url()).toBe(`${stack.web}/media/${mediaId}`);
+  sequence.push('author-original-reservation-reused');
   await waitForAvailableMedia(mediaId, authorPage);
   await expectVisible(authorPage.getByRole('img', { name: 'Opening chart' }));
   sequence.push(`author-media:${mediaId}`);
 
   await send(authorPage);
-  await authorPage.waitForURL((url) => /\/threads\/[0-9a-f-]{36}/i.test(url.pathname), { timeout: 30_000 });
-  const threadId = new URL(authorPage.url()).pathname.match(/\/threads\/([0-9a-f-]{36})/i)?.[1];
-  expect(threadId).toBeTruthy();
+  const destination = new URL(threadLocation('en', { id: threadId, title }), stack.web);
+  await authorPage.waitForURL((url) => url.origin === destination.origin && url.pathname === destination.pathname, {
+    timeout: 30_000,
+  });
   sequence.push(`published-thread:${threadId}`);
   await expectVisible(authorPage.getByRole('img', { name: 'Opening chart' }));
 
@@ -337,8 +350,8 @@ async function publishAttachmentAndReply(signal: AbortSignal) {
   const refusedReservationKey = await refusedReservation.request().headerValue('idempotency-key');
   expect(refusedReservationKey).toBeTruthy();
   const replaceRow = replyPage.getByRole('group', { name: 'Reply chart', exact: true });
-  const replaceImage = replaceRow.getByRole('button', { name: 'Replace image', exact: true });
-  await expectVisible(replaceRow.getByText('not accepted', { exact: false }));
+  const replaceImage = replaceRow.getByRole('button', { name: en.thread_attachment_replace, exact: true });
+  await expectVisible(replaceRow.getByText(en.editor_upload_type, { exact: true }));
   await expectVisible(replaceImage);
   sequence.push('replier-type-refusal');
   const replyReserved = replyPage.waitForResponse(
@@ -361,8 +374,12 @@ async function publishAttachmentAndReply(signal: AbortSignal) {
   const replacementReservationKey = await replyReservation.request().headerValue('idempotency-key');
   expect(replacementReservationKey).toBeTruthy();
   expect(replacementReservationKey).not.toBe(refusedReservationKey);
-  const replyMediaId = ((await replyReservation.json()) as { media: NativeAttachment }).media.id;
-  expect((await replyUploaded).status()).toBe(200);
+  const replyMedia = ((await replyReservation.json()) as { media: NativeAttachment }).media;
+  expect(replyMedia.containerId).toBe(threadId);
+  const replyMediaId = replyMedia.id;
+  const replyUpload = await replyUploaded;
+  expect(replyUpload.status()).toBe(200);
+  expect(replyUpload.url()).toBe(`${stack.web}/media/${replyMediaId}`);
   await waitForAvailableMedia(replyMediaId, replyPage);
   await expectVisible(replyPage.getByRole('img', { name: 'Reply chart' }));
   sequence.push(`replier-media:${replyMediaId}`);
@@ -431,6 +448,7 @@ async function publishAttachmentAndReply(signal: AbortSignal) {
   const storedOpening = await waitForAvailableMedia(mediaId, authorPage);
   expect(storedOpening).toMatchObject({
     id: mediaId,
+    containerId: threadId,
     byteCount: originalImage.byteLength,
     sha256: sha256(originalImage),
     state: 'available',
@@ -438,6 +456,7 @@ async function publishAttachmentAndReply(signal: AbortSignal) {
   const storedReply = await waitForAvailableMedia(replyMediaId, replyPage);
   expect(storedReply).toMatchObject({
     id: replyMediaId,
+    containerId: threadId,
     byteCount: png.byteLength,
     sha256: sha256(png),
     state: 'available',

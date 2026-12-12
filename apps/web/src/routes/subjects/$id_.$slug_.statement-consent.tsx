@@ -1,10 +1,12 @@
+import { websiteSignInHref } from '../../session/return-target';
+import { SubjectEditHeading } from '../../features/catalogue/subject-edit-layout';
 import { candidateSession } from '../../subject/candidate-lifetime';
 import { editorRequest } from '../../features/catalogue/editor-request';
 import { useCatalogueLifetime } from '../../subject/candidate-lifetime';
 import { createFileRoute, notFound, redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { setResponseHeader } from '@tanstack/react-start/server';
-import { StatementConsentPage, ConsentError } from '../../features/catalogue/statement-consent-view';
+import { StatementConsentPage } from '../../features/catalogue/statement-consent-view';
 import { consentSelection } from '../../features/catalogue/statement-consent';
 import { readConsent, changeConsent, refreshConsentPublic } from '../../features/catalogue/statement-consent-actions';
 import { useSession } from '../../session/query';
@@ -41,7 +43,7 @@ const canonicalConsent = createServerFn({ method: 'GET', strict: false })
           data.search,
         ),
       );
-    return { id: canonical.value.id };
+    return { id: canonical.value.id, label: canonical.value.label };
   });
 export const Route = createFileRoute('/subjects/$id_/$slug_/statement-consent')({
   staticData: { publicCache: false },
@@ -65,27 +67,39 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/statement-consent')(
   component: candidateSession(ConsentRoute),
 });
 function ConsentRoute() {
-  const { id } = Route.useLoaderData();
+  const { id, label } = Route.useLoaderData();
   const { property, candidate, target, sameAs, key } = Route.useSearch();
   const address = { id, ...consentSelection({ property, candidate, slot: { target, sameAs, key } }) };
   const locale = getLocale();
-  const editorWork = useCatalogueLifetime('transport');
+  const visitKey = JSON.stringify([address, locale]);
+  const editorWork = useCatalogueLifetime(visitKey);
   const { state } = useSession();
+  const href = subjectHref({ id, label }, locale).href;
+  const query = new URLSearchParams({ property, candidate, ...address.slot });
   if (state === 'signed-out')
     return (
-      <div className="p-6">
-        <ConsentError reason="denied" locale={locale} />
-      </div>
+      <article className="mx-auto w-full max-w-3xl space-y-4 p-4 sm:p-6">
+        <SubjectEditHeading title={m.statement_consent_title()} identity={{ href, label }}>
+          <p>{m.statement_consent_intro()}</p>
+        </SubjectEditHeading>
+        <a
+          className="inline-flex min-h-11 items-center text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+          href={websiteSignInHref(`${href}/statement-consent?${query}`)}
+        >
+          {m.account_sign_in()}
+        </a>
+      </article>
     );
   if (state !== 'signed-in')
     return (
       <p role="status" className="p-6">
-        {m.candidate_loading()}
+        {state === 'unavailable' ? m.statement_consent_unavailable() : m.candidate_loading()}
       </p>
     );
   return (
     <StatementConsentPage
-      key={`${id}:${candidate}:${property}:${locale}`}
+      key={visitKey}
+      publicLabel={label}
       address={address}
       locale={locale}
       transport={{

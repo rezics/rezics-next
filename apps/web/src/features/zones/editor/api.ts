@@ -154,9 +154,11 @@ export async function preview(
   locale: string,
 ): Promise<Preview> {
   try {
-    const result = await client
-      .zones({ id })
-      .$readPage.post({ target: { route }, languages: requestLanguages(locale) }, { headers: { authorization } });
+    const endpoint = client.zones({ id }).$readPage;
+    type ReadOptions = NonNullable<Parameters<typeof endpoint.post>[1]>;
+    // Eden merges operation headers with the client's language and session. Fetch headers replace them.
+    const headers: NonNullable<ReadOptions['headers']> & { authorization: string } = { authorization };
+    const result = await endpoint.post({ target: { route }, languages: requestLanguages(locale) }, { headers });
     if (result.status === 200 && result.data && 'document' in result.data) return { kind: 'ready', value: result.data };
     if (result.status === 202)
       return { kind: 'preparing', retryAfter: result.response.headers.get('retry-after') ?? '1' };

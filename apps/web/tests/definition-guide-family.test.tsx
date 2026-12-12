@@ -213,6 +213,8 @@ test('paged prefix browsing, exact lookup and selected Type ignore late results 
       await changeText(prefix, 'Bo');
       await act(async () => search.click());
       await render(component);
+      expect(host.textContent).toContain('Type 20');
+      expect(host.querySelector('[data-guide-directory]')?.getAttribute('aria-busy')).toBe('true');
       await changeText(prefix, 'Rec');
       await act(async () => search.click());
       await render(component);
@@ -246,6 +248,9 @@ test('paged prefix browsing, exact lookup and selected Type ignore late results 
         definitionText(recipeRead.descriptor.definition.labels, 'en').text,
       );
       expect(exactCalls).toEqual(['schema:Book', 'schema:Recipe']);
+      const chosen = host.querySelector('button[aria-current="true"]')!;
+      expect(chosen.textContent).toContain('schema:Recipe');
+      expect(chosen.getAttribute('aria-controls')).toBe(host.querySelector('[data-guide-selection]')!.id);
 
       const exact = host.querySelectorAll<HTMLInputElement>('input')[1]!;
       await changeText(exact, 'missing:type');

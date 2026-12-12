@@ -917,7 +917,18 @@ test('statement family owns labels, independent supplied parts, feedback, exact 
     await until(() => !window.document.querySelector('[role="alertdialog"]'));
     await until(() => window.document.activeElement === departure);
     expect(control(host, m.correction_year()).value).toBe('1946');
-    expect(control(host, m.correction_url(), 1).value).toBe(citation);
+    expect(control(host, m.correction_url(), 1).value).toBe(navigationCitation);
+    expect(unloadIsProtected()).toBe(true);
+
+    // Choosing a different statement on the same route also replaces this draft.
+    await act(async () => {
+      void router.navigate({ href: '/edit?property=schema%3Aisbn&statement=' + crypto.randomUUID() });
+    });
+    await until(() => !!window.document.querySelector('[role="alertdialog"]'));
+    await click(window.document.querySelector('[role="alertdialog"]')!, m.thread_authoring_stay());
+    await until(() => !window.document.querySelector('[role="alertdialog"]'));
+    expect(router.state.location.searchStr).toBe('');
+    expect(control(host, m.correction_url(), 1).value).toBe(navigationCitation);
     expect(unloadIsProtected()).toBe(true);
     await act(async () => {
       departure.focus();

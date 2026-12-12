@@ -42,9 +42,9 @@ const loaded: CatalogueReportsPageState = {
     state: 'loaded',
     subject: {
       id: subjectId,
-      label: 'Reported catalogue entry',
-      description: 'A current catalogue description.',
-      type: 'schema:Thing',
+      label: 'Night Train — illustrated edition',
+      description: 'The first illustrated printing of the railway stories, with a foreword by the translator.',
+      type: 'schema:Book',
     },
   },
   reason: '',
@@ -70,9 +70,9 @@ function LoadedStory({ args }: { args: CatalogueReportsViewProps }) {
                   state: 'loaded',
                   subject: {
                     id: report.target.id,
-                    label: 'Selected current Subject',
+                    label: 'The bridges of the north coast',
                     description: null,
-                    type: 'schema:Thing',
+                    type: 'schema:Book',
                   },
                 },
                 action: { state: 'idle' },
@@ -155,11 +155,19 @@ export const Loaded: Story = {
   play: async ({ canvasElement, args }) => {
     const view = within(canvasElement);
     const selection = view.getByRole('button', { name: new RegExp(otherSubjectId) });
-    await userEvent.click(selection);
-    await expect(view.getByText('Repeated promotional content.')).toBeVisible();
+    selection.focus();
+    await userEvent.keyboard('{Enter}');
+    const submission = within(view.getByRole('article', { name: m.moderation_queue_submission() }));
+    await expect(submission.getByRole('heading', { name: m.report_spam() })).toHaveFocus();
+    await expect(submission.getByText('Repeated promotional content.')).toBeVisible();
+    await expect(submission.queryByRole('textbox')).toBeNull();
+    await userEvent.click(view.getByRole('button', { name: m.rw_casework_back_to_list() }));
+    await expect(selection).toHaveFocus();
     await userEvent.click(view.getByRole('button', { name: new RegExp(subjectId) }));
     await userEvent.click(view.getByRole('button', { name: m.moderation_dismiss() }));
-    await expect(view.getByRole('status')).toHaveTextContent(m.moderation_dismissed());
+    await expect(view.getByRole('region', { name: m.decision_current_outcome() })).toHaveTextContent(
+      m.moderation_dismissed(),
+    );
     await expect(args.onSelect).toHaveBeenCalledWith(reports[1]!.id);
     await expect(args.onSelect).toHaveBeenCalledWith(reports[0]!.id);
     await expect(args.onAct).toHaveBeenCalledWith('dismiss', reports[0]!.id);
@@ -191,5 +199,40 @@ export const Retry: Story = {
     const view = within(canvasElement);
     await userEvent.click(view.getByRole('button', { name: m.moderation_queue_retry() }));
     await expect(args.onRetryPage).toHaveBeenCalledTimes(1);
+  },
+};
+
+export const UncertainVisibility: Story = {
+  tags: ['interaction'],
+  args: {
+    page: {
+      ...loaded,
+      selectedId: reports[1]!.id,
+      subject: { state: 'unavailable' },
+      command: {
+        report: reports[0]!,
+        input: {
+          action: 'hide',
+          subjectId,
+          reportId: reports[0]!.id,
+          idempotencyKey: 'story-retry',
+          reason: 'The street address belongs to a private home.',
+        },
+      },
+      action: { state: 'uncertain' },
+    },
+    onSelectKind: fn(),
+  },
+  play: async ({ canvasElement, args }) => {
+    const view = within(canvasElement);
+    const command = within(view.getByRole('region', { name: m.catalogue_reports_hide_subject() }));
+    await expect(command.getByText(reports[0]!.id, { exact: true })).toBeVisible();
+    await expect(command.getByText('The street address belongs to a private home.')).toBeVisible();
+    await expect(view.getByRole('button', { name: m.threads_next_page() })).toBeDisabled();
+    await expect(view.getByRole('button', { name: m.catalogue_reports_account_reports() })).toBeDisabled();
+    await expect(view.queryByRole('textbox')).toBeNull();
+    await userEvent.click(command.getByRole('button', { name: m.moderation_queue_retry_action() }));
+    await expect(args.onRetryAction).toHaveBeenCalledOnce();
+    await expect(args.onAct).not.toHaveBeenCalled();
   },
 };

@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
+import { subjectHref } from '../subject/subject-href';
 import { AppShell } from '../shell/shell';
 import { PatternStory } from './page';
 import { ContinueExample, continueExamples } from './library-continue/example';
@@ -58,13 +59,22 @@ export const FractionProgress: Story = {
       'href',
       `/${getLocale()}/library/progress/${encodeURIComponent(session.sessionId)}`,
     );
-    await userEvent.click(
-      view.getByRole('button', {
-        name: m.home_continue_actions({ title: continueExamples[0]!.label }),
-      }),
+    const entry = continueExamples[0]!;
+    const name = m.home_continue_actions({ title: entry.label });
+    const trigger = view.getByRole('button', { name });
+    await userEvent.click(trigger);
+    const sheet = window.matchMedia('(max-width: 767px)').matches || window.matchMedia('(pointer: coarse)').matches;
+    const panel = await within(canvasElement.ownerDocument.body).findByRole(sheet ? 'dialog' : 'menu', { name });
+    const subject = await within(panel).findByRole(sheet ? 'link' : 'menuitem', {
+      name: m.home_continue_open_subject(),
+    });
+    await waitFor(() => expect(subject).toBeVisible());
+    await expect(subject).toHaveAttribute(
+      'href',
+      subjectHref({ id: entry.subjectId, label: entry.label }, getLocale()).href,
     );
-    await expect(await within(document.body).findByText(m.home_continue_open_subject())).toBeVisible();
     await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(view.getByRole('button', { name })).toHaveFocus());
   },
 };
 export const PositionOnlyProgress: Story = {

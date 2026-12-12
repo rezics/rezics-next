@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "example.starlight-folders",
+  "version": "1.0.0",
+  "name": "Starlight folders",
+  "description": "Two additional content folders with different rules and no custom code.",
+  "contributes": {
+    "loaders": [
+      {
+        "id": "packs",
+        "title": "Ordered packs",
+        "game": "example.starlight/game",
+        "directory": "Packs",
+        "extensions": [".pak"],
+        "strategy": "list",
+        "stateFile": "enabled.txt"
+      },
+      {
+        "id": "skins",
+        "title": "Skins",
+        "game": "example.starlight/game",
+        "directory": "Skins",
+        "extensions": [".skin"],
+        "strategy": "rename"
+      }
+    ]
+  }
+}

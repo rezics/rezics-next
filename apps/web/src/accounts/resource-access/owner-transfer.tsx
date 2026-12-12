@@ -1,4 +1,5 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { useAccessDraft } from './departure';
 import type { AccessDraftStore } from './draft';
 import { recipientRequest } from './request';
@@ -39,7 +40,7 @@ export function IdentityFacts({ entries }: { entries: ReadonlyArray<readonly [st
 export function IdentityDetails({ entries }: { entries: ReadonlyArray<readonly [string, string | number]> }) {
   return (
     <details className="min-w-0" aria-label={m.access_identity_details()}>
-      <NativeDisclosureSummary className="cursor-pointer content-center py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring">
+      <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
         {m.access_identity_details()}
       </NativeDisclosureSummary>
       <IdentityFacts entries={entries} />
@@ -111,10 +112,13 @@ function OwnerTransferReview({
   const [finding, setFinding] = useState(false);
   const [error, setError] = useState(false);
   const [review, setReview] = useState<Review | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useLoadingFeedback(finding);
   const active = useRef(true);
   const request = useRef(0);
   const requestAbort = useRef<AbortController | null>(null);
   useLayoutEffect(() => {
+    heading.current?.focus();
     active.current = true;
     return () => {
       active.current = false;
@@ -174,8 +178,16 @@ function OwnerTransferReview({
     }
   };
   return (
-    <section className="space-y-4 rounded-xl bg-muted/40 p-4 sm:p-6" aria-labelledby="owner-transfer-heading">
-      <h2 id="owner-transfer-heading" className="text-lg font-semibold">
+    <section
+      className="min-w-0 space-y-4 border-y border-border py-5 wrap-anywhere [&_button]:h-auto [&_button]:min-h-11 [&_button]:max-w-full [&_button]:whitespace-normal"
+      aria-labelledby="owner-transfer-heading"
+    >
+      <h2
+        id="owner-transfer-heading"
+        ref={heading}
+        tabIndex={-1}
+        className="scroll-mt-24 text-lg font-semibold focus-visible:outline-2 focus-visible:outline-ring"
+      >
         {m.access_transfer_owner()}
       </h2>
       <p className="break-words [overflow-wrap:anywhere]">{m.access_transfer_source({ name: source })}</p>
@@ -183,9 +195,15 @@ function OwnerTransferReview({
       <p className="text-sm text-muted-foreground">{m.access_transfer_responsibility()}</p>
       <Field>
         <FieldLabel htmlFor="owner-transfer-handle">{m.access_handle()}</FieldLabel>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex max-w-xl flex-wrap gap-2">
           <Input
             id="owner-transfer-handle"
+            className="min-h-11 min-w-32 flex-1"
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+              event.preventDefault();
+              if (!finding && handle.trim()) void lookup();
+            }}
             value={handle}
             autoComplete="off"
             maxLength={64}
@@ -198,8 +216,8 @@ function OwnerTransferReview({
             {m.access_find_account()}
           </Button>
         </div>
-        <FieldDescription className="[overflow-wrap:anywhere]">
-          {recipient ? target : m.access_confirm_identity()}
+        <FieldDescription aria-live="polite" className="[overflow-wrap:anywhere]">
+          {finding ? m.access_loading() : recipient ? target : m.access_confirm_identity()}
         </FieldDescription>
       </Field>
       <IdentityDetails entries={facts} />

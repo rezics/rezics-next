@@ -55,18 +55,19 @@ import {
   type AuthoredTransport,
 } from './authored-field';
 import { presentStatementViolations, type StatementFeedback } from './statement-validation-presentation';
+import { ProfileSections, profileTarget } from './profile-sections';
 import type { StatementInput } from './statement-editor';
 
 // Match the caller-level phone targets while retaining dense fine-pointer desktop controls.
-const actionClassName = 'h-auto min-h-7 max-w-full whitespace-normal break-words';
-const inputClassName = 'min-w-0';
+const actionClassName = 'h-auto min-h-11 max-w-full whitespace-normal text-start [overflow-wrap:anywhere]';
+const inputClassName = 'min-h-11 min-w-0';
 // Keep the shared Select trigger at the same phone target size as its neighboring fields.
-const selectClassName = 'min-w-0 max-w-full';
+const selectClassName = 'h-auto min-h-11 min-w-0 max-w-full whitespace-normal [overflow-wrap:anywhere]';
 const labelClassName = 'min-w-0 max-w-full whitespace-normal [overflow-wrap:anywhere]';
 const linkClassName =
   'inline-flex max-w-full items-center whitespace-normal text-primary underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 const summaryClassName =
-  'cursor-pointer text-sm [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'min-h-10 cursor-pointer content-center text-sm font-medium [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 const useFocusLayoutEffect = typeof document === 'undefined' ? useEffect : useLayoutEffect;
 
 type ReadRecoveryFocus = {
@@ -85,7 +86,7 @@ function Provenance({ body, locale }: { body: AuthoredBody | null | undefined; l
   const o = { locale: locale as never };
   const document = body.document;
   return (
-    <div className="space-y-2 text-sm text-muted-foreground [overflow-wrap:anywhere]">
+    <div className="flex min-w-0 flex-wrap gap-x-6 gap-y-1 text-sm leading-6 text-muted-foreground [overflow-wrap:anywhere]">
       <p>
         {m.authored_language({}, o)}: {document.language}
       </p>
@@ -97,7 +98,7 @@ function Provenance({ body, locale }: { body: AuthoredBody | null | undefined; l
             ? document.rights.license
             : ''}
       </p>
-      {'rights' in document && <p>{document.rights.attribution}</p>}
+      {'rights' in document && <p className="basis-full">{document.rights.attribution}</p>}
     </div>
   );
 }
@@ -117,7 +118,7 @@ function Body({
   const document = body.document;
   return (
     <div className="min-w-0 space-y-3 [overflow-wrap:anywhere]">
-      <div lang={document.language}>
+      <div lang={document.language} dir="auto" className="max-w-prose leading-7">
         <DocumentBody
           document={document.body!}
           locale={locale}
@@ -299,6 +300,10 @@ function AuthoredFieldLive({
   const selectedBoundary = useRef<HTMLElement>(null);
   const emptyBoundary = useRef<HTMLParagraphElement>(null);
   const draftBoundary = useRef<HTMLFormElement>(null);
+  const stageBoundary = useRef<HTMLElement>(null);
+  useFocusLayoutEffect(() => {
+    if (stage !== 'compose' && visible && work.live()) stageBoundary.current?.focus();
+  }, [stage]);
   const compositionFocus = useRef<HTMLElement | null>(null);
   const restoreCompositionFocus = useRef(false);
   const readFailureBoundary = useRef<HTMLParagraphElement>(null);
@@ -694,6 +699,67 @@ function AuthoredFieldLive({
     }
   }
 
+  // A permission reread updates this visit. Only a replacement from the parent replaces the initial observation.
+  async function verifyReview(prepared: PreparedReview) {
+    if (running.current || !readingLive() || preparedReview.current !== prepared) return;
+    running.current = true;
+    setBusy(true);
+    try {
+      const latest = await transport.read(property || undefined, session.current);
+      if (!readingLive()) return;
+      if (!latest.ok) {
+        setActionReadUnavailable(true);
+        setReadFailure(latest.reason);
+        setCurrent(undefined);
+        setProposalBody(undefined);
+        setComparisonCurrent(undefined);
+        setReviewing(false);
+        dispatch({ type: 'read', read: latest, reviewDraft: false });
+        return;
+      }
+      session.current = latest.session ?? session.current;
+      setCurrent(latest);
+      setActionReadUnavailable(
+        nativeOperationAvailability(latest.actions.context, 'statement:propose', 'subject.propose') === 'unavailable',
+      );
+      dispatch({ type: 'read', read: latest, reviewDraft: false });
+      setReadFailure(undefined);
+      if (
+        prepared.reader !== work.reader ||
+        prepared.subject !== latest.public.subject.id ||
+        prepared.subjectRevision !== latest.public.subject.revision ||
+        prepared.property !== property ||
+        prepared.property !== latest.property ||
+        prepared.releaseDigest !== latest.releaseDigest ||
+        !authoredProperties(latest.release, latest.public.subject.type).includes(prepared.property)
+      ) {
+        preparedReview.current = undefined;
+        setPrepared(undefined);
+        setStage('compose');
+        return;
+      }
+      return (
+        preparedReview.current === prepared &&
+        nativeOperationAvailability(latest.actions.context, 'statement:propose', 'subject.propose') === 'allowed'
+      );
+    } catch {
+      if (readingLive()) {
+        setActionReadUnavailable(true);
+        setCurrent(undefined);
+        setProposalBody(undefined);
+        setComparisonCurrent(undefined);
+        setReviewing(false);
+        dispatch({ type: 'read', read: { ok: false, reason: 'unavailable' }, reviewDraft: false });
+      }
+      return;
+    } finally {
+      if (readingLive()) {
+        running.current = false;
+        setBusy(false);
+      }
+    }
+  }
+
   async function submit() {
     if (
       !readingLive() ||
@@ -716,60 +782,8 @@ function AuthoredFieldLive({
         prepared.property !== property
       )
         return;
-      running.current = true;
-      setBusy(true);
-      try {
-        const latest = await transport.read(property || undefined, session.current);
-        if (!readingLive()) return;
-        if (!latest.ok) {
-          setActionReadUnavailable(true);
-          setReadFailure(latest.reason);
-          setCurrent(undefined);
-          setProposalBody(undefined);
-          setComparisonCurrent(undefined);
-          setReviewing(false);
-          dispatch({ type: 'read', read: latest, reviewDraft: false });
-          return;
-        }
-        session.current = latest.session ?? session.current;
-        setCurrent(latest);
-        setMetadata(latest);
-        setActionReadUnavailable(
-          nativeOperationAvailability(latest.actions.context, 'statement:propose', 'subject.propose') === 'unavailable',
-        );
-        dispatch({ type: 'read', read: latest, reviewDraft: false });
-        setReadFailure(undefined);
-        if (
-          prepared.reader !== work.reader ||
-          prepared.subject !== latest.public.subject.id ||
-          prepared.subjectRevision !== latest.public.subject.revision ||
-          prepared.property !== property ||
-          prepared.releaseDigest !== latest.releaseDigest ||
-          !authoredProperties(latest.release, latest.public.subject.type).includes(prepared.property)
-        ) {
-          preparedReview.current = undefined;
-          setPrepared(undefined);
-          setStage('compose');
-          return;
-        }
-        if (nativeOperationAvailability(latest.actions.context, 'statement:propose', 'subject.propose') !== 'allowed')
-          return;
-      } catch {
-        if (readingLive()) {
-          setActionReadUnavailable(true);
-          setCurrent(undefined);
-          setProposalBody(undefined);
-          setComparisonCurrent(undefined);
-          setReviewing(false);
-          dispatch({ type: 'read', read: { ok: false, reason: 'unavailable' }, reviewDraft: false });
-        }
+      if (!(await verifyReview(prepared)) || !readingLive() || preparedReview.current !== prepared || running.current)
         return;
-      } finally {
-        if (readingLive()) {
-          running.current = false;
-          setBusy(false);
-        }
-      }
       request = {
         id: prepared.subject,
         key: crypto.randomUUID(),
@@ -915,9 +929,14 @@ function AuthoredFieldLive({
           )}
         </div>
       </details>
-      <p className="text-sm text-muted-foreground">
-        {m.authored_language({}, o)}: {selectedLanguage(current) ?? m.authored_body_unavailable({}, o)}
-      </p>
+      {(!current.body?.ok ||
+        current.body.document.availability !== 'available' ||
+        !current.body.document.body ||
+        current.body.document.language !== selectedLanguage(current)) && (
+        <p className="text-sm text-muted-foreground">
+          {m.authored_language({}, o)}: {selectedLanguage(current) ?? m.authored_body_unavailable({}, o)}
+        </p>
+      )}
       <Provenance body={current.body} locale={locale} />
     </>
   );
@@ -925,11 +944,12 @@ function AuthoredFieldLive({
   const selectedSection = current && (
     <section
       ref={selectedBoundary}
+      id={formId + '-selected'}
       aria-label={selectedHeading}
       tabIndex={-1}
-      className="focus-visible:outline-2 focus-visible:outline-ring"
+      className={profileTarget}
     >
-      <ContentItemFrame as="div" className="min-w-0 space-y-3 p-4">
+      <ContentItemFrame as="div" className="min-w-0 space-y-3 py-2">
         <ContentItemHeading className="text-lg font-semibold">{selectedHeading}</ContentItemHeading>
         {current.selected ? (
           spoilerLevel(current.selected) > 0 ? (
@@ -968,15 +988,15 @@ function AuthoredFieldLive({
   );
   const stageNavigation = (
     <nav aria-label={m.authored_steps({}, o)}>
-      <ol className="flex flex-wrap gap-2">
+      <ol className="grid min-w-0 grid-cols-3 gap-1 text-sm [&_button]:w-full [&_button]:px-2 [&_button]:text-center [&_button[aria-current]]:opacity-100">
         <li>
           <Button
             data-authored-step
             type="button"
-            variant={stage === 'compose' ? 'default' : 'outline'}
+            variant={stage === 'compose' ? 'secondary' : 'ghost'}
             className={actionClassName}
             aria-current={stage === 'compose' ? 'step' : undefined}
-            disabled={stage === 'compose'}
+            disabled={busy || stage === 'compose'}
             onClick={returnToCompose}
           >
             {m.authored_compose_step({}, o)}
@@ -986,10 +1006,10 @@ function AuthoredFieldLive({
           <Button
             data-authored-step
             type="button"
-            variant={stage === 'preview' ? 'default' : 'outline'}
+            variant={stage === 'preview' ? 'secondary' : 'ghost'}
             className={actionClassName}
             aria-current={stage === 'preview' ? 'step' : undefined}
-            disabled={!prepared || stage === 'preview'}
+            disabled={busy || !prepared || stage === 'preview'}
             onClick={() => preparedReview.current && readingLive() && setStage('preview')}
           >
             {m.authored_preview_step({}, o)}
@@ -999,10 +1019,10 @@ function AuthoredFieldLive({
           <Button
             data-authored-step
             type="button"
-            variant={stage === 'review' ? 'default' : 'outline'}
+            variant={stage === 'review' ? 'secondary' : 'ghost'}
             className={actionClassName}
             aria-current={stage === 'review' ? 'step' : undefined}
-            disabled={!prepared || stage === 'review'}
+            disabled={busy || !prepared || stage === 'review'}
             onClick={() => preparedReview.current && readingLive() && setStage('review')}
           >
             {m.authored_review_step({}, o)}
@@ -1013,35 +1033,45 @@ function AuthoredFieldLive({
   );
 
   return (
-    <article className="mx-auto min-w-0 w-full max-w-4xl space-y-6 p-4 [overflow-wrap:anywhere] sm:p-6">
+    <article className="mx-auto w-full min-w-0 max-w-4xl space-y-5 px-4 py-5 [overflow-wrap:anywhere] sm:px-6 sm:py-8">
       {navigation}
       <header className="space-y-2">
-        <h1 className="text-2xl font-semibold">{m.authored_title({}, o)}</h1>
         {current && (
-          <p>
+          <p className="flex min-w-0 flex-wrap items-baseline gap-x-3 text-sm">
             <a
               className={linkClassName}
+              lang={pageText(current.public.subject.labels, locale).lang}
               href={subjectHref({ id: current.public.subject.id, label: title }, locale).href}
             >
               {title || m.subject_value_unlabelled({}, o)}
             </a>
-            <span className="ml-3 text-sm text-muted-foreground">
+            <span
+              className="text-muted-foreground"
+              lang={pageText(current.release.types[current.public.subject.type]?.labels, locale).lang}
+            >
               {pageText(current.release.types[current.public.subject.type]?.labels, locale).text}
             </span>
           </p>
         )}
-        <p className="text-sm text-muted-foreground">{m.authored_intro({}, o)}</p>
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{m.authored_title({}, o)}</h1>
+        {property && <p className="max-w-prose text-sm leading-6 text-muted-foreground">{m.authored_intro({}, o)}</p>}
       </header>
-      {stageNavigation}
+      {property && (current || command) && stageNavigation}
       {current && !proposed && !command && proposalAllowed !== true && (
-        <div role="status" className="space-y-2 rounded-lg bg-muted/40 p-3">
+        <div
+          role="status"
+          className="flex flex-wrap items-center gap-3 border-s-2 border-border ps-4 text-sm leading-6"
+        >
           <p>{proposalAllowed === false ? m.authored_action_denied({}, o) : m.authored_actions_unavailable({}, o)}</p>
           <Button
             type="button"
             variant="outline"
             className={actionClassName}
             disabled={busy}
-            onClick={() => void refresh(property, false, false)}
+            onClick={() => {
+              if (stage === 'review' && prepared) void verifyReview(prepared);
+              else void refresh(property, false, false);
+            }}
           >
             {m.authored_check_actions({}, o)}
           </Button>
@@ -1113,6 +1143,16 @@ function AuthoredFieldLive({
               </SelectContent>
             </Select>
           </Field>
+          {draft && failure !== 'denied' && (
+            <ProfileSections
+              title={m.authored_title({}, o)}
+              locale={locale}
+              sections={[
+                { id: formId + '-selected', label: selectedHeading },
+                { id: formId + '-replacement', label: m.authored_replacement({}, o) },
+              ]}
+            />
+          )}
           {selectedSection}
         </>
       )}
@@ -1121,7 +1161,8 @@ function AuthoredFieldLive({
           {(current || command) && draft && failure !== 'denied' && (
             <form
               ref={draftBoundary}
-              className="min-w-0"
+              id={formId + '-replacement'}
+              className={profileTarget + ' border-t border-border pt-5'}
               hidden={stage !== 'compose'}
               aria-labelledby={ids.draft}
               aria-describedby={ids.draftHint}
@@ -1257,23 +1298,25 @@ function AuthoredFieldLive({
                     <FieldLabel
                       id={`${ids.original}-label`}
                       htmlFor={ids.original}
-                      className="min-w-0 max-w-full whitespace-normal break-words"
+                      className="min-h-11 min-w-0 max-w-full whitespace-normal break-words"
                     >
                       {labels.original}
                     </FieldLabel>
                   </Field>
-                  <p role="status" className="text-sm text-muted-foreground">
-                    {proposed
-                      ? proposalSelected
-                        ? m.candidate_selected({}, o)
-                        : m.authored_submitted({}, o)
-                      : m.authored_draft({}, o)}
-                  </p>
+                  {stage === 'compose' && (
+                    <p role="status" className="text-sm text-muted-foreground">
+                      {proposed
+                        ? proposalSelected
+                          ? m.candidate_selected({}, o)
+                          : m.authored_submitted({}, o)
+                        : m.authored_draft({}, o)}
+                    </p>
+                  )}
                   {!proposed && (
                     <Button
                       data-authored-step
                       type="button"
-                      className="h-auto min-h-7 max-w-full whitespace-normal break-words"
+                      className={actionClassName}
                       disabled={locked}
                       onClick={preparePreview}
                     >
@@ -1333,11 +1376,16 @@ function AuthoredFieldLive({
             </form>
           )}
           {prepared && current && stage === 'preview' && (
-            <section aria-label={m.authored_preview_step({}, o)} className="min-w-0 space-y-4">
+            <section
+              ref={stageBoundary}
+              tabIndex={-1}
+              aria-label={m.authored_preview_step({}, o)}
+              className={profileTarget + ' space-y-4'}
+            >
               <ContentItemHeading className="text-xl font-semibold">
                 {m.authored_preview_step({}, o)}
               </ContentItemHeading>
-              <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+              <div className="grid min-w-0 gap-6 divide-y divide-border lg:grid-cols-2 lg:divide-x lg:divide-y-0 lg:[&>*:first-child]:pe-6">
                 <DraftReviewCard
                   prepared={prepared}
                   current={current}
@@ -1347,7 +1395,13 @@ function AuthoredFieldLive({
                 {selectedSection}
               </div>
               <div className="flex flex-wrap gap-3">
-                <Button type="button" variant="outline" className={actionClassName} onClick={returnToCompose}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className={actionClassName}
+                  disabled={busy}
+                  onClick={returnToCompose}
+                >
                   {m.authored_edit_draft({}, o)}
                 </Button>
                 <Button
@@ -1362,11 +1416,16 @@ function AuthoredFieldLive({
             </section>
           )}
           {prepared && current && stage === 'review' && (
-            <section aria-label={m.authored_continue_review({}, o)} className="min-w-0 space-y-4">
+            <section
+              ref={stageBoundary}
+              tabIndex={-1}
+              aria-label={m.authored_continue_review({}, o)}
+              className={profileTarget + ' space-y-4'}
+            >
               <ContentItemHeading className="text-xl font-semibold">
                 {m.authored_continue_review({}, o)}
               </ContentItemHeading>
-              <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+              <div className="grid min-w-0 gap-6 divide-y divide-border lg:grid-cols-2 lg:divide-x lg:divide-y-0 lg:[&>*:first-child]:pe-6">
                 <DraftReviewCard
                   prepared={prepared}
                   current={current}
@@ -1375,11 +1434,17 @@ function AuthoredFieldLive({
                 />
                 {selectedSection}
               </div>
-              <p className="text-sm text-muted-foreground">{m.authored_submit_notice({}, o)}</p>
+              {!proposed && <p className="text-sm text-muted-foreground">{m.authored_submit_notice({}, o)}</p>}
               {proposed && <p role="status">{m.authored_submitted({}, o)}</p>}
               <div className="flex flex-wrap gap-3">
                 {!proposed && (
-                  <Button type="button" variant="outline" className={actionClassName} onClick={returnToCompose}>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className={actionClassName}
+                    disabled={busy}
+                    onClick={returnToCompose}
+                  >
                     {m.authored_edit_draft({}, o)}
                   </Button>
                 )}
@@ -1387,16 +1452,14 @@ function AuthoredFieldLive({
                   type="button"
                   variant="outline"
                   className={actionClassName}
-                  disabled={!prepared || !readingLive()}
+                  disabled={busy || !prepared || !readingLive()}
                   onClick={returnToPreview}
                 >
                   {m.authored_back_to_preview({}, o)}
                 </Button>
-                {!proposed && (command || proposalAllowed === true) && (
+                {!proposed && !command && proposalAllowed === true && (
                   <Button type="button" className={actionClassName} disabled={locked} onClick={() => void submit()}>
-                    {command && failure === 'unavailable'
-                      ? m.correction_retry({}, o)
-                      : m.authored_submit_contribution({}, o)}
+                    {m.authored_submit_contribution({}, o)}
                   </Button>
                 )}
               </div>

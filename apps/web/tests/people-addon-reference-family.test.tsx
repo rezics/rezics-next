@@ -504,7 +504,8 @@ test('People credit and Addon base references share installed parts without chan
       containment(identity);
       expect(within(identity).getByRole('heading', { level: 2, name: addonTitle }).textContent).toBe(addonTitle);
       expect(within(frame()).getByRole('heading', { level: 3, name: workTitle }).textContent).toBe(workTitle);
-      expect(frame().closest('section')?.querySelector('h2')?.textContent).toBe(m.addon_base());
+      expect(frame().closest('section')?.querySelector('h2')?.textContent).toBe(m.addon_base_context_title());
+      expect(within(host).getByRole('heading', { name: m.addon_base_current_title() })).toBeDefined();
       expect(within(frame()).getByRole('link', { name: workTitle }).getAttribute('href')).toBe(
         subjectHref({ id: addonWorkId, label: workTitle }, 'en').href,
       );
@@ -547,8 +548,8 @@ test('People credit and Addon base references share installed parts without chan
       for (const session of ['signed-out', 'unknown', 'unavailable'] as const) {
         await render(addOn(session), session, false);
         await waitFor(() => expect(frame()).not.toBeNull());
-        expect(host.querySelector('form')).not.toBeNull();
-        expect(host.querySelector('form')?.closest('[hidden]')).not.toBeNull();
+        expect(host.querySelector('form, [data-addon-classification], [data-slot="specialist-task"]')).toBeNull();
+        expect(within(host).getByRole('heading', { name: m.candidate_current() })).toBeDefined();
         expect(within(host).queryByRole('button', { name: m.facts_submit() })).toBeNull();
         expect(within(frame()).getByRole('link', { name: workTitle })).toBeDefined();
       }

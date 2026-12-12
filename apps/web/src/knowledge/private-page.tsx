@@ -106,12 +106,6 @@ import {
 import type { KnowledgeNavigationFailure } from './navigation.ts';
 
 import { KnowledgePublicationPanel, type KnowledgePublicationOperations } from './publication-panel';
-import type {
-  KnowledgePublicationIntent,
-  KnowledgePublicationPreviewInput,
-  KnowledgePublicationPreviewResult,
-  KnowledgePublicationResult,
-} from './publication';
 import { KnowledgeNavigationReturnLink } from './navigation-return-link';
 import { knowledgeNavigationBinding, knowledgeOwnerExposureRevision } from './navigation-return';
 import { KnowledgeHistoryPanel } from './history-panel';
@@ -222,37 +216,28 @@ type LifecycleFocusRequest = {
   focusedTarget: HTMLElement;
 };
 
-export type KnowledgePrivateOperations = Readonly<{
-  lifecycle?: KnowledgeLifecycleOperations;
-  history?: KnowledgeHistoryOperations;
-  backlinks?: Pick<KnowledgeHistoryBacklinks, 'read' | 'readNotebooks'>;
-  inspectReference?: (
-    input: Parameters<ReferenceInspector>[0],
-    expected: Pick<Binding, 'viewer' | 'csrfToken'>,
-  ) => ReturnType<ReferenceInspector>;
-  prepare: (subjectId: string, expectedViewer: string) => Promise<KnowledgePrivatePreparation>;
-  read: (
-    address: KnowledgePrivateAddress,
-    expected: Pick<Binding, 'viewer' | 'csrfToken'>,
-  ) => Promise<KnowledgePrivateVisitRead>;
-  createNotebook: (intent: NotebookIntent) => Promise<PrivateOperationResult<KnowledgeNotebookReceipt>>;
-  listNotebooks: (
-    cursor: string | null,
-    expected: Pick<Binding, 'viewer' | 'csrfToken'>,
-  ) => Promise<NavigationRead<KnowledgeOwnedNotebooksPage>>;
-  readOutline: (
-    input: { notebookId: string; parentPlacementId: string | null; cursor: string | null; appliedSubjectId?: string },
-    expected: Pick<Binding, 'viewer' | 'csrfToken'>,
-  ) => Promise<NavigationRead<KnowledgeOutlinePage>>;
-  createDocument: (intent: DocumentIntent) => Promise<PrivateOperationResult<KnowledgeDocumentReceipt>>;
-  revise: (intent: RevisionIntent) => Promise<PrivateOperationResult<KnowledgeRevisionReceipt>>;
-  readPublishedRevision?: KnowledgePublicationOperations['readPublishedRevision'];
-  preview?: (
-    input: KnowledgePublicationPreviewInput,
-    expected: Pick<Binding, 'viewer' | 'csrfToken'>,
-  ) => Promise<KnowledgePublicationPreviewResult>;
-  selectPublication: (intent: KnowledgePublicationIntent) => Promise<KnowledgePublicationResult>;
-}>;
+export type KnowledgePrivateOperations = KnowledgePublicationOperations &
+  Readonly<{
+    lifecycle?: KnowledgeLifecycleOperations;
+    history?: KnowledgeHistoryOperations;
+    backlinks?: Pick<KnowledgeHistoryBacklinks, 'read' | 'readNotebooks'>;
+    inspectReference?: (
+      input: Parameters<ReferenceInspector>[0],
+      expected: Pick<Binding, 'viewer' | 'csrfToken'>,
+    ) => ReturnType<ReferenceInspector>;
+    prepare: (subjectId: string, expectedViewer: string) => Promise<KnowledgePrivatePreparation>;
+    createNotebook: (intent: NotebookIntent) => Promise<PrivateOperationResult<KnowledgeNotebookReceipt>>;
+    listNotebooks: (
+      cursor: string | null,
+      expected: Pick<Binding, 'viewer' | 'csrfToken'>,
+    ) => Promise<NavigationRead<KnowledgeOwnedNotebooksPage>>;
+    readOutline: (
+      input: { notebookId: string; parentPlacementId: string | null; cursor: string | null; appliedSubjectId?: string },
+      expected: Pick<Binding, 'viewer' | 'csrfToken'>,
+    ) => Promise<NavigationRead<KnowledgeOutlinePage>>;
+    createDocument: (intent: DocumentIntent) => Promise<PrivateOperationResult<KnowledgeDocumentReceipt>>;
+    revise: (intent: RevisionIntent) => Promise<PrivateOperationResult<KnowledgeRevisionReceipt>>;
+  }>;
 
 function operationSourceId(operations: KnowledgePrivateOperations): number {
   let current = operationSources.get(operations);
@@ -511,12 +496,22 @@ function statusText(state: string, locale: string): string {
   }
 }
 
-function FailureNotice({ state, locale, retry }: { state: string; locale: string; retry?: (() => void) | undefined }) {
+function FailureNotice({
+  state,
+  locale,
+  retry,
+  command,
+}: {
+  state: string;
+  locale: string;
+  retry?: (() => void) | undefined;
+  command?: boolean;
+}) {
   const options = localeOptions(locale);
-  const isUnavailable = state === 'unavailable' || state === 'preparing';
+  const isStatus = !command && (state === 'unavailable' || state === 'preparing');
   return (
     <section
-      role={isUnavailable ? 'status' : 'alert'}
+      role={isStatus ? 'status' : 'alert'}
       className="min-w-0 space-y-4 border-t border-border pt-4 text-foreground"
       aria-live="polite"
     >
@@ -657,16 +652,20 @@ function bindingFromPreparation(
     : null;
 }
 
-function bindingFromRead(
+function admitVisitRead(
   result: KnowledgePrivateVisitRead,
   access: Extract<KnowledgePrivatePageAccess, { state: 'ready' }>,
-): Binding | null {
-  return result.state === 'ready' &&
-    result.viewer === access.viewer &&
-    result.csrfToken === access.csrfToken &&
-    result.credential.length > 0
-    ? immutable({ viewer: result.viewer, csrfToken: result.csrfToken, credential: result.credential })
-    : null;
+  address: KnowledgePrivateAddress,
+):
+  | Exclude<KnowledgePrivateVisitRead, { state: 'ready' }>
+  | { state: 'ready'; head: KnowledgePrivateHead; binding: Binding } {
+  if (result.state !== 'ready') return result;
+  const binding = bindingFromPreparation(result, access);
+  const { head } = result;
+  if (!binding || head.accountId !== binding.viewer) return { state: 'retired' };
+  if (head.notebookId !== address.notebookId || head.documentId !== address.documentId)
+    return { state: 'unavailable', status: 502 };
+  return { state: 'ready', head, binding };
 }
 
 function PrivateKnowledgeEditor({
@@ -912,6 +911,7 @@ function PrivateKnowledgeEditor({
       active.current = false;
       generation.current += 1;
       readSequence.current += 1;
+      readBusyRef.current = false;
     };
   }, []);
 
@@ -983,25 +983,18 @@ function PrivateKnowledgeEditor({
           return;
         }
         const child = address.child;
-        const result = await operations.read(
-          { notebookId: child.notebookId, documentId: child.parentDocumentId },
-          { viewer: access.viewer, csrfToken: access.csrfToken },
-        );
+        const parent = { notebookId: child.notebookId, documentId: child.parentDocumentId };
+        const read = await operations.read(parent, { viewer: access.viewer, csrfToken: access.csrfToken });
         if (!current()) return;
-        const next = bindingFromRead(result, access);
-        if (result.state !== 'ready' || !next) {
-          const state = result.state === 'ready' ? 'retired' : result.state;
+        const result = admitVisitRead(read, access, parent);
+        if (result.state !== 'ready') {
+          const { state } = result;
           if (state === 'retired' || state === 'signed-out' || state === 'denied') retire(state);
           setPreparationState(state);
           return;
         }
         const { placement, title } = result.head;
-        if (
-          result.head.notebookId !== child.notebookId ||
-          result.head.documentId !== child.parentDocumentId ||
-          !placement ||
-          placement.placementId !== child.parentPlacementId
-        ) {
+        if (!placement || placement.placementId !== child.parentPlacementId) {
           setPreparationState('not-found');
           return;
         }
@@ -1018,7 +1011,7 @@ function PrivateKnowledgeEditor({
           structureRevisionId: placement.structureRevisionId,
         });
         setDestinationReviewed(false);
-        setBinding(next);
+        setBinding(result.binding);
         setPreparationState('ready');
         return;
       }
@@ -1030,6 +1023,7 @@ function PrivateKnowledgeEditor({
         setPreparationState('ready');
       } else {
         setBinding(null);
+        if (result.state === 'ready') return retire();
         setPreparationState(result.state);
         if (result.state === 'retired' || result.state === 'signed-out') retire(result.state);
       }
@@ -1057,7 +1051,7 @@ function PrivateKnowledgeEditor({
 
   function resumeAddress(): KnowledgePrivateAddress | null {
     if (createdAddress) return createdAddress;
-    return address.kind === 'resume' ? address : null;
+    return address.kind === 'resume' ? { notebookId: address.notebookId, documentId: address.documentId } : null;
   }
 
   async function readCurrent(
@@ -1078,11 +1072,11 @@ function PrivateKnowledgeEditor({
     if (purpose === 'readback') setReadbackState('preparing');
     if (purpose === 'conflict') setConflictReadFailure(null);
     try {
-      const result = await operations.read(currentAddress, { viewer: access.viewer, csrfToken: access.csrfToken });
+      const read = await operations.read(currentAddress, { viewer: access.viewer, csrfToken: access.csrfToken });
       if (!active.current || readSequence.current !== sequence) return;
-      const nextBinding = bindingFromRead(result, access);
-      if (result.state === 'ready' && nextBinding) {
-        setBinding(nextBinding);
+      const result = admitVisitRead(read, access, currentAddress);
+      if (result.state === 'ready') {
+        setBinding(result.binding);
         if (purpose === 'initial' || !head) {
           setHead(result.head);
           setHeadLifecycleRevision(lifecycle.revision);
@@ -1107,7 +1101,7 @@ function PrivateKnowledgeEditor({
           }
         }
       } else {
-        const state = result.state === 'ready' ? 'retired' : result.state;
+        const { state } = result;
         if (state === 'retired' || state === 'signed-out' || state === 'denied') {
           retire(state);
           return;
@@ -1674,7 +1668,7 @@ function PrivateKnowledgeEditor({
           inspect={
             binding && operations.inspectReference ? (input) => operations.inspectReference!(input, binding) : undefined
           }
-          anchorSubjectId={anchorSubjectId}
+          {...(anchorSubjectId === undefined ? {} : { anchorSubjectId })}
         />
         {destination && existing ? (
           <KnowledgeDestinationReview locale={locale} destination={destination} subjectIds={subjectIds} />
@@ -1699,7 +1693,7 @@ function PrivateKnowledgeEditor({
         {documentCreateState === 'conflict' ? (
           <FailureNotice state="conflict" locale={locale} />
         ) : documentFailure ? (
-          <FailureNotice state={documentCreateState} locale={locale} />
+          <FailureNotice command state={documentCreateState} locale={locale} />
         ) : null}
         {documentCreateState === 'conflict' ? (
           <p role="status" className="break-words">
@@ -1812,7 +1806,7 @@ function PrivateKnowledgeEditor({
               onChange={choosePlacement}
             />
           ) : null}
-          {childAddress ? (
+          {address.child ? (
             <div className="min-w-0 space-y-5">
               {destination && !destinationReviewed ? (
                 <Button
@@ -1906,7 +1900,7 @@ function PrivateKnowledgeEditor({
                 {access.createNotebook !== 'available' && !notebookReceipt ? (
                   <FailureNotice state={access.createNotebook} locale={locale} />
                 ) : null}
-                {notebookFailure ? <FailureNotice state={notebookState} locale={locale} /> : null}
+                {notebookFailure ? <FailureNotice command state={notebookState} locale={locale} /> : null}
                 <Button
                   type="submit"
                   className={controlClass}
@@ -2052,20 +2046,19 @@ function PrivateKnowledgeEditor({
 
   const dirty = !sameDraft(draft, copyDraft(head));
   const revisionBusy = pending && revisionState === 'pending';
+  const formLocked = !!revisionIntent || revisionBusy || lifecycle.locked || access.revise !== 'available';
   const canSave =
-    access.revise === 'available' &&
+    !formLocked &&
     !editorPending &&
     referenceIssues(draft).length === 0 &&
     !!draft.title.trim() &&
     dirty &&
     !pending &&
     !publicationBusy &&
-    !lifecycle.locked &&
     !requiresHeadReview &&
     (!revisionReceipt || readbackState === 'ready');
   const canReplay = !!revisionIntent && !pending && !publicationBusy && !lifecycle.locked;
   const showRevisionFailure = !['idle', 'pending', 'acknowledged'].includes(revisionState);
-  const formLocked = !!revisionIntent || revisionBusy || lifecycle.locked || access.revise !== 'available';
   const canRestoreVersion =
     !dirty &&
     !editorPending &&
@@ -2162,7 +2155,7 @@ function PrivateKnowledgeEditor({
           {revisionState === 'conflict' ? <FailureNotice state="conflict" locale={locale} /> : null}
           {conflictReadFailure ? <FailureNotice state={conflictReadFailure} locale={locale} /> : null}
           {showRevisionFailure && revisionState !== 'conflict' ? (
-            <FailureNotice state={revisionState} locale={locale} />
+            <FailureNotice command state={revisionState} locale={locale} />
           ) : null}
           {revisionReceipt ? (
             <section className="min-w-0 space-y-3" aria-live="polite">
@@ -2209,9 +2202,7 @@ function PrivateKnowledgeEditor({
                 </div>
                 <div className="min-w-0 space-y-2">
                   <h3 className="font-medium">{m.knowledge_private_your_draft({}, options)}</h3>
-                  {access.collaborationRole && (
-                    <ReviewMetadata draft={draft} subjectIds={draft.subjectIds} locale={locale} />
-                  )}
+                  <ReviewMetadata draft={draft} subjectIds={draft.subjectIds} locale={locale} />
                   <KnowledgeReferenceBody
                     inspectable={false}
                     document={draft.body}

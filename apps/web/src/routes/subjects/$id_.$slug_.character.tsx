@@ -1,4 +1,4 @@
-import { createFileRoute, notFound, redirect } from '@tanstack/react-router';
+import { useLocation, createFileRoute, notFound, redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { setResponseHeader } from '@tanstack/react-start/server';
 import { CharacterProfileSession } from '../../features/catalogue/character-profile-session';
@@ -66,11 +66,13 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/character')({
   component: CharacterRoute,
 });
 function CharacterRoute() {
+  const location = useLocation();
   const { work, context, realm, classificationHandoff } = Route.useSearch();
   const { id, label } = Route.useLoaderData();
   return (
     <CharacterProfileSession
       id={id}
+      returnAfterSignIn={keepSearch(location.pathname, location.searchStr, location.hash)}
       label={label}
       locale={getLocale()}
       work={work}

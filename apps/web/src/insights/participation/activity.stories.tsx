@@ -1,6 +1,6 @@
 import type { PublicationThreadsResponse } from '@rezics/client';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test';
 import { storyKernelOrigin } from '../../../.storybook/kernel-origin';
 import { prepareStoryServerRequests } from '../../../.storybook/react-start';
 import {
@@ -12,7 +12,7 @@ import {
 } from '../../kernel/fake/realm-home-interface';
 import { realmReportsReaderId, realmSettingsOwnerId } from '../../kernel/fake/realm-home-interface-settings';
 import { m } from '../../paraglide/messages.js';
-import { getLocale } from '../../paraglide/runtime.js';
+import { getLocale, localizeHref } from '../../paraglide/runtime.js';
 import { PageStory, type PageStoryContext } from '../../stories/page';
 import { managementNavigation } from '../../stories/support/realm-management';
 import { threadLocation } from '../../threads/thread-href';
@@ -50,8 +50,8 @@ function fixture(mode: Mode) {
     const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(input instanceof Request ? input.url : String(input), location.href);
       if (url.origin !== storyKernelOrigin) return original(input, init);
-      const request = new Request(input instanceof Request ? input.clone() : input, init);
-      if (!request.headers.has('authorization')) return original(input, init);
+      const request = new Request(input, init);
+      if (!request.headers.has('authorization')) return original(request);
       if (mode !== 'reports' && url.pathname === '/v1/viewerActions' && request.method === 'POST') {
         const { resources } = (await request.clone().json()) as { resources: { type: string; id: string }[] };
         if (resources?.length === 1 && resources[0]?.type === 'community.realm' && resources[0].id === interfaceRealmId)
@@ -63,7 +63,7 @@ function fixture(mode: Mode) {
         if (!allowed) return Response.json({ code: 'not_found' }, { status: 404 });
         return Response.json({ snapshot: { ...realm, head: realm.headRevisionId, canManage: true } });
       }
-      if (url.pathname !== '/v1/publication-places/' + interfaceRealmId + '/threads') return original(input, init);
+      if (url.pathname !== '/v1/publication-places/' + interfaceRealmId + '/threads') return original(request);
       reads++;
       if (hold) await hold.promise;
       if (unavailable) return Response.json({ code: 'dependency_unavailable' }, { status: 503 });
@@ -98,9 +98,15 @@ function fixture(mode: Mode) {
       };
     },
     back: () => context!.router.history.back(),
+    href: () => context!.router.history.location.href,
+    open: (href: string) => context!.router.history.push(localizeHref(href)),
     reads: () => reads,
     delay() {
       hold = Promise.withResolvers<void>();
+    },
+    resume() {
+      hold?.resolve();
+      hold = undefined;
     },
     revoke() {
       allowed = false;
@@ -161,8 +167,9 @@ export const Manager: Story = {
       'href',
       threadLocation(getLocale(), first),
     );
-    await expect(page.getByText(m.board_pin_badge())).toBeVisible();
-    await expect(page.getAllByRole('listitem')).toHaveLength(2);
+    const results = within(page.getByRole('region', { name: m.rw_activity_new() }));
+    await expect(results.getByText(m.board_pin_badge())).toBeVisible();
+    await expect(results.getAllByRole('listitem')).toHaveLength(2);
     await expect(page.getByText(m.rw_insights_covered())).toBeVisible();
   },
 };
@@ -177,10 +184,15 @@ export const FromManagement: Story = {
   ],
   play: async ({ canvasElement, loaded }) => {
     const canvas = within(canvasElement);
-    await canvas.findByRole('heading', { level: 1, name: m.rw_realm_overview() });
+    const overview = within(await canvas.findByRole('main'));
+    await overview.findByRole('heading', { level: 1, name: m.rw_realm_overview() });
+    const entry = await overview.findByRole('link', { name: m.rw_activity_title() });
+    await expect(overview.queryByRole('link', { name: m.rw_activity_reports() })).toBeNull();
     const navigation = await managementNavigation(canvasElement);
     await expect(navigation.queryByRole('link', { name: m.rw_activity_reports() })).toBeNull();
-    await userEvent.click(navigation.getByRole('link', { name: m.rw_activity_title() }));
+    const shortcut = navigation.getByRole('link', { name: m.rw_activity_title() });
+    await expect(shortcut).toHaveAttribute('href', entry.getAttribute('href'));
+    await userEvent.click(shortcut);
     const page = await activity(canvasElement);
     const source = loaded.source as Fixture;
     const reads = source.reads();
@@ -190,10 +202,20 @@ export const FromManagement: Story = {
     await userEvent.keyboard('{Enter}');
     await expect(await page.findByRole('link', { name: previous.title })).toBeVisible();
     await expect(earlier!).toHaveFocus();
-    await userEvent.click(recent!);
+    await expect(earlier!).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.queryByRole('link', { name: first.title })).toBeNull();
+    await userEvent.tab({ shift: true });
+    await expect(recent!).toHaveFocus();
+    await userEvent.keyboard(' ');
+    await expect(await page.findByRole('link', { name: first.title })).toBeVisible();
+    await expect(recent!).toHaveFocus();
+    await expect(recent!).toHaveAttribute('aria-pressed', 'true');
     const length = within(page.getByRole('group', { name: m.rw_insights_periods() })).getAllByRole('button')[1]!;
-    await userEvent.click(length);
+    await userEvent.tab({ shift: true });
+    await expect(length).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
     const opener = await page.findByRole('link', { name: older.title });
+    await expect(length).toHaveFocus();
     await expect(length).toHaveAttribute('aria-pressed', 'true');
     await expect(source.reads()).toBe(reads);
     await userEvent.click(opener);
@@ -201,18 +223,54 @@ export const FromManagement: Story = {
     source.back();
     await waitFor(() => expect(page.getByRole('link', { name: older.title })).toHaveFocus());
     await userEvent.click(page.getByRole('link', { name: m.rw_realm_manage() }));
-    const back = await canvas.findByRole('link', { name: m.rw_realm_view() });
+    const back = await overview.findByRole('link', { name: m.rw_realm_view() });
     await expect(back).toHaveAttribute(
       'href',
       '/' + getLocale() + '/realms/by-address/' + interfaceRealmAddress + '?view=about',
     );
+    await userEvent.click(await overview.findByRole('link', { name: m.rw_activity_title() }));
+    await activity(canvasElement);
+  },
+};
+
+export const ModifiedClicks: Story = {
+  tags: ['!dev', 'interaction'],
+  play: async ({ canvasElement, loaded }) => {
+    const page = await activity(canvasElement);
+    const source = loaded.source as Fixture;
+    const href = source.href();
+    const reads = source.reads();
+    for (const name of [m.rw_insights_periods(), m.rw_activity_new()]) {
+      const inactive = within(page.getByRole('group', { name })).getByRole('button', { pressed: false });
+      for (const modifier of [{ ctrlKey: true }, { metaKey: true }, { altKey: true }, { shiftKey: true }]) {
+        await fireEvent.click(inactive, modifier);
+        await expect(source.href()).toBe(href);
+        await expect(inactive).toHaveAttribute('aria-pressed', 'false');
+      }
+    }
+    const thread = page.getByRole('link', { name: first.title });
+    // Let the application's handlers run, then suppress opening a real tab in the preview.
+    let native = false;
+    thread.ownerDocument.addEventListener(
+      'click',
+      (event) => {
+        native = !event.defaultPrevented;
+        event.preventDefault();
+      },
+      { once: true },
+    );
+    await fireEvent.click(thread, { ctrlKey: true });
+    await expect(native).toBe(true);
+    await expect(source.href()).toBe(href);
+    await expect(source.reads()).toBe(reads);
   },
 };
 
 export const Sparse: Story = {
   loaders: [load('sparse', path + '?days=28&window=previous')],
-  play: async ({ canvasElement }) => {
+  play: async ({ canvasElement, loaded }) => {
     const page = await activity(canvasElement);
+    const source = loaded.source as Fixture;
     await expect(page.getByText(m.rw_activity_empty_page())).toBeVisible();
     await expect(page.getAllByText(m.rw_insights_unknown())).toHaveLength(2);
     const next = page.getByRole('link', { name: m.threads_next_page() });
@@ -220,11 +278,53 @@ export const Sparse: Story = {
       'href',
       expect.stringContaining('days=28&window=previous&cursor=more%2F%2Bpage%3D'),
     );
+    const reads = source.reads();
+    source.delay();
     await userEvent.click(next);
+    await waitFor(() => expect(source.reads()).toBe(reads + 1));
+    await expect(next).toHaveFocus();
+    await expect(page.getByText(m.rw_activity_empty_page())).toBeVisible();
+    await expect(within(canvasElement).getByRole('progressbar')).toBeVisible();
+    source.resume();
     await expect(await page.findByRole('link', { name: newestRealmDiscussions[4]!.title })).toBeVisible();
+    await expect(page.getByRole('heading', { name: m.rw_activity_title(), level: 1 })).toHaveFocus();
     await expect(page.queryByText(m.rw_insights_covered())).toBeNull();
     await userEvent.click(page.getByRole('link', { name: m.realms_first_page() }));
     await expect(await page.findByText(m.rw_activity_empty_page())).toBeVisible();
+  },
+};
+
+export const ReplacingWindow: Story = {
+  tags: ['!dev', 'interaction'],
+  play: async ({ canvasElement, loaded }) => {
+    const page = await activity(canvasElement);
+    const source = loaded.source as Fixture;
+    const reads = source.reads();
+    const period = within(page.getByRole('group', { name: m.rw_activity_new() }));
+    const duration = within(page.getByRole('group', { name: m.rw_insights_periods() }));
+    const current = period.getByRole('button', { pressed: true });
+    const week = duration.getByRole('button', { pressed: true });
+    current.focus();
+    source.delay();
+    source.open(path + '?days=28&window=previous&cursor=more%2F%2Bpage%3D');
+    await waitFor(() => expect(source.reads()).toBe(reads + 1));
+    await expect(within(canvasElement).getByRole('progressbar')).toBeVisible();
+    await expect(page.getByRole('article')).toHaveAttribute('aria-busy', 'true');
+    await expect(current).toHaveFocus();
+    await expect(current).toHaveAttribute('aria-pressed', 'true');
+    await expect(week).toHaveAttribute('aria-pressed', 'true');
+    await expect(week).toHaveAttribute('aria-disabled', 'true');
+    await expect(page.getByRole('link', { name: first.title })).toBeVisible();
+    await expect(page.getByText(m.rw_insights_covered())).toBeVisible();
+    source.resume();
+    await expect(await page.findByRole('link', { name: newestRealmDiscussions[4]!.title })).toBeVisible();
+    await expect(current).toHaveFocus();
+    await expect(current).toHaveAttribute('aria-pressed', 'false');
+    await expect(week).toHaveAttribute('aria-pressed', 'false');
+    await expect(week).not.toHaveAttribute('aria-disabled', 'true');
+    await expect(page.queryByRole('link', { name: first.title })).toBeNull();
+    await expect(page.getByText(m.rw_activity_partial())).toBeVisible();
+    await expect(within(canvasElement).queryByRole('progressbar')).toBeNull();
   },
 };
 

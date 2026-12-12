@@ -1,3 +1,4 @@
+import type { ProfileAdvice } from './profile-correction';
 import type { KernelClient, SubjectRead } from '@rezics/client';
 import type { Release } from '@rezics/definitions';
 import { checkSubjectInput, type Violation } from '@rezics/definitions/validate';
@@ -16,7 +17,7 @@ export type CharacterItem = ReturnType<typeof initialTerms>['item'] & { statemen
 export type CharacterCommand = { item: CharacterItem; key: string };
 export type CharacterRead =
   | { ok: false; reason: 'invalid' | 'denied' | 'stale' | 'unavailable'; selection?: 'unsupported' }
-  | {
+  | (ProfileAdvice & {
       ok: true;
       release: Release;
       context: string;
@@ -24,7 +25,7 @@ export type CharacterRead =
       character: SubjectRead | null;
       work: SubjectRead | null;
       workDescriptor: CurrentTypeDescriptor | null;
-    };
+    });
 export type CharacterAddress = {
   id?: string | undefined;
   work?: string | undefined;
@@ -133,7 +134,13 @@ export function characterRelations(read: RelationRead, release: TypeFields): Rel
 }
 export function characterFacts(read: Extract<CharacterRead, { ok: true }>): EditorRead {
   return read.character
-    ? { ok: true, public: read.character, release: read.release, source: null }
+    ? {
+        ok: true,
+        public: read.character,
+        release: read.release,
+        source: null,
+        ...(read.actions ? { actions: read.actions } : {}),
+      }
     : { ok: false, reason: 'invalid' };
 }
 export async function readCharacterProfile(

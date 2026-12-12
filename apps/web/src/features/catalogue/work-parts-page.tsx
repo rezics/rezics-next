@@ -1,3 +1,6 @@
+import { RelationSubject } from './relation-visit';
+import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
+import { RelationDraftNavigation } from './relation-draft-navigation';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { catalogueEditor, useEditorLifetime } from './editor-lifetime';
 import { useCatalogueLifetime } from '../../subject/candidate-lifetime';
@@ -60,9 +63,9 @@ type OpenDraft = Correction & {
   confirmClose: boolean;
 };
 
-const actionClassName = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]';
+const actionClassName = 'h-auto min-h-11 max-w-full whitespace-normal [overflow-wrap:anywhere]';
 const summaryClassName =
-  'cursor-pointer font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'min-h-11 cursor-pointer py-3 font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 const linkClassName = 'block w-fit max-w-full font-sans font-semibold underline';
 
 /** Each opened assertion owns the existing editor's independent draft, request key and exact-slot review. */
@@ -84,6 +87,8 @@ function WorkPartsPageLive({
   child?: string | undefined;
 }) {
   const streamId = useId();
+  const addHeading = useRef<HTMLHeadingElement>(null);
+  const orderingBoard = useRef<HTMLDivElement>(null);
   const lifetime = useEditorLifetime();
   const o = { locale: locale as never };
   const query = useQuery({
@@ -125,6 +130,7 @@ function WorkPartsPageLive({
   const error = failure ?? (!page && query.data && !query.data.ok ? query.data : undefined);
   const concealed = !!error || (!page && query.isError);
   const stream = read?.stream;
+  useLoadingFeedback(busy);
   const sliceRevision = useRef(0);
   // Slice controls retire separately from independently opened corrections.
   const slice = useCatalogueLifetime(JSON.stringify([stream?.key, cursor.current, sliceRevision.current]), lifetime);
@@ -342,8 +348,17 @@ function WorkPartsPageLive({
       className="mx-auto w-full min-w-0 max-w-4xl space-y-6 [overflow-wrap:anywhere]"
       aria-busy={busy || query.isPending}
     >
-      <ViewHeading label={m.work_parts_title({}, o)} headingClassName="font-sans" />
-      <p className="max-w-prose text-muted-foreground">{m.work_parts_intro({}, o)}</p>
+      <header className="space-y-2">
+        {read && !concealed && (
+          <RelationSubject
+            title={title.text}
+            lang={title.lang ?? undefined}
+            href={subjectHref({ id, label: title.text }, locale).href}
+          />
+        )}
+        <ViewHeading label={m.work_parts_title({}, o)} />
+        <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{m.work_parts_intro({}, o)}</p>
+      </header>
       {query.isPending && <p role="status">{m.candidate_loading({}, o)}</p>}
       {concealed && (
         <p ref={readFailure} role="alert" tabIndex={-1}>
@@ -353,16 +368,10 @@ function WorkPartsPageLive({
       {concealed && ordering.some((draft) => draft.command) && (
         <p role="status">{m.work_parts_order_retained({}, o)}</p>
       )}
-      <div hidden={concealed} className="space-y-6">
+      <div hidden={concealed} className="min-w-0 space-y-5">
+        <RelationDraftNavigation drafts={drafts} prefix={streamId} locale={locale} />
         {read && (
           <>
-            <a
-              className={`${linkClassName} text-xl`}
-              lang={title.lang ?? undefined}
-              href={subjectHref({ id, label: title.text }, locale).href}
-            >
-              {title.text || m.subject_value_unlabelled({}, o)}
-            </a>
             {read.episodeCreate && (
               <section className="space-y-2 border-t border-border pt-4">
                 <a
@@ -394,28 +403,62 @@ function WorkPartsPageLive({
             )}
             {stream && (
               <>
-                <Field>
-                  <FieldLabel htmlFor={streamId}>{m.work_parts_relation({}, o)}</FieldLabel>
-                  <Select
-                    value={stream.key === '' ? null : stream.key}
-                    disabled={busy}
-                    onValueChange={(nextSelectValue) => void load(nextSelectValue ?? '')}
-                  >
-                    <SelectTrigger id={streamId} className="min-w-0 max-w-full">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        {read.streams.map((item) => (
-                          <SelectItem key={item.key} value={item.key} lang={item.label.lang ?? undefined}>
-                            {item.label.text || m.subject_value_unlabelled({}, o)}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                </Field>
-                <p ref={sliceStatus} role="status" tabIndex={-1}>
+                <div className="grid min-w-0 items-end gap-3 border-y py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+                  <Field className="min-w-0 gap-1">
+                    <FieldLabel htmlFor={streamId}>{m.work_parts_relation({}, o)}</FieldLabel>
+                    <Select
+                      value={stream.key === '' ? null : stream.key}
+                      items={read.streams.map((item) => ({
+                        value: item.key,
+                        label: item.label.text || m.subject_value_unlabelled({}, o),
+                      }))}
+                      disabled={busy}
+                      onValueChange={(nextSelectValue) => void load(nextSelectValue ?? '')}
+                    >
+                      <SelectTrigger
+                        id={streamId}
+                        className="min-h-11 w-full min-w-0 max-w-full whitespace-normal data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none *:data-[slot=select-value]:whitespace-normal"
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          {read.streams.map((item) => (
+                            <SelectItem
+                              className="min-w-0 whitespace-normal wrap-anywhere [&>span]:min-w-0 [&>span]:shrink [&>span]:whitespace-normal"
+                              key={item.key}
+                              value={item.key}
+                              lang={item.label.lang ?? undefined}
+                            >
+                              {item.label.text || m.subject_value_unlabelled({}, o)}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                  <div className="flex min-w-0 flex-wrap gap-2 sm:justify-end">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className={actionClassName}
+                      onClick={() => addHeading.current?.focus()}
+                    >
+                      {m.work_parts_add({}, o)}
+                    </Button>
+                    {stream.positionEditable && pageOrdering.length > 0 && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className={actionClassName}
+                        onClick={() => orderingBoard.current?.focus()}
+                      >
+                        {m.work_parts_order_title({}, o)}
+                      </Button>
+                    )}
+                  </div>
+                </div>
+                <p className="text-sm text-muted-foreground" ref={sliceStatus} role="status" tabIndex={-1}>
                   {m.work_parts_slice({}, o)}{' '}
                   {read.count &&
                     m.work_parts_count(
@@ -431,7 +474,7 @@ function WorkPartsPageLive({
                   <p className="text-sm text-muted-foreground">{m.work_parts_order_readonly({}, o)}</p>
                 )}
                 {!read.rows.length && <p>{m.work_parts_empty({}, o)}</p>}
-                <ul>
+                <ul className="divide-y divide-border">
                   {read.rows.map((row, index) => {
                     const highlighted =
                       !!createdChild &&
@@ -469,10 +512,10 @@ function WorkPartsPageLive({
                           </ContentItemHeading>
                           <div
                             data-content-item-slot="preview"
-                            className="min-w-0 space-y-3 text-sm leading-relaxed [&_a]:relative [&_a]:z-10 [&_a]:whitespace-normal [&_a]:[overflow-wrap:anywhere] [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2 [&_a:focus-visible]:outline-ring [&_button]:relative [&_button]:z-10 [&_summary]:relative [&_summary]:z-10"
+                            className="min-w-0 space-y-3 text-sm leading-relaxed [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center [&_summary]:min-h-11 [&_a]:relative [&_a]:z-10 [&_a]:whitespace-normal [&_a]:[overflow-wrap:anywhere] [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2 [&_a:focus-visible]:outline-ring [&_button]:relative [&_button]:z-10 [&_summary]:relative [&_summary]:z-10"
                           >
                             {row.statement ? (
-                              <div className="space-y-3 text-sm">
+                              <div className="grid min-w-0 items-start gap-3 text-sm sm:grid-cols-2 [&>*]:min-w-0">
                                 <div>
                                   <p
                                     lang={read.labels[row.statement.property.id]?.lang ?? undefined}
@@ -493,7 +536,10 @@ function WorkPartsPageLive({
                                     <CandidateValue snak={snak} related={row.related} locale={locale} />
                                   </div>
                                 ))}
-                                <section className="space-y-2" aria-label={m.sources_citations({}, o)}>
+                                <section
+                                  className="space-y-2 border-s-2 border-border ps-3 sm:col-span-2"
+                                  aria-label={m.sources_citations({}, o)}
+                                >
                                   <h3 className="font-medium">{m.sources_citations({}, o)}</h3>
                                   {row.statement.references.length ? (
                                     row.statement.references.map((reference, index) => (
@@ -576,29 +622,38 @@ function WorkPartsPageLive({
                     );
                   })}
                 </ul>
-                {stream.positionEditable && (
-                  <WorkPartsOrderingBoard
-                    stream={stream}
-                    cursor={cursor.current}
-                    labels={read.labels}
-                    locale={locale}
-                    drafts={admittedOrdering}
-                    review={orderingReview}
-                    busy={busy}
-                    onChange={changeOrdering}
-                    onReview={() => setOrderingReview({ status: 'current', fingerprint })}
-                    onSubmit={() => void submitOrdering()}
-                    onJump={jumpOrdering}
-                    onDiscard={() =>
-                      setOrdering(
-                        stream
-                          ? discardUnsentOrdering(ordering, stream.key, cursor.current)
-                          : discardUnsentOrdering(ordering),
-                      )
-                    }
-                    onOpenCandidate={(draft) => setReviewing(draft)}
-                  />
-                )}
+                {stream.positionEditable &&
+                  (pageOrdering.length > 0 || admittedOrdering.some((draft) => draft.command || draft.result)) && (
+                    <div
+                      ref={orderingBoard}
+                      tabIndex={-1}
+                      role="region"
+                      aria-label={m.work_parts_order_title({}, o)}
+                      className="scroll-mt-24 focus-visible:outline-2 focus-visible:outline-ring"
+                    >
+                      <WorkPartsOrderingBoard
+                        stream={stream}
+                        cursor={cursor.current}
+                        labels={read.labels}
+                        locale={locale}
+                        drafts={admittedOrdering}
+                        review={orderingReview}
+                        busy={busy}
+                        onChange={changeOrdering}
+                        onReview={() => setOrderingReview({ status: 'current', fingerprint })}
+                        onSubmit={() => void submitOrdering()}
+                        onJump={jumpOrdering}
+                        onDiscard={() =>
+                          setOrdering(
+                            stream
+                              ? discardUnsentOrdering(ordering, stream.key, cursor.current)
+                              : discardUnsentOrdering(ordering),
+                          )
+                        }
+                        onOpenCandidate={(draft) => setReviewing(draft)}
+                      />
+                    </div>
+                  )}
                 <div className="flex flex-wrap gap-2">
                   {read.next && (
                     <Button
@@ -620,7 +675,13 @@ function WorkPartsPageLive({
                   </Button>
                 </div>
                 <section className="space-y-3 border-t border-border pt-4">
-                  <h2 className="font-sans text-lg font-semibold">{m.work_parts_add({}, o)}</h2>
+                  <h2
+                    ref={addHeading}
+                    tabIndex={-1}
+                    className="scroll-mt-24 font-sans text-lg font-semibold focus-visible:outline-2 focus-visible:outline-ring"
+                  >
+                    {m.work_parts_add({}, o)}
+                  </h2>
                   <EntityPicker
                     label={m.work_parts_pick({}, o)}
                     search={search}
@@ -663,7 +724,14 @@ function WorkPartsPageLive({
           </>
         )}
         {drafts.map((draft) => (
-          <section key={draft.instance} className="space-y-3 border-t border-border pt-6">
+          <section
+            key={draft.instance}
+            id={`${streamId}-draft-${draft.instance}`}
+            tabIndex={-1}
+            aria-label={m.rw_relations_draft({ number: String(draft.instance) }, o)}
+            className="scroll-mt-24 space-y-3 border-t border-border pt-6 focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            <p className="text-sm font-semibold">{m.rw_relations_draft({ number: String(draft.instance) }, o)}</p>
             <details className="text-sm">
               <NativeDisclosureSummary className={summaryClassName}>
                 {m.catalogue_technical_details({}, o)}

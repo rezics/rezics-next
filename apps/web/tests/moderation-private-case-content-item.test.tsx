@@ -91,7 +91,11 @@ test('private decision cases keep full evidence, flat named sections, independen
     expect(host.querySelectorAll('h1')).toHaveLength(1);
     expect(host.querySelectorAll('h2').length).toBeGreaterThanOrEqual(4);
     expect(host.querySelectorAll('[data-content-item-slot="title"]').length).toBeGreaterThanOrEqual(4);
-    expect(host.querySelectorAll('.group.relative.isolate')).toHaveLength(1);
+    expect(host.querySelector('header [role="status"]')?.textContent).toContain(m.decision_status_taken_down());
+    expect(host.querySelector('details summary')?.textContent).toBe(m.moderation_workbench_case_reference());
+    expect(host.textContent!.indexOf(decisionReason)).toBeLessThan(
+      host.textContent!.indexOf(m.decision_appeal_heading()),
+    );
     const headings = [...host.querySelectorAll('h2')].map((heading) => heading.textContent?.trim());
     expect(headings).toContain(m.decision_current_outcome());
     expect(headings).toContain(m.decision_original_heading());
@@ -118,6 +122,7 @@ test('private decision cases keep full evidence, flat named sections, independen
     const pending = parseMarkup(renderDecision(pendingPage));
     try {
       expect(pending.host.textContent).toContain(m.decision_appeal_pending());
+      expect(pending.host.querySelector('#decision-appeal')?.textContent).toBe(m.moderation_workbench_triage_appeal());
       expect(pending.host.querySelector('form')).toBeNull();
       expect(pending.host.querySelector('textarea')).toBeNull();
     } finally {
@@ -177,7 +182,16 @@ test('reporter cases keep full submitted evidence, UTC timeline and identifiers 
         expect(host.querySelectorAll('h2').length).toBeGreaterThanOrEqual(3);
         expect(host.querySelectorAll('h3').length).toBeGreaterThanOrEqual(2);
         expect(host.querySelectorAll('[data-content-item-slot="title"]').length).toBeGreaterThanOrEqual(5);
-        expect(host.querySelectorAll('.group.relative.isolate').length).toBeGreaterThanOrEqual(4);
+        expect(host.querySelector('header [aria-live="polite"]')?.textContent).toContain(
+          outcome === null
+            ? m.reporter_status_pending_explanation()
+            : outcome === 'actioned'
+              ? m.reporter_status_actioned_explanation()
+              : m.reporter_status_dismissed_explanation(),
+        );
+        expect(host.querySelector('section[aria-labelledby="reporter-status-submission"]')?.textContent).toContain(
+          submittedEvidence,
+        );
         const headings = [...host.querySelectorAll('h2')].map((heading) => heading.textContent?.trim());
         expect(headings).toContain(m.reporter_status_timeline());
         expect(headings).toContain(m.reporter_status_submission());
@@ -201,6 +215,11 @@ test('reporter cases keep full submitted evidence, UTC timeline and identifiers 
         const timeline = host.querySelector('ol[aria-label]');
         expect(timeline?.getAttribute('aria-label')).toBe(m.reporter_status_timeline());
         expect(timeline?.querySelectorAll('li')).toHaveLength(2);
+        if (outcome === null) {
+          expect(timeline?.textContent).toContain(m.reporter_status_awaiting_review());
+          expect(timeline?.textContent).not.toContain(m.reporter_status_reviewed());
+          expect(timeline?.querySelectorAll('time')).toHaveLength(1);
+        }
         expect(host.querySelectorAll('a')).toHaveLength(1);
         expect(host.querySelector('a')?.getAttribute('href')).toContain('/inbox');
         expect(host.querySelector('form')).toBeNull();
@@ -233,5 +252,24 @@ test('reporter cases keep full submitted evidence, UTC timeline and identifiers 
         await rendered.window.happyDOM.close();
       }
     }
+  }
+});
+
+test('an unavailable review date leaves an observed outcome intact without suggesting another review', async () => {
+  const receipt = parseMarkup(
+    renderToStaticMarkup(
+      createElement(ReporterStatusPage, {
+        report: { ...privateReporterCase, resolvedAt: null },
+      }),
+    ),
+  );
+  try {
+    const { host } = receipt;
+    expect(host.textContent).toContain(m.moderation_dismissed());
+    expect(host.querySelector('ol')?.textContent).toContain(m.reporter_status_review_time_unavailable());
+    expect(host.textContent).not.toContain(m.reporter_status_awaiting_review());
+    expect(host.querySelectorAll('time')).toHaveLength(1);
+  } finally {
+    await receipt.window.happyDOM.close();
   }
 });

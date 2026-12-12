@@ -26,7 +26,7 @@ type Story = StoryObj<typeof meta>;
 
 async function inspectDetails(canvasElement: HTMLElement, state: EditionExampleState = 'published') {
   const canvas = within(canvasElement);
-  const details = canvasElement.querySelector('details')!;
+  const details = canvas.getByText(m.content_edition_details()).closest('details')!;
   const { metadata } = await editionFixture(state);
   await expect(details).not.toHaveAttribute('open');
   await expect(canvas.getByText(metadata.revisionId)).not.toBeVisible();
@@ -82,6 +82,11 @@ export const Longtext: Story = {
     const last = await within(canvasElement).findByText(`32. ${editionText}`);
     last.scrollIntoView({ block: 'center' });
     await expect(last).toBeVisible();
+    const reader = within(last.closest('article')!);
+    const returns = reader.getAllByRole('link', { name: m.content_edition_purchases() });
+    expect(returns).toHaveLength(2);
+    expect(returns[0]!.getAttribute('href')).toBe(returns[1]!.getAttribute('href'));
+    expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
   },
 };
 export const Loading: Story = {
