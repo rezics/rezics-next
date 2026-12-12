@@ -1558,8 +1558,10 @@ approved fields. Scalar slots use the selected Global batch, including compact a
 lookahead per field. In a local Context the pending-range check, per-slot inheritance, suppression, rejection
 and replacement rules still apply. The projection is a locator only. Exact current relations are verified in
 batches of 500, scalar provenance in batches of 256, and target summaries with their own current authorization
-in batches of 256. A concealed target withholds its field. The 2 MiB response budget and evidence limits
-apply after canonical projection.
+in batches of 256. A concealed target withholds its entire field. No co-credit enters the card's
+shared summaries through that field, even when the co-credit's own page is public. Independent
+disclosed fields keep their summaries. The 2 MiB response budget and evidence limits apply after
+canonical projection.
 
 [Mounted comparison visits](../../test/semantic/relation-page-summaries.test.ts) check 4, 16, 20, 21 and
 64 visible editions plus the direct work read. The growth checks use all 64 edition holders across four
