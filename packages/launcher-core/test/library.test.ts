@@ -103,8 +103,11 @@ test('collection edits are atomic, stale writes fail and dynamic filters cannot 
     const dynamic = await api.edit({
       action: 'create',
       title: 'Favorites today',
-      filter: { favorite: true },
+      filter: { favorite: true, installPlatforms: ['steam', 'unknown'] },
       revision: favorites.revision,
+    });
+    expect((await store().list()).collections[1]).toMatchObject({
+      filter: { favorite: true, installPlatforms: ['steam', 'unknown'] },
     });
     await expect(api.edit({ ...write, id: dynamic.collections[1]!.id, revision: dynamic.revision })).rejects.toThrow(
       /dynamic/i,
@@ -128,6 +131,8 @@ test('invalid filters and damaged preferences leave installations readable and t
     const request = { action: 'create', title: 'Filter', revision: (await api.list()).revision };
     for (const filter of [
       { kinds: ['unknown'] },
+      { installPlatforms: ['steam', 'steam'] },
+      { installPlatforms: ['toString'] },
       { loaders: ['forge', 'forge'] },
       { reading: ['finished'] },
       { reading: ['plan', 'plan'] },

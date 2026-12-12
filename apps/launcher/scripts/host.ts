@@ -1,4 +1,4 @@
-import type { HostCommandDeclaration, Instance } from '@rezics/launcher-contract';
+import { isInstallPlatform, type HostCommandDeclaration, type Instance } from '@rezics/launcher-contract';
 import { createRezicsLibraryReader, syncPreferences } from '@rezics/launcher-core';
 import { initExtension, prepareExtension, testExtension } from './extension-author';
 import { serveMcp } from './mcp';
@@ -316,13 +316,19 @@ async function readLibrary(dataDir: string, input: string, device?: { revoke: bo
         : 'Supply a Library query file. Standard input is reserved for the REZICS credential.',
     );
   const fields = record(await readJson(resolve(input)));
-  const { kind, installedOnly } = fields;
+  const { kind, installedOnly, installPlatform } = fields;
   if (kind !== 'visual-novels' && kind !== 'video-games') throw new Error('Choose a REZICS Library shelf.');
   if (installedOnly !== undefined && typeof installedOnly !== 'boolean') {
     throw new Error('Use a boolean for the Installed filter.');
   }
   const cursor = optionalText(fields.cursor, 4096);
-  const query = { kind, ...(cursor && { cursor }), ...(installedOnly && { installedOnly }) } as const;
+  if (installPlatform !== undefined && !isInstallPlatform(installPlatform)) throw new Error('Invalid installation source.');
+  const query = {
+    kind,
+    ...(cursor && { cursor }),
+    ...(installedOnly && { installedOnly }),
+    ...(installPlatform && { installPlatform }),
+  } as const;
 
   async function report(credential: typeof readToken, signal?: AbortSignal) {
     const read = createRezicsLibraryReader(

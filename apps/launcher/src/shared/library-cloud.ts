@@ -25,14 +25,19 @@ export type SourceDirectory =
   | { status: 'ready'; choices: SourceChoice[]; next: string | null }
   | { status: SourceProblem };
 
-export type SourcePage = {
-  choice: SourceChoice;
+export type PlatformChoice = { id: string; title: string };
+export type SourceResults = {
   entries: { subjectId: string; title: string | null }[];
   metadataUnavailable: boolean;
   next: string | null;
 };
 
+export type SourcePage = SourceResults & { choice: SourceChoice };
+export type OwnedPage = { status: 'ready'; page: SourceResults } | { status: SourceProblem };
+
 export interface CloudApi {
+  searchLibraryPlatforms(handle: string, text: string): Promise<PlatformChoice[]>;
+  readOwnedGames(handle: string, platformId: string, continuation?: string): Promise<OwnedPage>;
   openLibrarySources(accountId: string, saved: boolean, request: string): Promise<SourceReview>;
   listLibraryCollections(handle: string, continuation?: string): Promise<SourceDirectory>;
   selectLibrarySources(handle: string, ids: string[]): Promise<SourceReview>;
@@ -43,6 +48,8 @@ export interface CloudApi {
 
 export const cloudCommands = [
   'openLibrarySources',
+  'searchLibraryPlatforms',
+  'readOwnedGames',
   'listLibraryCollections',
   'selectLibrarySources',
   'readLibrarySource',

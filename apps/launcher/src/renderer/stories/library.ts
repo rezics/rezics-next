@@ -12,6 +12,7 @@ export const nightTrain: Instance = {
   id: 'game-night-train',
   kind: 'visual-novel',
   name: 'Night Train',
+  installSource: { platform: 'standalone' },
   subjectId: '6b390000-428a-435d-b7f3-42fed295df16',
 };
 
@@ -19,7 +20,12 @@ const installed: Instance[] = [
   nightTrain,
   { id: 'game-bell', kind: 'visual-novel', name: 'After the Last Bell' },
   { id: 'game-letters', kind: 'visual-novel', name: 'Letters from the Coast' },
-  { id: 'game-harbor', kind: 'local', name: 'Harbor Pilot' },
+  {
+    id: 'game-harbor',
+    kind: 'local',
+    name: 'Harbor Pilot',
+    installSource: { platform: 'steam', steamAppId: '12345' },
+  },
   { id: 'game-orchard', kind: 'local', name: 'Apricot Orchard' },
   { id: 'game-satellites', kind: 'local', name: 'Borrowed Satellites' },
   { id: 'game-kites', kind: 'local', name: 'Kite Festival' },

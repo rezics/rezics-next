@@ -143,6 +143,7 @@
   "auth_device_code": "设备代码",
   "auth_device_code_hint": "请输入要连接的设备上显示的代码。",
   "auth_device_code_unusable": "此代码无效、已过期或已使用。请检查设备上显示的代码。",
+  "auth_device_copy_list": "查看个人资料库中的私密藏品列表和详情",
   "auth_device_collection_read": "读取收藏集及其条目",
   "auth_device_denied": "已拒绝设备登录。",
   "auth_device_footprint_read": "读取你的足迹",

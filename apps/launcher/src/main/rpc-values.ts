@@ -1,5 +1,6 @@
 import {
   isOverlayShortcut,
+  parseInstallSource,
   isVisualNovelSaveRoot,
   minecraftLoaderNames,
   maxMinecraftWorldSelection,
@@ -53,7 +54,15 @@ export function overlayPackageIds(value: unknown) {
 }
 
 type VisualNovelPathField = 'executable' | 'workingDirectory' | 'saveDirectory';
-const visualNovelFields = ['name', 'executable', 'workingDirectory', 'saveDirectory', 'renpySaveName', 'subjectId'];
+const visualNovelFields = [
+  'installSource',
+  'name',
+  'executable',
+  'workingDirectory',
+  'saveDirectory',
+  'renpySaveName',
+  'subjectId',
+];
 
 export function visualNovelSettingsPatch(
   value: unknown,
@@ -72,6 +81,8 @@ export function visualNovelSettingsPatch(
   if (fields.renpySaveName !== undefined) {
     patch.renpySaveName = fields.renpySaveName === null ? null : text(fields.renpySaveName, 120);
   }
+  if (fields.installSource !== undefined)
+    patch.installSource = fields.installSource === null ? null : parseInstallSource(fields.installSource);
   if (fields.subjectId !== undefined) patch.subjectId = fields.subjectId === null ? null : text(fields.subjectId, 36);
   return patch;
 }

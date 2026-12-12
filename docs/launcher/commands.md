@@ -86,7 +86,8 @@ For a reading queue, supply the following filter in a create or filter request.
 { "kinds": ["visual-novel"], "reading": ["reading", "paused"] }
 ```
 
-The [contract](../../packages/launcher-contract/src/library.ts) lists all facets. The command returns stored
+Use `{"setup":["installed"]}` for any local source or `{"installPlatforms":["steam","gog"]}` to
+match Steam and GOG installations. The [contract](../../packages/launcher-contract/src/library.ts) lists all facets. The command returns stored
 rules and references. The desktop evaluates reading status using a separate local summary. Neither route
 in the table returns private notes. See [library semantics](library.md) for limits and provider exclusions.
 

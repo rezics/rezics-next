@@ -26,6 +26,8 @@ export function permissionDescription(scope: string): { label: string; detail: s
       return { label: m.auth_device_private_file_read(), detail: m.auth_device_scope_limit() };
     case 'private_file:write':
       return { label: m.auth_device_private_file_write(), detail: m.auth_device_scope_limit() };
+    case 'copy:list':
+      return { label: m.auth_device_copy_list(), detail: m.auth_device_scope_limit() };
     case 'collection:read':
       return { label: m.auth_device_collection_read(), detail: m.auth_device_scope_limit() };
     case 'footprint:read':

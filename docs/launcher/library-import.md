@@ -29,6 +29,13 @@ If the library changed, review the listed games and choose **Retry collection** 
 without importing the files again. **Continue without adding** leaves those entries in All games.
 If the original collection was deleted, choose a different collection and use **Add existing instances**.
 
+For each new Steam installation, Launcher saves the reviewed AppID and Steam source alongside its
+stable local ID. Rescanning preserves existing entries. Use **Settings → Installed from** to correct a
+previous import or label a game from another store. Steam allows an optional numeric AppID. Changing
+to another source clears that ID.
+A Steam scan does not read your purchases or create Library copies. To match a local game to a title
+in [Library sources](library-sources.md), set its REZICS Subject ID in game settings.
+
 ## Optional Steam covers
 
 On **Confirm games**, select **Choose librarycache** and open the `appcache/librarycache` folder

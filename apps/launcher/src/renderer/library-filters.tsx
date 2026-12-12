@@ -1,4 +1,5 @@
 import {
+  installPlatforms,
   libraryLimits,
   minecraftLoaderNames,
   visualNovelJournalLabels,
@@ -71,18 +72,26 @@ export function FilterFields({ filter, change, full = false }: { full?: boolean 
             change={(setup) => change({ ...filter, setup })}
           />
           <CheckOptions
+            title="Installed from"
+            labels={installPlatforms}
+            value={filter.installPlatforms}
+            change={(installPlatforms) => change({ ...filter, installPlatforms })}
+          />
+        </div>
+        <div className="grid content-start gap-4">
+          <CheckOptions
             title="Play history"
             labels={history}
             value={filter.history}
             change={(history) => change({ ...filter, history })}
           />
+          <CheckOptions
+            title="Reading status"
+            labels={visualNovelJournalLabels}
+            value={filter.reading}
+            change={(reading) => change({ ...filter, reading })}
+          />
         </div>
-        <CheckOptions
-          title="Reading status"
-          labels={visualNovelJournalLabels}
-          value={filter.reading}
-          change={(reading) => change({ ...filter, reading })}
-        />
         <CheckOptions
           title="Minecraft loader"
           labels={minecraftLoaderNames}

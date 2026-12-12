@@ -1,6 +1,7 @@
 import { cloudRpc } from './cloud-rpc';
 import {
   bundledPluginManifests,
+  parseInstallSource,
   gameAtlasLinkLimit,
   isDestinationId,
   isLauncherReleaseActivation,
@@ -105,6 +106,7 @@ export function createDesktopRpc(
       executable: chosen(fields.executable, 'executable'),
       ...subject(fields),
     };
+    if (fields.installSource !== undefined) input.installSource = parseInstallSource(fields.installSource);
     if (fields.workingDirectory !== undefined) {
       input.workingDirectory = chosen(fields.workingDirectory, 'workingDirectory');
     }

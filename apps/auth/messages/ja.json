@@ -143,6 +143,7 @@
   "auth_device_code": "デバイスコード",
   "auth_device_code_hint": "接続する端末に表示されたコードを入力してください。",
   "auth_device_code_unusable": "コードが無効、有効期限切れ、または使用済みです。端末に表示されたコードを確認してください。",
+  "auth_device_copy_list": "ライブラリの非公開の所蔵品とその詳細を一覧表示する",
   "auth_device_collection_read": "コレクションとその項目を読む",
   "auth_device_denied": "端末のログインを拒否しました。",
   "auth_device_footprint_read": "自分の足跡を読む",

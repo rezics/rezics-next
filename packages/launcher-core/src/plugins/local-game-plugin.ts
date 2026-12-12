@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto';
 import { constants } from 'node:fs';
 import { access, realpath } from 'node:fs/promises';
 import { dirname, extname, isAbsolute, parse, relative, sep } from 'node:path';
-import { instanceView, pathOverlaps, type Instances, type LocalInstance, type StoredInstance } from '../instances.ts';
+import { instanceView, parseSubjectId, pathOverlaps, type Instances, type LocalInstance, type StoredInstance } from '../instances.ts';
 import { fileInfo, storagePath } from '../storage.ts';
 
 export type LocalGamePluginOptions = {
@@ -89,7 +89,7 @@ export function createLocalGamePlugin({ instances, dataDir }: LocalGamePluginOpt
     async settings(id: string): Promise<LocalGameSettings> {
       const instance = localGame(await instances.find(id));
       const { name, executable, workingDirectory } = instance;
-      const { openSource } = instanceView(instance);
+      const { openSource, subjectId, installSource } = instanceView(instance);
       const profile = openSource ? undefined : await storagePath(dataDir);
       const [root] = await instances.saveRoots(instance);
       if (!root) throw new Error('Could not determine the save folder.');
@@ -119,6 +119,8 @@ export function createLocalGamePlugin({ instances, dataDir }: LocalGamePluginOpt
         name,
         revision: revision(instance),
         ...(openSource && { openSource }),
+        ...(subjectId && { subjectId }),
+        ...(installSource && { installSource }),
         executable,
         workingDirectory,
         defaultWorkingDirectory: workingDirectory === dirname(executable),
@@ -136,6 +138,10 @@ export function createLocalGamePlugin({ instances, dataDir }: LocalGamePluginOpt
       if (expectedRevision !== revision(current)) throw new Error('These game settings changed. Review them again.');
       const patch = localGameSettingsPatch(value, absolutePath);
       const next = { ...current };
+      if (patch.installSource === null) delete next.installSource;
+      else if (patch.installSource !== undefined) next.installSource = patch.installSource;
+      if (patch.subjectId === null) delete next.subjectId;
+      else if (patch.subjectId !== undefined) next.subjectId = parseSubjectId(patch.subjectId);
       if (patch.name !== undefined) next.name = patch.name;
       if (patch.launchArguments !== undefined) {
         if (patch.launchArguments.length) next.launchArguments = patch.launchArguments;

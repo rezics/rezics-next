@@ -228,3 +228,66 @@ test('a sparse curated page keeps repeated occurrences and strips notes and unre
   expect(result.next).toBeTruthy();
   expect(requests.slice(2).map((item) => item.url.searchParams.get('view'))).toEqual(['FULL', 'BASIC']);
 });
+
+test('owned games use one private platform and status query, redact copy details and retain sparse cursors', async () => {
+  const platform = { id: manual, type: 'rezics:Platform', labels: { en: 'Steam' } };
+  const game = {
+    platformId: manual,
+    platformAccount: 'private account',
+    externalItemId: 'private item',
+    note: 'private note',
+    status: 'owned',
+    subjectId,
+    subject: { id: subjectId, label: { value: 'Adventure' }, type: 'schema:VideoGame' },
+  };
+  const { api, sync, authorize, requests, boundary } = fixture(
+    [],
+    [
+      response({ subjects: [platform, { ...platform, type: 'schema:VideoGame', id: dynamic }] }),
+      response({ copies: [], next: 'private-window' }),
+      response({
+        copies: [
+          game,
+          { ...game, id: 'second' },
+          { ...game, subjectId: dynamic, subject: { id: dynamic, type: 'schema:Book', label: 'Book' } },
+          { ...game, subjectId: accountId, subject: null },
+        ],
+        next: 'next-private-window',
+      }),
+      response({ copies: [{ ...game, status: 'disposed' }], next: null }),
+      response({ copies: [{ ...game, platformId: dynamic }], next: null }),
+    ],
+  );
+  const { handle } = await api.openLibrarySources(accountId, false, crypto.randomUUID());
+  expect(await api.searchLibraryPlatforms(handle, 'Steam')).toEqual([{ id: manual, title: 'Steam' }]);
+  expect(authorize).not.toHaveBeenCalled();
+  await expect(api.readOwnedGames(handle, dynamic)).rejects.toThrow('Select a platform');
+  const first = await api.readOwnedGames(handle, manual);
+  expect(authorize).toHaveBeenCalledWith(['copy:list', 'subject:read']);
+  expect(Object.fromEntries(requests[1]!.url.searchParams)).toEqual({
+    platformId: manual,
+    status: 'owned',
+    limit: '24',
+    view: 'FULL',
+  });
+  expect(requests[1]!.url.pathname).toBe('/v1/copies');
+  expect(requests[1]!.init.cache).toBe('no-store');
+  if (first.status !== 'ready') throw new Error('Expected owned games.');
+  expect(first.page.entries).toEqual([]);
+  expect(first.page.next).toBeTruthy();
+  expect(first.page.next).not.toBe('private-window');
+  const second = await api.readOwnedGames(handle, manual, first.page.next!);
+  expect(requests[2]!.url.searchParams.get('cursor')).toBe('private-window');
+  expect(second).toMatchObject({
+    status: 'ready',
+    page: { entries: [{ subjectId, title: 'Adventure' }], metadataUnavailable: true },
+  });
+  expect(JSON.stringify(second)).not.toContain('private');
+  await expect(api.readOwnedGames(handle, manual, first.page.next!)).rejects.toThrow('first page');
+  for (const _case of ['wrong status', 'wrong platform']) {
+    expect(await api.readOwnedGames(handle, manual)).toEqual({ status: 'unavailable' });
+  }
+  expect(sync.enqueue).not.toHaveBeenCalled();
+  boundary.abort();
+  await expect(api.readOwnedGames(handle, manual)).rejects.toThrow('Reopen');
+});

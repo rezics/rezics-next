@@ -121,3 +121,47 @@ test('ordering is explicit and saving a reviewed change once directs an interrup
     expect(text()).toContain('sync queue');
     expect(button('Save selection')).toBeUndefined();
   }));
+
+test('owned games include uninstalled titles, narrow locally and disappear on account switch', () =>
+  withDesktop(async ({ root, click, input, text, button, window }) => {
+    const { CloudPanel } = await import('./library-cloud');
+    const api = {
+      openLibrarySources: async () => ({ ...review, selected: [], saved: null }),
+      closeLibrarySources: mock(async () => {}),
+      searchLibraryPlatforms: mock(async () => [{ id, title: 'Steam' }]),
+      readOwnedGames: mock(async () => ({ status: 'ready', page })),
+    } as unknown as CloudProps['api'];
+    const render = (accountId: string) =>
+      act(async () =>
+        root.render(
+          <CloudPanel
+            api={api}
+            accountId={accountId}
+            instance={undefined}
+            instances={[
+              { id: 'one', name: 'Offline', subjectId, kind: 'local', installSource: { platform: 'standalone' } },
+              { id: 'two', name: 'Steam only', kind: 'local', installSource: { platform: 'steam' } },
+            ]}
+            openGame={() => {}}
+            refresh={() => {}}
+          />,
+        ),
+      );
+    await render('first');
+    await click('Browse without saving');
+    await input('platform', 'Steam');
+    await click('Find platform');
+    expect(api.readOwnedGames).not.toHaveBeenCalled();
+    await click('Owned on Steam');
+    expect(text()).toContain('No match');
+    expect(button('Open Offline')).toBeDefined();
+    expect(button('Open Steam only')).toBeUndefined();
+    await click('Installed only');
+    expect(text()).not.toContain('No match');
+    expect(button('Open Offline')).toBeDefined();
+    expect(api.readOwnedGames).toHaveBeenCalledTimes(1);
+    await render('second');
+    expect(text()).not.toContain('Adventure');
+    expect(text()).not.toContain('Steam');
+    expect(window.localStorage.length).toBe(0);
+  }));

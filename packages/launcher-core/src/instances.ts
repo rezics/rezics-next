@@ -1,5 +1,6 @@
 import {
   defaultFabricVersion,
+  parseInstallSource,
   defaultMinecraftVersion,
   rezicsSubjectIdPattern,
   type ArchivedInstance,
@@ -80,7 +81,17 @@ type LegacyMinecraftInstance = Omit<MinecraftInstance, 'minecraft'> & {
 };
 
 function resolveStoredInstance(record: StoredInstance | LegacyMinecraftInstance): StoredInstance {
-  if (record.kind !== 'minecraft') return record;
+  if (record.kind !== 'minecraft') {
+    if (record.installSource !== undefined) {
+      try {
+        record.installSource = parseInstallSource(record.installSource);
+      } catch {
+        // An unreadable annotation must not hide the installation or expose arbitrary fields.
+        delete record.installSource;
+      }
+    }
+    return record;
+  }
   const { minecraft } = record;
   if (minecraft.loader !== 'fabric') return { ...record, minecraft };
   if (minecraft.fabricVersion === undefined && minecraft.version !== defaultMinecraftVersion) {
@@ -97,6 +108,7 @@ export function instanceView(record: StoredInstance): Instance {
     name,
     kind,
     ...(subjectId && { subjectId }),
+    ...(kind !== 'minecraft' && record.installSource && { installSource: record.installSource }),
     ...(minecraft && { minecraft }),
     ...(openSource && {
       openSource: { packageId: openSource.packageId, releaseId: openSource.releaseId, version: openSource.version },
@@ -659,6 +671,8 @@ export class Instances {
       if (!isRenpySaveName(patch.renpySaveName)) throw new Error('Invalid Ren’Py save name.');
       next.renpySaveName = patch.renpySaveName;
     }
+    if (patch.installSource === null) delete next.installSource;
+    else if (patch.installSource !== undefined) next.installSource = parseInstallSource(patch.installSource);
     if (patch.subjectId === null) delete next.subjectId;
     else if (patch.subjectId !== undefined) next.subjectId = parseSubjectId(patch.subjectId);
     return next;
@@ -679,6 +693,7 @@ export class Instances {
       name,
       kind,
       ...(input.subjectId && { subjectId: parseSubjectId(input.subjectId) }),
+      ...(input.installSource !== undefined && { installSource: parseInstallSource(input.installSource) }),
       executable,
       workingDirectory,
       ...(saveDirectory && { saveDirectory }),

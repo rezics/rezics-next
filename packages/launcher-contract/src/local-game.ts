@@ -1,3 +1,4 @@
+import { parseInstallSource, type InstallSource } from './install-source.ts';
 import type { Instance, OpenSourceInstallation } from './index.ts';
 
 export const localGamePlugin = {
@@ -13,6 +14,8 @@ export const localGamePlugin = {
 } as const;
 
 export type LocalGameSettings = {
+  installSource?: InstallSource;
+  subjectId?: string;
   name: string;
   revision: string;
   openSource?: OpenSourceInstallation;
@@ -26,6 +29,8 @@ export type LocalGameSettings = {
 };
 
 export type LocalGameSettingsPatch = {
+  installSource?: InstallSource | null;
+  subjectId?: string | null;
   name?: string;
   executable?: string;
   workingDirectory?: string | null;
@@ -71,6 +76,13 @@ export function localGameSettingsPatch(
   const patch: LocalGameSettingsPatch = {};
   for (const [key, input] of Object.entries(value)) {
     switch (key) {
+      case 'installSource':
+        patch.installSource = input === null ? null : parseInstallSource(input);
+        break;
+      case 'subjectId':
+        if (input !== null && (typeof input !== 'string' || input.length > 36)) throw new Error('Invalid Subject ID.');
+        patch.subjectId = input;
+        break;
       case 'name':
         if (typeof input !== 'string' || !input.trim() || input.trim().length > 120 || /[\x00-\x1f\x7f]/u.test(input)) {
           throw new Error('Enter a game name between 1 and 120 characters.');

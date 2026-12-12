@@ -1,4 +1,4 @@
-import type { Instance, WorkbenchContext } from '@rezics/launcher-contract';
+import { installPlatforms, type Instance, type WorkbenchContext } from '@rezics/launcher-contract';
 import { MetaLine } from '@rezics/ui/meta-line';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -31,11 +31,11 @@ export function GameIcon({ instance }: { instance: Instance }) {
 
 export function instanceMetadata(instance: Instance) {
   if (instance.openSource) return ['Open-source game', instance.openSource.version];
-  return (
-    bundledInstancePresentation(instance)?.metadata(instance) ?? [
-      instance.kind === 'visual-novel' ? 'Visual novel' : 'Local game',
-    ]
-  );
+  const labels = bundledInstancePresentation(instance)?.metadata(instance) ?? [
+    instance.kind === 'visual-novel' ? 'Visual novel' : 'Local game',
+  ];
+  const source = instance.installSource;
+  return source && source.platform !== 'unknown' ? [...labels, installPlatforms[source.platform]] : labels;
 }
 
 const preference = 'rezics.launcher.libraryLayout';
