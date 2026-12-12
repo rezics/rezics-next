@@ -8,6 +8,10 @@ An author can also [start from a discussion or include a Post](#hosted-author-in
 The Post keeps its own author and access rules, including when it appears beside original chapters.
 The device drafts and discussion composer below apply to Post drafts.
 
+Choose [Replies to my writing](../insights/README.md#replies-to-my-writing) in the Studio menu
+to review discussions and reviews posted by the current account. Open a conversation to read its
+public replies. For an individual Book's publication history, use Insights.
+
 ## Device drafts
 
 An invited author can unlock device recovery for a private, editable Studio draft. Studio verifies the explicit

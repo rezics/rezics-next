@@ -8,9 +8,26 @@ released or withdrawn and inspect that exact publication. These are private work
 [Realm and Studio placement decision](../../../../ref/web/rezics-structure.md#data-that-changes-a-decision).
 They store no new events, audience measurements, draft activity, progress or visits.
 
+## Replies to my writing
+
+Open **Replies to my writing** from Studio or its publication insights. Choose Discussions or Reviews.
+The signed-in author can open a conversation directly from the summary. The status filter uses only the
+loaded page. Choosing another kind starts at its first page. A sparse page can still offer Next page.
+
+`/insights/conversations` accepts an optional `kind=discussion|review` and an opaque `cursor`.
+The server takes the author from its prepared session and reads one authenticated page of up to 20
+openings via `author_threads.list`. It returns titles, Thread IDs, the observation time and the public
+reply observations the reader may see. The response and private reader binding are specific to that
+visit. Leaving the page, changing account or restoring a saved browser page requires a fresh read.
+
+A positive lower bound confirms replies. Only an exact zero confirms no public replies. A zero lower
+bound and a withheld or missing observation stay unconfirmed. The last activity time can include the
+opening. These counts cannot tell an author who read a work, whether the author has replied or how
+many replies are unread. The publication and moderation periods below do not apply to this page.
+
 ## Decisions and coverage
 
-Both addresses take `days=7` (default) or `days=28`. The most recent period ends at midnight UTC on the server
+The publication and report addresses take `days=7` (default) or `days=28`. The most recent period ends at midnight UTC on the server
 observation date, exclusive. The preceding period is equally long and ends at the most recent start. Both starts
 are inclusive. The server projects at most 56 complete days of relevant rows. Changing the duration or using
 Back between durations keeps the observation and the period controls mounted. Only `days` can change within
