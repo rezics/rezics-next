@@ -4,9 +4,14 @@ import { resolve } from 'node:path';
 import { createCurrentConsentReader } from '@rezics/auth/current-consent';
 import type { Persona } from '../../../../../specs/content-user-cases-driver.ts';
 import { accountDeletionRuntime } from '../../support/account-deletion.ts';
+import { subjectConsumer } from '../../../src/search/consumer-name.ts';
 import { createWorkClient } from '../../../src/work/client.ts';
 import { workerTestEnv } from '../../support/worker-env.ts';
-import { createNativeContentSystemWithWriteRateOverrides, type NativeContentSystem } from './native-system.ts';
+import {
+  createNativeContentSystemWithWriteRateOverrides,
+  nativeOperator,
+  type NativeContentSystem,
+} from './native-system.ts';
 
 export const audience = 'https://content.test';
 export const highRates = JSON.stringify({
@@ -20,18 +25,9 @@ export async function openUserCasesSystem(): Promise<NativeContentSystem> {
   return createNativeContentSystemWithWriteRateOverrides({ databaseUrl }, highRates);
 }
 
-export async function governance(system: NativeContentSystem): Promise<Persona> {
-  const found = await system.database.pool.query<{ id: string }>(
-    'SELECT account_id::text AS id FROM access.governance_bootstrap',
-  );
-  const id = found.rows[0]?.id;
-  if (!id) throw new Error('Native governance account is missing');
-  const credential = await system.auth.issue({
-    accountId: id,
-    clientId: system.auth.ordinaryClient.id,
-    scopes: [...system.actions.keys()].filter((action) => action !== 'media:complete').sort(),
-  });
-  return { id, bearer: credential.bearer };
+export function governance(system: NativeContentSystem): Persona {
+  const { actor, bearer } = nativeOperator(system);
+  return { id: actor.accountId, bearer };
 }
 
 /** Reuse the native fixture's registration port; every voter has a separate controller. */
@@ -162,6 +158,8 @@ export async function settleUserCasesWorker(
 ): Promise<void> {
   const work = await createWorkClient(system.database.pool.options.connectionString!, system.database.pool);
   const deadline = Date.now() + 90_000;
+  const consumers = ['effects', 'semantic_links'];
+  if (process.env.OPENSEARCH_URL) consumers.push(subjectConsumer(prefix, 1));
   try {
     for (;;) {
       if (worker.child.exitCode !== null || /Relay .* (?:stopped|failed)/.test(worker.diagnostics()))
@@ -180,7 +178,7 @@ export async function settleUserCasesWorker(
         CROSS JOIN unnest($1::text[]) AS consumer(name)
         LEFT JOIN core.consumer_checkpoint c ON c.partition_no=p.partition_no AND c.consumer=consumer.name
         WHERE p.position > COALESCE(c.position, 0) LIMIT 1`,
-        [['effects', 'semantic_links', `search_${prefix.replaceAll('-', '_')}subjects_g1`]],
+        [consumers],
       );
       if (!behind.rowCount && workflows.length === 0) return;
       if (Date.now() >= deadline)
