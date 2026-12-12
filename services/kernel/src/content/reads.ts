@@ -33,6 +33,7 @@ import { createReadEligibilityWork } from './read-eligibility-access-work.ts';
 import type { AuthoritativeTime, CommandAttempt } from '../command/command.ts';
 import type { AccessContext } from '../request/access.ts';
 import { measurePostHistoryPhase as measureHistory } from '../request/post-history-timing.ts';
+import { prepareSiblingPosts } from './post-preparation.ts';
 import type { ContentEditionSource } from './edition-model.ts';
 import { prepareEditionSubject, type EditionSourceAuthorization } from './edition-subject.ts';
 import type {
@@ -3418,7 +3419,20 @@ async function publishedPostPage(
             : null;
         const targets = new Map<string, AccessCheck>();
         const parents = new Map<string, AccessCheck>();
-        if (!guest) {
+        const realm = currentRealmDisclosureScope();
+        if (
+          time &&
+          context.actor.kind === 'account' &&
+          context.actor.requestedBy === null &&
+          (realm?.realmId === null || realm?.realmEvidencePrepared) &&
+          selected.length > 1 &&
+          selected.every((id) => source.get(id)!.posts.length === 1)
+        ) {
+          const checks = await prepareSiblingPosts(dependencies.pool, context.deadline, selected, (id) =>
+            prepareCheck(source.get(id)!.posts[0]!, contentPostBenefitForPost(id)),
+          );
+          for (const [index, id] of selected.entries()) targets.set(id, checks[index]!);
+        } else if (!guest) {
           for (const id of selected) {
             const { posts } = source.get(id)!;
             targets.set(id, await prepareCheck(posts[0]!, time ? contentPostBenefitForPost(id) : undefined));
