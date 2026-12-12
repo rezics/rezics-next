@@ -539,6 +539,77 @@
   @apply [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4;
 }
 
+/* Use the same minimum sizes as Maia buttons. These roles also fit translated labels
+   that need a second line. Keep them after Tailwind's fixed size utilities. */
+@layer utilities {
+  :is(.ui-control-sm, .ui-control, .ui-control-lg, .ui-menu-row) {
+    @apply h-auto wrap-anywhere whitespace-normal;
+  }
+
+  :where(.ui-control-sm, .ui-control, .ui-control-lg) {
+    @apply max-w-full py-1;
+  }
+
+  :where(.ui-control-sm) {
+    @apply min-h-8;
+  }
+
+  :where(.ui-control, .ui-menu-row) {
+    @apply min-h-9;
+  }
+
+  :where(.ui-control-lg) {
+    @apply min-h-10;
+  }
+
+  /* A custom Menu can contain real links, disclosure summaries and form buttons.
+     They share a row treatment while keeping their own interaction semantics. */
+  .ui-menu-row {
+    @apply flex w-full min-w-0 items-center justify-start gap-2.5 rounded-xl border-0 px-3 py-2;
+    @apply text-start text-sm font-medium no-underline outline-none;
+
+    & > svg {
+      @apply size-4 shrink-0;
+    }
+
+    &:is(:disabled, [aria-disabled='true'], [data-disabled]) {
+      @apply cursor-default opacity-50;
+    }
+
+    &:focus-visible {
+      @apply outline-solid outline-2 -outline-offset-2 outline-ring;
+    }
+
+    &:focus-visible:not([data-variant='destructive']) {
+      @apply bg-accent text-accent-foreground;
+    }
+
+    @media (hover: hover) {
+      &:hover:not(:disabled, [aria-disabled='true'], [data-disabled], [data-variant='destructive']) {
+        @apply bg-accent text-accent-foreground;
+      }
+    }
+  }
+
+  /* Grow the layout box, never an overlapping hit area. Compound inputs own
+     a single boundary. Inline tools can use the surrounding reserved space. */
+  @media (width < 48rem), (pointer: coarse) {
+    :is(.ui-touch-target, .ui-control-sm, .ui-control, .ui-control-lg, .ui-menu-row) {
+      @apply min-h-11 min-w-11;
+    }
+
+    :where(
+      [data-slot='input'],
+      [data-slot='input-group'],
+      [data-slot='native-select'],
+      [data-slot='select-trigger'],
+      [data-slot='select-item']
+    ) {
+      min-block-size: --spacing(11);
+    }
+  }
+}
+
 @utility list-row-overlay {
   @apply before:pointer-events-none before:absolute before:-inset-1 before:z-[-1] before:rounded-xl;
   @apply before:bg-foreground/[0.03] before:opacity-0 before:transition-opacity before:content-[""];

@@ -108,7 +108,7 @@ export function HomeFeedQuestionControl({
           </SharedSelect.SelectContent>
         </SharedSelect.Select>
         <Button
-          className="whitespace-normal"
+          className="ui-control"
           variant="outline"
           disabled={snapshot.status === 'loading' || (snapshot.status === 'ready' && !snapshot.page?.next)}
           onClick={() => void choices.load(failure ? choices.retryCursor() : (snapshot.page?.next ?? undefined))}
@@ -123,11 +123,11 @@ export function HomeFeedQuestionControl({
         </Button>
         {selected || selectedId ? (
           <>
-            <Button className="whitespace-normal" variant="outline" onClick={() => void choices.select(undefined)}>
+            <Button className="ui-control" variant="outline" onClick={() => void choices.select(undefined)}>
               {m.home_question_clear({}, options)}
             </Button>
             <Button
-              className="whitespace-normal"
+              className="ui-control"
               variant="outline"
               disabled={snapshot.selection === 'loading'}
               onClick={() => (selected ? void choices.refresh() : onRestore?.())}

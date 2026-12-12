@@ -15,7 +15,7 @@ export function BookShareDialog({ trigger, ...props }: BookShareProps & { trigge
       {trigger ? (
         <DialogTrigger render={trigger} />
       ) : (
-        <DialogTrigger render={<Button variant="outline" size="sm" />}>
+        <DialogTrigger render={<Button className="ui-control-sm" variant="outline" size="sm" />}>
           <Share2Icon data-icon="inline-start" />
           {m.book_share_open()}
         </DialogTrigger>
@@ -99,25 +99,25 @@ function BookShareActions({ href, poster, title }: BookShareProps) {
         />
       )}
       <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="outline" onClick={() => void copyLink()}>
+        <Button className="ui-control" type="button" variant="outline" onClick={() => void copyLink()}>
           <LinkIcon data-icon="inline-start" />
           {m.book_share_copy()}
         </Button>
         {image.kind === 'ready' ? (
           <>
-            <Button render={<a href={image.url} download={image.file.name} />} nativeButton={false}>
+            <Button className="ui-control" render={<a href={image.url} download={image.file.name} />} nativeButton={false}>
               <DownloadIcon data-icon="inline-start" />
               {m.book_share_save()}
             </Button>
             {typeof navigator.share === 'function' && navigator.canShare?.({ files: [image.file] }) && (
-              <Button type="button" variant="outline" onClick={() => void shareFile(image.file)}>
+              <Button className="ui-control" type="button" variant="outline" onClick={() => void shareFile(image.file)}>
                 <Share2Icon data-icon="inline-start" />
                 {m.book_share_send()}
               </Button>
             )}
           </>
         ) : poster ? (
-          <Button type="button" disabled={image.kind === 'loading'} onClick={() => void createPoster()}>
+          <Button className="ui-control" type="button" disabled={image.kind === 'loading'} onClick={() => void createPoster()}>
             <ImageIcon data-icon="inline-start" />
             {image.kind === 'loading' ? m.book_share_pending() : m.book_share_create()}
           </Button>

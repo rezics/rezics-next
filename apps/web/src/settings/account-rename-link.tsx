@@ -39,7 +39,7 @@ export function AccountRenameLink({
     const next = destination.current ?? (waiting ? status.current : retry.current);
     if (!next?.closest('[hidden], [inert]')) next?.focus();
   }, [loading, href, waiting, isCurrent]);
-  const action = 'h-auto min-h-11 w-full min-w-0 max-w-full whitespace-normal text-center [overflow-wrap:anywhere]';
+  const action = 'ui-control w-full min-w-0 text-center';
   return (
     <div className={className} aria-busy={loading || undefined} aria-labelledby={`${id}-heading`}>
       <h3 id={`${id}-heading`} className="font-semibold">
@@ -115,7 +115,7 @@ export function AccountRenameLink({
         ) : null}
         {identity ? (
           <details className="min-w-0 max-w-full text-sm text-muted-foreground">
-            <NativeDisclosureSummary className="min-h-11 max-w-full cursor-pointer content-center rounded-sm whitespace-normal [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-ring">
+            <NativeDisclosureSummary className="ui-control cursor-pointer content-center rounded-sm [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-ring">
               {m.settings_account_reference_details()}
             </NativeDisclosureSummary>
             <p className="max-w-full py-2 [overflow-wrap:anywhere]">

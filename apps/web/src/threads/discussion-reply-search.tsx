@@ -19,7 +19,7 @@ type Props = {
 };
 const limit = 4;
 const first: ReplyPosition = { cursor: null, previous: [] };
-const control = 'h-auto min-h-9 whitespace-normal wrap-anywhere pointer-coarse:min-h-11';
+const control = 'ui-control';
 
 /** The list owner supplies the current reader and window. Opening the picker sends no requests. */
 export function DiscussionReplySearch(props: Props) {
@@ -183,7 +183,7 @@ function SearchWindow({ threads, viewerId, locale, placeReturn, isCurrent }: Pro
               type="button"
               variant="link"
               size="sm"
-              className={control}
+              className="ui-control-sm"
               disabled={!selected.length}
               onClick={() => {
                 reset();
@@ -210,7 +210,6 @@ function SearchWindow({ threads, viewerId, locale, placeReturn, isCurrent }: Pro
               spellCheck={false}
               aria-invalid={invalid}
               aria-describedby={id + '-scope ' + id + '-status'}
-              className="pointer-coarse:min-h-11"
               value={text}
               onChange={(event) => {
                 reset();

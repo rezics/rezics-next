@@ -4,8 +4,7 @@ import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../../paraglide/messages.js';
 import { ViewHeading } from '../../pages/view-heading';
 
-const actionClass =
-  'h-auto min-h-7 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]';
+const actionClass = 'ui-control justify-start text-start';
 
 export function CatalogueFileProfileContextUnavailable({
   locale,

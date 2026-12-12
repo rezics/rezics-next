@@ -66,7 +66,7 @@ export function CommunityQueueLinks({ targets }: { targets: readonly CommunityRe
   return targets.map((target) => (
     <Link
       key={target.kind}
-      className={buttonVariants({ variant: 'outline', className: 'h-auto min-h-7 max-w-full whitespace-normal' })}
+      className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
       to="/moderation/workbench"
       search={{ scope: target.kind, container: target.id }}
     >

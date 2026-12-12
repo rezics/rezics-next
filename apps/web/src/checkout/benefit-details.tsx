@@ -23,7 +23,7 @@ export function BenefitReader({
       <a
         href={href}
         className={buttonVariants({
-          className: 'h-auto min-h-11 w-full max-w-full py-2 whitespace-normal text-center sm:w-fit',
+          className: 'ui-control w-full text-center sm:w-fit',
         })}
         onClick={(event) => {
           if (

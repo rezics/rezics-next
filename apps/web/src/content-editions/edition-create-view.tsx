@@ -449,7 +449,7 @@ export function EditionPublication({
             </p>
           ) : null}
         </Field>
-        <Button type="submit" disabled={state.busy || !sourceLink.trim()}>
+        <Button className="ui-control" type="submit" disabled={state.busy || !sourceLink.trim()}>
           {m.edition_publication_load()}
         </Button>
       </form>
@@ -457,7 +457,7 @@ export function EditionPublication({
   );
   return (
     <article
-      className="@container/publication mx-auto w-full max-w-6xl space-y-5 text-foreground wrap-anywhere [&_button:not([role=checkbox])]:max-w-full [&_button:not([role=checkbox])]:whitespace-normal [&_button:not([role=checkbox])]:h-auto [&_button:not([role=checkbox])]:min-h-10"
+      className="@container/publication mx-auto w-full max-w-6xl space-y-5 text-foreground wrap-anywhere"
       aria-busy={state.busy}
     >
       {origin ? (
@@ -543,12 +543,12 @@ export function EditionPublication({
             !failure.concealSource &&
             !failure.receipt &&
             (source || state.resumeEditionId !== null) ? (
-              <Button disabled={state.busy} onClick={() => void controller.retry()}>
+              <Button className="ui-control" disabled={state.busy} onClick={() => void controller.retry()}>
                 {m.edition_publication_retry()}
               </Button>
             ) : null}
             {(state.identity || state.resumeEditionId !== null) && failure.status !== 400 ? (
-              <Button variant="outline" disabled={state.busy} onClick={() => void controller.refresh()}>
+              <Button className="ui-control" variant="outline" disabled={state.busy} onClick={() => void controller.refresh()}>
                 {m.edition_publication_refresh()}
               </Button>
             ) : null}
@@ -609,7 +609,7 @@ export function EditionPublication({
               <Button
                 type="button"
                 variant="link"
-                className="px-0 @min-[54rem]/publication:hidden"
+                className="ui-control px-0 @min-[54rem]/publication:hidden"
                 onClick={() => controls.current?.focus()}
               >
                 {m.rw_editions_go_to_actions()}
@@ -649,7 +649,7 @@ export function EditionPublication({
                 {m.edition_publication_licence()}: {edition.licence}
               </p>
               {!failure && (
-                <Button variant="outline" disabled={state.busy} onClick={() => void controller.refresh()}>
+                <Button className="ui-control" variant="outline" disabled={state.busy} onClick={() => void controller.refresh()}>
                   {m.edition_publication_refresh()}
                 </Button>
               )}
@@ -733,7 +733,7 @@ export function EditionPublication({
                 </p>
               )}
               {!failure && (
-                <Button variant="outline" disabled={state.busy} onClick={() => void controller.refresh()}>
+                <Button className="ui-control" variant="outline" disabled={state.busy} onClick={() => void controller.refresh()}>
                   {m.edition_publication_refresh()}
                 </Button>
               )}
@@ -762,14 +762,14 @@ export function EditionPublication({
                 </>
               )}
               <p className="text-sm">{m.edition_publication_review_help()}</p>
-              <Button disabled={state.busy} onClick={(event) => activate(event, () => controller.acceptReview())}>
+              <Button className="ui-control" disabled={state.busy} onClick={(event) => activate(event, () => controller.acceptReview())}>
                 {m.edition_publication_accept_review()}
               </Button>
             </section>
           ) : null}
           {source && !failure && !edition && state.resumeEditionId === null ? (
             <Button
-              className="w-full"
+              className="ui-control w-full"
               disabled={state.busy || (choosingRevision && linkEdited) || !state.targetSubjectId || !recognized}
               onClick={(event) => activate(event, () => void controller.create())}
             >
@@ -806,7 +806,7 @@ export function EditionPublication({
                 </span>
               </label>
               <Button
-                className="w-full"
+                className="ui-control w-full"
                 disabled={!confirmed || state.busy || !!failure || !recognized}
                 onClick={(event) => activate(event, () => void controller.publish())}
               >
@@ -827,7 +827,7 @@ export function EditionPublication({
               <EditionTechnicalDetails edition={edition} />
               <div className="flex flex-wrap items-center gap-2">
                 <a
-                  className={buttonVariants({ className: 'h-auto min-h-11 max-w-full whitespace-normal' })}
+                  className={buttonVariants({ className: 'ui-control' })}
                   href={localizeHref(`/creator/offers/new?editionId=${encodeURIComponent(edition.editionId)}`)}
                   onClick={handoffToOffer}
                 >
@@ -836,7 +836,7 @@ export function EditionPublication({
                 <a
                   className={buttonVariants({
                     variant: 'link',
-                    className: 'h-auto min-h-7 max-w-full whitespace-normal',
+                    className: 'ui-control',
                   })}
                   href={`/${locale}/editions/${encodeURIComponent(edition.editionId)}`}
                 >

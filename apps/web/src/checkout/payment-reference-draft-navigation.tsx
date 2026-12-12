@@ -195,10 +195,10 @@ export function PaymentReferenceDraftNavigation({
               <AlertDialogDescription>{m.payment_reference_draft_navigation_description()}</AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel ref={stayButton} type="button" onClick={() => choose(false)}>
+              <AlertDialogCancel className="ui-control" ref={stayButton} type="button" onClick={() => choose(false)}>
                 {m.payment_reference_draft_navigation_stay()}
               </AlertDialogCancel>
-              <AlertDialogAction type="button" variant="destructive" onClick={() => choose(true)}>
+              <AlertDialogAction className="ui-control" type="button" variant="destructive" onClick={() => choose(true)}>
                 {m.payment_reference_draft_navigation_discard()}
               </AlertDialogAction>
             </AlertDialogFooter>

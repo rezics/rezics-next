@@ -92,7 +92,7 @@ type FocusHandoff = {
 };
 
 const control =
-  'h-auto min-h-10 max-w-full shrink py-2 text-start leading-snug whitespace-normal wrap-anywhere max-sm:min-h-11';
+  'ui-control shrink text-start leading-snug';
 const frame = 'mx-auto w-full min-w-0 max-w-4xl space-y-5 wrap-anywhere';
 const heading = 'scroll-mt-24 text-2xl leading-tight font-semibold tracking-tight wrap-anywhere sm:text-3xl';
 

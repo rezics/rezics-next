@@ -27,7 +27,7 @@ function RootAppendOutline({ window, locale }: { window: HostedOutlineWindow; lo
         <div className="studio-stack" role="alert">
           <p>{m.studio_root_append_readback_failed({}, options)}</p>
           <div className="studio-action-row">
-            <Button type="button" variant="outline" onClick={() => void window.load()}>
+            <Button className="ui-control" type="button" variant="outline" onClick={() => void window.load()}>
               {m.studio_root_append_retry_page({}, options)}
             </Button>
           </div>
@@ -50,7 +50,7 @@ function RootAppendOutline({ window, locale }: { window: HostedOutlineWindow; lo
           </ol>
           {state.page.nextCursor !== null ? (
             <div className="studio-action-row">
-              <Button type="button" variant="outline" onClick={() => void window.next()}>
+              <Button className="ui-control" type="button" variant="outline" onClick={() => void window.next()}>
                 {m.studio_root_append_next({}, options)}
               </Button>
             </div>
@@ -191,6 +191,7 @@ export function HostedRootAppendView({ visit, locale }: { visit: HostedRootAppen
               {editable && state.phase !== 'review' ? (
                 <div className="studio-action-row">
                   <Button
+                    className="ui-control"
                     type="button"
                     disabled={!state.title.trim() || [...state.title.trim()].length > 256}
                     onClick={() => focusAfter(visit.review)}
@@ -235,26 +236,27 @@ export function HostedRootAppendView({ visit, locale }: { visit: HostedRootAppen
             {state.phase === 'rejected' ? <p role="alert">{m.studio_root_append_rejected_help({}, options)}</p> : null}
             <div className="studio-action-row">
               {phase === 'acknowledged' || phase === 'next-edit' ? (
-                <Button type="button" disabled={refreshing} onClick={() => focusAfter(visit.nextEdit, 'next-edit')}>
+                <Button className="ui-control" type="button" disabled={refreshing} onClick={() => focusAfter(visit.nextEdit, 'next-edit')}>
                   {phase === 'acknowledged'
                     ? m.studio_draft_command_next_edit({}, options)
                     : m.studio_draft_command_retry_next({}, options)}
                 </Button>
               ) : null}
               {state.phase === 'review' || state.phase === 'uncertain' ? (
-                <Button type="button" onClick={() => focusAfter(visit.submit)}>
+                <Button className="ui-control" type="button" onClick={() => focusAfter(visit.submit)}>
                   {state.phase === 'uncertain'
                     ? m.studio_root_append_replay({}, options)
                     : m.studio_root_append_submit({}, options)}
                 </Button>
               ) : null}
               {state.phase === 'review' ? (
-                <Button type="button" variant="outline" onClick={() => focusAfter(visit.cancelReview, 'edit')}>
+                <Button className="ui-control" type="button" variant="outline" onClick={() => focusAfter(visit.cancelReview, 'edit')}>
                   {m.studio_root_append_edit({}, options)}
                 </Button>
               ) : null}
               {state.phase === 'stale' ? (
                 <Button
+                  className="ui-control"
                   type="button"
                   variant="outline"
                   disabled={state.refreshing}

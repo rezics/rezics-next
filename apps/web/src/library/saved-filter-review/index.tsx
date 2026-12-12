@@ -78,7 +78,7 @@ type ReviewInteractionIntent = {
 };
 
 const emptyLabels = () => ({}) as Record<string, Record<string, Record<string, string>>>;
-const reviewButtonClass = 'h-auto min-h-11 min-w-0 max-w-full whitespace-normal wrap-anywhere sm:min-h-9';
+const reviewButtonClass = 'ui-control min-w-0';
 
 /** Kept injectable so focused stories can exercise refusal and retired-reader outcomes without a fake native result. */
 export function SavedFilterReviewPanel({

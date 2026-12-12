@@ -476,7 +476,7 @@ function RefinementInstance({
                     <a
                       className={cn(
                         buttonVariants({ variant: 'outline', size: 'sm' }),
-                        'h-auto min-h-6 max-w-full whitespace-normal',
+                        'ui-touch-target h-auto min-h-8 max-w-full whitespace-normal',
                       )}
                       aria-label={m.refinement_remove({ value: chip }, options)}
                       href={href({ ...conditions, facetValues: { ...conditions.facetValues, [property]: values } })}
@@ -494,7 +494,7 @@ function RefinementInstance({
                     <a
                       className={cn(
                         buttonVariants({ variant: 'outline', size: 'sm' }),
-                        'h-auto min-h-6 max-w-full whitespace-normal wrap-anywhere',
+                        'ui-touch-target h-auto min-h-8 max-w-full whitespace-normal wrap-anywhere',
                       )}
                       aria-label={m.refinement_remove(
                         {

@@ -113,7 +113,7 @@ export function TrendingSearchesSection({
       aria-busy={state.status === 'loading'}
       data-trending-searches
     >
-      <div className="px-2">
+      <div className="px-3">
         <h3 className="text-sm font-semibold">{m.header_search_trending_searches({}, options)}</h3>
       </div>
       {values.length ? (
@@ -124,7 +124,7 @@ export function TrendingSearchesSection({
                 ref={index === 0 ? focus.firstTermRef : undefined}
                 type="button"
                 variant="ghost"
-                className="h-auto min-h-7 w-full justify-start gap-3 whitespace-normal px-2 text-start"
+                className="ui-touch-target h-auto min-h-9 w-full justify-start gap-3 rounded-xl px-3 py-1 whitespace-normal text-start"
                 onClick={() => onSelect?.(query)}
               >
                 <TrendingUp aria-hidden="true" />
@@ -134,7 +134,7 @@ export function TrendingSearchesSection({
           ))}
         </ul>
       ) : (
-        <p role="status" className="px-2 py-3 text-sm text-muted-foreground">
+        <p role="status" className="px-3 py-3 text-sm text-muted-foreground">
           {state.status === 'loading'
             ? m.trending_loading({}, options)
             : state.status === 'preparing'
@@ -146,12 +146,13 @@ export function TrendingSearchesSection({
       )}
       {onRetry && state.status !== 'ready' && (
         <>
-          {waiting && <p className="px-2 text-sm text-muted-foreground">{m.search_recovery_wait({}, options)}</p>}
+          {waiting && <p className="px-3 text-sm text-muted-foreground">{m.search_recovery_wait({}, options)}</p>}
           <Button
             ref={focus.retryRef}
             type="button"
             variant="ghost"
             size="sm"
+            className="ui-touch-target"
             disabled={waiting || state.status === 'loading'}
             onClick={(event) => {
               focus.requestRetryFocus(event.currentTarget);

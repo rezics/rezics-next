@@ -363,12 +363,12 @@ export function MessagingWorkspace({
   const targetFault = recipient?.accountId === viewerAccountId;
   const hasConversations = conversations.length > 0;
   const directoryLinks = (
-    <div className="flex min-w-0 flex-wrap gap-2 [&_a]:h-auto [&_a]:min-h-11 [&_a]:max-w-full [&_a]:whitespace-normal">
+    <div className="flex min-w-0 flex-wrap gap-2">
       <Link
         to="/messages"
         data-message-entry="direct"
         search={{ new: 'direct' }}
-        className={buttonVariants({ size: 'sm' })}
+        className={buttonVariants({ size: 'sm', className: 'ui-control-sm' })}
       >
         <Plus aria-hidden />
         {m.messaging_page_new_message()}
@@ -377,7 +377,7 @@ export function MessagingWorkspace({
         to="/messages"
         data-message-entry="group"
         search={{ new: 'group' }}
-        className={buttonVariants({ size: 'sm', variant: 'outline' })}
+        className={buttonVariants({ size: 'sm', variant: 'outline', className: 'ui-control-sm' })}
       >
         <Users aria-hidden />
         {m.messaging_page_new_group()}
@@ -448,7 +448,7 @@ export function MessagingWorkspace({
               className={buttonVariants({
                 variant: 'ghost',
                 size: 'sm',
-                className: `mb-1 min-h-11 shrink-0 self-start ${lostDetail ? '' : '@3xl:sr-only @3xl:focus:not-sr-only'}`,
+                className: `ui-control-sm mb-1 shrink-0 self-start ${lostDetail ? '' : '@3xl:sr-only @3xl:focus:not-sr-only'}`,
               })}
             >
               <ArrowLeft aria-hidden className="rtl:rotate-180" />
@@ -518,7 +518,7 @@ export function MessagingWorkspace({
                       params={{ conversationId: collision.conversationId }}
                       className={buttonVariants({
                         variant: 'outline',
-                        className: 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere',
+                        className: 'ui-control',
                       })}
                     >
                       {m.messaging_page_open_conversation()}

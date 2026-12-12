@@ -147,7 +147,7 @@ export function WorkRatings({
             href={reviewEntry ? reviewsHref + '#write-review' : reviewsHref}
             className={cn(
               buttonVariants({ variant: 'outline', size: 'sm' }),
-              'h-auto min-h-11 max-w-full text-start whitespace-normal wrap-anywhere',
+              'ui-control-sm text-start',
             )}
           >
             {reviewEntry && <PencilLine aria-hidden="true" data-icon="inline-start" />}
@@ -313,7 +313,7 @@ export function WorkRatings({
             }}
             className={cn(
               buttonVariants({ variant: 'outline' }),
-              'inline-flex h-auto min-h-11 max-w-full cursor-pointer py-2 whitespace-normal',
+              'ui-control inline-flex cursor-pointer',
             )}
           >
             <Star aria-hidden="true" data-icon="inline-start" />

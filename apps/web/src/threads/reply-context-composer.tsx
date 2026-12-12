@@ -75,7 +75,7 @@ export function ThreadReplyComposer({
               type="button"
               variant="ghost"
               size="sm"
-              className="h-auto min-h-11 sm:min-h-8 max-w-full shrink text-left leading-snug whitespace-normal [overflow-wrap:anywhere]"
+              className="ui-control-sm shrink text-left leading-snug"
               disabled={pending}
               onClick={onCancel}
             >

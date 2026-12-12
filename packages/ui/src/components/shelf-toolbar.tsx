@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { useIsMobile } from '../hooks/use-mobile.ts';
+import { choiceGroupClass, choiceItemClass, choiceToggleClass } from '../patterns/choice-controls.tsx';
 import { Field, FieldLabel } from '../shadcn/field.tsx';
 import { Button } from '../shadcn/button.tsx';
 import { ToggleGroup, ToggleGroupItem } from '../shadcn/toggle-group.tsx';
@@ -12,9 +13,10 @@ import { LayoutSelect } from './layout-select.tsx';
 type Option = { value: string; label: string };
 type Layout = 'grid' | 'list' | 'table';
 type Density = 'small' | 'medium' | 'large';
-const sortTriggerClassName = 'w-full min-w-0 max-w-full whitespace-normal data-[size=default]:h-auto';
+const sortTriggerClassName =
+  'ui-control w-full py-1 data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none';
 const sortOptionClassName =
-  'pr-7 [&>span:first-child]:min-w-0 [&>span:first-child]:shrink [&>span:first-child]:whitespace-normal';
+  '[&>span:first-child]:wrap-anywhere [&>span:first-child]:min-w-0 [&>span:first-child]:shrink [&>span:first-child]:whitespace-normal';
 
 /** A navigable status strip; shadcn has no link-based shelf navigation. */
 export function ShelfTabs({
@@ -54,7 +56,7 @@ export function ShelfTabs({
               if (!nativeEvent.defaultPrevented) onValueChange(nextValue);
             });
           }}
-          className="shrink-0 border-b-2 border-transparent px-2.5 py-1.5 text-sm text-muted-foreground aria-[current=page]:border-primary aria-[current=page]:font-semibold aria-[current=page]:text-foreground"
+          className="ui-control inline-flex shrink-0 items-center border-b-2 border-transparent px-2.5 py-1.5 text-sm text-muted-foreground aria-[current=page]:border-primary aria-[current=page]:font-semibold aria-[current=page]:text-foreground"
         >
           {tab.label}{' '}
           <span className="ml-1 tabular-nums">
@@ -86,10 +88,10 @@ export function ShelfTypeChips({
         if (values[0]) onValueChange(values[0]);
       }}
       variant="outline"
-      className="max-w-full overflow-x-auto"
+      className="max-w-full items-stretch overflow-x-auto p-1"
     >
       {options.map((option) => (
-        <ToggleGroupItem key={option.value} value={option.value}>
+        <ToggleGroupItem key={option.value} value={option.value} className={choiceToggleClass}>
           {option.label}
         </ToggleGroupItem>
       ))}
@@ -173,7 +175,7 @@ export function ShelfToolbar(p: Props) {
             size="default"
             className={sortTriggerClassName}
           >
-            <SelectValue />
+            <SelectValue className="min-w-0 wrap-anywhere" />
           </SelectTrigger>
           <SelectContent alignItemWithTrigger={false}>
             <SelectGroup>
@@ -207,7 +209,7 @@ export function ShelfToolbar(p: Props) {
             size="default"
             className={sortTriggerClassName}
           >
-            <SelectValue />
+            <SelectValue className="min-w-0 wrap-anywhere" />
           </SelectTrigger>
           <SelectContent alignItemWithTrigger={false}>
             <SelectGroup>
@@ -232,7 +234,7 @@ export function ShelfToolbar(p: Props) {
             variant="secondary"
             size="sm"
             aria-label={`${l.removeFilter}: ${f.label}`}
-            className="min-w-0 max-w-full whitespace-normal break-words text-left"
+            className="ui-control-sm text-left"
             onClick={() => p.onRemoveFilter(f.key)}
           >
             {f.label} ×
@@ -240,11 +242,7 @@ export function ShelfToolbar(p: Props) {
         ))}
       </div>
       {p.active.length > 0 && (
-        <Button
-          variant="outline"
-          className="min-w-0 max-w-full whitespace-normal break-words text-left"
-          onClick={p.onClearFilters}
-        >
+        <Button variant="outline" className="ui-control text-left" onClick={p.onClearFilters}>
           {l.clearFilters}
         </Button>
       )}
@@ -267,10 +265,11 @@ export function ShelfToolbar(p: Props) {
           if (v[0]) p.onDensityChange(v[0] as Density);
         }}
         variant="outline"
-        className="max-w-full flex-wrap"
+        spacing={0}
+        className={choiceGroupClass}
       >
         {(['small', 'medium', 'large'] as const).map((v) => (
-          <ToggleGroupItem key={v} value={v} className="max-w-full whitespace-normal break-words text-left">
+          <ToggleGroupItem key={v} value={v} className={choiceItemClass}>
             {l[v]}
           </ToggleGroupItem>
         ))}
@@ -286,20 +285,20 @@ export function ShelfToolbar(p: Props) {
           title={l.view}
           entries={[]}
           trigger={
-            <Button variant="outline" className="min-w-0 max-w-full whitespace-normal break-words text-left sm:hidden">
+            <Button variant="outline" className="ui-control text-left sm:hidden">
               {l.view} {badge}
             </Button>
           }
           content={
             <Tabs defaultValue="sort" className="min-w-0 p-4">
-              <TabsList className="h-auto min-h-8 w-full">
-                <TabsTrigger value="sort" className="min-w-0 whitespace-normal break-words">
+              <TabsList className="w-full items-stretch group-data-horizontal/tabs:h-auto">
+                <TabsTrigger value="sort" className="ui-touch-target h-auto min-w-0 whitespace-normal wrap-anywhere">
                   {l.sort}
                 </TabsTrigger>
-                <TabsTrigger value="filter" className="min-w-0 whitespace-normal break-words">
+                <TabsTrigger value="filter" className="ui-touch-target h-auto min-w-0 whitespace-normal wrap-anywhere">
                   {l.filter} {badge}
                 </TabsTrigger>
-                <TabsTrigger value="display" className="min-w-0 whitespace-normal break-words">
+                <TabsTrigger value="display" className="ui-touch-target h-auto min-w-0 whitespace-normal wrap-anywhere">
                   {l.display}
                 </TabsTrigger>
               </TabsList>
@@ -320,7 +319,7 @@ export function ShelfToolbar(p: Props) {
             title={l.sort}
             entries={[]}
             trigger={
-              <Button variant="outline" className="min-w-0 max-w-full whitespace-normal break-words text-left">
+              <Button variant="outline" className="ui-control text-left">
                 {l.sort}
               </Button>
             }
@@ -330,7 +329,7 @@ export function ShelfToolbar(p: Props) {
             title={l.filter}
             entries={[]}
             trigger={
-              <Button variant="outline" className="min-w-0 max-w-full whitespace-normal break-words text-left">
+              <Button variant="outline" className="ui-control text-left">
                 {l.filter} {badge}
               </Button>
             }
@@ -341,18 +340,14 @@ export function ShelfToolbar(p: Props) {
             title={l.display}
             entries={[]}
             trigger={
-              <Button variant="outline" className="min-w-0 max-w-full whitespace-normal break-words text-left">
+              <Button variant="outline" className="ui-control text-left">
                 {l.display}
               </Button>
             }
             content={display}
           />
         </div>
-        <Button
-          variant="outline"
-          className="min-w-0 max-w-full whitespace-normal break-words text-left"
-          onClick={p.onSelect}
-        >
+        <Button variant="outline" className="ui-control text-left" onClick={p.onSelect}>
           {l.select}
         </Button>
         <span className="hidden text-sm text-muted-foreground sm:inline">
@@ -367,18 +362,13 @@ export function ShelfToolbar(p: Props) {
               variant="secondary"
               size="sm"
               aria-label={`${l.removeFilter}: ${f.label}`}
-              className="min-w-0 max-w-full whitespace-normal break-words text-left"
+              className="ui-control-sm text-left"
               onClick={() => p.onRemoveFilter(f.key)}
             >
               {f.label} ×
             </Button>
           ))}
-          <Button
-            variant="ghost"
-            size="sm"
-            className="min-w-0 max-w-full whitespace-normal break-words text-left"
-            onClick={p.onClearFilters}
-          >
+          <Button variant="ghost" size="sm" className="ui-control-sm text-left" onClick={p.onClearFilters}>
             {l.clearFilters}
           </Button>
         </div>

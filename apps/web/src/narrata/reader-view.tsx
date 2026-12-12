@@ -19,7 +19,7 @@ import type { NarrataReaderCopy } from './reader-copy';
 
 const readerButton = cn(
   buttonVariants({ variant: 'outline' }),
-  'h-auto min-h-11 min-w-0 max-w-full whitespace-normal wrap-anywhere disabled:opacity-50',
+  'ui-control min-w-0',
 );
 const readerClasses = {
   reader: 'grid min-w-0 grid-cols-1 gap-6 wrap-anywhere sm:gap-8',
@@ -37,7 +37,7 @@ const readerClasses = {
   ),
   choiceCheck: 'flex items-start gap-3 [&>input]:mt-1 [&>input]:shrink-0',
   reason: 'px-4 pb-1 text-sm leading-relaxed text-muted-foreground',
-  submit: cn(buttonVariants(), 'h-auto min-h-11 w-fit max-w-full whitespace-normal'),
+  submit: cn(buttonVariants(), 'ui-control w-fit'),
   footer: 'mt-6 flex min-w-0 flex-wrap items-center justify-between gap-2 border-t pt-4 wrap-anywhere',
   previous: readerButton,
   next: readerButton,
@@ -114,7 +114,7 @@ export function NarrataReaderView({
         <label className="flex min-w-0 flex-wrap items-center gap-2 text-sm font-medium wrap-anywhere">
           {copy.language}
           <NativeSelect
-            className="max-w-full [&>select]:min-h-11 sm:[&>select]:min-h-9"
+            className="max-w-full"
             value={language}
             onChange={(event) => onLanguage(event.target.value === 'zh-Hans' ? 'zh-Hans' : 'en')}
           >
@@ -163,7 +163,7 @@ export function ReadingMaps({ copy, route, full }: { copy: NarrataReaderCopy; ro
       <Button
         type="button"
         variant="ghost"
-        className="h-auto min-h-11 max-w-full gap-2 text-start whitespace-normal wrap-anywhere"
+        className="ui-control gap-2 text-start"
         disabled={kind === 'route' && !route}
         aria-expanded={selected === kind && !!current}
         aria-controls={panelId}

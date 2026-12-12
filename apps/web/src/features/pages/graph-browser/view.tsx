@@ -27,11 +27,11 @@ import {
 } from './index';
 
 const actionClass =
-  'h-auto min-h-11 max-w-full whitespace-normal [overflow-wrap:anywhere] text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'ui-control text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 const linkClass =
-  'inline-flex min-h-11 max-w-full items-center whitespace-normal underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'inline-flex ui-touch-target min-h-9 max-w-full items-center whitespace-normal underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 const selectClass =
-  'h-auto min-h-11 data-[size=default]:h-auto data-[size=sm]:h-auto data-[size=sm]:min-h-11 w-full min-w-0 max-w-full whitespace-normal *:data-[slot=select-value]:line-clamp-none *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:whitespace-normal [overflow-wrap:anywhere]';
+  'data-[size=default]:h-auto data-[size=sm]:h-auto w-full min-w-0 max-w-full whitespace-normal *:data-[slot=select-value]:line-clamp-none *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:whitespace-normal [overflow-wrap:anywhere]';
 const selectItemClass =
   'min-w-0 whitespace-normal [&_[data-slot=select-item-text]]:whitespace-normal [&>span]:min-w-0 [&>span]:shrink [&>span]:whitespace-normal [overflow-wrap:anywhere]';
 

@@ -38,7 +38,7 @@ function historyMatches(messages: readonly Message[], text: string, selected: Hi
   return { count, position, previous: previous ?? last, next: next ?? first };
 }
 
-const iconSize = 'size-11 shrink-0 sm:size-9 pointer-coarse:size-11';
+const iconSize = 'ui-touch-target shrink-0';
 
 export function HistoryFind({
   messages,
@@ -109,7 +109,7 @@ export function HistoryFind({
             <Input
               ref={input}
               type="search"
-              className="h-11 min-w-24 flex-1 sm:h-9 pointer-coarse:h-11"
+              className="min-w-24 flex-1"
               aria-label={label}
               aria-describedby={helpId}
               placeholder={label}
@@ -177,7 +177,7 @@ export function HistoryFind({
           variant="ghost"
           size={open ? 'icon' : 'sm'}
           className={
-            open ? iconSize : 'h-auto min-h-8 max-w-full whitespace-normal wrap-anywhere pointer-coarse:min-h-11'
+            open ? iconSize : 'ui-control-sm'
           }
           aria-expanded={open}
           aria-label={open ? close : label}

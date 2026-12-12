@@ -40,7 +40,7 @@ export function IdentityFacts({ entries }: { entries: ReadonlyArray<readonly [st
 export function IdentityDetails({ entries }: { entries: ReadonlyArray<readonly [string, string | number]> }) {
   return (
     <details className="min-w-0" aria-label={m.access_identity_details()}>
-      <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
+      <NativeDisclosureSummary className="ui-control cursor-pointer content-center text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
         {m.access_identity_details()}
       </NativeDisclosureSummary>
       <IdentityFacts entries={entries} />
@@ -179,7 +179,7 @@ function OwnerTransferReview({
   };
   return (
     <section
-      className="min-w-0 space-y-4 border-y border-border py-5 wrap-anywhere [&_button]:h-auto [&_button]:min-h-11 [&_button]:max-w-full [&_button]:whitespace-normal"
+      className="min-w-0 space-y-4 border-y border-border py-5 wrap-anywhere"
       aria-labelledby="owner-transfer-heading"
     >
       <h2
@@ -198,7 +198,7 @@ function OwnerTransferReview({
         <div className="flex max-w-xl flex-wrap gap-2">
           <Input
             id="owner-transfer-handle"
-            className="min-h-11 min-w-32 flex-1"
+            className="min-w-32 flex-1"
             onKeyDown={(event) => {
               if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
               event.preventDefault();
@@ -212,7 +212,7 @@ function OwnerTransferReview({
               discard();
             }}
           />
-          <Button type="button" variant="outline" disabled={finding || !handle.trim()} onClick={() => void lookup()}>
+          <Button className="ui-control" type="button" variant="outline" disabled={finding || !handle.trim()} onClick={() => void lookup()}>
             {m.access_find_account()}
           </Button>
         </div>
@@ -224,6 +224,7 @@ function OwnerTransferReview({
       {error ? <p role="alert">{m.access_transfer_lookup_failed()}</p> : null}
       <div className="flex flex-wrap gap-2">
         <Button
+          className="ui-control"
           type="button"
           disabled={!recipient || finding}
           onClick={() => {
@@ -244,6 +245,7 @@ function OwnerTransferReview({
           {m.access_transfer_owner()}
         </Button>
         <Button
+          className="ui-control"
           type="button"
           variant="ghost"
           onClick={() => {

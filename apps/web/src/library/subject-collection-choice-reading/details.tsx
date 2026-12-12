@@ -3,7 +3,7 @@ import { useEffect, useId, useRef } from 'react';
 import { m } from '../../paraglide/messages.js';
 import type { ChooserCollectionRow } from '../subject-collection-journey/model';
 
-const buttonClass = 'h-auto min-h-7 min-w-0 max-w-full whitespace-normal [overflow-wrap:anywhere]';
+const buttonClass = 'ui-control min-w-0';
 
 /** Read the supplied destination without hydrating or deriving any additional facts. */
 export function ReceivedCollectionDetails({

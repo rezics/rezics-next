@@ -389,6 +389,7 @@ export function BookOrganizationCanvas({
       ) : null}
       <div className="studio-action-row">
         <Button
+          className="ui-control"
           type="submit"
           variant={request.kind === 'remove' ? 'destructive' : 'default'}
           disabled={!active || disabled || organization.pending || !organization.canSubmit}
@@ -403,7 +404,7 @@ export function BookOrganizationCanvas({
                 ? m.studio_book_rename({}, { locale })
                 : m.studio_book_remove_action({}, { locale })}
         </Button>
-        <Button type="button" variant="outline" disabled={organization.pending} onClick={onCancel}>
+        <Button className="ui-control" type="button" variant="outline" disabled={organization.pending} onClick={onCancel}>
           {request.kind === 'remove' ? m.studio_book_keep_action({}, { locale }) : m.action_cancel({}, { locale })}
         </Button>
       </div>

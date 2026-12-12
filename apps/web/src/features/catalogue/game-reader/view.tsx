@@ -473,7 +473,7 @@ function GameWindow({
                       <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1">
                         {destination && (
                           <Link
-                            className="inline-flex min-h-11 max-w-full items-center text-sm font-medium text-primary underline-offset-4 wrap-anywhere hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:pointer-fine:min-h-8"
+                            className="inline-flex ui-touch-target min-h-9 max-w-full items-center text-sm font-medium text-primary underline-offset-4 wrap-anywhere hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:pointer-fine:min-h-8"
                             href={subjectUrlForView(destination, 'release')}
                           >
                             {m.game_reader_release_detail({}, o)}
@@ -485,7 +485,7 @@ function GameWindow({
                           size="sm"
                           aria-expanded={!!inspection}
                           aria-controls={inspection ? inspectionId : undefined}
-                          className={cn(action, 'min-h-11 md:pointer-fine:min-h-8')}
+                          className="ui-control-sm justify-start text-start"
                           onClick={(event) => {
                             if (!current()) return;
                             setSelected(

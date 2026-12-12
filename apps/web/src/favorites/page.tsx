@@ -160,7 +160,7 @@ function CurrentFavoritesPage({ reader, address, change }: FavoritesNavigation &
       retrying={query.isFetching}
       recovery={
         cursor && !editing ? (
-          <Button type="button" variant="link" onClick={first}>
+          <Button className="ui-control" type="button" variant="link" onClick={first}>
             {m.footprint_first()}
           </Button>
         ) : undefined

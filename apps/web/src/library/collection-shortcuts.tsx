@@ -30,12 +30,12 @@ export function CollectionShortcuts() {
         <a
           key={collection.id}
           href={`/${getLocale()}/collections/${encodeURIComponent(collection.id)}`}
-          className={buttonVariants({ variant: 'outline', size: 'sm' })}
+          className={buttonVariants({ variant: 'outline', size: 'sm', className: 'ui-control-sm' })}
         >
           {collection.title}
         </a>
       ))}
-      <a href={`/${getLocale()}/library/collections`} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+      <a href={`/${getLocale()}/library/collections`} className={buttonVariants({ variant: 'outline', size: 'sm', className: 'ui-control-sm' })}>
         {m.library_all_collections()}
       </a>
     </nav>

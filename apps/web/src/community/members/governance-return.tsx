@@ -38,7 +38,7 @@ export function GovernanceSignIn() {
   if (!router) return null;
   return (
     <a
-      className={buttonVariants({ className: 'h-auto min-h-10 whitespace-normal' })}
+      className={buttonVariants({ className: 'ui-control' })}
       href={websiteSignInHref(router.state.location.publicHref)}
     >
       {m.account_sign_in()}

@@ -57,7 +57,7 @@ type PanelState =
 
 const closed: PanelState = { stage: 'closed' };
 const retired: PanelState = { stage: 'retired' };
-const control = 'h-auto min-h-8 max-w-full whitespace-normal break-words leading-snug';
+const control = 'ui-control-sm leading-snug';
 
 function validTitle(title: string) {
   return Boolean(title.trim()) && title.length <= 256 && !title.includes('\0');

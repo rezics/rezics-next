@@ -82,7 +82,7 @@ export function HostedPublicationPointComparison({
   return (
     <div className="studio-stack">
       <div className="studio-action-row">
-        <Button type="button" variant="outline" disabled={result === 'loading'} onClick={() => void compare()}>
+        <Button className="ui-control" type="button" variant="outline" disabled={result === 'loading'} onClick={() => void compare()}>
           {m.arc_point_compare_public({}, options)}
         </Button>
       </div>

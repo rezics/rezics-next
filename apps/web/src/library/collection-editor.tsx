@@ -198,7 +198,7 @@ export function CollectionSubjectList({
                 <Menu
                   title={actionsLabel}
                   trigger={
-                    <Button type="button" aria-label={actionsLabel} title={actionsLabel} size="icon" variant="ghost">
+                    <Button className="ui-touch-target" type="button" aria-label={actionsLabel} title={actionsLabel} size="icon" variant="ghost">
                       <EllipsisIcon aria-hidden="true" />
                     </Button>
                   }
@@ -332,7 +332,7 @@ export function CollectionMemberList({
                   type="button"
                   variant="outline"
                   size="icon"
-                  className="text-sm font-semibold tabular-nums"
+                  className="ui-touch-target text-sm font-semibold tabular-nums"
                   aria-label={actionLabel(m.rw_collections_move())}
                   title={actionLabel(m.rw_collections_move())}
                   aria-expanded={placement?.id === member.id}
@@ -435,9 +435,10 @@ export function CollectionMemberList({
                     />
                   </Field>
                   <Button
+                    size="sm"
                     type="submit"
                     variant="outline"
-                    className="h-auto min-h-9 max-w-full whitespace-normal"
+                    className="ui-control-sm"
                     disabled={busy}
                   >
                     {m.rw_collections_move()}
@@ -498,6 +499,7 @@ export function CollectionMemberList({
                   title={actionLabel(m.library_collection_actions())}
                   trigger={
                     <Button
+                      className="ui-touch-target"
                       type="button"
                       aria-label={actionLabel(m.library_collection_actions())}
                       aria-description={editing && onBoundaryMove ? m.library_collection_boundary_help() : undefined}
@@ -540,6 +542,7 @@ export function CollectionMemberList({
               {editing ? (
                 <>
                   <Button
+                    className="ui-touch-target"
                     type="button"
                     variant="ghost"
                     size="icon"
@@ -551,6 +554,7 @@ export function CollectionMemberList({
                     <ArrowUpIcon aria-hidden="true" />
                   </Button>
                   <Button
+                    className="ui-touch-target"
                     type="button"
                     variant="ghost"
                     size="icon"
@@ -565,7 +569,7 @@ export function CollectionMemberList({
                     type="button"
                     variant="ghost"
                     size="icon"
-                    className="ms-2"
+                    className="ui-touch-target ms-2"
                     aria-label={actionLabel(m.library_member_remove())}
                     title={actionLabel(m.library_member_remove())}
                     disabled={busy || !canRemove}

@@ -82,7 +82,7 @@ export function CategoryRow({
           aria-label={m.rwcentry_read({ title })}
           className={cn(
             buttonVariants({ variant: 'outline', size: 'sm' }),
-            'h-auto min-h-8 max-w-full scroll-my-28 px-2 py-1 text-center leading-snug whitespace-normal wrap-anywhere pointer-coarse:min-h-11',
+            'ui-control-sm scroll-my-28 px-2 text-center leading-snug',
           )}
         >
           {m.rwcentry_open()}

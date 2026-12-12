@@ -423,7 +423,7 @@ function PublicationIntentView({
       <div className="flex min-w-0 flex-wrap gap-3 border-t border-border pt-4">
         <Button
           type="button"
-          className="h-auto min-h-7 w-full max-w-full whitespace-normal text-start"
+          className="ui-control w-full text-start"
           aria-describedby="publication-bounds publication-replacement publication-privacy"
           disabled={!confirmed || busy || refused || (unknown ? !state.attempt || !isOwnerCurrent() : !canPublish())}
           onClick={() => void publish()}
@@ -434,7 +434,7 @@ function PublicationIntentView({
           <Button
             type="button"
             variant="outline"
-            className="h-auto min-h-7 max-w-full whitespace-normal text-start"
+            className="ui-control text-start"
             onClick={reload}
           >
             {m.library_collection_reload()}
@@ -460,7 +460,7 @@ function PublicationIntentView({
       {feedback}
       <Button
         type="button"
-        className="h-auto min-h-7 max-w-full whitespace-normal text-start"
+        className="ui-control text-start"
         disabled={!unknown || busy || !isOwnerCurrent()}
         onClick={() => void publish()}
       >
@@ -470,7 +470,7 @@ function PublicationIntentView({
         <Button
           type="button"
           variant="outline"
-          className="h-auto min-h-7 max-w-full whitespace-normal text-start"
+          className="ui-control text-start"
           onClick={reload}
         >
           {m.library_collection_reload()}
@@ -484,7 +484,7 @@ function PublicationIntentView({
       <div className="space-y-1" data-publication-continuation>
         <p className="text-sm text-muted-foreground">{m.library_publication_more_pages()}</p>
         <a
-          className={cn(buttonVariants({ variant: 'link' }), 'h-auto min-h-7 max-w-full whitespace-normal')}
+          className={cn(buttonVariants({ variant: 'link' }), 'ui-control')}
           href={`${base}/publish?${new URLSearchParams({ cursor: source.page.next })}`}
         >
           {m.library_publication_next()}
@@ -515,7 +515,7 @@ function PublicationIntentView({
             )}
           </p>
           <a
-            className={cn(buttonVariants({ variant: 'link' }), 'h-auto min-h-7 max-w-full whitespace-normal')}
+            className={cn(buttonVariants({ variant: 'link' }), 'ui-control')}
             href={base}
           >
             {m.library_publication_view()}
@@ -546,7 +546,7 @@ function PublicationIntentView({
           {unknown ? (
             <Button
               type="button"
-              className="h-auto min-h-7 max-w-full whitespace-normal text-start"
+              className="ui-control text-start"
               disabled={busy || !isOwnerCurrent()}
               onClick={() => void publish()}
             >
@@ -557,7 +557,7 @@ function PublicationIntentView({
             <Button
               type="button"
               variant="outline"
-              className="h-auto min-h-7 max-w-full whitespace-normal text-start"
+              className="ui-control text-start"
               onClick={reload}
             >
               {m.library_collection_reload()}
@@ -577,7 +577,7 @@ function PublicationIntentView({
           <a
             className={cn(
               buttonVariants({ variant: 'link', size: 'sm' }),
-              'h-auto min-h-6 max-w-full whitespace-normal',
+              'ui-control-sm',
             )}
             href={base}
           >
@@ -720,7 +720,7 @@ function CurrentPublicationPage({
       >
         <Button
           type="button"
-          className="h-auto min-h-7 max-w-full whitespace-normal text-start"
+          className="ui-control text-start"
           variant={wholeQuery ? 'default' : 'outline'}
           aria-pressed={wholeQuery}
           onClick={() => setWholeQuery(true)}
@@ -729,7 +729,7 @@ function CurrentPublicationPage({
         </Button>
         <Button
           type="button"
-          className="h-auto min-h-7 max-w-full whitespace-normal text-start"
+          className="ui-control text-start"
           variant={!wholeQuery ? 'default' : 'outline'}
           aria-pressed={!wholeQuery}
           onClick={() => setWholeQuery(false)}

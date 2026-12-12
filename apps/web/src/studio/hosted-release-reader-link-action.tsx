@@ -108,7 +108,7 @@ export function HostedReleaseReaderLink({
           <a
             className={buttonVariants({
               variant: 'outline',
-              className: 'h-auto min-h-10 max-w-full whitespace-normal text-start wrap-anywhere',
+              className: 'ui-control text-start',
             })}
             href={hostedBookHref(address.catalogueId, locale, {
               release: address.releaseRevisionId,

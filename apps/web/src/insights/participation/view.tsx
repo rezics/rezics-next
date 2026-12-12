@@ -23,7 +23,7 @@ import type { PeriodPages } from './period-pages';
 import { usePeriodQuestions } from './period-questions';
 
 const subtle = 'text-sm text-muted-foreground';
-const control = 'h-auto min-h-10 max-w-full whitespace-normal text-start pointer-coarse:min-h-11';
+const control = 'ui-control text-start';
 const outline = buttonVariants({ variant: 'outline', className: control });
 const back = buttonVariants({ variant: 'ghost', className: control });
 
@@ -417,7 +417,7 @@ export function ParticipationView({
                 </a>
               )}
               {result.kind === 'unavailable' && (
-                <Button type="button" variant="outline" disabled={busy} focusableWhenDisabled onClick={onRead}>
+                <Button className="ui-control" type="button" variant="outline" disabled={busy} focusableWhenDisabled onClick={onRead}>
                   {m.status_retry()}
                 </Button>
               )}

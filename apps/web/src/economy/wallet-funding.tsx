@@ -113,6 +113,7 @@ function FundingProgress({
       />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <Button
+          className="ui-control-sm"
           size="sm"
           variant="outline"
           disabled={isFetching}
@@ -237,11 +238,12 @@ function FundingForm({
           ]}
         />
         <FormActions>
-          <Button size="sm" type="submit" disabled={sending || (!retained && !withinBalance)}>
+          <Button className="ui-control-sm" size="sm" type="submit" disabled={sending || (!retained && !withinBalance)}>
             {sending ? m.economy_sending() : retained ? m.economy_retry() : m.economy_funding_confirm()}
           </Button>
           {!retained && (
             <Button
+              className="ui-control-sm"
               size="sm"
               variant="outline"
               type="button"
@@ -309,7 +311,7 @@ function FundingForm({
         </Field>
       </FormFields>
       <FormActions>
-        <Button size="sm" type="submit" disabled={!validAmount || !withinBalance}>
+        <Button className="ui-control-sm" size="sm" type="submit" disabled={!validAmount || !withinBalance}>
           {m.economy_funding_review()}
         </Button>
       </FormActions>

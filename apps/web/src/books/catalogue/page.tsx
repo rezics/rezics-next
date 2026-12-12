@@ -23,7 +23,7 @@ type NamedChoice = BookCatalogueChoice & { label: string };
 
 const browseClass = cn(
   buttonVariants({ variant: 'outline' }),
-  'h-auto min-h-11 max-w-full shrink justify-center whitespace-normal [overflow-wrap:anywhere] sm:min-h-7',
+  'ui-control shrink justify-center',
 );
 
 /** Submit the exact released Type to Search's canonical route; Search admits the query. */
@@ -68,7 +68,7 @@ function BookSearch({ locale, choices }: { locale: string; choices: readonly Nam
           </SelectContent>
         </Select>
       </Field>
-      <Button className="h-auto min-h-11 w-full min-w-0 whitespace-normal sm:min-h-7 sm:w-auto" type="submit">
+      <Button className="ui-control w-full min-w-0 sm:w-auto" type="submit">
         {m.nav_search({}, options)}
         <span className="sr-only"> — {m.books_catalogue_new_tab({}, options)}</span>
       </Button>

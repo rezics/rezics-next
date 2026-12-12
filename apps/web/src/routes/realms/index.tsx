@@ -78,7 +78,7 @@ function MyRealmsErrorPage({ error, reset }: { error: unknown; reset?: () => voi
             search={{}}
             className={buttonVariants({
               variant: 'outline',
-              className: 'h-auto min-h-7 max-w-full whitespace-normal text-start',
+              className: 'ui-control text-start',
             })}
           >
             {m.realms_first_page()}
@@ -104,7 +104,7 @@ function MyRealms() {
         preload={false}
         className={buttonVariants({
           variant: 'ghost',
-          className: 'h-auto min-h-11 max-w-full whitespace-normal text-start',
+          className: 'ui-control text-start',
         })}
       >
         <Compass aria-hidden="true" />

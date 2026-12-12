@@ -28,9 +28,9 @@ import { ViewHeading } from './view-heading';
 import { SpoilerGate } from './values';
 import { webUrl } from './shared';
 
-const actionClass = 'h-auto min-h-11 md:pointer-fine:min-h-8 max-w-full whitespace-normal wrap-anywhere';
+const actionClass = 'ui-control';
 const linkClass =
-  'inline-flex min-h-11 md:pointer-fine:min-h-8 max-w-full scroll-mt-24 scroll-mb-24 items-center gap-1.5 whitespace-normal underline decoration-border underline-offset-4 hover:decoration-current [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'inline-flex ui-touch-target min-h-9 max-w-full scroll-mt-24 scroll-mb-24 items-center gap-1.5 whitespace-normal underline decoration-border underline-offset-4 hover:decoration-current [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 export type QuotationTransport = {
   read: (input: {
@@ -707,7 +707,7 @@ function QuotationVisitView({
                     <Button
                       type="button"
                       variant={selected?.id === row.id ? 'default' : 'ghost'}
-                      className="h-auto min-h-11 min-w-11 px-2 tabular-nums md:pointer-fine:min-h-8 md:pointer-fine:min-w-8"
+                      className="ui-control px-2 tabular-nums md:pointer-fine:min-w-8"
                       aria-label={m.quotation_open({ number: index + 1 }, o)}
                       aria-pressed={selected?.id === row.id}
                       disabled={loading}

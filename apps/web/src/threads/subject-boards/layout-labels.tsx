@@ -42,8 +42,8 @@ export function labelStyle(hex: string) {
   return { backgroundColor: hex, color: luminance > 0.179 ? '#000' : '#fff' };
 }
 
-const actionSize = 'h-auto min-h-8 max-w-full whitespace-normal wrap-anywhere pointer-coarse:min-h-11';
-const iconSize = 'pointer-coarse:size-11';
+const actionSize = 'ui-control-sm';
+const iconSize = 'ui-touch-target';
 
 export function BoardLabel({
   board,
@@ -120,7 +120,7 @@ export function BoardLabel({
             {m.board_layout_color()}
             <Input
               type="color"
-              className="w-16 cursor-pointer rounded-md p-0.5 pointer-coarse:min-h-11"
+              className="w-16 cursor-pointer rounded-md p-0.5"
               value={color}
               onChange={(event) => {
                 const colors = board.rows.map((_, i) => board.colors[i] ?? tierPalette[i % tierPalette.length]!);

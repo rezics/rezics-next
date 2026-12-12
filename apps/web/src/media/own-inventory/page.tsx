@@ -384,6 +384,7 @@ export function OwnMediaInventoryWorkspace({
           {!retryAdmitted ? <p>{m.own_media_recovery_withheld()}</p> : null}
           <div className="flex flex-wrap gap-2">
             <Button
+              className="ui-control"
               variant="outline"
               disabled={!episodeAuthority || !episodeRow}
               onClick={() => {
@@ -395,6 +396,7 @@ export function OwnMediaInventoryWorkspace({
               {m.own_media_recovery_return()}
             </Button>
             <Button
+              className="ui-control"
               variant="outline"
               onClick={retryErase}
               disabled={busy || !retryAdmitted || feedback?.kind !== 'uncertain'}
@@ -412,7 +414,7 @@ export function OwnMediaInventoryWorkspace({
           ) : null}
           <p className="max-w-3xl text-sm text-muted-foreground">{statusText(status)}</p>
           {status === 'unavailable' ? (
-            <Button variant="outline" onClick={() => void onRefresh()} disabled={!isCurrent()}>
+            <Button className="ui-control" variant="outline" onClick={() => void onRefresh()} disabled={!isCurrent()}>
               {m.own_media_retry()}
             </Button>
           ) : null}
@@ -421,7 +423,7 @@ export function OwnMediaInventoryWorkspace({
               to="/library/media"
               onClick={admitPageMovement}
               aria-disabled={!!episode}
-              className={`${buttonVariants({ variant: 'outline' })}`}
+              className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
             >
               {m.own_media_restart_action()}
             </Link>
@@ -473,7 +475,7 @@ export function OwnMediaInventoryWorkspace({
                           }}
                           type="button"
                           variant="ghost"
-                          className="h-auto min-h-11 w-full justify-start gap-3 whitespace-normal px-1 text-start"
+                          className="ui-control w-full justify-start gap-3 px-1 text-start"
                           aria-label={`${purposeText(entry.purpose)} ${stateText(entry.state)}`}
                           aria-expanded={expanded}
                           aria-controls={expanded ? detailsId : undefined}
@@ -510,7 +512,7 @@ export function OwnMediaInventoryWorkspace({
                                 className={buttonVariants({
                                   variant: 'link',
                                   size: 'sm',
-                                  className: 'h-auto min-h-6 px-0',
+                                  className: 'ui-control-sm px-0',
                                 })}
                                 onClick={() => subject && rememberReturn(entry, subject, cursor, locale)}
                               >
@@ -523,7 +525,7 @@ export function OwnMediaInventoryWorkspace({
                                 className={buttonVariants({
                                   variant: 'link',
                                   size: 'sm',
-                                  className: 'h-auto min-h-6 px-0',
+                                  className: 'ui-control-sm px-0',
                                 })}
                                 onClick={() => subject && rememberReturn(entry, subject, cursor, locale)}
                               >
@@ -558,7 +560,7 @@ export function OwnMediaInventoryWorkspace({
                                 className={buttonVariants({
                                   variant: 'outline',
                                   size: 'sm',
-                                  className: 'h-auto min-h-6 max-w-full whitespace-normal',
+                                  className: 'ui-control-sm',
                                 })}
                                 onClick={(event) => {
                                   if (!isCurrent() || !activeEntry || activeEntry.id !== entry.id)
@@ -602,6 +604,7 @@ export function OwnMediaInventoryWorkspace({
                           confirmingId === entry.id ? (
                             <div className="flex flex-wrap gap-2">
                               <Button
+                                className="ui-control"
                                 variant="destructive"
                                 onClick={() => confirmErase(entry)}
                                 disabled={!isCurrent() || !!episode}
@@ -609,6 +612,7 @@ export function OwnMediaInventoryWorkspace({
                                 {busy ? m.own_media_removing() : m.own_media_confirm_remove()}
                               </Button>
                               <Button
+                                className="ui-control"
                                 ref={cancelRemoval}
                                 variant="outline"
                                 onClick={() => {
@@ -624,7 +628,7 @@ export function OwnMediaInventoryWorkspace({
                             <Button
                               ref={removeButton}
                               variant="outline"
-                              className="justify-self-start text-destructive"
+                              className="ui-control justify-self-start text-destructive"
                               onClick={() => setConfirmingId(entry.id)}
                               disabled={!isCurrent() || !selectedCurrent || !!episode}
                             >
@@ -652,7 +656,7 @@ export function OwnMediaInventoryWorkspace({
                 search={{ cursor: page.nextCursor }}
                 onClick={admitPageMovement}
                 aria-disabled={!!episode}
-                className={`${buttonVariants({ variant: 'outline' })}`}
+                className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
               >
                 {m.own_media_continue()}
               </Link>

@@ -64,7 +64,7 @@ function AccountManagementLinks({ id, value }: { id: string; value: OverviewValu
           type="button"
           variant="link"
           size="sm"
-          className="h-auto min-h-6 whitespace-normal"
+          className="ui-control-sm"
           onClick={() => {
             if (currentReader()) void query.refetch();
           }}

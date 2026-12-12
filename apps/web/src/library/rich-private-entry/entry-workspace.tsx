@@ -163,7 +163,7 @@ export function EntryWorkspace({
           <p className="mt-1 text-sm text-muted-foreground">{m.library_rich_entry_private_help()}</p>
         </div>
         <a
-          className={buttonVariants({ variant: 'outline', className: 'w-full shrink-0 sm:w-auto' })}
+          className={buttonVariants({ variant: 'outline', className: 'ui-control w-full shrink-0 sm:w-auto' })}
           href={diaryHref}
           onClick={onDiaryClick}
         >
@@ -216,7 +216,7 @@ export function EntryWorkspace({
               <p>{annotation.uncertain ? m.library_rich_entry_uncertain() : m.library_annotation_saving()}</p>
               <p className="text-sm text-muted-foreground">{m.library_annotation_pending_help()}</p>
               {annotation.uncertain ? (
-                <Button type="button" variant="default" onClick={annotation.onRetry}>
+                <Button className="ui-control" type="button" variant="default" onClick={annotation.onRetry}>
                   {m.library_rich_entry_retry()}
                 </Button>
               ) : null}
@@ -252,7 +252,7 @@ export function EntryWorkspace({
                 <Button
                   type="button"
                   variant="default"
-                  className="w-full sm:w-auto"
+                  className="ui-control w-full sm:w-auto"
                   onClick={annotation.onReviewLatest}
                 >
                   {m.library_rich_entry_review_latest()}
@@ -261,7 +261,7 @@ export function EntryWorkspace({
                 <Button
                   type="button"
                   variant="outline"
-                  className="w-full sm:w-auto"
+                  className="ui-control w-full sm:w-auto"
                   onClick={annotation.onRefreshConflict}
                 >
                   {m.library_progress_retry()}
@@ -352,9 +352,10 @@ export function EntryWorkspace({
                     </details>
 
                     <Button
+                      size="sm"
                       type="button"
                       variant="outline"
-                      className="mt-3 w-full sm:w-auto"
+                      className="ui-control-sm mt-3 w-full sm:w-auto"
                       disabled={!source.writeAllowed || annotation.pending || source.pending}
                       onClick={(event) => source.onOpen(observation, event)}
                     >

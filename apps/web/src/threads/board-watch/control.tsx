@@ -22,7 +22,7 @@ export type BoardWatchControlProps = Readonly<{
 }>;
 
 const actionClass =
-  'h-auto min-h-6 max-w-full shrink whitespace-normal text-start leading-snug [overflow-wrap:anywhere]';
+  'ui-control-sm shrink text-start leading-snug';
 
 function phaseMessage(view: BoardWatchView): string {
   if (view.command === 'sending') return m.board_watch_sending();
@@ -171,7 +171,7 @@ export function BoardWatchControl(props: BoardWatchControlProps) {
             type="button"
             variant="outline"
             size="sm"
-            className="h-auto min-h-11 max-w-full whitespace-normal sm:min-h-8"
+            className="ui-control-sm"
             onClick={() => window.location.reload()}
           >
             {m.shell_client_reload()}

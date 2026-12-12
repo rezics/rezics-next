@@ -214,7 +214,7 @@ export function ShelfLabelAction({ controls, kind = 'assign' }: { controls: Cont
   if (!(removing ? controls.labelRemoveAdmitted : controls.labelWriteAdmitted)) return null;
   return (
     <Dialog open={open && isCurrent()} onOpenChange={changeOpen}>
-      <DialogTrigger render={<Button variant="outline" disabled={blocked || !selectedCount} />}>
+      <DialogTrigger render={<Button className="ui-control" variant="outline" disabled={blocked || !selectedCount} />}>
         {heading}
       </DialogTrigger>
       {open && isCurrent() ? (
@@ -348,11 +348,12 @@ export function ShelfLabelAction({ controls, kind = 'assign' }: { controls: Cont
             </>
           ) : null}
           <DialogFooter>
-            <Button variant="outline" onClick={() => changeOpen(false)}>
+            <Button className="ui-control" variant="outline" onClick={() => changeOpen(false)}>
               {m.library_collection_cancel()}
             </Button>
             {needsReview ? (
               <Button
+                className="ui-control"
                 disabled={!choice || blocked || !selectedCount}
                 aria-disabled={checking || undefined}
                 onClick={() => void reviewChoice()}
@@ -361,6 +362,7 @@ export function ShelfLabelAction({ controls, kind = 'assign' }: { controls: Cont
               </Button>
             ) : (
               <Button
+                className="ui-control"
                 disabled={!choice || blocked || !confirmationCount}
                 onClick={() => {
                   if (!choice || !canUseChoice()) return;
@@ -440,6 +442,7 @@ export function ShelfLabelOutcomes({ controls }: { controls: Controls }) {
                     : m.library_selected_labels_unknown()}
                 </span>
                 <Button
+                  className="ui-control-sm"
                   variant="outline"
                   size="sm"
                   disabled={

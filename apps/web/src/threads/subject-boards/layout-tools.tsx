@@ -21,7 +21,7 @@ export function TextCandidate({ board, update }: { board: SubjectBoard; update: 
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Input
-        className="min-w-28 flex-1 pointer-coarse:min-h-11"
+        className="min-w-28 flex-1"
         maxLength={120}
         placeholder={m.board_layout_text()}
         aria-label={m.board_layout_text()}
@@ -38,7 +38,7 @@ export function TextCandidate({ board, update }: { board: SubjectBoard; update: 
         type="button"
         variant="outline"
         disabled={!text.trim()}
-        className="h-auto min-h-9 max-w-full whitespace-normal wrap-anywhere pointer-coarse:min-h-11"
+        className="ui-control"
         onClick={add}
       >
         {m.board_layout_add_text()}
@@ -61,7 +61,7 @@ export function PlacementTools({
   update: Update;
 }) {
   const count = selected.size;
-  const iconSize = 'pointer-coarse:size-11';
+  const iconSize = 'ui-touch-target';
   const earlier = m.board_layout_earlier();
   const later = m.board_layout_later();
   const remove = m.board_layout_remove({ count });
@@ -91,7 +91,7 @@ export function PlacementTools({
                 type="button"
                 size="sm"
                 variant="outline"
-                className="h-auto min-h-8 max-w-full whitespace-normal wrap-anywhere pointer-coarse:min-h-11"
+                className="ui-control-sm"
               >
                 {m.board_layout_move()}
                 <ChevronDownIcon aria-hidden="true" />
@@ -154,7 +154,7 @@ export function PlacementTools({
           size="sm"
           variant="ghost"
           type="button"
-          className="h-auto min-h-8 max-w-full whitespace-normal wrap-anywhere pointer-coarse:min-h-11"
+          className="ui-control-sm"
           onClick={() => select(board.items.map((item) => item.key))}
         >
           {m.board_layout_all()}

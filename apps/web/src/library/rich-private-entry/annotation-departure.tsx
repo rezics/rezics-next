@@ -57,11 +57,11 @@ export function AnnotationDeparture({
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel ref={stay} onClick={onStay}>
+            <AlertDialogCancel className="ui-control" ref={stay} onClick={onStay}>
               {m.library_annotation_stay()}
             </AlertDialogCancel>
             {!locked && intent === 'discard' ? (
-              <AlertDialogAction onClick={() => onDiscard(false)}>
+              <AlertDialogAction className="ui-control" onClick={() => onDiscard(false)}>
                 {m.library_annotation_confirm_discard()}
               </AlertDialogAction>
             ) : null}

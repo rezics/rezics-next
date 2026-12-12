@@ -208,7 +208,7 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
             {m.studio_books_reopen({}, options)}
           </a>
         ) : (
-          <Button type="button" variant="outline" ref={back} onClick={() => departure.requestDiscard(leave)}>
+          <Button className="ui-control" type="button" variant="outline" ref={back} onClick={() => departure.requestDiscard(leave)}>
             {placement ? m.studio_point_back_draft({}, options) : copy.close}
           </Button>
         )}
@@ -334,7 +334,7 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
             </div>
           </NativeDisclosure>
           <div className="studio-action-row">
-            <Button type="submit" disabled={!visit.canSave()}>
+            <Button className="ui-control" type="submit" disabled={!visit.canSave()}>
               {selection.kind === 'create' ? copy.create : m.studio_workspace_save({}, options)}
             </Button>
             <p role="status" className="studio-help">
@@ -396,6 +396,7 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
           ) : null}
           <div className="studio-action-row">
             <Button
+              className="ui-control"
               type="button"
               variant="outline"
               disabled={busy}
@@ -455,6 +456,7 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
                 </Field>
               ) : null}
               <Button
+                className="ui-control"
                 type="button"
                 variant="outline"
                 disabled={busy || (!opening && !validManuscriptTitle(title))}
@@ -470,7 +472,7 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
           ) : null}
           {currentDocument && owner && !placement && snapshot === 'ready' ? (
             <a
-              className="inline-flex min-h-11 w-fit items-center text-sm text-destructive underline underline-offset-4"
+              className="ui-control inline-flex w-fit items-center text-sm text-destructive underline underline-offset-4"
               href={localizeHref(
                 `${hostedOwnerBookHref(owner.item, owner.viewer)}&eraseDocument=${saved.documentId}&eraseRevision=${saved.revisionId}`,
                 options,
@@ -509,7 +511,7 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
           )}
           <ManuscriptReadOnly binding={binding} view={review.base} current={visit.isCurrent} />
           <div className="studio-action-row">
-            <Button type="button" disabled={phase !== 'review'} onClick={() => void visit.confirm(review)}>
+            <Button className="ui-control" type="button" disabled={phase !== 'review'} onClick={() => void visit.confirm(review)}>
               {review.kind === 'visibility'
                 ? review.visibility === 'published'
                   ? copy.publish
@@ -518,7 +520,7 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
                   ? copy.pin
                   : m.studio_root_append_submit({}, options)}
             </Button>
-            <Button type="button" variant="outline" disabled={phase !== 'review'} onClick={visit.cancelReview}>
+            <Button className="ui-control" type="button" variant="outline" disabled={phase !== 'review'} onClick={visit.cancelReview}>
               {m.action_cancel({}, options)}
             </Button>
           </div>
@@ -555,7 +557,7 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
           </p>
           {phase === 'failed-read' && stale && owner ? <BookLinks owner={owner} locale={locale} /> : null}
           {phase === 'uncertain' || (phase === 'failed-read' && !stale) ? (
-            <Button type="button" variant="outline" onClick={() => void visit.retry()}>
+            <Button className="ui-control" type="button" variant="outline" onClick={() => void visit.retry()}>
               {phase === 'uncertain' ? m.studio_workspace_retry({}, options) : m.studio_workspace_reload({}, options)}
             </Button>
           ) : null}

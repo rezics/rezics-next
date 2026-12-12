@@ -61,7 +61,7 @@ function Tags({ tags, update }: { tags: string[]; update: (tags: string[]) => vo
               variant="secondary"
               size="sm"
               key={tag}
-              className={actionClass}
+              className="ui-control-sm"
               onClick={() => update(tags.filter((_, n) => n !== i))}
               aria-label={m.library_remove() + ' ' + tag}
             >

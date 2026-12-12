@@ -17,7 +17,7 @@ import {
   type SubjectCollectionVisit,
 } from './model';
 
-const rowClass = 'h-auto min-h-7 w-full min-w-0 justify-between gap-2 text-start whitespace-normal';
+const rowClass = 'ui-control-sm w-full min-w-0 justify-between gap-2 text-start';
 
 export type ChooserCollectionsRead = {
   collections: ChooserCollectionRow[] | null;
@@ -378,7 +378,7 @@ export function CollectionChooserPanel({
           }}
         >
           <input type="hidden" name="slot" value="collections" />
-          <Button variant="outline" type="submit">
+          <Button className="ui-control" variant="outline" type="submit">
             {m.library_subject_load_collections()}
           </Button>
         </form>
@@ -395,6 +395,7 @@ export function CollectionChooserPanel({
                     : m.library_subject_unavailable()}
               </p>
               <Button
+                className="ui-control"
                 type="button"
                 variant="outline"
                 disabled={busy || !hydrated}
@@ -418,6 +419,7 @@ export function CollectionChooserPanel({
               {destinations.map((collection) => (
                 <li key={collection.id}>
                   <Button
+                    size="sm"
                     variant="outline"
                     className={rowClass}
                     type="button"
@@ -430,6 +432,8 @@ export function CollectionChooserPanel({
                     <span className="shrink-0 text-muted-foreground">{collection.memberCount}</span>
                   </Button>
                   <Button
+                    className="ui-control-sm"
+                    size="sm"
                     type="button"
                     variant="outline"
                     data-collection-inspect
@@ -466,6 +470,7 @@ export function CollectionChooserPanel({
             <div className="mt-3 flex min-w-0 flex-wrap gap-2">
               {previousCollectionVisit(page.visit) ? (
                 <Button
+                  className="ui-control"
                   type="button"
                   variant="outline"
                   disabled={busy || !hydrated}
@@ -479,6 +484,7 @@ export function CollectionChooserPanel({
               ) : null}
               {page.visit.page > 1 ? (
                 <Button
+                  className="ui-control"
                   type="button"
                   variant="outline"
                   disabled={busy || !hydrated}
@@ -489,6 +495,7 @@ export function CollectionChooserPanel({
               ) : null}
               {page.next && !issue ? (
                 <Button
+                  className="ui-control"
                   type="button"
                   variant="outline"
                   disabled={busy || !hydrated}
@@ -512,6 +519,7 @@ export function CollectionChooserPanel({
             {m.library_subject_add_review({ title: selectedStill.title })}
           </p>
           <Button
+            className="ui-control"
             type="button"
             variant="outline"
             disabled={!hydrated || !csrfToken || !admitted || pending}
@@ -524,7 +532,7 @@ export function CollectionChooserPanel({
       {addedId ? (
         <nav className="mt-3 flex flex-col gap-2" aria-label={m.library_subject_heading()}>
           <a
-            className={buttonVariants({ variant: 'link', className: 'h-auto min-h-7 [overflow-wrap:anywhere]' })}
+            className={buttonVariants({ variant: 'link', className: 'ui-control' })}
             href={`/${encodeURIComponent(locale)}/collections/${encodeURIComponent(addedId)}`}
           >
             {m.library_subject_collection_open({

@@ -105,13 +105,8 @@ function WriteReviewVisitView({
       <Button
         type="button"
         variant={change ? 'link' : prominent ? 'default' : 'outline'}
-        className={
-          change
-            ? 'h-auto min-h-9 px-1 py-1 whitespace-normal text-sm'
-            : prominent
-              ? 'mx-auto h-auto min-h-11 max-w-full whitespace-normal'
-              : 'h-auto min-h-7 max-w-full whitespace-normal'
-        }
+        size={change ? 'sm' : prominent ? 'lg' : 'default'}
+        className={change ? 'ui-control-sm px-1' : prominent ? 'ui-control-lg mx-auto' : 'ui-control'}
         onClick={expanded ? () => setExpanded(false) : openChooser}
         aria-expanded={expanded}
       >
@@ -120,6 +115,7 @@ function WriteReviewVisitView({
       {expanded ? (
         <div className="min-w-0 basis-full space-y-4 border-t border-border pt-4">
           <Button
+            className="ui-control"
             type="button"
             variant="outline"
             disabled={change?.placeId === PAGE_GLOBAL_CONTEXT}
@@ -142,11 +138,11 @@ function WriteReviewVisitView({
                   {expiredRealmCursor ? m.thread_review_cursor_expired() : m.thread_review_unavailable()}
                 </p>
                 {expiredRealmCursor ? (
-                  <Button type="button" variant="outline" onClick={() => void readRealms(undefined)}>
+                  <Button className="ui-control" type="button" variant="outline" onClick={() => void readRealms(undefined)}>
                     {m.thread_review_restart()}
                   </Button>
                 ) : (
-                  <Button type="button" variant="outline" onClick={() => void readRealms(realms.cursor)}>
+                  <Button className="ui-control" type="button" variant="outline" onClick={() => void readRealms(realms.cursor)}>
                     {m.subject_view_retry()}
                   </Button>
                 )}
@@ -163,7 +159,7 @@ function WriteReviewVisitView({
                       <Button
                         type="button"
                         variant="outline"
-                        className="h-auto min-h-7 w-full justify-start whitespace-normal text-left [overflow-wrap:anywhere]"
+                        className="ui-control w-full justify-start text-left"
                         disabled={change?.placeId === realm.realmId}
                         onClick={() => choosePlace(realm.realmId)}
                       >
@@ -175,7 +171,7 @@ function WriteReviewVisitView({
                   ))}
                 </ul>
                 {realms.next ? (
-                  <Button type="button" variant="outline" onClick={() => void readRealms(realms.next!)}>
+                  <Button className="ui-control" type="button" variant="outline" onClick={() => void readRealms(realms.next!)}>
                     {m.realms_more()}
                   </Button>
                 ) : null}

@@ -124,7 +124,7 @@ export function BookScheduleDay({
                     : m.bd_desk_free({}, options)}
           </p>
           {matches.map((entry) => (
-            <Button key={entry.id} type="button" size="sm" variant="outline" onClick={() => onEdit(entry.id)}>
+            <Button className="ui-control-sm" key={entry.id} type="button" size="sm" variant="outline" onClick={() => onEdit(entry.id)}>
               {m.bd_desk_edit({ position: entries.indexOf(entry) + 1 }, options)}
             </Button>
           ))}
@@ -133,7 +133,7 @@ export function BookScheduleDay({
               type="button"
               size="sm"
               variant="outline"
-              className="h-auto min-h-10 max-w-full whitespace-normal"
+              className="ui-control-sm"
               onClick={() => onAdd(day)}
             >
               {m.bd_desk_add({}, options)}

@@ -23,7 +23,7 @@ function AddressChoice({ id, message, href, label }: { id: string; message: stri
       <p id={id} className="text-sm leading-relaxed text-muted-foreground">
         {message}
       </p>
-      <a className={buttonVariants({ variant: 'outline' })} href={href} aria-describedby={id}>
+      <a className={buttonVariants({ variant: 'outline', className: 'ui-control' })} href={href} aria-describedby={id}>
         {label}
       </a>
     </div>

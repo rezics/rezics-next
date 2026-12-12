@@ -305,6 +305,7 @@ export function NativeDraftComposer({
       </FormSection>
       <nav className="studio-action-row border-b border-border pb-2" aria-label={m.studio_workspace_views({}, options)}>
         <Button
+          className="ui-control"
           type="button"
           variant={view.mode === 'write' ? 'default' : 'outline'}
           aria-pressed={view.mode === 'write'}
@@ -315,6 +316,7 @@ export function NativeDraftComposer({
           {m.studio_workspace_write({}, options)}
         </Button>
         <Button
+          className="ui-control"
           type="button"
           variant={view.mode === 'preview' ? 'default' : 'outline'}
           aria-pressed={view.mode === 'preview'}
@@ -439,6 +441,7 @@ export function NativeDraftComposer({
           {form.version !== submission.version ? <p>{m.studio_native_later_edits({}, options)}</p> : null}
           {state.issue && controller.hasUnresolvedCommand() ? (
             <Button
+              className="ui-control"
               type="button"
               variant="outline"
               disabled={Boolean(state.operation)}
@@ -456,6 +459,7 @@ export function NativeDraftComposer({
           <p>{m.studio_native_discard_prompt({}, options)}</p>
           <div className="studio-action-row">
             <Button
+              className="ui-control"
               type="button"
               variant="outline"
               disabled={ownsCommand}
@@ -467,17 +471,18 @@ export function NativeDraftComposer({
             >
               {m.studio_workspace_discard({}, options)}
             </Button>
-            <Button type="button" variant="outline" onClick={() => setDiscard(false)}>
+            <Button className="ui-control" type="button" variant="outline" onClick={() => setDiscard(false)}>
               {m.studio_workspace_keep_changes({}, options)}
             </Button>
           </div>
         </section>
       ) : null}
       <FormActions>
-        <Button type="submit" disabled={!ready}>
+        <Button className="ui-control" type="submit" disabled={!ready}>
           {m.studio_account_create({}, options)}
         </Button>
         <Button
+          className="ui-control"
           type="button"
           variant="outline"
           disabled={!atRisk || ownsCommand || editingBlocked}

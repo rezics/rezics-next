@@ -29,7 +29,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const kindNames = ['Upvote', 'Downvote', 'Like', 'Love', 'Laugh', 'Insightful', 'Sad'] as const;
-const usesTouchTargets = () => window.matchMedia('(width < 40rem), (pointer: coarse)').matches;
+const usesTouchTargets = () => window.matchMedia('(width < 768px), (pointer: coarse)').matches;
 
 function PendingReactions({
   initialValue,

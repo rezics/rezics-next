@@ -38,8 +38,7 @@ import {
   type PeopleBiographyField,
 } from './index';
 
-const actionClass =
-  'h-auto min-h-10 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]';
+const actionClass = 'ui-control justify-start text-start';
 
 function hasContent(value: unknown): boolean {
   if (typeof value === 'string') return !!value.trim();

@@ -99,6 +99,7 @@ export function IconPicker<Id extends string>({
         {matches.slice(currentPage * pageSize, (currentPage + 1) * pageSize).map((option) => (
           <CommandItem
             key={option.id}
+            className="ui-touch-target"
             value={option.id}
             onSelect={(id) => {
               const selected = catalogue.resolve(id);
@@ -116,6 +117,7 @@ export function IconPicker<Id extends string>({
             type="button"
             variant="outline"
             size="sm"
+            className="ui-control-sm"
             disabled={currentPage === 0}
             onClick={() => move(currentPage - 1)}
           >
@@ -128,6 +130,7 @@ export function IconPicker<Id extends string>({
             type="button"
             variant="outline"
             size="sm"
+            className="ui-control-sm"
             disabled={currentPage + 1 === pageCount}
             onClick={() => move(currentPage + 1)}
           >

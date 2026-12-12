@@ -43,7 +43,7 @@ export function InboxEntryState({
 
   if (entry === 'signed-out')
     return (
-      <div className="mt-6 w-full max-w-full [&_a]:max-w-full [&_a]:whitespace-normal [&_a]:break-words [&_a]:leading-5">
+      <div className="mt-6 w-full max-w-full [&_a]:min-h-9 [&_a]:max-w-full [&_a]:whitespace-normal [&_a]:wrap-anywhere max-md:[&_a]:min-h-11 pointer-coarse:[&_a]:min-h-11">
         <SignInPrompt returnTo={inboxReturnDestination(location.publicHref)} label={m.inbox_sign_in()} compact />
       </div>
     );
@@ -58,7 +58,7 @@ export function InboxEntryState({
       <p className="text-muted-foreground">{m.inbox_session_unavailable()}</p>
       <Button
         variant="outline"
-        className="h-auto min-h-7 max-w-full whitespace-normal break-words text-left leading-5"
+        className="ui-control text-start"
         disabled={pending}
         onClick={() => {
           setRetrying(true);

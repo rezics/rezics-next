@@ -17,8 +17,11 @@ type ButtonVariant = NonNullable<ComponentProps<typeof Button>['variant']>;
 
 export function authControlClass(size: ButtonSize = 'default', className?: string) {
   return cn(
-    !size.startsWith('icon') && 'min-h-min min-w-0 max-w-full shrink whitespace-normal',
-    (size === 'default' || size === 'lg') && 'pointer-coarse:h-auto pointer-coarse:min-h-11 pointer-coarse:py-2',
+    !size.startsWith('icon') && 'min-w-0 shrink',
+    size === 'default' && 'ui-control',
+    size === 'lg' && 'ui-control-lg',
+    size === 'sm' && 'ui-control-sm',
+    size === 'xs' && 'min-h-min max-w-full whitespace-normal',
     className,
   );
 }

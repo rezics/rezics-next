@@ -28,7 +28,7 @@ type ReviewState =
   | { binding: string; phase: 'closed' | 'reading' | 'denied' | 'unavailable' }
   | { binding: string; phase: 'ready'; page: Extract<RulePage, { state: 'ready' }> };
 
-const buttonClass = 'h-auto min-h-11 min-w-0 max-w-full whitespace-normal wrap-anywhere sm:min-h-9';
+const buttonClass = 'ui-control min-w-0';
 
 /**
  * An owner-only private read joins the admitted rule basis to this exact dynamic results page.

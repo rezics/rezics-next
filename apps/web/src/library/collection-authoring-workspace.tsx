@@ -5,8 +5,7 @@ import { m } from '../paraglide/messages.js';
 import { ShellContextNavigation, useShellContextNavigationSelection } from '../shell/contextual-navigation';
 import { PageHeading } from '../shell/page-heading';
 
-const destinationClass =
-  'h-auto min-h-10 w-full min-w-0 justify-start whitespace-normal text-start [overflow-wrap:anywhere]';
+const destinationClass = 'ui-control-lg rounded-md w-full min-w-0 justify-start text-start';
 
 /** The responsive navigation contains destinations only. The single draft and its receipts stay in the route. */
 export function CollectionAuthoringWorkspace({
@@ -65,6 +64,7 @@ export function CollectionAuthoringWorkspace({
           <Button
             type="button"
             variant="ghost"
+            size="lg"
             className={destinationClass}
             onClick={() => goTo('#collection-edit-details-trigger')}
           >
@@ -74,6 +74,7 @@ export function CollectionAuthoringWorkspace({
           <Button
             type="button"
             variant="ghost"
+            size="lg"
             className={destinationClass}
             onClick={() => goTo('#collection-member-canvas-heading')}
           >
@@ -84,6 +85,7 @@ export function CollectionAuthoringWorkspace({
             <Button
               type="button"
               variant="ghost"
+              size="lg"
               className={destinationClass}
               onClick={() => goTo('[data-collection-edit-review] summary')}
             >
@@ -94,6 +96,7 @@ export function CollectionAuthoringWorkspace({
           <div className="mt-3 border-t border-sidebar-border pt-3">
             <Button
               type="button"
+              size="lg"
               className={destinationClass}
               variant="ghost"
               disabled={leaveDisabled}
@@ -139,7 +142,7 @@ export function CollectionAuthoringWorkspace({
             <Button
               type="button"
               variant="outline"
-              className="me-auto h-auto min-h-9 max-w-full whitespace-normal tabular-nums"
+              className="ui-control me-auto tabular-nums"
               onClick={() => goTo('#collection-selection-heading')}
             >
               {m.library_collection_selection_count({ count: selectionSize })}
@@ -149,7 +152,7 @@ export function CollectionAuthoringWorkspace({
             <Button
               type="button"
               variant="link"
-              className="me-auto h-auto min-h-9 max-w-full whitespace-normal px-0"
+              className="ui-control me-auto px-0"
               onClick={() => goTo('[data-collection-edit-review] summary')}
             >
               {m.rw_collections_review()}

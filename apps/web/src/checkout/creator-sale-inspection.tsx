@@ -161,7 +161,7 @@ export function CreatorSaleInspection({ sale, locale, close, isCurrent, prepareD
           >
             {m.creator_sale_inspection()}
           </h2>
-          <Button className="h-auto min-h-11 max-w-full whitespace-normal sm:min-h-9" variant="outline" onClick={close}>
+          <Button className="ui-control" variant="outline" onClick={close}>
             {m.creator_sale_close()}
           </Button>
         </div>
@@ -260,7 +260,7 @@ export function CreatorSaleInspection({ sale, locale, close, isCurrent, prepareD
         </details>
         <Button
           variant="outline"
-          className="h-auto min-h-7 whitespace-normal"
+          className="ui-control"
           disabled={copy === 'pending'}
           onClick={copyReference}
         >
@@ -293,7 +293,7 @@ export function CreatorSaleInspection({ sale, locale, close, isCurrent, prepareD
                 href={href}
                 className={buttonVariants({
                   variant: 'outline',
-                  className: 'h-auto min-h-11 max-w-full py-2 text-center whitespace-normal sm:min-h-9',
+                  className: 'ui-control text-center',
                 })}
                 onClick={(event) => {
                   if (!isCurrent()) {

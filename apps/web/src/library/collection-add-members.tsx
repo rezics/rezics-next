@@ -174,6 +174,7 @@ function CollectionAddMembersForm({
       <h2 className="min-w-0 font-semibold">{m.library_collection_add_items()}</h2>
       {pasteAllowed ? (
         <Button
+          className="ui-control"
           type="button"
           variant="outline"
           disabled={!ready || pending || frozen}
@@ -237,7 +238,7 @@ function CollectionAddMembersForm({
       <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
         <Button
           type="submit"
-          className="h-auto min-h-7 min-w-0 max-w-full whitespace-normal"
+          className="ui-control min-w-0"
           disabled={!ready || pending || selected.length === 0}
           aria-busy={pending}
           aria-describedby={failure ? `${noteId}-error` : undefined}
@@ -251,7 +252,7 @@ function CollectionAddMembersForm({
         <Button
           type="button"
           variant="outline"
-          className="h-auto min-h-7 min-w-0 max-w-full whitespace-normal"
+          className="ui-control min-w-0"
           disabled={pending}
           onClick={() => {
             if (currentCsrf() && !locked.current) close();

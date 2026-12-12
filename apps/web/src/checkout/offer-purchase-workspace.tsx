@@ -59,7 +59,7 @@ export function OfferPurchaseWorkspace({
             <Button
               type="button"
               variant="link"
-              className="h-auto min-h-11 max-w-full whitespace-normal px-0 text-sm"
+              className="ui-control px-0 text-sm"
               aria-haspopup="dialog"
               aria-expanded={fullTitlesOpen}
               aria-controls={panelId}
@@ -114,7 +114,7 @@ export function OfferPurchaseWorkspace({
               <h2 id={`${panelId}-title`} className="text-xl font-semibold">
                 {m.offer_full_titles()}
               </h2>
-              <Button type="button" variant="outline" onClick={() => onFullTitlesOpenChange(false)}>
+              <Button className="ui-control" type="button" variant="outline" onClick={() => onFullTitlesOpenChange(false)}>
                 {m.library_destination_close()}
               </Button>
             </div>

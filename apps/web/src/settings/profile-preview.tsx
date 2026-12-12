@@ -92,7 +92,7 @@ export function ProfilePreview({
       <Button
         type="button"
         variant="outline"
-        className="h-auto min-h-11 max-w-full whitespace-normal break-words"
+        className="ui-control"
         aria-expanded={open}
         aria-controls={regionId}
         onClick={() => setOpen((value) => !value)}

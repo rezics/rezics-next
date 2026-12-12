@@ -9,7 +9,7 @@ import type { RestoreCommand } from './native';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 
-const button = 'h-auto min-h-7 max-w-full whitespace-normal text-start';
+const button = 'ui-control text-start';
 type ReadNotice = 'missing' | 'stale' | 'retired' | 'denied' | 'unavailable' | 'changed';
 type RestoreNotice = 'stale' | 'state_unavailable' | 'unchanged' | 'missing' | 'retired' | 'denied' | 'rejected';
 type Attempt = {

@@ -87,7 +87,7 @@ export function VerificationLinks({
           <Button
             type="button"
             variant="outline"
-            className="self-start"
+            className="ui-control self-start"
             onClick={() => {
               focus.current = rows[index + 1]?.key ?? rows[index - 1]?.key ?? 'add';
               onChange(rows.filter((candidate) => candidate.key !== row.key));
@@ -99,6 +99,7 @@ export function VerificationLinks({
       ))}
       {rows.length < 5 ? (
         <Button
+          className="ui-control"
           id={`${id}-add-link`}
           type="button"
           variant="outline"

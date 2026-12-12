@@ -18,7 +18,7 @@ type Features = {
   previous: string;
   next: string;
 };
-const arrow = 'static inset-auto m-0 size-11';
+const arrow = 'ui-touch-target static inset-auto m-0';
 
 function Slides({ cards, label, locale, previous, next }: Features) {
   const { api } = useCarousel();

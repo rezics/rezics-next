@@ -35,7 +35,7 @@ export function Choice<T extends string>({
       {(Object.keys(options) as T[]).map((k) => (
         <Button
           type="button"
-          className="h-auto min-h-8 max-w-full whitespace-normal wrap-anywhere pointer-coarse:min-h-11"
+          className="ui-control-sm"
           key={k}
           size="sm"
           variant={value === k ? 'secondary' : 'ghost'}

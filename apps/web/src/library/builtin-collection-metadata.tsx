@@ -144,7 +144,7 @@ export function BuiltinCollectionMetadata({
       <Button
         type="button"
         variant="outline"
-        className="mt-3 h-auto min-h-7 whitespace-normal"
+        className="ui-control mt-3"
         disabled={!owner.operationCurrent('collection.update', true)}
         onClick={() => setDraft({ revision, title, description: description ?? '', visibility })}
       >
@@ -193,11 +193,11 @@ export function BuiltinCollectionMetadata({
       {state === 'refused' || state === 'read-failed' ? <p role="alert">{m.error_message()}</p> : null}
       <div className="flex flex-wrap gap-2">
         {state === 'conflict' || acknowledged.current !== null ? (
-          <Button type="button" variant="outline" disabled={busy} onClick={() => void reread()}>
+          <Button className="ui-control" type="button" variant="outline" disabled={busy} onClick={() => void reread()}>
             {m.library_collection_reload()}
           </Button>
         ) : (
-          <Button type="submit" disabled={busy || (!intent.current && (!validDraft || !changed))}>
+          <Button className="ui-control" type="submit" disabled={busy || (!intent.current && (!validDraft || !changed))}>
             {busy
               ? m.library_collection_save_pending()
               : state === 'uncertain'
@@ -206,6 +206,7 @@ export function BuiltinCollectionMetadata({
           </Button>
         )}
         <Button
+          className="ui-control"
           type="button"
           variant="outline"
           disabled={locked}

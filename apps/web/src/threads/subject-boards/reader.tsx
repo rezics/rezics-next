@@ -26,7 +26,7 @@ export type BoardSource = {
   immutable?: boolean;
   reply?: ReplyQuoteReceiver | undefined;
 };
-const action = 'h-auto min-h-8 max-w-full whitespace-normal wrap-anywhere pointer-coarse:min-h-11';
+const action = 'ui-control-sm';
 
 function PublishedBoard({
   board,
@@ -64,7 +64,7 @@ function PublishedBoard({
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {ids.some(records.error) ? (
-          <Button type="button" size="sm" variant="outline" onClick={() => records.retry()}>
+          <Button className="ui-control-sm" type="button" size="sm" variant="outline" onClick={() => records.retry()}>
             {m.document_image_retry()}
           </Button>
         ) : null}
@@ -103,7 +103,7 @@ function PublishedSubject({
 }) {
   const records = usePreviews([entry.subjectId]);
   return records.error(entry.subjectId) ? (
-    <Button type="button" size="sm" variant="outline" onClick={() => records.retry()}>
+    <Button className="ui-control-sm" type="button" size="sm" variant="outline" onClick={() => records.retry()}>
       {m.document_image_retry()}
     </Button>
   ) : (

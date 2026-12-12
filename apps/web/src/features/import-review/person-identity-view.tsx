@@ -75,7 +75,7 @@ export function ProviderPersonReview({
   }
   return (
     <section
-      className="w-full min-w-0 space-y-4 wrap-anywhere [&_button:not([role=checkbox])]:h-auto [&_button:not([role=checkbox])]:min-h-10 [&_button:not([role=checkbox])]:max-w-full [&_button:not([role=checkbox])]:whitespace-normal"
+      className="w-full min-w-0 space-y-4 wrap-anywhere"
       aria-labelledby={`${id}-title`}
     >
       <h2 id={`${id}-title`} className="text-xl font-semibold">
@@ -167,7 +167,7 @@ export function ProviderPersonReview({
               </fieldset>
             ))}
           </div>
-          <Button type="submit">{m.person_review_compare({}, o)}</Button>
+          <Button className="ui-control" type="submit">{m.person_review_compare({}, o)}</Button>
         </fieldset>
       </form>
       {comparison &&
@@ -245,6 +245,7 @@ export function ProviderPersonReview({
               </FieldLabel>
             </Field>
             <Button
+              className="ui-control"
               type="button"
               disabled={locked || !comparison.merge || !canWrite || !hasCitation || !consent}
               onClick={() => {
@@ -265,6 +266,7 @@ export function ProviderPersonReview({
       {result?.ok && intent && (
         <div className="space-y-3">
           <Button
+            className="ui-control"
             type="button"
             disabled={busy}
             onClick={async () => {
@@ -320,6 +322,7 @@ export function ProviderPersonReview({
         <>
           <p role="status">{m.person_review_uncertain({}, o)}</p>
           <Button
+            className="ui-control"
             type="button"
             onClick={() => {
               if (intent) void merge(intent);

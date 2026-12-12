@@ -298,10 +298,11 @@ export function BookEditorialEntries({
               <div className="space-y-3 pt-2">{UI_LOCALES.filter((language) => language !== locale).map(note)}</div>
             </details>
             <div className="flex flex-wrap gap-1">
-              <Button type="button" variant="outline" size="sm" disabled={!index} onClick={() => move(index, -1)}>
+              <Button className="ui-control-sm" type="button" variant="outline" size="sm" disabled={!index} onClick={() => move(index, -1)}>
                 {m.library_member_move_up({}, options)}
               </Button>
               <Button
+                className="ui-control-sm"
                 type="button"
                 variant="outline"
                 size="sm"
@@ -311,6 +312,7 @@ export function BookEditorialEntries({
                 {m.library_member_move_down({}, options)}
               </Button>
               <Button
+                className="ui-control-sm"
                 type="button"
                 variant="ghost"
                 size="sm"
@@ -322,7 +324,7 @@ export function BookEditorialEntries({
           </fieldset>
         );
       })}
-      <Button type="button" variant="outline" disabled={value.length >= limit} onClick={() => add()}>
+      <Button className="ui-control" type="button" variant="outline" disabled={value.length >= limit} onClick={() => add()}>
         {m.correction_add({}, options)}
       </Button>
     </fieldset>

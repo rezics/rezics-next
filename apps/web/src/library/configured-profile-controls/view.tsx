@@ -29,10 +29,10 @@ const operations = [
   'progress_session.changes',
 ] as const;
 
-const quiet = `shrink-0`;
+const quiet = 'ui-control shrink-0';
 const linkClass = buttonVariants({
   variant: 'link',
-  className: 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]',
+  className: 'ui-control',
 });
 
 function ConfiguredRetry({ message, disabled, onRetry }: { message: string; disabled?: boolean; onRetry: () => void }) {

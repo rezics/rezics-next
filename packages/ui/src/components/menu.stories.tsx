@@ -4,7 +4,7 @@ import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test';
 import { Button } from '../shadcn/button.tsx';
 import { NativeSelect, NativeSelectOption } from '../shadcn/native-select.tsx';
 import { Textarea } from '../shadcn/textarea.tsx';
-import { Menu, type MenuEntry } from './menu.tsx';
+import { Menu, MenuTriggerSlot, type MenuEntry } from './menu.tsx';
 import { settled } from '../stories/support.tsx';
 import { ShelfToolbar } from './shelf-toolbar.tsx';
 
@@ -55,9 +55,9 @@ export const PlainEntries: Story = {
     const rows = [...panel.querySelectorAll('[data-slot="menu-entry-label"]')];
     await expect(rows.map((label) => label.textContent?.trim())).toEqual(['Open', 'Visit subject', 'Copy link']);
     for (const label of rows) {
-      const control = label.closest('button, a, [role="menuitem"]')!;
+      const control = label.closest<HTMLElement>('button, a, [role="menuitem"]')!;
       await expect(control).toBeVisible();
-      if (sheetPresentation()) await expect(control.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+      await expect(control.offsetHeight).toBeGreaterThanOrEqual(sheetPresentation() ? 44 : 36);
     }
     if (!sheetPresentation()) {
       await userEvent.click(trigger);
@@ -65,6 +65,55 @@ export const PlainEntries: Story = {
       await userEvent.click(trigger);
       await waitFor(() => expect(screen.getByRole('menu')).toBeVisible());
     }
+  },
+};
+
+function LibraryItem() {
+  return (
+    <a className="ui-menu-row" href="#library">
+      Library
+    </a>
+  );
+}
+
+export const CustomList: Story = {
+  args: { entries: [] },
+  render: () => (
+    <Menu
+      title="Account"
+      triggerSlot
+      trigger={<Button className="ui-control">Open account</Button>}
+      content={
+        <div className="ui-menu-list">
+          <LibraryItem />
+          <details>
+            <summary className="ui-menu-row">Preferences</summary>
+            <button type="button" className="ui-menu-row" disabled>
+              Synchronize preferences
+            </button>
+          </details>
+        </div>
+      }
+    >
+      <MenuTriggerSlot />
+    </Menu>
+  ),
+  play: async () => {
+    const trigger = await screen.findByRole('button', { name: 'Open account' });
+    await userEvent.click(trigger);
+    const panel = await settled(await screen.findByRole('dialog', { name: 'Account' }));
+    const link = within(panel).getByRole('link', { name: 'Library' });
+    await expect(link).toHaveAttribute('href', '#library');
+    if (!sheetPresentation()) await expect(getComputedStyle(panel).paddingInlineStart).toBe('4px');
+    const summary = within(panel).getByText('Preferences');
+    for (const row of [link, summary]) {
+      await expect(row.offsetHeight).toBeGreaterThanOrEqual(sheetPresentation() ? 44 : 36);
+    }
+    summary.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(within(panel).getByRole('button', { name: 'Synchronize preferences' })).toBeDisabled();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(trigger).toHaveFocus());
   },
 };
 
@@ -490,6 +539,7 @@ const customFormRegression: Story['play'] = async ({ canvasElement }) => {
     );
     await userEvent.click(filterTrigger);
     const filterPanel = await screen.findByRole('dialog', { name: toolbarLabels.filter });
+    await expect(getComputedStyle(filterPanel).paddingInlineStart).toBe('16px');
     const filterSelect = within(filterPanel).getByRole('combobox', {
       name: 'Filter by language and translated publication status',
     });

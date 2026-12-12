@@ -169,7 +169,7 @@ export function BookPage({ context, children }: { context: BookContext; children
                   href={zoneListHref(visit)}
                   className={cn(
                     buttonVariants({ variant: 'link', size: 'sm' }),
-                    'h-auto min-h-11 max-w-full px-0 whitespace-normal',
+                    'ui-control-sm px-0',
                   )}
                 >
                   {m.zone_directory_first_page({}, options)}
@@ -190,7 +190,7 @@ function choiceClass(active: boolean) {
       variant: active ? 'secondary' : 'ghost',
       size: 'sm',
     }),
-    'h-auto min-h-11 min-w-0 max-w-full whitespace-normal wrap-anywhere text-start',
+    'ui-control-sm min-w-0 text-start',
     active && 'font-semibold text-primary',
   );
 }
@@ -220,7 +220,7 @@ function BookFilterLimit({ context, node, locale }: { context: BookContext; node
   const next = targets[index + 1] ?? targets[0];
   const link = cn(
     buttonVariants({ variant: 'link', size: 'sm' }),
-    'h-auto min-h-11 min-w-0 max-w-full justify-start px-0 text-start whitespace-normal wrap-anywhere',
+    'ui-control-sm min-w-0 justify-start px-0 text-start',
   );
   return (
     <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 text-sm">
@@ -352,7 +352,7 @@ function BookFilters({ context, node, title }: { context: BookContext; node: str
       })}
       {selected.length > 0 && (
         <a
-          className={buttonVariants({ variant: 'link', className: 'min-h-11 whitespace-normal wrap-anywhere' })}
+          className={buttonVariants({ variant: 'link', className: 'ui-control' })}
           href={bookFilterHref(visit, node)}
         >
           {m.collection_filter_clear({}, options)}
@@ -471,7 +471,7 @@ function BookTabs(props: Record<string, unknown>) {
               lang={label.lang}
               href={bookTabHref(visit, group, active.props.id, id)}
               aria-current={id === active.props.id ? 'page' : undefined}
-              className="inline-flex min-h-11 min-w-0 max-w-full items-center rounded-sm text-sm font-medium wrap-anywhere text-muted-foreground underline underline-offset-4 hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:font-semibold aria-[current=page]:text-foreground aria-[current=page]:no-underline"
+              className="inline-flex ui-control min-w-0 max-w-full items-center rounded-sm text-sm font-medium wrap-anywhere text-muted-foreground underline underline-offset-4 hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:font-semibold aria-[current=page]:text-foreground aria-[current=page]:no-underline"
             >
               {label.text}
             </a>
@@ -714,7 +714,7 @@ function BookFeedScope({ context, node, read }: { context: BookContext; node: st
   if (!title.trim()) return null;
   const link = cn(
     buttonVariants({ variant: 'link', size: 'sm' }),
-    'h-auto min-h-11 min-w-0 max-w-full justify-start px-0 text-start whitespace-normal wrap-anywhere',
+    'ui-control-sm min-w-0 justify-start px-0 text-start',
   );
   return (
     <div className="flex min-w-0 flex-wrap items-baseline gap-x-4">

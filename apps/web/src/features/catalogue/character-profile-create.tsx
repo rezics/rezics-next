@@ -47,7 +47,7 @@ import {
 } from './character-profile';
 
 const actionClassName =
-  'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere] text-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'ui-control text-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 const labelClassName = 'min-w-0 max-w-full flex-wrap whitespace-normal [overflow-wrap:anywhere]';
 
 /** Addition intent is independent of the existing removal handoff. */
@@ -1092,7 +1092,7 @@ function CharacterProfileCreateLive({
         name={review.status === 'current' && review.fingerprint === fingerprint ? undefined : terms[0]?.label}
       >
         <Button
-          className={actionClassName}
+          className="ui-control-lg"
           type="submit"
           size="lg"
           disabled={

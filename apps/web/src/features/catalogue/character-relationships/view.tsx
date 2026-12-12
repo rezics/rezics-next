@@ -33,8 +33,7 @@ import {
   type CharacterRelationshipsRead,
 } from './reading';
 
-const actionClass =
-  'h-auto min-h-11 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]';
+const actionClass = 'ui-control justify-start text-start';
 
 export type CharacterRelationshipsTransport = {
   read: (stream?: string, cursor?: string, session?: string) => Promise<CharacterRelationshipsRead>;

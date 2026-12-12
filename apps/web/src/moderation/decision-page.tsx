@@ -74,7 +74,6 @@ export type DecisionPageProps = {
   canCommand?: () => boolean;
   accepts?: (page: DecisionPage) => Promise<boolean>;
 };
-const decisionControl = `${moderationControl} min-h-11 wrap-anywhere`;
 const sendAppeal: DecisionAppealAction = ({ credentials, ...data }) =>
   readWithin(() => appealDecision({ data, headers: credentials }), undefined, 15_000);
 const refreshDecision = (id: string) =>
@@ -93,7 +92,7 @@ export function DecisionReadStatus({
 }) {
   return (
     <article className="mx-auto w-full max-w-4xl space-y-5 py-4" aria-labelledby="decision-read-heading">
-      <a href={localizeHref('/inbox')} className={`${moderationLink} min-h-11`}>
+      <a href={localizeHref('/inbox')} className={moderationLink}>
         <ArrowLeft className="size-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
         {m.decision_back()}
       </a>
@@ -110,7 +109,7 @@ export function DecisionReadStatus({
               : m.moderation_decision_read_unavailable()}
       </p>
       {state !== 'loading' && state !== 'platform-closed' && onRetry ? (
-        <Button variant="outline" className={decisionControl} disabled={busy} onClick={onRetry}>
+        <Button variant="outline" className={moderationControl} disabled={busy} onClick={onRetry}>
           {m.moderation_decision_read_retry()}
         </Button>
       ) : null}
@@ -691,7 +690,7 @@ function DecisionVisit({
       }}
     >
       <header className="space-y-4 border-b pb-6">
-        <a href={localizeHref('/inbox')} className={`${moderationLink} min-h-11`}>
+        <a href={localizeHref('/inbox')} className={moderationLink}>
           <ArrowLeft className="size-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
           {m.decision_back()}
         </a>
@@ -699,7 +698,7 @@ function DecisionVisit({
           <h1 id="decision-heading" className="min-w-0 text-2xl font-semibold tracking-tight sm:text-3xl">
             {m.decision_heading()}
           </h1>
-          <Button className={decisionControl} variant="outline" disabled={busy} onClick={() => void refresh()}>
+          <Button className={moderationControl} variant="outline" disabled={busy} onClick={() => void refresh()}>
             <RefreshCw aria-hidden="true" />
             {refreshing ? m.decision_refreshing() : m.decision_refresh()}
           </Button>
@@ -764,7 +763,7 @@ function DecisionVisit({
                 <div className="mt-3 min-w-0 space-y-2 wrap-anywhere text-sm">
                   {context.kind === 'thread' ? (
                     <a
-                      className={`${moderationLink} min-h-11`}
+                      className={moderationLink}
                       href={threadLocation(
                         locale,
                         { id: context.threadId, title: context.threadTitle },
@@ -789,7 +788,7 @@ function DecisionVisit({
                 <Button
                   type="button"
                   variant="outline"
-                  className={decisionControl}
+                  className={moderationControl}
                   disabled={busy}
                   onClick={() => void refresh()}
                 >
@@ -883,7 +882,7 @@ function DecisionVisit({
               <div className="grid gap-3 sm:flex sm:flex-wrap sm:items-center">
                 <Button
                   type="submit"
-                  className={`${decisionControl} w-full sm:w-auto`}
+                  className={`${moderationControl} w-full sm:w-auto`}
                   disabled={busy || locked || count < 1 || count > 2000}
                 >
                   {busy ? m.decision_appeal_sending() : m.decision_appeal_submit()}
@@ -892,7 +891,7 @@ function DecisionVisit({
                   <Button
                     type="button"
                     variant="outline"
-                    className={`${decisionControl} w-full sm:w-auto`}
+                    className={`${moderationControl} w-full sm:w-auto`}
                     onClick={() => departure.requestDiscard()}
                   >
                     {m.decision_appeal_discard()}
@@ -935,7 +934,7 @@ function DecisionVisit({
                 {feedback === 'uncertain' ? (
                   <Button
                     variant="outline"
-                    className={`${decisionControl} w-full sm:w-auto`}
+                    className={`${moderationControl} w-full sm:w-auto`}
                     disabled={busy}
                     onClick={(event) => {
                       const keyboardControl =
@@ -951,7 +950,7 @@ function DecisionVisit({
                   <Button
                     type="button"
                     variant="outline"
-                    className={`${decisionControl} w-full sm:w-auto`}
+                    className={`${moderationControl} w-full sm:w-auto`}
                     onClick={() => departure.requestDiscard()}
                   >
                     {m.decision_appeal_discard()}
@@ -968,7 +967,7 @@ function DecisionVisit({
                 <Button
                   type="button"
                   variant="outline"
-                  className={`${decisionControl} w-full sm:w-auto`}
+                  className={`${moderationControl} w-full sm:w-auto`}
                   onClick={() => departure.requestDiscard()}
                 >
                   {m.decision_appeal_discard()}

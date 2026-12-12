@@ -21,12 +21,12 @@ export function HostedBookStartAction({
     <section className="studio-stack" aria-label={m.studio_book_start_label({}, { locale })}>
       <div className="studio-action-row">
         {eligible && (state.kind === 'idle' || (state.kind === 'failed' && !state.retryable)) ? (
-          <Button type="button" variant="outline" onClick={() => void start()}>
+          <Button className="ui-control" type="button" variant="outline" onClick={() => void start()}>
             {m.studio_book_start_label({}, { locale })}
           </Button>
         ) : null}
         {state.kind === 'failed' && state.retryable ? (
-          <Button type="button" variant="outline" onClick={() => void retry()}>
+          <Button className="ui-control" type="button" variant="outline" onClick={() => void retry()}>
             {m.studio_book_start_retry({}, { locale })}
           </Button>
         ) : null}

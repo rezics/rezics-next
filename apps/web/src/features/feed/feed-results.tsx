@@ -116,7 +116,7 @@ export function FeedResults<T>({
             ? 'sparse'
             : 'empty';
   const retryControl = onRetry ? (
-    <Button type="button" variant="outline" disabled={busy} onClick={onRetry}>
+    <Button className="ui-control" type="button" variant="outline" disabled={busy} onClick={onRetry}>
       {messages.retry}
     </Button>
   ) : null;
@@ -137,7 +137,7 @@ export function FeedResults<T>({
       : (failureActions?.[result.state] ??
         (result.state === 'cursor' ? (
           onRestart ? (
-            <Button type="button" variant="outline" disabled={busy} onClick={onRestart}>
+            <Button className="ui-control" type="button" variant="outline" disabled={busy} onClick={onRestart}>
               {messages.restart}
             </Button>
           ) : null

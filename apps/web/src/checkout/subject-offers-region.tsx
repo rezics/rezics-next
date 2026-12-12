@@ -133,17 +133,17 @@ export function SubjectOffersView({
     (next && onNext) || onRestart || retry ? (
       <div className="flex flex-wrap gap-2">
         {next && onNext && (
-          <Button type="button" variant="outline" onClick={() => onNext(next)}>
+          <Button className="ui-control" type="button" variant="outline" onClick={() => onNext(next)}>
             {m.subject_purchase_next({}, { locale: language })}
           </Button>
         )}
         {onRestart && (
-          <Button type="button" variant="outline" onClick={onRestart}>
+          <Button className="ui-control" type="button" variant="outline" onClick={onRestart}>
             {m.subject_purchase_restart({}, { locale: language })}
           </Button>
         )}
         {retry && (
-          <Button type="button" variant="outline" onClick={retry}>
+          <Button className="ui-control" type="button" variant="outline" onClick={retry}>
             {m.subject_purchase_retry({}, { locale: language })}
           </Button>
         )}
@@ -299,7 +299,7 @@ export function SubjectOwnedBenefitsRegion({ locale }: SubjectPurchaseContext) {
   if (!language) return null;
   const href = purchaseHref('/entitlements', locale);
   return href ? (
-    <a href={href} className="mt-4 inline-flex min-h-9 items-center text-sm underline underline-offset-4">
+    <a href={href} className="mt-4 inline-flex ui-control items-center text-sm underline underline-offset-4">
       {m.subject_purchase_records({}, { locale: language })}
     </a>
   ) : null;

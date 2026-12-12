@@ -166,12 +166,12 @@ export function ScreenCurrentVisitRecovery({
             : m.screen_reader_unavailable({}, o)}
       </p>
       {retry ? (
-        <Button type="button" variant="outline" onClick={retry}>
+        <Button className="ui-control" type="button" variant="outline" onClick={retry}>
           {m.catalogue_create_retry({}, o)}
         </Button>
       ) : null}
       {globalHref ? (
-        <a className={buttonVariants({ variant: 'outline' })} href={globalHref}>
+        <a className={buttonVariants({ className: 'ui-control', variant: 'outline' })} href={globalHref}>
           {m.screen_visit_global({}, o)}
         </a>
       ) : null}

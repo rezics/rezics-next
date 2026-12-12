@@ -30,7 +30,7 @@ import {
 } from './operation';
 
 const linkClass =
-  'inline-flex min-h-11 max-w-full items-center font-medium text-primary underline underline-offset-4 wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'inline-flex ui-control items-center font-medium text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 function Frame({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -351,7 +351,7 @@ function ReviewPageViewContent({
                           </ContentSectionHeader>
                           <ContentSectionBody className="space-y-5">
                             <details className="space-y-4">
-                              <NativeDisclosureSummary className="min-h-11 cursor-pointer py-2.5 font-medium text-primary">
+                              <NativeDisclosureSummary className="ui-control cursor-pointer py-2.5 font-medium text-primary">
                                 {m.av_evidence()}
                               </NativeDisclosureSummary>
                               <Evidence request={request} showState={false} />

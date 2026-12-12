@@ -37,7 +37,7 @@ import { RealmAppearanceDeparture } from './realm-appearance-departure';
 import { RealmRulesAuthoringPanel } from './realm-rules-authoring/panel';
 
 const appearanceButtonClass =
-  'h-auto min-h-7 max-w-full shrink text-center leading-snug whitespace-normal [overflow-wrap:anywhere]';
+  'ui-control shrink text-center leading-snug';
 
 function ImagePreview({
   image,
@@ -156,7 +156,7 @@ function RulesPreview({ rules }: { rules: RealmPresentationOptional<RealmRulesSu
           <a
             href={href}
             aria-describedby={id + '-title ' + id + '-return'}
-            className="inline-flex min-h-11 items-center rounded-sm text-sm font-medium text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-9"
+            className="inline-flex ui-control items-center rounded-sm text-sm font-medium text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             onClick={(event) => {
               if (
                 !router ||

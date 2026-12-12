@@ -41,7 +41,7 @@ export function PublicAccountState({
         <EmptyDescription>{text}</EmptyDescription>
       </EmptyHeader>
       {state === 'unavailable' && retry && (
-        <Button variant="outline" className="h-auto min-h-7 max-w-full whitespace-normal wrap-anywhere" onClick={retry}>
+        <Button variant="outline" className="ui-control" onClick={retry}>
           {m.public_account_retry()}
         </Button>
       )}
@@ -83,7 +83,7 @@ export function PublicAccountLinks({
             <a
               href={accountHref(locale, handle, view)}
               aria-current={view === active ? 'page' : undefined}
-              className="flex min-h-11 items-center gap-2 rounded-md px-2 text-sm hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:font-semibold"
+              className="flex ui-control items-center gap-2 rounded-md px-2 text-sm hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:font-semibold"
             >
               <span className="min-w-0 flex-1 wrap-anywhere">{label}</span>
               {count && (
@@ -134,7 +134,7 @@ export function PublicRealmsPage({
   };
   const actionClass = cn(
     buttonVariants({ variant: 'outline', size: 'sm' }),
-    'h-auto min-h-6 max-w-full whitespace-normal wrap-anywhere',
+    'ui-control-sm',
   );
   return (
     <article

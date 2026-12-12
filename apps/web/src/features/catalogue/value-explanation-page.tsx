@@ -80,7 +80,7 @@ function CopyPublicFactLink({
   }
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Button type="button" variant="outline" disabled={busy} aria-disabled={outcome === 'pending'} onClick={copy}>
+      <Button className="ui-control" type="button" variant="outline" disabled={busy} aria-disabled={outcome === 'pending'} onClick={copy}>
         {m.value_copy_public_link({}, o)}
       </Button>
       <p role="status" className="text-sm text-muted-foreground">
@@ -419,7 +419,7 @@ export function ValueExplanationPage({
                     {competition?.kind === 'not-returned' && competition.next !== null && onMore && (
                       <Button
                         variant="outline"
-                        className="h-auto min-h-11 max-w-full whitespace-normal [overflow-wrap:anywhere]"
+                        className="ui-control"
                         disabled={busy}
                         data-value-action="more"
                         onClick={(event) => activate(event, 'more', (action) => onMore(competition.next!, action))}
@@ -542,7 +542,7 @@ export function ValueExplanationPage({
           {onRetry && (
             <Button
               variant="outline"
-              className="h-auto min-h-11 max-w-full whitespace-normal [overflow-wrap:anywhere]"
+              className="ui-control"
               disabled={busy}
               data-value-action="retry"
               onClick={(event) => activate(event, 'retry', onRetry)}
@@ -553,7 +553,7 @@ export function ValueExplanationPage({
           {onReload && (
             <Button
               variant="outline"
-              className="h-auto min-h-11 max-w-full whitespace-normal [overflow-wrap:anywhere]"
+              className="ui-control"
               disabled={busy}
               data-value-action="reload"
               onClick={(event) => activate(event, 'reload', onReload)}

@@ -32,7 +32,7 @@ function QuestionDialog(props: QuestionEntryProps) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger
-        render={<Button type="button" variant="outline" className="h-auto whitespace-normal pointer-coarse:min-h-11" />}
+        render={<Button type="button" variant="outline" className="ui-control" />}
       >
         {m.thread_discussion_question_entry()}
       </DialogTrigger>
@@ -72,7 +72,7 @@ function QuestionLookup({
   function guard(event: MouseEvent<HTMLAnchorElement>) {
     if (!current()) event.preventDefault();
   }
-  const actionClass = 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere';
+  const actionClass = 'ui-control';
   const href =
     subject &&
     subjectViewHref(
@@ -126,7 +126,7 @@ function QuestionLookup({
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className={actionClass}
+                  className="ui-control-sm"
                   onClick={() => {
                     if (current()) setSelection([]);
                   }}

@@ -142,7 +142,7 @@ function Tools({ tools, upload }: { tools: EditorExtensionTools; upload: Preview
                   }
                 }}
               />
-              <Button type="button" variant="ghost" className="col-span-2" onClick={() => file.current?.click()}>
+              <Button type="button" variant="ghost" className="ui-control col-span-2" onClick={() => file.current?.click()}>
                 <Upload aria-hidden />
                 {m.board_preview_import()}
               </Button>
@@ -251,7 +251,7 @@ function EditSubject({
           <DialogContent showCloseButton={!files.busy} className={panel} onKeyDown={(e) => e.stopPropagation()}>
             <DialogTitle className="pe-8">{m.board_preview_display()}</DialogTitle>
             {batch.error(entry.subjectId) ? (
-              <Button type="button" onClick={() => batch.retry()}>
+              <Button className="ui-control" type="button" onClick={() => batch.retry()}>
                 {m.document_image_retry()}
               </Button>
             ) : null}
@@ -271,14 +271,14 @@ function EditSubject({
                 type="button"
                 disabled={files.busy}
                 variant="ghost"
-                className="text-destructive"
+                className="ui-control text-destructive"
                 onClick={() => {
                   if (!controls.remove()) fail(true);
                 }}
               >
                 {m.library_remove()}
               </Button>
-              <Button type="button" disabled={files.busy} onClick={() => save(draft)}>
+              <Button className="ui-control" type="button" disabled={files.busy} onClick={() => save(draft)}>
                 {m.editor_apply()}
               </Button>
             </div>

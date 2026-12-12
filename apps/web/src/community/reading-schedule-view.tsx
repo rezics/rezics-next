@@ -132,7 +132,7 @@ export function ReadingScheduleView({
                     href={meetingHref}
                     aria-current={id === selected ? 'location' : undefined}
                     aria-describedby={`${anchor}-assignment`}
-                    className="inline-flex min-h-10 items-center underline underline-offset-4 pointer-coarse:min-h-11"
+                    className="ui-touch-target inline-flex min-h-10 items-center underline underline-offset-4"
                     onAuxClick={guard}
                     onContextMenu={guard}
                     onClick={(event) => {
@@ -165,7 +165,7 @@ export function ReadingScheduleView({
                     <Button
                       type="button"
                       variant="link"
-                      className="px-0 pointer-coarse:min-h-11"
+                      className="ui-control px-0"
                       onClick={() => {
                         if (current()) preview.current?.focus();
                       }}
@@ -196,7 +196,7 @@ export function ReadingScheduleView({
                       search={{ meeting: id }}
                       preload={false}
                       aria-describedby={reading ? `${anchor}-reading` : undefined}
-                      className="inline-flex min-h-10 items-center text-sm font-medium text-primary underline-offset-4 hover:underline pointer-coarse:min-h-11"
+                      className="ui-touch-target inline-flex min-h-10 items-center text-sm font-medium text-primary underline-offset-4 hover:underline"
                       onClick={guardDiscussion}
                       onAuxClick={guardDiscussion}
                       onContextMenu={guardDiscussion}
@@ -491,7 +491,7 @@ function ScheduleForm({ application, realmId, head, schedule }: ScheduleEditorPr
               id={`${heading}-undo-${id}`}
               type="button"
               variant="outline"
-              className="h-auto min-h-11 max-w-full whitespace-normal"
+              className="ui-control"
               aria-describedby={`${heading}-removed-${id}`}
               disabled={locked || full}
               onClick={() => undo(id)}
@@ -558,7 +558,7 @@ function ScheduleForm({ application, realmId, head, schedule }: ScheduleEditorPr
               type="button"
               size="sm"
               variant="ghost"
-              className="min-h-11 justify-self-start"
+              className="ui-control-sm justify-self-start"
               onClick={() => remove(id)}
             >
               {m.realm_reading_schedule_remove()}
@@ -576,7 +576,7 @@ function ScheduleForm({ application, realmId, head, schedule }: ScheduleEditorPr
       ) : null}
       <div className="flex flex-wrap gap-2">
         {result === 'conflict' || result === 'saved' ? (
-          <Button type="button" variant="outline" disabled={readback === 'loading'} onClick={() => void refresh()}>
+          <Button className="ui-control" type="button" variant="outline" disabled={readback === 'loading'} onClick={() => void refresh()}>
             {result === 'conflict' ? m.rm_calendar_discard_reload() : m.realm_reading_schedule_reload()}
           </Button>
         ) : (
@@ -584,13 +584,14 @@ function ScheduleForm({ application, realmId, head, schedule }: ScheduleEditorPr
             <Button
               type="button"
               variant="outline"
-              className="h-auto min-h-11 max-w-full whitespace-normal"
+              className="ui-control"
               disabled={locked || full}
               onClick={add}
             >
               {m.realm_reading_schedule_add()}
             </Button>
             <Button
+              className="ui-control"
               type="submit"
               disabled={busy || !csrfToken || !subject || (result !== 'unavailable' && (locked || !changed || !ready))}
             >

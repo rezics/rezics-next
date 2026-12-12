@@ -39,7 +39,7 @@ type Created = Extract<CreateResult, { ok: true }>;
 type Session = 'unknown' | 'signed-in' | 'signed-out' | 'unavailable';
 type CorrectionReloadIntent = { opener: HTMLButtonElement; scope: string; completed: boolean };
 
-const peopleActionTarget = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]';
+const peopleActionTarget = 'ui-control';
 const creditTarget = 'min-h-11 min-w-11 md:pointer-fine:min-h-8';
 const creditActionTarget = `h-auto ${creditTarget} max-w-full whitespace-normal [overflow-wrap:anywhere]`;
 const peopleLinkTarget =

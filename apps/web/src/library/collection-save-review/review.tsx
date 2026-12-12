@@ -570,7 +570,7 @@ function CurrentBasis({
             </p>
             {basisState !== 'reading' && onReadCurrent ? (
               <Button
-                className="h-auto min-h-7 max-w-full whitespace-normal text-start"
+                className="ui-control text-start"
                 type="button"
                 variant="outline"
                 onClick={onReadCurrent}
@@ -603,7 +603,7 @@ function CurrentBasis({
       <div className="flex flex-wrap gap-2">
         {rebaseIssue && onDiscardUnavailable ? (
           <Button
-            className="h-auto min-h-7 max-w-full whitespace-normal text-start"
+            className="ui-control text-start"
             type="button"
             variant="outline"
             onClick={onDiscardUnavailable}
@@ -613,7 +613,7 @@ function CurrentBasis({
         ) : null}
         {currentBasis && onDiscard ? (
           <Button
-            className="h-auto min-h-7 max-w-full whitespace-normal text-start"
+            className="ui-control text-start"
             type="button"
             variant="outline"
             onClick={onDiscard}
@@ -623,7 +623,7 @@ function CurrentBasis({
         ) : null}
         {currentBasis && onReviewCurrent ? (
           <Button
-            className="h-auto min-h-7 max-w-full whitespace-normal text-start"
+            className="ui-control text-start"
             type="button"
             disabled={!canReviewCurrent || Boolean(rebaseIssue)}
             onClick={onReviewCurrent}
@@ -714,7 +714,7 @@ export function CollectionSaveReview({
           </h3>
           <OutcomeGroups outcomes={outcomes} plan={plan} initial={initial} desired={desired} types={types} />
           {unknown && onRetry ? (
-            <Button className="h-auto min-h-7 max-w-full whitespace-normal text-start" type="button" onClick={onRetry}>
+            <Button className="ui-control text-start" type="button" onClick={onRetry}>
               {m.collection_save_retry_original()}
             </Button>
           ) : null}

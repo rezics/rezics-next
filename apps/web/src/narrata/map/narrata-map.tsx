@@ -331,7 +331,7 @@ function MapCanvas({
   return (
     <section aria-label={label} className="min-w-0 space-y-2">
       {onBack && (
-        <Button variant="ghost" onClick={onBack} className="w-fit">
+        <Button variant="ghost" onClick={onBack} className="ui-control w-fit">
           <ArrowLeftIcon data-icon="inline-start" aria-hidden />
           {labels.back}
         </Button>
@@ -397,6 +397,7 @@ function MapCanvas({
             className="absolute end-2 top-2 z-10 flex flex-col gap-1 rounded-xl border bg-card p-1 shadow-xs"
           >
             <Button
+              className="ui-touch-target"
               variant="ghost"
               size="icon"
               aria-label={labels.zoomIn}
@@ -408,6 +409,7 @@ function MapCanvas({
               <PlusIcon aria-hidden />
             </Button>
             <Button
+              className="ui-touch-target"
               variant="ghost"
               size="icon"
               aria-label={labels.zoomOut}
@@ -419,6 +421,7 @@ function MapCanvas({
               <MinusIcon aria-hidden />
             </Button>
             <Button
+              className="ui-touch-target"
               variant="ghost"
               size="icon"
               aria-label={labels.fitView}
@@ -529,7 +532,7 @@ function MapCanvas({
               )}
               <SheetClose
                 render={
-                  <Button variant="ghost" size="icon" className="absolute end-3 top-3" aria-label={labels.close} />
+                  <Button variant="ghost" size="icon" className="ui-touch-target absolute end-3 top-3" aria-label={labels.close} />
                 }
               >
                 <XIcon aria-hidden />
@@ -539,13 +542,14 @@ function MapCanvas({
               {(details.node.href || (details.node.enter && onDrillDown)) && (
                 <div className="flex flex-wrap gap-2">
                   {details.node.href && (
-                    <a href={details.node.href} className={buttonVariants()}>
+                    <a href={details.node.href} className={buttonVariants({ className: 'ui-control' })}>
                       {labels.openChapter}
                       <ArrowUpRightIcon data-icon="inline-end" aria-hidden />
                     </a>
                   )}
                   {details.node.enter && onDrillDown && (
                     <Button
+                      className="ui-control"
                       variant={details.node.href ? 'outline' : 'default'}
                       onClick={() => {
                         closeDetails();
@@ -574,7 +578,7 @@ function MapCanvas({
                           {target && target.id !== details.node.id && (
                             <Button
                               variant="link"
-                              className="h-auto max-w-full px-0 text-start whitespace-normal [overflow-wrap:anywhere]"
+                              className="ui-control px-0 text-start"
                               onClick={() => showAdjacent(target.id)}
                             >
                               {target.title}

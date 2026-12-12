@@ -1787,7 +1787,7 @@ export function SubjectPage({
                         className={buttonVariants({
                           variant: 'outline',
                           size: 'sm',
-                          className: 'h-auto min-h-9 max-w-full whitespace-normal pointer-coarse:min-h-11',
+                          className: 'ui-control-sm',
                         })}
                       >
                         {m.atlas_entry_subject()}

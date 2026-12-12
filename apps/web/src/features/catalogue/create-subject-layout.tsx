@@ -19,7 +19,7 @@ export function CatalogueCreatePage({
       {!contextual && (
         <a
           href={catalogueEntries.create({ locale }).href}
-          className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-md text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="inline-flex ui-touch-target min-h-9 max-w-full items-center gap-2 rounded-md text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           <ArrowLeft aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
           {m.rw_catalogue_choices({}, { locale: locale as never })}
@@ -41,7 +41,7 @@ export function CreateSubjectActions({
   detail?: ReactNode;
 }) {
   return (
-    <FormActions className="gap-x-6 gap-y-3 pb-4 [&>button]:h-auto [&>button]:min-h-11 [&>button]:w-full [&>button]:max-w-full [&>button]:whitespace-normal [&>button]:wrap-anywhere sm:[&>button]:w-auto">
+    <FormActions className="gap-x-6 gap-y-3 pb-4 [&>button]:w-full sm:[&>button]:w-auto">
       {(name?.trim() || detail) && (
         <div className="min-w-0 grow basis-full wrap-anywhere sm:basis-56">
           {name?.trim() && (

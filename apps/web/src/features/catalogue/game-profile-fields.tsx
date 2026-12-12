@@ -61,7 +61,7 @@ import {
 import { factStatementFeedback, StatementViolationFeedback } from './fact-violation-feedback';
 
 const gameActionClass =
-  'min-h-7 max-w-full whitespace-normal break-words [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [@media(max-width:639px)_and_(pointer:coarse)]:h-auto';
+  'ui-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [@media(max-width:639px)_and_(pointer:coarse)]:h-auto';
 const gamePropertySelectClass =
   'w-fit min-w-0 max-w-full [&>select]:max-w-full [@media(max-width:639px)_and_(pointer:coarse)]:w-full';
 // Raise native controls individually above the shared surface, without a panel-wide hit target.

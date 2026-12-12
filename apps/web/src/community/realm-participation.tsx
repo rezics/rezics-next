@@ -13,7 +13,7 @@ export type MembershipProblem = Exclude<MembershipResult, { outcome: 'accepted' 
 export type MembershipRefreshState = 'checking' | 'pending' | 'unavailable' | null;
 
 const membershipActionClass =
-  'h-auto min-h-9 max-w-full py-2 text-start whitespace-normal wrap-anywhere pointer-coarse:min-h-11';
+  'ui-control text-start';
 
 export function RealmAdmissionAccount({
   accountId,
@@ -137,7 +137,7 @@ export function RealmJoinedAction({ disabled, onLeave }: { disabled: boolean; on
       title={m.realm_joined()}
       entries={[{ type: 'item', label: m.realm_leave(), onSelect: onLeave }]}
       trigger={
-        <Button type="button" variant="outline" disabled={disabled} className="pointer-coarse:min-h-11">
+        <Button type="button" variant="outline" disabled={disabled} className="ui-control">
           {m.realm_joined()}
         </Button>
       }
@@ -283,7 +283,7 @@ export function RealmParticipationView({
             <Button
               key="join"
               type="button"
-              className={compact ? 'pointer-coarse:min-h-11' : membershipActionClass}
+              className={compact ? 'ui-control' : membershipActionClass}
               disabled={!ready || busy}
               onClick={() => onChange('join')}
             >

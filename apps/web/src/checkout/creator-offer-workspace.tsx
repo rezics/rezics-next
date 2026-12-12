@@ -35,7 +35,7 @@ export function CreatorOfferWorkspaceDisclosure({
 }) {
   return (
     <details className={`min-w-0 ${className}`}>
-      <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center sm:min-h-9 break-words text-sm font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+      <NativeDisclosureSummary className="ui-control cursor-pointer content-center text-sm font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
         {title}
       </NativeDisclosureSummary>
       <div className="min-w-0 space-y-4 py-4 [overflow-wrap:anywhere]">{children}</div>

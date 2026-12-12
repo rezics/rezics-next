@@ -62,7 +62,7 @@ export function ResultKindNavigation({
                 aria-disabled={disabled || undefined}
                 className={cn(
                   buttonVariants({ variant: 'ghost' }),
-                  'h-auto min-h-11 w-full justify-between rounded-md px-2 py-1.5 text-start whitespace-normal aria-disabled:opacity-50 sm:min-h-9',
+                  'ui-touch-target h-auto min-h-9 w-full justify-between rounded-xl px-2 py-1.5 text-start whitespace-normal aria-disabled:opacity-50',
                   current ? 'bg-muted font-semibold' : 'text-primary',
                 )}
                 onClick={(event) => {

@@ -44,7 +44,7 @@ import {
 } from './story-arc-profile';
 
 const callerActionClass =
-  'inline-flex h-auto min-h-7 max-w-full items-center justify-center whitespace-normal break-words [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'ui-control inline-flex items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 const callerTextActionClass =
   'inline-flex max-w-full items-center whitespace-normal [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 const callerPickerClass =

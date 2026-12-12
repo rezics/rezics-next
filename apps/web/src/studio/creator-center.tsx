@@ -31,12 +31,12 @@ function StudioAtlasLinks() {
   if (!ready || !reader) return null;
   return (
     <>
-      <a className="studio-skip min-h-10 gap-2 text-sm" href={atlasListHref({ scope: 'mine' })}>
+      <a className="ui-touch-target studio-skip min-h-10 gap-2 text-sm" href={atlasListHref({ scope: 'mine' })}>
         <MapPinned aria-hidden="true" className="size-4" />
         {m.atlas_entry_mine()}
       </a>
       {writable && (
-        <a className="studio-skip min-h-10 gap-2 text-sm" href={atlasNewHref()}>
+        <a className="ui-touch-target studio-skip min-h-10 gap-2 text-sm" href={atlasNewHref()}>
           <Plus aria-hidden="true" className="size-4" />
           {m.atlas_gallery_new()}
         </a>
@@ -104,7 +104,7 @@ export function CreatorCenter({ section, children }: { section: StudioSection; c
         {section === 'overview' ? (
           <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1">
             <StudioAtlasLinks />
-            <Link className="studio-skip min-h-10 gap-2 text-sm" to="/insights/studio">
+            <Link className="ui-touch-target studio-skip min-h-10 gap-2 text-sm" to="/insights/studio">
               <ChartNoAxesColumn aria-hidden="true" className="size-4" />
               {m.rw_insights_title()}
             </Link>
@@ -138,7 +138,7 @@ export function CreatorDrafts({
           <Link
             to="/studio"
             search={{ section: 'create' }}
-            className={buttonVariants({ className: 'min-h-10 h-auto whitespace-normal' })}
+            className={buttonVariants({ size: 'lg', className: 'ui-control-lg' })}
           >
             <Plus aria-hidden="true" />
             {workbenchCopy[locale].newDraft}
@@ -179,11 +179,11 @@ export function CreatorDrafts({
       ) : null}
       <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
         {overview && drafts.length > 1 ? (
-          <Link className="studio-skip min-h-10" to="/studio" search={{ section: 'drafts' }}>
+          <Link className="ui-touch-target studio-skip min-h-10" to="/studio" search={{ section: 'drafts' }}>
             {m.studio_workspace_drafts()}
           </Link>
         ) : null}
-        <Link className="studio-skip min-h-10" to="/drafts">
+        <Link className="ui-touch-target studio-skip min-h-10" to="/drafts">
           {m.rw_studio_all_drafts()}
         </Link>
       </div>

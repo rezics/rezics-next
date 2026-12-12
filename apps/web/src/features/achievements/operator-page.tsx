@@ -178,6 +178,7 @@ export function AchievementOperatorPage({
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <Button
+                      className="ui-control"
                       aria-label={`Preview ${title} version ${version}`}
                       disabled={pending || !targetAccount}
                       onClick={() => previewVersion(pin)}
@@ -187,6 +188,7 @@ export function AchievementOperatorPage({
                     </Button>
                     {state === 'draft' && (
                       <Button
+                        className="ui-control"
                         aria-label={`Publish ${title} version ${version}`}
                         disabled={pending}
                         onClick={() =>
@@ -202,6 +204,7 @@ export function AchievementOperatorPage({
                     )}
                     {state === 'published' && (
                       <Button
+                        className="ui-control"
                         aria-label={`Retire ${title} version ${version}`}
                         disabled={pending}
                         onClick={() =>
@@ -252,7 +255,7 @@ export function AchievementOperatorPage({
             <label className="grid gap-1.5 text-sm font-medium">
               Achievement
               <NativeSelect
-                className="w-full [&>select]:min-h-11"
+                className="w-full"
                 onChange={(event) => {
                   const key = event.target.value;
                   const title = correctionKeys.get(key);
@@ -272,7 +275,7 @@ export function AchievementOperatorPage({
             <label className="grid gap-1.5 text-sm font-medium">
               Correction
               <NativeSelect
-                className="w-full [&>select]:min-h-11"
+                className="w-full"
                 onChange={(event) => setCorrectionStatus(event.target.value === 'restored' ? 'restored' : 'revoked')}
                 value={correctionStatus}
               >
@@ -285,7 +288,7 @@ export function AchievementOperatorPage({
               <Textarea maxLength={500} onChange={(event) => setReason(event.target.value)} required value={reason} />
             </label>
             <Button
-              className="w-fit"
+              className="ui-control w-fit"
               disabled={pending || !targetAccount || !correctionKey || !reason.trim()}
               type="submit"
             >

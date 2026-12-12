@@ -469,7 +469,7 @@ function DynamicCollectionPageLifetime({
               </p>
             ) : null}
             <Button
-              className="h-auto min-h-6 max-w-full whitespace-normal"
+              className="ui-control-sm"
               type="button"
               variant="outline"
               size="sm"
@@ -496,7 +496,7 @@ function DynamicCollectionPageLifetime({
                 onClick={(event) => activateWindow(event, windows.previous, 'previous')}
                 className={cn(
                   buttonVariants({ variant: 'outline', size: 'sm' }),
-                  'h-auto min-h-6 max-w-full whitespace-normal break-words',
+                  'ui-control-sm',
                 )}
               >
                 {m.library_dynamic_page_reader_previous()}
@@ -508,7 +508,7 @@ function DynamicCollectionPageLifetime({
                 onClick={(event) => activateWindow(event, undefined, 'first')}
                 className={cn(
                   buttonVariants({ variant: 'outline', size: 'sm' }),
-                  'h-auto min-h-6 max-w-full whitespace-normal break-words',
+                  'ui-control-sm',
                 )}
               >
                 {m.library_dynamic_page_reader_first_page()}
@@ -520,7 +520,7 @@ function DynamicCollectionPageLifetime({
                 onClick={(event) => activateWindow(event, current.next!, 'continue')}
                 className={cn(
                   buttonVariants({ variant: 'outline', size: 'sm' }),
-                  'h-auto min-h-6 max-w-full whitespace-normal break-words',
+                  'ui-control-sm',
                 )}
               >
                 {saved ? m.library_dynamic_page_reader_continue() : m.library_collection_more()}

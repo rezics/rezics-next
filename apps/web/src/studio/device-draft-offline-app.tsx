@@ -123,7 +123,7 @@ function OfflineDraftUnlock() {
         autoComplete="off"
         disabled={status === 'opening'}
       />
-      <Button type="submit" disabled={status === 'opening'}>
+      <Button className="ui-control" type="submit" disabled={status === 'opening'}>
         {copy.unlock}
       </Button>
       {status ? <p role="status">{copy[status]}</p> : null}
@@ -194,7 +194,7 @@ function OfflineDraftEditor({ entry, vault }: Opened) {
   return (
     <section>
       <p role="status">{copy[status]}</p>
-      {status === 'unavailable' ? <Button onClick={() => void save()}>{copy.retry}</Button> : null}
+      {status === 'unavailable' ? <Button className="ui-control" onClick={() => void save()}>{copy.retry}</Button> : null}
       <label htmlFor="offline-draft-title">Draft title</label>
       <Input id="offline-draft-title" value={local.title} onChange={(event) => change({ title: event.target.value })} />
       <RichTextEditor

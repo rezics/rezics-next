@@ -50,7 +50,7 @@ function FollowPrompt({ returnTo }: { returnTo: string }) {
         <Button
           variant="outline"
           size="sm"
-          className="h-auto min-h-8 max-w-full whitespace-normal pointer-coarse:min-h-11"
+          className="ui-control-sm"
         >
           {m.library_follow()}
         </Button>

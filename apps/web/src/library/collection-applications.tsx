@@ -98,7 +98,7 @@ export function SubjectApplicationsEditor({
     <section className="grid w-full min-w-0 gap-3" aria-label={m.collection_applications()}>
       <div className="flex items-center justify-between gap-2">
         <h3 className="font-medium">{m.collection_applications()}</h3>
-        <Button type="button" variant="ghost" disabled={busy || attempt !== null} onClick={onClose}>
+        <Button className="ui-control" type="button" variant="ghost" disabled={busy || attempt !== null} onClick={onClose}>
           {m.library_destination_close()}
         </Button>
       </div>
@@ -110,6 +110,8 @@ export function SubjectApplicationsEditor({
                 {labels[id] ?? id}
               </a>
               <Button
+                className="ui-control-sm"
+                size="sm"
                 type="button"
                 variant="outline"
                 disabled={attempt !== null || busy}
@@ -130,6 +132,7 @@ export function SubjectApplicationsEditor({
         disabled={busy || attempt !== null || ids === null || ids.length >= 32}
       />
       <Button
+        className="ui-control"
         type="button"
         disabled={!selection[0] || ids === null || ids.includes(selection[0].id) || busy || attempt !== null}
         onClick={() => {
@@ -146,6 +149,7 @@ export function SubjectApplicationsEditor({
           <p>{m.error_message()}</p>
           {attempt || ids === null ? (
             <Button
+              className="ui-control"
               type="button"
               variant="outline"
               onClick={() => {
@@ -169,7 +173,7 @@ type ReadMatches = (
   signal: AbortSignal,
 ) => Promise<AppliedPage>;
 const readMatches: ReadMatches = (data, signal) => readCollectionAppliedMembers({ data, signal });
-const actionClass = 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere sm:min-h-9';
+const actionClass = 'ui-control';
 
 type FilterProps = {
   collectionId: string;

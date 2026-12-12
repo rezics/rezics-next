@@ -66,7 +66,7 @@ export function InboxNoticeReason({ reason }: { reason: NoticeReason }) {
         <a
           href={reason.preference.href}
           data-inbox-notice-preference=""
-          className="inline-flex min-h-11 max-w-full items-center rounded-sm underline underline-offset-4 wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="ui-control-sm inline-flex items-center rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           <span>
             {m.inbox_notification_preferences()} · {reason.preference.label}

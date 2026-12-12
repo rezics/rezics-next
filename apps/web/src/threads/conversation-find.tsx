@@ -95,7 +95,6 @@ export function ConversationFind({
               type="search"
               autoComplete="off"
               aria-describedby={`${id}-scope`}
-              className="pointer-coarse:min-h-11"
               value={text}
               onChange={(event) => {
                 setText(event.currentTarget.value);
@@ -113,7 +112,7 @@ export function ConversationFind({
               <FieldLabel htmlFor={`${id}-participant`}>{m.thread_find_participant()}</FieldLabel>
               <NativeSelect
                 id={`${id}-participant`}
-                className="w-full max-w-full pointer-coarse:[&_select]:min-h-11"
+                className="w-full max-w-full"
                 value={participant}
                 onChange={(event) => {
                   const selected = [...participants].find(([, person]) => person.value === event.currentTarget.value);
@@ -134,7 +133,7 @@ export function ConversationFind({
             <Button
               type="button"
               variant="ghost"
-              className="h-auto min-h-9 max-w-full whitespace-normal pointer-coarse:min-h-11"
+              className="ui-control"
               onClick={() => {
                 setText('');
                 setParticipantId('');
@@ -161,7 +160,7 @@ export function ConversationFind({
                 className={buttonVariants({
                   size: 'sm',
                   variant: row.id === lastJump?.id ? 'default' : 'outline',
-                  className: 'min-h-9 tabular-nums pointer-coarse:min-h-11 pointer-coarse:min-w-11',
+                  className: 'ui-control-sm tabular-nums',
                 })}
                 onClick={(event) => {
                   onJump(event);

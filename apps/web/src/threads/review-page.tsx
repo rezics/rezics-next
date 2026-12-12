@@ -80,7 +80,7 @@ export function ReviewPageControls({
       role="group"
       aria-label={label}
       aria-busy={pending}
-      className="flex min-w-0 flex-wrap gap-2 [&_button]:h-auto [&_button]:min-h-10 [&_button]:max-w-full [&_button]:whitespace-normal"
+      className="flex min-w-0 flex-wrap gap-2"
     >
       {pending ? (
         <p role="status" className="text-sm text-muted-foreground">
@@ -92,23 +92,23 @@ export function ReviewPageControls({
           <p role="alert" className="w-full text-sm">
             {m.subject_section_failed()}
           </p>
-          <Button variant="outline" size="sm" type="button" aria-disabled={pending} onClick={() => move(retry)}>
+          <Button className="ui-control-sm" variant="outline" size="sm" type="button" aria-disabled={pending} onClick={() => move(retry)}>
             {m.library_my_ratings_retry_page()}
           </Button>
         </>
       ) : null}
       {first ? (
-        <Button variant="outline" size="sm" type="button" aria-disabled={pending} onClick={() => move(first)}>
+        <Button className="ui-control-sm" variant="outline" size="sm" type="button" aria-disabled={pending} onClick={() => move(first)}>
           {m.library_collections_first_page()}
         </Button>
       ) : null}
       {previous ? (
-        <Button variant="outline" size="sm" type="button" aria-disabled={pending} onClick={() => move(previous)}>
+        <Button className="ui-control-sm" variant="outline" size="sm" type="button" aria-disabled={pending} onClick={() => move(previous)}>
           {m.public_account_previous_page()}
         </Button>
       ) : null}
       {next ? (
-        <Button variant="outline" size="sm" type="button" aria-disabled={pending} onClick={() => move(next)}>
+        <Button className="ui-control-sm" variant="outline" size="sm" type="button" aria-disabled={pending} onClick={() => move(next)}>
           {m.threads_next_page()}
         </Button>
       ) : null}

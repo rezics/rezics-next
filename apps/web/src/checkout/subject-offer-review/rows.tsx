@@ -62,7 +62,8 @@ export function SubjectOfferRows({
                 <Button
                   type="button"
                   variant="outline"
-                  className="h-auto min-h-11 max-w-full sm:min-h-9 whitespace-normal text-start"
+                  size="sm"
+                  className="ui-control-sm text-start"
                   aria-label={m.subject_choice_inspect_label(
                     { title: offer.title, id: offer.id, revision: offer.revision },
                     { locale },
@@ -77,7 +78,8 @@ export function SubjectOfferRows({
                   <Button
                     type="button"
                     variant={chosen ? 'secondary' : 'outline'}
-                    className="h-auto min-h-11 max-w-full sm:min-h-9 whitespace-normal text-start"
+                    size="sm"
+                    className="ui-control-sm text-start"
                     aria-label={m.subject_choice_toggle_label(
                       { title: offer.title, id: offer.id, revision: offer.revision },
                       { locale },
@@ -91,7 +93,7 @@ export function SubjectOfferRows({
                 )}
                 {offer.title.length > 40 && (
                   <details className="min-w-0 w-full">
-                    <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                    <NativeDisclosureSummary className="ui-control cursor-pointer content-center text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                       {m.commerce_full_title({}, { locale })}
                     </NativeDisclosureSummary>
                     <p className="break-words py-2 text-sm [overflow-wrap:anywhere]">{offer.title}</p>

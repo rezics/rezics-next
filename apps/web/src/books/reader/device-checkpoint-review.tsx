@@ -62,13 +62,13 @@ export function DeviceCheckpointReview({
         </span>
       </label>
       {choice === 'server' ? (
-        <Button type="button" className="min-h-11 w-fit max-w-full whitespace-normal" disabled={!keep} onClick={keep}>
+        <Button type="button" className="ui-control w-fit" disabled={!keep} onClick={keep}>
           {m.catalogue_terms_keep_current({}, options)}
         </Button>
       ) : (
         <Button
           type="button"
-          className="min-h-11 w-fit max-w-full whitespace-normal"
+          className="ui-control w-fit"
           disabled={choice !== 'device' || !deviceLocated}
           onClick={save}
         >

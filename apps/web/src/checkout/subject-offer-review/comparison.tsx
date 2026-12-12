@@ -169,7 +169,7 @@ function ComparisonOperand({
         <Button
           type="button"
           variant="outline"
-          className="h-auto min-h-7 whitespace-normal text-start"
+          className="ui-control text-start"
           aria-label={m.subject_choice_remove_label({ position, title: offer.title }, { locale })}
           onClick={() => reading.remove(offer)}
         >
@@ -181,7 +181,7 @@ function ComparisonOperand({
         <Button
           type="button"
           variant="outline"
-          className="h-auto min-h-7 whitespace-normal text-start"
+          className="ui-control text-start"
           onClick={() => reading.returnToRow(offer)}
         >
           {m.subject_choice_return({}, { locale })}

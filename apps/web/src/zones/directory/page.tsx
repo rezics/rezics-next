@@ -55,7 +55,7 @@ function DirectoryLanguage({
             {compositionCursor && <input type="hidden" name="cursor" value={compositionCursor} />}
             <NativeSelect
               id={id}
-              className="min-w-0 max-w-full flex-1 [&_select]:h-11"
+              className="min-w-0 max-w-full flex-1"
               name="primaryLanguage"
               defaultValue={primaryLanguage ?? ''}
             >
@@ -65,7 +65,7 @@ function DirectoryLanguage({
                 </NativeSelectOption>
               ))}
             </NativeSelect>
-            <Button type="submit" variant="outline" className="min-h-11">
+            <Button type="submit" variant="outline" className="ui-control">
               {m.editor_apply({}, messages)}
             </Button>
           </form>
@@ -76,7 +76,7 @@ function DirectoryLanguage({
           value={primaryLanguage ?? null}
           onValueChange={(value) => onLanguageChange(validDirectoryLanguage(value) ? value : undefined)}
         >
-          <SelectTrigger id={id} className="w-full min-w-0 data-[size=default]:h-11">
+          <SelectTrigger id={id} className="w-full min-w-0">
             <SelectValue className="min-w-0 truncate" />
           </SelectTrigger>
           <SelectContent>
@@ -202,7 +202,7 @@ function DirectoryPageLink({
 }) {
   const className = buttonVariants({
     variant: cursor ? 'default' : 'outline',
-    className: 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere',
+    className: 'ui-control',
   });
   const filter = primaryLanguage ? { primaryLanguage } : cursor ? {} : { view: 'all' as const };
   return zoneId ? (

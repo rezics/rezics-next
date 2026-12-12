@@ -9,7 +9,7 @@ import type { ComparisonBody, ComparisonPage } from './hosted-release-activation
 import { comparisonCopy } from './hosted-release-comparison-copy';
 import { releaseSelectionCopy } from './hosted-release-selection-copy';
 
-const control = 'h-auto min-h-7 max-w-full whitespace-normal text-start';
+const control = 'ui-control text-start';
 
 function BodyPin({
   label,

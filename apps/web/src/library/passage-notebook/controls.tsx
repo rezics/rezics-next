@@ -102,7 +102,7 @@ export function PassageNotebookDownload({ visit }: { visit: ExportVisit }) {
   return (
     <details className="space-y-3 border-t border-border pt-3">
       <LibraryDisclosureSummary className="w-fit">{m.library_passage_notebook_title()}</LibraryDisclosureSummary>
-      <Button type="button" variant="outline" disabled={busy} onClick={() => void download()}>
+      <Button className="ui-control" type="button" variant="outline" disabled={busy} onClick={() => void download()}>
         {m.library_passage_notebook_download()}
       </Button>
       <p role="status" className="empty:hidden">
@@ -329,6 +329,7 @@ export function PassageNotebookRestore({ scope }: { scope: ArchiveScope }) {
           </fieldset>
           <div className="flex flex-wrap gap-2">
             <Button
+              className="ui-control"
               type="button"
               variant="outline"
               disabled={locked || selected.length === 0}
@@ -337,11 +338,12 @@ export function PassageNotebookRestore({ scope }: { scope: ArchiveScope }) {
               {m.library_passage_notebook_preview()}
             </Button>
             {uncertain ? (
-              <Button type="button" disabled={busy} onClick={() => void restore()}>
+              <Button className="ui-control" type="button" disabled={busy} onClick={() => void restore()}>
                 {m.library_archive_recovery_retry_original()}
               </Button>
             ) : (
               <Button
+                className="ui-control"
                 type="button"
                 disabled={busy || !reviewed.current?.ordinals.length}
                 onClick={() => void restore()}

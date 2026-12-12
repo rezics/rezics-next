@@ -63,7 +63,7 @@ type OpenDraft = Correction & { instance: number } & (
   | { confirmClose: false; sourceStream: string }
 );
 
-const actionClassName = 'h-auto min-h-11 max-w-full whitespace-normal [overflow-wrap:anywhere]';
+const actionClassName = 'ui-control';
 const summaryClassName =
   'min-h-11 cursor-pointer py-3 font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 const linkClassName = 'block w-fit max-w-full font-sans font-semibold underline';
@@ -477,7 +477,7 @@ function WorkPartsPageLive({
                     >
                       <SelectTrigger
                         id={streamId}
-                        className="min-h-11 w-full min-w-0 max-w-full whitespace-normal data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none *:data-[slot=select-value]:whitespace-normal"
+                        className="w-full min-w-0 max-w-full whitespace-normal data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none *:data-[slot=select-value]:whitespace-normal"
                       >
                         <SelectValue />
                       </SelectTrigger>

@@ -56,7 +56,7 @@ export function AlbumCurrentVisitGate({
           {!chosenGlobal && (
             <Button
               type="button"
-              className="h-auto min-h-11 max-w-full whitespace-normal break-words"
+              className="ui-control"
               onClick={(event) => {
                 // Transfer keyboard focus while both controls are still mounted.
                 if (event.detail === 0 && event.currentTarget.ownerDocument.activeElement === event.currentTarget)
@@ -91,7 +91,7 @@ export function AlbumCurrentVisitUnsupported({ id, slug, locale }: { id: string;
         {m.album_current_origin_unsupported({}, o)}
       </p>
       <a
-        className={buttonVariants({ variant: 'outline', className: 'h-auto min-h-11 max-w-full whitespace-normal' })}
+        className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
         href={restart}
       >
         {m.album_current_restart_global({}, o)}

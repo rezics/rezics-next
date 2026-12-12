@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { ArrowRightIcon, PlusIcon } from 'lucide-react';
 import { useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
-import { Button } from '@rezics/ui/shadcn/button';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { withSurface } from '../stories/support.tsx';
 
 const meta = {
@@ -67,6 +67,40 @@ export const Sizes: Story = {
     await expect(canvas.getByRole('button', { name: 'Large' }).getBoundingClientRect().height).toBeGreaterThan(
       canvas.getByRole('button', { name: 'Small' }).getBoundingClientRect().height,
     );
+  },
+};
+
+export const WrappingActions: Story = {
+  render: () => (
+    <div className="grid max-w-48 justify-items-start gap-3">
+      <Button size="sm" className="ui-control-sm" variant="outline">
+        Follow
+      </Button>
+      <a href="#preferences" className={buttonVariants({ className: 'ui-control' })}>
+        Preferences
+      </a>
+      <Button className="ui-control" variant="outline">
+        Mark notifications through the last visible message as read
+      </Button>
+      <Button size="lg" className="ui-control-lg">
+        Publish
+      </Button>
+    </div>
+  ),
+  async play({ canvasElement }) {
+    const canvas = within(canvasElement);
+    const touch = matchMedia('(width < 48rem), (pointer: coarse)').matches;
+    for (const [control, height] of [
+      [canvas.getByRole('button', { name: 'Follow' }), 32],
+      [canvas.getByRole('link', { name: 'Preferences' }), 36],
+      [canvas.getByRole('button', { name: 'Publish' }), 40],
+    ] as const) {
+      await expect(control.offsetHeight).toBe(touch ? 44 : height);
+    }
+    const long = canvas.getByRole('button', { name: /Mark notifications/ });
+    await expect(long.offsetHeight).toBeGreaterThan(44);
+    await expect(long.scrollWidth).toBeLessThanOrEqual(long.clientWidth);
+    await expect(long.scrollHeight).toBeLessThanOrEqual(long.clientHeight);
   },
 };
 

@@ -583,7 +583,7 @@ export function MemberList({
           type="button"
           variant="outline"
           disabled={pending}
-          className="me-2 h-auto min-h-7 max-w-full whitespace-normal break-words text-center"
+          className="ui-control me-2 text-center"
           onClick={(event) => showWindow(event, visibleStart - memberWindowSize)}
         >
           {m.subject_connections_previous({}, options)}
@@ -594,7 +594,7 @@ export function MemberList({
           type="button"
           variant="outline"
           disabled={pending}
-          className="h-auto min-h-7 max-w-full whitespace-normal break-words text-center"
+          className="ui-control text-center"
           onClick={(event) => showWindow(event, visibleEnd)}
         >
           {m.subject_connections_next({}, options)}
@@ -604,7 +604,7 @@ export function MemberList({
           href={value.listHref(node, cursor)}
           className={cn(
             buttonVariants({ variant: 'outline' }),
-            'h-auto min-h-7 max-w-full whitespace-normal break-words text-center',
+            'ui-control text-center',
           )}
         >
           {m.subject_section_more({ label: title }, options)}
@@ -619,7 +619,7 @@ export function MemberList({
             onClick={more}
             aria-disabled={pending || waiting}
             aria-describedby={`${instance}-status`}
-            className="h-auto min-h-7 max-w-full whitespace-normal break-words text-center"
+            className="ui-control text-center"
           >
             {restart
               ? m.member_window_restart({}, options)

@@ -190,7 +190,7 @@ export function CollectionPresentationFields({
             <Button
               type="button"
               variant="outline"
-              className="h-auto min-h-7 max-w-full whitespace-normal text-start"
+              className="ui-control text-start"
               disabled={disabled || kind === null}
               onClick={() => changeKind(null)}
             >
@@ -200,7 +200,7 @@ export function CollectionPresentationFields({
               <Button
                 type="button"
                 variant="ghost"
-                className="h-auto min-h-7 max-w-full whitespace-normal text-start"
+                className="ui-control text-start"
                 disabled={disabled}
                 onClick={() => changeKind(savedKind)}
               >
@@ -260,7 +260,7 @@ export function CollectionPresentationFields({
               <Button
                 type="button"
                 variant="outline"
-                className="h-auto min-h-7 max-w-full whitespace-normal text-start"
+                className="ui-control text-start"
                 disabled={disabled || coverMediaId === null}
                 onClick={() => changeCover(null)}
               >
@@ -270,7 +270,7 @@ export function CollectionPresentationFields({
                 <Button
                   type="button"
                   variant="ghost"
-                  className="h-auto min-h-7 max-w-full whitespace-normal text-start"
+                  className="ui-control text-start"
                   disabled={disabled}
                   onClick={() => changeCover(savedCoverMediaId)}
                 >
@@ -287,7 +287,7 @@ export function CollectionPresentationFields({
             ref={trigger}
             type="button"
             variant="outline"
-            className="h-auto min-h-7 max-w-full whitespace-normal text-start"
+            className="ui-control text-start"
             aria-expanded={open}
             aria-controls={`${id}-review`}
             onClick={() => (open ? close() : review())}
@@ -329,7 +329,7 @@ export function CollectionPresentationFields({
               <Button
                 type="button"
                 variant="outline"
-                className="h-auto min-h-7 max-w-full whitespace-normal text-start"
+                className="ui-control text-start"
                 disabled={disabled}
                 onClick={() => close('kind')}
                 data-correct-presentation="type"
@@ -404,14 +404,14 @@ export function CollectionPresentationFields({
               <Button
                 type="button"
                 variant="outline"
-                className="h-auto min-h-7 max-w-full whitespace-normal"
+                className="ui-control"
                 onClick={() => close()}
               >
                 {m.collection_choice_return_editor()}
               </Button>
               <Button
                 type="button"
-                className="h-auto min-h-7 max-w-full whitespace-normal"
+                className="ui-control"
                 disabled={disabled}
                 onClick={returnToSave}
                 data-review-return-save

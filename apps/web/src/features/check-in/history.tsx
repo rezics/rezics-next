@@ -37,7 +37,7 @@ function HistoryRows({ scope, viewer }: { scope: CheckInScope; viewer: HistoryVi
           size="sm"
           type="button"
           variant="outline"
-          className="h-auto min-h-11 max-w-full whitespace-normal"
+          className="ui-control-sm"
           onClick={(event) => {
             if (!viewer.current()) return;
             event.currentTarget.closest<HTMLElement>('[role="region"]')?.focus({ preventScroll: true });
@@ -109,7 +109,7 @@ export function CheckInXpHistory({
             ref={triggerRef}
             type="button"
             variant="ghost"
-            className="h-auto min-h-11 w-full justify-between px-0 text-start whitespace-normal"
+            className="ui-control w-full justify-between px-0 text-start"
           />
         }
       >
@@ -133,7 +133,7 @@ export function CheckInXpHistory({
             <Button
               type="button"
               variant="link"
-              className="h-auto min-h-11 max-w-full justify-start px-0 text-start whitespace-normal wrap-anywhere"
+              className="ui-control justify-start px-0 text-start"
               onClick={onReturn}
             >
               <ArrowUp aria-hidden="true" />

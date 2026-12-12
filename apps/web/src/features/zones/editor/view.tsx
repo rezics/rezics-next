@@ -35,7 +35,7 @@ export { EditorFailure } from './error-guidance';
 
 const CompositionEditor = lazy(() => import('./composition'));
 const SavedPreview = lazy(() => import('./preview'));
-const actionButtonClass = 'h-auto min-h-7 max-w-full whitespace-normal break-words text-start';
+const actionButtonClass = 'ui-control text-start';
 const noHydrationSubscription = () => () => {};
 
 export function EditorLoading() {
@@ -115,8 +115,8 @@ function RouterDepartureGuard({
     <section role="alert" className="mb-6 space-y-3 border-t border-border pt-4">
       <p>{m.zone_editor_leave()}</p>
       <div className="flex flex-wrap gap-2">
-        <Button onClick={() => resolve(false)}>{m.zone_editor_stay()}</Button>
-        <Button variant="outline" disabled={busy} onClick={() => resolve(true)}>
+        <Button className="ui-control" onClick={() => resolve(false)}>{m.zone_editor_stay()}</Button>
+        <Button className="ui-control" variant="outline" disabled={busy} onClick={() => resolve(true)}>
           {m.zone_editor_discard()}
         </Button>
       </div>
@@ -334,7 +334,7 @@ export function ZoneConfigurationEditor({
     return (
       <Button
         variant="link"
-        className={cn(actionButtonClass, 'px-0 pointer-coarse:min-h-11')}
+        className={cn(actionButtonClass, 'px-0')}
         disabled={disabled}
         aria-controls="zone-preview"
         onClick={(event) => {
@@ -964,7 +964,7 @@ export function ZoneConfigurationEditor({
               </h2>
               <Button
                 variant="link"
-                className={cn(actionButtonClass, 'px-0 pointer-coarse:min-h-11')}
+                className={cn(actionButtonClass, 'px-0')}
                 disabled={disabled}
                 onClick={() => {
                   if (!currentDraft()) return;

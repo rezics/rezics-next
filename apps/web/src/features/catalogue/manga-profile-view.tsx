@@ -185,7 +185,7 @@ function MangaProfileEditorLive({
         (session === 'unavailable' ? (
           <div className="space-y-3">
             <p role="alert">{m.catalogue_create_unavailable({}, o)}</p>
-            <Button onClick={() => void retrySession?.()} disabled={!retrySession}>
+            <Button className="ui-control" onClick={() => void retrySession?.()} disabled={!retrySession}>
               {m.erasure_retry_session({}, o)}
             </Button>
           </div>
@@ -215,7 +215,7 @@ function MangaProfileEditorLive({
                 reason={query.data && !query.data.ok ? query.data.reason : 'unavailable'}
               />
             )}
-            <Button onClick={() => void retryRead()} disabled={pending}>
+            <Button className="ui-control" onClick={() => void retryRead()} disabled={pending}>
               {pending ? m.candidate_loading({}, o) : m.correction_reload({}, o)}
             </Button>
           </div>
@@ -605,7 +605,7 @@ function MangaCreate({
           <p className="break-all font-mono text-sm">{created.id}</p>
           {created.reader.state === 'ready' ? (
             <MangaNavigationLink
-              className={buttonVariants({ className: 'h-auto min-h-7 max-w-full whitespace-normal text-start' })}
+              className={buttonVariants({ className: 'ui-control text-start' })}
               href={created.reader.href}
             >
               {m.candidate_view_public({}, o)}
@@ -618,7 +618,7 @@ function MangaCreate({
                   : m.catalogue_create_reader_unavailable({}, o)}
               </p>
               <Button
-                className="h-auto min-h-7 max-w-full whitespace-normal text-start"
+                className="ui-control text-start"
                 disabled={busy}
                 onClick={async () => {
                   if (!lifetime.active()) return;
@@ -652,7 +652,7 @@ function MangaCreate({
         className={buttonVariants({
           variant: 'outline',
           className:
-            'h-auto min-h-7 max-w-full whitespace-normal text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+            'ui-control text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
         })}
         href={`/${locale}/search${terms[0]?.label.trim() ? `?q=${encodeURIComponent(terms[0].label.trim())}` : ''}`}
       >
@@ -818,7 +818,7 @@ function MangaCreate({
             </ContentItemFrame>
           ))}
           <Button
-            className="h-auto min-h-7 max-w-full whitespace-normal text-start"
+            className="ui-control text-start"
             id={`${termsId}-add-language`}
             type="button"
             variant="outline"
@@ -1033,7 +1033,7 @@ function MangaCreate({
             )}
             {failure.reason === 'conflict' && (
               <Button
-                className="h-auto min-h-7 max-w-full whitespace-normal text-start"
+                className="ui-control text-start"
                 type="button"
                 variant="outline"
                 onClick={() => {
@@ -1051,7 +1051,7 @@ function MangaCreate({
         <CreateSubjectActions name={currentReview ? undefined : terms[0]?.label}>
           <Button
             id="create-subject-submit"
-            className="h-auto min-h-7 max-w-full whitespace-normal text-start"
+            className="ui-control-lg text-start"
             type="submit"
             size="lg"
             disabled={
@@ -1275,7 +1275,7 @@ function AddField({
         </Select>
       </Field>
       <Button
-        className="h-auto min-h-7 max-w-full whitespace-normal text-start"
+        className="ui-control text-start"
         type="button"
         variant="outline"
         disabled={disabled || !fields.includes(property)}

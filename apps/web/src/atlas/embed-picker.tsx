@@ -65,7 +65,7 @@ function Browse({ choose, signedIn }: { choose: (view: AtlasReference) => void; 
             if (address) choose(address);
           }}
         />
-        <Button type="button" variant="outline" disabled={!address} onClick={() => address && choose(address)}>
+        <Button className="ui-control" type="button" variant="outline" disabled={!address} onClick={() => address && choose(address)}>
           {m.editor_formatting_open()}
         </Button>
       </div>
@@ -93,7 +93,7 @@ function Browse({ choose, signedIn }: { choose: (view: AtlasReference) => void; 
             search(query.scope);
           }}
         />
-        <Button type="button" variant="outline" onClick={() => search(query.scope)}>
+        <Button className="ui-control" type="button" variant="outline" onClick={() => search(query.scope)}>
           <Search aria-hidden />
           {m.nav_search()}
         </Button>
@@ -109,7 +109,7 @@ function Browse({ choose, signedIn }: { choose: (view: AtlasReference) => void; 
               <Button
                 type="button"
                 variant="ghost"
-                className="h-auto min-h-11 w-full justify-between gap-3 rounded-md text-start whitespace-normal"
+                className="ui-control w-full justify-between gap-3 rounded-md text-start"
                 onClick={() => choose({ id: card.id, revision: card.published! })}
               >
                 <span dir="auto" className="min-w-0 wrap-anywhere">
@@ -127,6 +127,7 @@ function Browse({ choose, signedIn }: { choose: (view: AtlasReference) => void; 
       {pages.length || remote.data?.next ? (
         <div className="flex flex-wrap justify-between gap-2">
           <Button
+            className="ui-control"
             type="button"
             variant="outline"
             disabled={!pages.length}
@@ -138,6 +139,7 @@ function Browse({ choose, signedIn }: { choose: (view: AtlasReference) => void; 
             {m.board_directory_previous()}
           </Button>
           <Button
+            className="ui-control"
             type="button"
             variant="outline"
             disabled={!remote.data?.next}
@@ -321,7 +323,7 @@ function ViewFields({
           <Button
             type="button"
             variant="ghost"
-            className={actionSize}
+            className="ui-control"
             onClick={() => {
               reveal(false);
               change({ ...openView({ id: atlas.id }), note: draft.note });
@@ -333,13 +335,13 @@ function ViewFields({
         <Button
           type="button"
           variant="outline"
-          className={actionSize}
+          className="ui-control"
           disabled={!view && !preview}
           onClick={() => show(!preview)}
         >
           {preview ? m.condition_preset_close() : m.editor_preferences_preview()}
         </Button>
-        <Button type="button" className={actionSize} disabled={!view} onClick={() => view && save(view)}>
+        <Button type="button" className="ui-control" disabled={!view} onClick={() => view && save(view)}>
           {m.editor_apply()}
         </Button>
       </div>

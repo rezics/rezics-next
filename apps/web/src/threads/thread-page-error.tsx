@@ -25,7 +25,7 @@ export function ThreadPageError({
     post && postIdPattern.test(post)
       ? threadLocation(locale, thread, undefined, post, undefined, placeReturn, pollReturn, subjectReturn)
       : undefined;
-  const className = 'h-auto min-h-7 max-w-full whitespace-normal';
+  const className = 'ui-control';
   return (
     <section className="min-w-0 space-y-4 p-4" role="alert">
       <h1>{m.error_heading()}</h1>

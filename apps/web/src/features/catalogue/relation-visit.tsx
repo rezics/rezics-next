@@ -17,7 +17,7 @@ export function RelationSubject({ title, href, lang }: { title: string; href: st
   return (
     <a
       data-slot="relation-subject"
-      className="inline-flex min-h-11 max-w-full items-center gap-2 text-base font-semibold underline underline-offset-4 wrap-anywhere focus-visible:outline-2 focus-visible:outline-ring"
+      className="inline-flex ui-touch-target min-h-9 max-w-full items-center gap-2 text-base font-semibold underline underline-offset-4 wrap-anywhere focus-visible:outline-2 focus-visible:outline-ring"
       href={href}
       lang={lang}
     >

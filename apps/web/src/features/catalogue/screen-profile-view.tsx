@@ -100,7 +100,7 @@ export type ScreenTransport = {
   createdRelations?: (id: string) => RelationTransport;
 };
 
-const screenActionClassName = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]';
+const screenActionClassName = 'ui-control';
 export const ScreenProfile = catalogueEditor(ScreenProfileLive);
 
 type ScreenCurrent = Extract<ScreenRead, { ok: true }> & {
@@ -861,7 +861,7 @@ function ScreenCorrection({
               type="button"
               variant="outline"
               size="sm"
-              className={screenActionClassName}
+              className="ui-control-sm"
               disabled={fetching}
               onClick={reload}
             >
@@ -877,7 +877,7 @@ function ScreenCorrection({
                 <EditorFailure locale={locale} reason={failure} />
               )}
               {returnHref ? (
-                <a className={buttonVariants({ variant: 'outline' })} href={returnHref}>
+                <a className={buttonVariants({ className: 'ui-control', variant: 'outline' })} href={returnHref}>
                   {m.screen_visit_return({}, o)}
                 </a>
               ) : null}
@@ -909,7 +909,7 @@ function ScreenCorrection({
                 className="flex min-w-0 flex-wrap items-start gap-2 [&>a]:h-auto [&>a]:min-h-7 [&>a]:max-w-full [&>a]:whitespace-normal [&>a]:[overflow-wrap:anywhere]"
                 aria-label={m.facts_other_editors({}, o)}
               >
-                <a className={buttonVariants({ variant: 'outline', size: 'sm' })} href={href}>
+                <a className={buttonVariants({ className: 'ui-control-sm', variant: 'outline', size: 'sm' })} href={href}>
                   {returnHref ? m.screen_visit_return({}, o) : m.candidate_view_public({}, o)}
                 </a>
                 {visible && (

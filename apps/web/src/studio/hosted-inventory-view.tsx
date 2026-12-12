@@ -156,7 +156,7 @@ function BookRow({
             <Button
               type="button"
               variant="ghost"
-              className="h-auto min-h-10 max-w-full whitespace-normal text-start wrap-anywhere"
+              className="ui-control text-start"
               onClick={() => {
                 if (!visit.isCurrent() || !title.current?.isConnected) return;
                 title.current.focus({ preventScroll: true });
@@ -230,7 +230,7 @@ export function HostedBookInventory(props: InventoryProps) {
           {m.studio_books_heading({}, options)}
         </h2>
         {overview ? (
-          <a className="studio-skip min-h-10 text-sm" href={reopen}>
+          <a className="ui-touch-target studio-skip min-h-10 text-sm" href={reopen}>
             {m.studio_account_open_books({}, options)}
           </a>
         ) : null}
@@ -256,6 +256,7 @@ export function HostedBookInventory(props: InventoryProps) {
           </p>
           {restart || state.error.kind === 'unavailable' ? (
             <Button
+              className="ui-control"
               type="button"
               variant="outline"
               onClick={() => {
@@ -297,12 +298,13 @@ export function HostedBookInventory(props: InventoryProps) {
             <p>{empty ? m.studio_books_empty({}, options) : m.studio_books_empty_page({}, options)}</p>
           )}
           {empty && section === 'works' ? (
-            <a className="studio-skip min-h-10 w-fit" href={localizeHref('/studio?section=create', options)}>
+            <a className="ui-touch-target studio-skip min-h-10 w-fit" href={localizeHref('/studio?section=create', options)}>
               {m.studio_account_create({}, options)}
             </a>
           ) : null}
           {page.nextCursor !== null && (!overview || !page.items.length) ? (
             <Button
+              className="ui-control"
               type="button"
               variant="outline"
               aria-disabled={state.kind === 'loading'}

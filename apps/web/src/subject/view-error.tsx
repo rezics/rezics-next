@@ -5,7 +5,7 @@ import { useId, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { extractLocaleFromUrl, getLocale } from '../paraglide/runtime.js';
 
-const actionClass = 'hitbox-[9px] h-auto min-h-7 min-w-7 max-w-full whitespace-normal wrap-anywhere text-center';
+const actionClass = 'ui-control text-center';
 
 type RecoveryLocation = {
   href?: string;

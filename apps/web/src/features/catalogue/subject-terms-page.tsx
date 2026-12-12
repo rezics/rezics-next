@@ -65,8 +65,7 @@ import { TermsConflictResolution } from './subject-terms-resolution-view';
 import { TermsDraftReview, type DraftDestination } from './subject-terms-draft-review';
 
 // Translated actions may wrap; official control height stays in the variant.
-const actionClassName =
-  'h-auto min-h-7 max-md:min-h-11 pointer-coarse:min-h-11 max-w-full whitespace-normal break-words text-center';
+const actionClassName = 'ui-control text-center';
 
 let nextTermsTransportKey = 0;
 const termsTransportKeys = new WeakMap<TermsTransport, number>();
@@ -80,11 +79,11 @@ function termsTransportKey(transport: TermsTransport): number {
 }
 // Leave room for the shared frame's focus/hover surface within the phone column.
 const frameClassName = 'm-1 flex min-w-0 flex-col gap-4 p-3 sm:p-4';
-const selectClassName = 'max-md:min-h-11 pointer-coarse:min-h-11 w-full min-w-0 max-w-full';
+const selectClassName = 'w-full min-w-0 max-w-full';
 const linkClassName = buttonVariants({
   variant: 'link',
   className:
-    'h-auto min-h-7 max-md:min-h-11 pointer-coarse:min-h-11 max-w-full justify-start whitespace-normal [overflow-wrap:anywhere]',
+    'ui-control justify-start',
 });
 
 export const SubjectTermsPage = catalogueEditor(SubjectTermsPageLive);
@@ -1093,8 +1092,9 @@ function SubjectTermsPageLive({
             <AlertDialogDescription>{m.catalogue_terms_discard_help({}, options)}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel ref={cancelDecision}>{m.candidate_cancel({}, options)}</AlertDialogCancel>
+            <AlertDialogCancel className="ui-control" ref={cancelDecision}>{m.candidate_cancel({}, options)}</AlertDialogCancel>
             <AlertDialogAction
+              className="ui-control"
               variant="destructive"
               onClick={() => activeDecision && confirmLocalAction(activeDecision)}
             >
@@ -1303,7 +1303,6 @@ function SubjectTermsPageLive({
                       {m.catalogue_terms_new_language({}, options)}
                     </FieldLabel>
                     <Input
-                      className="max-md:min-h-11 pointer-coarse:min-h-11"
                       id={domId('new-language')}
                       value={newLanguage}
                       disabled={locked}
@@ -1427,7 +1426,7 @@ function SubjectTermsPageLive({
                                 />
                               ) : (
                                 <Input
-                                  className="min-w-0 scroll-mt-32 max-md:min-h-11 pointer-coarse:min-h-11"
+                                  className="min-w-0 scroll-mt-32"
                                   id={domId(field)}
                                   lang={language}
                                   value={row[field].value}

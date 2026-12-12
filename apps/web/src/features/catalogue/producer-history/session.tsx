@@ -23,7 +23,7 @@ const returnControl =
   'inline-flex min-h-11 max-w-full items-center underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring';
 const destination = buttonVariants({
   variant: 'outline',
-  className: 'h-auto min-h-11 max-w-full whitespace-normal text-start [overflow-wrap:anywhere]',
+  className: 'ui-control text-start',
 });
 
 export function ProducerHistoryOriginChoice({
@@ -106,7 +106,7 @@ function ProducerHistorySessionLive({
             </a>
           )}
           {state === 'unavailable' && (
-            <Button variant="outline" onClick={() => void client.invalidateQueries({ queryKey: ['session'] })}>
+            <Button className="ui-control" variant="outline" onClick={() => void client.invalidateQueries({ queryKey: ['session'] })}>
               {m.erasure_retry_session()}
             </Button>
           )}

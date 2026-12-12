@@ -5,7 +5,7 @@ import { OverviewContext } from './overview-context';
 import { nativeReactionSummaryPage, plannedReactionRead, subjectReactionKinds } from './reaction-page-admission';
 import { useContext } from 'react';
 
-const controlClass = `${buttonVariants({ variant: 'link', size: 'sm' })} h-auto min-h-6 max-w-full whitespace-normal text-start [overflow-wrap:anywhere]`;
+const controlClass = buttonVariants({ variant: 'link', size: 'sm', className: 'ui-control-sm text-start' });
 const labels = {
   like: (locale: string) => m.reaction_like({}, { locale: locale as never }),
   love: (locale: string) => m.reaction_love({}, { locale: locale as never }),

@@ -6,7 +6,7 @@ import { locales } from '../../paraglide/runtime.js';
 import type { SearchWindowNavigation } from './use-search-window';
 
 const windowActionClass =
-  'h-auto min-h-8 min-w-0 max-w-full whitespace-normal text-start wrap-anywhere pointer-coarse:min-h-11';
+  'ui-touch-target h-auto min-h-9 min-w-0 max-w-full whitespace-normal text-start wrap-anywhere';
 
 /** Window numbers describe admitted addresses, never result offsets or totals. */
 export function SearchWindowControls({

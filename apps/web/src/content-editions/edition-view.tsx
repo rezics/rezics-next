@@ -42,7 +42,7 @@ export function ContentEditionReader({
   const signIn = page.state === 'refused' && page.status === 401;
   const retry =
     retryable && onRetry ? (
-      <Button type="button" variant={recoverable ? 'default' : 'outline'} disabled={retrying} onClick={onRetry}>
+      <Button className="ui-control" type="button" variant={recoverable ? 'default' : 'outline'} disabled={retrying} onClick={onRetry}>
         {m.content_edition_retry()}
       </Button>
     ) : null;
@@ -65,7 +65,7 @@ export function ContentEditionReader({
       <header className="space-y-3 border-b pb-5">
         {published && (
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm text-muted-foreground">
-            {returnLink('inline-flex min-h-11 items-center text-primary underline underline-offset-4')}
+            {returnLink('inline-flex ui-touch-target min-h-9 items-center text-primary underline underline-offset-4')}
             <p>{m.content_edition_fixed()}</p>
           </div>
         )}
@@ -108,7 +108,7 @@ export function ContentEditionReader({
         <div className="flex flex-wrap items-center gap-2">
           {signIn ? (
             <a
-              className={buttonVariants()}
+              className={buttonVariants({ className: 'ui-control' })}
               href={`/auth/sign-in?return_to=${encodeURIComponent(`/${locale}/editions/${encodeURIComponent(editionId)}`)}`}
             >
               {m.content_edition_sign_in()}
@@ -166,7 +166,7 @@ export function ContentEditionReader({
                 </div>
               </dl>
             </details>
-            {returnLink('inline-flex min-h-11 items-center text-primary underline underline-offset-4')}
+            {returnLink('inline-flex ui-touch-target min-h-9 items-center text-primary underline underline-offset-4')}
           </footer>
         </>
       ) : null}

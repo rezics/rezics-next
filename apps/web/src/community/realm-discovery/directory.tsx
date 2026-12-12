@@ -2,6 +2,7 @@ import { Link, useRouter } from '@tanstack/react-router';
 import { Plus, UsersRound } from 'lucide-react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
+import { choiceGroupClass, choiceItemClass } from '@rezics/ui/choice-controls';
 import { ToggleGroup, ToggleGroupItem } from '@rezics/ui/shadcn/toggle-group';
 import { DiscoveryHomeLink } from '../../discovery/discovery-spotlight';
 import { m } from '../../paraglide/messages.js';
@@ -14,7 +15,7 @@ import { DirectoryPresentation } from './RealmDiscoverySection';
 import type { RealmDiscoverySort, RealmDiscoveryState } from './index';
 
 const loading = { kind: 'loading' } satisfies RealmDiscoveryState;
-const actionClass = 'h-auto min-h-9 max-w-full whitespace-normal text-start pointer-coarse:min-h-11';
+const actionClass = 'ui-control text-start';
 
 function DirectoryActions({ locale }: { locale: Locale }) {
   const { state } = useSession();
@@ -94,15 +95,12 @@ export function RealmDirectory({
         onValueChange={([next]) => {
           if (next === 'all' || next === 'popular' || next === 'trending') onSortChange(next);
         }}
-        spacing={1}
-        className="mb-3 grid w-full grid-cols-3 items-stretch rounded-2xl bg-muted p-1 sm:w-fit sm:grid-cols-[repeat(3,minmax(0,auto))]"
+        variant="outline"
+        spacing={0}
+        className={cn(choiceGroupClass, 'mb-3 grid w-full grid-cols-3 sm:w-fit')}
       >
         {choices.map(([value, label]) => (
-          <ToggleGroupItem
-            key={value}
-            value={value}
-            className="h-auto min-h-11 min-w-0 rounded-xl px-2 py-2 text-center text-sm leading-snug whitespace-normal text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm sm:min-h-9 sm:px-4"
-          >
+          <ToggleGroupItem key={value} value={value} className={choiceItemClass}>
             {label}
           </ToggleGroupItem>
         ))}

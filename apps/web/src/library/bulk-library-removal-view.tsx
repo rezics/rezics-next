@@ -30,6 +30,7 @@ export function BulkLibraryRemovalAction({
     <>
       {controller.showAction ? (
         <Button
+          className="ui-control"
           variant="outline"
           disabled={!controller.canPreview || pending || controller.busy}
           onClick={() => void controller.preview()}
@@ -114,6 +115,7 @@ function BulkLibraryRemovalReview({
         <>
           <p role="alert">{m.library_bulk_entry_remove_preview_error()}</p>
           <Button
+            className="ui-control"
             variant="outline"
             disabled={!controller.canRetryPreview || pending || controller.busy}
             onClick={() => void controller.retryPreview()}
@@ -124,6 +126,7 @@ function BulkLibraryRemovalReview({
       ) : null}
       {review.operationId && (review.phase === 'ready' || review.phase === 'uncertain') ? (
         <Button
+          className="ui-control"
           disabled={!controller.canConfirm || pending || controller.busy}
           onClick={() => void controller.confirm()}
         >
@@ -138,6 +141,7 @@ function BulkLibraryRemovalReview({
       {review.readError ? <p role="alert">{m.library_bulk_entry_remove_read_error()}</p> : null}
       {review.operationId ? (
         <Button
+          className="ui-control"
           variant="outline"
           disabled={!controller.canRecover || pending || controller.busy}
           onClick={() => void controller.recover()}
