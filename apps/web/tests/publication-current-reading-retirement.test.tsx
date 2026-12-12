@@ -1,3 +1,4 @@
+import { chooseSelect, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
@@ -108,6 +109,8 @@ test('publication refresh retires the old work reading, keeps private values and
       ),
     );
   const scope = () => canvas.getAllByRole('article')[0]!;
+  const fieldChoice = () => within(scope()).getByRole('combobox', { name: m.publication_field() });
+  const relationChoice = () => within(scope()).getByRole('combobox', { name: m.relation_property() });
   const input = (name: string) => within(scope()).getByRole('textbox', { name }) as HTMLInputElement;
   const outside = window.document.createElement('button');
   outside.textContent = 'Elsewhere';
@@ -145,23 +148,16 @@ test('publication refresh retires the old work reading, keeps private values and
       'https://publisher.example/edition',
     );
     await act(async () => user.click(within(scope()).getByRole('checkbox', { name: m.publication_independent() })));
-    await act(async () =>
-      user.selectOptions(within(scope()).getByRole('combobox', { name: m.publication_field() }), 'schema:publisher'),
-    );
-    await act(async () => {
-      const choice = within(scope()).getByRole('combobox', { name: m.publication_field() });
-      await user.click(within(choice.closest('fieldset')!).getByRole('button', { name: m.correction_add() }));
-    });
+    await chooseSelect(fieldChoice(), 'schema:publisher');
+    const fields = within(fieldChoice().closest('fieldset')!);
+    await act(async () => user.click(fields.getByRole('button', { name: m.correction_add() })));
     await replace(within(scope()).getByRole('combobox', { name: 'publisher' }) as HTMLElement, 'Supplied');
     const publisherOption = await within(window.document.body as unknown as HTMLElement).findByRole('option', {
       name: /Supplied publisher/,
     });
     await act(async () => user.click(publisherOption));
-    await act(async () =>
-      user.selectOptions(within(scope()).getByRole('combobox', { name: m.publication_field() }), 'schema:isbn'),
-    );
-    const relation = (within(scope()).getByRole('combobox', { name: m.relation_property() }) as HTMLSelectElement)
-      .value;
+    await chooseSelect(fieldChoice(), 'schema:isbn');
+    const relation = selectValue(relationChoice());
 
     const create = async () => {
       await click(m.publication_review());
@@ -175,9 +171,7 @@ test('publication refresh retires the old work reading, keeps private values and
     expect(canvas.queryByRole('link', { name: m.publication_back() })).toBeNull();
     expect(input(m.catalogue_create_label()).value).toBe('A local edition');
     expect(input(m.catalogue_create_language()).value).toBe('en-GB');
-    expect((within(scope()).getByRole('combobox', { name: m.relation_property() }) as HTMLSelectElement).value).toBe(
-      relation,
-    );
+    expect(selectValue(relationChoice())).toBe(relation);
     expect(
       (
         within(host.querySelector('[id$="-work-link"]')!).getByRole('textbox', {
@@ -238,9 +232,7 @@ test('publication refresh retires the old work reading, keeps private values and
       ).value,
     ).toBe('https://publisher.example/edition');
     expect(scope().textContent).toContain('Supplied publisher');
-    expect((within(scope()).getByRole('combobox', { name: m.publication_field() }) as HTMLSelectElement).value).toBe(
-      'schema:isbn',
-    );
+    expect(selectValue(fieldChoice())).toBe('schema:isbn');
     expect((within(scope()).getByRole('button', { name: m.publication_review() }) as HTMLButtonElement).disabled).toBe(
       true,
     );
