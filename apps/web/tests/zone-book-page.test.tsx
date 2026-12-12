@@ -9,6 +9,7 @@ import { disclosedZoneListReturn, parseZoneVisit, zoneVisitHref, type ZoneVisit 
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { ZoneComposedPage } = await import('../src/zones/page');
+const { default: SavedPreview } = await import('../src/features/zones/editor/preview');
 const { BookPage, bookPageContext, restoreBookFocus } = await import('../src/zones/book-page');
 const { bookIndexEntries } = await import('../src/zones/book-index');
 
@@ -296,6 +297,42 @@ test('only approved editorial targets and notes survive a page reread', () => {
     expect(hidden.body.textContent).not.toContain('安靜的結局');
     expect(hidden.querySelector('[data-book-row]')).toBeNull();
   }
+});
+
+test('the saved Books preview uses the reader’s approved picks and scoped links', () => {
+  const entry = { id: 'first', workId: work, note: { en: 'The long way home' } };
+  const document = {
+    root: { props: {} },
+    content: [{ type: 'BookEditorial', props: { id: 'featured', section: 'featured', entries: [entry] } }],
+  };
+  const summary = {
+    id: work,
+    type: 'schema:Book',
+    types: ['schema:Book'],
+    creativeWork: true,
+    cover: null,
+    label: { value: 'Home', language: 'en' },
+  };
+  const preview = (entries: unknown[]) => {
+    const received = receiveZonePage({
+      ...page,
+      classifications: undefined,
+      document,
+      reads: { r0: { status: 200, body: { entries } } },
+    })!;
+    const window = new Window({ url: 'https://example.org' });
+    window.document.body.innerHTML = renderToStaticMarkup(
+      <SavedPreview page={received} route="" locale="en" scope={[]} collections={[]} onEdit={undefined} />,
+    );
+    return window.document;
+  };
+  const shown = preview([{ ...entry, summary }]);
+  const section = shown.querySelector('[data-book-section="featured"]')!;
+  expect(section.textContent).toContain('The long way home');
+  expect(section.querySelector('a')?.getAttribute('href')).toContain('/en/zones/' + zoneId + '/subjects/' + work);
+  const missing = preview([]);
+  expect(missing.querySelector('[data-book-section="featured"]')).toBeNull();
+  expect(missing.body.textContent).not.toContain('The long way home');
 });
 
 test('the featured carousel positions only admitted rows and restores the exact Work or Collection', () => {

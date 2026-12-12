@@ -245,6 +245,11 @@ feed source. Renaming the list keeps the existing binding. Public collection cou
 by inclusion in public Collections and does not measure readership. The canvas makes no
 reader requests.
 
+New tab groups label the starter lists by name and public Collection count. A curator can
+rename either list without changing its binding. The [saved preview](../apps/web/src/features/zones/editor/preview.tsx)
+uses the Books reader for the returned Zone revision. It shows eligible rows from that response
+and never substitutes a draft pick for a withheld one.
+
 With a standalone Work list in the draft, **Add chapter tabs** appends Latest Chapters, Updated
 and New Serials as one editable group. The editor requires an explicit source, opens Latest
 Chapters first and limits each preview to six rows. A matching group opens for editing instead
