@@ -180,5 +180,11 @@ test('native release cards withhold a taken imported scalar tuple and retain oth
   expect(permitted.fields['schema:datePublished'].state).toBe('withheld');
   expect(permitted.fields['schema:inLanguage'].state).toBe('available');
   expect(permitted.fields['schema:inLanguage'].statements.map(({ id }: any) => id)).toEqual([independent.candidate]);
-  expect(permitted.fields['schema:inLanguage'].statements[0].rezics.revision).toBe(independent.revision);
+  // The selected statement cites its proposal. The later adoption advanced
+  // the Subject and has its own revision and history entry.
+  const proposal = permitted.fields['schema:inLanguage'].statements[0].rezics.revision;
+  expect(proposal).toBeLessThan(independent.revision);
+  expect(body(await fixture.read(edition, 'anonymous')).subject.revision).toBe(independent.revision);
+  const history = body(await fixture.request('anonymous', 'GET', `/v1/subjects/${edition.id}/revisions/${proposal}`));
+  expect(history.change).toMatchObject({ candidate: independent.candidate, reading: { selected: true } });
 });

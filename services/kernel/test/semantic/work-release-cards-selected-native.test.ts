@@ -148,7 +148,12 @@ test('native edition cards use adopted scalars across rejection, replacement and
     'character-cardproof',
     JSON.stringify({ statements: observer.records.length, batches: probes.map((keys) => keys.length) }),
   );
-  expect(probes.flat().sort()).toEqual(evidence.sort());
+  // Summary dates and complete cards are assembled on separate authorized
+  // snapshots. Each proves exactly its own keys, including the shared dates.
+  const dates = cards.map(({ fields }) => fields['schema:datePublished'].statements[0].id as string);
+  expect(probes).toHaveLength(2);
+  expect(probes[0]!.toSorted()).toEqual(dates.toSorted());
+  expect(probes[1]!.toSorted()).toEqual(evidence.toSorted());
   expect(compactCard.fields['schema:inLanguage'].statements[0].value.content).toBe('fr');
   expect(rejected.membership.id).toBe(membership.candidate);
   expect(rejected.fields['schema:datePublished'].statements.map(({ id, rank }: any) => [id, rank])).toEqual([
