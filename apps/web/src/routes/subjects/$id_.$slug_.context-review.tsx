@@ -154,6 +154,8 @@ function ContextReviewRoute() {
       <ContextCurationSession
         key={`${frame.id}:${context}:${property ?? ''}:${JSON.stringify(slot)}`}
         id={frame.id}
+        slug={slug}
+        realm={realm}
         context={context}
         property={property}
         slot={slot}
