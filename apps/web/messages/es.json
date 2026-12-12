@@ -4896,6 +4896,7 @@
   "knowledge_organization_baseline": "Estado inicial",
   "knowledge_organization_before": "Colocar antes de este documento",
   "knowledge_organization_cancel": "Cancelar movimiento",
+  "knowledge_organization_change_destination": "Cambiar destino u orden",
   "knowledge_organization_changed": "La estructura ha cambiado. Tu selección anterior se conserva abajo; selecciona de nuevo el origen y el destino a partir de lecturas actualizadas.",
   "knowledge_organization_choose": "Mover documento",
   "knowledge_organization_confirm": "Confirmar movimiento",

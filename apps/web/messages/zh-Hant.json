@@ -4896,6 +4896,7 @@
   "knowledge_organization_baseline": "基準版本",
   "knowledge_organization_before": "放在此文件之前",
   "knowledge_organization_cancel": "取消移動",
+  "knowledge_organization_change_destination": "變更目的地或順序",
   "knowledge_organization_changed": "結構已變更。下方保留先前選擇；請從最新讀取重新選擇來源與目的地。",
   "knowledge_organization_choose": "移動文件",
   "knowledge_organization_confirm": "確認移動",

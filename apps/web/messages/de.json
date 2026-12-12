@@ -4896,6 +4896,7 @@
   "knowledge_organization_baseline": "Ausgangsstand",
   "knowledge_organization_before": "Vor diesem Dokument einfügen",
   "knowledge_organization_cancel": "Verschiebung abbrechen",
+  "knowledge_organization_change_destination": "Ziel oder Reihenfolge ändern",
   "knowledge_organization_changed": "Die Struktur hat sich geändert. Ihre bisherige Auswahl bleibt unten erhalten. Wählen Sie Quelle und Ziel anhand neuer Lesevorgänge erneut aus.",
   "knowledge_organization_choose": "Dokument verschieben",
   "knowledge_organization_confirm": "Verschiebung bestätigen",

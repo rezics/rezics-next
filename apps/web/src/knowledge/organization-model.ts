@@ -23,6 +23,11 @@ export type OrganizationFrontier = Readonly<{
   breadcrumbs: readonly KnowledgeBreadcrumb[];
   structureRevisionId?: string;
 }>;
+
+export function organizationParentPath(frontier: OrganizationFrontier, rootLabel: string) {
+  return [rootLabel, ...frontier.breadcrumbs.map((crumb) => crumb.title)].join(' › ');
+}
+
 export type OrganizationSource = Readonly<{
   row: KnowledgePlacementRow;
   frontier: OrganizationFrontier;
@@ -180,7 +185,7 @@ export class KnowledgeOrganizationReading {
       command: 'review',
       review: Object.freeze({
         source,
-        destination: snapshot.frontier.breadcrumbs.at(-1)?.title ?? rootLabel,
+        destination: organizationParentPath(snapshot.frontier, rootLabel),
         before: before?.title ?? null,
         intent,
       }),
@@ -271,7 +276,14 @@ export class KnowledgeOrganizationReading {
       },
       children: (row: KnowledgePlacementRow) => {
         const page = outline();
-        if (!browse() || !page || snapshot.frontier.breadcrumbs.length >= 32 || !page.placements.includes(row)) return;
+        if (
+          !browse() ||
+          !page ||
+          snapshot.frontier.breadcrumbs.length >= 32 ||
+          snapshot.source?.row.placementId === row.placementId ||
+          !page.placements.includes(row)
+        )
+          return;
         const request = snapshot.frontier.request;
         if (request.kind === 'history') return;
         void this.open({
@@ -299,8 +311,16 @@ export class KnowledgeOrganizationReading {
       },
       review: (before: KnowledgePlacementRow | null) => {
         const page = outline();
-        if (!browse() || page?.kind !== 'outline' || (before && !page.placements.includes(before))) return;
+        if (!browse() || page?.kind !== 'outline' || !snapshot.source) return;
+        if (before && (before.placementId === snapshot.source.row.placementId || !page.placements.includes(before)))
+          return;
         void this.review(before, rootLabel);
+      },
+      changeDestination: () => {
+        if (!active() || snapshot.command !== 'review' || !snapshot.source || !snapshot.review) return;
+        // Discard the unsent intent and re-read the same destination page against the source revision.
+        this.publish({ ...snapshot, review: undefined, command: 'idle' });
+        void this.open(snapshot.frontier);
       },
       confirm: () => {
         void this.send(snapshot);
