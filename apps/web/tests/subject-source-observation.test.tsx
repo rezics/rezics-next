@@ -33,17 +33,28 @@ function item(
       sourceAlias,
       sourceRecordId,
       scale: { min: 0, max: 10 },
-      mean: 7.4,
-      count: 120,
+      mean: digest === selectedDigest ? 7.40001 : 7.40002,
+      count: digest === selectedDigest ? 120 : 125,
       asOf,
       licence: 'CC-BY-4.0',
       attribution: 'Provider archive',
       figures: {
         schemaVersion: 1,
+        rank: {
+          unit: 'subjects',
+          position: 22,
+          ...(digest === selectedDigest ? {} : { population: digest === historyDigest ? 700 : 720 }),
+        },
         distribution: {
           unit: 'ratings',
           completeness: 'partial',
-          bins: Array.from({ length: 10 }, (_, index) => ({ score: index + 1, count: index + 1 })),
+          bins:
+            digest === selectedDigest
+              ? [
+                  { score: 1, count: 0 },
+                  { score: 3, count: 3 },
+                ]
+              : Array.from({ length: 10 }, (_, index) => ({ score: index + 1, count: index + 1 })),
         },
       },
     },
@@ -100,7 +111,9 @@ test('the consumer admits ten supplied bins and one native history row while pre
     history: { items: [historyItem], nextCursor: null },
   });
   expect(oneRow?.history?.items).toHaveLength(1);
-  expect(oneRow?.history?.items[0]?.payload.figures?.distribution?.bins).toHaveLength(10);
+  const payload = oneRow?.history?.items[0]?.payload;
+  if (!payload || !('scale' in payload)) throw new Error('Expected published history figures');
+  expect(payload.figures?.distribution?.bins).toHaveLength(10);
   const continuing = admitSourceObservation(request, {
     ...base,
     history: { items: [], nextCursor: 'opaque-cursor' },
@@ -203,10 +216,33 @@ test('one selected reading compares with the current head and each explicit hist
     expect(host.textContent).toContain('bangumi');
     expect(host.textContent).toContain('2026-10-20');
     expect(host.textContent).toContain('0–10');
-    expect(host.textContent).toContain('local commit order, not provider date');
+    expect(host.textContent).toContain(m.source_observation_native_order_note());
     expect(host.textContent).toContain('CC-BY-4.0');
     expect(host.textContent).not.toContain('opaque-native-cursor');
     expect(host.querySelectorAll('[data-slot="source-observation-item"]')).toHaveLength(2);
+    const row = (label: string) => {
+      const found = [...host.querySelectorAll('tbody tr')].find(
+        (node) => node.querySelector('th')?.firstChild?.textContent === label,
+      );
+      if (!found) throw new Error(`Missing observation row ${label}`);
+      return {
+        values: [...found.querySelectorAll('td')].map((node) => node.textContent),
+        different: found.hasAttribute('data-different'),
+      };
+    };
+    expect(row(m.rwsourcechange_date())).toEqual({ values: ['2026-10-20', '2026-11-01'], different: true });
+    expect(row(m.rwsourcechange_mean())).toEqual({ values: ['7.40001', '7.40002'], different: true });
+    expect(row(m.subject_ratings())).toEqual({ values: ['120', '125'], different: true });
+    expect(row(m.rwsourcechange_rank())).toEqual({ values: ['22', '22'], different: false });
+    expect(row(m.rwsourcechange_population())).toEqual({
+      values: [m.rwsourcechange_unknown(), '720'],
+      different: false,
+    });
+    expect(row(m.rwsourcechange_score({ score: '1' }))).toEqual({ values: ['0', '1'], different: true });
+    expect(row(m.rwsourcechange_score({ score: '2' }))).toEqual({
+      values: [m.rwsourcechange_unknown(), '2'],
+      different: false,
+    });
 
     const load = [...host.querySelectorAll('button')].find(
       (button) => button.textContent === m.source_observation_load_history(),
@@ -241,6 +277,36 @@ test('one selected reading compares with the current head and each explicit hist
     await act(async () => compare!.click());
     expect(host.textContent).toContain(historyDigest);
     expect(host.textContent).toContain('2026-11-01');
+    expect(document.activeElement).toBe(host.querySelector('h2'));
+    expect(row(m.rwsourcechange_population())).toEqual({ values: ['700', '720'], different: true });
+    expect(calls).toHaveLength(3);
+    const link = (label: string) => [...host.querySelectorAll('a')].find((node) => node.textContent === label);
+    expect(link(m.rwsourcechange_open())?.getAttribute('href')).toBe(
+      `/en/subjects/${subjectId}/example/sources?provider=bangumi&digest=${historyDigest}`,
+    );
+    expect(link(m.rwsourcechange_return())?.getAttribute('href')).toBe(
+      `/en/subjects/${subjectId}/example/sources?provider=bangumi&digest=${selectedDigest}`,
+    );
+
+    const otherRecord = item('f'.repeat(64), 'bangumi', '248002', '12', '2026-10-14');
+    await act(async () => {
+      root.render(
+        h(SourceObservationReader, {
+          key: 'different-provider-record',
+          subjectId,
+          source: 'bangumi',
+          digest: otherRecord.digest,
+          locale: 'en',
+          sourcesHref: `/en/subjects/${subjectId}/example/sources`,
+          inspect: async () => ready({ ...exactInspection, selectedObservation: otherRecord }),
+        }),
+      );
+      await tick();
+    });
+    expect(host.textContent).toContain(m.rwsourcechange_records());
+    expect(row(m.source_observation_record())).toEqual({ values: ['248002', '248001'], different: true });
+    expect(row(m.rwsourcechange_date())).toEqual({ values: ['2026-10-14', '2026-11-01'], different: false });
+    expect(link(m.rwsourcechange_return())).toBeUndefined();
 
     await act(async () => {
       root.render(
@@ -258,6 +324,9 @@ test('one selected reading compares with the current head and each explicit hist
     });
     expect(host.textContent).toContain(m.source_observation_head_cleared());
     expect(host.textContent).toContain(m.source_observation_cleared());
+    expect(host.textContent).toContain(m.rwsourcechange_same());
+    expect(host.querySelector('table')).toBeNull();
+    expect(host.querySelectorAll('[data-slot="source-observation-item"]')).toHaveLength(1);
     expect(host.textContent).toContain('cleared-record');
     expect(host.textContent).not.toContain('120');
 
@@ -276,6 +345,9 @@ test('one selected reading compares with the current head and each explicit hist
       await tick();
     });
     expect(host.textContent).toContain(m.not_found_message());
+    expect(host.querySelector('[data-slot="source-observation-snapshot"]')).toBeNull();
+    expect(host.innerHTML).not.toContain(selectedDigest);
+    expect(host.textContent).not.toContain('248001');
     expect([...host.querySelectorAll('button')].some((button) => button.textContent === m.sources_retry())).toBe(false);
   } finally {
     await act(async () => root.unmount());
