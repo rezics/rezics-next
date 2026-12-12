@@ -1,4 +1,4 @@
-import { chooseSelect } from './select-interaction';
+import { chooseSelect } from './support/select';
 import { afterAll, describe, expect, mock, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
@@ -391,7 +391,8 @@ test('disclosure and failed reads retain full draft, captured edition/rules and 
       await page.settle(0, uncertain);
       expect(page.action().textContent).toBe(m.creator_retry());
       expect(page.host.querySelector('[role="alert"]')?.textContent).toBe(m.creator_uncertain());
-      for (const name of ['title', 'currency', 'price', 'taxCode']) expect(page.field(name).disabled).toBe(true);
+      for (const name of ['title', 'price', 'taxCode']) expect(page.field(name).disabled).toBe(true);
+      expect(page.host.querySelector<HTMLButtonElement>('[role="combobox"]')!.disabled).toBe(true);
       expect(page.field('currency').value).toBe('usd');
       expect(page.host.textContent).not.toContain(m.creator_invalid_price());
       expect([...details.querySelectorAll('dd')].map((node) => node.textContent)).toEqual([

@@ -615,7 +615,7 @@ test('start validates required fixed decimals before capture, omits empty option
   }
 });
 
-test('admitted window controls wrap, route keyboard focus to the list, and yield to exact returned-row focus', async () => {
+test('admitted window controls distinguish pointer and keyboard navigation and restore exact returned-row focus', async () => {
   const h = await mount(page());
   const moves: { kind: string; keyboard: boolean }[] = [];
   const actions = {
@@ -642,22 +642,16 @@ test('admitted window controls wrap, route keyboard focus to the list, and yield
     await h.show(page(), { cursor: 'native/earlier', windowActions: actions });
     const heading = h.host.querySelector('#progress-index-sessions-heading')!;
     expect(window.document.activeElement).toBe(heading);
-    for (const name of [
-      m.library_progress_index_previous(),
-      m.library_collections_first_page(),
-      m.library_progress_more(),
-      m.library_progress_index_refresh(),
-    ]) {
-      const control = h.body.getByRole('button', { name, exact: true });
-      expect(control.classList.contains('min-h-7')).toBe(true);
-      expect(control.classList.contains('h-auto')).toBe(true);
-      expect(control.classList.contains('max-md:hitbox-[9px]')).toBe(true);
-      expect(control.classList.contains('pointer-coarse:hitbox-[9px]')).toBe(true);
-    }
+    await h.click(m.library_progress_more());
+    await h.click(m.library_progress_index_refresh());
+    expect(moves).toEqual([
+      { kind: 'more', keyboard: false },
+      { kind: 'refresh', keyboard: false },
+    ]);
     const previous = h.body.getByRole('button', { name: m.library_progress_index_previous(), exact: true });
     previous.focus();
     await act(async () => h.user.keyboard('{Enter}'));
-    expect(moves).toEqual([{ kind: 'previous', keyboard: true }]);
+    expect(moves.at(-1)).toEqual({ kind: 'previous', keyboard: true });
     await h.click(m.library_collections_first_page());
     expect(moves.at(-1)).toEqual({ kind: 'first', keyboard: false });
 

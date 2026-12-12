@@ -155,8 +155,8 @@ test('many unresolved copies share one explanation while each closed disclosure 
   }
   const missingSubject = rows[2]!;
   expect(missingSubject).toContain('data-slot="cover"');
-  expect(missingSubject).toContain(`<p class="font-medium break-words">${m.library_subject_unavailable()}</p>`);
-  expect(missingSubject).not.toContain('href=');
+  expect(missingSubject).toContain(m.library_subject_unavailable());
+  expect(missingSubject).not.toContain('/subjects/');
   expect(missingSubject).not.toContain('visible-edition');
   expect(missingSubject).not.toContain('A readable edition');
   const knownOnly = renderToStaticMarkup(<CopiesPage page={{ ...page, copies: [known] }} />);

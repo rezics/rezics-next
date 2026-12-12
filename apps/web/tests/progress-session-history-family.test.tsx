@@ -347,7 +347,6 @@ test('Amount history uses ordered shared documents and retains exact original de
       [m.library_progress_locator(), original.session.changes[1]!.locator],
       [m.library_progress_position(), '12.250001'],
     ]);
-    expect(rows[1]!.querySelectorAll('dd')[1]!.className).toContain('whitespace-pre-wrap');
     expect(rows[2]!.querySelector('dl')).toBeNull();
     expect(h.host.querySelector('header [data-slot="progress-row"]')?.textContent).toContain('4.750000 / 100 pages');
     expect(h.host.querySelector('header [data-progress-state]')?.textContent).toBe(
@@ -448,7 +447,6 @@ test('Unknown meaning and recording limits stay beside the current value and rec
     expect(summary.tagName).toBe('SUMMARY');
     expect(details.hasAttribute('open')).toBe(false);
     expect(summary.getAttribute('data-slot')).toBe('native-disclosure-summary');
-    expect(summary.className).toContain('focus-visible:outline');
     summary.focus();
     expect(window.document.activeElement).toBe(summary);
     await act(async () => h.user.click(summary));

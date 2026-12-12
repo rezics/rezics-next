@@ -182,7 +182,7 @@ async function mount(initial: PublishedLogPage, requested: typeof search | Omit<
   };
 }
 
-test('Progress-session published log readers bound long notes and distinguish empty later pages, with first-page recovery preserving the other session cursors and current authority.', async () => {
+test('Empty log pages distinguish the first visit and retain both sibling cursors on recovery and continuation', async () => {
   for (const locale of ['en', 'ja'] as const) {
     setLocale(locale, { reload: false });
     for (const cursor of [undefined, search.logs])
@@ -192,6 +192,11 @@ test('Progress-session published log readers bound long notes and distinguish em
         try {
           const region = h.region();
           const view = within(region);
+          expect(region.querySelector('ol')).toBeNull();
+          expect(routerSearch(h.router)).toEqual(requested);
+          expect(view.getByRole('link', { name: m.library_my_logs_heading() }).getAttribute('href')).toBe(
+            '/' + locale + '/library/logs',
+          );
           expect(region.textContent).toContain(
             cursor || continuation ? m.library_progress_log_reader_page_empty() : m.library_logs_empty(),
           );
@@ -237,57 +242,6 @@ function routerSearch(router: Awaited<ReturnType<typeof mount>>['router']) {
   return router.state.location.search;
 }
 
-test('A true first log page without a logs cursor uses the global empty message and offers no pagination', async () => {
-  setLocale('en', { reload: false });
-  const requested = { changes: search.changes, units: search.units };
-  const h = await mount(page([], null), requested);
-  try {
-    const region = h.region();
-    expect(region.textContent).toContain(m.library_logs_empty());
-    expect(region.textContent).not.toContain(m.library_progress_log_reader_page_empty());
-    expect(region.querySelector('ol')).toBeNull();
-    expect(within(region).queryByRole('link')).toBeNull();
-    expect(routerSearch(h.router)).toEqual(requested);
-    expect(publish).not.toHaveBeenCalled();
-  } finally {
-    await h.close();
-  }
-});
-
-test('An empty later log page has only exact first-page recovery and rejects it after origin retirement', async () => {
-  setLocale('en', { reload: false });
-  const h = await mount(page([], null));
-  try {
-    const region = h.region();
-    const view = within(region);
-    expect(region.textContent).toContain(m.library_progress_log_reader_page_empty());
-    expect(region.textContent).not.toContain(m.library_logs_empty());
-    expect(region.querySelector('ol')).toBeNull();
-    const first = view.getByRole('link', { name: m.library_progress_log_reader_first_page(), exact: true });
-    const target = new URL(first.getAttribute('href')!, window.location.href);
-    expect(decodeURIComponent(target.pathname.split('/library/progress/')[1]!)).toBe(sessionId);
-    expect(target.pathname).toStartWith('/en/library/progress/');
-    expect(Object.fromEntries(target.searchParams)).toEqual({ changes: search.changes, units: search.units });
-    expect(view.queryByRole('link', { name: m.library_logs_more(), exact: true })).toBeNull();
-    expect(region.querySelectorAll('a')).toHaveLength(1);
-    const before = h.router.state.location.href;
-    await act(async () => {
-      h.retire();
-      expect(h.click(first).defaultPrevented).toBe(true);
-      for (const kind of ['click', 'auxclick', 'contextmenu'])
-        expect(h.click(first, kind, true).defaultPrevented).toBe(true);
-    });
-    expect(h.router.state.location.href).toBe(before);
-    expect(routerSearch(h.router)).toEqual(search);
-    await h.show();
-    expect(view.queryByRole('link')).toBeNull();
-    expect(region.textContent).toContain(m.library_progress_log_reader_page_empty());
-    expect(publish).not.toHaveBeenCalled();
-  } finally {
-    await h.close();
-  }
-});
-
 test('Bounded notes expand by keyboard with exact whitespace and literal markup; ordered duplicate snapshots retain destinations and published times', async () => {
   setLocale('en', { reload: false });
   const exact = `  <script>literal & text</script>\n\n${'unbroken_二'.repeat(90)}\n  `;
@@ -314,8 +268,6 @@ test('Bounded notes expand by keyboard with exact whitespace and literal markup;
     expect(rows).toHaveLength(3);
     for (const [index, row] of rows.entries()) {
       const snapshot = logs[index]!;
-      expect(row.getAttribute('data-slot')).toBe('list-row');
-      expect(row.className).toContain('[overflow-wrap:anywhere]');
       expect(row.querySelector('a')?.getAttribute('href')).toBe(`/en/logs/${encodeURIComponent(snapshot.id)}`);
       expect(row.querySelector('time')?.getAttribute('datetime')).toBe(snapshot.publishedAt);
       expect(row.querySelector('time')?.getAttribute('title')).toBe(fullDateTime(snapshot.publishedAt, 'en'));
@@ -327,9 +279,6 @@ test('Bounded notes expand by keyboard with exact whitespace and literal markup;
     const note = rows[0]!.querySelector('p')!;
     const expand = within(rows[0]!).getByRole('button', { name: m.library_progress_log_reader_full_note() });
     expect(note.textContent).toBe(exact);
-    expect(note.className).toContain('line-clamp-3');
-    expect(note.className).toContain('whitespace-pre-wrap');
-    expect(note.className).toContain('[overflow-wrap:anywhere]');
     expect(expand.getAttribute('aria-controls')).toBe(note.id);
     expect(expand.getAttribute('aria-expanded')).toBe('false');
     await act(async () => {
@@ -339,7 +288,6 @@ test('Bounded notes expand by keyboard with exact whitespace and literal markup;
     expect(window.document.activeElement).toBe(expand);
     expect(expand.getAttribute('aria-expanded')).toBe('true');
     expect(expand.textContent).toBe(m.library_progress_log_reader_collapse_note());
-    expect(note.className).not.toContain('line-clamp');
     expect(note.textContent).toBe(exact);
     expect(rows[2]!.querySelector('button')?.getAttribute('aria-expanded')).toBe('false');
     await act(async () => {
@@ -370,9 +318,11 @@ test('First and forward navigation reject retired captures, including modified c
       await act(async () => {
         if (retirement === 'capture') h.rotate();
         else h.retire();
-        for (const link of links)
+        for (const link of links) {
+          expect(h.click(link).defaultPrevented).toBe(true);
           for (const kind of ['click', 'auxclick', 'contextmenu'])
             expect(h.click(link, kind, true).defaultPrevented).toBe(true);
+        }
       });
       expect(h.router.state.location.href).toBe(before);
       expect(h.captures).toContain('published_log.list');

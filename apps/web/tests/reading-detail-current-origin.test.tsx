@@ -227,7 +227,9 @@ const settle = (action: () => void) =>
     action();
   });
 function retained(node: Element, name: string) {
-  const key = Object.keys(node).find((key) => key.startsWith('__reactProps$'))!;
+  // The publication callbacks are replayed after replacement. Happy DOM proxies keys on forms.
+  const control = node.matches('form') ? node.querySelector('button')! : node;
+  const key = Object.keys(control).find((key) => key.startsWith('__reactProps$'))!;
   return (node as unknown as Record<string, Record<string, (...args: unknown[]) => void>>)[key]![name]!;
 }
 async function mount(kind: 'progress' | 'log' = 'progress', initial = detail()) {
@@ -338,11 +340,12 @@ describe('Complete progress detail and published log owner episodes preserves cu
       expect(h.host.textContent).toContain('Private A');
       await h.record();
       const old = writes[0]!;
-      const submit = retained(document.querySelector('[role="dialog"] form')!, 'onSubmit');
+      const submit = document.querySelector('[role="dialog"] form')!;
       await act(async () => {
         current = viewer('B');
         h.cache.setQueryData(['session'], current);
-        submit({ preventDefault() {} });
+        expect(submit.isConnected).toBe(true);
+        submit.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
       });
       expect(writes).toHaveLength(1);
       expect(h.host.textContent).not.toContain('Private A');
@@ -355,13 +358,14 @@ describe('Complete progress detail and published log owner episodes preserves cu
       expect((h.body.getByLabelText(m.library_progress_amount()) as HTMLInputElement).value).toBe('9.25');
       await h.click(m.library_progress_record());
       expect(writes).toHaveLength(2);
-      const newerSubmit = retained(document.querySelector('[role="dialog"] form')!, 'onSubmit');
+      const newerSubmit = document.querySelector('[role="dialog"] form')!;
       await act(async () => {
         current = viewer('A');
         h.cache.setQueryData(['session'], current);
         current = viewer('B');
         h.cache.setQueryData(['session'], current);
-        newerSubmit({ preventDefault() {} });
+        expect(newerSubmit.isConnected).toBe(true);
+        newerSubmit.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
       });
       expect(writes).toHaveLength(2);
       expect(h.host.textContent).not.toContain('Private B');
@@ -406,7 +410,7 @@ describe('Complete progress detail and published log owner episodes preserves cu
       const h = await mount();
       try {
         await h.record();
-        const submit = retained(document.querySelector('[role="dialog"] form')!, 'onSubmit');
+        const submit = document.querySelector('[role="dialog"] form')!;
         await settle(() => writes[0]!.work.reject(new Error('unknown outcome')));
         await act(async () => {
           const key = h.scoped();
@@ -420,7 +424,8 @@ describe('Complete progress detail and published log owner episodes preserves cu
               .setState({ status: 'error', error: new Error('failed exposure') });
           } else h.cache.setQueryData(key, { subject: 'B', admitted: ['reading_progress'] });
           h.cache.setQueryData(['exposure', 'viewer'], ['reading_progress']);
-          submit({ preventDefault() {} });
+          expect(submit.isConnected).toBe(true);
+          submit.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
         });
         expect(writes).toHaveLength(1);
         expect(h.host.textContent).not.toContain('Private A');

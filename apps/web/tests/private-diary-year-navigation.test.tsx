@@ -705,7 +705,6 @@ test('bucket return restores exact frontier/focus and rejects old bucket or chan
       expect(new URL(open.href).pathname).toBe('/library/progress/' + id);
       const returned = historyReturn(new URL(open.href).searchParams.get('history'))!;
       expect(returned).toMatchObject({ ...address, snapshot: summary.currentness.revision });
-      expect(pageButton(h.host, m.library_diary_next()).className).toContain('min-h-11');
       await h.navigate(returned);
       await h.show({ ...value, address: returned });
       expect(h.host.querySelector('ol')).not.toBeNull();

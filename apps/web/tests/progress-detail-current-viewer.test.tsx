@@ -671,11 +671,12 @@ test('a batched away/back viewer change retires retained callbacks and late fail
   try {
     await h.record('4.75');
     const old = writes[0]!;
-    const submit = retainedSubmit(h.field(m.library_progress_amount()).closest('form')!);
+    const form = h.field(m.library_progress_amount()).closest('form')!;
     await act(async () => {
       h.cache.setQueryData(['session'], viewer('B'));
       h.cache.setQueryData(['session'], viewer('A'));
-      submit();
+      expect(form.isConnected).toBe(true);
+      form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
     });
     expect(writes).toHaveLength(1);
     expect(h.host.textContent).not.toContain('Private A');

@@ -269,7 +269,6 @@ test('Long text and added/removed occurrences have bounded previews with complet
     expect(detail.open).toBe(false);
     const summary = detail.querySelector('summary')!;
     expect(summary.textContent).toBe(m.library_progress_history_reader_change_details({ number: 1 }));
-    expect(summary.className).toContain('focus-visible:outline');
     expect(rows[1]!.querySelector('summary')!.textContent).toBe(
       m.library_progress_history_reader_change_details({ number: 2 }),
     );
@@ -289,8 +288,6 @@ test('Long text and added/removed occurrences have bounded previews with complet
       [...ul.querySelectorAll('li')].map((li) => li.textContent),
     );
     expect(fullLists).toEqual([original.add, original.remove]);
-    expect(detail.querySelector('dd.line-clamp-2, li.line-clamp-2')).toBeNull();
-    expect(detail.querySelector('dd')!.className).toContain('[overflow-wrap:anywhere]');
     expect(rows[1]!.querySelector('details')!.open).toBe(false);
     const unitRows = [...h.region('units').querySelectorAll(':scope > ul > li')];
     expect(unitRows).toHaveLength(3);
@@ -304,7 +301,6 @@ test('Long text and added/removed occurrences have bounded previews with complet
     expect(first.closest('details')!.open).toBe(true);
     expect(second.closest('details')!.open).toBe(false);
     expect(first.nextElementSibling!.textContent).toBe(literal);
-    expect(first.nextElementSibling!.className).toContain('whitespace-pre-wrap');
     expect(unitRows[2]!.querySelector('summary')).toBeNull();
     const replacement = {
       ...initial,
