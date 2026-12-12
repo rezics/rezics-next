@@ -142,11 +142,15 @@ async function prepareCatalogue(
   const consents: HostedPostConsents = new Map();
   // Consent can be revoked or a manuscript erased while the opening stays public.
   // Only narrow the already admitted results, in the same snapshot as the final opening check.
-  const finishChapters = async (targets: readonly HostedChapterTarget[]) => {
+  const finishChapters = async (
+    targets: readonly HostedChapterTarget[],
+    verify?: (client: AccessClient) => Promise<void>,
+  ) => {
     const manuscripts = targets.filter((target) => 'documentId' in target);
     const current = new Set<string>();
     let posts: Awaited<ReturnType<typeof closeHostedPostConsents>>;
     const { anchor } = await finish(async (client) => {
+      await verify?.(client);
       posts = await closeHostedPostConsents(client, catalogueId, consents);
       if (!manuscripts.length) return;
       const authorId = opening.value?.authorId;

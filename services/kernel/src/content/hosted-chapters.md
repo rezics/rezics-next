@@ -314,10 +314,11 @@ Decision: Contents and navigation share retained ordinary metadata checks by exa
 occurrences retain their own catalogue, publication and occurrence consent proof plus native source and Access
 observations through final disclosure. Page reads remain metadata-only.
 
-For chapter bodies, metadata, contents, navigation and language lists, the closing catalogue snapshot
+For chapter bodies, metadata, contents, navigation, language lists and release comparisons, the closing catalogue snapshot
 rechecks the immutable disclosure IDs used by scoped Post reads. A revoked consent withholds only
 the dependent results, including in retained releases. A later issue cannot replace that observation
-during the request. Ordinary Post reads and preference probes add no consent dependency.
+during the request. If either side of a comparison loses admission, the row withholds both versions
+and its language. Ordinary Post reads and preference probes add no consent dependency.
 
 Later target draft edits do not change selected bytes. A newly published target revision does not substitute for the
 Book's selected revision. Revocation, takedown or erasure after a successful Book pointer change can make even an
