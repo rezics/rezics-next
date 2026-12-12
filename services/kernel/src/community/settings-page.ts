@@ -8,20 +8,21 @@ import {
   exactRealmPresentationImage,
   RealmMediaImageSchema as RealmPresentationImageSchema,
   readRealmPresentationImages,
+  readNativeAccountStates,
   accessCheck,
 } from './domain-ports.ts';
 import { classifyUnavailability } from '../access/unavailable.ts';
 import { authoritativeTimeValue, mintReadTime, releaseOperationalTime } from '../command/command.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { readPartition } from '../partition/partition.ts';
-import type { Actor } from '../request/access.ts';
+import type { AccountActor, Actor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import bindingRead from './container-lifecycle-binding.sql';
 import { RealmPresentationSchema } from './presentation.ts';
 import { readRealm, readRealmSettingsHead, realmReadEligibility } from './realm-read.ts';
 import { type RealmDependencies } from './realm.ts';
 import type { CommunityAmbient } from './ambient.ts';
-import { withManagementReadSnapshot } from './management-read-connection.ts';
+import { withManagementReadConnection, withManagementReadSnapshot } from './management-read-connection.ts';
 
 const closed = { additionalProperties: false } as const;
 const id = t.String({ format: 'uuid' });
@@ -102,6 +103,26 @@ const none = { state: 'none', value: null } as const;
 const unavailable = { state: 'unavailable', value: null } as const;
 const signature = (value: unknown) => JSON.stringify(value);
 const hidden = () => new ProblemError('not_found');
+
+/** A grant can outlive the session that opened settings. Read the manager's
+ * account independently, while no Realm or Content connection is held. */
+async function managerAccount(deps: Dependencies, actor: AccountActor, deadline: number) {
+  const [account] = await withManagementReadConnection(deps.pool, deadline, (client) =>
+    readNativeAccountStates(client, [actor.accountId]),
+  );
+  if (
+    !account ||
+    account.id !== actor.accountId ||
+    account.kind !== 'actor' ||
+    account.state !== 'active' ||
+    account.fenced !== false ||
+    !Number.isSafeInteger(actor.authnEpoch) ||
+    actor.authnEpoch < 1 ||
+    BigInt(actor.authnEpoch) < BigInt(account.minimumAuthnEpoch)
+  )
+    throw hidden();
+  return account;
+}
 
 /** Reprepare Access outside the source checkout. All Community source and
  * management checks then share one read-only source snapshot. */
@@ -202,11 +223,18 @@ export async function readRealmSettingsPage(
   try {
     const current = await readRealm(deps, actor, realmId, context);
     if (!current) throw hidden();
+    const manager = await managerAccount(deps, actor, context.deadline);
     const initial = await sourceRound(deps, actor, realmId, context.deadline);
     const first = await selected(deps, actor, initial.realm, context.deadline);
     const last = await selected(deps, actor, initial.realm, context.deadline);
     const final = await sourceRound(deps, actor, realmId, context.deadline);
     if (signature(initial) !== signature(final)) throw hidden();
+    const currentManager = await managerAccount(deps, actor, context.deadline);
+    if (
+      manager.minimumAuthnEpoch !== currentManager.minimumAuthnEpoch ||
+      manager.operatorAccountId !== currentManager.operatorAccountId
+    )
+      throw hidden();
     const stable = <T extends { state: string; value: unknown }>(before: T, after: T): T | typeof none =>
       after.state === 'unavailable' ? after : signature(before) === signature(after) ? after : none;
     const realm = final.realm;
