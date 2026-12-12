@@ -1,3 +1,4 @@
+import { firstStatementControl } from './statement-focus';
 import { FormActions } from '@rezics/ui/form-layout';
 import { SubjectEditHeading } from './subject-edit-layout';
 import { StatementReferenceGroups } from './statement-reference-groups';
@@ -638,6 +639,9 @@ function AddPart({
     const supportedItem = allowItems && definition?.datatype === 'wikibase-item' && !!definition.targets?.length;
     return (supportedItem || editableScalar(definition)) && name ? [{ id, name }] : [];
   });
+  const selected = choices.find((choice) => choice.id === property);
+  // A refreshed guide can withdraw the pending property while leaving other options available.
+  if (property && !selected) setProperty('');
   if (!lazy && !choices.length) return null;
   return (
     <div data-add-part className="flex min-w-0 flex-wrap items-end gap-3">
@@ -646,7 +650,7 @@ function AddPart({
           {label}
         </FieldLabel>
         <Select
-          value={property === '' ? null : property}
+          value={selected?.id ?? null}
           open={open}
           onOpenChange={setOpen}
           onValueChange={(nextSelectValue) => setProperty(nextSelectValue ?? '')}
@@ -670,9 +674,10 @@ function AddPart({
         className={actionClassName}
         type="button"
         variant="outline"
-        disabled={!property}
+        disabled={!selected}
         onClick={(event) => {
-          onAdd(property, event);
+          if (!selected) return;
+          onAdd(selected.id, event);
           setProperty('');
         }}
       >
@@ -749,9 +754,7 @@ export function StatementFields({
     // A scalar's state selector or custom picker is its first editing control. An empty
     // citation starts at its property chooser, falling back to its labelled fieldset.
     const target =
-      [...group.querySelectorAll<HTMLElement>('input:not([type="hidden"]), textarea, select, [role="combobox"]')].find(
-        (control) => !control.matches(':disabled, [aria-disabled="true"]') && !control.closest('[hidden], [inert]'),
-      ) ??
+      firstStatementControl(group) ??
       group.querySelector<HTMLElement>('[role="group"][tabindex="-1"]') ??
       (group.tagName === 'FIELDSET' ? group : null);
     target?.focus();
@@ -763,10 +766,7 @@ export function StatementFields({
     if (!focusReference) return;
     const group = referenceGroups.current[focusReference.index];
     if (!lifetime.active() || !group?.isConnected || group.closest('[hidden], [inert]')) return;
-    const target =
-      [...group.querySelectorAll<HTMLElement>('input:not([type="hidden"]), textarea, select, [role="combobox"]')].find(
-        (control) => !control.matches(':disabled, [aria-disabled="true"]') && !control.closest('[hidden], [inert]'),
-      ) ?? group;
+    const target = firstStatementControl(group) ?? group;
     target.focus();
   }, [focusReference?.index, focusReference?.nonce]);
   const removalFocus = useRef<{ focus: () => void; isConnected: boolean } | null>(null);

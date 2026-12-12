@@ -1,3 +1,4 @@
+import { firstStatementControl } from './statement-focus';
 import { CreateSubjectActions } from './create-subject-layout';
 import { catalogueEditor, useEditorLifetime } from './editor-lifetime';
 import { pickText } from '@rezics/composition';
@@ -1060,7 +1061,7 @@ function AlbumInitialField({
       const group = [...(section.current?.querySelectorAll<HTMLElement>('[data-album-qualifier]') ?? [])].find(
         (element) => element.dataset.albumQualifier === qualifier,
       );
-      const target = group?.querySelector<HTMLElement>('input:not([type="hidden"]), select, textarea');
+      const target = group && firstStatementControl(group);
       const admitted =
         active &&
         state.metadataReady &&
@@ -1074,7 +1075,7 @@ function AlbumInitialField({
         button.isConnected &&
         !button.disabled &&
         document.activeElement === button;
-      if (!admitted || !target?.isConnected || target.matches(':disabled')) {
+      if (!admitted || !target?.isConnected) {
         cancel();
         return;
       }
