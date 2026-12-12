@@ -572,6 +572,39 @@ export function ThreadReading({
     () => void refreshPage().catch(() => {}),
   );
   const replyAvailable = replyAdvised && !replyLock.blocked;
+  const replyReaderReady =
+    pageCurrent &&
+    observationMatches &&
+    !!currentPersonal?.viewerId &&
+    (readerSubject == null || readerSubject === currentPersonal.viewerId) &&
+    (page.viewerId === undefined || page.viewerId === currentPersonal.viewerId) &&
+    (!client || authorErasureSessionIsReady(answerSession, currentPersonal.viewerId));
+  const canSubmitReply = replyReaderReady && (replyAdvised || replyLock.blocked);
+  // An uncertain request keeps its sender, destination and payload. A refresh can replace
+  // the page ticket within that same visit, so only its admission and refusal listener move.
+  const writer = composer.current;
+  const replyOwner = useMemo(
+    () => ({}),
+    [writeVisit, writer, readerSubject, thread.kind, thread.boardId, thread.placeId, thread.firstPost.id],
+  );
+  const replyAccess = {
+    owner: replyOwner,
+    canSubmit: canSubmitReply,
+    current: () => replyReaderReady && observation.snapshot() === sessionRevision && isPageCallbackCurrent(),
+    refused: replyLock.refused,
+  };
+  const liveReply = useRef<typeof replyAccess | null>(null);
+  useLayoutEffect(() => {
+    liveReply.current = replyAccess;
+    return () => {
+      liveReply.current = null;
+    };
+  });
+  function currentReplyAccess() {
+    const latest = liveReply.current;
+    if (!latest || currentWriteVisit.current !== writeVisit || latest.owner !== replyOwner || !latest.current()) return;
+    return latest;
+  }
   const [replyFollowUp, setReplyFollowUp] = useState<object>();
   const [receipt, setReceipt] = useState<{ visit: object; viewer: string; postId: string }>();
   const createdId =
@@ -605,7 +638,7 @@ export function ThreadReading({
   // A reply can finish before the same visit's replacement caller connects.
   useEffect(() => {
     if (replyFollowUp === undefined) return;
-    if (replyFollowUp !== writeVisit) {
+    if (replyFollowUp !== replyOwner) {
       setReplyFollowUp(undefined);
       return;
     }
@@ -668,7 +701,7 @@ export function ThreadReading({
       </Button>
     ) : null;
   const quoteReplyRef = useRef<ReplyQuoteReceiver | null>(null);
-  const canFocusReply = pageCurrent && !!currentPersonal && replyAvailable && !replyPending;
+  const canFocusReply = replyReaderReady && replyAvailable && !replyPending;
   const focusedReplyLocation = useRef<typeof location | undefined>(undefined);
   useEffect(() => {
     if (location.hash.replace(/^#/, '') !== 'reply') {
@@ -1023,7 +1056,7 @@ export function ThreadReading({
                   initialKey={composer.current.initialKey}
                   quoteReplyRef={quoteReplyRef}
                   canStart={replyAvailable}
-                  canSubmit={pageCurrent && (replyAdvised || replyLock.blocked) && currentPersonal !== undefined}
+                  canSubmit={canSubmitReply}
                   slowModeAdvice={
                     page.composed
                       ? page.composed.currentness.slowMode === 'current' && observationMatches
@@ -1044,7 +1077,7 @@ export function ThreadReading({
                   onPendingChange={setReplyPending}
                   onCancel={() => selectReplyParent(null)}
                   onSubmit={async ({ body, idempotencyKey, mediaIds, parentId }) => {
-                    if (!isPageCallbackCurrent()) throw new Error('Thread reader changed');
+                    if (!currentReplyAccess()?.canSubmit) throw new Error('Thread reader changed');
                     const result = await replyToThread({
                       data: {
                         threadId: thread.id,
@@ -1056,22 +1089,28 @@ export function ThreadReading({
                       headers: csrfHeaders(),
                       fetch: draftFetch(body),
                     });
-                    if (!result.ok && result.reason === 'thread-locked') replyLock.refused();
+                    if (!result.ok && result.reason === 'thread-locked') currentReplyAccess()?.refused();
                     return result.ok ? { ok: true as const, value: result.post } : result;
                   }}
                   onSuccess={(post) => {
-                    if (currentWriteVisit.current !== writeVisit || post.threadId !== thread.id) return;
+                    if (
+                      currentWriteVisit.current !== writeVisit ||
+                      liveReply.current?.owner !== replyOwner ||
+                      observation.snapshot() !== sessionRevision ||
+                      post.threadId !== thread.id
+                    )
+                      return;
                     if (
                       currentPersonal?.viewerId &&
                       post.availability === 'available' &&
                       post.authorId === currentPersonal.viewerId
                     )
                       setReceipt({ visit: writeVisit, viewer: currentPersonal.viewerId, postId: post.id });
-                    if (!isPageCallbackCurrent()) {
+                    setReplyTarget((current) => (current === replyTarget ? { ...current, parentId: null } : current));
+                    if (!isPageCallbackCurrent() || !currentReplyAccess()) {
                       // A previous reply's refresh can replace the reader while this reply is in flight.
                       // Use a fresh read from the same visit instead of displaying a retired response body.
-                      setReplyTarget((current) => (current === replyTarget ? { ...current, parentId: null } : current));
-                      setReplyFollowUp(writeVisit);
+                      setReplyFollowUp(replyOwner);
                       return;
                     }
                     // Only a final, unfilled window can plausibly contain the newly appended reply.
@@ -1081,7 +1120,6 @@ export function ThreadReading({
                         return current;
                       return { ...current, posts: [...current.posts, post] };
                     });
-                    setReplyTarget((current) => ({ ...current, parentId: null }));
                     if (isPageCallbackCurrent()) refreshAfterReply();
                   }}
                 />

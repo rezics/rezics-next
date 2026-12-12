@@ -238,9 +238,13 @@ writing, never another command while the original outcome is unknown. The recove
 document and action separately from current writing; imports and media changes cannot replace the request. Known
 refusal releases the attempt for correction; stale edit review retains its exact-current flow. Acknowledgement clears
 only the submitted working version. Newer writing and its upload ownership stay mounted, with the acknowledged
-result retained until deliberate completion through the existing success/departure owner. No read proves an unknown
-request, and no polling, persistent request copy or history scan is added. Session, credential, locale and target
-retirement remove private late effects. Source assertions and stories describe this contract; native replay and mounted
+result retained until deliberate completion through the existing success/departure owner.
+
+A same-thread refresh may replace the page reader while a reply awaits confirmation. Retry uses the current
+reader for admission only while the original visit, account, session and publication place still match.
+The submitted content, parent and idempotency key stay with the original request. A read cannot establish the
+outcome of an uncertain command. The reader does not poll, persist a request copy or scan history.
+Session, credential, locale and target retirement remove private late effects. Source assertions and stories describe this contract; native replay and mounted
 accessibility verification remain separate acceptance.
 
 The composer joins the editor's admitted image occurrences to `ComposerAttachmentEpisode` under
@@ -434,6 +438,10 @@ withheld or removed, the reader can restart at the admitted thread opening. Read
 notification state, watches, follows, public activity or Library progress. The record is private and follows
 account erasure. A single position read or update uses one account/thread key and bounded existing disclosure
 of the selected post and its ancestry.
+
+A timed-out save or clear can have reached the server. Retry preserves the same post, action and
+idempotency key, including when a retry encounters a rate limit. Once the write is acknowledged,
+a failed refresh needs only a new read. Changing the viewer or leaving the page retires the request.
 
 The Global discussion list and the Thread header offer the same private list of saved places. A signed-in reader
 can open it to resume a discussion or review across publication places. The list is opt-in and uses a current
