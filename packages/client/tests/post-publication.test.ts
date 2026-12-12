@@ -1,15 +1,9 @@
 import { expect, test } from 'bun:test';
+import { recordingClient } from './recording-client.ts';
 import type { DocumentSnapshot } from '@rezics/document';
-import { createKernelClient } from '../src/index.ts';
 
 test('native post authoring sends draft, published and omitted visibility', async () => {
-  const sent: Request[] = [];
-  const client = createKernelClient('https://kernel.test', {
-    fetch: (async (input, init) => {
-      sent.push(new Request(input, init));
-      return Response.json({});
-    }) as typeof fetch,
-  });
+  const { client, sent } = recordingClient();
   const id = '019a1b2c-3d4e-7f00-8a00-000000000001';
   const options = { headers: { 'idempotency-key': 'authoring' } };
   const snapshot: DocumentSnapshot = {
