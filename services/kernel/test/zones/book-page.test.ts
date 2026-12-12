@@ -145,6 +145,15 @@ test('the released Books starter keeps all saved scopes when a visitor refines i
       ].sort(),
     );
     expect(works.body.next).toBeNull();
+
+    // The same visitor must be able to open the edition excluded from the Work list.
+    const editions = await read({ ...home, target: { route: 'editions' } });
+    const editionPlan = planReads(platformRegistry, editions.document as CompositionDocument, { subject: null });
+    const editionRead = (editions.reads as typeof reads)[editionPlan.nodes.editions!]!;
+    expect(editionRead.status).toBe(200);
+    expect(editionRead.body.subjects).toEqual([expect.objectContaining({ id: edition.id, type: 'bf:Instance' })]);
+    expect(editionRead.body.next).toBeNull();
+    expect(editions.classifications).toBeUndefined();
   } finally {
     await fixture.close();
   }
