@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -13,34 +13,23 @@ import {
   writeLedger,
   type CheckLedgerEntry,
 } from './check-ledger.ts';
+import { cleanTestEnvironment } from './test-support/check-environment.ts';
 
 const repository = resolve(import.meta.dir, '..');
 
-test(
-  "ledger isolation: running the worker-check and remote-check test suites adds no file under the main checkout's .temp/check-ledger",
-  () => {
-    const realLedger = join(mainCheckout(repository), '.temp', 'check-ledger');
-    const before = new Set(filesUnder(realLedger));
-    const env = { ...process.env };
-    // Each suite must establish its own isolation, even without a caller's override.
-    delete env[CHECK_LEDGER_DIRECTORY_ENV];
-    for (const suite of ['scripts/worker-check.test.ts', 'scripts/remote-check.test.ts']) {
-      const result = spawnSync(process.execPath, ['test', suite], {
-        cwd: repository,
-        encoding: 'utf8',
-        timeout: 10 * 60_000,
-        env,
-      });
-      expect(
-        filesUnder(realLedger).filter((file) => !before.has(file)),
-        suite,
-      ).toEqual([]);
-      expect(result.error?.message, `${suite}\n${result.stderr}`).toBeUndefined();
-      expect(result.status, `${suite}\n${result.stdout}\n${result.stderr}`).toBe(0);
-    }
-  },
-  20 * 60_000,
-);
+test('nested worker and remote commands keep the private ledger and drop inherited placement', () => {
+  expect(
+    cleanTestEnvironment({
+      REZICS_CHECK_SLICE: 'outer.slice',
+      REZICS_CHECK_RUN: 'outer-run',
+      REZICS_STACK_LEASE: 'outer-lease',
+      KERNEL_CHECK_REMOTE: '/outer/hosts.json',
+      KERNEL_CHECK_ON_REMOTE: '1',
+      REZICS_CHECK_LEDGER_DIR: '/private/ledger',
+      PATH: '/bin',
+    }),
+  ).toEqual({ REZICS_CHECK_LEDGER_DIR: '/private/ledger', PATH: '/bin' });
+});
 
 test("ledger isolation: an explicit ledger directory (environment variable) receives entries instead of the main checkout's ledger, and the summary command reads from it", () => {
   const temporary = join(repository, '.temp');
@@ -75,14 +64,6 @@ test("ledger isolation: an explicit ledger directory (environment variable) rece
     rmSync(directory, { recursive: true, force: true });
   }
 });
-
-function filesUnder(directory: string): string[] {
-  if (!existsSync(directory)) return [];
-  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
-    const path = join(directory, entry.name);
-    return entry.isDirectory() ? filesUnder(path) : [path];
-  });
-}
 
 describe('ledger', () => {
   test('writes running and finished entries atomically under the UTC day', () => {

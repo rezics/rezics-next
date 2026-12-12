@@ -1,9 +1,7 @@
 import { expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { SourceRecord } from '@rezics/conversion';
-import type { BatchWriteRequest, BatchWriteResult } from '@rezics/definitions/bulk';
-import { sourceRecordMetadataFixture } from './transport-driver.ts';
+import { sourceImportFixture, vnRecord } from './support/source-import.ts';
 import { Importer } from '../src/runtime/importer.ts';
 import type { ImportTransport } from '../src/api/import-contract.ts';
 import { createSourceRegistration } from '../src/providers/source-registry.ts';
@@ -13,62 +11,18 @@ const SCALES = [32, 64, 128] as const;
 const HISTORY = 40;
 const registration = createSourceRegistration('vndb', { sourceSnapshotAsOf: '2026-10-25' });
 
-function vn(index: number): SourceRecord {
-  const key = `v${index}`;
-  return {
-    source: 'vndb',
-    key,
-    revision: '7',
-    payload: {
-      vn: { id: key, olang: 'en', c_average: 700, c_votecount: 10, c_rating: 900 },
-      entry_meta: { id: key, revision: 7 },
-      vn_titles: [{ id: key, lang: 'en', official: true, title: `VN ${index}`, latin: null }],
-      vn_extlinks: [],
-      extlinks: [],
-    },
-  };
-}
-
 test('32/64/128 VNDB observation intents stay O(N+A+R) with indexed pages and fixed history', async () => {
   const samples: { n: number; puts: number; heads: number; figures: number; journal: number; pages: number }[] = [];
   for (const n of SCALES) {
     const directory = await mkdtemp('/dev/shm/obs-growth-');
-    const sequence = { value: 0 };
     let puts = 0;
     let heads = 0;
     let figures = 0;
     let journal = 0;
     let pages = 0;
-    const metadata = sourceRecordMetadataFixture();
     const stored = new Map<string, Record<string, unknown>>();
     const transport = {
-      setSourceRecordMetadata: metadata.setSourceRecordMetadata,
-      async batchWrite(request: BatchWriteRequest) {
-        return {
-          results: request.commands.map((command) => {
-            sequence.value++;
-            if (command.op === 'create')
-              return {
-                key: command.key,
-                status: 201,
-                value: { id: `00000000-0000-4000-8000-${sequence.value.toString().padStart(12, '0')}`, revision: 1 },
-              };
-            if (command.op === 'propose')
-              return {
-                key: command.key,
-                status: 201,
-                value: {
-                  candidate: `00000000-0000-4000-8000-${sequence.value.toString().padStart(12, '0')}`,
-                  revision: 1,
-                },
-              };
-            return { key: command.key, status: 200, value: { revision: 1 } };
-          }),
-        } satisfies BatchWriteResult;
-      },
-      async readFence() {
-        return { fenced: false, securityRevision: null };
-      },
+      ...sourceImportFixture(),
       async readSourceObservationHead(input: { subjectId: string }) {
         heads++;
         const row = stored.get(input.subjectId);
@@ -150,7 +104,7 @@ test('32/64/128 VNDB observation intents stay O(N+A+R) with indexed pages and fi
       const result = await importer.runRecords(
         registration,
         (async function* () {
-          for (let index = 1; index <= n; index++) yield vn(index);
+          for (let index = 1; index <= n; index++) yield vnRecord(700, 10, 7, `v${index}`, `VN ${index}`);
         })(),
       );
       expect(result.status).toBe('committed');

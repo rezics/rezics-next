@@ -8,7 +8,7 @@ import { mergeSubjects } from '../../src/semantic/merges.ts';
 import { GLOBAL_CONTEXT, bootstrapRelease } from '../../src/semantic/definitions.ts';
 import { readSubjectReactionCounts } from '../../src/content/reads.ts';
 import { createKernel } from '../../src/http/kernel.ts';
-import { openApiDocument } from '../../src/http/openapi.ts';
+import { committedOpenApi } from '../support/committed-openapi.ts';
 import { IDEMPOTENCY_HEADER, SESSION_HEADER } from '../../src/http/request.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
@@ -161,7 +161,7 @@ async function merge(source: string, survivor: string): Promise<void> {
 test('subject reaction HTTP routes are mounted with the thread write contract', () => {
   const writes = kernel.routes.filter((route) => route.path === '/v1/subjects/:id/reaction');
   expect(writes.map(({ method }) => method.toUpperCase()).sort()).toEqual(['DELETE', 'GET', 'PUT']);
-  const document = openApiDocument(kernel);
+  const document = committedOpenApi();
   const subjectOperations = document.paths['/v1/subjects/{id}/reaction'];
   const subjectRead = document.paths['/v1/subjects/{id}/reactions'];
   const threadOperations = document.paths['/v1/threads/{id}/reaction'];

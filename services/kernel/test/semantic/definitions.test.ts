@@ -13,7 +13,7 @@ import {
 import { runCommand } from '../../src/command/command.ts';
 import { withQueryAccounting } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
-import { openApiDocument } from '../../src/http/openapi.ts';
+import { committedOpenApi } from '../support/committed-openapi.ts';
 import { SESSION_HEADER } from '../../src/http/request.ts';
 import { createRealAccess } from './real-access.ts';
 import { bundledDigest } from '@rezics/definitions/bundled';
@@ -300,7 +300,7 @@ test('a mounted warm Definition head uses one exchange and metered observations 
 });
 
 test('the kernel contract documents the definition operations', () => {
-  const paths = openApiDocument(kernel).paths;
+  const paths = committedOpenApi().paths;
   expect(paths['/v1/definitions/releases']!.post).toMatchObject({
     operationId: 'definitions.publish',
     'x-action': 'definitions:publish',

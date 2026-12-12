@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { act } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -18,30 +19,17 @@ const operationId = '12345678-1234-4234-8234-123456789abc';
 const otherId = '22345678-1234-4234-8234-123456789abc';
 const window = new Window({ url: `https://site.test/library/operations/${operationId}` });
 window.document.head.innerHTML = '<link rel="canonical" href="https://site.test">';
-const globals = {
+const restoreDomGlobals = installReactGlobals(window, {
   scrollTo: window.scrollTo.bind(window),
-  window,
-  document: window.document,
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
-  Element: window.Element,
-  Node: window.Node,
   Document: window.Document,
   MutationObserver: window.MutationObserver,
   getComputedStyle: window.getComputedStyle.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 afterAll(async () => {
   mock.module('../src/library/bulk-operation-recovery-server', () => originalRecoveryServer);
   mock.restore();
   await window.happyDOM.close();
-  for (const [key, descriptor] of saved) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 function operation(id: string): LibraryBulkOperation {
   return {

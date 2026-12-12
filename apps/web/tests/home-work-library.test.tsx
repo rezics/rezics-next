@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import './support/ensure-document.ts';
 import { expect, test } from 'bun:test';
 import { act } from 'react';
@@ -199,20 +200,10 @@ test('private ratings retire with the source or reader while Library navigation 
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://rezics.example/en' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
+  const restoreDomGlobals = installReactGlobals(window, {
     Event: window.Event,
     MutationObserver: window.MutationObserver,
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const { createRoot } = await import('react-dom/client');
   const host = window.document.createElement('div');
   window.document.body.append(host);
@@ -288,10 +279,7 @@ test('private ratings retire with the source or reader while Library navigation 
     await act(async () => root.unmount());
     host.remove();
     client.clear();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
     await window.happyDOM.abort();
   }
 });

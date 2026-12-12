@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, useState, type ComponentProps } from 'react';
@@ -14,13 +15,7 @@ test('Creator Statement shared summaries retain historical money month currency 
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://site.test/en/creator/statements', width: 390, height: 844 });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
+  const restoreDomGlobals = installReactGlobals(window, {
     Document: window.Document,
     DocumentFragment: window.DocumentFragment,
     MutationObserver: window.MutationObserver,
@@ -29,11 +24,7 @@ test('Creator Statement shared summaries retain historical money month currency 
     FocusEvent: window.FocusEvent,
     getComputedStyle: window.getComputedStyle.bind(window),
     scrollTo: window.scrollTo.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
 
   const { createRoot } = await import('react-dom/client');
   const { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } =
@@ -201,9 +192,6 @@ test('Creator Statement shared summaries retain historical money month currency 
     fetch.mockRestore();
     overwriteGetLocale(previousLocale);
     await window.happyDOM.close();
-    for (const [name, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
-      else Reflect.deleteProperty(globalThis, name);
-    }
+    restoreDomGlobals();
   }
 });

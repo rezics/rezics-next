@@ -3,7 +3,6 @@ import { expect, test } from 'bun:test';
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { BatchCommand } from '@rezics/definitions/bulk';
 import { ImportSession } from '../src/runtime/import-session.ts';
 import {
   backupStoppedState,
@@ -12,44 +11,11 @@ import {
 } from '../src/ops/backup/state-backup.ts';
 import { StateBackupFailure } from '../src/ops/backup/state-backup-errors.ts';
 import { SNAPSHOT_DATABASE_NAME, SNAPSHOT_MANIFEST_NAME } from '../src/ops/backup/state-backup-files.ts';
-import type { SourceProjection } from '../src/runtime/run-store.ts';
 import { insertSourceDestination, readSourceDestination } from '../src/runtime/source-destination.ts';
+import { command, staged } from './support/run-captures.ts';
 
 function directory() {
   return mkdtempSync(join(tmpdir(), 'importer-backup-'));
-}
-
-function staged(source: string, key: string) {
-  return {
-    row: {
-      source,
-      recordKey: key,
-      recordRevision: 'revision-1',
-      digest: 'a'.repeat(64),
-      converter_revision: 'test@1',
-      state: 'present' as const,
-    },
-    projection: {
-      sourceKind: 'wikidata' as const,
-      normalizedRecord: { id: key, type: 'item', labels: {}, descriptions: {}, aliases: {}, claims: {} },
-    } satisfies SourceProjection,
-  };
-}
-
-function command(source: string, recordKey: string): BatchCommand {
-  return {
-    op: 'create',
-    key: `cmd-${recordKey}`,
-    source: {
-      source,
-      external_id: recordKey,
-      record_revision: 'revision-1',
-      digest: 'a'.repeat(64),
-      converter_revision: 'test@1',
-      field_group: 'facts',
-    },
-    subject: { type: 'item', labels: { en: 'Private request body sentinel' } },
-  };
 }
 
 function stoppedState(dir: string) {

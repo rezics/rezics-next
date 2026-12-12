@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, type ReactNode } from 'react';
@@ -11,38 +12,21 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const window = new Window({ url: 'https://context.invalid/en/my/contexts/new' });
-const globals = {
-  window,
+const restoreDomGlobals = installLayoutGlobals(window, {
   scrollTo: window.scrollTo.bind(window),
-  document: window.document,
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
   HTMLInputElement: window.HTMLInputElement,
   HTMLButtonElement: window.HTMLButtonElement,
   HTMLSelectElement: window.HTMLSelectElement,
   CSS: window.CSS,
   FocusEvent: window.FocusEvent,
-  Element: window.Element,
-  Node: window.Node,
   NodeFilter: window.NodeFilter,
-  Document: window.Document,
-  DocumentFragment: window.DocumentFragment,
   ShadowRoot: window.ShadowRoot,
-  MutationObserver: window.MutationObserver,
-  ResizeObserver: window.ResizeObserver,
   Event: window.Event,
   EventTarget: window.EventTarget,
   KeyboardEvent: window.KeyboardEvent,
   MouseEvent: window.MouseEvent,
   PointerEvent: window.PointerEvent,
-  getComputedStyle: window.getComputedStyle.bind(window),
-  requestAnimationFrame: window.requestAnimationFrame.bind(window),
-  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 const { createRoot } = await import('react-dom/client');
 const { userEvent } = await import('storybook/test');
 const { selectSharedOption } = await import('../src/stories/shared-select-interaction');
@@ -64,10 +48,7 @@ const snapshot = parseSettingsSnapshot(digest, {
 
 afterAll(async () => {
   await window.happyDOM.abort();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 
 async function mount(node: ReactNode) {

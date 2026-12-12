@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { readFile } from 'node:fs/promises';
+import { committedOpenApi } from '../support/committed-openapi.ts';
 import { closeCommunityDrivers, createCommunityDriver, queryCommunityDatabase } from './community-driver.ts';
 import type { Account, CommunityDriver, CommunityGrowth, Fixture } from '../../../../specs/community-driver.ts';
 import { partitionOf, newId, routeOf } from '../../src/route/route.ts';
@@ -202,10 +202,9 @@ test('own Realm pages use confirmed memberships, signed cursors and bounded inve
   const openapiResponse = await driver.request({ actor: null, method: 'GET', path: '/v1/openapi.json' });
   expect(openapiResponse.status).toBe(200);
   const openapi = await body<{ paths: Record<string, unknown> }>(openapiResponse);
-  const contract = JSON.parse(
-    await readFile(new URL('../../../../contracts/openapi.json', import.meta.url), 'utf8'),
-  ) as { paths: Record<string, unknown> };
-  expect(openapi.paths['/v1/me/realms']).toEqual(contract.paths['/v1/me/realms']);
+  const contract = committedOpenApi().paths['/v1/me/realms'];
+  expect(contract?.get).toBeDefined();
+  expect(openapi.paths['/v1/me/realms']).toEqual(contract);
 
   const left = await driver.request({
     actor,

@@ -1,104 +1,31 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { Pool } from 'pg';
-import { createAuthHost, type AuthService } from '@rezics/auth';
-import { exportJWK, generateKeyPair } from 'jose';
-import { cloneAuthDatabase } from '../support/auth-database.ts';
 import { readAccount } from '../../src/access/account-data.ts';
-import { createAuthBindings } from '../../src/access/auth-bindings.ts';
-import {
-  createLifecycleCommands,
-  createLifecycleInternals,
-  LIFECYCLE_ACTIONS,
-  LifecycleDeniedError,
-} from '../../src/access/lifecycle.ts';
+import { createLifecycleCommands, LIFECYCLE_ACTIONS, LifecycleDeniedError } from '../../src/access/lifecycle.ts';
 import { createOperatorCommands, OperatorDeniedError } from '../../src/access/operator.ts';
 import { admittedAccess, authenticateAccount } from '../support/admitted-access.ts';
-import { createRegistrationProofBindings } from '../../src/access/registration-proof.ts';
 import { createSuspensionCommands } from '../../src/access/suspension.ts';
-import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { withConnection } from '../../src/database/pool.ts';
-import { createKernel } from '../../src/http/kernel.ts';
-import { actionCatalogue } from '../../src/http/request.ts';
-import { createAccess } from '../../src/access/index.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import type { Access } from '../../src/request/access.ts';
-import { openGrowthDatabase } from '../support/growth.ts';
-import { createRegistrationPorts } from '../support/registration-ports.ts';
+import { bootstrapGovernance } from '../../src/access/bootstrap-governance.ts';
+import { suspensionFixture } from './support/suspension-fixture.ts';
 
-const issuer = 'https://suspension-coordination.auth.test';
-const audience = 'https://suspension-coordination.api.test';
-const password = 'native grant routes registration password';
-const routeKey = new Uint8Array(32).fill(81);
-const tokens = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(82)]]) };
+const fixture = suspensionFixture('suspension-coordination');
+const { person, context, account } = fixture;
+type Resources = Awaited<ReturnType<typeof fixture.start>>;
+let db: Resources['db'];
+let access: Resources['access'];
+let lifecycle: Resources['lifecycle'];
+let root: Awaited<ReturnType<typeof person>>;
 const operatorActions = new Map([...LIFECYCLE_ACTIONS, ['account:manage', { anonymous: false }] as const]);
-let db: Awaited<ReturnType<typeof openGrowthDatabase>>;
-let authDatabase: Awaited<ReturnType<typeof cloneAuthDatabase>>;
-let authPool: Pool;
-let host: Awaited<ReturnType<typeof createAuthHost>>;
-let service: AuthService;
-let access: ReturnType<typeof createAccess>;
-let kernel: ReturnType<typeof createKernel>;
-let signingKey: Awaited<ReturnType<typeof exportJWK>> & { kid: string };
-let root: { accountId: string; bearer: string };
-let scopes: string[];
-let now = Date.now();
-let lifecycle: ReturnType<typeof createLifecycleInternals>;
 let operators: ReturnType<typeof createOperatorCommands>;
 let lifecycleCommands: ReturnType<typeof createLifecycleCommands>;
 let lifecycleAccess: Access;
 
-async function issue(email: string) {
-  const signed = await service.handler(
-    new Request(`${issuer}/signin`, {
-      method: 'POST',
-      headers: { origin: issuer, 'content-type': 'application/json' },
-      body: JSON.stringify({ email, password, client_id: 'suspension-coordination-client', scope: scopes }),
-    }),
-  );
-  expect(signed.status).toBe(200);
-  const cookie = signed.headers
-    .getSetCookie()
-    .map((value) => value.split(';')[0])
-    .join('; ');
-  const response = await service.handler(
-    new Request(`${issuer}/token`, {
-      method: 'POST',
-      headers: { origin: issuer, 'content-type': 'application/json', cookie },
-      body: '{}',
-    }),
-  );
-  expect(response.status).toBe(200);
-  return ((await response.json()) as { access_token: string }).access_token;
+function call(bearer: string, accountId: string, key = Bun.randomUUIDv7()) {
+  return fixture.call(bearer, `/v1/accounts/${accountId}:suspend`, {}, key);
 }
-async function person(name: string) {
-  const result = await host.workflows.register({
-    key: name,
-    handle: name,
-    email: `${name}@suspension-coordination.test`,
-    password,
-  });
-  return { accountId: result.accountId, bearer: await issue(`${name}@suspension-coordination.test`) };
-}
-async function call(bearer: string, accountId: string, key = Bun.randomUUIDv7()) {
-  now = Date.now();
-  const response = await kernel.handle(
-    new Request(`http://kernel.test/v1/accounts/${accountId}:suspend`, {
-      method: 'POST',
-      headers: {
-        authorization: `Bearer ${bearer}`,
-        'content-type': 'application/json',
-        'idempotency-key': JSON.stringify(key),
-      },
-      body: '{}',
-    }),
-  );
-  return { response, value: await response.json() };
-}
-const context = async (bearer: string) => {
-  now = Date.now();
-  const boundary = { pool: db.pool, deadline: Date.now() + 10000 };
-  return { ...boundary, actor: await access.authenticate(bearer, boundary) };
-};
+
 async function lifecycleContext(accountId: string) {
   const account = await withConnection(db.pool, (client) => readAccount(client, routeOf(accountId)!, accountId));
   if (!account) throw new Error('missing account');
@@ -118,13 +45,6 @@ async function lifecycleContext(accountId: string) {
     deadline: Date.now() + 10000,
   };
 }
-const account = async (accountId: string) =>
-  (
-    await db.admin.query('SELECT * FROM access.account WHERE route=$1 AND account_id=$2', [
-      routeOf(accountId),
-      accountId,
-    ])
-  ).rows[0]!;
 const holds = async (accountId: string) =>
   Number(
     (
@@ -161,40 +81,7 @@ async function grantDelete(resourceId: string, subjectId: string) {
 }
 
 beforeAll(async () => {
-  db = await openGrowthDatabase();
-  db.pool.options.max = 1;
-  const limiter = createWriteRateLimiter({
-    secret: 'suspension-coordination-write-rate-secret-32b',
-    overrides: JSON.stringify({ 'new-account': { write: { maximum: 100000, seconds: 86400 } } }),
-  });
-  kernel = createKernel({
-    pool: db.pool,
-    routeKey,
-    tokens,
-    clock: () => new Date(now),
-    access: (config) => {
-      expect([...config.actions]).toEqual([...actionCatalogue(kernel)]);
-      return access;
-    },
-    writeRate: limiter,
-  });
-  const actions = actionCatalogue(kernel);
-  scopes = [...actions.keys()].filter((action) => action !== 'media:complete');
-  authDatabase = await cloneAuthDatabase('suspension_with');
-  authPool = new Pool({ connectionString: authDatabase.url });
-  signingKey = {
-    ...(await exportJWK((await generateKeyPair('ES256', { extractable: true })).privateKey)),
-    kid: 'suspension-coordination',
-  };
-  access = createAccess({
-    actions,
-    auth: {
-      issuer,
-      audience,
-      jwksUrl: `${issuer}/.well-known/jwks.json`,
-      fetch: async () => service.handler(new Request(`${issuer}/.well-known/jwks.json`)),
-    },
-  });
+  ({ db, access, lifecycle } = await fixture.start());
   lifecycleAccess = admittedAccess({ actions: operatorActions });
   operators = createOperatorCommands({
     pool: db.pool,
@@ -203,47 +90,10 @@ beforeAll(async () => {
     managementAction: 'account:manage',
   });
   lifecycleCommands = createLifecycleCommands({ pool: db.pool, access: lifecycleAccess });
-  const registration = createRegistrationProofBindings({ pool: db.pool, referenceKeys: tokens });
-  const { ports: registrationPorts, internal } = createRegistrationPorts({
-    pool: db.pool,
-    authPool,
-    routeKey,
-    referenceKeys: tokens,
-  });
-  lifecycle = internal;
-  host = await createAuthHost({
-    database: authPool,
-    systemDatabasePool: authPool,
-    issuer,
-    audience,
-    secret: 'suspension-coordination-auth-secret-32bytes',
-    signing: { activeKid: signingKey.kid, privateKeys: [signingKey] },
-    trustedAccess: createAuthBindings({
-      pool: db.pool,
-      ...registration,
-      verifyPendingIdentity: registration.verifyNativePendingIdentity,
-    }),
-    access: registrationPorts,
-    stagingKey: new Uint8Array(32).fill(83),
-    maintenanceSchedule: '0 0 1 1 *',
-    executorId: 'suspension-coordination-executor',
-  });
-  service = host.service;
-  await service.internal.registerClient({ clientId: 'suspension-coordination-client', firstParty: true, scopes });
-  await host.start();
   root = await person('coord_root');
-  const bootstrap = Bun.spawn(['bun', 'scripts/bootstrap-governance.ts', '--account', root.accountId], {
-    env: { ...process.env, DATABASE_URL: db.url },
-    stdout: 'pipe',
-    stderr: 'pipe',
-  });
-  expect(await bootstrap.exited).toBe(0);
+  await bootstrapGovernance(db.pool, root.accountId);
 }, 60000);
-afterAll(async () => {
-  await host?.stop();
-  await authDatabase?.close();
-  await db?.close();
-});
+afterAll(fixture.close);
 
 test('platform governance suspends a human who operates automated accounts', async () => {
   const human = await person('coord_operator');
@@ -400,7 +250,7 @@ test('concurrent suspension and coordination never both commit an inconsistent s
   const subject = await person('coord_race_subject');
   const before = await account(human.accountId);
   const subjectBefore = await account(subject.accountId);
-  const commands = createSuspensionCommands({ pool: db.pool, access, clock: () => new Date(now) });
+  const commands = createSuspensionCommands({ pool: db.pool, access, clock: () => new Date(fixture.now) });
   const authority = await context(root.bearer);
   db.pool.options.max = 4;
   let suspended: PromiseSettledResult<Awaited<ReturnType<typeof commands.suspend>>>;

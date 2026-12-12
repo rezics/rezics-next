@@ -1,7 +1,7 @@
 import { afterAll, expect, test } from 'bun:test';
 import { Pool } from 'pg';
 import { Value } from 'typebox/value';
-import { openApiDocument } from '../../src/http/openapi.ts';
+import { committedOpenApi } from '../support/committed-openapi.ts';
 import { AuthenticationError } from '../../src/request/authentication-error.ts';
 import { type AccountActor } from '../../src/request/access.ts';
 import {
@@ -99,7 +99,7 @@ test('an account credential without report scope is denied before directory cove
 
 test('native mounted source is an authenticated public publisher input', async () => {
   const app = testKernel({ pool });
-  const operation = openApiDocument(app).paths['/v1/me/moderation-directory']?.get;
+  const operation = committedOpenApi().paths['/v1/me/moderation-directory']?.get;
   expect(operation).toMatchObject({
     operationId: 'moderation.directory',
     'x-exposure': 'public',

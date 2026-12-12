@@ -1,0 +1,5 @@
+arm,observed,first,second,linked,first_within_200,durable,timely_durable,replay,threshold_exit,listener_exit,sql,sampled_cpu_ms,span_ms,query_ms,lease_ms,normal_ms,open_permits,discovery_drainMissing,discovery_afterMissing,discovery_pending,discovery_oldestMs,subjects_drainMissing,subjects_afterMissing,subjects_pending,subjects_oldestMs
+writerA,0,122,51,51,15,98,95,True,99,0,46396,21467.734,19860,207105.745,213464.013,225494.28,0,0,0,6,52.701,0,0,3,50.546
+writerB,1,127,68,68,18,86,85,True,99,0,42837,21322.573,19947,227370.342,232952.345,249843.822,0,0,0,0,,0,0,0,
+writerBr,1,134,67,67,83,119,118,True,99,0,42323,17622.194,19860,85218.683,90194.938,89088.609,0,0,0,0,,0,0,0,
+writerAr,0,140,77,77,92,117,117,True,99,0,41581,17979.271,19772,92821.154,97856.279,102416.34,0,0,0,0,,0,0,0,

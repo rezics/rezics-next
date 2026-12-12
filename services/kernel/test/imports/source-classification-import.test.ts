@@ -1,13 +1,17 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { afterAll, beforeAll, expect, expectTypeOf, test } from 'bun:test';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { randomUUID } from 'node:crypto';
+import type { KernelClient } from '@rezics/client';
 import { bundledDigest } from '@rezics/definitions/bundled';
-import type { BatchWriteRequest, BatchWriteResult } from '@rezics/definitions/bulk';
-import type { SourceRecord } from '../../../../packages/conversion/src/index.ts';
+import { projectSourceClassification } from '../../../../packages/conversion/src/index.ts';
+import {
+  classificationOperationDigest,
+  intendedFromProjection,
+} from '../../../importer/src/runtime/source-classification.ts';
+import { sourceImportFixture, vnRecord } from '../../../importer/tests/support/source-import.ts';
 import { Importer } from '../../../importer/src/runtime/importer.ts';
 import { createImportTransport } from '../../../importer/src/api/import-client.ts';
-import type { ImportTransport } from '../../../importer/src/api/import-contract.ts';
+import type { ClassificationAssociation, ImportTransport } from '../../../importer/src/api/import-contract.ts';
 import { createSourceRegistration } from '../../../importer/src/providers/source-registry.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import type { Statement } from '../../src/semantic/item.ts';
@@ -26,32 +30,17 @@ afterAll(async () => {
   await fixture?.close();
 }, 180_000);
 
-// Synthetic record shape for the VNDB registration; classification facts below are authored fixture data.
-function vn(): SourceRecord {
-  return {
-    source: 'vndb',
-    key: 'v123',
-    revision: '7',
-    payload: {
-      vn: { id: 'v123', olang: 'en', c_average: 735, c_votecount: 20, c_rating: 900 },
-      entry_meta: { id: 'v123', revision: 7 },
-      vn_titles: [{ id: 'v123', lang: 'en', official: true, title: 'Authored classification fixture', latin: null }],
-      vn_extlinks: [],
-      extlinks: [],
-    },
-  };
-}
-
-function resultFor(request: BatchWriteRequest, subjectId: string): BatchWriteResult {
-  return {
-    results: request.commands.map((command) => {
-      if (command.op === 'create') return { key: command.key, status: 201, value: { id: subjectId, revision: 1 } };
-      if (command.op === 'propose')
-        return { key: command.key, status: 201, value: { candidate: randomUUID(), revision: 1 } };
-      return { key: command.key, status: 200, value: { revision: 1 } };
-    }),
-  };
-}
+test('generated KernelClient mounts source-classifications routes and DTOs', () => {
+  type Client = ReturnType<KernelClient['subjects']>['source-classifications'];
+  type Put = Parameters<Client['$put']['post']>[0];
+  type Read = NonNullable<Awaited<ReturnType<Client['$read']['post']>>['data']>;
+  expectTypeOf<Exclude<keyof Client, '~path'>>().toEqualTypeOf<'$read' | '$put' | '$clear'>();
+  expectTypeOf<Client['$clear']['post']>().toBeFunction();
+  expectTypeOf<Put['expectedObservation']>().toEqualTypeOf<string | null>();
+  expectTypeOf<Put['association']>().toEqualTypeOf<ClassificationAssociation>();
+  expectTypeOf<Put['association']['qualifiersDigest']>().toEqualTypeOf<string>();
+  expectTypeOf<Read['items'][number]['state']>().toEqualTypeOf<'available' | 'unavailable'>();
+});
 
 async function associationForFixture() {
   const targetId = await fixture.createSubject({
@@ -143,8 +132,8 @@ test('admitted classification uses the mounted client, retains provenance separa
     }),
   });
   const transport: ImportTransport = {
-    batchWrite: (request) => Promise.resolve(resultFor(request, association.subjectId)),
-    readFence: async () => ({ fenced: false, securityRevision: null }),
+    // The batch fixture binds the existing Subject. Classification requests go through the mounted client.
+    ...sourceImportFixture(association.subjectId),
     readSourceClassifications: client.readSourceClassifications,
     writeSourceClassification: client.writeSourceClassification,
     clearSourceClassification: client.clearSourceClassification,
@@ -161,7 +150,7 @@ test('admitted classification uses the mounted client, retains provenance separa
     importer.runRecords(
       createSourceRegistration('vndb'),
       (async function* () {
-        yield vn();
+        yield vnRecord();
       })(),
     );
   try {
@@ -176,10 +165,13 @@ test('admitted classification uses the mounted client, retains provenance separa
       subjectId: association.subjectId,
       associations: [association],
     });
+    const intended = intendedFromProjection(projectSourceClassification(facts), association);
+    if (!intended) throw new Error('The admitted classification must bind to the native association');
     expect(read[0]).toMatchObject({
       state: 'available',
       value: {
         association,
+        observation: { digest: classificationOperationDigest(intended) },
         sourceAlias: 'trusted-fixture',
         sourceRecordId: 'v123',
         sourceAssociationId: 'g12',
@@ -200,14 +192,14 @@ test('admitted classification uses the mounted client, retains provenance separa
       associations: [association],
     });
     const currentItem = current[0];
-    if (!currentItem) throw new Error('Missing classification observation read result');
+    if (currentItem?.state !== 'available') throw new Error('Missing classification observation read result');
     expect(currentItem).toMatchObject({
       state: 'available',
       value: { confidence: { state: 'available', value: 1.2 }, sourceRecordId: 'v123' },
     });
     expect(await ballotCounts()).toEqual(ballotsBefore);
 
-    const digest = currentItem.state === 'available' ? currentItem.value.observation.digest : '';
+    const digest = currentItem.value.observation.digest;
     facts = {
       ...facts,
       value: { kind: 'observation', confidence: 2.8, lie: false },

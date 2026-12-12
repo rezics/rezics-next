@@ -1,14 +1,13 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import type { ContributionAttribution } from '../../src/access/public-identity.ts';
 import { fromPlainText } from '@rezics/document';
-import { bundledRelease } from '@rezics/definitions/bundled';
 import { createInterface } from 'node:readline';
 import { once } from 'node:events';
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { eraseAccountAuthoredPage, type AuthoredErasureCursor } from '../../src/content/account-erasure-authored.ts';
 import { createAuthorItemEffect } from '../../src/content/author-item-index.ts';
 import type { CloudEvent } from '../../src/events/log.ts';
-import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import { installRealmMember, provisionNativeDiscussionPlace } from './support/native-board-host.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { accountDeletionRuntime, deletePersona, drainEffects } from '../support/account-deletion.ts';
 import { checkGrowth, openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
@@ -22,7 +21,7 @@ let system: NativeContentSystem;
 let worker: ChildProcessWithoutNullStreams;
 let growth: GrowthDatabase;
 let output = '';
-let boardId: string;
+let placeId: string;
 let published: Thread;
 let draft: Thread;
 let deleted: Thread;
@@ -72,7 +71,7 @@ async function thread(actor: ActorName, visibility: 'published' | 'draft' = 'pub
       body: fromPlainText('Opening body'),
       licence: 'CC0-1.0',
       subjectIds: [],
-      boardId,
+      placeId,
       visibility,
     })
   ).thread;
@@ -260,30 +259,14 @@ beforeAll(async () => {
     HIGH_RATE_OVERRIDES,
   );
   const pool = system.database.pool;
-  // The board uses only these shipped SKOS definitions. Keep its setup independent
-  // of unrelated catalogue properties, including wildcard quantity units.
-  await bootstrapRelease(pool, {
-    ...bundledRelease,
-    types: {
-      'skos:Concept': { ...bundledRelease.types['skos:Concept']!, properties: ['skos:inScheme'] },
-      'skos:ConceptScheme': { ...bundledRelease.types['skos:ConceptScheme']!, properties: [] },
-    },
-    properties: { 'skos:inScheme': bundledRelease.properties['skos:inScheme']! },
-    contexts: {},
-    filters: {},
-    libraryProfiles: {},
-  });
   const url = pool.options.connectionString!;
   growth = await openGrowthDatabase(url);
   configureTestReceiptKeys(growth.pool);
   growth.pool.options.max = 1; // Every cross-partition checkout must be released.
-  const { realm } = await http<{ realm: { realmId: string; headRevisionId: string } }>('other', 'POST', '/v1/realms', {
-
-    title: 'Erasure realm',
-    summary: '',
-    visibility: 'public',
-    contextId: GLOBAL_CONTEXT,
+  const place = await provisionNativeDiscussionPlace(system.kernel, pool, system.actors.other, {
+    label: 'Authored erasure',
   });
+  placeId = place.realmId;
   worker = spawn(
     process.execPath,
     ['run', new URL('./support/disclosure-fixtures.ts', import.meta.url).pathname, '--disclosure-worker'],
@@ -310,25 +293,10 @@ beforeAll(async () => {
     worker.once('exit', (code) => reject(new Error(`Worker exited ${code}: ${output}`)));
   });
   await ready;
-  const { subject: scheme } = await http<{ subject: { id: string } }>('other', 'POST', '/v1/subjects', {
-    type: 'skos:ConceptScheme',
-    labels: { en: 'Erasure scheme' },
-  });
-  const { subject: concept } = await http<{ subject: { id: string } }>('other', 'POST', '/v1/subjects', {
-    type: 'skos:Concept',
-    labels: { en: 'Erasure board' },
-    statements: {
-      'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: scheme.id } }],
-    },
-  });
-  await http('other', 'PUT', `/v1/realms/${realm.realmId}/boardScheme`, { schemeId: scheme.id }, realm.headRevisionId);
-  const { board } = await http<{ board: { id: string } }>('other', 'POST', `/v1/realms/${realm.realmId}/audiences`, {
-    conceptId: concept.id,
-    title: 'Erasure board',
-    visibility: 'published',
-  });
-  boardId = board.id;
-  for (const actor of ['author', 'moderator'] as const) await grant(actor, boardId, ['thread:create']);
+  for (const actor of ['author', 'moderator'] as const) {
+    await installRealmMember(pool, placeId, system.actors[actor].actor.accountId);
+    await grant(actor, placeId, ['thread:create']);
+  }
   published = await thread('author');
   await revise('author', published.firstPost);
   await revise('author', published.firstPost);

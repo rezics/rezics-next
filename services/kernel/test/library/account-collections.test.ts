@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { bootstrapGovernance } from '../../src/access/bootstrap-governance.ts';
 import { createLifecycleCommands, LIFECYCLE_ACTIONS } from '../../src/access/lifecycle.ts';
 import { createKernel } from '../../src/http/kernel.ts';
-import { openApiDocument } from '../../src/http/openapi.ts';
+import { committedOpenApi } from '../support/committed-openapi.ts';
 import type { CollectionView } from '../../src/library/collection-reads.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { accountToken, admittedAccess, authenticateAccount } from '../support/admitted-access.ts';
@@ -110,7 +110,7 @@ afterAll(async () => {
 });
 
 test('the account Collection route declares its account parameter, exposure, read action and anonymous access', () => {
-  const operation = openApiDocument(app).paths['/v1/accounts/{accountId}/collections']?.get;
+  const operation = committedOpenApi().paths['/v1/accounts/{accountId}/collections']?.get;
   expect(operation).toMatchObject({
     'x-exposure': 'gate:collections',
     'x-action': 'collection:read',

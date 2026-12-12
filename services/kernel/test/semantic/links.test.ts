@@ -3,7 +3,7 @@ import pg from 'pg';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { startRelays } from '../../src/events/relays.ts';
 import { createKernel } from '../../src/http/kernel.ts';
-import { openApiDocument } from '../../src/http/openapi.ts';
+import { committedOpenApi } from '../support/committed-openapi.ts';
 import { createRealAccess } from './real-access.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
@@ -306,7 +306,7 @@ test('unknown and malformed subjects have the same links 404', async () => {
 });
 
 test('the kernel contract documents the links read', () => {
-  const operation = openApiDocument(kernel).paths['/v1/subjects/{id}/links']!.get!;
+  const operation = committedOpenApi().paths['/v1/subjects/{id}/links']!.get!;
   expect(operation.operationId).toBe('subject.links');
   expect(Object.keys(operation.responses!)).toEqual(expect.arrayContaining(['200', '400', '401', '404', '503']));
 });

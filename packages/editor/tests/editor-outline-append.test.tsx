@@ -3,7 +3,7 @@ import { normalizeDocument, type DocumentNode, type DocumentSnapshot } from '@re
 import type { Editor } from '@tiptap/core';
 import { undo } from '@tiptap/pm/history';
 import { act, createRef, useState } from 'react';
-import { editorDOM } from './helpers/editor-dom.ts';
+import { editorRoot } from './helpers/editor-dom.ts';
 
 function heading(id: string, text: string): DocumentNode {
   return { type: 'heading', attrs: { id, level: 2 }, content: [{ type: 'text', text }] };
@@ -12,8 +12,7 @@ function heading(id: string, text: string): DocumentNode {
 test('reviewed append and anchored insert each preserve undo and refuse stale drafts', verifyPlacement, 15_000);
 
 function verifyPlacement() {
-  return editorDOM(async () => {
-    const { createRoot } = await import('react-dom/client');
+  return editorRoot(async (host, root) => {
     const { RichTextEditor } = await import('../src/components/rich-text-editor.tsx');
     const initial = normalizeDocument({
       version: 'rezics-document-v1',
@@ -34,8 +33,6 @@ function verifyPlacement() {
     const append = createRef<(reviewed: DocumentSnapshot, blocks: readonly DocumentNode[]) => boolean>();
     const insert =
       createRef<(reviewed: DocumentSnapshot, blocks: readonly DocumentNode[], afterBlockId?: string) => boolean>();
-    const host = document.body.appendChild(document.createElement('div'));
-    const root = createRoot(host);
     let report: ((snapshot: DocumentSnapshot) => void) | undefined;
     function Draft() {
       const [value, setValue] = useState(initial);
@@ -66,50 +63,45 @@ function verifyPlacement() {
       return next;
     }
 
-    try {
-      await act(async () => root.render(<Draft />));
-      const { editor } = host.querySelector('.tiptap') as HTMLElement & { editor: Editor };
-      const beforeAppend = await change(() => {
-        const insertion = editor.state.doc.firstChild!.nodeSize - 1;
-        editor.view.dispatch(editor.state.tr.insertText(' revised', insertion));
-        expect(append.current!(initial, additions)).toBe(false);
-      });
-      expect(beforeAppend.doc.content?.[0]).toMatchObject({
-        attrs: { id: 'original-paragraph' },
-        content: [{ type: 'text', text: 'Original paragraph revised' }],
-      });
+    await act(async () => root.render(<Draft />));
+    const { editor } = host.querySelector('.tiptap') as HTMLElement & { editor: Editor };
+    const beforeAppend = await change(() => {
+      const insertion = editor.state.doc.firstChild!.nodeSize - 1;
+      editor.view.dispatch(editor.state.tr.insertText(' revised', insertion));
       expect(append.current!(initial, additions)).toBe(false);
-      const appended = await change(() => expect(append.current!(beforeAppend, additions)).toBe(true));
-      expect(appended.doc.content?.slice(0, 2)).toEqual(beforeAppend.doc.content);
-      expect(appended.doc.content?.slice(2)).toMatchObject(additions);
+    });
+    expect(beforeAppend.doc.content?.[0]).toMatchObject({
+      attrs: { id: 'original-paragraph' },
+      content: [{ type: 'text', text: 'Original paragraph revised' }],
+    });
+    expect(append.current!(initial, additions)).toBe(false);
+    const appended = await change(() => expect(append.current!(beforeAppend, additions)).toBe(true));
+    expect(appended.doc.content?.slice(0, 2)).toEqual(beforeAppend.doc.content);
+    expect(appended.doc.content?.slice(2)).toMatchObject(additions);
 
-      const restored = await change(() => expect(undo(editor.state, editor.view.dispatch)).toBe(true));
-      expect(restored.doc.content).toEqual(beforeAppend.doc.content);
+    const restored = await change(() => expect(undo(editor.state, editor.view.dispatch)).toBe(true));
+    expect(restored.doc.content).toEqual(beforeAppend.doc.content);
 
-      const choice: DocumentNode = {
-        type: 'extensionBlock',
-        attrs: {
-          id: 'choice-marker',
-          definition: 'narrata-choice',
-          version: '1',
-          payload: { choicePointId: 'choice-point:0123456789abcdef0123456789abcdef' },
-          fallback: 'Interactive choice',
-        },
-      };
-      expect(insert.current!(beforeAppend, [choice], 'original-paragraph')).toBe(false);
-      expect(insert.current!(restored, [choice], 'missing-paragraph')).toBe(false);
-      const inserted = await change(() => expect(insert.current!(restored, [choice], 'original-paragraph')).toBe(true));
-      expect(inserted.doc.content?.map((block) => block.attrs?.id)).toEqual([
-        'original-paragraph',
-        'choice-marker',
-        'original-heading',
-      ]);
-      expect(inserted.doc.content?.[1]).toMatchObject(choice);
-      const restoredAgain = await change(() => expect(undo(editor.state, editor.view.dispatch)).toBe(true));
-      expect(restoredAgain.doc.content).toEqual(restored.doc.content);
-    } finally {
-      await act(async () => root.unmount());
-      host.remove();
-    }
+    const choice: DocumentNode = {
+      type: 'extensionBlock',
+      attrs: {
+        id: 'choice-marker',
+        definition: 'narrata-choice',
+        version: '1',
+        payload: { choicePointId: 'choice-point:0123456789abcdef0123456789abcdef' },
+        fallback: 'Interactive choice',
+      },
+    };
+    expect(insert.current!(beforeAppend, [choice], 'original-paragraph')).toBe(false);
+    expect(insert.current!(restored, [choice], 'missing-paragraph')).toBe(false);
+    const inserted = await change(() => expect(insert.current!(restored, [choice], 'original-paragraph')).toBe(true));
+    expect(inserted.doc.content?.map((block) => block.attrs?.id)).toEqual([
+      'original-paragraph',
+      'choice-marker',
+      'original-heading',
+    ]);
+    expect(inserted.doc.content?.[1]).toMatchObject(choice);
+    const restoredAgain = await change(() => expect(undo(editor.state, editor.view.dispatch)).toBe(true));
+    expect(restoredAgain.doc.content).toEqual(restored.doc.content);
   });
 }

@@ -7,7 +7,7 @@ import { resourceRoleCatalogue } from '../../src/access/resource-roles.ts';
 import { createGrantCommands } from '../../src/access/grant-commands.ts';
 import { withConnection } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
-import { openApiDocument } from '../../src/http/openapi.ts';
+import { committedOpenApi } from '../support/committed-openapi.ts';
 import { actionCatalogue } from '../../src/http/request.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
@@ -162,7 +162,7 @@ test('unknown and malformed Context ids are the same 404', async () => {
 });
 
 test('the kernel contract documents Context creation and reads', () => {
-  const paths = openApiDocument(kernel).paths;
+  const paths = committedOpenApi().paths;
   const creation = paths['/v1/contexts']!.post!;
   expect(creation.operationId).toBe('context.create');
   expect(Object.keys(creation.responses!).sort()).toEqual(['201', '400', '401', '403', '422', '503']);

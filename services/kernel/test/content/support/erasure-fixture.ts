@@ -8,9 +8,10 @@ import { bundledRelease } from '@rezics/definitions/bundled';
 import { fromPlainText } from '@rezics/document';
 import { readErasureStatus } from '../../../src/access/erasure.ts';
 import { routeOf } from '../../../src/route/route.ts';
-import { bootstrapRelease, GLOBAL_CONTEXT } from '../../../src/semantic/definitions.ts';
+import { bootstrapRelease } from '../../../src/semantic/definitions.ts';
 import { accountDeletionRuntime, drainEffects } from '../../support/account-deletion.ts';
 import { workerTestEnv } from '../../support/worker-env.ts';
+import { installRealmMember, provisionNativeDiscussionPlace } from './native-board-host.ts';
 import type { NativeContentSystem } from './native-system.ts';
 
 export type Person = { accountId: string; bearer: string; websiteBearer?: string };
@@ -134,30 +135,15 @@ export async function erasureFixture(
     return (text ? JSON.parse(text) : undefined) as T;
   }
 
-  const { realm } = await call<{ realm: { realmId: string; headRevisionId: string } }>(staff(), 'POST', '/v1/realms', {
-    title: `${label} erasure realm`,
-    visibility: 'public',
-    contextId: GLOBAL_CONTEXT,
-  });
-  const { subject: scheme } = await call<{ subject: { id: string } }>(staff(), 'POST', '/v1/subjects', {
-    type: 'skos:ConceptScheme',
-    labels: { en: `${label} erasure scheme` },
-  });
-  const { subject: concept } = await call<{ subject: { id: string } }>(staff(), 'POST', '/v1/subjects', {
-    type: 'skos:Concept',
-    labels: { en: `${label} erasure board` },
-    statements: {
-      'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: scheme.id } }],
+  const { realmId: placeId, policyId } = await provisionNativeDiscussionPlace(
+    system.kernel,
+    system.database.pool,
+    staff(),
+    {
+      label: `${label} erasure`,
     },
-  });
-  await call(staff(), 'PUT', `/v1/realms/${realm.realmId}/boardScheme`, { schemeId: scheme.id }, realm.headRevisionId);
-  const { board } = await call<{ board: { id: string } }>(staff(), 'POST', `/v1/realms/${realm.realmId}/audiences`, {
-    conceptId: concept.id,
-    title: `${label} erasure board`,
-    visibility: 'published',
-  });
-  const boardId = board.id;
-  const boardSubjectId = concept.id;
+  );
+  const membershipStart = new Date().toISOString();
   const fake = await fakeObjectServer(options.beforeDelete);
 
   async function createPerson(): Promise<Person> {
@@ -165,10 +151,14 @@ export async function erasureFixture(
   }
 
   async function createThread(person: Person, title: string, visibility: 'published' | 'draft' = 'published') {
-    if (person.accountId !== staff().accountId) await grant(person, boardId, ['thread:create', 'board:read']);
+    if (person.accountId !== staff().accountId) {
+      await installRealmMember(system.database.pool, placeId, person.accountId, membershipStart);
+      await grant(person, placeId, ['thread:create']);
+      await grant(person, policyId, ['board:read']);
+    }
     return (
       await call<{ thread: Thread }>(person, 'POST', '/v1/threads', {
-        boardId,
+        placeId,
         title,
         visibility,
         body: fromPlainText(`${title} body`),
@@ -319,8 +309,7 @@ export async function erasureFixture(
     await startWorker();
     await drainRelays();
     return {
-      boardId,
-      boardSubjectId,
+      policyId,
       fake,
       png,
       staff,

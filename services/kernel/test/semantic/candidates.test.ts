@@ -1,7 +1,7 @@
 import { beforeAll, expect, test } from 'bun:test';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { createKernel } from '../../src/http/kernel.ts';
-import { openApiDocument } from '../../src/http/openapi.ts';
+import { committedOpenApi } from '../support/committed-openapi.ts';
 import { createRealAccess } from './real-access.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
@@ -422,7 +422,7 @@ test('revisions and candidates page in order and every command is one revision o
 });
 
 test('the kernel contract documents proposals, candidates and revisions', () => {
-  const paths = openApiDocument(kernel).paths;
+  const paths = committedOpenApi().paths;
   expect(paths['/v1/subjects/{id}/candidates']!.post).toMatchObject({
     operationId: 'subject.propose',
     'x-resource-types': ['semantic.revision'],

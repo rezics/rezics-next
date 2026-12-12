@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import { act } from 'react';
@@ -5,22 +6,11 @@ import type { ContributionProgressRead } from '../src/features/engagement/progre
 
 test('the mounted contribution view retires results when consent, identity or credentials change', async () => {
   const window = new Window({ url: 'https://site.test/en/settings#account' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
+  const restoreDomGlobals = installReactGlobals(window, {
     HTMLButtonElement: window.HTMLButtonElement,
-    Element: window.Element,
-    Node: window.Node,
     MutationObserver: window.MutationObserver,
     getComputedStyle: window.getComputedStyle.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals)) {
-    Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
-  }
+  });
 
   const account = 'test-contribution-recipient';
   const token = 'test-contribution-csrf';
@@ -147,10 +137,7 @@ test('the mounted contribution view retires results when consent, identity or cr
       await tick();
     });
     await window.close();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
     mock.module('../src/kernel/viewer-exposure', () => exposure);
     mock.module('../src/features/engagement/progression-settings-server', () => server);
     mock.restore();

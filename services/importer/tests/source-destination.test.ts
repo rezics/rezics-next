@@ -12,7 +12,7 @@ import {
   reviewSourceDestination,
   sourceHasHistory,
 } from '../src/runtime/source-destination.ts';
-import type { SourceProjection } from '../src/runtime/run-store.ts';
+import { staged } from './support/run-captures.ts';
 
 const temporaryRoot = resolve(import.meta.dir, '../../../.temp');
 const originA = 'https://api.a.example';
@@ -27,23 +27,6 @@ function directory() {
     close() {
       rmSync(path, { recursive: true, force: true });
     },
-  };
-}
-
-function staged(source: string, key: string) {
-  return {
-    row: {
-      source,
-      recordKey: key,
-      recordRevision: 'revision-1',
-      digest: 'a'.repeat(64),
-      converter_revision: 'test@1',
-      state: 'present' as const,
-    },
-    projection: {
-      sourceKind: 'wikidata' as const,
-      normalizedRecord: { id: key, type: 'item', labels: {}, descriptions: {}, aliases: {}, claims: {} },
-    } satisfies SourceProjection,
   };
 }
 

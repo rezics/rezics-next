@@ -1,14 +1,11 @@
 import { expect, test } from 'bun:test';
-import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { BatchCommand } from '@rezics/definitions/bulk';
 import { converter_revision } from '@rezics/conversion/cross-media-entities';
 import { vndbPublicTagConceptUri, vndbPublicTagScheme } from '@rezics/conversion/support';
-import type { CrossMediaPort } from '../src/dev-fixtures/seed/cross-media-seed.ts';
 import { ImportTransportError } from '../src/api/import-client.ts';
-import { sourceRecordMetadataFixture } from './transport-driver.ts';
 import {
   parseVndbCopyHeader,
   parseVndbCopyLine,
@@ -23,6 +20,7 @@ import {
   planVndbPublicTags,
   readVndbPublicTagBindings,
 } from '../src/dev-fixtures/showcase/vndb/vndb-public-tags.ts';
+import { authoredPort } from './support/cross-media.ts';
 
 const tagsHeader = VNDB_PUBLIC_TAG_COLUMNS.tags.join('\t');
 const associationHeader = VNDB_PUBLIC_TAG_COLUMNS.tags_vn.join('\t');
@@ -131,40 +129,6 @@ const subjects: Record<string, object> = {
   },
 };
 
-function port(commands: BatchCommand[], reads: Record<string, object> = subjects): CrossMediaPort {
-  const metadata = sourceRecordMetadataFixture();
-  return {
-    async batch(request) {
-      commands.push(...request.commands);
-      return {
-        results: request.commands.map((command) => ({
-          key: command.key,
-          status: 201 as const,
-          value:
-            command.op === 'create'
-              ? { id: randomUUID(), revision: 1 }
-              : command.op === 'propose'
-                ? { candidate: randomUUID(), revision: 1 }
-                : { revision: 1 },
-        })),
-      };
-    },
-    setSourceRecordMetadata: metadata.setSourceRecordMetadata,
-    async fence() {
-      return { fenced: false, securityRevision: null };
-    },
-    async writeSourceStatistic() {
-      throw new Error('No statistic in this authored fixture');
-    },
-    async clearSourceStatistic() {},
-    async readReviewedSubject(id) {
-      const known = reads[id];
-      if (!known) return { subject: { id } } as Awaited<ReturnType<CrossMediaPort['readReviewedSubject']>>;
-      return known as Awaited<ReturnType<CrossMediaPort['readReviewedSubject']>>;
-    },
-  };
-}
-
 test('extracted COPY public tag columns project exact category and spoiler cells', () => {
   const header = parseVndbCopyHeader(associationHeader, 'tags_vn');
   const cells = parseVndbCopyLine(header, associationCopy[2]!);
@@ -204,7 +168,7 @@ test('operator plans authored public tags and imports exact genre proposals thro
   const commands: BatchCommand[] = [];
   const directory = await mkdtemp(join(tmpdir(), 'vndb-public-tags-'));
   const reviewedSubjects = structuredClone(subjects) as Record<string, object>;
-  const reviewedPort = (target: BatchCommand[]) => port(target, reviewedSubjects);
+  const reviewedPort = (target: BatchCommand[]) => authoredPort(target, reviewedSubjects);
   const known = {
     schemes: [
       { category: 'cont' as const, id: schemeIds.cont },
@@ -301,7 +265,7 @@ test('reviewed tag bindings treat only not-found as absent and preserve authoriz
     schemes: [{ category: 'cont' as const, id: schemeIds.cont }],
     concepts: [{ category: 'cont' as const, code: 'g311', id: conceptIds.g311 }],
   };
-  const base = port([]);
+  const base = authoredPort([], subjects);
   const missingScheme = await readVndbPublicTagBindings(
     {
       ...base,

@@ -11,7 +11,9 @@ import { readBatch, type Envelope } from '../../src/events/log.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { readPartition } from '../../src/partition/partition.ts';
 import type { AccountActor } from '../../src/request/access.ts';
-import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
+import { grantGlobalDiscussion } from './support/discussion-standing.ts';
+import { GLOBAL_CONTEXT } from '../../src/semantic/contract/global-context.ts';
+import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { createWorkClient } from '../../src/work/client.ts';
 import { composeWork } from '../../src/work/registry.ts';
 import { standingFixture } from '../access/standing-fixture.ts';
@@ -37,13 +39,13 @@ describe('replay after the author erases the thread', () => {
   let client: Awaited<ReturnType<typeof createWorkClient>>;
   let work: Awaited<ReturnType<typeof composeWork>>;
   let systemPool: Pool;
-  const boardId = newId(0x4321);
+  let boardId: string;
 
   beforeAll(async () => {
     fixture = await standingFixture(['account:read']);
     await fixture.reset();
-    ({ actor, token: bearer } = await signIn());
-    ({ actor: other, token: otherBearer } = await signIn(fixture.recipient));
+    ({ actor, bearer } = await fixture.context());
+    ({ actor: other, bearer: otherBearer } = await fixture.context(fixture.recipient));
     app = createKernel({
       pool: fixture.pool,
       routeKey,
@@ -57,15 +59,8 @@ describe('replay after the author erases the thread', () => {
     // Production reads admit the public floor. The fixture catalogue is bearer-only,
     // so an ungranted account is not an ordinary reader there.
     publicApp = createKernel({ pool: fixture.pool, routeKey, tokens });
-    await fixture.grant(actor.accountId, 'thread:create', { route: routeOf(boardId)!, id: boardId });
-    await fixture.grant(actor.accountId, 'board:read', { route: routeOf(boardId)!, id: boardId });
+    boardId = await grantGlobalDiscussion(fixture);
     await fixture.grant(actor.accountId, 'account:read', { route: routeOf(actor.accountId)!, id: actor.accountId });
-    await fixture.reader.query(
-      `INSERT INTO content.board
-         (route, board_id, subject_id, title, visibility, security_revision, recorded_transaction_id)
-       VALUES ($1, $2, $3, 'Replay erasure board', 'published', 1, $4)`,
-      [routeOf(boardId), boardId, newId(0x6789), randomUUID()],
-    );
     systemPool = new Pool({ connectionString: process.env.DATABASE_URL!, max: 10 });
     client = await createWorkClient(process.env.DATABASE_URL!);
     work = await composeWork(
@@ -111,22 +106,6 @@ describe('replay after the author erases the thread', () => {
     await systemPool?.end();
     await fixture?.close();
   });
-
-  async function signIn(id = fixture.actor) {
-    let token = '';
-    const authenticate = fixture.access.authenticate;
-    fixture.access.authenticate = (presented, boundary) => {
-      token = presented;
-      return authenticate(presented, boundary);
-    };
-    try {
-      const signed = (await fixture.context(id)).actor;
-      if (signed.kind !== 'account') throw new Error('Fixture account did not authenticate');
-      return { actor: signed, token };
-    } finally {
-      fixture.access.authenticate = authenticate;
-    }
-  }
 
   async function call(
     method: string,
@@ -220,7 +199,7 @@ describe('replay after the author erases the thread', () => {
       body: fromPlainText(originalText),
       licence: 'CC-BY-SA-4.0' as const,
       subjectIds: [] as string[],
-      boardId,
+      placeId: GLOBAL_CONTEXT,
       visibility: 'published' as const,
     };
     const created = await call('POST', '/v1/threads', threadBody, threadKey);
