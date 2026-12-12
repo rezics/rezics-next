@@ -46,6 +46,7 @@ function searchAddress(input: Record<string, unknown>): Search {
 
 export const Route = createFileRoute('/realms/$id_/questions')({
   beforeLoad: requireSignedIn,
+  staticData: { publicCache: false },
   gcTime: 0,
   validateSearch: searchAddress,
   loaderDeps: ({ search }) => search,
@@ -70,10 +71,7 @@ export const Route = createFileRoute('/realms/$id_/questions')({
     });
   },
   head: ({ match }) =>
-    pageHead(
-      { title: m.realm_question_management_link(), robots: 'noindex, nofollow' },
-      pageHeadContext(match.pathname),
-    ),
+    pageHead({ title: m.rw_governance_ratings(), robots: 'noindex, nofollow' }, pageHeadContext(match.pathname)),
   component: QuestionManagementRoute,
 });
 

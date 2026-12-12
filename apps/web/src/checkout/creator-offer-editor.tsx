@@ -1,3 +1,4 @@
+import { CreatorCommerceNavigation } from './creator-commerce-navigation';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import {
   createContext,
@@ -12,7 +13,7 @@ import {
 import { useRouter } from '@tanstack/react-router';
 import { QueryClientContext } from '@tanstack/react-query';
 import { FormActions, FormFields, FormSection } from '@rezics/ui/form-layout';
-import { Button } from '@rezics/ui/shadcn/button';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Field, FieldDescription, FieldLabel } from '@rezics/ui/shadcn/field';
 import { m } from '../paraglide/messages.js';
@@ -179,7 +180,7 @@ export function CreatorPriceField({
         required
         aria-invalid={!!issue}
         aria-describedby={`${id}-help ${id}-preview`}
-        className="tabular-nums"
+        className="min-h-11 tabular-nums"
       />
       <div id={`${id}-help`} className="space-y-1 text-sm leading-relaxed text-muted-foreground">
         <p>{m.creator_price_convention()}</p>
@@ -512,15 +513,21 @@ function CreatorOfferForm({
   }
 
   return (
-    <article className="max-w-3xl min-w-0 space-y-6 text-foreground">
+    <article className="@container/editor mx-auto max-w-5xl min-w-0 space-y-6 text-foreground">
+      {data.selling &&
+        (editor.kind === 'choose-edition' || editor.kind === 'ready' || editor.kind === 'price-unavailable') && (
+          <CreatorCommerceNavigation section="offers" detail locale={locale} />
+        )}
       <header className="flex min-w-0 flex-wrap items-center justify-between gap-3">
         <PageHeading>{m.creator_new_offer()}</PageHeading>
-        <a
-          href={`/${locale}/creator/offers`}
-          className="inline-flex items-center text-primary underline underline-offset-4"
-        >
-          {m.creator_offers_heading()}
-        </a>
+        {data.selling && (
+          <a
+            href={`/${locale}/creator/offers`}
+            className="inline-flex items-center text-primary underline underline-offset-4"
+          >
+            {m.creator_offers_heading()}
+          </a>
+        )}
       </header>
       {editor.kind === 'price-unavailable' ? (
         <CreatorOfferWorkspacePanel role="status" className="space-y-4">
@@ -531,152 +538,165 @@ function CreatorOfferForm({
         </CreatorOfferWorkspacePanel>
       ) : editor.kind !== 'ready' ? (
         <CreatorOfferWorkspacePanel role="status" className="space-y-3">
-          <p>{editor.kind === 'choose-edition' ? m.creator_choose_edition() : creatorNotice(editor.kind)}</p>
-          <a
-            href={`/${locale}/editions/new`}
-            className="inline-flex items-center text-primary underline underline-offset-4"
-          >
-            {m.creator_publish_edition()}
-          </a>
+          {editor.kind === 'choose-edition' && data.selling ? (
+            <>
+              <p className="max-w-prose leading-relaxed">{m.rw_creator_edition_choice()}</p>
+              <div className="flex flex-wrap gap-3">
+                <a href={`/${locale}/editions`} className={buttonVariants()}>
+                  {m.creator_editions_heading()}
+                </a>
+                <a href={`/${locale}/editions/new`} className={buttonVariants({ variant: 'outline' })}>
+                  {m.creator_publish_edition()}
+                </a>
+              </div>
+            </>
+          ) : (
+            <p>{editor.kind === 'choose-edition' ? m.creator_denied() : creatorNotice(editor.kind)}</p>
+          )}
         </CreatorOfferWorkspacePanel>
       ) : (
         <>
-          <section aria-labelledby={`${fieldId}-version`} className="min-w-0">
-            <CreatorOfferWorkspacePanel className="space-y-4">
-              <h2 id={`${fieldId}-version`} className="text-lg font-semibold">
-                {m.creator_edition()}
-              </h2>
-              <p className="text-sm leading-relaxed">{m.creator_fixed_version()}</p>
-              <dl className="min-w-0 text-sm">
-                <dt className="text-muted-foreground">{m.creator_licence()}</dt>
-                <dd className="min-w-0 [overflow-wrap:anywhere]">{editor.edition.licence}</dd>
-              </dl>
-              <p className="text-sm leading-relaxed">{m.creator_current_rights()}</p>
-              {data.editor.kind === 'price-unavailable' && (
-                <p role="status" className="text-sm leading-relaxed">
-                  {m.creator_price_unavailable()}
-                </p>
-              )}
-            </CreatorOfferWorkspacePanel>
-          </section>
-          <form onSubmit={submit} className="min-w-0 divide-y divide-border">
-            <CreatorOfferDraftState
-              guard={guard}
-              dirty={result?.kind !== 'saved' && !!(title || taxCode || currency || text)}
-              mayCommit={busy || uncertain}
-              discard={() => {
-                delete memory.value;
-                setTitle('');
-                setTaxCode('');
-                setIntent({ currency: '', text: '' });
-                setDraftEditor(undefined);
-                setResult(null);
-              }}
-            />
-            <FormSection className="p-4 sm:p-6">
-              <Field>
-                <FieldLabel htmlFor={`${fieldId}-title`}>{m.creator_title()}</FieldLabel>
-                <Input
-                  id={`${fieldId}-title`}
-                  name="title"
-                  required
-                  maxLength={1024}
-                  value={title}
-                  disabled={frozen}
-                  onChange={(event) => {
-                    if (guard.isCurrent() && !frozen) {
-                      keepDraft({ title: event.target.value });
-                      setTitle(event.target.value);
-                    }
-                  }}
-                />
-              </Field>
-            </FormSection>
-            <FormSection title={m.offer_price()} className="p-4 sm:p-6">
-              <FormFields>
-                <CreatorPriceFields
-                  rules={rules}
-                  intent={intent}
-                  onChange={(next) => {
-                    if (guard.isCurrent() && !frozen) {
-                      keepDraft({ intent: next });
-                      setIntent(next);
-                    }
-                  }}
-                  locale={locale}
-                  disabled={frozen}
-                />
-              </FormFields>
-              {rules.length === 0 && (
-                <p role="status" className="text-sm text-muted-foreground">
-                  {m.creator_price_unavailable()}
-                </p>
-              )}
-            </FormSection>
-            <FormSection className="p-4 sm:p-6">
-              <Field>
-                <FieldLabel htmlFor={`${fieldId}-tax`}>{m.creator_tax_code()}</FieldLabel>
-                <Input
-                  id={`${fieldId}-tax`}
-                  name="taxCode"
-                  required
-                  maxLength={256}
-                  value={taxCode}
-                  disabled={frozen}
-                  aria-describedby={`${fieldId}-tax-help`}
-                  onChange={(event) => {
-                    if (guard.isCurrent() && !frozen) {
-                      keepDraft({ taxCode: event.target.value });
-                      setTaxCode(event.target.value);
-                    }
-                  }}
-                />
-                <FieldDescription id={`${fieldId}-tax-help`}>{m.creator_tax_code_hint()}</FieldDescription>
-              </Field>
-            </FormSection>
-            <div className="grid gap-3 rounded-b-xl bg-muted/40 p-4 [overflow-wrap:anywhere] sm:p-6">
-              {result && <p role={result.kind === 'saved' ? 'status' : 'alert'}>{creatorNotice(result.kind)}</p>}
-              <FormActions>
-                {requiresReview && onReview && (
-                  <Button
-                    type="button"
-                    size="lg"
-                    className="h-auto min-h-10 py-2 text-center whitespace-normal"
-                    disabled={checking}
-                    onClick={() => void reviewCurrent()}
-                  >
-                    {checking ? m.creator_offers_preparing() : m.offer_review_terms()}
-                  </Button>
+          <div className="grid min-w-0 items-start gap-6 border-t pt-5 @min-[48rem]/editor:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] @min-[48rem]/editor:gap-10">
+            <section aria-labelledby={`${fieldId}-version`} className="min-w-0">
+              <CreatorOfferWorkspacePanel className="space-y-4">
+                <h2 id={`${fieldId}-version`} className="text-lg font-semibold">
+                  {m.creator_edition()}
+                </h2>
+                <p className="text-sm leading-relaxed text-muted-foreground">{m.creator_fixed_version()}</p>
+                <dl className="min-w-0 text-sm">
+                  <dt className="text-muted-foreground">{m.creator_licence()}</dt>
+                  <dd className="min-w-0 [overflow-wrap:anywhere]">{editor.edition.licence}</dd>
+                </dl>
+                <p className="text-sm leading-relaxed">{m.creator_current_rights()}</p>
+                {data.editor.kind === 'price-unavailable' && (
+                  <p role="status" className="text-sm leading-relaxed">
+                    {m.creator_price_unavailable()}
+                  </p>
                 )}
-                {result?.kind === 'saved' ? (
-                  <Button
-                    nativeButton={false}
-                    size="lg"
-                    className="h-auto min-h-10 py-2 text-center whitespace-normal"
-                    render={<a href={`/${locale}/offers/${result.id}`} />}
-                  >
-                    {m.creator_view_offer()}
-                  </Button>
-                ) : (
-                  <Button
-                    type="submit"
-                    size="lg"
-                    variant={requiresReview ? 'outline' : 'default'}
-                    className="h-auto min-h-10 py-2 text-center whitespace-normal"
-                    disabled={
-                      busy ||
-                      checking ||
-                      requiresReview ||
-                      !canSubmit ||
-                      (!uncertain && (amount === null || !title.trim() || !taxCode.trim()))
-                    }
-                  >
-                    {busy ? m.creator_saving() : uncertain ? m.creator_retry() : m.creator_create()}
-                  </Button>
+              </CreatorOfferWorkspacePanel>
+            </section>
+            <form
+              onSubmit={submit}
+              className="min-w-0 space-y-5 border-t pt-5 @min-[48rem]/editor:border-t-0 @min-[48rem]/editor:pt-0"
+            >
+              <CreatorOfferDraftState
+                guard={guard}
+                dirty={result?.kind !== 'saved' && !!(title || taxCode || currency || text)}
+                mayCommit={busy || uncertain}
+                discard={() => {
+                  delete memory.value;
+                  setTitle('');
+                  setTaxCode('');
+                  setIntent({ currency: '', text: '' });
+                  setDraftEditor(undefined);
+                  setResult(null);
+                }}
+              />
+              <FormSection>
+                <Field>
+                  <FieldLabel htmlFor={`${fieldId}-title`}>{m.creator_title()}</FieldLabel>
+                  <Input
+                    id={`${fieldId}-title`}
+                    name="title"
+                    required
+                    maxLength={1024}
+                    value={title}
+                    disabled={frozen}
+                    onChange={(event) => {
+                      if (guard.isCurrent() && !frozen) {
+                        keepDraft({ title: event.target.value });
+                        setTitle(event.target.value);
+                      }
+                    }}
+                  />
+                </Field>
+              </FormSection>
+              <FormSection title={m.offer_price()} className="border-t pt-5">
+                <FormFields>
+                  <CreatorPriceFields
+                    rules={rules}
+                    intent={intent}
+                    onChange={(next) => {
+                      if (guard.isCurrent() && !frozen) {
+                        keepDraft({ intent: next });
+                        setIntent(next);
+                      }
+                    }}
+                    locale={locale}
+                    disabled={frozen}
+                  />
+                </FormFields>
+                {rules.length === 0 && (
+                  <p role="status" className="text-sm text-muted-foreground">
+                    {m.creator_price_unavailable()}
+                  </p>
                 )}
-              </FormActions>
-            </div>
-          </form>
+              </FormSection>
+              <FormSection>
+                <Field>
+                  <FieldLabel htmlFor={`${fieldId}-tax`}>{m.creator_tax_code()}</FieldLabel>
+                  <Input
+                    id={`${fieldId}-tax`}
+                    name="taxCode"
+                    required
+                    maxLength={256}
+                    value={taxCode}
+                    disabled={frozen}
+                    aria-describedby={`${fieldId}-tax-help`}
+                    onChange={(event) => {
+                      if (guard.isCurrent() && !frozen) {
+                        keepDraft({ taxCode: event.target.value });
+                        setTaxCode(event.target.value);
+                      }
+                    }}
+                  />
+                  <FieldDescription id={`${fieldId}-tax-help`}>{m.creator_tax_code_hint()}</FieldDescription>
+                </Field>
+              </FormSection>
+              <div className="grid gap-3 wrap-anywhere">
+                {result && <p role={result.kind === 'saved' ? 'status' : 'alert'}>{creatorNotice(result.kind)}</p>}
+                <FormActions>
+                  {requiresReview && onReview && (
+                    <Button
+                      type="button"
+                      size="lg"
+                      className="h-auto min-h-10 py-2 text-center whitespace-normal"
+                      disabled={checking}
+                      onClick={() => void reviewCurrent()}
+                    >
+                      {checking ? m.creator_offers_preparing() : m.offer_review_terms()}
+                    </Button>
+                  )}
+                  {result?.kind === 'saved' ? (
+                    <Button
+                      nativeButton={false}
+                      size="lg"
+                      className="h-auto min-h-10 py-2 text-center whitespace-normal"
+                      render={<a href={`/${locale}/offers/${result.id}`} />}
+                    >
+                      {m.creator_view_offer()}
+                    </Button>
+                  ) : (
+                    <Button
+                      type="submit"
+                      size="lg"
+                      variant={requiresReview ? 'outline' : 'default'}
+                      className="h-auto min-h-10 py-2 text-center whitespace-normal"
+                      disabled={
+                        busy ||
+                        checking ||
+                        requiresReview ||
+                        !canSubmit ||
+                        (!uncertain && (amount === null || !title.trim() || !taxCode.trim()))
+                      }
+                    >
+                      {busy ? m.creator_saving() : uncertain ? m.creator_retry() : m.creator_create()}
+                    </Button>
+                  )}
+                </FormActions>
+              </div>
+            </form>
+          </div>
           <CreatorOfferWorkspaceDisclosure
             title={m.creator_edition_details_summary()}
             className="border-t border-border pt-5"

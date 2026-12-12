@@ -1,4 +1,5 @@
 import { useContext, type ReactNode } from 'react';
+import { ChevronRight } from 'lucide-react';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
@@ -158,9 +159,9 @@ export function HomePublicOwnerContext({ item, locale }: { item: FeedItem; local
         ? summary.summary
         : undefined;
   return (
-    <div className="space-y-1 text-sm [overflow-wrap:anywhere]" data-home-public-owner-context={kind}>
+    <div className="space-y-2 text-sm wrap-anywhere" data-home-public-owner-context={kind}>
       {description ? (
-        <p className="line-clamp-4 whitespace-pre-line" data-feed-card-preview>
+        <p className="line-clamp-4 max-w-prose text-base leading-relaxed whitespace-pre-line" data-feed-card-preview>
           <bdi>{description}</bdi>
         </p>
       ) : (
@@ -184,7 +185,6 @@ export function HomePublicOwnerContext({ item, locale }: { item: FeedItem; local
           <p className="text-muted-foreground">{m.home_owner_curator_unavailable({}, options)}</p>
         )
       ) : null}
-      <p className="text-muted-foreground">{m.home_owner_follow_context({}, options)}</p>
     </div>
   );
 }
@@ -204,19 +204,22 @@ export function HomePublicOwnerActions({
   const options = { locale: locale as Locale };
   const href = homeFeedDestination(item, locale);
   const renderFollow = useContext(HomeOwnerFollowsContext);
+  if (!href) return null;
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-2" data-home-public-owner-actions>
-      {href ? (
-        <a
-          href={href}
-          className={cn(
-            buttonVariants({ variant: 'outline', size: 'sm' }),
-            'h-auto min-h-6 max-w-full whitespace-normal',
-          )}
-        >
-          {m.home_card_open({ title: homeFeedTitle(item, locale) }, options)}
-        </a>
-      ) : null}
+    <div className="flex w-full min-w-0 flex-wrap items-center gap-2" data-home-public-owner-actions>
+      <a
+        href={href}
+        className={cn(
+          buttonVariants({ variant: 'secondary', size: 'sm' }),
+          'h-auto min-h-8 max-w-full whitespace-normal',
+        )}
+      >
+        {item.destination.kind === 'realm'
+          ? m.rw_home_visit_realm({}, options)
+          : m.rw_home_open_collection({}, options)}
+        <span className="sr-only"> {homeFeedTitle(item, locale)}</span>
+        <ChevronRight aria-hidden className="size-4 shrink-0" />
+      </a>
       {signedIn
         ? (renderFollow?.(item) ?? (
             <p role="status" className="text-sm text-muted-foreground">
@@ -224,7 +227,10 @@ export function HomePublicOwnerActions({
             </p>
           ))
         : null}
-      {children}
+      <div className="ms-auto flex min-w-0 items-center">{children}</div>
+      <p className="basis-full text-xs leading-relaxed text-muted-foreground">
+        {m.home_owner_follow_context({}, options)}
+      </p>
     </div>
   );
 }

@@ -7,6 +7,44 @@ keep their existing APIs and authority. A selected scalar `schema:name` statemen
 Scripts and agents can use the [on-demand importer](../services/importer/README.md#on-demand-contribution)
 to submit a cited candidate through the same native proposal API.
 
+## Choosing a creation page
+
+At `/{locale}/catalogue/new`, a contributor can search all released Types by name prefix or exact ID, or
+follow a named shortcut. The four groups describe tasks. Links are existing standalone creation destinations
+and make no assertion about availability or permission. A work or ISBN is still required for Publication.
+A related-work visit keeps its offered targets and return controls separate from the standalone directory.
+
+The [desktop reference review of 2026-12-12](../ref/web/reference-structure.md#outside-references) found
+named groups of links in LINUX DO and a visible selected category beside GitHub Discussions results.
+Use those two patterns to make the first choice easy to scan and to keep the current Type identifiable
+when the search is reopened. Show two groups across on wide screens and one on phones. Each link wraps
+within its row. The shortcuts add no reads, counts or per-Type sections.
+
+The direct form opens after an exact current descriptor read. A specialist Type opens its editor in a new
+tab and leaves the generic draft in place. Change type reopens the last search and cursor. Escape returns
+focus to that control. A failed choice leaves the prior selection intact. Keyboard Add a language focuses
+the new language input. On wide screens the name sits beside its data language and the description beside
+aliases. On phones the same controls stack in reading order. A separate review precedes the generic write.
+A standalone editor links back to Subject types through normal departure protection. Visits carrying work,
+series or private handoff context retain their own navigation.
+
+### Creation regression matrix
+
+Exercise the localized routes at 390 × 844 and 1280 × 900. Use the [Create Subject stories](../apps/web/src/stories/catalogue-create.stories.tsx)
+for entry, directory and review, then the specialist examples for their own fields and admission. Confirm Back,
+reload and authority changes in the mounted application. Each row below is an acceptance requirement.
+
+| Visit under `/catalogue/` | What to verify |
+| --- | --- |
+| `new` → `literary`, `manga`, `story-arc`, `character` | Reach all four by keyboard. Identify the work, series, volume or independent identity. Return from Manga to the grouped directory. A work-bound visit keeps its source. |
+| `new` → `screen`, `game`, `addon` | Preserve season and episode choices, release-specific fields and allowed base-work targets. Switching Type keeps the owning editor's draft policy. |
+| `new` → `people`, `concept`, `recipe` | Keep people and organizations distinct, retain classification and credit handoffs, and require current recipe review. |
+| `new` → `album`, `music-context`, `file` | Check album review, configured music Types, files and release groups. Empty or withdrawn definitions grant no write. |
+| `publication?work=…` or `publication?isbn=…` | Resolve the work before review. Return to that work and retain exact-ID recovery. No unbound shortcut. |
+| `new` with a generic Type | Compare sparse, delayed, failed, stale, empty and long multilingual results. Change Type and cancel. Edit a language from review. Retain the draft through rejection and retry the exact command after uncertain delivery. |
+| `new` as guest or refused contributor | Search for matches without a write. Sign-in returns to the localized visit. Recheck authority on confirmation. A failed match search requires explicit acknowledgement. |
+| `new?relatedWorkHandoff=…` | Reject expired and foreign visits. An admitted visit retains exact relation targets, its source and the return to the private draft. |
+
 ## Browser flow: direct generic identity intake
 
 The direct `/{locale}/catalogue/new` visit asks for the current released Type and explicit data language, then

@@ -1,5 +1,33 @@
 # Buyer history navigation
 
+## Review an offer and recover a purchase
+
+A buyer can identify the purchased edition, check a payment and try to read without treating any one of
+those steps as proof of the next. The [Apple and Gumroad comparison](../../../../docs/research/commerce-ownership-entitlements-benefits.md)
+of 2026-10-31 explains why a receipt can survive loss of access and why Library membership cannot grant use.
+[Commerce](../../../../docs/commerce.md) owns the monetary and authorization rules.
+
+- On the Subject, lead with the supplied offers. Inspect a single offer or compare two on the same received
+  page. Clearing the selection returns focus to its first row. Full review shows the captured edition, licence,
+  acquisition terms, price, currency, tax treatment and revision before Buy. A keyboard purchase that needs
+  recovery announces the outcome before the next control. A changed revision requires a fresh review.
+- Orders identifies each payment by its recorded title, settlement and placement time. Purchased access
+  identifies each grant by the disclosed Subject, grant time and current state. Each row opens its own exact
+  record. Cross-links preserve both positions without carrying a checkout result or authorizing the target.
+- On a phone, show identity, current action or recovery, historical facts and supporting terms in that order.
+  With room for two columns, put the receipt or grant history beside the action. Show recorded unit evidence
+  and technical identifiers on request. Keep unknown amounts and revoked status visible without expanding.
+- A paid receipt can retry an unavailable access read in place only for a mapped benefit with an associated
+  entitlement. Otherwise refresh the record. A conflicting revocation marker rules out the reader. Only actual
+  grant and revocation timestamps belong in access history. Neither polling nor requesting reconciliation
+  creates an event or changes the recorded money.
+
+Check a repeated title with different outcomes, a changed offer, a refund and a later access page through
+its receipt and back at desktop and phone widths. Use the routed Commerce stories and repeat with keyboard
+input, long text and a denied read. The checks must preserve the bounds and visit rules below.
+
+## Window ownership
+
 Decision: stage coordinate-only intent and commit predecessors after the exact current-reader ready response;
 retain the existing address-bound buyer origin and leave cross-route visit custody with its lifecycle owner.
 

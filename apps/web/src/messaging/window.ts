@@ -1,3 +1,4 @@
+import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { useInfiniteQuery, useQueryClient, type QueryClient, type QueryFilters } from '@tanstack/react-query';
 import type { Page, Result } from './model';
 
@@ -46,6 +47,7 @@ export function useMessagingWindow<T extends Page<unknown>>(
     // Reconcile moved inbox rows and redactions with complete pages. Spread background work over the loaded window.
     refetchInterval: (query) => refreshInterval * (query.state.data?.pages.length || 1),
   });
+  useLoadingFeedback(query.isFetchingNextPage);
   const pages = query.data?.pages ?? [];
   const fault = pages.find((page) => page.result.kind === 'closed' || page.result.kind === 'denied');
   const first = fault?.result ?? pages[0]?.result ?? (query.isError ? { kind: 'unavailable' as const } : undefined);

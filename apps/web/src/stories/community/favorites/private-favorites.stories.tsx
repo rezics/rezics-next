@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { useState } from 'react';
 import type { FavoriteEntry, FavoriteSort } from '@rezics/client';
+import { PageStory, PatternStory } from '../../page';
 import { FavoritesList } from '../../../favorites/list';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -30,8 +31,26 @@ const entries: FavoriteEntry[] = [
   },
 ];
 
-function PrivateFavoritesFixture({ empty = false }: { empty?: boolean }) {
-  const [saved, setSaved] = useState(empty ? [] : entries);
+function PrivateFavoritesFixture({ empty = false, readOnly = false }: { empty?: boolean; readOnly?: boolean }) {
+  const [saved, setSaved] = useState(
+    empty
+      ? []
+      : readOnly
+        ? [
+            ...entries,
+            {
+              ...entries[0]!,
+              id: 'edition-discussion',
+              note: 'Follow up with the revised translation and the editor’s footnotes. Compare the two printings before responding.',
+              target: {
+                threadId: 'discussion-3',
+                postId: null,
+                title: 'How did the annotated edition change the final chapter of The Book of Lost Languages?',
+              },
+            },
+          ]
+        : entries,
+  );
   const [sort, setSort] = useState<FavoriteSort>('manual');
   const visible =
     sort === 'manual'
@@ -42,33 +61,37 @@ function PrivateFavoritesFixture({ empty = false }: { empty?: boolean }) {
             : right.createdAt.localeCompare(left.createdAt),
         );
   return (
-    <FavoritesList
-      entries={visible}
-      sort={sort}
-      loading={false}
-      updating={false}
-      failed={false}
-      hasPrevious={false}
-      hasNext={false}
-      canUpdate
-      canRemove
-      onSort={setSort}
-      onPrevious={() => {}}
-      onNext={() => {}}
-      onCommand={(command, onSuccess) => {
-        setSaved((current) => {
-          if (command.kind === 'remove') return current.filter((entry) => entry.id !== command.id);
-          if (command.kind === 'move') {
-            const moving = current.find((entry) => entry.id === command.id);
-            return moving ? [moving, ...current.filter((entry) => entry !== moving)] : current;
-          }
-          if (command.kind === 'annotate')
-            return current.map((entry) => (entry.id === command.id ? { ...entry, note: command.note } : entry));
-          return current;
-        });
-        onSuccess?.();
-      }}
-    />
+    <PatternStory path="/favorites" visitor="Signed In">
+      <main className="px-4 py-6">
+        <FavoritesList
+          entries={visible}
+          sort={sort}
+          loading={false}
+          updating={false}
+          failed={false}
+          hasPrevious={false}
+          hasNext={false}
+          canUpdate={!readOnly}
+          canRemove={!readOnly}
+          onSort={setSort}
+          onPrevious={() => {}}
+          onNext={() => {}}
+          onCommand={(command, onSuccess) => {
+            setSaved((current) => {
+              if (command.kind === 'remove') return current.filter((entry) => entry.id !== command.id);
+              if (command.kind === 'move') {
+                const moving = current.find((entry) => entry.id === command.id);
+                return moving ? [moving, ...current.filter((entry) => entry !== moving)] : current;
+              }
+              if (command.kind === 'annotate')
+                return current.map((entry) => (entry.id === command.id ? { ...entry, note: command.note } : entry));
+              return current;
+            });
+            onSuccess?.();
+          }}
+        />
+      </main>
+    </PatternStory>
   );
 }
 
@@ -84,7 +107,7 @@ type Story = StoryObj<typeof meta>;
 export const PrivateList: Story = {
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
-    const discussion = canvas.getByRole('link', { name: 'Reading Field Notes' });
+    const discussion = await canvas.findByRole('link', { name: 'Reading Field Notes' });
     const post = canvas.getByRole('link', { name: m.favorites_post_in({ title: 'Reading Field Notes' }) });
     await expect(discussion).toHaveAttribute('href', `/${getLocale()}/threads/discussion-1/reading-field-notes`);
     await expect(post).toHaveAttribute(
@@ -110,8 +133,43 @@ export const PrivateList: Story = {
     await userEvent.selectOptions(canvas.getByLabelText(m.favorites_sort()), 'newest');
     await expect(canvas.getAllByRole('listitem')[0]).toContainElement(post);
     await userEvent.click(ownEntry.getByRole('button', { name: m.favorites_remove() }));
+    await userEvent.click(ownEntry.getByRole('button', { name: m.rw_personal_undo() }));
+    await expect(ownEntry.getByRole('button', { name: m.favorites_remove() })).toHaveFocus();
+    await expect(ownEntry.getByText('Keep for my next visit.')).toBeVisible();
+    await userEvent.keyboard('{Enter}');
+    await userEvent.click(ownEntry.getByRole('button', { name: m.rw_personal_confirm() }));
     await expect(canvas.queryByText('Keep for my next visit.')).toBeNull();
   },
 };
 
-export const Empty: Story = { args: { empty: true } };
+export const Empty: Story = {
+  args: { empty: true },
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByRole('link', { name: m.board_directory_discussion() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/discussions`,
+    );
+  },
+};
+
+export const ReadOnlyPhone: Story = {
+  args: { readOnly: true },
+  globals: { viewport: { value: 'phone390' } },
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByText(/How did the annotated edition/)).toBeVisible();
+    await expect(canvas.queryByRole('button')).toBeNull();
+    await userEvent.selectOptions(canvas.getByLabelText(m.favorites_sort()), 'oldest');
+    await expect(canvas.getAllByRole('heading', { level: 2 })).toHaveLength(3);
+    await expect(canvas.getAllByRole('listitem')[0]).toHaveTextContent(m.favorites_content_unavailable());
+  },
+};
+
+export const Closed: Story = {
+  parameters: { admitted: [] },
+  render: () => <PageStory path="/favorites?sort=newest" visitor="Signed In" credentialMode="session" />,
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByRole('heading', { name: m.platform_closed_heading() })).toBeVisible();
+    await expect(canvas.queryByLabelText(m.favorites_sort())).toBeNull();
+    await expect(canvas.queryByRole('textbox', { name: m.favorites_private_note() })).toBeNull();
+  },
+};

@@ -53,3 +53,45 @@ export function geoReviewSearch(raw: Record<string, unknown>): GeoReviewSearch {
   const candidate = geoReviewId(raw.candidate);
   return { ...(subject ? { subject } : {}), ...(candidate ? { candidate } : {}) };
 }
+
+/** Freeze the exact reviewed operands before allocating the command key. */
+export function reviewAdoption(
+  candidate: GeoReviewCandidate,
+  form: FormData,
+  boundary?: GeoPlaceBoundaryCandidate,
+): GeoReviewAdoption | undefined {
+  const { snapshot, subjectId, candidateId, currentVersionId } = candidate;
+  const choice = form.get('geometry');
+  let geometry: GeoReviewAdoption['geometry'];
+  if (choice === 'none') geometry = null;
+  else if (choice === 'boundary' && boundary?.subjectId === subjectId) {
+    geometry = { boundaryCandidateId: boundary.boundaryCandidateId };
+  } else if (typeof choice === 'string' && snapshot.points.some((point) => point.claimId === choice)) {
+    geometry = { claimId: choice };
+  } else {
+    return;
+  }
+  const previous = form.get('previous-source');
+  const previousSourceSubjectId = geoReviewId(previous);
+  const parents: GeoReviewAdoption['parents'] = [];
+  for (const parent of snapshot.parents) {
+    const written = form.get(parent.claimId);
+    if (written === '') continue;
+    const parentId = geoReviewId(written);
+    if (!parentId || parentId === subjectId || parents.some((item) => item.subjectId === parentId)) {
+      return;
+    }
+    parents.push({ subjectId: parentId, claimId: parent.claimId });
+  }
+  if (previous !== '' && (!previousSourceSubjectId || previousSourceSubjectId === subjectId)) {
+    return;
+  }
+  return {
+    subjectId,
+    candidateId,
+    expectedVersionId: currentVersionId,
+    ...(previousSourceSubjectId ? { previousSourceSubjectId } : {}),
+    parents,
+    geometry,
+  };
+}

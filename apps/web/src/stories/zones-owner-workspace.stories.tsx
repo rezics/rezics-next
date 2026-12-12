@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo, useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 import { ZonesOwnerWorkspace } from '../features/zones/manage/workspace';
-import { zonesFixture, type Scenario } from '../features/zones/manage/fixtures';
+import { fixtureZone, zonesFixture, type Scenario } from '../features/zones/manage/fixtures';
 import type { ListOutcome } from '../features/zones/manage/model';
 import { zonesNavigation } from '../features/zones/manage/navigation';
 import { m } from '../paraglide/messages.js';
@@ -18,7 +18,14 @@ function WorkspaceStory({ scenario = 'list' }: { scenario?: Scenario | 'loading'
     if (scenario === 'loading') return null;
     if (['denied', 'actor', 'closed', 'missing', 'stale', 'unavailable'].includes(scenario))
       return { kind: scenario as Exclude<ListOutcome['kind'], 'ready'> };
-    return fixture.initial();
+    const supplied = fixture.initial();
+    if (scenario === 'list') {
+      const [first, second] = supplied.page.zones;
+      first!.labels = { en: 'Night Train · Editions and translations', ja: '夜行列車の版と翻訳' };
+      second!.labels = { en: 'A guide to winter reading', 'zh-Hant': '冬季閱讀指南' };
+      second!.navigation = [{ route: '' }];
+    }
+    return supplied;
   });
   return (
     <PatternStory path={`/my/zones?deleted=${deleted}`} visitor="Signed In">
@@ -27,6 +34,19 @@ function WorkspaceStory({ scenario = 'list' }: { scenario?: Scenario | 'loading'
           locale={locale}
           input={{ deleted }}
           outcome={outcome}
+          duplicateLayout={{
+            submit: async (command) => ({
+              kind: 'saved',
+              zone: {
+                ...fixtureZone(),
+                id: '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e88',
+                revision: '1',
+                labels: command.labels,
+                primaryLanguage: command.primaryLanguage,
+              },
+            }),
+            navigate: () => {},
+          }}
           onChange={fixture.change}
           onReload={async () => setOutcome(await fixture.list({ deleted }))}
         />
@@ -67,10 +87,33 @@ export const List: Story = {
     await userEvent.tab();
     expect(row.getByRole('link', { name: m.zones_owner_configure() })).toHaveFocus();
     await userEvent.tab();
+    expect(row.getByRole('button', { name: m.zones_duplicate_layout() })).toHaveFocus();
+    await userEvent.tab();
     expect(row.getByRole('button', { name: m.zones_owner_trash_action() })).toHaveFocus();
+    await expect(
+      row.getByText(m.rw_curation_visible_pages({ count: new Intl.NumberFormat(getLocale()).format(2) })),
+    ).toBeVisible();
   },
 };
 
+export const DuplicateLayout: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const [duplicate] = await canvas.findAllByRole('button', { name: m.zones_duplicate_layout() });
+    duplicate!.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await canvas.findByRole('heading', { level: 1, name: m.zones_duplicate_layout() })).toHaveFocus();
+    await expect(canvas.queryByRole('combobox', { name: m.zones_create_starter() })).toBeNull();
+    const field = canvas.getByRole('textbox', { name: m.zone_name_primary() });
+    await expect(field).toHaveValue('');
+    await userEvent.type(field, 'Night Train · Translation workshop');
+    await userEvent.click(canvas.getByRole('button', { name: m.zones_create_submit() }));
+    await expect(await canvas.findByRole('link', { name: m.zones_owner_configure() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/my/zones/0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e88/edit`,
+    );
+  },
+};
 export const Empty: Story = { args: { scenario: 'empty' } };
 export const Trash: Story = {
   args: { scenario: 'trash' },

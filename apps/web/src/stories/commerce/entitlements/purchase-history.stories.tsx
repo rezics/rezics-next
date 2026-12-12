@@ -11,6 +11,7 @@ import {
 } from '../../../kernel/fake/entitlements';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
+import { setMappedCheckoutStory, setReceiptMoneyStory } from '../../../kernel/fake/checkout';
 import { PageStory } from '../../page';
 import recordedReceipt from '../../../kernel/recorded/order-paid.json';
 
@@ -32,7 +33,7 @@ function EntitlementsStory({
   path?: string;
 }) {
   setEntitlementStoryMode(mode);
-  return <PageStory visitor="Signed In" path={path} />;
+  return <PageStory visitor="Signed In" credentialMode="session" path={path} />;
 }
 const ready = async ({ canvasElement }: { canvasElement: HTMLElement }) => {
   await within(canvasElement).findByRole('heading', { level: 1, name: m.entitlements_heading() });
@@ -43,10 +44,10 @@ export const Active: Story = {
   async play(context) {
     await ready(context);
     const canvas = within(context.canvasElement);
-    const link = await canvas.findByRole('link', { name: m.entitlements_open({ title: 'The Little Prince' }) });
+    const link = await canvas.findByRole('link', { name: 'The Little Prince' });
     await expect(link).toHaveAttribute('href', `/${getLocale()}/entitlements/${activeEntitlement.id}`);
     await userEvent.tab();
-    await expect(await canvas.findByRole('link', { name: m.entitlements_next() })).toHaveAttribute(
+    await expect(await canvas.findByRole('link', { name: m.buyer_history_next() })).toHaveAttribute(
       'href',
       `/${getLocale()}/entitlements?cursor=story-signed-cursor`,
     );
@@ -78,7 +79,7 @@ export const Retry: Story = {
   render: () => <EntitlementsStory mode="retry" />,
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole('button', { name: m.entitlements_retry() }));
+    await userEvent.click(await canvas.findByRole('button', { name: m.buyer_history_retry() }));
     await canvas.findByText(m.entitlements_active());
     await expect(canvas.queryByText(m.entitlements_unavailable())).not.toBeInTheDocument();
   },
@@ -97,11 +98,11 @@ export const LaterPageEmpty: Story = {
     const canvas = within(canvasElement);
     await expect(await canvas.findByText(m.entitlements_page_empty())).toBeVisible();
     await expect(canvas.queryByText(m.entitlements_empty())).toBeNull();
-    await expect(canvas.getByRole('link', { name: m.entitlements_restart() })).toHaveAttribute(
+    await expect(canvas.getByRole('link', { name: m.buyer_history_first() })).toHaveAttribute(
       'href',
       `/${getLocale()}/entitlements`,
     );
-    await expect(canvas.queryByRole('link', { name: m.entitlements_next() })).toBeNull();
+    await expect(canvas.queryByRole('link', { name: m.buyer_history_next() })).toBeNull();
   },
 };
 export const LaterPageEmptyWithNext: Story = {
@@ -119,11 +120,11 @@ export const LaterPageEmptyWithNext: Story = {
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
     await expect(canvas.getByText(m.entitlements_page_empty())).toBeVisible();
-    await expect(canvas.getByRole('link', { name: m.entitlements_restart() })).toHaveAttribute(
+    await expect(canvas.getByRole('link', { name: m.buyer_history_first() })).toHaveAttribute(
       'href',
       `/${getLocale()}/entitlements`,
     );
-    await expect(canvas.getByRole('link', { name: m.entitlements_next() })).toHaveAttribute(
+    await expect(canvas.getByRole('link', { name: m.buyer_history_next() })).toHaveAttribute(
       'href',
       `/${getLocale()}/entitlements?cursor=${encodeURIComponent('story-signed/+?=next')}`,
     );
@@ -139,10 +140,58 @@ export const MappedFixedEdition: Story = {
     await ready(context);
     const canvas = within(context.canvasElement);
     await canvas.findByText(m.benefit_heading());
-    await expect(
-      canvas.getByRole('link', { name: m.entitlements_open({ title: 'The Little Prince' }) }),
-    ).toHaveAttribute('href', `/${getLocale()}/entitlements/${activeEntitlement.id}`);
+    await expect(canvas.getByRole('link', { name: 'The Little Prince' })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/entitlements/${activeEntitlement.id}`,
+    );
     await expect(canvas.queryByRole('link', { name: m.benefit_open_reader() })).toBeNull();
+  },
+};
+
+export const InspectAccessAndReturn: Story = {
+  name: 'From a later access page to its receipt and back',
+  tags: ['interaction'],
+  beforeEach() {
+    setMappedCheckoutStory(true);
+    setReceiptMoneyStory(true);
+    return () => {
+      setMappedCheckoutStory(false);
+      setReceiptMoneyStory(false);
+      setEntitlementStoryMode('active');
+    };
+  },
+  render: () => <EntitlementsStory mode="mapped" path="/entitlements?cursor=access-window&ordersCursor=order-window" />,
+  async play({ canvasElement }) {
+    const canvas = within(canvasElement);
+    const entry = await canvas.findByRole('link', { name: 'The Little Prince' });
+    const suffix = '?ordersCursor=order-window&entitlementsCursor=access-window';
+    await expect(entry).toHaveAttribute('href', `/${getLocale()}/entitlements/${activeEntitlement.id}${suffix}`);
+    entry.focus();
+    await userEvent.keyboard('{Enter}');
+    await canvas.findByRole('heading', { name: m.rw_buyer_access_history() });
+    await expect(canvas.getByRole('link', { name: m.benefit_open_reader() })).toBeVisible();
+    const receipt = canvas.getByRole('link', { name: m.order_receipt() });
+    await expect(receipt).toHaveAttribute('href', `/${getLocale()}/orders/${activeEntitlement.orderId}${suffix}`);
+    await userEvent.click(receipt);
+    await canvas.findByRole('heading', { name: m.order_paid() });
+    const order = within(canvas.getByRole('main'));
+    await expect(order.getByRole('link', { name: m.nav_orders() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/orders?cursor=order-window&entitlementsCursor=access-window`,
+    );
+    await userEvent.click(order.getByRole('link', { name: m.entitlements_detail_heading() }));
+    await canvas.findByRole('heading', { name: m.rw_buyer_access_history() });
+    const history = within(canvas.getByRole('main')).getByRole('link', { name: m.entitlements_heading() });
+    await expect(history).toHaveAttribute(
+      'href',
+      `/${getLocale()}/entitlements?cursor=access-window&ordersCursor=order-window`,
+    );
+    await userEvent.click(history);
+    await canvas.findByRole('heading', { name: m.entitlements_heading(), level: 1 });
+    await expect(await canvas.findByRole('link', { name: 'The Little Prince' })).toHaveAttribute(
+      'href',
+      entry.getAttribute('href'),
+    );
   },
 };
 
@@ -192,7 +241,7 @@ export const MixedAccessRecords: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getAllByRole('listitem')).toHaveLength(5);
     await expect(canvas.getByText(m.entitlements_revoked())).toBeVisible();
-    await expect(canvas.getByText(m.entitlements_hidden_subject())).toBeVisible();
+    await expect(canvas.getByRole('heading', { name: m.entitlements_hidden_subject() })).toBeVisible();
     await expect(canvas.getByRole('link', { name: m.buyer_history_next() })).toBeVisible();
   },
 };

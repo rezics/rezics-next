@@ -115,24 +115,89 @@ async function inspectLongTitle({ canvasElement }: { canvasElement: HTMLElement 
   if (page.kind !== 'ready') throw new Error('Expected illustrative offers');
   const offer = page.offers[0]!;
   const link = within(canvasElement).getByRole('link', {
-    name: m.subject_purchase_review_offer({ title: offer.title }),
+    name: m.subject_purchase_review_offer({ title: offer.title }).trim(),
   });
   await expect(link).toHaveAttribute('href', `/${getLocale()}/offers/${offer.id}`);
   const row = link.closest('li')!;
-  await expect(within(row).getByRole('heading', { name: offer.title })).toHaveClass('line-clamp-2');
+  await expect(within(row).getByRole('heading', { name: offer.title.trim() })).toHaveStyle({
+    '-webkit-line-clamp': '2',
+  });
   await expect(row).toHaveTextContent(
-    formatMinorAmount(getLocale(), offer.currency, offer.unitAmountMinor, offer.moneyUnit)!,
+    formatMinorAmount(getLocale(), offer.currency, offer.unitAmountMinor, offer.moneyUnit, 'summary')!,
   );
-  await expect(within(row).getByText(m.creator_offers_active(), { exact: true })).toBeVisible();
+  await expect(within(row).getByText(m.benefit_heading(), { exact: true })).toBeVisible();
   const details = row.querySelector('details')!;
   await expect(details).not.toHaveAttribute('open');
   await userEvent.click(within(row).getByText(m.commerce_full_title(), { exact: true }));
   await expect(details).toHaveAttribute('open');
-  await expect(details.querySelector('p')).toHaveTextContent(offer.title);
+  await expect(details.querySelector('p')).toHaveTextContent(offer.title.trim());
   await userEvent.click(within(row).getByText(m.commerce_full_title(), { exact: true }));
   await expect(details).not.toHaveAttribute('open');
+  await expect(row.querySelector('[aria-pressed]')).toBeNull();
+  const inspect = within(row).getByRole('button', {
+    name: m
+      .subject_choice_inspect_label({
+        title: offer.title,
+        id: offer.id,
+        revision: offer.revision,
+      })
+      .replace(/\s+/g, ' ')
+      .trim(),
+  });
+  inspect.focus();
+  await userEvent.keyboard('{Enter}');
+  const heading = await within(canvasElement).findByRole('heading', { level: 2, name: offer.title.trim() });
+  await expect(heading).toHaveFocus();
+  await userEvent.keyboard('{Escape}');
+  await expect(inspect).toHaveFocus();
 }
 export const LongTitle: Story = { render: () => <PurchaseStory state="long-title" />, play: inspectLongTitle };
+export const CompareOffers: Story = {
+  name: 'Compare two proposals for the same edition',
+  tags: ['interaction'],
+  render: () => (
+    <main className="mx-auto max-w-4xl p-4 sm:p-8">
+      <h1 className="text-2xl font-semibold">The Little Prince</h1>
+      <SubjectOffersView
+        locale={getLocale()}
+        page={{
+          kind: 'ready',
+          projectionState: 'ready',
+          next: null,
+          offers: [
+            subjectOfferFixture,
+            {
+              ...subjectOfferFixture,
+              id: '0192f3a0-6c1e-7b2a-9d4e-000000000071',
+              title: 'The Little Prince · Illustrated anniversary release',
+              revision: 1,
+              currency: 'eur',
+              unitAmountMinor: 1150,
+            },
+          ],
+        }}
+      />
+    </main>
+  ),
+  async play({ canvasElement }) {
+    const view = within(canvasElement);
+    const [first, second] = view.getAllByRole('button', { pressed: false });
+    await userEvent.click(second!);
+    const compare = view.getByRole('button', { name: m.subject_choice_compare() });
+    await expect(compare).toBeDisabled();
+    await userEvent.click(first!);
+    await userEvent.click(compare);
+    const region = within(await view.findByRole('region', { name: m.subject_choice_compare_heading() }));
+    await expect(region.getByRole('heading', { name: m.subject_choice_compare_heading() })).toHaveFocus();
+    await expect(region.getByText(m.subject_choice_same_edition())).toBeVisible();
+    await expect(region.getAllByRole('article')[0]).toHaveTextContent('Illustrated anniversary release');
+    await userEvent.click(region.getByRole('button', { name: m.subject_choice_clear() }));
+    await expect(second).toHaveFocus();
+    await expect(view.queryByRole('button', { name: m.subject_choice_compare() })).toBeNull();
+    await expect(view.queryByRole('button', { name: m.offer_buy() })).toBeNull();
+  },
+};
+
 export const MappedPriceUnknown: Story = { render: () => <PurchaseStory state="mapped-price-unknown" signedIn /> };
 export const UnknownMapping: Story = { render: () => <PurchaseStory state="unknown-mapping" /> };
 export const ActualAdapterUnavailable: Story = {
