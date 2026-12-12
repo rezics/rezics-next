@@ -125,7 +125,7 @@ function ImagePreview({
           {m.realm_appearance_retry_image_preview()}
         </Button>
       ) : null}
-      {value ? <ImageCredit image={value} loaded={loaded} /> : null}
+      {value && loaded ? <ImageCredit full image={value} slot={banner ? 'banner' : 'avatar'} /> : null}
     </div>
   );
 }

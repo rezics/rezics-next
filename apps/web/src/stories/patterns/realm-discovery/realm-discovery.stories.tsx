@@ -91,11 +91,8 @@ export const ComposedRows: Story = {
     const primary = await view.findByRole('link', { name: composedAvatarRealm.name });
     await expect(primary).toHaveAttribute('href', expect.stringContaining(`/realms/${composedAvatarRealm.realmId}`));
     await expect(view.getByText(composedAvatarRealm.description)).toBeVisible();
-    await expect(view.getByRole('link', { name: 'Commons source' })).toHaveAttribute(
-      'href',
-      'https://commons.wikimedia.org/wiki/File:Garden.jpg',
-    );
-    await expect(view.getByText('CC BY-SA 4.0')).toBeVisible();
+    await expect(view.queryByRole('link', { name: 'Commons source' })).toBeNull();
+    await expect(canvasElement).not.toHaveTextContent('Community contributor');
     await expect(canvasElement.querySelector('[data-slot="realm-discovery-initials"]')).toHaveTextContent('OG');
     await expect(await view.findByRole('link', { name: initialsRealm.name })).toBeVisible();
 

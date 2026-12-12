@@ -1,4 +1,3 @@
-import { CoverCredit } from '../shell/cover-credit';
 import { ContentItem } from '@rezics/ui/content-item';
 import { Cover } from '@rezics/ui/cover';
 import { coverSrc } from '../media/cover-src';
@@ -64,7 +63,6 @@ export function AccountResultRow({
             <bdi className="break-words">@{account.handle}</bdi>
           ) : null}
           {account.automated ? <span>{m.discovery_account_automated({}, options)}</span> : null}
-          <CoverCredit cover={account.avatar} locale={locale} />
           {verified && (
             <a
               className="text-primary underline underline-offset-4"

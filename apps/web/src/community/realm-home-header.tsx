@@ -1,6 +1,7 @@
-import { needsImageCredit } from '@rezics/ui/cover';
 import { useId, type ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
+import { ImageSources } from '../shell/cover-credit';
 import { realmRulesAnchor } from './realm-destination';
 import type { RealmHome } from './realm-page-model';
 import {
@@ -101,11 +102,8 @@ export function RealmHomeDetails({
   const localHeadingId = useId();
   const rulesHeadingId = rulesTarget ? realmRulesAnchor : localHeadingId;
   const community = realm.presentation?.state === 'available' ? realm.presentation.value : null;
-  const avatar = community?.avatar.state === 'available' ? community.avatar.value : null;
   const banner = community?.banner.state === 'available' ? community.banner.value : null;
   const description = community ? community.description : realm.summary;
-  const avatarCredit = avatar && needsImageCredit(avatar.credit);
-  const bannerCredit = banner && needsImageCredit(banner.credit);
   return (
     <div className="grid min-w-0 gap-5">
       {showBanner && banner ? (
@@ -129,12 +127,20 @@ export function RealmHomeDetails({
         </RulesHeading>
         <CommunityRules rules={community?.rules} />
       </section>
-      {avatarCredit || bannerCredit ? (
-        <aside className="min-w-0 space-y-3 [&_a]:max-w-full [&_a]:whitespace-normal">
-          {avatarCredit ? <ImageCredit image={avatar} /> : null}
-          {bannerCredit ? <ImageCredit image={banner} /> : null}
-        </aside>
-      ) : null}
     </div>
+  );
+}
+
+export function RealmImageSources({ realm }: { realm: RealmHome }) {
+  if (realm.presentation?.state !== 'available') return null;
+  const community = realm.presentation.value;
+  const avatar = community.avatar.state === 'available' ? community.avatar.value : null;
+  const banner = community.banner.state === 'available' ? community.banner.value : null;
+  if (!avatar?.credit && !banner?.credit) return null;
+  return (
+    <ImageSources locale={getLocale()}>
+      {avatar?.credit ? <ImageCredit image={avatar} slot="avatar" /> : null}
+      {banner?.credit ? <ImageCredit image={banner} slot="banner" /> : null}
+    </ImageSources>
   );
 }

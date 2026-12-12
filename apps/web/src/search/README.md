@@ -399,9 +399,10 @@ entry, search, reader, locale and cursor. The composer holds focus while results
 focus returns once to the unique matching primary link or to Results if the match is missing or ambiguous.
 Another interaction retires the handoff. The overlay retains its own scroll restoration.
 
-The overlay keeps refresh and any catch-up warning in view. On a ready page with rating controls, About these
-results includes the index status and rating explanation. Window navigation appears for a continuation or a
-page with a next cursor.
+Search keeps refresh and any catch-up warning in view. About these results holds the executed criteria,
+other index status and, in the overlay, rating help. Window navigation appears for continuation, history
+or recovery. A failed refresh can keep admitted rows beside a single recovery action. It never presents
+a failed read as an empty result.
 
 Query, ordered languages, predicates, scope and rating population remain in every window address. Activated page
 navigation owns one request-keyed focus handoff to surviving navigation/recovery or the named result region; reader,

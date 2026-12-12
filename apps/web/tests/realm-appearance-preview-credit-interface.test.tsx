@@ -10,15 +10,24 @@ const credited = {
     rightsHolder: 'A. Maker',
     via: { name: 'Openverse', url: 'https://images.example/photo' },
     license: 'CC BY 4.0',
+    obligations: [],
   },
 };
 
-test('appearance image credit preserves its admitted source and waits for a loaded preview', () => {
-  const markup = renderToStaticMarkup(createElement(ImageCredit, { image: credited, loaded: true }));
-  expect(markup).toContain('© A. Maker');
-  expect(markup).toContain('href="https://images.example/photo" rel="noopener noreferrer nofollow"');
-  expect(markup).toContain('>Openverse</a>');
+test('appearance preview preserves the source name but links only a safe destination', () => {
+  const render = (value: typeof image) =>
+    renderToStaticMarkup(createElement(ImageCredit, { image: value, slot: 'avatar', full: true }));
+  const markup = render(credited);
+  expect(markup).toContain('A. Maker');
+  expect(markup).toContain('href="https://images.example/photo"');
+  expect(markup).toContain('rel="noopener noreferrer nofollow"');
+  expect(markup).toContain('Openverse');
   expect(markup).toContain('CC BY 4.0');
-  expect(renderToStaticMarkup(createElement(ImageCredit, { image: credited, loaded: false }))).toBe('');
-  expect(renderToStaticMarkup(createElement(ImageCredit, { image, loaded: true }))).toBe('');
+  const unsafe = render({
+    ...credited,
+    credit: { ...credited.credit, via: { name: 'Openverse', url: 'javascript:alert(1)' } },
+  });
+  expect(unsafe).toContain('Openverse');
+  expect(unsafe).not.toContain('href=');
+  expect(render({ ...image, credit: null })).toBe('');
 });

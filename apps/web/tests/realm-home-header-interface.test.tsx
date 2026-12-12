@@ -7,7 +7,7 @@ import { createKernelClient } from '@rezics/client';
 import * as start from '../.storybook/react-start';
 import { RealmHomeActions, type RealmFollowSession } from '../src/community/realm-home-actions';
 import type { NativeRealmHomeObservation } from '../src/community/realm-home-native';
-import { RealmHomeDetails, RealmHomeHeader } from '../src/community/realm-home-header';
+import { RealmHomeDetails, RealmHomeHeader, RealmImageSources } from '../src/community/realm-home-header';
 import type { RealmPresentationImage } from '../src/threads/board-community-source';
 import type { RealmAppearanceSnapshot } from '../src/community/realm-presentation';
 import {
@@ -38,8 +38,8 @@ const avatar: RealmPresentationImage = {
   credit: {
     rightsHolder: `Avatar illustrator — ${'UnbrokenCredit'.repeat(14)}`,
     via: { name: 'Avatar original source', url: 'https://example.org/avatar' },
-    license: 'CC-BY-4.0',
-    obligations: ['cc:Attribution'],
+    license: 'CC0-1.0',
+    obligations: [],
   },
 };
 const banner: RealmPresentationImage = {
@@ -211,7 +211,7 @@ test('the discussion link follows current participation independently of members
   }
 });
 
-test('a confirmed zero member count remains visible and About supplies the banner credit', async () => {
+test('a confirmed zero member count remains visible and About supplies both image sources once', async () => {
   const { page } = await load('known-empty');
   const view = await render(
     <>
@@ -223,6 +223,7 @@ test('a confirmed zero member count remains visible and About supplies the banne
         participation={<button>{m.realm_join()}</button>}
       />
       <RealmHomeDetails realm={page.realm} summary showBanner rulesTarget />
+      <RealmImageSources realm={page.realm} />
     </>,
   );
   try {
@@ -243,7 +244,23 @@ test('a confirmed zero member count remains visible and About supplies the banne
     expect(header.textContent).not.toContain(description);
     expect(header.textContent).toContain(m.board_community_members({ count: 0 }));
     expect(view.document.querySelectorAll('[data-slot="community-banner-image"]')).toHaveLength(1);
-    expect(view.document.body.textContent).toContain(banner.credit!.rightsHolder);
+    for (const [image, label] of [
+      [avatar, m.realm_appearance_icon()],
+      [banner, m.realm_appearance_banner()],
+    ] as const) {
+      const credit = image.credit!;
+      expect(header.textContent).not.toContain(credit.rightsHolder);
+      const sources = view.document.querySelectorAll(`a[href="${credit.via.url}"]`);
+      expect(sources).toHaveLength(1);
+      const link = sources[0]!;
+      expect(link.textContent).toBe(credit.via.name);
+      expect(link.getAttribute('rel')).toBe('noopener noreferrer nofollow');
+      const line = link.closest('[data-cover-credit]')!;
+      expect(line.textContent).toContain(label);
+      expect(line.textContent).toContain(credit.rightsHolder);
+      expect(line.textContent).toContain(credit.license);
+      expect(target.compareDocumentPosition(link) & 4).toBe(4);
+    }
     expect(view.document.body.textContent).toContain(description);
   } finally {
     await view.close();
@@ -310,14 +327,8 @@ test('same-Realm headers have independent associations and supplied children', a
       expect(links.find((link) => link.textContent === m.board_community_rules_revision())?.getAttribute('href')).toBe(
         `/${getLocale()}/posts/${available.presentation.rules!.postId}/revisions/${available.presentation.rules!.revisionId}`,
       );
-      for (const { credit } of [avatar, banner]) {
-        const source = links.find((link) => link.textContent === credit!.via.name)!;
-        expect(source.getAttribute('href')).toBe(credit!.via.url);
-        expect(source.getAttribute('rel')).toBe('noopener noreferrer nofollow');
-        expect(source.parentElement?.textContent).toContain(credit!.rightsHolder);
-        expect(source.parentElement?.textContent).toContain(credit!.license);
-        expect(source.parentElement?.closest('a')).toBeNull();
-      }
+      expect(header.textContent).not.toContain(avatar.credit!.rightsHolder);
+      expect(header.textContent).not.toContain(banner.credit!.rightsHolder);
     }
     expect(new Set(ids).size).toBe(6);
     expect(headers[0]!.textContent).not.toContain(otherDescription);
@@ -348,6 +359,7 @@ test('hidden presentation emits no identity, images, rules, credit or supplied c
     throw new Error('A hidden participation child mounted');
   }
   expect(renderToStaticMarkup(<RealmHomeHeader realm={hidden} participation={<MustNotMount />} />)).toBe('');
+  expect(renderToStaticMarkup(<RealmImageSources realm={hidden} />)).toBe('');
 });
 
 test('missing artwork and counts preserve the public Realm and its rules state', async () => {
@@ -355,6 +367,7 @@ test('missing artwork and counts preserve the public Realm and its rules state',
     const { page, calls } = await load(state);
     if (!page.realm) throw new Error('An optional source failure hid the public Realm');
     expect(page.realm.presentation?.state).toBe(state === 'foreign-media' ? 'unavailable' : 'available');
+    expect(renderToStaticMarkup(<RealmImageSources realm={page.realm} />)).toBe('');
     const before = [...calls];
     const view = await render(<RealmHomeHeader realm={page.realm} />);
     try {

@@ -75,7 +75,7 @@ const prepare: PublicationPrepare = async ({ realmId, subjectId }) => {
             credit: {
               rightsHolder: 'Fixture artist',
               via: { name: 'Fixture source', url: 'https://example.com/cover' },
-              license: 'CC0-1.0',
+              license: 'CC-BY-4.0',
               obligations: ['cc:Attribution'],
             },
           },
@@ -228,7 +228,18 @@ export const NoCurrentDecision: Story = {
 };
 export const CurrentAdopted: Story = {
   render: () => <Example />,
-  play: ({ canvasElement }) => selectWork(canvasElement),
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    await expect(canvasElement).not.toHaveTextContent('Fixture Press');
+    await selectWork(canvasElement);
+    const preview = await view.findByText('Fixture artist');
+    await expect(view.getAllByText('Fixture artist')).toHaveLength(1);
+    await expect(preview).toBeVisible();
+    await expect(view.getByRole('link', { name: 'Fixture source' })).toHaveAttribute(
+      'href',
+      'https://example.com/cover',
+    );
+  },
 };
 export const CurrentRejected: Story = {
   render: () => <Example current="reject" />,
@@ -402,7 +413,7 @@ async function chooseLongSelection({ canvasElement }: { canvasElement: HTMLEleme
   await userEvent.type(view.getByRole('combobox', { name: m.realm_publication_choose() }), 'Kokoro');
   await userEvent.click(await within(document.body).findByRole('option'));
   const selected = view.getByRole('group', { name: m.realm_publication_selected() });
-  await expect(within(selected).getByText(m.realm_publication_original_subject())).toBeVisible();
+  await expect(within(selected).getByText('Fixture artist')).toBeVisible();
   await expect(within(selected).getByRole('heading', { level: 4 })).toHaveTextContent(
     Array(12).fill(pickText(subjects[0]!.labels, getLocale()).text).join(' · '),
   );
