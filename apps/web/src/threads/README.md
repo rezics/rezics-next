@@ -166,6 +166,10 @@ their own draft and command state; the navigation owner keeps only live predicat
 Registered drafts may supply a Leave callback so the owner can retire local continuations synchronously before router
 navigation resumes; this does not cancel a command already sent to the native authority.
 
+On the thread reader, changing the post locator or page cursor can replace an inline editor even on the same
+pathname. Router navigation and Back/Forward share the reply and edit decision for those changes. A fragment-only
+jump keeps the same post page and does not prompt.
+
 New-thread navigation compares the pathname and validated preset subject, including browser Back/Forward. Stay keeps
 the mounted draft, references, media and focus; Leave retires it and mounts the selected board/subject context with
 a fresh command key, even if search navigation reuses the loader result.
