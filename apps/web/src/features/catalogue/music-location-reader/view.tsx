@@ -57,7 +57,6 @@ export function MusicLocationReader(props: MusicLocationReaderProps) {
       <h2 id={headingId} ref={heading} tabIndex={-1} className="text-xl font-semibold">
         {m.music_context_title({}, options)}
       </h2>
-      <p className="max-w-prose text-muted-foreground">{m.music_context_intro({}, options)}</p>
       {reading.available ? (
         <MusicLocationWindow
           key={reading.key}
@@ -120,7 +119,7 @@ export function MusicLocationWindow({
   return (
     <div className="min-w-0 space-y-4 [overflow-wrap:anywhere]" aria-busy={disabled}>
       <div className="min-w-0 space-y-3">
-        {selectedDescriptor ? (
+        {retained && selectedDescriptor && selected !== page.stream?.key ? (
           <p data-slot="music-location-selected" className="min-w-0">
             <span className="font-medium">{m.music_location_selected({}, options)}</span>{' '}
             <span lang={selectedDescriptor.label.lang ?? undefined}>{selectedDescriptor.label.text}</span>
@@ -133,7 +132,7 @@ export function MusicLocationWindow({
                 key={stream.key}
                 type="button"
                 aria-pressed={stream.key === selected}
-                disabled={disabled || (stream.key === selected && !failure)}
+                disabled={disabled || stream.key === selected}
                 className={cn(buttonVariants({ variant: selected === stream.key ? 'secondary' : 'outline' }), action)}
                 onClick={() => void reading.select(stream.key)}
               >
@@ -144,13 +143,6 @@ export function MusicLocationWindow({
         ) : null}
         <div aria-live="polite" aria-atomic="true" className="space-y-2">
           {streamRequest && busy ? <p role="status">{m.music_context_loading({}, options)}</p> : null}
-          {requested && streamRequest ? (
-            <p role="status">
-              {requested.address.cursor
-                ? m.music_location_requested_continuation({}, options)
-                : m.music_location_requested_start({}, options)}
-            </p>
-          ) : null}
           {reading.restoredUnavailable ? <p>{m.music_location_stream_removed({}, options)}</p> : null}
         </div>
       </div>
@@ -160,24 +152,26 @@ export function MusicLocationWindow({
           aria-label={retained ? m.music_location_retained({}, options) : m.music_location_accepted({}, options)}
         >
           <header className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-            <p role="status" className="text-sm text-muted-foreground" data-slot="music-location-accepted">
-              {retained ? m.music_location_retained({}, options) : m.music_location_accepted({}, options)}
-            </p>
             <p className="text-lg font-semibold">
               <span>{kindLabel(page.kind, locale)}</span>
-              {page.identity.typeLabel.text ? (
+              {page.identity.typeLabel.text && page.identity.typeLabel.text !== kindLabel(page.kind, locale) ? (
                 <span lang={page.identity.typeLabel.lang ?? undefined}> · {page.identity.typeLabel.text}</span>
               ) : null}
             </p>
-            {page.stream ? (
+            {page.stream && (retained || !selectedDescriptor) ? (
               <p className="text-base font-medium" lang={page.stream.label.lang ?? undefined}>
                 {page.stream.label.text}
               </p>
             ) : null}
             {retained ? (
-              <p className="text-sm text-muted-foreground">{m.music_location_retained_help({}, options)}</p>
+              <p role="status" className="text-sm text-muted-foreground">
+                {m.music_location_retained_help({}, options)}
+              </p>
             ) : null}
           </header>
+          {page.stream?.property === 'schema:instrument' && page.rows.length > 0 && (
+            <p className="max-w-prose text-sm text-muted-foreground">{m.music_instrument_credit({}, options)}</p>
+          )}
           {page.kind === 'unsupported' ? <p role="status">{m.music_location_unsupported({}, options)}</p> : null}
           {page.stream ? (
             <>
@@ -288,7 +282,7 @@ export function MusicLocationWindow({
           ) : null}
         </section>
       ) : null}
-      {page?.stream ? (
+      {page?.stream && (reading.previous || page.next || accepted?.address.cursor || continuationRequest) ? (
         <section className="min-w-0 space-y-3 border-t border-border pt-4">
           <nav className="flex min-w-0 flex-wrap gap-2" aria-label={m.music_location_navigation({}, options)}>
             <button
@@ -299,14 +293,16 @@ export function MusicLocationWindow({
             >
               {m.music_location_previous({}, options)}
             </button>
-            <button
-              type="button"
-              className={cn(buttonVariants({ variant: 'outline' }), action)}
-              disabled={disabled || !selected}
-              onClick={() => void reading.start()}
-            >
-              {m.music_location_start({}, options)}
-            </button>
+            {accepted?.address.cursor && selected === page.stream.key && requested?.intent !== 'start' ? (
+              <button
+                type="button"
+                className={cn(buttonVariants({ variant: 'outline' }), action)}
+                disabled={disabled}
+                onClick={() => void reading.start()}
+              >
+                {m.music_location_start({}, options)}
+              </button>
+            ) : null}
             {page.next && selected === page.stream.key ? (
               <button
                 type="button"
@@ -320,13 +316,6 @@ export function MusicLocationWindow({
           </nav>
           <div aria-live="polite" aria-atomic="true" className="space-y-2">
             {continuationRequest && busy ? <p role="status">{m.music_context_loading({}, options)}</p> : null}
-            {requested && continuationRequest ? (
-              <p role="status">
-                {requested.address.cursor
-                  ? m.music_location_requested_continuation({}, options)
-                  : m.music_location_requested_start({}, options)}
-              </p>
-            ) : null}
           </div>
           {page && navigation.evicted && !reading.previous ? <p>{m.music_location_boundary({}, options)}</p> : null}
         </section>

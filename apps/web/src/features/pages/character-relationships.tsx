@@ -467,9 +467,6 @@ export function CharacterRelationshipsGroups({
               );
             })}
           </ul>
-          {stream.kind === 'appearance' && selectedWork && (
-            <p className="text-sm text-muted-foreground">{m.character_relationships_work_scope({}, o)}</p>
-          )}
           <div className="flex flex-wrap gap-2">
             {canPrevious && onPrevious && (
               <Button
@@ -508,14 +505,9 @@ export function CharacterRelationshipsGroups({
 export function CharacterRelationshipsHeading({ locale, actions }: { locale: string; actions?: ReactNode }) {
   return (
     <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
-      <div className="min-w-0 space-y-2">
-        <h1 className="font-sans text-3xl font-semibold tracking-tight">
-          {m.character_relationships_title({}, { locale: locale as never })}
-        </h1>
-        <p className="max-w-prose text-muted-foreground">
-          {m.character_relationships_intro({}, { locale: locale as never })}
-        </p>
-      </div>
+      <h1 className="min-w-0 font-sans text-3xl font-semibold tracking-tight">
+        {m.character_relationships_title({}, { locale: locale as never })}
+      </h1>
       {actions}
     </div>
   );
