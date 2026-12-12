@@ -12085,6 +12085,8 @@
   "rwdraftfind_scope": "Search stays in this browser and covers only this page.",
   "rwgeoentry_another": "Review another candidate",
   "rwgeoentry_proposal": "Proposed place data",
+  "rwgraphfact_back": "Back to statement {number}",
+  "rwgraphfact_review": "View evidence",
   "rwimportsteps_apply_unknown": "Review received. Some changes may already be saved. Stay here and retry only the original attempt.",
   "rwimportsteps_checked": "Conflict check complete. Review eligible records in step 3.",
   "rwimportsteps_complete": "Selection processed. Check the results in step 4 before starting another recovery.",
