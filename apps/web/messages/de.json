@@ -12442,7 +12442,7 @@
   "settings_account_sign_out_text": "Melde dich von deiner aktuellen Sitzung auf dieser Website ab.",
   "settings_account_sign_out_uncertain": "Die Abmeldung ist nicht bestätigt. Wenn diese Seite noch offen ist, lade sie neu, bevor du es erneut versuchst.",
   "settings_all_drafts_leave_title": "Diese Einstellungen verlassen?",
-  "settings_automatic_save_help": "Deine Auswahl wird normalerweise automatisch gespeichert. Falls ein Speichervorgang geklärt werden muss, folge den angezeigten Schritten zur Prüfung und Bestätigung.",
+  "settings_automatic_save_help": "Änderungen werden automatisch gespeichert, außer wenn eine Bestätigung nötig ist.",
   "settings_closed_text": "Die Einstellungen sind gerade nicht verfügbar. Versuche es später noch einmal.",
   "settings_closed_title": "Einstellungen sind derzeit nicht verfügbar",
   "settings_conflict_text": "Deine Auswahl wurde nicht gespeichert. Lade neu, um die aktuellen Einstellungen zu sehen, und wähle dann noch einmal.",

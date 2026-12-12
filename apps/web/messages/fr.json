@@ -12442,7 +12442,7 @@
   "settings_account_sign_out_text": "Déconnectez-vous de votre session actuelle sur ce site.",
   "settings_account_sign_out_uncertain": "La déconnexion n’a pas été confirmée. Si cette page est encore ouverte, rechargez-la avant de réessayer.",
   "settings_all_drafts_leave_title": "Quitter ces paramètres ?",
-  "settings_automatic_save_help": "Vos choix sont normalement enregistrés automatiquement. Si un enregistrement nécessite une récupération, suivez les étapes affichées pour le vérifier et le confirmer.",
+  "settings_automatic_save_help": "Les modifications sont enregistrées automatiquement, sauf si une confirmation est demandée.",
   "settings_closed_text": "Les paramètres ne sont pas disponibles pour le moment. Réessayez plus tard.",
   "settings_closed_title": "Paramètres indisponibles",
   "settings_conflict_text": "Votre choix n’a pas été enregistré. Rechargez pour voir les paramètres actuels, puis choisissez à nouveau.",

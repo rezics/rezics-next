@@ -477,7 +477,11 @@ export const StaleVisibility: Story = {
     await view.findByText(m.settings_privacy_conflict_text());
     await view.findByRole('button', { name: m.settings_privacy_reload_row() });
     await expect(select).toHaveAccessibleDescription(
-      m.settings_privacy_current({ visibility: m.settings_privacy_public() }),
+      [
+        link.textContent,
+        m.settings_privacy_current({ visibility: m.settings_privacy_public() }),
+        m.rwcollectionprivacy_draft({ visibility: m.settings_privacy_private() }),
+      ].join(' '),
     );
     await expect(select).toHaveTextContent(m.settings_privacy_private());
   },

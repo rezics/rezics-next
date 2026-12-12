@@ -12442,7 +12442,7 @@
   "settings_account_sign_out_text": "このサイトの現在のセッションからログアウトします。",
   "settings_account_sign_out_uncertain": "ログアウトは確認されていません。このページがまだ開いている場合は、再読み込みしてからもう一度お試しください。",
   "settings_all_drafts_leave_title": "これらの設定を離れますか？",
-  "settings_automatic_save_help": "通常、選択した内容は自動で保存されます。保存の復旧が必要な場合は、表示される手順に沿って内容を確認し、確定してください。",
+  "settings_automatic_save_help": "確認を求められない限り、変更は自動的に保存されます。",
   "settings_closed_text": "現在、設定を利用できません。しばらくしてからもう一度お試しください。",
   "settings_closed_title": "設定を利用できません",
   "settings_conflict_text": "選択は保存されていません。再読み込みして現在の設定を確認し、もう一度選んでください。",

@@ -12442,7 +12442,7 @@
   "settings_account_sign_out_text": "Cierra tu sesión actual en este sitio.",
   "settings_account_sign_out_uncertain": "El cierre de sesión no se ha confirmado. Si esta página sigue abierta, recárgala antes de volver a intentarlo.",
   "settings_all_drafts_leave_title": "¿Salir de estos ajustes?",
-  "settings_automatic_save_help": "Las opciones se guardan automáticamente en condiciones normales. Si hay que recuperar un guardado, sigue los pasos indicados para revisarlo y confirmarlo.",
+  "settings_automatic_save_help": "Los cambios se guardan automáticamente, salvo que se te pida confirmarlos.",
   "settings_closed_text": "La configuración no está disponible ahora. Inténtalo de nuevo más tarde.",
   "settings_closed_title": "Configuración no disponible",
   "settings_conflict_text": "Tu elección no se guardó. Recarga para ver la configuración actual y vuelve a elegir.",

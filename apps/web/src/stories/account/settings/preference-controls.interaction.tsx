@@ -178,7 +178,7 @@ export const preferenceControls: Story = {
     const select = within(savedRow).getByRole('combobox');
     await expect(select.closest('[data-slot="list-row-control"]')).not.toBeNull();
     await expect(select).toHaveAccessibleDescription(
-      m.settings_privacy_current({ visibility: m.settings_privacy_private() }),
+      ['Books to revisit', m.settings_privacy_current({ visibility: m.settings_privacy_private() })].join(' '),
     );
     await chooseVisibility(select, m.settings_privacy_unlisted());
     await within(savedRow).findByText(m.settings_saved());

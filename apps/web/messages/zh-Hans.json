@@ -12442,7 +12442,7 @@
   "settings_account_sign_out_text": "退出当前的网站会话。",
   "settings_account_sign_out_uncertain": "退出登录尚未确认。如果此页面仍打开，请先重新加载再试。",
   "settings_all_drafts_leave_title": "离开这些设置？",
-  "settings_automatic_save_help": "通常，选项更改会自动保存。如果保存需要恢复，请按显示的步骤检查并确认。",
+  "settings_automatic_save_help": "更改会自动保存，除非页面提示你确认。",
   "settings_closed_text": "设置目前不可用，请稍后重试。",
   "settings_closed_title": "设置目前不可用",
   "settings_conflict_text": "你的选择没有保存。请重新加载以查看当前设置，然后再选一次。",

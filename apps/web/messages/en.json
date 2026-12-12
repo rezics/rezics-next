@@ -12442,7 +12442,7 @@
   "settings_account_sign_out_text": "Sign out of your current website session.",
   "settings_account_sign_out_uncertain": "Sign out has not been confirmed. If this page is still open, reload before trying again.",
   "settings_all_drafts_leave_title": "Leave these settings?",
-  "settings_automatic_save_help": "Choices normally save automatically. If a save needs recovery, follow the steps shown to review and confirm it.",
+  "settings_automatic_save_help": "Changes save automatically unless you’re asked to confirm.",
   "settings_closed_text": "Settings aren't available right now. Try again later.",
   "settings_closed_title": "Settings unavailable",
   "settings_conflict_text": "Your choice was not saved. Reload to see the current settings, then choose again.",

@@ -12442,7 +12442,7 @@
   "settings_account_sign_out_text": "登出目前的網站工作階段。",
   "settings_account_sign_out_uncertain": "登出尚未確認。如果此頁面仍然開著，請先重新載入再試一次。",
   "settings_all_drafts_leave_title": "離開這些設定？",
-  "settings_automatic_save_help": "一般情況下，選項變更會自動儲存。如果儲存需要復原，請依照顯示的步驟檢查並確認。",
+  "settings_automatic_save_help": "更改會自動儲存，除非畫面提示你確認。",
   "settings_closed_text": "設定目前無法使用，請稍後再試。",
   "settings_closed_title": "設定目前無法使用",
   "settings_conflict_text": "你的選擇尚未儲存。請重新載入以查看目前的設定，然後再選一次。",
