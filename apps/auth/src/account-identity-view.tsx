@@ -19,11 +19,7 @@ export function AccountIdentitySummary({
   return (
     <section className="auth-account-identity" aria-labelledby="auth-account-identity-heading">
       <h2 id="auth-account-identity-heading">{m.auth_account_identity_heading()}</h2>
-      {email ? (
-        <p className="auth-account-identity-value">
-          <bdi dir="auto">{email}</bdi>
-        </p>
-      ) : (
+      {!email && (
         <p aria-live="polite">
           {state.kind === 'loading'
             ? m.auth_account_identity_loading()
@@ -32,24 +28,20 @@ export function AccountIdentitySummary({
               : m.auth_account_identity_unavailable()}
         </p>
       )}
-      <p id="auth-account-identity-description">
+      <p id="auth-account-identity-description" className={accountId ? 'auth-account-identity-value' : undefined}>
         {accountId
           ? action === 'delete'
             ? m.auth_account_identity_delete_target({ account: email ?? accountId })
             : m.auth_account_identity_security_target({ account: email ?? accountId })
           : m.auth_account_identity_checking()}
       </p>
-      {accountId ? (
-        email ? (
-          <details>
-            <NativeDisclosureSummary className="auth-disclosure">
-              {m.auth_account_identity_details()}
-            </NativeDisclosureSummary>
-            <p>{m.auth_account_identity_account_id({ accountId })}</p>
-          </details>
-        ) : (
-          <p className="auth-account-identity-secondary">{m.auth_account_identity_account_id({ accountId })}</p>
-        )
+      {email ? (
+        <details>
+          <NativeDisclosureSummary className="auth-disclosure">
+            {m.auth_account_identity_details()}
+          </NativeDisclosureSummary>
+          <p>{m.auth_account_identity_account_id({ accountId })}</p>
+        </details>
       ) : null}
       {state.kind === 'unavailable' ? (
         <Button type="button" variant="outline" onClick={retry}>

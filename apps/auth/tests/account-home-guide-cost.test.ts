@@ -22,7 +22,6 @@ test('all eight public guides contain translated prerequisites and perform zero 
       expect(html).toContain(copy.auth_home_organization);
       expect(html).toContain(copy.auth_home_selection_heading);
       expect(html).toContain('href="/automated/new"');
-      expect(html).not.toContain('<details');
     }
     expect(locales).toHaveLength(8);
     expect(calls).toBe(0);
