@@ -12,7 +12,10 @@ import {
   capture,
   costOf,
   seed,
+  statementAttributions,
   type Capture,
+  type Cost,
+  type CostFoldedCapture,
   type GrowthDatabase,
   type GrowthReport,
   type SeedRange,
@@ -272,6 +275,19 @@ export function semanticPlannerControls(statements: readonly string[]) {
   return { plannerSettings, deadlineControls };
 }
 
+/** Include the source of excess work without logging generated statement parameters. */
+export function largestSemanticReads(capture: Capture | CostFoldedCapture, cost: Cost) {
+  const relations = Object.entries(cost.relations)
+    .sort((a, b) => b[1].rows - a[1].rows)
+    .slice(0, 5)
+    .map(([name, { rows, blocks, sequentialScans }]) => ({ name, rows, blocks, sequentialScans }));
+  const reads = statementAttributions(capture)
+    .sort((a, b) => b.rows - a.rows)
+    .slice(0, 3)
+    .map(({ count, rows, blocks, node }) => ({ count, rows, blocks, node }));
+  return { relations, reads };
+}
+
 export function assertUnforcedIndexes(name: string, scale: number, raw: Capture, required: IndexRequirement): void {
   const { plannerSettings, deadlineControls } = semanticPlannerControls([
     ...raw.statements,
@@ -288,7 +304,7 @@ export function assertUnforcedIndexes(name: string, scale: number, raw: Capture,
   });
   const cost = costOf(raw);
   console.info(
-    `Unforced semantic plans ${JSON.stringify({ name, scale, plannerSettings, deadlineControls, indexes, scans, rows: cost.rows, blocks: cost.blocks, statements: cost.statements, controlStatements: cost.controlStatements })}`,
+    `Unforced semantic plans ${JSON.stringify({ name, scale, plannerSettings, deadlineControls, indexes, scans, rows: cost.rows, blocks: cost.blocks, statements: cost.statements, controlStatements: cost.controlStatements, largest: largestSemanticReads(raw, cost) })}`,
   );
   // Keep complete covering and re-emission page plans even when remote runs do not forward dump flags.
   // Aggregate operation costs cannot identify a sort that consumes an entire ordered range before LIMIT.

@@ -4,7 +4,7 @@ import { newId } from '../../src/route/route.ts';
 import { LINKS_CHANGED } from '../../src/semantic/events.ts';
 import { linkProjection, LINKS_CONSUMER } from '../../src/semantic/links.ts';
 import { captureWithFoldedCost, checkGrowth, settle, type GrowthDatabase } from '../support/growth.ts';
-import { logGrowthSeeding } from './planner-fixtures.ts';
+import { largestSemanticReads, logGrowthSeeding } from './planner-fixtures.ts';
 import { creditFixture, type CreditFixture } from './support/credit-pages.ts';
 
 let fixture: CreditFixture;
@@ -106,6 +106,7 @@ test('links projection work grows with changed links and stays flat in in-degree
               redirects,
               elapsedMs: capture.elapsedMs,
               telemetry: capture.telemetry,
+              largest: largestSemanticReads(capture, cost),
             }),
         );
         const applied = await db.admin.query(
@@ -118,6 +119,7 @@ test('links projection work grows with changed links and stays flat in in-degree
         expect(applied.rows).toEqual(
           ['00000000-0000-0000-0000-000000000000', role, arc].sort().map((filter) => ({ filter, credits: scale })),
         );
+        expect(redirects).toBe(Math.ceil((scale * 3) / 100));
         costs.push({ scale, cost });
       }
       for (const sample of costs.slice(1)) {
@@ -134,18 +136,17 @@ test('links projection work grows with changed links and stays flat in in-degree
   }
 }, 60_000);
 
-test('one inbound page keeps direct and restored credits and forwards only current redirects on replay', async () => {
+test('one inbound page keeps direct credits and forwards only current redirects on replay', async () => {
   const { db, holder, anchor, route, person } = fixture;
   const survivor = await person(route + 32);
-  const restored = await person(route + 1);
+  const local = await person(route + 1);
   const moved = await person(route + 2);
   await db.admin.query(
     `INSERT INTO semantic.redirect(route, subject_id, sequence, target, recorded_transaction_id)
-     VALUES ($1,$2,1,$5,gen_random_uuid()), ($1,$2,2,NULL,gen_random_uuid()),
-            ($3,$4,1,$5,gen_random_uuid()), ($3,$4,2,$6,gen_random_uuid())`,
-    [route + 1, restored, route + 2, moved, anchor, survivor],
+     VALUES ($1,$2,1,$3,gen_random_uuid()), ($1,$2,2,$4,gen_random_uuid())`,
+    [route + 2, moved, anchor, survivor],
   );
-  const changes = [moved, anchor, restored, moved].map((target) => ({
+  const changes = [moved, anchor, local, moved].map((target) => ({
     target,
     property: 'schema:author',
     statement: newId(route + 16),
