@@ -4,6 +4,7 @@ import { dirname, join, parse, relative } from 'node:path';
 import { inspectGamePath } from './extensions/game-evidence.ts';
 import { revisionOf } from './extensions/registry.ts';
 import { pathOverlaps, type LocalInstance } from './instances.ts';
+import { localSaveNames } from './local-save-names.ts';
 import { storagePath } from './storage.ts';
 
 type Layout = {
@@ -16,8 +17,7 @@ type Layout = {
 
 const mv = {
   engine: 'RPG Maker MV',
-  slot: /^file[0-9]{1,6}\.rpgsave$/u,
-  companion: /^(?:config|global|file[0-9]{1,6})\.rpgsave(?:\.bak)?$/u,
+  ...localSaveNames.mv,
 } as const;
 
 const layouts: Layout[] = [
@@ -27,15 +27,13 @@ const layouts: Layout[] = [
     engine: 'RPG Maker MZ',
     evidence: ['js/rmmz_core.js', 'data/System.json'],
     directory: 'save',
-    slot: /^file[0-9]{1,6}\.rmmzsave$/u,
-    companion: /^(?:config|global|file[0-9]{1,6})\.rmmzsave(?:\.bak)?$/u,
+    ...localSaveNames.mz,
   },
   {
     engine: "Ren'Py",
     evidence: ['renpy/__init__.py', 'renpy/bootstrap.py'],
     directory: 'game/saves',
-    slot: /^(?:[0-9]{1,6}|auto|quick)-[0-9]{1,6}(?:-LT[0-9]{1,4})?\.save$/u,
-    companion: /^persistent(?:\.bak)?$/u,
+    ...localSaveNames.renpy,
   },
 ];
 

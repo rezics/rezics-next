@@ -5,7 +5,8 @@ REZICS Launcher is a [local game workbench](launcher/workbench.md) for players, 
 agents. Start with [visual novels](#visual-novels) and [Minecraft Java](#minecraft-maturity).
 An unfamiliar game can gain support through the [extension marketplace](launcher/marketplace.md).
 [Delivery stages](launcher/workbench.md#delivery-stages) · [Extension SDK](launcher/extension-sdk.md) ·
-[GitHub Releases](launcher/github-releases.md) · [Native sync](launcher/cloud-sync.md)
+[GitHub Releases](launcher/github-releases.md) · [Native sync](launcher/cloud-sync.md) ·
+[External games and player services](launcher/player-services.md)
 
 The desktop target is Windows x64. Overlay is a separately startable Rust host with a bundled React panel
 for windowed and borderless games.

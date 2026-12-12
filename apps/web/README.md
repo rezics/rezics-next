@@ -592,6 +592,8 @@ Configure these variables in the environment of `bun run dev`:
 
 - `AUTH_ISSUER`: Auth's exact OpenID issuer identifier. HTTPS is required except for loopback development issuers
   (`127.0.0.1`, `localhost`, or `[::1]`).
+- `GAME_SAVE_APPS` optionally registers dedicated external HTTPS games for [player-approved saves](../../docs/launcher/player-services.md#enroll-a-browser-game).
+  Omit it for an empty registry. Registration and live account admission are independent.
 - `AUTH_MANAGEMENT_PAGE_ROUTES`: optional trusted website deployment configuration, a JSON string array of at most
   four unique literal paths and at most 1024 UTF-8 bytes: `/account/rename`, `/organizations/members`,
   `/operators/transfer`, `/organizations/delete`. Missing, malformed, unknown or duplicate entries make all these
