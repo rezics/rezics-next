@@ -12,7 +12,7 @@ CROSS JOIN input
 JOIN LATERAL (
   SELECT subject_id, type FROM semantic.subject
   WHERE route = requested.route AND subject_id = requested.id AND visibility = 'visible'
-    AND route >= requested.partition_no * 16 AND route < (requested.partition_no + 1) * 16
+    AND requested.route >= requested.partition_no * 16 AND requested.route < (requested.partition_no + 1) * 16
   LIMIT 1
 ) AS s ON true
 LEFT JOIN LATERAL (

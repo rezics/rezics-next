@@ -2638,7 +2638,9 @@ For each exact Subject and revision point the home test applies to the requested
 route must equal that value. Keeping the additional range off the indexed column lets PostgreSQL
 use the full point key even when many unrelated holders share a route. A wrong home must return no
 identity or label. The representative-edition lookup still seeks by holder, Context, property and
-filter in display order.
+filter in display order. For a batch it reads [up to 12 ordered keys](summaries-representative-editions.sql)
+per holder before resolving each full primary key to its slot on the same snapshot. Empty holders need
+no payload reads, and the response keeps the source order across equal ordering values and targets.
 
 Each pending-merge poll addresses the distinct scanned holder IDs by their own route and partition in one
 bounded snapshot. The pending set is read again after a wait. It never supplies an authorization decision

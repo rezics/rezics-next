@@ -101,7 +101,7 @@ LEFT JOIN LATERAL (
         AND route = requested.route AND subject_id = requested.id
         AND context_id = input.context_id AND property = 'rezics:representativeEdition'
         AND filter_value = '00000000-0000-0000-0000-000000000000'::uuid AND present
-        AND requested.route >= requested.partition_no * 16 AND requested.route < (requested.partition_no + 1) * 16
+        AND route >= requested.partition_no * 16 AND route < (requested.partition_no + 1) * 16
       ORDER BY order_key, target_subject_id, statement_id
       LIMIT 12
     ) AS ordered
