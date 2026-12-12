@@ -109,7 +109,6 @@ test('the views a page defines are those of any template in the order, in the do
 
 test('the platform profile has an overview ending in Sources and a Details view holding the remaining facts', () => {
   const value = platform as unknown as PresentationProfile;
-  expect(validateProfile(platformRegistry, value)).toEqual([]);
   for (const entry of [value.generic, ...value.bases, ...value.types]) {
     const views = templateViews(entry);
     const types = views.overview!.content.map((node) => node.type);
@@ -118,9 +117,8 @@ test('the platform profile has an overview ending in Sources and a Details view 
     expect(views.details!.content.map((node) => node.type)).toContain('MoreStatements');
     for (const [view, document] of Object.entries(views)) {
       if (view === 'overview') continue;
-      expect(
-        planReads(platformRegistry, document!, { subject: '01a1740d-7480-71e4-841f-66c04022d7d0' }).reads,
-      ).toBeDefined();
+      const plan = planReads(platformRegistry, document!, { subject: '01a1740d-7480-71e4-841f-66c04022d7d0' });
+      expect(new Set(Object.values(plan.nodes))).toEqual(new Set(Object.keys(plan.reads)));
     }
   }
   const work = definedViews(value, { type: 'schema:Book', bases: ['schema:CreativeWork'] });

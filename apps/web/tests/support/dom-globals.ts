@@ -1,0 +1,50 @@
+import type { Window } from 'happy-dom';
+
+// Install only the globals needed by this fixture. Restore the original descriptor,
+// including getters on host globals such as navigator, even if setup fails part way.
+function install(globals: Record<string, unknown>) {
+  const previous = new Map<string, PropertyDescriptor | undefined>();
+  function restore() {
+    for (const [key, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else Reflect.deleteProperty(globalThis, key);
+    }
+    previous.clear();
+  }
+  try {
+    for (const [key, value] of Object.entries(globals)) {
+      previous.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
+      Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+    }
+  } catch (error) {
+    restore();
+    throw error;
+  }
+  return restore;
+}
+
+export function installReactGlobals(window: Window, extra: Record<string, unknown> = {}) {
+  return install({
+    window,
+    document: window.document,
+    navigator: window.navigator,
+    HTMLElement: window.HTMLElement,
+    Element: window.Element,
+    Node: window.Node,
+    IS_REACT_ACT_ENVIRONMENT: true,
+    ...extra,
+  });
+}
+
+export function installLayoutGlobals(window: Window, extra: Record<string, unknown> = {}) {
+  return installReactGlobals(window, {
+    Document: window.Document,
+    DocumentFragment: window.DocumentFragment,
+    MutationObserver: window.MutationObserver,
+    ResizeObserver: window.ResizeObserver,
+    getComputedStyle: window.getComputedStyle.bind(window),
+    requestAnimationFrame: window.requestAnimationFrame.bind(window),
+    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
+    ...extra,
+  });
+}

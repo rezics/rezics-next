@@ -11,6 +11,7 @@ import { tupleRoute } from '../../src/content/imported-contract.ts';
 import { createApp } from '../../src/http/app.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { isProblemSchema, openApiDocument } from '../../src/http/openapi.ts';
+import { committedOpenApi } from '../support/committed-openapi.ts';
 import { actionCatalogue, SESSION_HEADER } from '../../src/http/request.ts';
 import type { Access } from '../../src/request/access.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
@@ -229,7 +230,7 @@ afterAll(async () => {
 test('top-level GET mounts once through content and createKernel, with real contracts and no write rate', async () => {
   for (const target of [app, root]) {
     expect(target.routes.filter((r) => r.method === 'GET' && r.path === '/v1/documents/:id')).toHaveLength(1);
-    const document = openApiDocument(target);
+    const document = target === root ? committedOpenApi() : openApiDocument(target);
     const operation = document.paths['/v1/documents/{id}']?.get;
     expect(operation?.operationId).toBe('document.get');
     expect(operation?.['x-action']).toBe('subject:read');
@@ -247,7 +248,6 @@ test('top-level GET mounts once through content and createKernel, with real cont
     expect(result.response.status).toBe(200);
     expect(result.body).toEqual({ document: { ...expected, availability: 'available', body } });
   }
-  expect((await Bun.file('../../contracts/openapi.json').json()).paths['/v1/documents/{id}']).toBeDefined();
   expect(charges).toBe(0);
 });
 

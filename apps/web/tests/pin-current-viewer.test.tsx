@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { LibraryApplicationBoundary } from '../src/session/library-application';
 import { describe, expect, mock, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
@@ -100,23 +101,13 @@ async function mount(initial: Props = { collectionId: 'b', pins: loaded(), mode:
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://rezics.test/en/collections/b' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
+  const restoreDomGlobals = installReactGlobals(window, {
     Document: window.Document,
     DocumentFragment: window.DocumentFragment,
     MutationObserver: window.MutationObserver,
     ResizeObserver: window.ResizeObserver,
     getComputedStyle: window.getComputedStyle.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   viewer = { state: 'signed-in', subject: 'reader-one', csrfToken: 'csrf' };
   putAdmitted = removeAdmitted = true;
   calls.length = 0;
@@ -211,10 +202,7 @@ async function mount(initial: Props = { collectionId: 'b', pins: loaded(), mode:
       }
       setLocale('en', { reload: false });
       await window.happyDOM.close();
-      for (const [key, descriptor] of previous) {
-        if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-        else Reflect.deleteProperty(globalThis, key);
-      }
+      restoreDomGlobals();
     },
   };
 }

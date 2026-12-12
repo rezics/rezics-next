@@ -1,201 +1,23 @@
-import { actionDeclarations } from './native-account-bindings-fixture.ts';
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
-import {
-  createAuthHost,
-  createBarrierProofVerifier,
-  createNativeWorkflowProofPorts,
-  createProvisioningEvidenceVerifier,
-  type AuthService,
-} from '@rezics/auth';
-import { exportJWK, generateKeyPair } from 'jose';
-import { Pool } from 'pg';
-import { migrate as migrateAuth } from '../../../auth/scripts/database.ts';
+import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { createHash, randomUUID } from 'node:crypto';
 import { createReceiptTestPool } from '../support/receipt-test-pool.ts';
-import { createAccess } from '../../src/access/index.ts';
-import { createKernel } from '../../src/http/kernel.ts';
-import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
-import { createNativeAccountBindings } from '../../src/access/native-account-bindings.ts';
 import { bootstrapGovernance } from '../../src/access/bootstrap-governance.ts';
 import {
-  COMMITTED_CONTINUATION_ACTIONS,
   COMMITTED_CONTINUATION_RESUME_BUDGET_MS,
   CONTINUATION_NAMESPACE,
   ContinuationDeniedError,
   deletionAllowlist,
 } from '../../src/access/committed-continuations.ts';
-import { LIFECYCLE_ACTIONS } from '../../src/access/lifecycle.ts';
-import { WORKFLOW_APPROVAL_ACTIONS, WorkflowApprovalDeniedError } from '../../src/access/workflow-approvals.ts';
+import { WorkflowApprovalDeniedError } from '../../src/access/workflow-approvals.ts';
 import { derivedId, newId, routeOf } from '../../src/route/route.ts';
-import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { dropTestDatabase } from '../support/drop-test-database.ts';
+import { continuationFixture, required } from './support/continuation-fixture.ts';
 
-const password = 'continuation-password';
-const scopes = [
-  'account:manage',
-  'account:read',
-  'account:update',
-  'account:delete',
-  'account:renew_cleanup',
-  'account:suspend',
-  ...WORKFLOW_APPROVAL_ACTIONS.keys(),
-].sort();
-const source = new URL(process.env.DATABASE_URL ?? '');
-if (!source.protocol) throw new Error('DATABASE_URL must name a migrated isolated kernel database');
-const suffix = randomUUID().replaceAll('-', '');
-const authName = `continuation_auth_${suffix}`;
-const connection = (name: string) => {
-  const url = new URL(source.href);
-  url.pathname = `/${name}`;
-  return url.href;
-};
-const kernelUrl = source.href;
-const authUrl = connection(authName);
-const issuer = `https://continuation-${suffix}.auth.test`;
-const audience = 'https://continuation.api.test';
-const loginClient = 'continuation-login';
-const appClient = 'continuation-app';
-const routeKey = randomBytes(32);
-const referenceKeys = { current: 1, keys: new Map([[1, randomBytes(32)]]) };
-const stagingKey = randomBytes(32);
-const secret = randomBytes(48).toString('base64url');
-const actions = new Map([...LIFECYCLE_ACTIONS, ...COMMITTED_CONTINUATION_ACTIONS, ...actionDeclarations(scopes)]);
 let frozen: Date | null = null;
+const suite = await continuationFixture(createReceiptTestPool, () => frozen ?? new Date());
+const { kernel, facts, workflows, readyBindings, readyApprovals, link, bearer, person } = suite;
 let expiryGovernor: Awaited<ReturnType<typeof person>> | undefined;
-const clock = () => frozen ?? new Date();
-const admin = new Pool({ connectionString: connection('postgres') });
-const kernel = createReceiptTestPool(kernelUrl);
-const facts = new Pool({ connectionString: kernelUrl });
-let authPool: Pool | undefined;
-/** Proofs outlive host.stop(), which ends only the pool handed to the Auth host. */
-let proofsPool: Pool | undefined;
-let host: Awaited<ReturnType<typeof createAuthHost>> | undefined;
-let service: AuthService | undefined;
-let bindings: ReturnType<typeof createNativeAccountBindings> | undefined;
-let approvals: ReturnType<typeof import('../../src/access/workflow-approvals.ts').createWorkflowApprovals> | undefined;
-const executorId = `continuation-${suffix}`;
-const callers = new Map<string, Headers>();
-
-const required = <T>(value: T | null | undefined, description: string): T => {
-  if (value == null) throw new Error(description);
-  return value;
-};
-const cookies = (response: Response) =>
-  new Headers({
-    cookie: response.headers
-      .getSetCookie()
-      .map((cookie) => cookie.split(';')[0])
-      .join('; '),
-  });
-const workflows = () => required(host, 'Auth host is stopped').workflows;
-const authService = () => required(service, 'Auth service is stopped');
-const readyBindings = () => required(bindings, 'Account bindings are not ready');
-const readyApprovals = () => required(approvals, 'Workflow approvals are not ready');
 const continuationIdFor = (accountId: string, operationKey: string) =>
   derivedId(CONTINUATION_NAMESPACE, `${accountId}:${operationKey}`, required(routeOf(accountId), 'Account route'));
-async function request(path: string, body: unknown, caller?: string) {
-  const response = await required(host, 'Auth host is stopped').handler(
-    new Request(`${issuer}${path}`, {
-      method: 'POST',
-      headers: {
-        origin: issuer,
-        'content-type': 'application/json',
-        cookie: caller ? (callers.get(caller)?.get('cookie') ?? '') : '',
-      },
-      body: JSON.stringify(body),
-    }),
-  );
-  if (!response.ok) throw new Error(`${path} failed: ${response.status} ${await response.text()}`);
-  return response;
-}
-async function login(email: string, clientId = appClient) {
-  const response = await request('/signin', { email, password, client_id: clientId, scope: scopes });
-  const handle = randomUUID();
-  callers.set(handle, cookies(response));
-  return handle;
-}
-async function bearer(caller: string) {
-  const response = await request('/token', {}, caller);
-  return (await response.json()).access_token as string;
-}
-async function person() {
-  const id = randomUUID().replaceAll('-', '');
-  const email = `${id}@example.test`;
-  const handle = `human_${id}`;
-  const registered = await workflows().register({ key: id, handle, email, password });
-  const session = await login(email, loginClient);
-  await request('/consent', { client_id: appClient, scope: scopes }, session);
-  const caller = await login(email);
-  return { accountId: registered.accountId, email, handle, caller };
-}
-async function startHost() {
-  authPool = new Pool({ connectionString: authUrl });
-  proofsPool ??= new Pool({ connectionString: authUrl });
-  if (!bindings) {
-    const proofs = createNativeWorkflowProofPorts({ database: proofsPool });
-    bindings = createNativeAccountBindings({
-      pool: kernel,
-      access,
-      actions,
-      routeKey,
-      clock,
-      referenceKeys,
-      auth: () => authService(),
-      proofs: {
-        workflow: proofs,
-        provisioning: createProvisioningEvidenceVerifier({ database: proofsPool }),
-        barriers: createBarrierProofVerifier({ database: proofsPool }),
-      },
-    });
-    approvals = (await import('../../src/access/workflow-approvals.ts')).createWorkflowApprovals({
-      pool: kernel,
-      access,
-      actions,
-      referenceKeys,
-      creationBinding: (input: {
-        registrationId: string;
-        operationKey: string;
-        accountId?: string;
-        reservationId?: string;
-      }) => proofs.creationBinding(input),
-    });
-  }
-  host = await createAuthHost({
-    database: authPool,
-    systemDatabasePool: authPool,
-    issuer,
-    audience,
-    secret,
-    signing: { activeKid: signingKey.kid, privateKeys: [signingKey] },
-    siteActions: actions,
-    trustedAccess: bindings.trustedAccess,
-    access: bindings.workflowPorts,
-    stagingKey,
-    maintenanceSchedule: '0 0 1 1 *',
-    executorId,
-  });
-  service = host.service;
-  await host.start();
-}
-const pair = await generateKeyPair('ES256', { extractable: true });
-const signingKey = { ...(await exportJWK(pair.privateKey)), kid: 'continuation-host' };
-const access = createAccess({
-  actions,
-  auth: {
-    issuer,
-    audience,
-    jwksUrl: `${issuer}/.well-known/jwks.json`,
-    fetch: async () => authService().handler(new Request(`${issuer}/.well-known/jwks.json`)),
-  },
-});
-const kernelHttp = createKernel({
-  pool: kernel,
-  routeKey,
-  tokens: referenceKeys,
-  access: () => access,
-  writeRate: createWriteRateLimiter({ secret }),
-});
-
 async function userResult(work: Promise<unknown>) {
   try {
     return await work;
@@ -234,21 +56,7 @@ async function continuationRow(accountId: string, operationKey: string) {
   return row.rows[0];
 }
 async function authUser(accountId: string) {
-  return (await authPool!.query('SELECT id FROM "user" WHERE id=$1', [accountId])).rowCount;
-}
-async function link(operatorId: string, subjectId: string) {
-  const reserved = await readyBindings().operators.reserveResponsibility({
-    operatorAccountId: operatorId,
-    subjectAccountId: subjectId,
-    key: randomUUID(),
-  });
-  await readyBindings().operators.recordOperatorRelation({
-    ...reserved.value,
-    expectedOperatorAccountId: null,
-    expectedVersion: '0',
-    key: randomUUID(),
-  });
-  return reserved.value;
+  return (await suite.authPool.query('SELECT id FROM "user" WHERE id=$1', [accountId])).rowCount;
 }
 async function approveDelete(
   caller: string,
@@ -288,23 +96,10 @@ async function crashBeforeCleanup(run: () => Promise<unknown>) {
   }
 }
 
-beforeAll(async () => {
-  await admin.query(`CREATE DATABASE "${authName}"`);
-  migrateAuth(authUrl, fileURLToPath(new URL('../../../auth/db/migrations', import.meta.url)));
-  await startHost();
-  await authService().internal.registerClient({ clientId: loginClient, firstParty: true, scopes });
-  await authService().internal.registerClient({ clientId: appClient, firstParty: false, scopes });
-  expect(typeof kernelHttp.fetch).toBe('function');
-});
+beforeAll(suite.start);
 afterAll(async () => {
   frozen = null;
-  await host?.stop().catch(() => {});
-  await proofsPool?.end().catch(() => {});
-  await authPool?.end().catch(() => {});
-  await kernel.end();
-  await facts.end();
-  await dropTestDatabase(admin, authName).catch(() => {});
-  await admin.end();
+  await suite.close();
 });
 
 test('a plain deletion commits erase and redirect only, and the continuation port refuses anything else', async () => {
@@ -375,8 +170,7 @@ test('cleanup finishes from the continuation after the caller loses authority an
      WHERE route=$1 AND resource_id=$2 AND subject_id=$2 AND action='account:delete'`,
     [routeOf(subject.accountId), subject.accountId],
   );
-  await host?.stop();
-  await startHost();
+  await suite.restart();
   const outcome = await userResult(workflows().resumeOperation(key));
   expect(outcome).toEqual({ outcome: 'denied' });
   expect(await authUser(subject.accountId)).toBe(0);

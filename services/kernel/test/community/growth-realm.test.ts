@@ -1,18 +1,9 @@
-import { productionActions } from '../support/production-actions.ts';
+import { realmActors } from './support/realm-actors.ts';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { checkGrowth, openGrowthDatabase, seed, type GrowthDatabase, type Population } from '../support/growth.ts';
-import { createAuthService } from '@rezics/auth';
-import { exportJWK, generateKeyPair } from 'jose';
-import { Pool } from 'pg';
-import { migrate as migrateAuth } from '../../../auth/scripts/database.ts';
-import { createAccess } from '../../src/access/index.ts';
-import { readAccount } from '../../src/access/account-data.ts';
-import { type AccountActor } from '../../src/request/access.ts';
 import { anchorRoute, newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
-import { trustedAccessPorts } from '../support/trusted-access.ts';
-import { dropTestDatabase } from '../support/drop-test-database.ts';
 
 const routeKey = new Uint8Array(32).fill(37);
 const root = { route: 0, id: GLOBAL_CONTEXT };
@@ -24,111 +15,8 @@ const input = {
 };
 const context = (idempotencyKey: string = randomUUID()) => ({ idempotencyKey, deadline: Date.now() + 90_000 });
 
-// Privileged setup only; commands use genuine Auth tokens and production Access.
-async function fixture(pool: Pool, admin: Pool) {
-  const url = new URL(process.env.DATABASE_URL!);
-  const database = `community_auth_${process.pid}`;
-  await admin.query(`CREATE DATABASE ${database}`);
-  url.pathname = `/${database}`;
-  migrateAuth(url.href);
-  const authPool = new Pool({ connectionString: url.href });
-  const issuer = 'https://community.auth.test';
-  const signingKey = {
-    ...(await exportJWK((await generateKeyPair('ES256', { extractable: true })).privateKey)),
-    kid: 'community',
-  };
-  const ids = [newId(0x1234), newId(0x2345)];
-  const approvals = new Set(ids);
-  const actions = ['realm:create', 'realm:manage', 'realm:read', 'context:read'];
-  const password = 'community test password with enough entropy';
-  const auth = await createAuthService({
-    database: authPool,
-    issuer,
-    audience: 'https://community.api.test',
-    secret: 'community-test-secret-with-at-least-32-bytes',
-    signing: { activeKid: signingKey.kid, privateKeys: [signingKey] },
-    trustedAccess: trustedAccessPorts({
-      async readAccount(id) {
-        const row = await readAccount(admin, routeOf(id)!, id);
-        return (
-          row && {
-            accountId: row.accountId,
-            kind: row.kind,
-            state: row.state,
-            authnEpoch: Number(row.minimumAuthnEpoch),
-            automated: false,
-          }
-        );
-      },
-      async authorizeProvisioning(reference) {
-        if (!approvals.delete(reference)) throw new Error('Unknown fixture provisioning reference');
-        return { accountId: reference };
-      },
-    }),
-  });
-  await auth.internal.registerClient({ clientId: 'community-test', firstParty: true, scopes: actions });
-  const access = createAccess({
-    actions: productionActions(),
-    auth: {
-      issuer,
-      audience: 'https://community.api.test',
-      jwksUrl: `${issuer}/.well-known/jwks.json`,
-      fetch: async (url, init) => auth.handler(new Request(url, init)),
-    },
-  });
-  const actors: AccountActor[] = [];
-  for (const id of ids) {
-    await admin.query(
-      "INSERT INTO access.account (route, account_id, kind, state, transaction_id) VALUES ($1,$2,'actor','pending',$2)",
-      [routeOf(id), id],
-    );
-    await auth.internal.provisionPassword({ authorization: id, email: `${id}@community.test`, password });
-    await admin.query("UPDATE access.account SET state='active' WHERE route=$1 AND account_id=$2", [routeOf(id), id]);
-    const signin = await auth.handler(
-      new Request(`${issuer}/signin`, {
-        method: 'POST',
-        headers: { origin: issuer, 'content-type': 'application/json' },
-        body: JSON.stringify({ email: `${id}@community.test`, password, client_id: 'community-test', scope: actions }),
-      }),
-    );
-    expect(signin.status).toBe(200);
-    const cookie = signin.headers
-      .getSetCookie()
-      .map((value) => value.split(';')[0])
-      .join('; ');
-    const issued = await auth.handler(
-      new Request(`${issuer}/token`, {
-        method: 'POST',
-        headers: { origin: issuer, 'content-type': 'application/json', cookie },
-        body: '{}',
-      }),
-    );
-    expect(issued.status).toBe(200);
-    const token = ((await issued.json()) as { access_token: string }).access_token;
-    const actor = await access.authenticate(token, { pool, deadline: Date.now() + 600_000 });
-    if (actor.kind !== 'account') throw new Error('Auth did not issue an account actor');
-    actors.push(actor);
-  }
-  async function grant(id: string, target = root, action = 'realm:create') {
-    await admin.query(
-      "INSERT INTO access.resource_grant (route,resource_id,subject_id,action,valid,transaction_id) VALUES ($1,$2,$3,$4,'(,)'::tstzrange,$3) ON CONFLICT DO NOTHING",
-      [target.route, target.id, id, action],
-    );
-  }
-  return {
-    access,
-    actor: actors[0]!,
-    other: actors[1]!,
-    grant,
-    async close() {
-      await authPool.end();
-      await dropTestDatabase(admin, database);
-    },
-  };
-}
-
 let db: GrowthDatabase;
-let f: Awaited<ReturnType<typeof fixture>>;
+let f: Awaited<ReturnType<typeof realmActors>>;
 let realm: typeof import('../../src/community/realm.ts');
 const scales: [number, number, number] = [256, 1024, 4096];
 // Keep 2,048 seeded rows per relation at the smallest growth scale.
@@ -137,8 +25,7 @@ const bounds = { rows: 'constant', blocks: 'logarithmic', statements: 'constant'
 beforeAll(async () => {
   db = await openGrowthDatabase();
   db.pool.options.max = 1;
-  f = await fixture(db.pool, db.admin);
-  await f.grant(f.actor.accountId);
+  f = await realmActors(db.pool, db.admin, ['realm:create', 'realm:manage', 'realm:read', 'context:read']);
   realm = await import('../../src/community/realm.ts');
   await f.grant(f.actor.accountId, root, 'realm:create');
 });

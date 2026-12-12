@@ -1,7 +1,7 @@
 import { createKernelWithRetainedReactionSets } from '../support/retained-reaction-policy.ts';
 import { fromPlainText } from '@rezics/document';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { committedOpenApi } from '../support/committed-openapi.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { workerTestEnv } from '../support/worker-env.ts';
 
@@ -483,13 +483,12 @@ if (process.argv.includes('--reaction-count-worker')) {
       expect(clearedPage.reactionsAsOf).toEqual(oldest(clearedRows));
       expect(clearedPage.reactionsAsOf).not.toBeNull();
 
-      const openapi = JSON.parse(
-        readFileSync(new URL('../../../../contracts/openapi.json', import.meta.url), 'utf8'),
-      ) as { paths: Record<string, { get?: { responses?: Record<string, unknown> } }> };
-      expect(JSON.stringify(openapi.paths['/v1/threads/{id}']?.get?.responses?.['200'])).toContain('reactionsAsOf');
-      expect(JSON.stringify(openapi.paths['/v1/threads/{id}/posts']?.get?.responses?.['200'])).toContain(
-        'reactionsAsOf',
-      );
+      const { paths } = committedOpenApi();
+      for (const route of ['/v1/threads/{id}', '/v1/threads/{id}/posts']) {
+        expect(paths[route]?.get?.responses?.[200]?.content?.['application/json']?.schema).toMatchObject({
+          properties: { reactionsAsOf: expect.anything() },
+        });
+      }
     },
   );
 

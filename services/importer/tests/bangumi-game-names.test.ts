@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import { randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -9,11 +8,10 @@ import {
   crossMediaAliases,
   planCrossMediaSeed,
   seedCrossMedia,
-  type CrossMediaPort,
   type CrossMediaTables,
 } from '../src/dev-fixtures/seed/cross-media-seed.ts';
 import { crossMediaBangumiRevision, createSourceRegistration } from '../src/providers/source-registry.ts';
-import { sourceRecordMetadataFixture } from './transport-driver.ts';
+import { bangumiNamePort, nameCommands } from './support/cross-media.ts';
 
 const gameId = '990321';
 const neighborId = '990322';
@@ -54,61 +52,6 @@ async function buildPlan(directory: string, changed = false) {
   return planCrossMediaSeed(tables);
 }
 
-function port(sent: BatchCommand[], identities: Map<string, string>, created: string[]): CrossMediaPort {
-  const metadata = sourceRecordMetadataFixture();
-  return {
-    async batch(request) {
-      sent.push(...structuredClone(request.commands));
-      return {
-        results: request.commands.map((command) => ({
-          key: command.key,
-          status: 201 as const,
-          value:
-            command.op === 'create'
-              ? (() => {
-                  const externalId = command.source.external_id;
-                  created.push(externalId);
-                  const id = identities.get(externalId) ?? randomUUID();
-                  identities.set(externalId, id);
-                  return { id, revision: 1 };
-                })()
-              : command.op === 'propose'
-                ? { candidate: randomUUID(), revision: 1 }
-                : { revision: 1 },
-        })),
-      };
-    },
-    setSourceRecordMetadata: metadata.setSourceRecordMetadata,
-    async fence() {
-      return { fenced: false, securityRevision: null };
-    },
-    async writeSourceStatistic() {},
-    async clearSourceStatistic() {},
-    async readReviewedSubject(id) {
-      return { subject: { id } } as Awaited<ReturnType<CrossMediaPort['readReviewedSubject']>>;
-    },
-  };
-}
-
-function nameCommands(commands: readonly BatchCommand[]) {
-  return commands
-    .filter(
-      (command) =>
-        command.op === 'propose' &&
-        command.source.external_id === gameId &&
-        ['schema:name', 'schema:alternateName'].includes(command.statement.property.id),
-    )
-    .sort((left, right) => {
-      if (left.op !== 'propose' || right.op !== 'propose') return 0;
-      const tuple = (command: typeof left) => {
-        if (command.op !== 'propose' || command.statement.value.type !== 'value') return '';
-        const content = command.statement.value.content as { language?: string; text?: string };
-        return `${command.statement.property.id}\u0000${content.language ?? ''}\u0000${content.text ?? ''}`;
-      };
-      return tuple(left) < tuple(right) ? -1 : tuple(left) > tuple(right) ? 1 : 0;
-    });
-}
-
 test('selected-family Game rows use the Bangumi converter and retain only bounded Game names', async () => {
   const sourceDir = await mkdtemp(join(roots, '.temp/bangumi-game-names-'));
   const stateDir = await mkdtemp(join(tmpdir(), 'bangumi-game-names-state-'));
@@ -116,7 +59,7 @@ test('selected-family Game rows use the Bangumi converter and retain only bounde
   const sent: BatchCommand[] = [];
   const identities = new Map<string, string>();
   const created: string[] = [];
-  const api = port(sent, identities, created);
+  const api = bangumiNamePort(sent, identities, created);
   const run = (input: Awaited<ReturnType<typeof buildPlan>>) =>
     seedCrossMedia(input, state, api, undefined, { providers: ['bangumi'], mediaDeadlineMs: 0 });
   try {
@@ -126,7 +69,7 @@ test('selected-family Game rows use the Bangumi converter and retain only bounde
 
     const first = await run(selected);
     expect(first.runs.bangumi?.status).toBe('committed');
-    const names = nameCommands(sent);
+    const names = nameCommands(gameId, sent);
     expect(
       names.map((command) => ({
         property: command.op === 'propose' ? command.statement.property.id : '',
@@ -175,7 +118,7 @@ test('selected-family Game rows use the Bangumi converter and retain only bounde
     expect(changed.runs.bangumi?.counts.changed).toBe(1);
     expect(identities.get(gameId)).toBe(subjectId);
     expect(created).toEqual(selected.records.bangumi.map((row) => row.key));
-    const refreshedNames = nameCommands(sent.slice(changedStart));
+    const refreshedNames = nameCommands(gameId, sent.slice(changedStart));
     expect(refreshedNames.every((command) => !names.some((previous) => previous.key === command.key))).toBe(true);
     expect(
       refreshedNames.some(

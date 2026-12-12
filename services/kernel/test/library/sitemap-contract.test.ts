@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { openApiDocument } from '../../src/http/openapi.ts';
+import { committedOpenApi } from '../support/committed-openapi.ts';
 import { testKernel } from '../support/test-kernel.ts';
 import { openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
 
@@ -14,7 +14,7 @@ afterAll(async () => {
 });
 
 test('the Collection sitemap is a public anonymous feed', async () => {
-  const operation = openApiDocument(app).paths['/v1/sitemap/collections']?.get;
+  const operation = committedOpenApi().paths['/v1/sitemap/collections']?.get;
   expect(operation).toBeDefined();
   expect(operation?.['x-exposure']).toBe('public');
   const response = await app.handle(new Request('https://kernel.test/v1/sitemap/collections?limit=1'));

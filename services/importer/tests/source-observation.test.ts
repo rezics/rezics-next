@@ -3,8 +3,8 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { SourceRecord } from '@rezics/conversion';
-import type { BatchWriteRequest, BatchWriteResult } from '@rezics/definitions/bulk';
-import { sourceRecordMetadataFixture } from './transport-driver.ts';
+import { sourceObservation } from '@rezics/definitions/source-statistic-observation';
+import { sourceImportFixture, vnRecord } from './support/source-import.ts';
 import { Importer } from '../src/runtime/importer.ts';
 import type {
   ImportSourceObservationHead,
@@ -55,22 +55,27 @@ function storedHead(id: string, row?: StoredObservation): ImportSourceObservatio
   };
 }
 
+const intended = {
+  kind: 'write',
+  sourceRecordId: 'v123',
+  scale: { min: 1, max: 10 },
+  mean: 8,
+  count: 10,
+  asOf: '2026-10-25',
+  licence: 'ODbL-1.0',
+  attribution: 'VNDB',
+} satisfies IntendedObservation;
+
 test('canonical current inspection keeps empty and retained clear distinct', () => {
-  const intended: IntendedObservation = {
-    kind: 'write',
-    sourceRecordId: 'v123',
-    scale: { min: 1, max: 10 },
-    mean: 8,
-    count: 10,
-    asOf: '2026-10-25',
-    licence: 'ODbL-1.0',
-    attribution: 'VNDB',
-  };
   const { kind: _kind, ...value } = intended;
   const current = storedHead(subjectId, value);
   const observation = current.observation;
   if (!observation || !('scale' in observation.payload)) throw new Error('Expected a published observation');
   const digest = observationDigest(subjectId, intended);
+  const conditional = { ...value, expectedObservation: 'a'.repeat(64) };
+  expect(digest).toBe(sourceObservation(subjectId, 'vndb', value).digest);
+  expect(observationDigest(subjectId, conditional)).toBe(digest);
+  expect(sourceObservation(subjectId, 'vndb', conditional).digest).toBe(digest);
   expect(headFromInspection(subjectId, storedHead(subjectId))).toEqual({ kind: 'absent' });
   expect(headFromInspection(subjectId, current)).toMatchObject({ kind: 'head', head: { digest, cleared: false } });
   expect(headFromInspection('00000000-0000-4000-8000-000000000102', current)).toMatchObject({ kind: 'unavailable' });
@@ -101,16 +106,6 @@ test('canonical current inspection keeps empty and retained clear distinct', () 
 });
 
 test('source observation input helpers retain supplied figures in payload and identity', () => {
-  const intended: IntendedObservation = {
-    kind: 'write',
-    sourceRecordId: 'v123',
-    scale: { min: 1, max: 10 },
-    mean: 8,
-    count: 10,
-    asOf: '2026-10-25',
-    licence: 'ODbL-1.0',
-    attribution: 'VNDB',
-  };
   const withFigures = {
     ...intended,
     figures: { schemaVersion: 1 as const, rank: { unit: 'subjects' as const, position: 2 } },
@@ -119,32 +114,7 @@ test('source observation input helpers retain supplied figures in payload and id
   expect(observationDigest(subjectId, withFigures)).not.toBe(observationDigest(subjectId, intended));
 });
 
-function vn(average: number, votes: number, key = 'v123'): SourceRecord {
-  return {
-    source: 'vndb',
-    key,
-    revision: '7',
-    payload: {
-      vn: { id: key, olang: 'en', c_average: average, c_votecount: votes, c_rating: 900 },
-      entry_meta: { id: key, revision: 7 },
-      vn_titles: [{ id: key, lang: 'en', official: true, title: 'Test visual novel', latin: null }],
-      vn_extlinks: [],
-      extlinks: [],
-    },
-  };
-}
-
-test('classification distinguishes automatic, identical, equal-date, rebinding and older-date', () => {
-  const intended: IntendedObservation = {
-    kind: 'write',
-    sourceRecordId: 'v123',
-    scale: { min: 1, max: 10 },
-    mean: 8,
-    count: 10,
-    asOf: '2026-10-25',
-    licence: 'ODbL-1.0',
-    attribution: 'VNDB',
-  };
+test('statistic observations distinguish automatic, identical, equal-date, rebinding and older-date', () => {
   expect(classifyObservation(intended, subjectId, { kind: 'absent' })).toEqual({ action: 'automatic' });
   const digest = observationDigest(subjectId, intended);
   const head = {
@@ -174,37 +144,13 @@ test('classification distinguishes automatic, identical, equal-date, rebinding a
   expect(parseObservationReason('equal-date-correction')).toBe('equal-date-correction');
 });
 
-function resultFor(request: BatchWriteRequest, sequence: { value: number }): BatchWriteResult {
-  return {
-    results: request.commands.map((command) => {
-      sequence.value++;
-      if (command.op === 'create') return { key: command.key, status: 201, value: { id: subjectId, revision: 1 } };
-      if (command.op === 'propose')
-        return {
-          key: command.key,
-          status: 201,
-          value: { candidate: `00000000-0000-4000-8000-${sequence.value.toString().padStart(12, '0')}`, revision: 1 },
-        };
-      return { key: command.key, status: 200, value: { revision: 1 } };
-    }),
-  };
-}
-
 async function observationFixture() {
   const directory = await mkdtemp(join(tmpdir(), 'observation-'));
   const stored = new Map<string, StoredObservation>();
   const writes: { method: string; path: string; body: unknown; key: string | null }[] = [];
-  const sequence = { value: 0 };
   let lost = false;
-  const metadata = sourceRecordMetadataFixture();
   const transport = {
-    setSourceRecordMetadata: metadata.setSourceRecordMetadata,
-    async batchWrite(request: BatchWriteRequest) {
-      return resultFor(request, sequence);
-    },
-    async readFence() {
-      return { fenced: false, securityRevision: null };
-    },
+    ...sourceImportFixture(subjectId),
     async readSourceObservationHead(input: { subjectId: string }) {
       return storedHead(input.subjectId, stored.get(input.subjectId));
     },
@@ -286,11 +232,11 @@ test('newer refresh is automatic; equal-date waits; stale resolve is rejected; c
       licence: 'ODbL-1.0',
       attribution: 'VNDB',
     });
-    expect((await f.run(vn(735, 20))).status).toBe('committed');
+    expect((await f.run(vnRecord(735, 20))).status).toBe('committed');
     expect(f.stored.get(subjectId)?.mean).toBe(7.35);
     const owner = { source: 'vndb', external_id: 'v123' };
     const candidates = f.importer.session.bindings.candidates(owner, 'facts', { limit: 20 });
-    expect((await f.run(vn(812, 25))).status).toBe('observation-conflict');
+    expect((await f.run(vnRecord(812, 25))).status).toBe('observation-conflict');
     expect(f.importer.session.bindings.candidates(owner, 'facts', { limit: 20 })).toEqual(candidates);
     const page = await f.importer.pageObservationConflicts('vndb');
     expect(page.operations).toHaveLength(1);
@@ -311,7 +257,7 @@ test('newer refresh is automatic; equal-date waits; stale resolve is rejected; c
     expect((f.writes.at(-1)!.body as { expectedObservation: string }).expectedObservation).toBe(
       current.reviewedHead!.digest,
     );
-    expect((await f.run(vn(812, 25))).status).toBe('committed');
+    expect((await f.run(vnRecord(812, 25))).status).toBe('committed');
     expect(f.stored.get(subjectId)?.mean).toBe(8.12);
   } finally {
     await f.close();
@@ -322,13 +268,13 @@ test('interrupted delivery resumes the sealed body and key; older dates stay ref
   const f = await observationFixture();
   try {
     f.lose();
-    expect((await f.run(vn(735, 20))).status).toBe('bulk-failed');
+    expect((await f.run(vnRecord(735, 20))).status).toBe('bulk-failed');
     const sealed = f.writes[0]!;
     f.recover();
-    expect((await f.run(vn(735, 20))).status).toBe('committed');
+    expect((await f.run(vnRecord(735, 20))).status).toBe('committed');
     expect(f.writes.at(-1)).toEqual(sealed);
     f.stored.set(subjectId, { ...f.stored.get(subjectId)!, asOf: '2026-12-01' });
-    expect((await f.run(vn(800, 20))).status).toBe('observation-conflict');
+    expect((await f.run(vnRecord(800, 20))).status).toBe('observation-conflict');
     const refused = (await f.importer.pageObservationConflicts('vndb')).operations[0]!;
     expect(refused.status).toBe('refused');
     expect(await f.importer.resolveObservation('vndb', refused.operationId, refused.reviewedHead!.digest)).toEqual({

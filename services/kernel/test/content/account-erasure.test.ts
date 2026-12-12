@@ -32,6 +32,7 @@ type OutboxRow = {
 
 let system: NativeContentSystem;
 let f: Awaited<ReturnType<typeof erasureFixture>>;
+let subjectId: string;
 
 async function grant(person: Person, resourceId: string, actions: string[]) {
   const route = routeOf(resourceId)!;
@@ -106,6 +107,11 @@ beforeAll(async () => {
     HIGH_RATE_OVERRIDES,
   );
   f = await erasureFixture(system, { label: 'Account', grant });
+  const { subject } = await f.call<{ subject: { id: string } }>(f.staff(), 'POST', '/v1/subjects', {
+    type: 'skos:Concept',
+    labels: { en: 'Account erasure subject' },
+  });
+  subjectId = subject.id;
 });
 
 afterAll(async () => {
@@ -150,7 +156,7 @@ test('deleting an account with content in every role leaves only its retained pu
     reason: 'other',
     evidence: `Private report evidence ${person.accountId}`,
   });
-  await f.call(person, 'PUT', `/v1/subjects/${f.boardSubjectId}/reaction`, { kind: 'like' });
+  await f.call(person, 'PUT', `/v1/subjects/${subjectId}/reaction`, { kind: 'like' });
 
   const field = await f.call<{ subject: { id: string; statements: Record<string, { id: string }[]> } }>(
     person,
@@ -202,7 +208,7 @@ test('deleting an account with content in every role leaves only its retained pu
     'reaction:set',
   ]);
   const otherVersion = await readLikedVersion(system.database.pool, { actorAccountId: f.staff().accountId });
-  await f.call(f.staff(), 'PUT', `/v1/subjects/${f.boardSubjectId}/reaction`, { kind: 'love' });
+  await f.call(f.staff(), 'PUT', `/v1/subjects/${subjectId}/reaction`, { kind: 'love' });
   const otherVersionAfterLike = await readLikedVersion(system.database.pool, { actorAccountId: f.staff().accountId });
   expect(otherVersionAfterLike).toBeGreaterThan(otherVersion);
   const version = await readLikedVersion(system.database.pool, { actorAccountId: person.accountId });
@@ -309,7 +315,7 @@ test('Content erasure purges the deleted account’s private favorite and leaves
   const thread = await f.createThread(f.staff(), 'Thread shared by two favorite owners');
   for (const owner of [person, survivor]) {
     await grant(owner, GLOBAL_CONTEXT, ['gate:content_favorites']);
-    await grant(owner, f.boardId, ['board:read']);
+    await grant(owner, f.policyId, ['board:read']);
     await grant(owner, thread.id, ['thread:read']);
     await grant(owner, thread.firstPost.id, ['post:read']);
   }
@@ -346,7 +352,7 @@ test('Content erasure waits for held Knowledge and leaves unrelated late work pe
     person,
     'POST',
     '/v1/knowledge/notebooks',
-    { subjectId: f.boardSubjectId, title: 'Held private notebook' },
+    { subjectId, title: 'Held private notebook' },
   );
   const document = await f.call<{ documentId: string }>(
     person,

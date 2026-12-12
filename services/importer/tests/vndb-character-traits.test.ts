@@ -1,14 +1,11 @@
 import { expect, test } from 'bun:test';
-import { randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { bundledDigest } from '@rezics/definitions/bundled';
 import type { BatchCommand } from '@rezics/definitions/bulk';
 import { converter_revision } from '@rezics/conversion/cross-media-entities';
-import type { CrossMediaPort } from '../src/dev-fixtures/seed/cross-media-seed.ts';
 import { CrossMediaDumpFiles } from '../src/dev-fixtures/seed/cross-media-seed.ts';
-import { sourceRecordMetadataFixture } from './transport-driver.ts';
 import { importVndbCharacterTraits } from '../src/dev-fixtures/seed/selected-import.ts';
 import {
   appearanceRoleConceptUri,
@@ -20,6 +17,7 @@ import {
   VNDB_CHARACTER_APPEARANCE_COLUMNS,
   VNDB_CHARACTER_TRAIT_COLUMNS,
 } from '../src/dev-fixtures/showcase/vndb/vndb-character-traits.ts';
+import { authoredPort } from './support/cross-media.ts';
 
 function authoredTables() {
   const rows: Record<string, Record<string, unknown>[]> = {
@@ -92,40 +90,6 @@ const subjects: Record<string, object> = {
   },
 };
 
-function port(commands: BatchCommand[]): CrossMediaPort {
-  const metadata = sourceRecordMetadataFixture();
-  return {
-    async batch(request) {
-      commands.push(...request.commands);
-      return {
-        results: request.commands.map((command) => ({
-          key: command.key,
-          status: 201 as const,
-          value:
-            command.op === 'create'
-              ? { id: randomUUID(), revision: 1 }
-              : command.op === 'propose'
-                ? { candidate: randomUUID(), revision: 1 }
-                : { revision: 1 },
-        })),
-      };
-    },
-    setSourceRecordMetadata: metadata.setSourceRecordMetadata,
-    async fence() {
-      return { fenced: false, securityRevision: null };
-    },
-    async writeSourceStatistic() {
-      throw new Error('No statistic in this authored fixture');
-    },
-    async clearSourceStatistic() {},
-    async readReviewedSubject(id) {
-      const known = subjects[id];
-      if (!known) return { subject: { id } } as Awaited<ReturnType<CrossMediaPort['readReviewedSubject']>>;
-      return known as Awaited<ReturnType<CrossMediaPort['readReviewedSubject']>>;
-    },
-  };
-}
-
 test('operator plans authored COPY character traits and imports exact supported facts through the seed caller', async () => {
   expect([...VNDB_CHARACTER_TRAIT_COLUMNS]).toEqual(['id', 'tid', 'spoil', 'lie']);
   expect([...VNDB_CHARACTER_APPEARANCE_COLUMNS]).toEqual(['id', 'vid', 'rid', 'role', 'spoil']);
@@ -151,7 +115,7 @@ test('operator plans authored COPY character traits and imports exact supported 
       { id: 'c1', tid: 'i73', spoil: '1', lie: 'f' },
       { id: 'c2', tid: 'i80', spoil: '0', lie: 't' },
     ]);
-    const bindings = await readVndbCharacterVocabularyBindings(port(commands), {
+    const bindings = await readVndbCharacterVocabularyBindings(authoredPort(commands, subjects), {
       traits: { schemeId: traitSchemeId, concepts: [{ code: 'i73', id: hairId }] },
       roles: { schemeId: roleSchemeId, concepts: [{ code: 'main', id: mainRoleId }] },
     });
@@ -159,7 +123,7 @@ test('operator plans authored COPY character traits and imports exact supported 
     const first = await importVndbCharacterTraits({
       tables: authoredTables(),
       path: join(directory, 'state.sqlite'),
-      port: port(commands),
+      port: authoredPort(commands, subjects),
       bindings,
     });
     expect(first.status).toBe('imported-with-gaps');
@@ -180,7 +144,7 @@ test('operator plans authored COPY character traits and imports exact supported 
     ).toBe(false);
     expect(JSON.stringify(proposed)).not.toContain('sameCharacters');
     const readBindings = () =>
-      readVndbCharacterVocabularyBindings(port([]), {
+      readVndbCharacterVocabularyBindings(authoredPort([], subjects), {
         traits: { schemeId: traitSchemeId, concepts: [{ code: 'i73', id: hairId }] },
         roles: { schemeId: roleSchemeId, concepts: [{ code: 'main', id: mainRoleId }] },
       });
@@ -206,12 +170,12 @@ test('operator plans authored COPY character traits and imports exact supported 
     const again = await importVndbCharacterTraits({
       tables: authoredTables(),
       path: join(directory, 'state.sqlite'),
-      port: port(commands),
+      port: authoredPort(commands, subjects),
       bindings: await readBindings(),
     });
     expect(again.runs.vndb?.counts.unchanged).toBeGreaterThan(0);
     subjects[hairId] = { subject: { id: hairId, type: 'skos:Concept', statements: {} } };
-    const withheld = await readVndbCharacterVocabularyBindings(port([]), {
+    const withheld = await readVndbCharacterVocabularyBindings(authoredPort([], subjects), {
       traits: { schemeId: traitSchemeId, concepts: [{ code: 'i73', id: hairId }] },
       roles: { schemeId: roleSchemeId, concepts: [{ code: 'main', id: mainRoleId }] },
     });

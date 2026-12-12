@@ -33,7 +33,7 @@ import {
 import { SUBJECT_THREAD_EVENT_FIELDS } from '../support/subject-thread-event.ts';
 
 const db = await openGrowthDatabase();
-const fixture = await standingFixture(['board:create', 'realm:read', 'realm:participate']);
+const fixture = await standingFixture(['board:create', 'realm:read', 'realm:participate'], db.pool);
 
 const checkScales = [1, 4, 16] as const;
 const checkPopulationSize = 500;
@@ -79,18 +79,7 @@ beforeAll(async () => {
   await fixture.reset();
   await bootstrapRelease(db.pool, bundledRelease);
 
-  const issued: string[] = [];
-  const authenticate = fixture.access.authenticate;
-  fixture.access.authenticate = (token, context) => {
-    issued.push(token);
-    return authenticate(token, { ...context, pool: db.pool });
-  };
-  try {
-    actor = (await fixture.context()).actor as AccountActor;
-    bearer = issued[0]!;
-  } finally {
-    fixture.access.authenticate = authenticate;
-  }
+  ({ actor, bearer } = await fixture.context());
 
   const release = await activeRelease(db.pool);
   if (!release) throw new Error('The bundled semantic release was not activated');

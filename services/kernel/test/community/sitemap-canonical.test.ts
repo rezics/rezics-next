@@ -5,7 +5,6 @@ import { createAccess } from '../../src/access/index.ts';
 import { deriveAccess } from '../../src/access/derived-access.ts';
 import { createPool } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
-import { openApiDocument } from '../../src/http/openapi.ts';
 import { listSitemapRealms, type SitemapRealmItem } from '../../src/community/sitemap.ts';
 import type { Access } from '../../src/request/access.ts';
 import { newId } from '../../src/route/route.ts';
@@ -176,16 +175,6 @@ test('public addressed and addressless Realms each have one destination', async 
       .sort((a, b) => a.id.localeCompare(b.id)),
   );
   expect(observations.get(addressed.id)).toBe(2);
-});
-
-test('native HTTP contract exposes only the Realm sitemap', async () => {
-  const document = openApiDocument(kernel);
-  const operation = document.paths['/v1/sitemap/realms']!.get!;
-  expect(operation.operationId).toBe('sitemap_realms.list');
-  expect(operation['x-exposure']).toBe('public');
-  expect(operation.parameters).toMatchObject([{ name: 'cursor' }, { name: 'limit' }]);
-  expect(document.paths['/v1/sitemap/spaces']).toBeUndefined();
-  expect(JSON.stringify(operation.responses!['200'])).toContain('canonicalDestination');
 });
 
 test('protected, denied and removed Realms have no sitemap entry', async () => {

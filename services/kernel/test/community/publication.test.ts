@@ -1,3 +1,4 @@
+import { realmActors } from './support/realm-actors.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { ensureCommunityApplication } from '../../src/community/adapters/runtime.ts';
 import { communityDeclaredEffects } from '../../src/community/adapters/effects.ts';
@@ -19,25 +20,17 @@ import {
 import { AuthenticationError } from '../../src/request/access.ts';
 import { setNativePartitionEpochForFixture } from '../semantic/support/public-filter-source.ts';
 import { suspendAccount } from '../support/native-suspension-driver.ts';
-import { productionActions } from '../support/production-actions.ts';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, expect, test } from 'bun:test';
 import { createPool } from '../../src/database/pool.ts';
 import type { Effect } from '../../src/events/effects.ts';
 import { projectBatch, type CloudEvent } from '../../src/events/log.ts';
-import { createAuthService } from '@rezics/auth';
-import { exportJWK, generateKeyPair } from 'jose';
 import { Pool } from 'pg';
-import { migrate as migrateAuth } from '../../../auth/scripts/database.ts';
-import { createAccess } from '../../src/access/index.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { GrantDeniedError } from '../../src/access/grant-commands.ts';
-import { readAccount } from '../../src/access/account-data.ts';
 import { type AccountActor } from '../../src/request/access.ts';
 import { anchorRoute, newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
-import { trustedAccessPorts } from '../support/trusted-access.ts';
-import { dropTestDatabase } from '../support/drop-test-database.ts';
 import { configureTestReceiptKeys, testReceiptKeys } from '../support/receipt-keys.ts';
 
 const routeKey = new Uint8Array(32).fill(37);
@@ -51,150 +44,9 @@ const input = {
 const context = (idempotencyKey: string = randomUUID()) => ({ idempotencyKey, deadline: Date.now() + 90_000 });
 const readContext = (actor: AccountActor | { kind: 'anonymous' }) => ({ actor, deadline: Date.now() + 90_000 });
 
-// Privileged setup only; commands use genuine Auth tokens and production Access.
-async function fixture(pool: Pool, admin: Pool) {
-  const url = new URL(process.env.DATABASE_URL!);
-  const database = `community_auth_${process.pid}`;
-  await admin.query(`CREATE DATABASE ${database}`);
-  url.pathname = `/${database}`;
-  migrateAuth(url.href);
-  const authPool = new Pool({ connectionString: url.href });
-  const issuer = 'https://community.auth.test';
-  const signingKey = {
-    ...(await exportJWK((await generateKeyPair('ES256', { extractable: true })).privateKey)),
-    kid: 'community',
-  };
-  const ids = [newId(0x1234), newId(0x2345)];
-  const approvals = new Set(ids);
-  const actions = [
-    'realm:create',
-    'realm:manage',
-    'realm:read',
-    'realm:publish',
-    'context:read',
-    'context:adopt',
-    'subject:read',
-  ];
-  const password = 'community test password with enough entropy';
-  const auth = await createAuthService({
-    database: authPool,
-    issuer,
-    audience: 'https://community.api.test',
-    secret: 'community-test-secret-with-at-least-32-bytes',
-    signing: { activeKid: signingKey.kid, privateKeys: [signingKey] },
-    trustedAccess: trustedAccessPorts({
-      async readAccount(id) {
-        const row = await readAccount(admin, routeOf(id)!, id);
-        return (
-          row && {
-            accountId: row.accountId,
-            kind: row.kind,
-            state: row.state,
-            authnEpoch: Number(row.minimumAuthnEpoch),
-            automated: false,
-          }
-        );
-      },
-      async authorizeProvisioning(reference) {
-        if (!approvals.delete(reference)) throw new Error('Unknown fixture provisioning reference');
-        return { accountId: reference };
-      },
-    }),
-  });
-  await auth.internal.registerClient({ clientId: 'community-test', firstParty: true, scopes: actions });
-  const access = createAccess({
-    actions: productionActions(),
-    auth: {
-      issuer,
-      audience: 'https://community.api.test',
-      jwksUrl: `${issuer}/.well-known/jwks.json`,
-      fetch: async (url, init) => auth.handler(new Request(url, init)),
-    },
-  });
-  const actors: AccountActor[] = [];
-  const tokens: string[] = [];
-  async function issueActors() {
-    actors.length = 0;
-    tokens.length = 0;
-    for (const id of ids) {
-      const signin = await auth.handler(
-        new Request(`${issuer}/signin`, {
-          method: 'POST',
-          headers: { origin: issuer, 'content-type': 'application/json' },
-          body: JSON.stringify({
-            email: `${id}@community.test`,
-            password,
-            client_id: 'community-test',
-            scope: actions,
-          }),
-        }),
-      );
-      expect(signin.status).toBe(200);
-      const cookie = signin.headers
-        .getSetCookie()
-        .map((value) => value.split(';')[0])
-        .join('; ');
-      const issued = await auth.handler(
-        new Request(`${issuer}/token`, {
-          method: 'POST',
-          headers: { origin: issuer, 'content-type': 'application/json', cookie },
-          body: '{}',
-        }),
-      );
-      expect(issued.status).toBe(200);
-      const token = ((await issued.json()) as { access_token: string }).access_token;
-      const actor = await access.authenticate(token, { pool, deadline: Date.now() + 600_000 });
-      if (actor.kind !== 'account') throw new Error('Auth did not issue an account actor');
-      actors.push(actor);
-      tokens.push(token);
-    }
-  }
-  for (const id of ids) {
-    await admin.query(
-      "INSERT INTO access.account (route, account_id, kind, state, transaction_id) VALUES ($1,$2,'actor','pending',$2)",
-      [routeOf(id), id],
-    );
-    await auth.internal.provisionPassword({ authorization: id, email: `${id}@community.test`, password });
-    await admin.query("UPDATE access.account SET state='active' WHERE route=$1 AND account_id=$2", [routeOf(id), id]);
-  }
-  await issueActors();
-  async function grant(id: string, target = root, action = 'realm:create') {
-    await admin.query(
-      "INSERT INTO access.resource_grant (route,resource_id,subject_id,action,valid,transaction_id) VALUES ($1,$2,$3,$4,'(,)'::tstzrange,$3) ON CONFLICT DO NOTHING",
-      [target.route, target.id, id, action],
-    );
-  }
-  return {
-    access,
-    get actor() {
-      return actors[0]!;
-    },
-    get bearer() {
-      return tokens[0]!;
-    },
-    get other() {
-      return actors[1]!;
-    },
-    grant,
-    async restoreAccounts() {
-      await admin.query(
-        `UPDATE access.account
-         SET state='active', authn_fenced=false, fence_receipt_id=NULL, suspension_reason=NULL
-         WHERE account_id=ANY($1::uuid[])`,
-        [ids],
-      );
-      await issueActors();
-    },
-    async close() {
-      await authPool.end();
-      await dropTestDatabase(admin, database);
-    },
-  };
-}
-
 let pool: Pool;
 let admin: Pool;
-let f: Awaited<ReturnType<typeof fixture>>;
+let f: Awaited<ReturnType<typeof realmActors>>;
 let realm: typeof import('../../src/community/realm.ts');
 let publication: typeof import('../../src/community/publication.ts');
 beforeAll(async () => {
@@ -202,7 +54,12 @@ beforeAll(async () => {
   pool.options.max = 1;
   configureTestReceiptKeys(pool);
   admin = new Pool({ connectionString: process.env.DATABASE_URL });
-  f = await fixture(pool, admin);
+  f = await realmActors(
+    pool,
+    admin,
+    ['realm:create', 'realm:manage', 'realm:read', 'realm:publish', 'context:read', 'context:adopt', 'subject:read'],
+    { pair: true },
+  );
   realm = await import('../../src/community/realm.ts');
   publication = await import('../../src/community/publication.ts');
 });

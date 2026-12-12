@@ -4,7 +4,6 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import type { BatchWriteRequest, BatchWriteResult } from '@rezics/definitions/bulk';
 import { runImportCli } from '../src/cli.ts';
 import { Importer } from '../src/runtime/importer.ts';
 import { ImportSession } from '../src/runtime/import-session.ts';
@@ -19,7 +18,8 @@ import {
   extendPrefixDigest,
   emptyPrefixDigest,
 } from '../src/runtime/staging-checkpoint.ts';
-import { sourceRecordMetadataFixture } from './transport-driver.ts';
+import { stagingTransport } from './support/batch-transport.ts';
+import { observedSource } from './support/staging.ts';
 
 const fixture = JSON.parse(
   readFileSync(join(import.meta.dir, '../../../specs/fixtures/imports/ledger/wikidata.jsonl'), 'utf8').split('\n')[0]!,
@@ -60,46 +60,6 @@ function identityOf(bytes: string, extra: Partial<Parameters<typeof captureFileI
     disappearanceThreshold: 0.2,
     ...extra,
   });
-}
-
-function fake() {
-  const requests: BatchWriteRequest[] = [];
-  const transport = {
-    setSourceRecordMetadata: sourceRecordMetadataFixture().setSourceRecordMetadata,
-    async batchWrite(request: BatchWriteRequest): Promise<BatchWriteResult> {
-      requests.push(structuredClone(request));
-      return {
-        results: request.commands.map((command) => ({
-          key: command.key,
-          status: 200 as const,
-          value:
-            command.op === 'create'
-              ? { id: randomUUID(), revision: 1 }
-              : command.op === 'propose'
-                ? { candidate: randomUUID(), revision: 1 }
-                : { revision: 1 },
-        })),
-      };
-    },
-    async readFence() {
-      return { fenced: false, securityRevision: null };
-    },
-  };
-  return { transport, requests };
-}
-
-function wrap(kind: 'wikidata' | 'openlibrary', convert: (n: number) => void) {
-  const inner = createSourceRegistration(kind);
-  let n = 0;
-  return {
-    registration: inner,
-    observer: {
-      onStagingConversion() {
-        convert(++n);
-      },
-    },
-    conversions: () => n,
-  };
 }
 
 async function* bytes(text: string) {
@@ -204,9 +164,9 @@ test('checkpointed Wikidata staging resumes the same generation without reconver
   const dir = mkdtempSync(join(tmpdir(), 'staging-wd-'));
   const dump = wikiDump([wiki(11), wiki(12), wiki(13), wiki(14)]);
   const identity = identityOf(dump);
-  const f = fake();
+  const f = stagingTransport();
   const controller = new AbortController();
-  const first = wrap('wikidata', (n) => {
+  const first = observedSource('wikidata', (n) => {
     if (n === 3) {
       controller.abort(new DOMException('stop', 'AbortError'));
       throw controller.signal.reason;
@@ -228,7 +188,7 @@ test('checkpointed Wikidata staging resumes the same generation without reconver
   } finally {
     await importer.close();
   }
-  const second = wrap('wikidata', () => {});
+  const second = observedSource('wikidata', () => {});
   const resumed = new Importer({ path: `${dir}/state.sqlite`, transport: f.transport, observer: second.observer });
   try {
     const result = await resumed.runDump(second.registration, bytes(dump), {
@@ -252,9 +212,9 @@ test('Open Library checkpoint resume skips committed conversion and ordinary imp
     sourceKind: 'openlibrary',
     converterRevision: createSourceRegistration('openlibrary').converter_revision,
   });
-  const f = fake();
+  const f = stagingTransport();
   const controller = new AbortController();
-  const first = wrap('openlibrary', (n) => {
+  const first = observedSource('openlibrary', (n) => {
     if (n === 2) {
       controller.abort(new DOMException('stop', 'AbortError'));
       throw controller.signal.reason;
@@ -286,9 +246,9 @@ test('changed bytes, converter, old staging, ready work and prefix tampering nev
   const dir = mkdtempSync(join(tmpdir(), 'staging-fail-'));
   const dump = wikiDump([wiki(21), wiki(22), wiki(23)]);
   const identity = identityOf(dump);
-  const f = fake();
+  const f = stagingTransport();
   const controller = new AbortController();
-  const first = wrap('wikidata', (n) => {
+  const first = observedSource('wikidata', (n) => {
     if (n === 2) {
       controller.abort(new DOMException('stop', 'AbortError'));
       throw controller.signal.reason;
@@ -369,9 +329,9 @@ test('duplicate keys across the committed boundary keep invalid-input semantics'
   const dir = mkdtempSync(join(tmpdir(), 'staging-dup-'));
   const dump = wikiDump([wiki(31), wiki(32), wiki(31)]);
   const identity = identityOf(dump);
-  const f = fake();
+  const f = stagingTransport();
   const controller = new AbortController();
-  const first = wrap('wikidata', (n) => {
+  const first = observedSource('wikidata', (n) => {
     if (n === 2) {
       controller.abort(new DOMException('stop', 'AbortError'));
       throw controller.signal.reason;
@@ -398,7 +358,7 @@ test('empty input seals, truncated suffix stays recoverable, and acquire refuses
   const dir = mkdtempSync(join(tmpdir(), 'staging-empty-'));
   const empty = '[]\n';
   const identity = identityOf(empty);
-  const f = fake();
+  const f = stagingTransport();
   const importer = new Importer({ path: `${dir}/state.sqlite`, transport: f.transport });
   try {
     const committed = await importer.runDump(createSourceRegistration('wikidata'), bytes(empty), {
@@ -411,7 +371,7 @@ test('empty input seals, truncated suffix stays recoverable, and acquire refuses
   }
   const dump = wikiDump([wiki(41), wiki(42), wiki(43)]);
   const stop = new AbortController();
-  const wrapping = wrap('wikidata', (n) => {
+  const wrapping = observedSource('wikidata', (n) => {
     if (n === 2) {
       stop.abort(new DOMException('stop', 'AbortError'));
       throw stop.signal.reason;
