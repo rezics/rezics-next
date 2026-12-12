@@ -63,7 +63,13 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/statement-consent')(
     canonicalConsent({
       data: { ...params, locale: getLocale(), search: keepSearch('', location.searchStr, location.hash) },
     }),
-  head: () => ({ meta: [{ title: m.statement_consent_title() }, { name: 'robots', content: 'noindex' }] }),
+  head: () => ({
+    meta: [
+      { title: m.statement_consent_title() },
+      { name: 'robots', content: 'noindex' },
+      { name: 'referrer', content: 'strict-origin' },
+    ],
+  }),
   component: candidateSession(ConsentRoute),
 });
 function ConsentRoute() {
@@ -76,25 +82,29 @@ function ConsentRoute() {
   const { state } = useSession();
   const href = subjectHref({ id, label }, locale).href;
   const query = new URLSearchParams({ property, candidate, ...address.slot });
-  if (state === 'signed-out')
+  if (state === 'unknown')
     return (
-      <article className="mx-auto w-full max-w-3xl space-y-4 p-4 sm:p-6">
-        <SubjectEditHeading title={m.statement_consent_title()} identity={{ href, label }}>
-          <p>{m.statement_consent_intro()}</p>
-        </SubjectEditHeading>
-        <a
-          className="inline-flex min-h-11 items-center text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
-          href={websiteSignInHref(`${href}/statement-consent?${query}`)}
-        >
-          {m.account_sign_in()}
-        </a>
-      </article>
+      <p role="status" className="p-6">
+        {m.candidate_loading()}
+      </p>
     );
   if (state !== 'signed-in')
     return (
-      <p role="status" className="p-6">
-        {state === 'unavailable' ? m.statement_consent_unavailable() : m.candidate_loading()}
-      </p>
+      <article className="mx-auto w-full max-w-3xl space-y-4 p-4 sm:p-6">
+        <SubjectEditHeading title={m.statement_consent_title()} identity={{ href, label: label || m.sources_back() }}>
+          <p>{m.statement_consent_intro()}</p>
+        </SubjectEditHeading>
+        {state === 'signed-out' ? (
+          <a
+            className="inline-flex min-h-11 items-center text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+            href={websiteSignInHref(`${href}/statement-consent?${query}`)}
+          >
+            {m.account_sign_in()}
+          </a>
+        ) : (
+          <p role="status">{m.statement_consent_unavailable()}</p>
+        )}
+      </article>
     );
   return (
     <StatementConsentPage
