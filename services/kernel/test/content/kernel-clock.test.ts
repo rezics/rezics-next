@@ -73,19 +73,10 @@ async function call(
 beforeAll(async () => {
   db = await openGrowthDatabase();
   db.pool.options.max = 1;
-  fixture = await standingFixture();
+  fixture = await standingFixture([], db.pool);
   installResourceRoleCatalogue(fixture.access, resolveResourceRoles(productionActions()));
   await fixture.reset();
-  const authenticate = fixture.access.authenticate;
-  fixture.access.authenticate = (token, boundary) => {
-    bearer = token;
-    return authenticate(token, { ...boundary, pool: db.pool });
-  };
-  try {
-    actor = (await fixture.context()).actor;
-  } finally {
-    fixture.access.authenticate = authenticate;
-  }
+  ({ actor, bearer } = await fixture.context());
   for (const id of [boardId, timedBoardId]) {
     await db.admin.query(
       `INSERT INTO content.board

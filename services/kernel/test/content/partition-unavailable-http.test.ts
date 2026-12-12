@@ -17,10 +17,8 @@ let memberApp: ReturnType<typeof createKernel>;
 
 beforeAll(async () => {
   db = await openGrowthDatabase();
-  fixture = await standingFixture();
+  fixture = await standingFixture([], db.pool);
   await fixture.reset();
-  const authenticate = fixture.access.authenticate;
-  fixture.access.authenticate = (token, boundary) => authenticate(token, { ...boundary, pool: db.pool });
   anonymousApp = createKernel({ pool: db.pool, routeKey, tokens });
   memberApp = createKernel({
     pool: db.pool,
@@ -35,21 +33,6 @@ afterAll(async () => {
   await fixture?.close();
   await db?.close();
 });
-
-async function credential(accountId: string) {
-  const authenticate = fixture.access.authenticate;
-  let bearer = '';
-  fixture.access.authenticate = (token, boundary) => {
-    bearer = token;
-    return authenticate(token, { ...boundary, pool: db.pool });
-  };
-  try {
-    const context = await fixture.context(accountId);
-    return { actor: context.actor, bearer };
-  } finally {
-    fixture.access.authenticate = authenticate;
-  }
-}
 
 async function createBoard(route: number, actorId: string) {
   const boardId = newId(route);
@@ -129,7 +112,7 @@ async function effects(boardId: string, threadId: string, partition: number) {
 }
 
 test('thread and board thread reads report moved partitions without effects and recover when active', async () => {
-  const { actor, bearer } = await credential(fixture.actor);
+  const { actor, bearer } = await fixture.context();
   const key = crypto.randomUUID();
   const route = threadTarget(routeKey, actor.accountId, key).route;
   const boardId = await createBoard(route, actor.accountId);

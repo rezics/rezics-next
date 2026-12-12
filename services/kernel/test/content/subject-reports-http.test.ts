@@ -16,33 +16,21 @@ import { createReportLocatorEffect } from '../../src/content/report-locator.ts';
 import { eraseAccountReportItem } from '../../src/content/account-erasure-reactions.ts';
 import type { WorkClient } from '../../src/work/client.ts';
 import type { CloudEvent } from '../../src/events/log.ts';
+import { standingBearers } from './support/discussion-standing.ts';
 import { standingFixture } from '../access/standing-fixture.ts';
 import { openGrowthDatabase } from '../support/growth.ts';
 
 let db: Awaited<ReturnType<typeof openGrowthDatabase>>;
 let fixture: Awaited<ReturnType<typeof standingFixture>>;
 let app: ReturnType<typeof createKernel>;
-const credentials = new Map<string, string>();
+let credentials: Map<string, string>;
 const routeKey = new Uint8Array(32).fill(82);
 beforeAll(async () => {
   db = await openGrowthDatabase();
   fixture = await standingFixture(['account:read', 'moderation:read_reports', 'moderation:hide'], db.pool);
   await fixture.reset();
   await bootstrapRelease(db.pool, bundledRelease);
-  const authenticate = fixture.access.authenticate;
-  let issued = '';
-  fixture.access.authenticate = (token, boundary) => {
-    issued = token;
-    return authenticate(token, { ...boundary, pool: db.pool });
-  };
-  try {
-    for (const id of [fixture.actor, fixture.principal, fixture.recipient]) {
-      await fixture.context(id);
-      credentials.set(id, issued);
-    }
-  } finally {
-    fixture.access.authenticate = authenticate;
-  }
+  credentials = await standingBearers(fixture);
   app = createKernel({
     pool: db.pool,
     routeKey,

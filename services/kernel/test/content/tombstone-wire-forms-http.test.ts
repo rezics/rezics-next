@@ -4,7 +4,9 @@ import { randomUUID } from 'node:crypto';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { clearErasedPostRevisions } from '../../src/content/erased-post-cleanup.ts';
 import { createKernel } from '../../src/http/kernel.ts';
-import { newId, routeOf } from '../../src/route/route.ts';
+import { grantGlobalDiscussion, standingBearers } from './support/discussion-standing.ts';
+import { GLOBAL_CONTEXT } from '../../src/semantic/contract/global-context.ts';
+import { routeOf } from '../../src/route/route.ts';
 import { standingFixture } from '../access/standing-fixture.ts';
 import { openGrowthDatabase } from '../support/growth.ts';
 import { TEST_REQUEST_DEADLINE_MS } from '../support/test-kernel.ts';
@@ -12,30 +14,17 @@ import { TEST_REQUEST_DEADLINE_MS } from '../support/test-kernel.ts';
 let db: Awaited<ReturnType<typeof openGrowthDatabase>>;
 let fixture: Awaited<ReturnType<typeof standingFixture>>;
 let app: ReturnType<typeof createKernel>;
-const credentials = new Map<string, string>();
-const boardId = newId(0x4321);
+let credentials: Map<string, string>;
+let boardId: string;
 const day = 86400000;
 const pendingCalls = new Set<Promise<unknown>>();
 let fixtureClosing: Promise<void> | undefined;
 
 async function initializeFixture(): Promise<void> {
   db = await openGrowthDatabase();
-  fixture = await standingFixture(['account:read']);
+  fixture = await standingFixture(['account:read'], db.pool);
   await fixture.reset();
-  const authenticate = fixture.access.authenticate;
-  let issued = '';
-  fixture.access.authenticate = (token, boundary) => {
-    issued = token;
-    return authenticate(token, { ...boundary, pool: db.pool });
-  };
-  try {
-    for (const account of [fixture.actor, fixture.principal, fixture.recipient]) {
-      await fixture.context(account);
-      credentials.set(account, issued);
-    }
-  } finally {
-    fixture.access.authenticate = authenticate;
-  }
+  credentials = await standingBearers(fixture);
   app = createKernel({
     requestDeadlineMs: TEST_REQUEST_DEADLINE_MS,
     pool: db.pool,
@@ -47,13 +36,7 @@ async function initializeFixture(): Promise<void> {
       overrides: JSON.stringify({ 'new-account': { write: { maximum: 10000, seconds: 60 } } }),
     }),
   });
-  await db.admin.query(
-    `INSERT INTO content.board
-      (route,board_id,subject_id,title,visibility,security_revision,recorded_transaction_id)
-      VALUES ($1,$2,$3,'Wire forms board','published',1,$4)`,
-    [routeOf(boardId), boardId, newId(0x6789), randomUUID()],
-  );
-  await fixture.grant(fixture.actor, 'thread:create', { route: routeOf(boardId)!, id: boardId });
+  boardId = await grantGlobalDiscussion(fixture);
   await fixture.grant(fixture.actor, 'account:read', { route: routeOf(fixture.actor)!, id: fixture.actor });
 }
 
@@ -112,7 +95,7 @@ async function call(method: string, path: string, account: string | null, body?:
 
 async function create() {
   const created = await call('POST', '/threads', fixture.actor, {
-    boardId,
+    placeId: GLOBAL_CONTEXT,
     title: 'Wire forms thread',
     body: fromPlainText('Opening sentinel'),
     licence: 'MIT',

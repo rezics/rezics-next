@@ -1,5 +1,5 @@
 import { testReceiptKeys } from '../support/receipt-keys.ts';
-import { readPublicationPolicy } from '../../src/content/publication-policy.ts';
+import { grantGlobalDiscussion } from './support/discussion-standing.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/contract/global-context.ts';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { normalizeDocument } from '@rezics/document';
@@ -38,18 +38,9 @@ describe('post revise precondition through the mounted kernel', () => {
   beforeAll(async () => {
     db = await openGrowthDatabase();
     db.pool.options.max = 1;
-    fixture = await standingFixture();
+    fixture = await standingFixture([], db.pool);
     await fixture.reset();
-    const authenticate = fixture.access.authenticate;
-    fixture.access.authenticate = (token, boundary) => {
-      bearer = token;
-      return authenticate(token, { ...boundary, pool: db.pool });
-    };
-    try {
-      actor = (await fixture.context()).actor;
-    } finally {
-      fixture.access.authenticate = authenticate;
-    }
+    ({ actor, bearer } = await fixture.context());
     app = createKernel({
       pool: db.pool,
       routeKey,
@@ -61,15 +52,7 @@ describe('post revise precondition through the mounted kernel', () => {
         overrides: '{"new-account":{"write":{"maximum":100000,"seconds":60}}}',
       }),
     });
-    const policy = await readPublicationPolicy(
-      db.pool,
-      { placeId: GLOBAL_CONTEXT, kind: 'discussion' },
-      Date.now() + 10_000,
-    );
-    if (!policy) throw new Error('Missing Global discussion policy');
-    boardId = policy;
-    await fixture.grant(actor.accountId, 'thread:create', { route: 0, id: GLOBAL_CONTEXT });
-    await fixture.grant(actor.accountId, 'board:read', { route: 0, id: boardId });
+    boardId = await grantGlobalDiscussion(fixture);
   });
   afterAll(async () => {
     await fixture?.close();
