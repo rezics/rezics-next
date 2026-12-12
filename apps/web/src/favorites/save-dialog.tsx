@@ -58,20 +58,20 @@ export function SaveDialog({
   const collection = 'resource' in save && save.resource.resourceKind === 'collection';
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      {open && (
-        <DialogContent
-          finalFocus={triggerRef}
-          className="max-h-[90dvh] max-w-md gap-3 overflow-y-auto"
-          showCloseButton={false}
-        >
-          <DialogTitle>{m.favorites_save_to()}</DialogTitle>
-          <DialogDescription className="flex gap-2">
-            <LockKeyhole aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-            <span>
-              {m.favorites_links_private()} {collection && m.favorites_collection_reference()}
-            </span>
-          </DialogDescription>
-          {preview && 'resource' in save ? (
+      <DialogContent
+        finalFocus={triggerRef}
+        className="max-h-[90dvh] max-w-md gap-3 overflow-y-auto"
+        showCloseButton={false}
+      >
+        <DialogTitle>{m.favorites_save_to()}</DialogTitle>
+        <DialogDescription className="flex gap-2">
+          <LockKeyhole aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          <span>
+            {m.favorites_links_private()} {collection && m.favorites_collection_reference()}
+          </span>
+        </DialogDescription>
+        {open &&
+          (preview && 'resource' in save ? (
             <PreviewPicker
               preview={preview}
               resourceKey={save.resource.resourceKind + ':' + save.resource.resourceId}
@@ -80,9 +80,8 @@ export function SaveDialog({
             />
           ) : (
             <NativePicker save={save} current={current} onOpenChange={onOpenChange} />
-          )}
-        </DialogContent>
-      )}
+          ))}
+      </DialogContent>
     </Dialog>
   );
 }

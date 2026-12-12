@@ -2,6 +2,7 @@ import type { MenuEntry } from '@rezics/ui/menu';
 import { Bookmark } from 'lucide-react';
 import { useContext, useMemo, useState, type ReactNode, type RefObject } from 'react';
 import { m } from '../paraglide/messages.js';
+import { isZoneSubjectId } from '../zones/destinations';
 import { websiteSignInHref } from '../session/return-target';
 import type { FavoriteCommand } from './contract';
 import { useFavoriteAdmission } from './current';
@@ -40,7 +41,7 @@ export function FavoriteMenu({
 }) {
   const preview = useContext(SavedPagesContext);
   const save = useMemo(() => saveTarget(target, threadId), [target.kind, target.id, threadId]);
-  if (!save) return location.children();
+  if (!save || (!preview && target.kind === 'zone' && !isZoneSubjectId(target.id))) return location.children();
   if (session === 'signed-out' && href)
     return location.children({
       type: 'link',
@@ -61,7 +62,7 @@ function CurrentFavorite(props: Location & { save: Save }) {
 }
 
 function PickerMenu({ save, current, children, triggerRef }: Location & { save: Save }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState<boolean>();
   return (
     <>
       {children({
@@ -72,7 +73,9 @@ function PickerMenu({ save, current, children, triggerRef }: Location & { save: 
           if (current()) setOpen(true);
         },
       })}
-      <SaveDialog open={open} onOpenChange={setOpen} save={save} current={current} triggerRef={triggerRef} />
+      {open !== undefined && (
+        <SaveDialog open={open} onOpenChange={setOpen} save={save} current={current} triggerRef={triggerRef} />
+      )}
     </>
   );
 }

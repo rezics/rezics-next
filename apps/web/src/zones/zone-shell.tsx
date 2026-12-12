@@ -65,8 +65,7 @@ import { useSession } from '../session/query';
 import { zoneLabel, zonePageTitle, zoneRouteHeading } from './zone-title';
 import { zoneRouteHref } from './destinations';
 import { FollowTargetControl } from '../library/follow-target-control';
-import { Button } from '@rezics/ui/shadcn/button';
-import { Check, Plus } from 'lucide-react';
+import { ZoneFollowButton } from './zone-follow-button';
 import { readingComponents, readingSections, ZoneReadingSections } from './reading-sections';
 import { zoneNavigationDestinations } from './navigation';
 import { PageSectionLinkContext } from '../features/pages/layout';
@@ -183,20 +182,12 @@ export function ZoneShell({
                 targetId={zone.id}
                 renderAction={({ entry, following }) =>
                   entry?.type === 'item' ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      className="min-h-9 px-2"
+                    <ZoneFollowButton
+                      following={following}
+                      label={entry.label}
                       disabled={entry.disabled}
-                      title={entry.label}
-                      aria-label={entry.label}
-                      onClick={entry.onSelect}
-                    >
-                      {following ? <Check aria-hidden="true" /> : <Plus aria-hidden="true" />}
-                      <span className="hidden @min-[36rem]:inline">
-                        {following ? m.library_following() : entry.label}
-                      </span>
-                    </Button>
+                      onSelect={entry.onSelect}
+                    />
                   ) : null
                 }
               />
@@ -940,9 +931,7 @@ function ZoneSubjectPage({
       subject.locale,
     ).href;
     if (!personal?.library)
-      return (
-        <SubjectMoreActions id={subject.id} canonicalHref={canonicalHref} verification={personal?.verification} />
-      );
+      return <SubjectMoreActions id={subject.id} canonicalHref={canonicalHref} verification={personal?.verification} />;
     return (
       <SubjectHeaderActions
         id={subject.id}

@@ -33,7 +33,17 @@ const sampleZoneMarks = {
   realms: UsersRound,
 } satisfies Record<SampleZone['slug'], LucideIcon>;
 
-export function SampleFrame({ zone, page, visit }: { zone: SampleZone; page: SamplePage; visit: SampleVisit }) {
+export function SampleFrame({
+  zone,
+  page,
+  visit,
+  follow,
+}: {
+  zone: SampleZone;
+  page: SamplePage;
+  visit: SampleVisit;
+  follow?: ReactNode;
+}) {
   const content = useRef<HTMLDivElement>(null);
   const search = visit.query.toString();
   useEffect(() => {
@@ -55,11 +65,14 @@ export function SampleFrame({ zone, page, visit }: { zone: SampleZone; page: Sam
       <SecondaryNavigation
         branding={{ mark: sampleZoneMarks[zone.slug] }}
         actions={
-          <ResourceMoreActions
-            target={{ kind: 'zone', id: zone.slug }}
-            canonicalHref={visit.href('')}
-            shareTitle={zone.name}
-          />
+          <>
+            {follow}
+            <ResourceMoreActions
+              target={{ kind: 'zone', id: zone.slug }}
+              canonicalHref={visit.href('')}
+              shareTitle={zone.name}
+            />
+          </>
         }
         menu={{
           label: m.zone_navigation({}, { locale: 'en' }),

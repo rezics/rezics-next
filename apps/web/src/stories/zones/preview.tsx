@@ -15,13 +15,19 @@ import { deLocalizeUrl, getLocale, localizeUrl } from '../../paraglide/runtime.j
 import { ApplicationShell } from '../../routes/__root';
 import { exposureQuery, sessionQuery } from '../../session/query';
 import { setStoryRequestContext, storyAccountId, storySessionCsrfToken } from '../../../.storybook/react-start';
+import { m } from '../../paraglide/messages.js';
+import { ZoneFollowButton } from '../../zones/zone-follow-button';
 import { StorySavedResources } from '../support/story-saved-resources';
 import { NotFoundPage } from '../../shell/shell';
 import { SampleFrame, sampleVisit, type SampleZone } from '../../zones/previews/sample-page';
 import { findZonePreview, zonePreviews } from '../../zones/previews/preview-zones';
 import { bindPreviewNavigation } from '../support/preview-navigation';
 
-const ZonePreviewContext = createContext<{ zone: SampleZone; toolbar?: ReactNode } | null>(null);
+const ZonePreviewContext = createContext<{
+  zone: SampleZone;
+  toolbar?: ReactNode;
+  follow?: (slug: string) => ReactNode;
+} | null>(null);
 
 function PreviewPage() {
   const { zone: slug, _splat: path = '' } = previewRoute.useParams();
@@ -37,6 +43,7 @@ function PreviewPage() {
         key={slug + '/' + path}
         zone={zone}
         page={page}
+        follow={preview?.follow?.(slug)}
         visit={sampleVisit(getLocale(), zone, path, searchStr, hash)}
       />
     </div>
@@ -91,6 +98,24 @@ function PreviewRouter({
   toolbar?: ReactNode;
   visitor: Visitor;
 }) {
+  const [following, setFollowing] = useState(() => new Set<string>());
+  const follow = (slug: string) => {
+    if (visitor !== 'Signed In') return null;
+    const active = following.has(slug);
+    return (
+      <ZoneFollowButton
+        following={active}
+        label={active ? m.library_follow_unfollow() : m.library_follow()}
+        onSelect={() =>
+          setFollowing((previous) => {
+            const next = new Set(previous);
+            if (!next.delete(slug)) next.add(slug);
+            return next;
+          })
+        }
+      />
+    );
+  };
   const [{ client, router }] = useState(() => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
     setStoryRequestContext({ visitor, url: entry });
@@ -126,7 +151,7 @@ function PreviewRouter({
   return (
     <QueryClientProvider client={client}>
       <StorySavedResources signedIn={visitor === 'Signed In'}>
-        <ZonePreviewContext value={{ zone: preview, toolbar }}>
+        <ZonePreviewContext value={{ zone: preview, toolbar, follow }}>
           <RouterProvider router={router} />
         </ZonePreviewContext>
       </StorySavedResources>
