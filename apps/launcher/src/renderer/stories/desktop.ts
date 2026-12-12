@@ -63,6 +63,7 @@ function desktop(profile: Profile) {
     ...journalsFor(library, false),
     // A host read returns a fresh snapshot, even if only a journal changed.
     readGameLibrary: async () => structuredClone(library),
+    readRezicsDevice: async () => ({ connected: false }),
     async editGameLibrary(change) {
       library = editLibrary(library, change);
       return structuredClone(library);

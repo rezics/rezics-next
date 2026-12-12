@@ -9,6 +9,7 @@ import {
 import { clipboard, dialog, shell, type BrowserWindow } from 'electron';
 import {
   extensionsChangedChannel,
+  rezicsDeviceChannel,
   modFolderChangedChannel,
   installedChangedChannel,
   packageInstallProgressChannel,
@@ -16,7 +17,8 @@ import {
 } from '../shared/desktop';
 import { workbenchRpc } from './workbench-rpc';
 import { libraryImportDesktop } from './library-import';
-import { createRezicsShelf, type RezicsShelfOptions } from './rezics-shelf';
+import { createRezicsDevice, type DeviceOptions } from './rezics-device';
+import { createRezicsShelf } from './rezics-shelf';
 import { localGameDesktop } from './plugins/local-game';
 import { hostDesktopCommands } from '../shared/desktop-commands';
 import type { LauncherHost } from './host';
@@ -58,7 +60,7 @@ function declaredHandlers(commands: readonly (keyof DesktopRpcHandlers)[], handl
 export function createDesktopRpc(
   { core, overlay, tasks, importVisualNovels }: Pick<LauncherHost, 'core' | 'overlay' | 'tasks' | 'importVisualNovels'>,
   getWindow: () => BrowserWindow | null,
-  shelfOptions: RezicsShelfOptions,
+  shelfOptions: DeviceOptions,
 ) {
   const selected = new Map<Picker, string>();
   const packageInstalls = createPackageInstallations(tasks, (attemptId, progress) => {
@@ -112,6 +114,13 @@ export function createDesktopRpc(
     return instance;
   }
 
+  const device = createRezicsDevice(shelfOptions);
+  const shelf = createRezicsShelf(shelfOptions, () => core.listInstances(), undefined, device);
+  device.subscribe(() => {
+    void shelf.abandonRendererRequests();
+    const contents = getWindow()?.webContents;
+    if (contents && !contents.isDestroyed()) contents.send(rezicsDeviceChannel);
+  });
   const workbench = workbenchRpc(
     core.workbench,
     pick,
@@ -125,7 +134,6 @@ export function createDesktopRpc(
     },
   );
   const gameImport = libraryImportDesktop(core.libraryImport, pick, publishInstalled);
-  const shelf = createRezicsShelf(shelfOptions, () => core.listInstances());
   const cloud = cloudRpc({
     core,
     overlay,
@@ -139,6 +147,7 @@ export function createDesktopRpc(
   });
   const host: HostRpcHandlers = {
     runCloudCommand: cloud.runCloudCommand,
+    ...device.handlers,
     ...shelf.handlers,
     ...gameImport.handlers,
     ...workbench.handlers,
@@ -339,7 +348,12 @@ export function createDesktopRpc(
       workbench.abandon();
       gameImport.abandonRendererRequests();
       for (const id of pluginIds) plugins[id].abandonRendererRequests?.();
-      return Promise.all([cloud.abandonRendererRequests(), packageInstalls.abandon(), shelf.abandonRendererRequests()]).then(() => undefined);
+      return Promise.all([
+        cloud.abandonRendererRequests(),
+        packageInstalls.abandon(),
+        shelf.abandonRendererRequests(),
+        device.abandonRendererRequests(),
+      ]).then(() => undefined);
     },
   };
 }

@@ -49,7 +49,7 @@ import {
 } from './release-activation';
 import { createDesktopRpc } from './rpc';
 import { liveRenderer } from './live-renderer';
-import { minecraftSecretStorage } from './minecraft-secret-storage';
+import { desktopSecretStorage } from './secret-storage';
 
 declare const __REZICS_LAUNCHER_DEBUG__: boolean;
 const development = __REZICS_LAUNCHER_DEBUG__ && !app.isPackaged;
@@ -123,6 +123,7 @@ async function start() {
     process.env.REZICS_LAUNCHER_TEST_ONLINE_ATTEMPT = '1';
     throw new Error('The isolated desktop fixture has no network access.');
   }
+  const secretStorage = desktopSecretStorage(safeStorage);
   const host = await createLauncherHost({
     dataDir,
     ...(hiddenCheck && { fetch: (async () => refuseTestNetwork()) as unknown as typeof fetch }),
@@ -132,7 +133,7 @@ async function start() {
     locale: app.getLocale(),
     ...(process.platform === 'linux' && { linuxRenameDirectory }),
     ...(minecraftClientId && { minecraftClientId }),
-    secretStorage: minecraftSecretStorage(safeStorage),
+    secretStorage,
     overlayExecutable: overlayPath(),
     automation: {
       onInstalledChanged(archivedInstanceIds) {
@@ -185,6 +186,8 @@ async function start() {
   let quitRequest: { confirmed: boolean } | undefined;
   const { handlers: handle, abandonRendererRequests } = createDesktopRpc(host, () => launcher, {
     catalogUrl,
+    dataDir,
+    secretStorage,
     issuer: process.env.REZICS_AUTH_URL,
     locale: app.getLocale(),
     ...(hiddenCheck && { fetcher: (async () => refuseTestNetwork()) as unknown as typeof fetch }),
