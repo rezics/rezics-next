@@ -1,3 +1,4 @@
+import type { WalkStackOrigins } from './walk-origins.ts';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { type CompositionDocument, type ZoneStarter } from '@rezics/composition';
@@ -19,13 +20,6 @@ export type KernelCall = (method: string, path: string, options?: KernelOptions)
 
 export const CITATION = 'https://example.test/first-public-evidence';
 export const MINUTE = 'http://www.wikidata.org/entity/Q7727';
-
-export type WalkStackOrigins = {
-  web: string;
-  issuer: string;
-  native: string;
-  kernel: string;
-};
 
 export function walkReadinessUrls(stack: Pick<WalkStackOrigins, 'native' | 'kernel'>) {
   return {

@@ -1,3 +1,5 @@
+import { walkSiteOrigins, type WalkSiteOrigins as Stack } from '../scripts/walk-origins.ts';
+import { readWalkSeed, workIdentity } from '../scripts/walk-showcase.ts';
 import { expect, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -26,7 +28,6 @@ test('the walk uses the installed standard question and Global population from W
  */
 const root = resolve(import.meta.dir, '../../..');
 const evidenceDir = join(root, '.temp/ratings-walk');
-const seedPath = join(root, '.temp/cross-media-seed/result.json');
 const { questionId: standardQuestion, population: globalPopulation } = installedRatingsPage();
 const signupTurnstile = 'rezics-local-signup';
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -39,21 +40,11 @@ if (walkRequested && !process.env.REZICS_LOCAL_STACK_KERNEL_ORIGIN)
 const walk = walkRequested ? test : test.skip;
 
 type Json = Record<string, any>;
-type Stack = { web: string; issuer: string; kernel: string };
 type Persona = { label: string; bearer: string; accountId: string };
 type BrowserExpect = typeof import('playwright/test').expect;
 type Credentials = { email: string; password: string };
 type Scale = { min: number; max: number; displayStep: number };
 type Citation = { questionId: string; units: number; revision: number };
-
-function loopback(name: string): string {
-  const value = process.env[name];
-  if (!value) throw new Error(`${name} is not set; run this walk through dev-stack.ts walk`);
-  const url = new URL(value);
-  if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1' || url.username || url.password)
-    throw new Error(`${name} must be an unauthenticated loopback HTTP origin`);
-  return url.origin;
-}
 
 /** Idempotency-Key is a structured-field string, so every command key travels quoted. */
 async function kernel(
@@ -100,7 +91,12 @@ function requireStatus(result: { status: number; value: Json }, label: string, e
   return result.value;
 }
 
-async function authenticate(stack: Stack, label: string, accountId: string, credentials: Credentials): Promise<Persona> {
+async function authenticate(
+  stack: Stack,
+  label: string,
+  accountId: string,
+  credentials: Credentials,
+): Promise<Persona> {
   const identity = await walkWebsiteIdentity(stack, credentials);
   expect(identity.accountId).toBe(accountId);
   const { bearer } = identity;
@@ -131,21 +127,6 @@ async function registerVoter(stack: Stack, label: string): Promise<Persona> {
   const { accountId } = (await response.json()) as { accountId: string };
   expect(accountId).toMatch(uuidPattern);
   return authenticate(stack, label, accountId, { email, password });
-}
-
-function workIdentity(seed: Json, provider: string, externalId: string): string | null {
-  for (const entry of Array.isArray(seed.readings) ? seed.readings : []) {
-    if (entry?.source !== provider || entry.externalId !== externalId) continue;
-    const id = entry.subject?.subject?.id;
-    if (typeof id === 'string' && uuidPattern.test(id)) return id;
-  }
-  for (const entry of Array.isArray(seed.workLinks) ? seed.workLinks : []) {
-    const source = entry?.source;
-    if (source?.provider !== provider || source.externalId !== externalId) continue;
-    const id = source.subject?.subjectId;
-    if (typeof id === 'string' && uuidPattern.test(id)) return id;
-  }
-  return null;
 }
 
 async function readVote(stack: Stack, persona: Persona, subjectId: string): Promise<Json | null> {
@@ -461,11 +442,7 @@ async function reviewAndInspectCitation(
 walk(
   'seeded ratings and reviews walk: native votes, reviews, figures and served browser paths',
   async () => {
-    const stack: Stack = {
-      web: loopback('REZICS_LOCAL_STACK_WEB_ORIGIN'),
-      issuer: loopback('REZICS_LOCAL_STACK_ISSUER_ORIGIN'),
-      kernel: loopback('REZICS_LOCAL_STACK_KERNEL_ORIGIN'),
-    };
+    const stack = walkSiteOrigins();
     await mkdir(join(evidenceDir, 'screenshots'), { recursive: true });
     const sourceRevision = Bun.spawnSync(['git', 'rev-parse', 'HEAD'], { cwd: root }).stdout.toString().trim();
     const evidence: Json = {
@@ -495,11 +472,11 @@ walk(
       } catch {
         throw new Error('Missing or invalid walk developer credentials');
       }
-      const seed = JSON.parse(await readFile(seedPath, 'utf8')) as Json;
+      const seed = await readWalkSeed();
       const subjectId = workIdentity(seed, 'vndb', 'v2002');
       const bangumiId = workIdentity(seed, 'bangumi', '10380');
       if (!subjectId) throw new Error('Seed result has no native identity for VNDB v2002 (Steins;Gate)');
-      evidence.native.identities = { vndbSteinsGate: subjectId, bangumiSteinsGate: bangumiId };
+      evidence.native.identities = { vndbSteinsGate: subjectId, bangumiSteinsGate: bangumiId ?? null };
       step('identities');
 
       const accountId = process.env.REZICS_DEV_PERSONA_ACCOUNT;

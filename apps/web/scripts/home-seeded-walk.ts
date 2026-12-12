@@ -4,6 +4,7 @@
  * anonymous, reader and replacement sessions are walked through Web's own pages. Every write is an ordinary native
  * command with a fresh idempotency key. Evidence contains identities, routes and visible facts, never secrets.
  */
+import { walkSiteOrigins, type WalkSiteOrigins as Stack } from './walk-origins.ts';
 import type { FeedPage } from '@rezics/client';
 import { openAccountMenu } from '../tests/support/account-menu.ts';
 import { QUESTION as standardQuestion } from '../src/ratings/question-ids.ts';
@@ -23,24 +24,7 @@ const evidenceDir = join(root, '.temp/home-walk');
 const collectionTimeout = 480_000;
 
 type Json = Record<string, unknown>;
-type Stack = { web: string; issuer: string; kernel: string };
 type Step = { name: string; url?: string; observed?: unknown; status?: number };
-
-function loopback(variable: string): string {
-  const value = process.env[variable];
-  if (value === undefined) throw new Error(`${variable} is required inside dev-stack walk`);
-  const url = new URL(value);
-  if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1') throw new Error(`${variable} must be loopback HTTP`);
-  return url.origin;
-}
-
-function stackOrigins(): Stack {
-  return {
-    web: loopback('REZICS_LOCAL_STACK_WEB_ORIGIN'),
-    issuer: loopback('REZICS_LOCAL_STACK_ISSUER_ORIGIN'),
-    kernel: loopback('REZICS_LOCAL_STACK_KERNEL_ORIGIN'),
-  };
-}
 
 async function child(command: string[], name: string, env: NodeJS.ProcessEnv = process.env): Promise<void> {
   await mkdir(evidenceDir, { recursive: true, mode: 0o700 });
@@ -114,7 +98,7 @@ async function hydrated(page: Page): Promise<void> {
 }
 
 async function main() {
-  const stack = stackOrigins();
+  const stack = walkSiteOrigins();
   await mkdir(evidenceDir, { recursive: true, mode: 0o700 });
   const steps: Step[] = [];
 

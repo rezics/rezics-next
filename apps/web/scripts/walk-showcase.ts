@@ -1,5 +1,12 @@
+import { resolve } from 'node:path';
+import { walkOrigin } from './walk-origins.ts';
 import { parseEnv } from 'node:util';
-import { waitUntilIdentityBootstrapRemainingZero } from '../../../scripts/walk-stack.ts';
+import {
+  issuerJwksUrl,
+  walkIssuerForward,
+  walkOriginListening,
+  waitUntilIdentityBootstrapRemainingZero,
+} from '../../../scripts/walk-stack.ts';
 import { readFile } from 'node:fs/promises';
 import type { DevelopmentShowcaseReport } from '../../../scripts/datasets/cross-media-seed.ts';
 import type { CrossMediaSeedResult } from '../../../services/importer/src/dev-fixtures/seed/cross-media-seed.ts';
@@ -77,10 +84,50 @@ export async function waitForSeedIdentity() {
 }
 
 export async function walkSeedEnvironment() {
-  const issuer = process.env.REZICS_LOCAL_STACK_ISSUER_ORIGIN;
-  const kernel = process.env.REZICS_LOCAL_STACK_KERNEL_ORIGIN;
+  const issuer = walkOrigin('issuer');
+  const kernel = walkOrigin('kernel');
   const values = parseEnv(await readFile(new URL('../../../.temp/local-stack/seed.env', import.meta.url), 'utf8'));
-  if (!issuer || !kernel || values.KERNEL_ORIGIN !== kernel || !values.REZICS_DEV_PERSONA_ACCOUNT)
+  if (values.KERNEL_ORIGIN !== kernel || !values.REZICS_DEV_PERSONA_ACCOUNT)
     throw new Error('The seed needs the developer account for the current walk');
   return { ...process.env, ...values, AUTH_ORIGIN: issuer, KERNEL_ORIGIN: kernel };
+}
+
+/** Keep the registered issuer for seed requests when the lightweight host defers Auth pages. */
+export async function withIssuerSeedProxy<T>(run: () => Promise<T>): Promise<T> {
+  const issuer = walkOrigin('issuer');
+  if (await walkOriginListening(issuer)) return run();
+  const native = walkOrigin('native');
+  const server = Bun.serve({
+    hostname: '127.0.0.1',
+    port: Number(new URL(issuer).port || '80'),
+    fetch(request) {
+      return fetch(walkIssuerForward(request, native));
+    },
+  });
+  try {
+    return await run();
+  } finally {
+    await server.stop(true);
+  }
+}
+
+export async function seedWalkCatalogue() {
+  await waitForSeedIdentity();
+  const env = await walkSeedEnvironment();
+  await withIssuerSeedProxy(async () => {
+    const jwks = await fetch(issuerJwksUrl(env.AUTH_ORIGIN), { signal: AbortSignal.timeout(5_000) });
+    if (!jwks.ok) throw new Error('Issuer keys unavailable before seeding');
+    const child = Bun.spawn([process.execPath, '--smol', 'scripts/datasets/cross-media-seed.ts', '--dev'], {
+      cwd: resolve(import.meta.dir, '../../..'),
+      stdin: 'ignore',
+      stdout: 'inherit',
+      stderr: 'inherit',
+      env,
+    });
+    if ((await child.exited) !== 0) throw new Error('Cross-media seed failed');
+  });
+  const seed = await readWalkSeed();
+  const publication = seed.developmentShowcase;
+  if (publication?.state !== 'complete') throw new Error('Incomplete seed publication');
+  return { ...seed, developmentShowcase: publication };
 }

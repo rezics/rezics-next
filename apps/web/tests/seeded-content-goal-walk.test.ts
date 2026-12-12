@@ -1,3 +1,4 @@
+import { withIssuerSeedProxy } from '../scripts/walk-showcase.ts';
 import { expect, test } from 'bun:test';
 import { resolve } from 'node:path';
 import {
@@ -10,7 +11,6 @@ import {
   summarizeWalk,
   waitForNotices,
   walkWorkingDirectory,
-  withIssuerSeedProxy,
 } from '../scripts/seeded-content-goal-walk.ts';
 
 test('the Content Goal walk names every first-scope row and summarises passing, total and slowest failure', () => {

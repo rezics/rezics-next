@@ -2,21 +2,16 @@
  * Run with REZICS_WALK_DEFER_FRONTENDS=0 for catalogue search. The owner publishes two imported works
  * and a discussion. A guest browses them, registers from the Realm and joins as an ordinary reader.
  */
-import { parseEnv } from 'node:util';
+import { walkStackOrigins, type WalkStackOrigins as Origins } from './walk-origins.ts';
+import { seedWalkCatalogue } from './walk-showcase.ts';
 import { walkWebsiteIdentity } from './walk-website.ts';
 import { walkAcceptanceId } from '../../../scripts/stack-run.ts';
 import assert from 'node:assert/strict';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import type { CrossMediaSeedResult } from '../../../services/importer/src/dev-fixtures/seed/cross-media-seed.ts';
-import type { DevelopmentShowcaseReport } from '../../../scripts/datasets/cross-media-seed.ts';
-import {
-  releaseWalkFileCache,
-  walkIssuerForward,
-  walkOriginListening,
-  withWalkResources,
-} from '../../../scripts/walk-stack.ts';
-import { issuerPublicJwksUrl, startSeededFrontends } from '../../../services/auth/scripts/dev-stack.ts';
+import { releaseWalkFileCache, withWalkResources } from '../../../scripts/walk-stack.ts';
+import { startSeededFrontends } from '../../../services/auth/scripts/dev-stack.ts';
 
 const root = resolve(import.meta.dir, '../../..');
 const evidenceDir = join(root, '.temp/vn-realm-walk');
@@ -28,7 +23,6 @@ const globalContext = '00000000-0000-8000-8000-000000000000';
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 type Json = Record<string, unknown>;
-type Origins = { web: string; issuer: string; kernel: string; native: string };
 type Work = { id: string; source: string; externalId: string };
 type Identities = {
   realmId: string;
@@ -45,58 +39,6 @@ type Evidence = {
   native: Json[];
   pages: Json[];
 };
-
-function origin(variable: string): string {
-  const value = process.env[variable];
-  assert(value, `${variable} must be supplied by dev-stack.ts walk`);
-  const url = new URL(value);
-  if (url.origin !== value || url.protocol !== 'http:' || url.hostname !== '127.0.0.1')
-    throw new Error(`${variable} must be a bare loopback HTTP origin`);
-  return url.origin;
-}
-
-function origins(): Origins {
-  return {
-    web: origin('REZICS_LOCAL_STACK_WEB_ORIGIN'),
-    issuer: origin('REZICS_LOCAL_STACK_ISSUER_ORIGIN'),
-    kernel: origin('REZICS_LOCAL_STACK_KERNEL_ORIGIN'),
-    native: origin('REZICS_LOCAL_STACK_NATIVE_ORIGIN'),
-  };
-}
-
-async function seedCatalogue(stack: Origins) {
-  // The stack host owns both the developer persona and Work. Forward JWKS only while Auth pages are deferred.
-  const proxy = (await walkOriginListening(stack.issuer))
-    ? undefined
-    : Bun.serve({
-        hostname: '127.0.0.1',
-        port: Number(new URL(stack.issuer).port),
-        fetch: (request) => fetch(walkIssuerForward(request, stack.native)),
-      });
-  try {
-    const jwks = await fetch(issuerPublicJwksUrl(stack.issuer), { signal: AbortSignal.timeout(5_000) });
-    assert(jwks.ok, 'The issuer must serve native Auth JWKS before seed');
-    const child = Bun.spawn([process.execPath, '--smol', 'scripts/datasets/cross-media-seed.ts', '--dev'], {
-      cwd: root,
-      stdin: 'ignore',
-      stdout: 'inherit',
-      stderr: 'inherit',
-      env: {
-        ...process.env,
-        ...parseEnv(await readFile(join(root, '.temp/local-stack/seed.env'), 'utf8')),
-        AUTH_ORIGIN: stack.native,
-        REZICS_LOCAL_STACK_ISSUER_ORIGIN: stack.issuer,
-        KERNEL_ORIGIN: stack.kernel,
-      },
-    });
-    assert.equal(await child.exited, 0, 'Cross-media seed failed');
-  } finally {
-    await proxy?.stop(true);
-  }
-  return JSON.parse(
-    await readFile(join(root, '.temp/cross-media-seed/result.json'), 'utf8'),
-  ) as CrossMediaSeedResult & { developmentShowcase: DevelopmentShowcaseReport };
-}
 
 async function kernel(
   stack: Origins,
@@ -394,7 +336,7 @@ async function walkPersonas(stack: Origins, identities: Identities, evidence: Ev
 }
 
 const sourceRevision = Bun.spawnSync(['git', 'rev-parse', 'HEAD'], { cwd: root }).stdout.toString().trim();
-const stack = origins();
+const stack = walkStackOrigins();
 await mkdir(evidenceDir, { recursive: true });
 const evidence: Evidence = {
   sourceRevision,
@@ -411,9 +353,8 @@ if (!walkAcceptanceId(process.env))
 
 const passing = join(evidenceDir, 'passing.json');
 await rm(passing, { force: true });
-const seed = await seedCatalogue(stack);
+const seed = await seedWalkCatalogue();
 releaseWalkFileCache();
-assert.equal(seed.developmentShowcase.state, 'complete', 'Actual seed publication must complete');
 const community = seed.developmentShowcase.community;
 assert(community.state === 'published', 'Seeded Global discussion is missing');
 evidence.sequence.push('persona', 'seed');

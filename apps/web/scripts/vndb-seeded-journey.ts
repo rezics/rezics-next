@@ -1,31 +1,19 @@
 /** Actual Subject → Global discussion → thread → author contribution walk, inside dev-stack.ts walk. */
-import { parseEnv } from 'node:util';
+import { walkStackOrigins } from './walk-origins.ts';
+import { seedWalkCatalogue } from './walk-showcase.ts';
 import { walkWebsiteIdentity } from './walk-website.ts';
 import { walkAcceptanceId } from '../../../scripts/stack-run.ts';
 import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import type { Browser, Page } from 'playwright';
-import type { CrossMediaSeedResult } from '../../../services/importer/src/dev-fixtures/seed/cross-media-seed.ts';
-import type { DevelopmentShowcaseReport } from '../../../scripts/datasets/cross-media-seed.ts';
-import {
-  releaseWalkFileCache,
-  walkIssuerForward,
-  walkOriginListening,
-  withWalkResources,
-} from '../../../scripts/walk-stack.ts';
-import { issuerPublicJwksUrl, startSeededFrontends } from '../../../services/auth/scripts/dev-stack.ts';
+import { releaseWalkFileCache, withWalkResources } from '../../../scripts/walk-stack.ts';
+import { startSeededFrontends } from '../../../services/auth/scripts/dev-stack.ts';
 
 const root = resolve(import.meta.dir, '../../..');
 const evidence = resolve(root, '.temp/vndb-journey');
 const locales = ['en', 'zh-Hant', 'zh-Hans', 'ja', 'ko', 'fr', 'de', 'es'] as const;
-const stack = {
-  web: requiredOrigin('REZICS_LOCAL_STACK_WEB_ORIGIN'),
-  issuer: requiredOrigin('REZICS_LOCAL_STACK_ISSUER_ORIGIN'),
-  native: requiredOrigin('REZICS_LOCAL_STACK_NATIVE_ORIGIN'),
-  kernel: requiredOrigin('REZICS_LOCAL_STACK_KERNEL_ORIGIN'),
-};
-const bun = process.env.REZICS_WALK_SMOL === '1' ? [process.execPath, '--smol'] : ['bun'];
+const stack = walkStackOrigins();
 let chromium!: (typeof import('playwright'))['chromium'];
 let expect!: (typeof import('playwright/test'))['expect'];
 const report: {
@@ -42,32 +30,6 @@ const report: {
   phases: [],
   visits: [],
 };
-
-function requiredOrigin(name: string): string {
-  const value = process.env[name];
-  assert(value, `${name} must be supplied by dev-stack.ts walk`);
-  const url = new URL(value);
-  assert.equal(url.protocol, 'http:');
-  assert.equal(url.hostname, '127.0.0.1');
-  assert(url.origin === value, 'Walk origins must be bare loopback origins');
-  return url.origin;
-}
-
-async function run(command: string[], env = process.env): Promise<void> {
-  const child = Bun.spawn(command, { cwd: root, env, stdin: 'ignore', stdout: 'inherit', stderr: 'inherit' });
-  assert.equal(await child.exited, 0, `${command.join(' ')} failed`);
-}
-
-/** Kernel fetches JWKS at the public issuer origin; native Auth already serves it. */
-function issuerProxy(): ReturnType<typeof Bun.serve> {
-  return Bun.serve({
-    hostname: '127.0.0.1',
-    port: Number(new URL(stack.issuer).port),
-    fetch(request) {
-      return fetch(walkIssuerForward(request, stack.native));
-    },
-  });
-}
 
 function data<T>(response: { data: T | null; error: unknown; status: number }, label: string): T {
   assert(!response.error && response.data !== null, `${label}: HTTP ${response.status}`);
@@ -169,24 +131,7 @@ try {
   // The walk host has already provisioned the persona and started Work before Kernel readiness.
   const jwks = await fetch(`${stack.native}/.well-known/jwks.json`, { signal: AbortSignal.timeout(5_000) });
   assert(jwks.ok, `Native Auth JWKS must answer before seed: HTTP ${jwks.status}`);
-  const proxy = (await walkOriginListening(stack.issuer)) ? undefined : issuerProxy();
-  try {
-    const issuerJwks = await fetch(issuerPublicJwksUrl(stack.issuer), { signal: AbortSignal.timeout(5_000) });
-    assert(issuerJwks.ok, `Issuer JWKS through native Auth must answer before seed: HTTP ${issuerJwks.status}`);
-    await run([...bun, 'scripts/datasets/cross-media-seed.ts', '--dev'], {
-      ...process.env,
-      ...parseEnv(await readFile(resolve(root, '.temp/local-stack/seed.env'), 'utf8')),
-      AUTH_ORIGIN: stack.native,
-      REZICS_LOCAL_STACK_ISSUER_ORIGIN: stack.issuer,
-      KERNEL_ORIGIN: stack.kernel,
-    });
-  } finally {
-    await proxy?.stop(true);
-  }
-  const seed = JSON.parse(
-    await readFile(resolve(root, '.temp/cross-media-seed/result.json'), 'utf8'),
-  ) as CrossMediaSeedResult & { developmentShowcase: DevelopmentShowcaseReport };
-  assert.equal(seed.developmentShowcase.state, 'complete', 'Actual seed publication must complete');
+  const seed = await seedWalkCatalogue();
   const community = seed.developmentShowcase.community;
   assert(community.state === 'published', 'Seed community was not published');
   const { subjectId } = community.source;

@@ -1,27 +1,18 @@
 /**
- * Content Goal seeded walk. Runs inside `dev-stack.ts walk` for a worker whose brief lists native and browser
- * acceptance. Persona, journal cleanup, identity-epoch remaining-zero and the cross-media seed run before Auth
- * pages and Web start. Seed token
- * minting keeps issuer `AUTH_ORIGIN` and reaches native Auth through `withIssuerSeedProxy` until pages bind that
- * port. Frontend readiness uses Performance's `waitUntilWalkReady` hydration recovery through `startSeededFrontends`.
- * Evidence stays under `.temp/content-walk/`. A wrong result becomes a repair brief naming trigger, defect and correct
- * result.
+ * The walk host owns the developer and native services. Use its registered issuer when seeding,
+ * forwarding only while Auth pages are deferred. Record actual visits under .temp/content-walk/.
  */
+import { walkSiteOrigins, type WalkSiteOrigins } from './walk-origins.ts';
 import { GLOBAL as globalContext, QUESTION as standardQuestion } from '../src/ratings/question-ids.ts';
 import { signInWalkReader } from './walk-website-browser.ts';
-import { readWalkShowcase, walkSeedEnvironment, waitForSeedIdentity } from './walk-showcase.ts';
+import { readWalkShowcase, walkSeedEnvironment, waitForSeedIdentity, withIssuerSeedProxy } from './walk-showcase.ts';
 import { walkWebsiteIdentity } from './walk-website.ts';
 import { walkAcceptanceId } from '../../../scripts/stack-run.ts';
 import { createRequire } from 'node:module';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { fromPlainText, normalizeDocument } from '@rezics/document';
-import {
-  waitUntilWalkReady,
-  walkIssuerForward,
-  walkOriginListening,
-  walkStackLogPath,
-} from '../../../scripts/walk-stack.ts';
+import { waitUntilWalkReady, walkStackLogPath } from '../../../scripts/walk-stack.ts';
 import { startSeededFrontends } from '../../../services/auth/scripts/dev-stack.ts';
 
 const webRoot = resolve(import.meta.dir, '..');
@@ -56,7 +47,7 @@ export const FIRST_SCOPE_ROWS = [
 
 export type FirstScopeRow = (typeof FIRST_SCOPE_ROWS)[number];
 export type Json = Record<string, unknown>;
-export type Stack = { web: string; issuer: string; kernel: string };
+export type Stack = WalkSiteOrigins;
 export type Persona = {
   label: string;
   email: string;
@@ -135,22 +126,6 @@ export function summarizeWalk(rows: readonly RowResult[]): WalkSummary {
   };
 }
 
-function loopback(name: string): string {
-  const value = process.env[name];
-  if (!value) throw new Error(`${name} is required inside dev-stack walk`);
-  const url = new URL(value);
-  if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1') throw new Error(`${name} must be loopback HTTP`);
-  return url.origin;
-}
-
-function stackOrigins(): Stack {
-  return {
-    web: loopback('REZICS_LOCAL_STACK_WEB_ORIGIN'),
-    issuer: loopback('REZICS_LOCAL_STACK_ISSUER_ORIGIN'),
-    kernel: loopback('REZICS_LOCAL_STACK_KERNEL_ORIGIN'),
-  };
-}
-
 function asId(value: unknown, label: string): string {
   if (typeof value !== 'string' || !uuid.test(value)) throw new Error(`${label} is not a native identity`);
   return value;
@@ -164,25 +139,6 @@ function routeOf(id: string): number {
 async function runCommand(command: string[], env: NodeJS.ProcessEnv = process.env): Promise<number> {
   const child = Bun.spawn(command, { cwd: root, env, stdin: 'ignore', stdout: 'inherit', stderr: 'inherit' });
   return await child.exited;
-}
-
-/** Keep the registered issuer for seed requests when the lightweight host defers Auth pages. */
-export async function withIssuerSeedProxy<T>(run: () => Promise<T>): Promise<T> {
-  const issuer = loopback('REZICS_LOCAL_STACK_ISSUER_ORIGIN');
-  if (await walkOriginListening(issuer)) return run();
-  const native = loopback('REZICS_LOCAL_STACK_NATIVE_ORIGIN');
-  const server = Bun.serve({
-    hostname: '127.0.0.1',
-    port: Number(new URL(issuer).port || '80'),
-    fetch(request) {
-      return fetch(walkIssuerForward(request, native));
-    },
-  });
-  try {
-    return await run();
-  } finally {
-    await server.stop(true);
-  }
 }
 
 async function kernel(
@@ -1761,7 +1717,7 @@ async function main(): Promise<void> {
   if (!(await Bun.file(seedResultPath).exists()))
     throw new Error(`Content Goal walk has no seed result after exit ${seedCode}`);
   const frontends = await startSeededFrontends();
-  const stack = stackOrigins();
+  const stack = walkSiteOrigins();
   await waitUntilWalkReady({
     urls: [`${stack.issuer}/.well-known/openid-configuration`, `${stack.web}/en`],
     children: [],

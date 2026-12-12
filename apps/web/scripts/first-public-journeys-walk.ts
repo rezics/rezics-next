@@ -6,6 +6,7 @@
  * this walk does not repair startup or seed transport. The 17-row report and its evidence stay under
  * `.temp/goal/performance/` and never record secrets.
  */
+import { walkStackOrigins, type WalkStackOrigins as Stack } from './walk-origins.ts';
 import {
   readWalkSeed,
   workIdentity,
@@ -49,7 +50,6 @@ export const SIGN_IN_STARTUP_CAUSE =
   'issuer JWKS origin differs from native Auth JWKS after ce33 ea7dc5fe59; recorded, not repaired here';
 
 type Json = Record<string, unknown>;
-type Stack = { web: string; issuer: string; native: string; kernel: string };
 type PathResult = {
   id: JourneyId;
   job: string;
@@ -62,23 +62,6 @@ type PathResult = {
   evidence: unknown;
   firstWrong?: string;
 };
-
-function loopback(variable: string): string {
-  const value = process.env[variable];
-  if (value === undefined) throw new Error(`${variable} is required inside dev-stack walk`);
-  const url = new URL(value);
-  if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1') throw new Error(`${variable} must be loopback HTTP`);
-  return url.origin;
-}
-
-function stackOrigins(): Stack {
-  return {
-    web: loopback('REZICS_LOCAL_STACK_WEB_ORIGIN'),
-    issuer: loopback('REZICS_LOCAL_STACK_ISSUER_ORIGIN'),
-    native: loopback('REZICS_LOCAL_STACK_NATIVE_ORIGIN'),
-    kernel: loopback('REZICS_LOCAL_STACK_KERNEL_ORIGIN'),
-  };
-}
 
 function publicFields(value: unknown): unknown {
   if (Array.isArray(value)) return value.slice(0, 24).map(publicFields);
@@ -673,7 +656,7 @@ export async function run(): Promise<PathResult[]> {
   };
   const stackIfAdmitted = (): Stack | undefined => {
     try {
-      return stackOrigins();
+      return walkStackOrigins();
     } catch {
       return undefined;
     }
@@ -699,7 +682,7 @@ export async function run(): Promise<PathResult[]> {
     );
   }
 
-  const stack = stackOrigins();
+  const stack = walkStackOrigins();
   let frontends: { stop(): Promise<void> } | undefined;
   let browser: Browser | undefined;
   let signIn: { ok: boolean; detail: string } | undefined;

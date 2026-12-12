@@ -3,15 +3,15 @@
  * Records secret-free native and page observations for the six inventory rows.
  * Authenticated Search/publication is attempted only when a real bearer is issued.
  */
+import { walkStackOrigins, type WalkStackOrigins as Stack } from './walk-origins.ts';
 import { spawn } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { parseEnv } from 'node:util';
 import { chromium, type Browser, type Page } from 'playwright';
 import en from '../messages/en.json';
 import { filterApplicationCopy } from '../src/search/filter-application-copy.ts';
 import { startSeededFrontends } from '../../../services/auth/scripts/dev-stack.ts';
-import { currentCollections, readWalkSeed } from './walk-showcase.ts';
+import { currentCollections, readWalkSeed, waitForSeedIdentity, walkSeedEnvironment } from './walk-showcase.ts';
 import { walkWebsiteIdentity } from './walk-website.ts';
 import {
   censusSummary,
@@ -36,7 +36,6 @@ const visualNovelType = 'wd:Q689445';
 const bookType = 'schema:Book';
 
 type Json = Record<string, unknown>;
-type Stack = { web: string; issuer: string; native: string; kernel: string };
 type NativeCall = {
   method: string;
   path: string;
@@ -71,23 +70,6 @@ type JourneyRecord = JourneyProgress & {
   pages: PageCall[];
 };
 
-function loopback(variable: string): string {
-  const value = process.env[variable];
-  if (value === undefined) throw new Error(`${variable} is required inside dev-stack walk`);
-  const url = new URL(value);
-  if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1') throw new Error(`${variable} must be loopback HTTP`);
-  return url.origin;
-}
-
-function stackOrigins(): Stack {
-  return {
-    web: loopback('REZICS_LOCAL_STACK_WEB_ORIGIN'),
-    issuer: loopback('REZICS_LOCAL_STACK_ISSUER_ORIGIN'),
-    native: loopback('REZICS_LOCAL_STACK_NATIVE_ORIGIN'),
-    kernel: loopback('REZICS_LOCAL_STACK_KERNEL_ORIGIN'),
-  };
-}
-
 // Compare opaque addresses in the browser, but keep their continuation tokens out of evidence.
 function evidenceText(text: string): string {
   return text.replace(/([?&]cursor=)[^&\s"'#]+/gu, '$1[redacted]');
@@ -102,7 +84,8 @@ function problemCode(value: Json | undefined): string | undefined {
 }
 
 async function seedWalk(): Promise<void> {
-  const env = { ...process.env, ...parseEnv(await readFile(join(root, '.temp/local-stack/seed.env'), 'utf8')) };
+  await waitForSeedIdentity();
+  const env = await walkSeedEnvironment();
   const handle = Bun.file(join(evidenceDir, 'seed.log')).writer();
   const proc = spawn('bun', ['scripts/datasets/cross-media-seed.ts', '--dev'], {
     cwd: root,
@@ -289,12 +272,7 @@ const settled = `${overlay} [data-search-overlay-settled]`;
 const results = `${settled} [data-search-results]:not([aria-busy="true"])`;
 const primary = 'a[data-slot="list-row-link"][href*="/subjects/"]';
 
-async function visit(
-  record: JourneyRecord,
-  locale: string,
-  viewport: Viewport,
-  run: (page: Page) => Promise<void>,
-) {
+async function visit(record: JourneyRecord, locale: string, viewport: Viewport, run: (page: Page) => Promise<void>) {
   if (!browser) fail(record, 'browser did not start');
   const context = await browser.newContext({ locale, viewport, hasTouch: viewport === phone });
   try {
@@ -426,7 +404,7 @@ const sourceRevision = (await Bun.$`git rev-parse HEAD`.cwd(root).text()).trim()
 const observedAt = new Date().toISOString();
 
 await mkdir(evidenceDir, { recursive: true, mode: 0o700 });
-const stack = stackOrigins();
+const stack = walkStackOrigins();
 const setup: Json[] = [];
 const journeys: JourneyRecord[] = [];
 let workId: string | undefined;
@@ -551,7 +529,12 @@ try {
         );
         const prior = (first.hits as Hit[])[0]?.key;
         const current = (next.hits as Hit[])[0]?.key;
-        if (!prior || !current || (prior.owner === current.owner && prior.id === current.id) || next.next === first.next)
+        if (
+          !prior ||
+          !current ||
+          (prior.owner === current.owner && prior.id === current.id) ||
+          next.next === first.next
+        )
           fail(record, 'mixed continuation did not advance');
         completeStep(record, 'continue');
       }
@@ -764,10 +747,12 @@ try {
         const query = new URLSearchParams({ syntax: 'advanced', q: invalidQuery });
         await openPage(record, page, 'en', `/search?${query}`);
         const issue = page.locator(`${overlay} [data-search-input-key="q"]`);
-        await issue.getByRole('button', {
-          name: en.search_input_editor_label.replace('{field}', en.search_input_field_query),
-          exact: true,
-        }).click();
+        await issue
+          .getByRole('button', {
+            name: en.search_input_editor_label.replace('{field}', en.search_input_field_query),
+            exact: true,
+          })
+          .click();
         const field = page.locator(composer);
         await field.and(page.locator(':focus')).waitFor();
         if ((await field.inputValue()) !== invalidQuery) fail(record, 'correction lost the authored text');
