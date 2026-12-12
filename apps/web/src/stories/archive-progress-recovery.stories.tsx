@@ -304,8 +304,24 @@ export const SparseContinuation: Story = {
     const next = canvas.getByRole('button', { name: m.buyer_history_next() });
     await expect(next).toBeEnabled();
     await userEvent.click(next);
-    await userEvent.click(await canvas.findByRole('button', { name: m.library_archive_progress_select() }));
+    const select = await canvas.findByRole('button', { name: m.library_archive_progress_select() });
+    const occurrences = within(canvas.getByRole('region', { name: m.library_archive_progress_occurrences() }));
+    await expect(occurrences.getByText('2024-02-01')).toBeVisible();
+    await expect(occurrences.getByText(m.library_progress_mode_amount() + ' · 0 / 300')).toBeVisible();
+    await userEvent.click(select);
     await expect(await canvas.findByRole('region', { name: m.library_archive_progress_mapping() })).toHaveFocus();
+    const subject = canvas.getByRole('textbox', { name: m.library_archive_progress_subject() });
+    await userEvent.type(subject, subjectId);
+    await userEvent.click(canvas.getByRole('button', { name: m.library_archive_progress_profile() }));
+    await userEvent.click(await canvas.findByRole('combobox', { name: m.library_archive_progress_pair() }));
+    const page = within(canvasElement.ownerDocument.body);
+    const option = m.library_progress_mode_amount() + ' · ' + m.library_progress_unit_unspecified();
+    await userEvent.click(await page.findByRole('option', { name: option }));
+    const review = canvas.getByRole('button', { name: m.library_archive_progress_review() });
+    await expect(review).toBeEnabled();
+    await userEvent.clear(subject);
+    await expect(canvas.queryByRole('combobox', { name: m.library_archive_progress_pair() })).toBeNull();
+    await expect(review).toBeDisabled();
     await expect(canvas.getByRole('link', { name: m.library_archive_return() })).toHaveAttribute(
       'href',
       expect.stringMatching(/\/library$/),

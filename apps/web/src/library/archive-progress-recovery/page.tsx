@@ -103,7 +103,7 @@ export function RecoveryJourney({ journey, snap, owner }: { journey: Journey; sn
   }, [journey, snap.upload, snap.notice === 'expired']);
   const notices = {
     ready: m.library_archive_progress_ready,
-    uncertain: m.library_archive_progress_uncertain,
+    uncertain: snap.pending ? m.library_archive_progress_uncertain : m.av_uncertain,
     recoverable: m.library_archive_progress_recoverable,
     refused: m.library_archive_progress_refused,
     expired: m.library_archive_progress_expired,
@@ -112,7 +112,7 @@ export function RecoveryJourney({ journey, snap, owner }: { journey: Journey; sn
     cancelled: m.library_archive_progress_cancelled,
     removed: m.library_archive_progress_removed,
   };
-  const retryable = snap.pending || snap.notice === 'uncertain' || snap.notice === 'recoverable';
+  const retryable = snap.pending;
   const intake = !snap.upload ? (
     <section className="min-w-0 max-w-3xl space-y-4" aria-label={m.library_archive_progress_file()}>
       {snap.refusal ? <EvidenceDetails value={{ status: snap.refusal }} /> : null}
@@ -147,19 +147,16 @@ export function RecoveryJourney({ journey, snap, owner }: { journey: Journey; sn
             }}
           />
         </ArchiveIntake>
-        {snap.cancelled || snap.notice === 'removed' ? (
-          <Button variant="outline" className={action} disabled={locked} onClick={() => journey.restart()}>
-            {m.library_archive_progress_restart()}
-          </Button>
-        ) : null}
       </div>
     </section>
   ) : null;
   const sourceContext = snap.upload ? (
     <section className="min-w-0 space-y-3" aria-label={m.library_archive_recovery_coverage_title()}>
-      <p className="text-sm text-muted-foreground">
-        {m.library_archive_progress_expiry({ at: snap.upload.expiresAt })}
-      </p>
+      {!snap.cancelled && snap.notice !== 'expired' ? (
+        <p className="text-sm text-muted-foreground">
+          {m.library_archive_progress_expiry({ at: snap.upload.expiresAt })}
+        </p>
+      ) : null}
       <NativeDisclosure label={m.library_archive_recovery_coverage_title()}>
         <div className="space-y-3">
           <p>{m.library_archive_progress_holdings()}</p>
@@ -174,12 +171,21 @@ export function RecoveryJourney({ journey, snap, owner }: { journey: Journey; sn
                 onNext={(after) => void journey.page('holdings', after)}
               />
             </>
+          ) : snap.notice !== 'expired' ? (
+            <Button
+              variant="outline"
+              className={action}
+              disabled={locked}
+              onClick={() => void journey.page('holdings')}
+            >
+              {m.library_archive_progress_inspect()}
+            </Button>
           ) : null}
         </div>
       </NativeDisclosure>
     </section>
   ) : null;
-  const occurrenceBrowser = snap.upload ? (
+  const occurrenceBrowser = snap.upload && snap.notice !== 'expired' ? (
     <section className="min-w-0 space-y-3" aria-label={m.library_archive_progress_occurrences()}>
       <h2 className="text-xl font-semibold">{m.library_archive_progress_occurrences()}</h2>
       {!snap.occurrences ? (
@@ -197,15 +203,32 @@ export function RecoveryJourney({ journey, snap, owner }: { journey: Journey; sn
                   <p>
                     {m.library_archive_present_item({ number: ordinal + 1 })} · {progressStateLabel(evidence.state)}
                   </p>
-                  <p>
-                    {progressModeLabel(evidence.mode)} · {evidence.amount ?? m.library_progress_measure_absent()}
-                  </p>
-                  <p className="text-sm text-muted-foreground">
-                    {m.library_archive_present_title_unavailable()} · {m.library_progress_unit_unspecified()}
-                  </p>
                   <p className="text-sm">
-                    {m.library_archive_progress_unit_help({ count: evidence.completed_unit_count })}
+                    {m.library_progress_started()} · <bdi dir="ltr">{evidence.started_at.slice(0, 10)}</bdi>
                   </p>
+                  <p>
+                    {progressModeLabel(evidence.mode)}
+                    {evidence.mode === 'scalar_amount' ? (
+                      <>
+                        {' · '}
+                        {evidence.amount ?? m.library_progress_measure_absent()} /{' '}
+                        {evidence.total ?? m.library_progress_measure_absent()}
+                      </>
+                    ) : evidence.mode === 'cursor_position' ? (
+                      <> · {evidence.position ?? evidence.locator ?? m.library_progress_measure_absent()}</>
+                    ) : null}
+                  </p>
+                  {evidence.mode === 'completed_units' ? (
+                    <div className="text-sm">
+                      <p>
+                        {m.library_archive_progress_local_count()}: {evidence.completed_unit_count}
+                      </p>
+                      <p>
+                        {m.library_archive_progress_episode_count()}:{' '}
+                        {evidence.episode_completed_count ?? m.library_archive_progress_count_unknown()}
+                      </p>
+                    </div>
+                  ) : null}
                   <EvidenceDetails value={{ ordinal, evidence }} />
                   <Button
                     variant="outline"
@@ -281,14 +304,14 @@ export function RecoveryJourney({ journey, snap, owner }: { journey: Journey; sn
         ) : null}
         {applyAction}
         <RecoveryResult application={snap.application} result={snap.result} pending={snap.pending} />
-        {snap.application && !snap.pending ? (
+        {snap.application && snap.review && !snap.pending ? (
           <Button variant="outline" className={action} disabled={locked} onClick={() => void journey.readResult()}>
             {m.library_archive_progress_readback()}
           </Button>
         ) : null}
       </div>
     ) : null;
-  const restoredSession = snap.result?.progressSession?.id ? (
+  const restoredSession = !snap.pending && snap.result?.progressSession?.id ? (
     <section className="min-w-0" aria-label={m.library_archive_progress_open_session()}>
       <a
         className={buttonVariants({ variant: 'outline' })}
@@ -303,16 +326,17 @@ export function RecoveryJourney({ journey, snap, owner }: { journey: Journey; sn
       className="flex min-w-0 flex-wrap items-center gap-3 border-t border-border pt-4"
       aria-label={m.library_archive_progress_remove()}
     >
+      <p className="basis-full text-sm">{m.library_archive_progress_accepted()}</p>
       <Button variant="outline" className={action} disabled={locked} onClick={() => void journey.remove()}>
         {m.library_archive_progress_remove()}
       </Button>
-      {snap.removed ? <p>{snap.removed}</p> : null}
-      {snap.upload && !snap.cancelled ? (
+      {snap.removed ? <EvidenceDetails value={{ removed: snap.removed }} /> : null}
+      {!snap.cancelled && snap.notice !== 'expired' && !snap.removing ? (
         <Button variant="outline" className={action} onClick={() => void journey.cancel()}>
           {m.library_archive_recovery_confirm_cancel()}
         </Button>
       ) : null}
-      {snap.cancelled || snap.notice === 'removed' ? (
+      {snap.cancelled ? (
         <Button variant="outline" className={action} disabled={locked} onClick={() => journey.restart()}>
           {m.library_archive_progress_restart()}
         </Button>
@@ -324,7 +348,9 @@ export function RecoveryJourney({ journey, snap, owner }: { journey: Journey; sn
       <PageHeading>{m.library_archive_progress_title()}</PageHeading>
       {!snap.upload ? <p className="max-w-prose">{m.library_archive_progress_intro()}</p> : null}
       <p role="status" aria-live="polite">
-        {snap.notice === 'oversize' || snap.notice === 'file-read-failed' || (snap.notice === 'ready' && !snap.upload)
+        {snap.notice === 'oversize' ||
+        snap.notice === 'file-read-failed' ||
+        (snap.notice === 'ready' && (!snap.upload || snap.selected || snap.application))
           ? null
           : notices[snap.notice]()}
       </p>
