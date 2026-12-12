@@ -11284,6 +11284,7 @@
   "realm_members_retry_command": "Retry this request",
   "realm_members_retry_page": "Retry page",
   "realm_reading_schedule_last_meeting_removed": "This meeting is no longer on the schedule. No other meetings are scheduled.",
+  "report_retry_uncertain": "We couldn’t confirm whether your report arrived. Complete verification again to retry the same report.",
   "rm_review_refresh_account": "Refresh account",
   "rm_window_refresh_page": "Refresh this page",
   "realm_members_retry_selected": "Retry selected account",

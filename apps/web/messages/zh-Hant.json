@@ -11284,6 +11284,7 @@
   "realm_members_retry_command": "重試此請求",
   "realm_members_retry_page": "重試此頁",
   "realm_reading_schedule_last_meeting_removed": "這場讀書會已不在日程中。目前沒有安排其他場次。",
+  "report_retry_uncertain": "無法確認是否已收到你的檢舉。請重新完成驗證，再次送出同一份檢舉。",
   "rm_review_refresh_account": "重新整理帳號",
   "rm_window_refresh_page": "重新整理此頁",
   "realm_members_retry_selected": "重試所選帳號",

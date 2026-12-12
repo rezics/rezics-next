@@ -11284,6 +11284,7 @@
   "realm_members_retry_command": "重试此请求",
   "realm_members_retry_page": "重试此页",
   "realm_reading_schedule_last_meeting_removed": "这场读书会已不在日程中。目前没有安排其他场次。",
+  "report_retry_uncertain": "无法确认是否已收到你的举报。请重新完成验证，再次提交同一份举报。",
   "rm_review_refresh_account": "刷新账号",
   "rm_window_refresh_page": "刷新此页",
   "realm_members_retry_selected": "重试所选账号",

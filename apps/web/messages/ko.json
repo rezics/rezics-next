@@ -11284,6 +11284,7 @@
   "realm_members_retry_command": "이 요청 다시 시도",
   "realm_members_retry_page": "페이지 다시 시도",
   "realm_reading_schedule_last_meeting_removed": "이 모임은 더 이상 일정에 없습니다. 예정된 다른 모임도 없습니다.",
+  "report_retry_uncertain": "신고가 접수되었는지 확인할 수 없습니다. 같은 신고를 다시 보내려면 인증을 다시 완료하세요.",
   "rm_review_refresh_account": "계정 새로고침",
   "rm_window_refresh_page": "이 페이지 새로고침",
   "realm_members_retry_selected": "선택한 계정 다시 시도",

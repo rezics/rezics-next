@@ -11284,6 +11284,7 @@
   "realm_members_retry_command": "Diese Anfrage erneut senden",
   "realm_members_retry_page": "Seite erneut laden",
   "realm_reading_schedule_last_meeting_removed": "Dieses Treffen steht nicht mehr im Leseplan. Es sind keine weiteren Treffen geplant.",
+  "report_retry_uncertain": "Wir konnten den Eingang deiner Meldung nicht bestätigen. Schließe die Verifizierung erneut ab, um dieselbe Meldung noch einmal zu senden.",
   "rm_review_refresh_account": "Konto aktualisieren",
   "rm_window_refresh_page": "Diese Seite aktualisieren",
   "realm_members_retry_selected": "Ausgewähltes Konto erneut versuchen",
