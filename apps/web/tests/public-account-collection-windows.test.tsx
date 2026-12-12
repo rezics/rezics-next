@@ -70,7 +70,7 @@ const native = createKernelClient('https://kernel.test', {
       for (const read of Object.values(page.reads)) {
         const body = read.body as {
           collections?: Array<{ title: string }>;
-          next?: string;
+          next?: string | null;
           accounts?: Array<{ id: string; handle: string; displayName: string; publicViews: { collections: boolean } }>;
         };
         for (const profile of body.accounts ?? []) {
@@ -79,10 +79,11 @@ const native = createKernelClient('https://kernel.test', {
           if (publication) profile.displayName = 'Changed publication';
           if (listing === 'withdrawn') profile.publicViews.collections = false;
         }
-        if (body.collections) {
+        // The profile also has an unpaginated summary without a continuation field.
+        if (body.collections && 'next' in body) {
           if (listing === 'replacement') {
             body.collections[0]!.title = 'New public shelf';
-            delete body.next;
+            body.next = null;
           } else body.next = 'second+/=';
         }
       }
