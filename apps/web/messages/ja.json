@@ -11317,6 +11317,7 @@
   "screen_classification_pending": "分類の修正は、ここではまだ利用できません。現在の分類は引き続き表示されます。",
   "screen_credits": "制作者とキャスト",
   "screen_credits_parts": "制作者・キャスト・構成要素を修正",
+  "rw_screen_missing_fields": "公開値がない項目",
   "screen_edit": "映画・テレビ・エピソードを編集",
   "screen_episode_cancel": "キャンセルしてシリーズの構成に戻る",
   "screen_episode_created": "エピソードを作成しました",

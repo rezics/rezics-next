@@ -11317,6 +11317,7 @@
   "screen_classification_pending": "분류 수정은 여기서 아직 사용할 수 없습니다. 현재 분류는 계속 표시됩니다.",
   "screen_credits": "제작자와 출연진",
   "screen_credits_parts": "제작자·출연진·구성 요소 수정",
+  "rw_screen_missing_fields": "공개 값이 없는 항목",
   "screen_edit": "영화·텔레비전·에피소드 편집",
   "screen_episode_cancel": "취소하고 시리즈 구성으로 돌아가기",
   "screen_episode_created": "에피소드를 만들었습니다",

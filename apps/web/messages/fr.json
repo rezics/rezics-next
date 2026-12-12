@@ -11317,6 +11317,7 @@
   "screen_classification_pending": "Les corrections de classification ne sont pas encore disponibles ici. Les classifications actuelles restent visibles.",
   "screen_credits": "Créateurs et distribution",
   "screen_credits_parts": "Corriger les créateurs, la distribution et les parties",
+  "rw_screen_missing_fields": "Champs sans valeur publique",
   "screen_edit": "Modifier un film, une série ou un épisode",
   "screen_episode_cancel": "Annuler et retourner aux parties de la série",
   "screen_episode_created": "Épisode créé",

@@ -1129,6 +1129,32 @@ Classification correction feedback links unknown or withdrawn pointers to the ne
 
 Generic fact corrections protect pathname and search-address departure and browser unload for all changed private drafts, including excluded drafts and drafts retained during read recovery, and pending or unknown proposals; Stay preserves exact retries and siblings, while Leave retires local recovery without undoing sent proposals. Confirmed results alone do not block departure, and their inline candidate review remains available without leaving the workspace.
 
+### Screen, game, add-on and file companions
+
+The [2026-10-31 product comparison](research/subject-page-ia-current.md#comparative-product-evidence) informs
+the reading order. Bangumi gives episodes their own place alongside credits. Steam keeps key facts near the
+work identity. VNDB's API distinguishes the work from its releases. Here the Screen reader keeps each episode's
+native position with its title, and the Game reader previews disclosed platform, date and language beside the
+specific edition. Opening evidence preserves its holder and source. A returned selection opens once per visit
+and can be closed or replaced. Keyboard dismissal returns to the surviving trigger.
+
+On the four specialist routes, keep the current Subject title and immediate return above the reading. Show
+selected facts with their qualifiers and grouped sources. Collect unfilled Screen and Game fields in a separate
+disclosure. On an add-on, distinguish the selected base from the supplied work even when both are present.
+Each admitted correction task opens in place and retains its independent draft and review when folded. An
+admitted review handoff opens its task. Folding never changes authority, refresh or departure rules. Guests
+keep the public reading where available and can sign in with the routed return address. File correction still
+requires the private session.
+
+For a file association, the current readable row must identify both the exact statement and its opposite endpoint.
+A forward row leads to its value and an inverse row to its holder. An unrelated qualifier, historical statement,
+concealed endpoint or mismatched summary supplies no destination, inspection or correction action. Inspecting
+a repeated destination expands only the chosen assertion. Pending optional reads keep the last admitted list
+in place. No speculative lookup or additional stream is needed.
+
+At phone and desktop widths, verify long names, exact hash strings and citations wrap without clipping. Exercise
+keyboard inspection, close and return, a draft folded across another task, refusal after refresh and a guest visit.
+
 ### Facts correction public origin and return
 
 Decision: a public Facts entry retains one bounded Subject observation; non-Global Context and Realm origins stop before Global correction reads, with a separately named fresh Global choice that retains only a validated public return.

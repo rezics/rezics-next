@@ -11317,6 +11317,7 @@
   "screen_classification_pending": "Klassifikationskorrekturen sind hier noch nicht verfügbar. Die aktuellen Klassifikationen bleiben sichtbar.",
   "screen_credits": "Urheber und Besetzung",
   "screen_credits_parts": "Urheber, Besetzung und Teile korrigieren",
+  "rw_screen_missing_fields": "Felder ohne öffentlichen Wert",
   "screen_edit": "Film, Fernsehen oder Episode bearbeiten",
   "screen_episode_cancel": "Abbrechen und zu den Serienteilen zurückkehren",
   "screen_episode_created": "Folge angelegt",
