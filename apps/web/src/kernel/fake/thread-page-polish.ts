@@ -6,6 +6,26 @@ const threadId = '01a17a3b-09b4-77bf-a24b-1234ebeab5b2';
 export const routes: FakeRoute[] = [
   {
     method: 'GET',
+    path: `/v1/publication-places/${PAGE_GLOBAL_CONTEXT}/slow-mode`,
+    story: ({ request }) => {
+      if (new URL(request.url).searchParams.get('kind') !== 'discussion') return;
+      if (!request.headers.has('authorization')) return { status: 401 };
+      return {
+        status: 200,
+        __responseBody: {
+          intervalSeconds: 0,
+          retryAt: null,
+          nextEligibleAt: null,
+          canChange: false,
+          exempt: false,
+          admissionState: 'ready',
+          retryAfterSeconds: 0,
+        },
+      };
+    },
+  },
+  {
+    method: 'GET',
     path: `/v1/publication-places/${PAGE_GLOBAL_CONTEXT}/threads`,
     story: ({ recordings }) => {
       const recording = recordings['board-threads'];
