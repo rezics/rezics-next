@@ -59,7 +59,7 @@ const MapCanvas = lazy(() => import('./map-canvas'));
 const radii = [1, 5, 25, 50] as const;
 type Radius = (typeof radii)[number];
 type Visit = { key: string; scope: string; applied: GeoQuery; nearby: boolean; cursors: readonly string[] };
-type Result = Visit & ({ state: 'ready'; page: GeoPage } | { state: 'unavailable' });
+type Result = Visit & ({ state: 'ready'; page: GeoPage; nearbySelection?: string } | { state: 'unavailable' });
 type Basemap = Awaited<ReturnType<GeoReaderPort['basemap']>>;
 const unstyledMap: Basemap = { version: 8, sources: {}, layers: [] };
 
@@ -167,6 +167,7 @@ export function GeographyWorkspace({
 }: GeographyWorkspaceProps) {
   const titleId = useId();
   const resultsId = useId();
+  const locationNoticeId = useId();
   const selectionTarget = useRef<HTMLButtonElement>(null);
   const focusSelection = useRef<string | undefined>(undefined);
   const followTarget = useRef<HTMLAnchorElement>(null);
@@ -190,9 +191,11 @@ export function GeographyWorkspace({
       : undefined;
   const replacing = !!visible && visible.key !== queryKey;
   const page = visible?.state === 'ready' ? visible.page : undefined;
-  const selected = search.selected
-    ? page?.items.find((row) => row.id === search.selected)
-    : page?.items.find((row) => row.subjectId === (subject ?? area));
+  const selected = visible?.nearby
+    ? page?.items.find((row) => row.id === visible.nearbySelection)
+    : search.selected
+      ? page?.items.find((row) => row.id === search.selected)
+      : page?.items.find((row) => row.subjectId === (subject ?? area));
   const activeArea = !fixedScope && !visible?.nearby ? visible?.applied.search.area : undefined;
   const [busy, setBusy] = useState(false);
   useLoadingFeedback((busy || replacing) && !!page);
@@ -411,7 +414,8 @@ export function GeographyWorkspace({
 
   function selectPlacement(id: string) {
     if (busy || replacing) return;
-    onSearch(geoSearch({ ...search, selected: id }), true);
+    if (visible?.nearby && visible.state === 'ready') setResult({ ...visible, nearbySelection: id });
+    else onSearch(geoSearch({ ...search, selected: id }), true);
   }
 
   function searchNearby(center: GeoPoint) {
@@ -467,7 +471,7 @@ export function GeographyWorkspace({
     }
   }
 
-  const target = selected?.subjectId ?? (search.selected ? undefined : subject ?? area);
+  const target = selected?.subjectId ?? (search.selected || visible?.nearby ? undefined : subject ?? area);
   const tools: MenuEntry[] = [
     {
       type: 'link',
@@ -677,7 +681,13 @@ export function GeographyWorkspace({
                     disabled={busy}
                   />
                 </div>
-                <Button type="button" variant="outline" onClick={requestDeviceLocation} disabled={busy}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  aria-describedby={locationNoticeId}
+                  onClick={requestDeviceLocation}
+                  disabled={busy}
+                >
                   <LocateFixedIcon aria-hidden="true" />
                   {m.geography_device_location({}, localized)}
                 </Button>
@@ -691,7 +701,9 @@ export function GeographyWorkspace({
                     {m.geography_near_map_center({}, localized)}
                   </Button>
                 )}
-                <p className="basis-full text-sm text-muted-foreground">{m.rw_geography_privacy({}, localized)}</p>
+                <p id={locationNoticeId} className="basis-full text-sm text-muted-foreground">
+                  {m.rw_geography_privacy({}, localized)}
+                </p>
                 {locationError && (
                   <p className="basis-full text-sm text-destructive" role="status">
                     {m.geography_location_failed({}, localized)}
@@ -705,7 +717,8 @@ export function GeographyWorkspace({
           headingId={resultsId}
           selectionTarget={selectionTarget}
           replacing={replacing}
-          applied={visible?.applied.search}
+          applied={visible?.nearby ? undefined : visible?.applied.search}
+          bounded={!!bounds}
           locale={locale}
           page={page}
           unavailable={visible?.state === 'unavailable'}
@@ -717,10 +730,7 @@ export function GeographyWorkspace({
           port={port}
           zone={zone}
           onDenied={onDenied}
-          onDefault={() => {
-            if (visible?.state === 'unavailable' && cursor) onSearch(withoutGeoCursor(search), true);
-            else defaultVisit();
-          }}
+          onDefault={defaultVisit}
           onSelect={(id) => {
             const row = page?.items.find((item) => item.id === id);
             if (!row || busy || replacing) return;

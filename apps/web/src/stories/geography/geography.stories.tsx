@@ -70,13 +70,14 @@ type GeographyStoryControls = {
 };
 const storyControls = new WeakMap<HTMLElement, GeographyStoryControls>();
 
-function GeographyExample() {
+function GeographyExample({ paged = false }: { paged?: boolean }) {
   const [history] = useState(() => createMemoryHistory({ initialEntries: [initialAddress] }));
   const href = useSyncExternalStore(history.subscribe, () => history.location.href);
   const [reader, setReader] = useState<Reader>('with-grant');
   const [denied, setDenied] = useState(false);
   const gate = useRef({ granted: true, denies: 0 });
   const venueVersion = useRef(venueId);
+  const failContinuation = useRef(paged);
   const hold = useRef<Promise<void> | undefined>(undefined);
   const queries = useRef<GeoQuery[]>([]);
   const deny = useCallback(() => {
@@ -93,6 +94,10 @@ function GeographyExample() {
       queries.current.push(query);
       if (hold.current) await hold.current;
       if (!gate.current.granted) return { state: 'denied' };
+      if (query.cursor && failContinuation.current) {
+        failContinuation.current = false;
+        return { state: 'unavailable' };
+      }
       const { layer, subject, q } = query.search;
       const items = rows.filter(
         (row) =>
@@ -101,11 +106,12 @@ function GeographyExample() {
           (!q || row.label.toLowerCase().includes(q.toLowerCase())) &&
           insideVisibleWindow(row, query.window),
       );
+      const slice = !paged ? items : query.cursor ? items.slice(1) : items.slice(0, 1);
       return {
         state: 'ready',
         data: {
-          items: items.map((row) => (row.subjectId === venueSubject ? { ...row, id: venueVersion.current } : row)),
-          next: null,
+          items: slice.map((row) => (row.subjectId === venueSubject ? { ...row, id: venueVersion.current } : row)),
+          next: paged && !query.cursor && items.length > 1 ? 'second' : null,
         },
       };
     },
@@ -387,6 +393,26 @@ export const BrowseAndReturn: Story = {
   },
 };
 
+export const RetryNextPage: Story = {
+  args: { paged: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const controls = activeControls(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: m.geography_next() }));
+    await canvas.findByText(m.geography_results_failed());
+    const failedVisit = controls.getAddress();
+    const failedPage = controls.queries.at(-1);
+    expect(failedPage?.cursor).toBe('second');
+    await userEvent.click(canvas.getByRole('button', { name: m.geography_retry() }));
+    await canvas.findByRole('button', { name: venueResult });
+    expect(controls.getAddress()).toBe(failedVisit);
+    expect(controls.queries.at(-1)).toEqual(failedPage);
+    await userEvent.click(canvas.getByRole('button', { name: m.geography_previous() }));
+    await canvas.findByRole('button', { name: cityResult });
+    expect(controls.queries.at(-1)?.cursor).toBeUndefined();
+  },
+};
+
 export const FollowAreaFromVenue: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -461,6 +487,7 @@ export const DeviceLocationAndAccess: Story = {
     const controls = activeControls(canvasElement);
     await mapContains(canvas, 2);
     const useDevice = await nearbyDevice(canvas);
+    expect(useDevice).toHaveAccessibleDescription(m.rw_geography_privacy());
     expect(device.readCount()).toBe(0);
     const before = controls.getAddress();
     await userEvent.click(useDevice);
@@ -474,6 +501,9 @@ export const DeviceLocationAndAccess: Story = {
     );
     expect(controls.getAddress()).toBe(before);
     await waitFor(() => expect(canvas.getByRole('button', { name: m.geography_copy_link() })).toBeDisabled());
+    await userEvent.click(await canvas.findByRole('button', { name: cityResult }));
+    await canvas.findByRole('button', { name: cityResult, pressed: true });
+    expect(controls.getAddress()).toBe(before);
     const repeat = await nearbyDevice(canvas);
     await waitFor(() => expect(repeat).toBeEnabled());
 
