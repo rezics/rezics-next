@@ -1754,6 +1754,18 @@ export async function readRealmRecentActionEvidence(
   return evidence.threads;
 }
 
+/** A first-page selection may reuse its own authorized opening chain. The
+ * selected Post still needs a separate buyer decision on both fresh reads. */
+type OpeningEntry = {
+  read?: (beforeEnrichment: boolean) => Promise<Anchored<PostEntry | null>>;
+};
+type OpeningCheck = { row: Row; beforeEnrichment: boolean; buyer?: AccessCheck; allowed: boolean };
+
+function atObservationTime(check: AccessCheck, time: AuthoritativeTime): AccessCheck {
+  const bounded: AccessCheck = (client) => check(client, time);
+  return check.work ? Object.assign(bounded, { work: check.work }) : bounded;
+}
+
 async function disclose(
   dependencies: ContentReadDependencies,
   threadId: string,
@@ -1769,6 +1781,7 @@ async function disclose(
   retain?: RetainContentRead<NativeDisclosed> | ExactBodyRead,
   opening?: ScopedOpening,
   observeBodyBytes?: (bytes: number) => void,
+  openingEntry?: OpeningEntry,
 ): Promise<Anchored<NativeDisclosed | null>> {
   const observed = await snapshot(dependencies, threadId, context, async (client) => {
     if (threadDetail) {
@@ -1805,7 +1818,10 @@ async function disclose(
   const withheld = threadReference && !erased && !!initial?.posts[0] && isCommittedWithheldReference(initial.posts[0]);
   // Each selected Post benefit shares an owned native T with its Access checks.
   // Retained observations prepare a fresh round without replacing the original source baseline.
-  const withReadChecks = async <T>(read: (checks: readonly AccessCheck[]) => Promise<T>): Promise<T> => {
+  const withReadChecks = async <T>(
+    read: (checks: readonly AccessCheck[]) => Promise<T>,
+    selected?: OpeningCheck,
+  ): Promise<T> => {
     const metered: RealmSubjectReadContext = context;
     const baseContext: AccessContext = {
       pool: dependencies.pool,
@@ -1813,7 +1829,9 @@ async function disclose(
       ...(metered.work ? { work: metered.work } : {}),
     };
     const time =
-      context.actor.kind === 'account' && publication && rows.some((row) => row.kind === 'post' && row.id === postId)
+      context.actor.kind === 'account' &&
+      publication &&
+      (selected || rows.some((row) => row.kind === 'post' && row.id === postId))
         ? await measureHistory('access_time', () => readNativeAccessTime(baseContext, dependencies.clock))
         : undefined;
     try {
@@ -1844,10 +1862,26 @@ async function disclose(
             row === initial?.posts[0] && initial.revision?.revision_restriction === 'public',
             time && row.kind === 'post' && row.id === postId ? contentPostBenefitForPost(row.id) : undefined,
           );
-          if (time) {
-            const bounded: AccessCheck = (client) => check(client, time);
-            checks.push(check.work ? Object.assign(bounded, { work: check.work }) : bounded);
-          } else checks.push(check);
+          checks.push(time ? atObservationTime(check, time) : check);
+          if (time && selected && row === selected.row) {
+            // The enclosing Thread requires independent ordinary access to
+            // its opening. A buyer grant must never make that check pass.
+            const buyer = await prepare(
+              dependencies,
+              row,
+              context,
+              { observed, publication },
+              false,
+              false,
+              undefined,
+              false,
+              accessContext,
+              undefined,
+              false,
+              contentPostBenefitForPost(row.id),
+            );
+            selected.buyer = atObservationTime(buyer, time);
+          }
         }
       }
       return await read(checks);
@@ -1861,6 +1895,7 @@ async function disclose(
     checks: readonly AccessCheck[],
     captureBodyBytes = false,
     closingBody = false,
+    selected?: OpeningCheck,
   ): Promise<NativeDisclosed | null> => {
     if (!initial || !publication || checks.length !== rows.length) return null;
     if (context.authorRealmId !== undefined && publication.realmId !== context.authorRealmId) return null;
@@ -1890,6 +1925,11 @@ async function disclose(
         !(await measureHistory('access_check', () => checks[index]!(client)))
       )
         return null;
+    }
+    if (selected) {
+      const buyer = selected.buyer;
+      if (!buyer) throw new Error('Selected opening lacks its buyer check');
+      selected.allowed = await measureHistory('access_check', () => buyer(client));
     }
     if (!current.revision || !current.posts[0]) return null;
     if (metadataOnly === 'thread-search') {
@@ -2078,11 +2118,13 @@ async function disclose(
     typeof retain === 'function'
       ? retain
       : (retain?.close as unknown as RetainContentRead<NativeDisclosed> | undefined);
-  retainCurrent?.((qualify) =>
+  const finish = (qualify?: (client: AccessClient) => Promise<void>, selected?: OpeningCheck) =>
     realmDisclosure.run({}, () =>
       withReadChecks(async (checks) => {
+        if (selected?.beforeEnrichment)
+          await dependencies.disclosureBarrier?.({ threadId, postId: selected.row.id });
         let final = await snapshot(dependencies, threadId, context, async (client) => {
-          const value = await discloseCurrent(client, checks, false, exactBody !== undefined);
+          const value = await discloseCurrent(client, checks, false, exactBody !== undefined, selected);
           if (value) await qualify?.(client);
           return value;
         });
@@ -2094,9 +2136,38 @@ async function disclose(
             value: await readableCitation(dependencies, context, final.value as PostEntry | ThreadView),
           };
         return final;
-      }),
-    ),
-  );
+      }, selected),
+    );
+  retainCurrent?.((qualify) => finish(qualify));
+  const first = initial?.posts[0];
+  if (
+    openingEntry &&
+    disclosed.value &&
+    threadDetail &&
+    !beforeFinal &&
+    context.actor.kind === 'account' &&
+    !(context as RealmSubjectReadContext).work &&
+    initial?.thread.thread_kind === 'discussion' &&
+    initial.thread.visibility === 'published' &&
+    initial.thread.availability === 'available' &&
+    initial.posts.length === 1 &&
+    first !== undefined &&
+    first.id === initial.thread.first_post_id &&
+    first.parent_id === null &&
+    first.visibility === 'published' &&
+    first.availability === 'available' &&
+    initial.revision?.availability === 'available' &&
+    initial.revision.revision_restriction === null
+  ) {
+    openingEntry.read = async (beforeEnrichment) => {
+      const selected = { row: first, beforeEnrichment, allowed: false };
+      const current = await finish(undefined, selected);
+      if (!current.value || !('firstPost' in current.value)) throw new ContentNotFoundError();
+      const value = selected.allowed ? current.value.firstPost : null;
+      if (value) contentSourceWitnesses.set(value, fingerprint(initial)!);
+      return { value, anchor: current.anchor };
+    };
+  }
   if (metadataOnly === false && disclosed.value && !('firstPostId' in disclosed.value)) {
     const witness = fingerprint(initial)!;
     contentSourceWitnesses.set(disclosed.value, witness);
@@ -2421,6 +2492,16 @@ export async function readThread(
   context: ReadContext & { authorRealmId?: string },
   retain?: RetainContentRead<ThreadView>,
 ): Promise<Anchored<ThreadView | null>> {
+  return observeThreadRoot(dependencies, threadId, context, retain);
+}
+
+function observeThreadRoot(
+  dependencies: ContentReadDependencies,
+  threadId: ThreadId,
+  context: ReadContext & { authorRealmId?: string },
+  retain?: RetainContentRead<ThreadView>,
+  openingEntry?: OpeningEntry,
+): Promise<Anchored<ThreadView | null>> {
   return withRealmDisclosureScope(
     async () =>
       (await disclose(
@@ -2436,6 +2517,9 @@ export async function readThread(
         threadReadAdmission.getStore(),
         false,
         retain as unknown as RetainContentRead<NativeDisclosed> | undefined,
+        undefined,
+        undefined,
+        openingEntry,
       )) as Anchored<ThreadView | null>,
   );
 }
@@ -3371,15 +3455,22 @@ export async function prepareThreadPostPage(
 ) {
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new RangeError('Page limit must be 1 to 100');
   let finishRoot!: Parameters<RetainContentRead<ThreadView>>[0];
-  const observed = await readThread(dependencies, threadId, context, (finish) => {
-    finishRoot = finish;
-  });
+  const openingEntry: OpeningEntry = {};
+  const observed = await observeThreadRoot(
+    dependencies,
+    threadId,
+    context,
+    (finish) => {
+      finishRoot = finish;
+    },
+    cursor === undefined ? openingEntry : undefined,
+  );
   if (!observed.value) throw new ContentNotFoundError();
   const root = { value: observed.value, anchor: observed.anchor };
   return {
     ...root,
     posts: (beforeFinal?: PostPageEnrichment) =>
-      list(dependencies, threadId, context, cursor, limit, root, finishRoot, beforeFinal),
+      list(dependencies, threadId, context, cursor, limit, root, finishRoot, beforeFinal, openingEntry.read),
   };
 }
 
@@ -3392,6 +3483,7 @@ async function list(
   root: Anchored<ThreadView>,
   finishRoot: Parameters<RetainContentRead<ThreadView>>[0],
   beforeFinal?: PostPageEnrichment,
+  readOpening?: OpeningEntry['read'],
 ): Promise<Page<PostEntry>> {
   const clock = dependencies.clock;
   const binding = threadPostsCursorBinding(threadId, context.actor);
@@ -3410,6 +3502,7 @@ async function list(
   }
   const entries: PostEntry[] = [];
   const finishEntries: (() => Promise<readonly PostEntry[]>)[] = [];
+  let closeOpening: OpeningEntry['read'];
   const selectedKeys: Key[] = [];
   let scanned = 0;
   let more = false;
@@ -3420,6 +3513,25 @@ async function list(
     );
     more = selected.value.nextKey !== null;
     const keys = selected.value.candidates;
+    if (
+      readOpening &&
+      !after &&
+      !more &&
+      keys.length === 1 &&
+      keys[0]!.id === root.value.firstPost.id &&
+      selected.anchor.epoch === root.anchor.epoch
+    ) {
+      // Reopen the exact source on either side of private state and totals.
+      // If the selected proof denies, the ordinary root still closes below.
+      const opening = await readOpening(true);
+      after = keys[0]!;
+      selectedKeys.push(after);
+      if (opening.value) {
+        entries.push(opening.value);
+        closeOpening = readOpening;
+      }
+      break;
+    }
     const batch =
       root.value.kind === 'discussion' &&
       root.value.visibility === 'published' &&
@@ -3475,24 +3587,33 @@ async function list(
   await dependencies.pageDisclosureBarrier?.({ boardId: root.value.boardId, threadId });
   const currentEntries: PostEntry[] = [];
   for (const finish of finishEntries) currentEntries.push(...(await finish()));
-  const final = await finishRoot();
-  if (!final.value) throw new ContentNotFoundError();
+  let anchor: AnchoredPosition;
+  if (closeOpening) {
+    // Also closes the ordinary root. Losing it conceals the entire page.
+    const final = await closeOpening(false);
+    if (final.value) currentEntries.push(final.value);
+    anchor = final.anchor;
+  } else {
+    const final = await finishRoot();
+    if (!final.value) throw new ContentNotFoundError();
+    anchor = final.anchor;
+  }
   const page: Page<PostEntry> = {
     entries: currentEntries,
-    anchor: final.anchor,
+    anchor,
     nextCursor:
       more && after
         ? encodeCursor(
             dependencies.tokens,
             binding,
-            { epoch: final.anchor.epoch, after: [after.at, after.id] },
+            { epoch: anchor.epoch, after: [after.at, after.id] },
             clock().getTime(),
           )
         : null,
   };
   threadPostSelectionWitnesses.set(
     page,
-    JSON.stringify([root.anchor.epoch, final.anchor.epoch, selectedKeys, after, more]),
+    JSON.stringify([root.anchor.epoch, anchor.epoch, selectedKeys, after, more]),
   );
   return page;
 }

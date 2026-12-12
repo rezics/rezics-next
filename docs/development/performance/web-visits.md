@@ -132,7 +132,7 @@ selected English and French revisions through [Studio](../../../apps/web/tests/n
 The last case includes stale selection recovery, private changes after publication and exact
 reader checkpoints. Its 146.26 s includes setup.
 
-For the six saves, including one with cover, request to ACK took 967 / 1,044 / 1,044 ms.
+For the six saves, including one with cover, request to ACK took 966 / 1,044 / 1,044 ms.
 Separate owner readbacks took 103 / 198 / 198 ms. Preview took 179 ms, confirmation through
 activation 1,474 ms and the subsequent owner and guest check 237 ms. Keep this direct read
 separate from [index visibility](shared-subject-journeys.md#capacity-controls).
