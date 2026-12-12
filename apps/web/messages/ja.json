@@ -12148,6 +12148,8 @@
   "rwmessagefind_incoming": "要確認",
   "rwmessagefind_scope": "検索と絞り込みの対象は読み込み済みの会話のみです。",
   "rwmessagefind_search": "名前やグループ名で検索",
+  "rwpriceproof_changed": "一覧の取引条件が変わりました。オファーを管理する前に、現在の条件を確認してください。",
+  "rwpriceproof_review": "オファーの改訂 {revision} を確認",
   "rwprofileedits_read_discussion": "ディスカッションを読む",
   "rwprofileedits_read_reply": "返信を読む",
   "rwprofileedits_read_review": "レビューを読む",

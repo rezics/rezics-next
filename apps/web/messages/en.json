@@ -12148,6 +12148,8 @@
   "rwmessagefind_incoming": "To review",
   "rwmessagefind_scope": "Search and filters apply to loaded conversations only.",
   "rwmessagefind_search": "Find a person or group",
+  "rwpriceproof_changed": "The row now has different terms. Review the current revision before managing this offer.",
+  "rwpriceproof_review": "Review offer revision {revision}",
   "rwprofileedits_read_discussion": "Read discussion",
   "rwprofileedits_read_reply": "Read reply",
   "rwprofileedits_read_review": "Read review",
