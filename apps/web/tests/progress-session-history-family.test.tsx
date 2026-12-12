@@ -349,6 +349,7 @@ test('Amount history uses ordered shared documents and retains exact original de
     ]);
     expect(rows[2]!.querySelector('dl')).toBeNull();
     expect(h.host.querySelector('header [data-slot="progress-row"]')?.textContent).toContain('4.750000 / 100 pages');
+    expect(h.body.queryByText(m.library_progress_structure_unverified())).toBeNull();
     expect(h.host.querySelector('header [data-progress-state]')?.textContent).toBe(
       m.library_progress_state_completed(),
     );
@@ -396,6 +397,7 @@ test('Discrete history and sparse unit pages preserve each exact key and every i
     const limitation = window.document.getElementById(units.getAttribute('aria-describedby')!);
     expect(limitation?.textContent).toBe(m.library_progress_structure_unverified());
     expect(limitation?.closest('details')).toBeNull();
+    expect(h.host.querySelector('header [data-slot="progress-row"]')?.textContent).toContain('3');
     for (const [region, changes, unitCursor] of [
       [h.history(), original.session.changesNext, original.unitsCursor],
       [units, original.changesCursor, original.session.unitsNext],
@@ -417,6 +419,30 @@ test('Discrete history and sparse unit pages preserve each exact key and every i
     expect(within(units).queryByRole('link', { name: m.library_progress_more() })).toBeNull();
     expect(h.rows()).toHaveLength(2);
     expect(unexpectedRequest).not.toHaveBeenCalled();
+  } finally {
+    await h.close();
+  }
+});
+
+test('a known cursor keeps the original locator and precision visible with the alignment warning', async () => {
+  const original = page({
+    mode: 'cursor_position',
+    unit: 'chapter',
+    unitLabel: 'chapters',
+    amount: null,
+    total: null,
+    locator: 'Appendix B · second reading',
+    position: '17.5',
+  });
+  const h = await mount(original);
+  try {
+    const header = h.host.querySelector('header')!;
+    const current = within(header);
+    for (const text of [original.session.locator!, m.library_progress_structure_unverified()]) {
+      expect(current.getByText(text).closest('details, [hidden]')).toBeNull();
+    }
+    expect(header.querySelector('[data-slot="progress-row"]')?.textContent).toContain('17.5');
+    expect(current.queryByText(m.library_progress_details())).toBeNull();
   } finally {
     await h.close();
   }

@@ -22,7 +22,9 @@ import {
 } from './library-copies.browser';
 import { slug } from '@rezics/definitions/slug';
 import { browserSessionToken } from './session-token';
+import { expect as playExpect } from 'playwright/test';
 import type { Page } from 'playwright';
+import { m } from '../src/paraglide/messages.js';
 import { illustrativeLoanPage } from '../src/kernel/fake/loans';
 
 const timeout = 300_000;
@@ -124,7 +126,16 @@ test(
 
       await main.getByRole('button', { name: 'Add a copy' }).click();
       const add = page.getByRole('dialog').getByRole('form', { name: 'Add a copy' });
+      const picker = add.getByRole('combobox', { name: m.library_copy_edition(), exact: true });
+      await playExpect(picker).toHaveAccessibleDescription(m.library_copy_edition_hint());
+      const tooLong = 'x'.repeat(65);
+      await picker.fill(tooLong);
+      await playExpect(add.getByText(m.library_copy_lookup_limit(), { exact: true })).toBeVisible();
+      await playExpect(picker).toHaveValue(tooLong);
+      await playExpect(picker).toHaveAccessibleDescription(m.library_copy_edition_hint());
+      await playExpect(add.locator('input[name="subjectId"]')).toHaveValue('');
       await chooseEdition(page, newEdition);
+      await playExpect(add.getByText(m.library_copy_lookup_limit(), { exact: true })).toHaveCount(0);
       await add.getByRole('button', { name: 'More' }).click();
       const key = await add.locator('input[name="idempotencyKey"]').inputValue();
       await chooseBrowserSelect(add.getByRole('combobox', { name: 'Status', exact: true }), 'Disposed');
