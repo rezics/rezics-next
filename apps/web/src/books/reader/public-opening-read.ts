@@ -20,7 +20,12 @@ import {
 import { hostedId, type HostedFailure, type HostedRead } from './native-api';
 import { hostedBookViewerSchema } from './native-read';
 
-const input = v.strictObject({ catalogueId: hostedId, locale: v.picklist(locales), viewer: hostedBookViewerSchema });
+const input = v.strictObject({
+  catalogueId: hostedId,
+  expectedRevisionId: v.optional(hostedId),
+  locale: v.picklist(locales),
+  viewer: hostedBookViewerSchema,
+});
 const openingSchema = v.strictObject({
   catalogueId: hostedId,
   documentId: hostedId,
@@ -103,6 +108,7 @@ export const readPublicBookOpening = createServerFn({ method: 'GET' })
       const selected = await read();
       if (selected.state !== 'ready') return selected;
       const opening = selected.value;
+      if (data.expectedRevisionId && opening.revisionId !== data.expectedRevisionId) return { state: 'changed' };
       const ids = [...documentPhotoAlts(opening.body.doc, true).keys()]
         .filter((id) => v.is(hostedId, id))
         .slice(0, DOCUMENT_MEDIA_LIMIT);

@@ -15109,6 +15109,7 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                                     position: string;
                                 } | null;
                                 hasPoll?: true;
+                                answerSelectionEnabled?: true;
                                 reviewContext?: {
                                     source: {
                                         threadId: string;
@@ -18623,6 +18624,11 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                                     postId: string;
                                     revisionId: string;
                                 } | null;
+                                canChange?: true;
+                                writerOpening?: {
+                                    revisionId: string;
+                                    securityRevision: string;
+                                };
                                 canClear?: true;
                             };
                             400: Response | {

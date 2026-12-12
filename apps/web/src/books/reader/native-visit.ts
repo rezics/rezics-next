@@ -15,7 +15,7 @@ import { bookCatalogueReturn, withBookCatalogueReturn } from './catalogue-naviga
 import { createHostedCatalogueApi } from './native-api';
 import type { ChapterPrintBinding } from './chapter-print-offer';
 import { hostedEpubHref, hostedEpubOffer, type HostedEpubBinding } from './epub-offer';
-import { observeHostedBookVisit, type HostedBookVisit } from './visit';
+import { observeHostedBookVisit, openingVisit, type HostedBookVisit } from './visit';
 import { narrataEditions, narrataPlayHref, type NarrataBookBinding } from '../../narrata/book';
 
 /** Resolve public publication selections with the installed session, never a credential from a route operand. */
@@ -26,7 +26,7 @@ export const readHostedBookVisit = createServerFn({ method: 'GET' })
     setResponseHeader('cache-control', 'private, no-store');
     recordPageReadCacheControl(request, 'private, no-store');
     // A published opening can precede the first release. Its reader owns session preparation and disclosure.
-    if (data.search.view === 'opening') return { state: 'opening', catalogueId: data.catalogueId };
+    if (data.search.view === 'opening') return openingVisit(data);
     if (await prepareSession(request, env as Partial<SessionEnv>)) return { state: 'denied' };
     const authorization = viewerCredential(request);
     const subject = sessionSubject(request);

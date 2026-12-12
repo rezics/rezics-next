@@ -738618,6 +738618,10 @@
                         "null"
                       ]
                     },
+                    "canChange": {
+                      "const": true,
+                      "type": "boolean"
+                    },
                     "canClear": {
                       "const": true,
                       "type": "boolean"
@@ -738628,6 +738632,24 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "writerOpening": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "revisionId": {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "securityRevision": {
+                          "pattern": "^[1-9][0-9]*$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "revisionId",
+                        "securityRevision"
+                      ],
+                      "type": "object"
                     }
                   },
                   "required": [
@@ -751035,6 +751057,10 @@
                         "reply"
                       ],
                       "type": "object"
+                    },
+                    "answerSelectionEnabled": {
+                      "const": true,
+                      "type": "boolean"
                     },
                     "authorErasure": {
                       "additionalProperties": false,

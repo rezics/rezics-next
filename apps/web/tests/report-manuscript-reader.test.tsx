@@ -48,7 +48,7 @@ test('only the admitted online chapter can submit or recover its exact report un
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { HostedBookReader } = await import('../src/books/reader/hosted-book-reader');
-  const { ChapterReport } = await import('../src/books/reader/chapter-report');
+  const { ChapterActions } = await import('../src/books/reader/reading-actions');
   const { m } = await import('../src/paraglide/messages.js');
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   client.setQueryData(['session'], anonymous);
@@ -96,8 +96,8 @@ test('only the admitted online chapter can submit or recover its exact report un
             readingIdentity={source}
             credentialMode={mode}
             locale="en"
-            renderReport={(current, isCurrent) => (
-              <ChapterReport
+            renderChapterActions={(current, isCurrent) => (
+              <ChapterActions
                 page={current}
                 isCurrent={isCurrent}
                 viewer={mode === 'session' ? { kind: 'session', subject: 'reader' } : { kind: 'anonymous' }}
@@ -142,7 +142,10 @@ test('only the admitted online chapter can submit or recover its exact report un
       ...selection,
       body: { postId: body.documentId, revisionId: body.revisionId, sha256: body.sha256 },
     });
-    expect(control(m.report_more())).toBeUndefined();
+    await click(() => control(m.report_more()));
+    await waitFor(() => control(m.report_copy(), '[role=menuitem]'));
+    expect(control(m.report_chapter_title(), '[role=menuitem]')).toBeUndefined();
+    expect(control(m.report_action(), '[role=menuitem]')).toBeUndefined();
     await mount('anonymous', selection, false, 'fr');
     expect(control(m.report_more())).toBeUndefined();
     await mount('session');
