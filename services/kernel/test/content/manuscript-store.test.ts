@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { fromPlainText, serializeDocument } from '@rezics/document';
+import { bundledRelease } from '@rezics/definitions/bundled';
 import { IdempotencyConflictError } from '../../src/command/command.ts';
 import { RevisionPreconditionError } from '../../src/content/commands.ts';
 import { DocumentTooLargeError, InvalidDocumentError, MAX_DOCUMENT_BYTES } from '../../src/content/document.ts';
@@ -11,8 +12,11 @@ import {
   reviseManuscriptDocument,
   setManuscriptVisibility,
 } from '../../src/content/manuscript-commands.ts';
+import { restrictManuscript } from '../../src/content/manuscript-protection.ts';
 import { ContentNotFoundError } from '../../src/content/reads.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
+import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import { seedGovernanceAuthority } from './support/disclosure-fixtures.ts';
 import { createNativeContentSystem, type NativeContentSystem } from './support/native-system.ts';
 import { observeSql } from './support/sql-observer.ts';
 
@@ -312,4 +316,41 @@ test('malformed drafts are refused and erased documents cannot replay, mutate or
   await expect(
     deps.pool.query('DELETE FROM content.manuscript_revision WHERE route=$1 AND document_id=$2', params),
   ).rejects.toMatchObject({ code: '23514' });
+});
+
+test('an exact hold blocks an old receipt and cannot be removed by a visibility round trip', async () => {
+  const opening = input('Original');
+  const { value: book } = await createManuscriptBook(deps, author, opening, context());
+  const id = book.catalogueId;
+  const first = await setManuscriptVisibility(deps, author, id, book.revisionId, 'published', context());
+  const chapter = input('Held chapter');
+  const key = crypto.randomUUID();
+  const create = () => createManuscriptDocument(deps, author, id, chapter, context(key));
+  const { value: original } = await create();
+  await reviseManuscriptDocument(deps, author, id, original.documentId, original.revisionId, input('Later'), context());
+
+  // Only the moderator needs a Global grant. The author already created and saved the Book.
+  await bootstrapRelease(deps.pool, bundledRelease);
+  const moderator = system.actors.moderator.actor;
+  await seedGovernanceAuthority(deps.pool, 0, GLOBAL_CONTEXT, moderator.accountId, ['moderation:takedown']);
+  await restrictManuscript(
+    deps,
+    moderator,
+    { documentId: original.documentId, revisionId: original.revisionId, mode: 'hard', reason: 'Exact chapter' },
+    context(),
+  );
+  await expect(create()).rejects.toBeInstanceOf(ContentNotFoundError);
+
+  await restrictManuscript(
+    deps,
+    moderator,
+    { documentId: id, revisionId: first.value.revisionId, mode: 'public', reason: 'Exact opening' },
+    context(),
+  );
+  const draft = await setManuscriptVisibility(deps, author, id, first.value.revisionId, 'draft', context());
+  const copy = await setManuscriptVisibility(deps, author, id, draft.value.revisionId, 'draft', context());
+  expect(copy.value.revisionId).not.toBe(draft.value.revisionId);
+  await expect(
+    setManuscriptVisibility(deps, author, id, copy.value.revisionId, 'published', context()),
+  ).rejects.toBeInstanceOf(ContentNotFoundError);
 });
