@@ -334,7 +334,9 @@ one owned source notebook. The current notebook is the default. The author can c
 their authorized notebook list. Results identify currently readable saved source documents that cite or copy the
 selected revision and show the matching source revision. A result opens the source document's current editor.
 
-The page follows the native continuation even when its current window has no visible matches. Retry preserves
+The page follows the native continuation even when its current window has no visible matches. An empty final
+continuation ends the search without discounting earlier matches. Previous rereads an earlier page using a bounded
+history of cursors. It retains no prior results. At the limit the author can start over. Retry preserves
 the exact request and a stale continuation requires a restart. Changing the selected revision, source notebook,
 or current visit retires list results. The source editor checks its own permissions when opened.
 

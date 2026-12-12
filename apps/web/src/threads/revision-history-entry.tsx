@@ -372,7 +372,7 @@ export function RevisionSummaryRow({
               tabIndex={-1}
               className="scroll-mt-6 space-y-2 border-t border-border/60 pt-3"
             >
-              <p className="text-sm font-medium">
+              <p id={`${inspectorId}-selected`} className="text-sm font-medium">
                 {m.post_history_comparison_from()}: <span dir="ltr">{summary.revisionId}</span>
               </p>
               <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
@@ -385,7 +385,6 @@ export function RevisionSummaryRow({
                 <a href={href} target="_blank" rel="noopener noreferrer" className={historyAction}>
                   {m.revision_history_open_exact()}
                 </a>
-                <CopyDiscussionLink href={href} copyOnly />
                 <Button
                   type="button"
                   variant="ghost"
@@ -395,6 +394,16 @@ export function RevisionSummaryRow({
                   {m.revision_history_back_to_navigator()}
                 </Button>
               </div>
+              {bodyAvailable ? (
+                <div
+                  role="group"
+                  aria-labelledby={`${inspectorId}-selected`}
+                  className="flex min-w-0 flex-wrap items-center gap-2 text-sm"
+                >
+                  <p className="min-w-0 grow basis-56 text-muted-foreground">{m.exact_revision_permalink_hint()}</p>
+                  <CopyDiscussionLink href={href} copyOnly />
+                </div>
+              ) : null}
             </footer>
             {entry.native?.comparison ? (
               <HistoryComparisonReader comparison={entry.native.comparison} isCurrent={isCurrent} />

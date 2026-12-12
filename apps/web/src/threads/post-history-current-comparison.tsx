@@ -1,8 +1,9 @@
-import { useContext, useLayoutEffect, useRef, useState } from 'react';
+import { useContext, useId, useLayoutEffect, useRef, useState } from 'react';
 import { QueryClientContext } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
+import { exactRevisionHref } from './exact-revision-href';
 import { ExactRevisionView } from './exact-revision-view';
 import { readExactRevision } from './exact-revision-read';
 import { readExactRevisionVisit, type ExactRevisionVisit } from './exact-revision-caller';
@@ -20,6 +21,7 @@ export function HistoryComparisonReader({
 }) {
   const client = useContext(QueryClientContext);
   const locale = getLocale();
+  const destinationId = useId();
   const [open, setOpen] = useState(false);
   const [visit, setVisit] = useState<ExactRevisionVisit>();
   const [fallback, setFallback] = useState<ExactRevisionState>({ state: 'loading' });
@@ -81,6 +83,9 @@ export function HistoryComparisonReader({
     visit &&
     client &&
     historicalBindingCurrent(historicalReaderSource(client), visit.admission.binding, visit.provenance.actualReader);
+  const page = admitted ? visit.page : fallback;
+  const ready =
+    page.state === 'ready' && page.revision.id === identity.postId && page.revision.revisionId === identity.revisionId;
   return (
     <div className="min-w-0 space-y-3" data-history-comparison="">
       <Button
@@ -104,20 +109,33 @@ export function HistoryComparisonReader({
           <p>
             {m.post_history_comparison_from()}: <span dir="ltr">{comparison.fromRevisionId}</span>
           </p>
-          <p>
-            {m.post_history_comparison_to()}: <span dir="ltr">{comparison.toRevisionId}</span>
-          </p>
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+            <p id={destinationId}>
+              {m.post_history_comparison_to()}: <span dir="ltr">{comparison.toRevisionId}</span>
+            </p>
+            {ready ? (
+              <a
+                href={exactRevisionHref(identity, locale)}
+                aria-describedby={destinationId}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-sm underline underline-offset-4"
+              >
+                {m.revision_history_open_exact()}
+              </a>
+            ) : null}
+          </div>
           <Button type="button" variant="outline" className="h-auto max-w-full whitespace-normal" onClick={close}>
             {m.post_history_comparison_close()}
           </Button>
           <ExactRevisionView
             identity={identity}
-            page={admitted ? visit.page : fallback}
+            page={page}
             isReadingCurrent={isCurrent}
             readingIdentity={comparison}
             onRetry={() => void read()}
           />
-          {admitted && visit.page.state === 'ready' ? (
+          {ready ? (
             <Button type="button" variant="outline" className="h-auto max-w-full whitespace-normal" onClick={close}>
               {m.post_history_comparison_done()}
             </Button>

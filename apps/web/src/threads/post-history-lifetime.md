@@ -151,6 +151,11 @@ Recorded ratings and differing own current votes remain distinct in the selected
 
 ## Focus and exact-address return
 
+Only available revisions offer the citation menu. Removed and unavailable rows retain their admitted metadata
+navigation without a copy action. The comparison destination becomes a native link only after the exact reader
+admits that post and revision. Its existing footer handles copying the comparison address. Both menus use the
+same selectable URL fallback if clipboard access fails. A recipient still needs an independent exact read.
+
 Decision: keep exact-address and copy links receipt-free in new tabs; the explicit same-tab action carries one
 opaque tab-local receipt and re-admits only the current bounded history page before restoring its exact selection.
 
