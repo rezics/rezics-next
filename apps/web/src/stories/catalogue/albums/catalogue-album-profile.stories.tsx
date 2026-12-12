@@ -1,4 +1,4 @@
-import { chooseSelectValue } from '../../select-option';
+import { chooseSelectValue } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { useMemo } from 'react';
@@ -26,7 +26,7 @@ import {
   recoverLanguageRow,
   retryLanguageRecovery,
   type ObserveCreate,
-} from '../../catalogue-language-row-recovery';
+} from '../catalogue-language-row-recovery';
 
 function AlbumStory({
   scenario = 'ready',

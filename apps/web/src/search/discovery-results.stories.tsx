@@ -8,11 +8,25 @@ import type { DiscoveryState } from './discovery';
 
 const catalogueTitle = 'Mira’s Atlas';
 
+const hits = structuredClone(discoveryExample.hits);
+for (const { summary } of hits) {
+  const image =
+    summary.kind === 'account' ? summary.value.avatar : summary.kind === 'subject' ? summary.value.cover : null;
+  if (image) {
+    image.credit = {
+      rightsHolder: 'Harbour Studio',
+      via: { name: 'Illustration archive', url: 'https://example.org/illustrations' },
+      license: 'CC-BY-4.0',
+      obligations: ['cc:Attribution'],
+    };
+  }
+}
+
 const mixedAccountAndCatalogue: DiscoveryState = {
   status: 'ready',
   page: {
     ...discoveryExample,
-    hits: discoveryExample.hits
+    hits: hits
       .filter((hit) => hit.summary.kind === 'account' || hit.key.kind === 'schema:Book')
       .map((hit) =>
         hit.key.kind === 'schema:Book'
@@ -63,6 +77,8 @@ export const MixedAccountAndCatalogue: Story = {
     await expect(canvas.getByRole('heading', { name: 'Mira Reading Room' })).toBeVisible();
     await expect(canvas.queryByRole('link', { name: 'Mira Reading Room' })).toBeNull();
     await expect(canvas.getByRole('link', { name: catalogueTitle })).toBeVisible();
+    await expect(canvasElement).not.toHaveTextContent('Harbour Studio');
+    await expect(canvas.queryByRole('link', { name: 'Illustration archive' })).toBeNull();
   },
 };
 

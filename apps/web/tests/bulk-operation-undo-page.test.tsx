@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act } from 'react';
 import * as start from '../.storybook/react-start';
@@ -56,17 +57,14 @@ mock.module('../src/library/entries-actions', () => ({
 test('reopened page reads without CSRF, offers explicit eligible targets, and retains uncertain commands across read recovery', async () => {
   const { Window } = await import('happy-dom');
   const window = new Window({ url: `https://site.test/en/library/operations/${id}/undo` });
-  const globals = {
+  const restoreDomGlobals = installDomGlobals({
     window,
     document: window.document,
     navigator: window.navigator,
     location: window.location,
     HTMLElement: window.HTMLElement,
     IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { sessionQuery } = await import('../src/session/query');
@@ -205,10 +203,7 @@ test('reopened page reads without CSRF, offers explicit eligible targets, and re
     client.clear();
     setLocale(oldLocale, { reload: false });
     await window.happyDOM.close();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
     mock.module('../src/library/bulk-operation-recovery-server', () => originalRecoveryServer);
     mock.restore();
   }

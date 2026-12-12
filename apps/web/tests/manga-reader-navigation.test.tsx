@@ -1,4 +1,5 @@
 import { expect, mock, test } from 'bun:test';
+import { m } from '../src/paraglide/messages.js';
 import { mangaReaderAddress } from '../src/features/catalogue/manga-reader/navigation';
 import {
   subjectRouteSearchLimit,
@@ -257,7 +258,9 @@ test('the mounted Entry re-admits an exact return and recovery never revives a r
       ),
     );
     expect(host.querySelector('[data-selected="true"]')).toBeNull();
-    expect(host.querySelector('[role="status"]')?.textContent).toContain('元の関連');
+    expect(host.querySelector('[role="status"]')?.textContent).toContain(
+      m.manga_reader_origin_missing({}, { locale: 'ja' }),
+    );
     expect(browser.document.activeElement).toBe(unrelated);
     unrelated.remove();
 

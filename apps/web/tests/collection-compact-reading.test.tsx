@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement, useEffect, useState } from 'react';
@@ -48,20 +49,7 @@ for (const layout of ['list', 'grid'] as const) {
     const currentHref = address(layout);
     const alternateLayout = layout === 'list' ? 'grid' : 'list';
     const window = new Window({ url: `https://rezics.test${currentHref}`, width: 390 });
-    const globals = {
-      window,
-      document: window.document,
-      navigator: window.navigator,
-      HTMLElement: window.HTMLElement,
-      Element: window.Element,
-      Node: window.Node,
-      IS_REACT_ACT_ENVIRONMENT: true,
-    };
-    const previous = new Map(
-      Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]),
-    );
-    for (const [key, value] of Object.entries(globals))
-      Object.defineProperty(globalThis, key, { configurable: true, value });
+    const restoreDomGlobals = installReactGlobals(window, {}, { preserveWritability: true });
     const scrolled: HTMLElement[] = [];
     Object.defineProperty(window.HTMLElement.prototype, 'scrollIntoView', {
       configurable: true,
@@ -378,10 +366,7 @@ for (const layout of ['list', 'grid'] as const) {
       await act(async () => root.unmount());
       setLocale(previousLocale, { reload: false });
       await window.happyDOM.close();
-      for (const [key, descriptor] of previous) {
-        if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-        else Reflect.deleteProperty(globalThis, key);
-      }
+      restoreDomGlobals();
     }
   });
 }

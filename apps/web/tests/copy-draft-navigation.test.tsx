@@ -1,3 +1,6 @@
+import { installReactGlobals } from './support/dom-globals.ts';
+import { chooseSelect, selectValue } from './support/select';
+import { within } from '@testing-library/dom';
 import { afterAll, afterEach, beforeEach, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement, forwardRef, useState, type ReactNode } from 'react';
@@ -8,24 +11,14 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const window = new Window({ url: 'https://site.test/en/library/copies', width: 390, height: 844 });
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
+const restoreDomGlobals = installReactGlobals(window, {
   HTMLInputElement: window.HTMLInputElement,
   HTMLTextAreaElement: window.HTMLTextAreaElement,
   scrollTo: window.scrollTo.bind(window),
-  Element: window.Element,
-  Node: window.Node,
   MutationObserver: window.MutationObserver,
   ResizeObserver: window.ResizeObserver,
   getComputedStyle: window.getComputedStyle.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 
 const create = mock(async (_input: unknown): Promise<unknown> => ({ ok: false, reason: 'unavailable' }));
 const update = mock(async (_input: unknown): Promise<unknown> => ({ ok: false, reason: 'unavailable' }));
@@ -165,10 +158,7 @@ afterEach(async () => {
 afterAll(async () => {
   mock.restore();
   await window.happyDOM.close();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 beforeEach(() => {
   for (const fn of [create, update, deletion, detail])
@@ -183,24 +173,17 @@ const button = (label: string, region: ParentNode = host) => {
   return match!;
 };
 const click = (label: string, region?: ParentNode) => act(async () => button(label, region).click());
+const choice = (name: string) => within(form()).getByRole('combobox', { name, exact: true });
 const field = (label: string) => {
   const node = [...form().querySelectorAll('label')].find((item) => item.textContent === label)!;
   return window.document.getElementById(node.htmlFor)! as HTMLInputElement;
 };
-const select = (label: string) => field(label) as unknown as HTMLSelectElement;
 async function changeInput(label: string, value: string) {
   const input = field(label);
   await act(async () => {
     Object.getOwnPropertyDescriptor(input.constructor.prototype, 'value')!.set!.call(input, value);
     input.dispatchEvent(new window.Event('input', { bubbles: true }));
     input.dispatchEvent(new window.Event('change', { bubbles: true }));
-  });
-}
-async function choose(label: string, value: string) {
-  const control = select(label);
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(control.constructor.prototype, 'value')!.set!.call(control, value);
-    control.dispatchEvent(new window.Event('change', { bubbles: true }));
   });
 }
 const nextLink = () => host.querySelector<HTMLAnchorElement>('a[href="/next"]')!;
@@ -219,16 +202,16 @@ test('create drafts compare exact fields and kind, and offer Stay or Discard on 
   expect(beforeUnloadIsBlocked()).toBe(true);
   await changeInput(m.library_copy_note(), '');
   expect(beforeUnloadIsBlocked()).toBe(false);
-  await choose(m.library_copy_kind(), 'digital');
+  await chooseSelect(choice(m.library_copy_kind()), 'Digital');
   await changeInput(m.library_copy_note(), paragraphs);
-  expect(select(m.library_copy_status()).value).toBe('kept');
+  expect(selectValue(choice(m.library_copy_status()))).toBe('kept');
   expect(beforeUnloadIsBlocked()).toBe(true);
   await click(m.library_copy_cancel());
   expect(host.querySelector('[role="alertdialog"]')?.textContent).toContain(m.library_copy_draft_navigation_title());
   await click(m.library_copy_draft_navigation_stay());
   expect(field(m.library_copy_note()).value).toBe(paragraphs);
-  expect(select(m.library_copy_kind()).value).toBe('digital');
-  expect(select(m.library_copy_status()).value).toBe('kept');
+  expect(selectValue(choice(m.library_copy_kind()))).toBe('digital');
+  expect(selectValue(choice(m.library_copy_status()))).toBe('kept');
   create.mockResolvedValueOnce({ ok: false, reason: 'unsupported' });
   await act(async () => form().dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })));
   expect((create.mock.calls[0]![0] as { data: { note: string } }).data.note).toBe(paragraphs);

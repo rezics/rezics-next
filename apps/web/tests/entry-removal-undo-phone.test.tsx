@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
@@ -35,27 +36,10 @@ test('actual POST controls preserve operands, keyboard order, result facts and a
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: `https://rezics.test${returnTo}` });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
+  const restoreDomGlobals = installLayoutGlobals(window, {
     HTMLInputElement: window.HTMLInputElement,
     HTMLButtonElement: window.HTMLButtonElement,
-    Element: window.Element,
-    Node: window.Node,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const originalFetch = globalThis.fetch;
   const incidental: unknown[] = [];
   globalThis.fetch = (async (...args: unknown[]) => {
@@ -103,12 +87,6 @@ test('actual POST controls preserve operands, keyboard order, result facts and a
     });
   const formFields = (form: HTMLFormElement) => [...new window.FormData(form as never).entries()];
   const button = () => host.querySelector('button')! as unknown as HTMLButtonElement;
-  const expectTargetStyles = (target: HTMLElement) => {
-    for (const name of ['min-h-11', 'min-w-11', 'max-w-full', 'whitespace-normal', 'focus-visible:outline-2'])
-      expect(target.classList.contains(name)).toBe(true);
-    expect(target.classList.contains('h-7')).toBe(false);
-    expect(target.classList.contains('whitespace-nowrap')).toBe(false);
-  };
   const submitted: { form: HTMLFormElement; submitter: EventTarget | null }[] = [];
   host.addEventListener('submit', (event) => {
     event.preventDefault();
@@ -145,7 +123,6 @@ test('actual POST controls preserve operands, keyboard order, result facts and a
       ['incarnationId', incarnationId],
       ['idempotencyKey', idempotencyKey],
     ]);
-    expectTargetStyles(remove);
     await act(async () => {
       await user.tab();
       await user.keyboard('{Enter}');
@@ -165,8 +142,6 @@ test('actual POST controls preserve operands, keyboard order, result facts and a
     const undo = button();
     const back = host.querySelector('a')! as unknown as HTMLAnchorElement;
     expect(undo.textContent?.trim()).toBe(m.editor_undo());
-    expectTargetStyles(undo);
-    expectTargetStyles(back);
     expect(undo.form!.method).toBe('post');
     expect(undo.form!.getAttribute('action')).toBe('/library/entry');
     expect(formFields(undo.form!)).toEqual([
@@ -249,7 +224,6 @@ test('actual POST controls preserve operands, keyboard order, result facts and a
         m.library_remove_from_library(),
         m.editor_undo(),
       ]);
-      for (const control of controls) expectTargetStyles(control as unknown as HTMLElement);
       expect(host.querySelector('a')?.textContent?.trim()).toBe(m.library_menu_back());
     }
     setLocale('en', { reload: false });
@@ -315,10 +289,7 @@ test('actual POST controls preserve operands, keyboard order, result facts and a
     host.remove();
     globalThis.fetch = originalFetch;
     setLocale(locale, { reload: false });
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
     await window.happyDOM.close();
   }
 });

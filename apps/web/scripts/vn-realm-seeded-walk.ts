@@ -1,26 +1,28 @@
 /**
- * Seeded VN Realm catalogue-to-community walk. Runs inside `dev-stack.ts walk`. Persona and seed use the stack
- * origins. The walk creates a public visual-novel Realm, publishes a discussion about an imported Subject and
- * follows the anonymous, ordinary-member and Realm-member journeys through the Realm.
+ * Run with REZICS_WALK_DEFER_FRONTENDS=0 for catalogue search. The owner publishes two imported works
+ * and a discussion. A guest browses them, registers from the Realm and joins as an ordinary reader.
  */
+import { walkStackOrigins, type WalkStackOrigins as Origins } from './walk-origins.ts';
+import { seedWalkCatalogue } from './walk-showcase.ts';
+import { walkWebsiteIdentity } from './walk-website.ts';
 import { walkAcceptanceId } from '../../../scripts/stack-run.ts';
-import { createRequire } from 'node:module';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import assert from 'node:assert/strict';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { fromPlainText } from '@rezics/document';
-import { withWalkResources } from '../../../scripts/walk-stack.ts';
+import type { CrossMediaSeedResult } from '../../../services/importer/src/dev-fixtures/seed/cross-media-seed.ts';
+import { releaseWalkFileCache, withWalkResources } from '../../../scripts/walk-stack.ts';
 import { startSeededFrontends } from '../../../services/auth/scripts/dev-stack.ts';
 
 const root = resolve(import.meta.dir, '../../..');
 const evidenceDir = join(root, '.temp/vn-realm-walk');
 const launchLocales = ['en', 'zh-Hant', 'zh-Hans', 'ja', 'ko', 'fr', 'de', 'es'] as const;
+const opening = 'This original note opens public discussion in the visual-novel Realm.';
 const visualNovelType = 'wd:Q689445';
 const selectedVndbWorks = ['v2002', 'v4'] as const;
 const globalContext = '00000000-0000-8000-8000-000000000000';
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 type Json = Record<string, unknown>;
-type Origins = { web: string; issuer: string; kernel: string };
 type Work = { id: string; source: string; externalId: string };
 type Identities = {
   realmId: string;
@@ -36,69 +38,13 @@ type Evidence = {
   sequence: string[];
   native: Json[];
   pages: Json[];
-  defects: string[];
 };
-
-function origin(variable: string, fallback: string): string {
-  const value = process.env[variable];
-  if (value === undefined) return fallback;
-  const url = new URL(value);
-  if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1')
-    throw new Error(`${variable} must be an unauthenticated loopback HTTP origin`);
-  return url.origin;
-}
-
-function origins(): Origins {
-  return {
-    web: origin('REZICS_LOCAL_STACK_WEB_ORIGIN', 'http://127.0.0.1:3000'),
-    issuer: origin('REZICS_LOCAL_STACK_ISSUER_ORIGIN', 'http://127.0.0.1:4200'),
-    kernel: origin('REZICS_LOCAL_STACK_KERNEL_ORIGIN', 'http://127.0.0.1:4100'),
-  };
-}
-
-function publicFields(value: unknown): unknown {
-  if (Array.isArray(value)) return value.slice(0, 20).map(publicFields);
-  if (!value || typeof value !== 'object') return value;
-  const input = value as Json;
-  const output: Json = {};
-  for (const [key, field] of Object.entries(input)) {
-    if (/token|password|cookie|authorization|secret|credential/i.test(key)) continue;
-    output[key] = publicFields(field);
-  }
-  return output;
-}
-
-async function parseEnv(path: string): Promise<Record<string, string>> {
-  const values: Record<string, string> = {};
-  for (const line of (await readFile(path, 'utf8')).split('\n')) {
-    const match = /^(?<name>[A-Z0-9_]+)=(?<value>.*)$/.exec(line);
-    if (!match?.groups) continue;
-    values[match.groups.name!] = match.groups.value!.replace(/^'(.*)'$/, '$1');
-  }
-  return values;
-}
-
-async function run(
-  command: string[],
-  options: { allowFailure?: boolean; env?: NodeJS.ProcessEnv } = {},
-): Promise<number> {
-  const child = Bun.spawn(command, {
-    cwd: root,
-    stdin: 'ignore',
-    stdout: 'inherit',
-    stderr: 'inherit',
-    env: options.env ?? process.env,
-  });
-  const code = await child.exited;
-  if (code !== 0 && !options.allowFailure) throw new Error(`${command.join(' ')} exited ${code}`);
-  return code;
-}
 
 async function kernel(
   stack: Origins,
-  method: string,
+  method: 'GET' | 'POST',
   path: string,
-  options: { bearer?: string; body?: unknown; query?: Record<string, string>; ifMatch?: string } = {},
+  options: { bearer?: string; body?: unknown; query?: Record<string, string> } = {},
 ): Promise<{ status: number; value: Json }> {
   const url = new URL(path, stack.kernel);
   for (const [name, value] of Object.entries(options.query ?? {})) url.searchParams.set(name, value);
@@ -108,7 +54,6 @@ async function kernel(
     headers: {
       ...(options.body === undefined ? {} : { 'content-type': 'application/json' }),
       ...(method === 'GET' ? {} : { 'idempotency-key': JSON.stringify(crypto.randomUUID()) }),
-      ...(options.ifMatch ? { 'if-match': JSON.stringify(options.ifMatch) } : {}),
       ...(options.bearer ? { authorization: `Bearer ${options.bearer}` } : {}),
     },
     ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
@@ -118,8 +63,7 @@ async function kernel(
 }
 
 function requireOk(result: { status: number; value: Json }, label: string, expected = 200): Json {
-  if (result.status !== expected)
-    throw new Error(`${label} returned HTTP ${result.status}: ${JSON.stringify(publicFields(result.value))}`);
+  if (result.status !== expected) throw new Error(`${label} returned HTTP ${result.status}`);
   return result.value;
 }
 
@@ -128,77 +72,30 @@ function asId(value: unknown, label: string): string {
   return value;
 }
 
-async function websiteToken(stack: Origins): Promise<string> {
+async function developerIdentity(stack: Origins) {
   const keys = JSON.parse(await readFile(join(root, '.temp/local-stack/keys.json'), 'utf8')) as { password: string };
-  const bindings = await parseEnv(join(root, 'apps/web/.dev.vars'));
-  const signin = await fetch(`${stack.issuer}/signin`, {
-    method: 'POST',
-    headers: { origin: stack.issuer, 'content-type': 'application/json' },
-    body: JSON.stringify({
-      email: 'developer@rezics.test',
-      password: keys.password,
-      client_id: bindings.WEBSITE_CLIENT_ID ?? 'rezics-website',
-      scope: bindings.WEBSITE_SCOPES,
-    }),
-  });
-  if (!signin.ok) throw new Error(`Developer website sign-in failed: ${signin.status} ${await signin.text()}`);
-  const token = await fetch(`${stack.issuer}/token`, {
-    method: 'POST',
-    headers: {
-      origin: stack.issuer,
-      'content-type': 'application/json',
-      cookie: signin.headers
-        .getSetCookie()
-        .map((cookie) => cookie.split(';')[0])
-        .join('; '),
-    },
-    body: '{}',
-  });
-  if (!token.ok) throw new Error(`Developer website token failed: ${token.status}`);
-  const body = (await token.json()) as { access_token?: string };
-  if (!body.access_token) throw new Error('Developer website token omitted access_token');
-  return body.access_token;
+  return walkWebsiteIdentity(stack, { email: 'developer@rezics.test', password: keys.password });
 }
 
-function selectedWorks(seed: Json): Work[] {
-  const works: Work[] = [];
-  const seen = new Set<string>();
-  const push = (id: string, externalId: string) => {
-    if (seen.has(id)) return;
-    seen.add(id);
-    works.push({ id, source: 'vndb', externalId });
-  };
-  for (const entry of Array.isArray(seed.readings) ? seed.readings : []) {
-    if (!entry || typeof entry !== 'object') continue;
-    const row = entry as Json;
-    const subject = (row.subject as Json | undefined)?.subject as Json | undefined;
-    if (row.source !== 'vndb' || row.selection !== 'selected' || typeof row.externalId !== 'string') continue;
-    if (typeof subject?.id !== 'string' || !uuid.test(subject.id)) continue;
-    if (
-      subject.type === visualNovelType ||
-      selectedVndbWorks.includes(row.externalId as (typeof selectedVndbWorks)[number])
-    )
-      push(subject.id, row.externalId);
-  }
-  for (const entry of Array.isArray(seed.workLinks) ? seed.workLinks : []) {
-    if (!entry || typeof entry !== 'object') continue;
-    const source = (entry as Json).source as Json | undefined;
-    const subject = source?.subject as Json | undefined;
-    if (source?.provider !== 'vndb' || typeof source.externalId !== 'string' || typeof subject?.subjectId !== 'string')
-      continue;
-    if (!uuid.test(subject.subjectId)) continue;
-    if (selectedVndbWorks.includes(source.externalId as (typeof selectedVndbWorks)[number]))
-      push(subject.subjectId, source.externalId);
-  }
-  if (works.length === 0) throw new Error('Seed result has no selected visual-novel work identities');
-  return works;
+function selectedWorks(seed: CrossMediaSeedResult): Work[] {
+  return selectedVndbWorks.map((externalId) => {
+    const reading = seed.readings.find(
+      (row) => row.source === 'vndb' && row.selection === 'selected' && row.externalId === externalId,
+    );
+    assert(
+      reading && reading.subject.subject.type === visualNovelType,
+      `Missing imported VNDB reading for ${externalId}`,
+    );
+    return { id: asId(reading.subject.subject.id, externalId), source: 'vndb', externalId };
+  });
 }
 
 async function provisionRealm(
   stack: Origins,
-  bearer: string,
+  { bearer, accountId }: { bearer: string; accountId: string },
   works: Work[],
 ): Promise<Omit<Identities, 'discoveryListed'>> {
+  const { fromPlainText } = await import('@rezics/document');
   const realm = requireOk(
     await kernel(stack, 'POST', '/v1/realms', {
       bearer,
@@ -213,6 +110,19 @@ async function provisionRealm(
     201,
   ).realm as Json;
   const realmId = asId(realm.realmId, 'realm');
+  assert.equal(realm.contextId, globalContext);
+  for (const work of works) {
+    const { publication } = requireOk(
+      await kernel(stack, 'POST', `/v1/realms/${realmId}/publications`, {
+        bearer,
+        body: { subjectId: work.id },
+      }),
+      `publish ${work.externalId}`,
+      201,
+    );
+    const adopted = publication as Json;
+    assert(adopted.realmId === realmId && adopted.subjectId === work.id && adopted.verdict === 'adopt');
+  }
   const thread = requireOk(
     await kernel(stack, 'POST', '/v1/threads', {
       bearer,
@@ -220,7 +130,7 @@ async function provisionRealm(
         placeId: realmId,
         subjectId: works[0]!.id,
         title: 'Opening the seeded visual-novel catalogue',
-        body: fromPlainText('This original note opens public discussion in the visual-novel Realm.'),
+        body: fromPlainText(opening),
         licence: 'CC-BY-4.0',
         visibility: 'published',
       },
@@ -228,14 +138,10 @@ async function provisionRealm(
     'thread create',
     201,
   ).thread as Json;
-  for (const work of works) {
-    const published = await kernel(stack, 'POST', `/v1/realms/${realmId}/publications`, {
-      bearer,
-      body: { subjectId: work.id },
-    });
-    if (published.status !== 201 && published.status !== 409)
-      throw new Error(`publish ${work.externalId} returned HTTP ${published.status}`);
-  }
+  const firstPost = thread.firstPost as Json;
+  assert(thread.placeId === realmId && thread.kind === 'discussion' && thread.visibility === 'published');
+  assert(firstPost.authorId === accountId && firstPost.licence === 'CC-BY-4.0');
+  assert(Array.isArray(firstPost.subjectIds) && firstPost.subjectIds.includes(works[0]!.id));
   return {
     realmId,
     threadId: asId(thread.id, 'thread'),
@@ -243,46 +149,26 @@ async function provisionRealm(
   };
 }
 
-async function waitForDiscovery(stack: Origins, realmId: string): Promise<boolean> {
-  const deadline = Date.now() + 120_000;
-  while (Date.now() < deadline) {
-    for (const sort of ['popular', 'trending'] as const) {
-      const listed = await kernel(stack, 'GET', '/v1/realms/discovery', { query: { sort, limit: '20' } });
-      const realms = Array.isArray(listed.value.realms) ? (listed.value.realms as Json[]) : [];
-      if (realms.some((realm) => realm.realmId === realmId)) return true;
-    }
-    await Bun.sleep(2_000);
-  }
-  return false;
+async function directoryIncludes(stack: Origins, realmId: string) {
+  // Popular and Trending rank completed UTC days, which exclude this new Realm.
+  const { realms } = requireOk(
+    await kernel(stack, 'GET', '/v1/realms/discovery', { query: { sort: 'all', limit: '20' } }),
+    'Realm directory',
+  );
+  assert(Array.isArray(realms));
+  return realms.some((realm) => realm.realmId === realmId);
 }
 
-async function waitForHome(stack: Origins, realmId: string): Promise<Json> {
+async function waitForHome(stack: Origins, realmId: string): Promise<void> {
   const deadline = Date.now() + 60_000;
   let home = await kernel(stack, 'GET', `/v1/realms/${realmId}/home`, { query: { languages: 'en' } });
-  while (home.status !== 200 && Date.now() < deadline) {
+  while (home.status === 503 && Date.now() < deadline) {
     await Bun.sleep(2_000);
     home = await kernel(stack, 'GET', `/v1/realms/${realmId}/home`, { query: { languages: 'en' } });
   }
-  if (home.status !== 200) throw new Error(`Anonymous Realm home returned HTTP ${home.status}`);
-  return home.value;
-}
-
-async function localeLabels(stack: Origins, realmId: string): Promise<Json[]> {
-  const pages: Json[] = [];
-  for (const locale of launchLocales) {
-    const response = await fetch(`${stack.web}/${encodeURIComponent(locale)}/realms/${realmId}`, {
-      signal: AbortSignal.timeout(30_000),
-    });
-    const html = await response.text();
-    pages.push({
-      locale,
-      status: response.status,
-      catalogueHeading: html.includes('realm-catalogue-navigation'),
-      discussions: html.includes('data-slot="realm-discussion-feed"'),
-    });
-    if (response.status !== 200) throw new Error(`${locale} Realm page returned HTTP ${response.status}`);
-  }
-  return pages;
+  const page = requireOk(home, 'Anonymous Realm home');
+  assert((page.realm as Json).realmId === realmId && (page.viewer as Json).state === 'anonymous');
+  assert.equal((page.actions as Json).state, 'sign-in');
 }
 
 function loopbackOnly(route: import('playwright').Route) {
@@ -290,142 +176,167 @@ function loopbackOnly(route: import('playwright').Route) {
   return url.hostname === '127.0.0.1' || ['data:', 'blob:'].includes(url.protocol) ? route.continue() : route.abort();
 }
 
-async function walkPersonas(stack: Origins, identities: Identities, evidence: Evidence): Promise<void> {
-  const require = createRequire(resolve(root, 'apps/web/package.json'));
-  const { chromium } = require('playwright') as typeof import('playwright');
-  const { expect } = require('playwright/test') as typeof import('playwright/test');
-  await withWalkResources(async (own) => {
+async function walkPersonas(stack: Origins, identities: Identities, evidence: Evidence): Promise<string> {
+  const { chromium } = await import('playwright');
+  const expect = (await import('playwright/test')).expect.configure({ timeout: 45_000 });
+  const { submitWalkRegistration } = await import('./walk-website-browser.ts');
+  const { realmId, threadId, works } = identities;
+  return withWalkResources(async (own) => {
     const browser = await chromium.launch({ headless: true });
     own('VN Realm browser', () => browser.close());
-    const realmPath = (locale: string) => `${stack.web}/${locale}/realms/${identities.realmId}`;
+    const page = await browser.newPage({ locale: 'en-US' });
+    page.setDefaultTimeout(60_000);
+    await page.route('**/*', loopbackOnly);
+    const realmPath = (locale: string) => `/${locale}/realms/${realmId}`;
+    const home = stack.web + realmPath('en');
+    const catalogue = home + '?view=catalogue';
+    const membership = page.locator('[data-slot="realm-membership"]');
+    const thread = page.locator(
+      `[data-slot="realm-discussion-feed"] [data-thread-id="${threadId}"] a[data-content-item-link="realm-discussion-link"]`,
+    );
     const capture = async (
-      page: import('playwright').Page,
-      persona: string,
-      locale: string,
+      persona: 'anonymous' | 'realm-member',
+      locale: (typeof launchLocales)[number],
       width: number,
       theme: 'light' | 'dark',
     ) => {
       await page.context().addCookies([{ name: 'rezics_theme', value: theme, url: stack.web }]);
       await page.setViewportSize({ width, height: 1000 });
       await page.emulateMedia({ colorScheme: theme });
-      const response = await page.goto(realmPath(locale), { waitUntil: 'domcontentloaded' });
+      const path = realmPath(locale);
+      const response = await page.goto(stack.web + path, { waitUntil: 'domcontentloaded' });
       if (response?.status() !== 200) throw new Error(`${persona} ${locale} Realm page HTTP ${response?.status()}`);
-      await expect(page.locator('main')).toBeVisible();
-      const thread = page.locator(`[data-thread-id="${identities.threadId}"] [data-slot="realm-discussion-link"]`);
-      await expect(page.locator('[data-slot="realm-discussion-feed"]')).toBeVisible();
+      await expect(page.locator('html[data-hydrated]')).toHaveAttribute('lang', locale);
       await expect(thread).toBeVisible();
-      await page.getByRole('main').locator('a[href$="?view=catalogue"]').first().click();
+      const state = persona === 'anonymous' ? 'anonymous' : 'member';
+      await expect(membership).toHaveAttribute('data-member-state', state);
+      await page.locator(`main a[href="${path}?view=catalogue"]`).click();
+      await expect(page).toHaveURL(stack.web + path + '?view=catalogue');
       await expect(page.locator('[data-slot="realm-catalogue-navigation"]')).toBeVisible();
-      await expect(
-        page.getByRole('heading', { name: /Works in this catalogue|此目錄中的作品|このカタログの作品/ }),
-      ).toBeVisible({
-        timeout: 45_000,
-      });
+      const heading = page.locator('#realm-catalogue-works');
+      await expect(heading).toBeVisible();
+      const messages = await Bun.file(join(root, 'apps/web/messages', locale + '.json')).json();
+      await expect(heading).toHaveText(messages.realm_catalogue_works_heading);
       evidence.pages.push({
         persona,
         locale,
         width,
         theme,
-        path: new URL(page.url()).pathname,
-        membership: await page.locator('[data-slot="realm-membership"]').getAttribute('data-member-state'),
-        threadId: identities.threadId,
-        worksHeading: await page
-          .getByRole('heading', { name: /Works in this catalogue|此目錄中的作品|このカタログの作品/ })
-          .count(),
+        path,
+        membership: state,
+        threadId,
+        worksHeading: await heading.innerText(),
       });
     };
 
-    const anonymous = await browser.newContext({ locale: 'en-US' });
-    const page = await anonymous.newPage();
-    page.setDefaultTimeout(45_000);
-    await page.route('**/*', loopbackOnly);
+    for (const locale of launchLocales) if (locale !== 'en') await capture('anonymous', locale, 1440, 'light');
     for (const width of [390, 1280, 1440])
-      for (const theme of ['light', 'dark'] as const) await capture(page, 'anonymous', 'en', width, theme);
-    for (const locale of ['zh-Hant', 'ja'] as const) await capture(page, 'anonymous', locale, 1440, 'light');
+      for (const theme of ['light', 'dark'] as const) await capture('anonymous', 'en', width, theme);
     evidence.sequence.push('anonymous-open-realm');
-    await page.goto(`${realmPath('en')}?view=catalogue`, { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('heading', { name: 'Works in this catalogue' })).toBeVisible();
-    const more = page.getByRole('link', { name: 'More results' });
-    if (await more.count()) {
-      await more.first().click();
-      evidence.sequence.push('anonymous-continue-works');
-    }
-    const subject = page.locator('a[href*="/subjects/"]').first();
-    await expect(subject).toBeVisible();
+
+    const workId = works[0]!.id;
+    const subject = page.locator(`#search-results a[data-slot="list-row-link"][href^="/en/subjects/${workId}/"]`);
+    // A fresh Realm can precede the search projection. Retry only this read.
+    await expect
+      .poll(
+        async () => {
+          await page.locator('#search-results:not([aria-busy="true"])').waitFor({ state: 'attached' });
+          if (await subject.isVisible()) return true;
+          await page.reload({ waitUntil: 'domcontentloaded' });
+          return false;
+        },
+        { intervals: [2_000, 4_000, 8_000] },
+      )
+      .toBe(true);
+    const checkScope = (params: URLSearchParams) => {
+      const filter = params.get('filter');
+      assert(filter);
+      assert.deepEqual(JSON.parse(filter), { realm: { id: realmId } });
+    };
     await subject.click();
-    await page.waitForURL(/\/en\/subjects\//);
+    await page.waitForURL((url) => url.origin === stack.web && url.pathname.startsWith(`/en/subjects/${workId}/`));
+    const via = new URL(page.url()).searchParams.get('via');
+    assert(via);
+    const returnUrl = new URL(via, stack.web);
+    assert(
+      returnUrl.origin === stack.web && returnUrl.pathname === realmPath('en') && returnUrl.hash === '#search-results',
+    );
+    checkScope(returnUrl.searchParams);
+    await expect(page.locator('main [data-slot="reading-community"] a[data-view="discussion"]')).toBeVisible();
     evidence.sequence.push('anonymous-open-work');
     await page.goBack();
-    await expect(page.locator('[data-slot="realm-catalogue-navigation"]')).toBeVisible();
+    await expect(page).toHaveURL(catalogue);
+    await expect(subject).toBeVisible();
     evidence.sequence.push('anonymous-return');
-    await page.getByRole('link', { name: 'Browse all works' }).click();
-    await page.waitForURL(/\/en\/search/);
+    const more = page.locator('[data-search-windows]').getByRole('link', { name: 'More results', exact: true });
+    if (await more.isVisible()) {
+      await more.click();
+      await page.waitForURL(
+        (url) =>
+          url.pathname === realmPath('en') && url.searchParams.has('searchCursor') && url.hash === '#search-results',
+      );
+      checkScope(new URL(page.url()).searchParams);
+      await expect(page.locator('#search-results')).toBeVisible();
+      await page.goBack();
+      await expect(page).toHaveURL(catalogue);
+      evidence.sequence.push('anonymous-continue-works');
+    }
+    await page
+      .locator('[data-slot="realm-catalogue-navigation"]')
+      .getByRole('link', { name: 'Browse all works', exact: true })
+      .click();
+    await page.waitForURL((url) => url.href.startsWith(catalogue + '#search?'));
+    checkScope(new URLSearchParams(new URL(page.url()).hash.slice('#search?'.length)));
+    await expect(page.locator('[data-search-overlay-panel]')).toBeVisible();
     evidence.sequence.push('anonymous-browse-catalogue');
     await page.goBack();
-    await page.goto(realmPath('en'), { waitUntil: 'domcontentloaded' });
-    const thread = page.locator(`[data-thread-id="${identities.threadId}"] [data-slot="realm-discussion-link"]`);
-    await expect(thread).toBeVisible();
+    await expect(page).toHaveURL(catalogue);
+    await expect(page.locator('[data-search-overlay-panel]')).toBeHidden();
+    await page.goBack();
+    await expect(page).toHaveURL(home);
     await thread.click();
-    await page.waitForURL((url) => url.pathname.startsWith(`/en/threads/${identities.threadId}/`));
+    await page.waitForURL((url) => url.origin === stack.web && url.pathname.startsWith(`/en/threads/${threadId}/`));
+    await expect(page.locator('[data-slot="post-reading-frame"]')).toContainText(opening);
     evidence.sequence.push('anonymous-open-thread');
     await page.goBack();
-    await page.goto(realmPath('en'), { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('[data-slot="realm-membership"]')).toContainText(/Sign in to join/i);
-    evidence.sequence.push('anonymous-membership-sign-in');
-    await anonymous.close();
-
-    const member = await browser.newContext({ locale: 'en-US' });
-    const signed = await member.newPage();
-    signed.setDefaultTimeout(60_000);
-    await signed.route('**/*', loopbackOnly);
-    await signed.goto(realmPath('en'), { waitUntil: 'domcontentloaded' });
-    await signed.locator('a[href^="/auth/sign-in"]').first().click();
-    await signed.waitForURL('**/login?**');
-    await signed.locator('a[href^="/signup"]').click();
-    const handle = `vnwalk_${crypto.randomUUID().replaceAll('-', '').slice(0, 10)}`;
-    const email = `${handle}@example.test`;
-    const password = 'ordinary member password 123';
-    await signed.locator('input[name="handle"]').fill(handle);
-    await signed.locator('input[name="email"]').fill(email);
-    await signed.locator('input[name="password"]').fill(password);
-    await signed.locator('input[name="confirm"]').fill(password);
-    await signed.locator('form[action="/signup"] button[type="submit"]').click();
-    await signed.locator('.auth-signup-links a[href^="/login"]').click();
-    await signed.locator('input[name="email"]').fill(email);
-    await signed.locator('input[name="password"]').fill(password);
-    await signed.locator('button[type="submit"]').click();
-    const approve = signed.getByRole('button', { name: 'Approve' });
-    if (await approve.isVisible({ timeout: 8_000 }).catch(() => false)) await approve.click();
-    await signed.waitForURL(`${stack.web}/**`);
-    evidence.sequence.push('ordinary-signup-return');
-    await signed.goto(realmPath('en'), { waitUntil: 'domcontentloaded' });
-    await expect(signed.locator('main')).toBeVisible();
-    const join = signed.locator('[data-slot="realm-membership"] button').filter({ hasText: /^Join$/ });
-    await expect(join).toBeVisible();
-    await expect(join).toBeEnabled();
+    await expect(page).toHaveURL(home);
+    await expect(thread).toBeVisible();
+    await expect(membership).toHaveAttribute('data-member-state', 'anonymous');
+    const join = membership.getByRole('button', { name: 'Join', exact: true });
     await join.click();
-    await expect
-      .poll(async () => signed.locator('[data-slot="realm-membership"]').getAttribute('data-member-state'), {
-        timeout: 60_000,
-      })
-      .toBe('member');
+    const dialog = page.getByRole('dialog', { name: 'Join REZICS' });
+    const signIn = `/auth/sign-in?return_to=${encodeURIComponent(realmPath('en'))}`;
+    await expect(dialog.getByRole('link', { name: 'Sign in', exact: true })).toHaveAttribute('href', signIn);
+    const create = dialog.getByRole('link', { name: 'Create account', exact: true });
+    await expect(create).toHaveAttribute('href', signIn + '&screen=signup');
+    evidence.sequence.push('anonymous-membership-sign-in');
+    const handle = `vnwalk${crypto.randomUUID().replaceAll('-', '').slice(0, 10)}`;
+    const reader = { handle, email: `${handle}@example.test`, password: `Member-${crypto.randomUUID()}` };
+    let accountId: string;
+    try {
+      await create.click();
+      await page.waitForURL((url) => url.origin === stack.issuer && url.pathname === '/signup');
+      accountId = await submitWalkRegistration(page, stack, reader, stack.web);
+      await page.waitForURL(home);
+    } catch {
+      // Never include form values or authorization redirects in walk output.
+      throw new Error('Realm registration did not return to the initiating page');
+    }
+    evidence.sequence.push('ordinary-signup-return');
+    await expect(membership).toHaveAttribute('data-member-state', 'none');
+    await expect(membership).toHaveAttribute('data-native-advice', 'admitted');
+    evidence.pages.push({ persona: 'ordinary-member', locale: 'en', path: realmPath('en'), membership: 'none' });
+    await join.click();
+    await expect(membership).toHaveAttribute('data-member-state', 'member', { timeout: 60_000 });
     evidence.sequence.push('ordinary-join');
-    evidence.pages.push({
-      persona: 'ordinary-member',
-      locale: 'en',
-      path: new URL(signed.url()).pathname,
-      membership: await signed.locator('[data-slot="realm-membership"]').getAttribute('data-member-state'),
-    });
-    await signed.goto(realmPath('en'), { waitUntil: 'domcontentloaded' });
-    await expect(signed.locator('[data-slot="realm-membership"]')).toHaveAttribute('data-member-state', 'member');
+    await capture('realm-member', 'en', 1440, 'dark');
     evidence.sequence.push('realm-member-readback');
-    await capture(signed, 'realm-member', 'en', 1440, 'dark');
-    await member.close();
+    return accountId;
   });
 }
 
 const sourceRevision = Bun.spawnSync(['git', 'rev-parse', 'HEAD'], { cwd: root }).stdout.toString().trim();
-const stack = origins();
+const stack = walkStackOrigins();
 await mkdir(evidenceDir, { recursive: true });
 const evidence: Evidence = {
   sourceRevision,
@@ -435,61 +346,63 @@ const evidence: Evidence = {
   sequence: [],
   native: [],
   pages: [],
-  defects: [],
 };
 
 if (!walkAcceptanceId(process.env))
   throw new Error('This walk runs on a controller-owned walk stack with native and browser acceptance');
 
-await run(['bun', 'services/auth/scripts/dev-stack.ts', 'persona']);
-evidence.sequence.push('persona');
-const seedEnv = {
-  ...process.env,
-  ...(await parseEnv(join(root, '.temp/local-stack/seed.env'))),
-  AUTH_ORIGIN: stack.issuer,
-  KERNEL_ORIGIN: stack.kernel,
-};
-const seedCode = await run(['bun', 'scripts/datasets/cross-media-seed.ts', '--dev'], {
-  allowFailure: true,
-  env: seedEnv,
-});
-const seedPath = join(root, '.temp/cross-media-seed/result.json');
-const seed = JSON.parse(await readFile(seedPath, 'utf8')) as Json;
-const community = (seed.developmentShowcase as Json | undefined)?.community as Json | undefined;
-evidence.seed.showcasePlaceId = typeof community?.placeId === 'string' ? community.placeId : null;
+const passing = join(evidenceDir, 'passing.json');
+await rm(passing, { force: true });
+const seed = await seedWalkCatalogue();
+releaseWalkFileCache();
+const community = seed.developmentShowcase.community;
+assert(community.state === 'published', 'Seeded Global discussion is missing');
+evidence.sequence.push('persona', 'seed');
+evidence.seed.showcasePlaceId = community.placeId;
 const works = selectedWorks(seed);
 evidence.seed.workCount = works.length;
 evidence.native.push({
-  seedExit: seedCode,
+  seedExit: 0,
   showcasePlaceId: evidence.seed.showcasePlaceId,
   works: works.map((work) => ({ source: work.source, externalId: work.externalId })),
 });
-// Auth pages and Web start after the seed, as an admitted stack requires; `stop` follows the persona walk.
-const { bearer, identities, discoveryListed } = await withWalkResources(async (own) => {
+// Start Web after import and leave any host-owned issuer running.
+const identities = await withWalkResources(async (own) => {
   const frontends = await startSeededFrontends();
   own('VN Realm frontends', () => frontends.stop());
 
-  const bearer = await websiteToken(stack);
-  const created = await provisionRealm(stack, bearer, works);
+  const owner = await developerIdentity(stack);
+  const created = await provisionRealm(stack, owner, works);
   await waitForHome(stack, created.realmId);
   const discussion = await kernel(stack, 'GET', `/v1/publication-places/${created.realmId}/threads`, {
     query: { kind: 'discussion', sort: 'newest', limit: '20' },
   });
   const current = requireOk(discussion, 'Realm discussions');
+  assert.equal(current.placeId, created.realmId);
   if (!Array.isArray(current.threads) || !current.threads.some((item) => item.id === created.threadId))
     throw new Error('Realm discussions omitted the exact seeded thread');
   const publications = await kernel(stack, 'GET', `/v1/realms/${created.realmId}/publicationShelf`, {
     query: { languages: 'en' },
   });
+  const { items } = requireOk(publications, 'Realm publication shelf');
+  assert(Array.isArray(items));
+  for (const work of works)
+    assert(
+      items.some(
+        ({ publication, summary }) =>
+          publication.realmId === created.realmId &&
+          publication.subjectId === work.id &&
+          publication.verdict === 'adopt' &&
+          summary.id === work.id,
+      ),
+      `Publication shelf omitted ${work.externalId}`,
+    );
   evidence.native.push({
     home: { status: 200 },
     discussions: { status: discussion.status, threadId: created.threadId },
-    publications: {
-      status: publications.status,
-      count: Array.isArray(publications.value.items) ? (publications.value.items as unknown[]).length : 0,
-    },
+    publications: { status: publications.status, count: items.length },
   });
-  const discoveryListed = await waitForDiscovery(stack, created.realmId);
+  const discoveryListed = await directoryIncludes(stack, created.realmId);
   const identities: Identities = { ...created, discoveryListed };
   evidence.native.push({
     identities: {
@@ -499,20 +412,40 @@ const { bearer, identities, discoveryListed } = await withWalkResources(async (o
     },
   });
   await writeFile(join(evidenceDir, 'identities.json'), `${JSON.stringify(identities, null, 2)}\n`);
-  evidence.pages.push(...(await localeLabels(stack, identities.realmId)));
-  await walkPersonas(stack, identities, evidence);
-  return { bearer, identities, discoveryListed };
+  const accountId = await walkPersonas(stack, identities, evidence);
+  assert(accountId !== owner.accountId, 'The joining reader must be independent of the Realm owner');
+  const manager = await developerIdentity(stack);
+  assert(manager.accountId === owner.accountId);
+  const inspect = async () =>
+    requireOk(
+      await kernel(stack, 'GET', `/v1/realms/${identities.realmId}/members`, {
+        bearer: manager.bearer,
+        query: { accountId },
+      }),
+      'Selected Realm member',
+    );
+  const deadline = Date.now() + 30_000;
+  let roster = await inspect();
+  while (roster.state === 'preparing' && Date.now() < deadline) {
+    await Bun.sleep(1_000);
+    roster = await inspect();
+  }
+  assert(
+    roster.state === 'ready' &&
+      roster.realmId === identities.realmId &&
+      (roster.viewer as Json)?.accountId === owner.accountId,
+  );
+  const selected = roster.selected as Json | null;
+  assert(
+    selected?.accountId === accountId && selected.membership === 'member' && selected.banState === 'clear',
+    'Owner must see the exact unbanned member',
+  );
+  evidence.native.push({
+    members: { status: 200, membership: selected.membership, selectedReaderMatched: true },
+  });
+  return identities;
 });
-const members = await kernel(stack, 'GET', `/v1/realms/${identities.realmId}/members`, {
-  bearer,
-  query: { limit: '20' },
-});
-evidence.native.push({ members: { status: members.status, ...(publicFields(members.value) as Json) } });
-if (members.status !== 200) evidence.defects.push(`member list readback HTTP ${members.status}`);
-const memberItems = Array.isArray(members.value.items) ? (members.value.items as unknown[]) : [];
-if (memberItems.length < 1) evidence.defects.push('member list readback has no joined member');
-await writeFile(join(evidenceDir, 'passing.json'), `${JSON.stringify(evidence, null, 2)}\n`);
-if (evidence.defects.length) throw new Error(evidence.defects.join('; '));
+await writeFile(passing, `${JSON.stringify(evidence, null, 2)}\n`);
 console.log(
-  `vn-realm-walk: realm=${identities.realmId} discovery=${discoveryListed} works=${works.length} sequence=${evidence.sequence.join(',')}`,
+  `vn-realm-walk: realm=${identities.realmId} discovery=${identities.discoveryListed} works=${works.length} sequence=${evidence.sequence.join(',')}`,
 );

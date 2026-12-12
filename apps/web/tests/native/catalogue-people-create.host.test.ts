@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { chooseBrowserSelect } from '../support/browser-select.ts';
 import { startAuthStack } from './auth-stack.ts';
 import { startNativeWebStack } from './stack.ts';
 
@@ -19,15 +20,8 @@ test('the ordinary People route creates and independently reads an Organization 
   const journey = await auth.signIn('alice', { returnTo: '/en/catalogue/people' });
   const page = journey.context.pages().at(-1)!;
   page.setDefaultTimeout(30_000);
-  await page.locator('form').waitFor({ state: 'visible' });
-  await page.getByText(/you can create a new catalogue identity/i).waitFor({ state: 'visible' });
-
-  const type = page.getByLabel('Type', { exact: true });
-  const options = await type
-    .locator('option')
-    .evaluateAll((nodes) => nodes.map((node) => (node as HTMLOptionElement).value));
-  expect(options).toContain('schema:Organization');
-  await type.selectOption('schema:Organization');
+  await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
+  await chooseBrowserSelect(page.getByRole('combobox', { name: 'Type', exact: true }), 'organization');
   const label = `Native organization profile ${crypto.randomUUID()}`;
   await page.getByLabel('Name', { exact: true }).fill(label);
   const submit = page.getByRole('button', { name: 'Create subject', exact: true });

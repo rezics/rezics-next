@@ -174,7 +174,7 @@ export function FollowingInspection({
           </div>
         </div>
       </header>
-      {ready ? (
+      {ready && (ready.title !== title.text || ready.summary) ? (
         <div className="min-w-0 space-y-2" data-following-current-identity="">
           <h3 className="text-sm font-medium text-muted-foreground">{m.following_reading_current_identity()}</h3>
           {ready.title !== title.text ? (
@@ -228,13 +228,10 @@ export function FollowingInspection({
               ? m.following_reading_open_realm()
               : m.following_reading_open({ title: ready?.title ?? selection.row.actionTitle })}
           </a>
-        ) : (!isRealm || ready) && !collectionWithdrawn ? (
+        ) : follow.target && (!isRealm || ready) && !collectionWithdrawn ? (
           <p role="status" className="text-sm leading-relaxed">
             {m.following_reading_no_destination()}
           </p>
-        ) : null}
-        {destination ? (
-          <p className="text-sm leading-relaxed text-muted-foreground">{m.following_reading_destination_admission()}</p>
         ) : null}
         {entry && (
           <nav
@@ -283,9 +280,7 @@ export function FollowingInspection({
         <div className="min-w-0 space-y-5 pt-3">
           <div className="space-y-2 text-sm leading-relaxed text-muted-foreground">
             <p>{reason}</p>
-            <p>{m.following_reading_meaning()}</p>
             <p>{m.following_reading_remove_meaning()}</p>
-            {actionHref ? null : <p>{m.following_reading_actions_unavailable()}</p>}
           </div>
           <dl className="min-w-0 space-y-4">
             <FollowingReference

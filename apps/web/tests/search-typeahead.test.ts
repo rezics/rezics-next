@@ -23,6 +23,7 @@ import { subjectHref } from '../src/subject/subject-href';
 import { viewerCredential } from '../src/session/request';
 import type { SessionEnv } from '../src/session/client';
 import { problem } from '../src/media/kernel';
+import { renderedDocument } from './support/rendered-document';
 import { searchFormFields } from '../src/search/search-params';
 
 const native = {
@@ -71,16 +72,18 @@ test('the visible shell Search consumes its typed native suggestion operation an
   expect(calls[0]!.url.searchParams.get('limit')).toBe('8');
   expect(calls[0]!.url.searchParams.getAll('languages')).toEqual(query.languages);
   expect(calls[0]!.signal).toBe(controller.signal);
-  expect(html.match(/role="combobox"/g)).toHaveLength(1);
-  expect(html).toContain('aria-activedescendant="search-option-0"');
-  expect(html).toContain('id="search-option-0" role="option" aria-selected="true"');
-  expect(html).toContain(subjectHref({ id: result.subjects[0]!.id, label: '小王子' }, 'zh-Hans').href);
-  expect(html).toContain('lang="zh-Hans"');
-  expect(html).toContain('图书');
-  expect(html).not.toMatch(/Trending|followers|permission|Ask|0 results/);
-  // The phone's existing shell slot composes actions before the suggestions, with no second form.
-  expect(html.indexOf('type="submit"')).toBeLessThan(html.indexOf('role="listbox"'));
-  expect(html).toContain('bg-popover');
+  const document = renderedDocument(html);
+  const input = document.querySelector('[role="combobox"]')!;
+  const list = document.getElementById(input.getAttribute('aria-controls')!)!;
+  const option = document.getElementById(input.getAttribute('aria-activedescendant')!)!;
+  expect(list.getAttribute('role')).toBe('listbox');
+  expect(list.contains(option)).toBe(true);
+  expect(option.matches('[role="option"][aria-selected="true"]')).toBe(true);
+  expect(option.querySelector('a')?.getAttribute('href')).toBe(
+    subjectHref({ id: result.subjects[0]!.id, label: '小王子' }, 'zh-Hans').href,
+  );
+  expect(option.querySelector('[lang="zh-Hans"]')?.textContent).toBe('小王子');
+  expect(option.textContent).toContain('图书');
   state = reduceHeaderSearchState(state, { type: 'invalidate' });
   expect(present(state)).not.toContain('role="option"');
   current = { ...native, subjects: [], as_of: '2026-10-31T00:00:01.000Z' };
@@ -321,7 +324,9 @@ test('genuine empty, loading, closed, preparing, restart, credentials and unavai
   const output = states.map((suggestions) =>
     present({ ...initialHeaderSearchState(undefined, 'Prince'), expanded: true, suggestions, result, activeIndex: 0 }),
   );
-  expect(new Set(output).size).toBe(states.length);
+  const statuses = output.map((html) => renderedDocument(html).querySelector('[role="status"]')?.textContent);
+  expect(statuses.every(Boolean)).toBe(true);
+  expect(new Set(statuses).size).toBe(states.length);
   for (const html of output) {
     expect(html).not.toContain('role="option"');
     expect(html).not.toContain('aria-activedescendant');

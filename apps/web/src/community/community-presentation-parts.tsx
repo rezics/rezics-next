@@ -6,6 +6,7 @@ import { DocumentBody } from '../document-body';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { coverSrc } from '../media/cover-src';
+import { CoverCredit } from '../shell/cover-credit';
 import { exactRevisionHref } from '../threads/exact-revision-href';
 import { initials } from '../threads/initials';
 import type { CommunityPresentation, RealmPresentationImage } from '../threads/board-community-source';
@@ -232,16 +233,21 @@ function imagePosition(image: RealmPresentationImage): string | undefined {
   return image.focalPoint ? `${image.focalPoint.x * 100}% ${image.focalPoint.y * 100}%` : undefined;
 }
 
-export function ImageCredit({ image, loaded = true }: { image: RealmPresentationImage; loaded?: boolean }) {
-  const credit = image.credit;
-  if (!loaded || !credit) return null;
+export function ImageCredit({
+  image,
+  slot,
+  full = false,
+}: {
+  image: RealmPresentationImage;
+  slot: 'avatar' | 'banner';
+  full?: boolean;
+}) {
   return (
-    <p className="min-w-0 text-xs text-muted-foreground [overflow-wrap:anywhere]">
-      © {credit.rightsHolder} ·{' '}
-      <a href={credit.via.url} rel="noopener noreferrer nofollow" className="max-w-full whitespace-normal underline">
-        {credit.via.name}
-      </a>{' '}
-      · {credit.license}
-    </p>
+    <CoverCredit
+      full={full}
+      cover={image}
+      locale={getLocale()}
+      label={slot === 'avatar' ? m.realm_appearance_icon() : m.realm_appearance_banner()}
+    />
   );
 }

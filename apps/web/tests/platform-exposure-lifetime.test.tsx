@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement, StrictMode } from 'react';
@@ -68,33 +69,14 @@ const { Window } = await import(
 const window = new Window({ url: 'https://site.test/en/platform/exposure' });
 window.document.documentElement.lang = 'en';
 window.document.head.innerHTML = '<link rel="canonical" href="https://site.test/en/platform/exposure">';
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
+const restoreDomGlobals = installLayoutGlobals(window, {
   HTMLButtonElement: window.HTMLButtonElement,
-  Element: window.Element,
-  Node: window.Node,
-  Document: window.Document,
-  DocumentFragment: window.DocumentFragment,
   Event: window.Event,
-  MutationObserver: window.MutationObserver,
-  ResizeObserver: window.ResizeObserver,
   MouseEvent: window.MouseEvent,
   KeyboardEvent: window.KeyboardEvent,
   location: window.location,
-  getComputedStyle: window.getComputedStyle.bind(window),
   scrollTo: window.scrollTo.bind(window),
-  requestAnimationFrame: window.requestAnimationFrame.bind(window),
-  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previousGlobals = new Map(
-  Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]),
-);
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const { createRoot } = await import('react-dom/client');
@@ -427,7 +409,7 @@ test('production route and page retire reader-bound work without losing same-own
   await act(async () => root.render(app()));
   expect(container.textContent).not.toContain('late');
   expect(container.textContent).not.toContain('search');
-  expect(container.textContent).toContain(m.exposure_current_unavailable());
+  expect(container.textContent).not.toContain(m.exposure_grants_link());
 
   await act(async () => root.unmount());
 });
@@ -452,7 +434,8 @@ test('an expired continuation can restart the same visit at its first-page limit
   await click(button(container, m.exposure_first_page()));
   expect(readCalls[1]!.query).toEqual({ limit: 20 });
   await resolveRead(1, envelope(subjectA, 'collections'));
-  expect(container.textContent).toContain(m.exposure_current_page());
+  expect(container.textContent).toContain(m.exposure_grants_link());
+  expect(container.textContent).not.toContain(m.exposure_first_page());
   expect(container.textContent).not.toContain(m.exposure_invalid_cursor());
 
   await act(async () => root.unmount());
@@ -506,8 +489,5 @@ test('review stays beside its group, restores focus on cancel and disappears on 
 afterAll(async () => {
   await window.happyDOM.close();
   mock.restore();
-  for (const [key, descriptor] of previousGlobals) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });

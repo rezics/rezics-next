@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
-import { chooseSelectOptionByName } from '../../select-option';
+import { chooseSelectOptionByName } from '../../support/select-option';
 import type { SubjectRead } from '@rezics/client';
 import { MusicContextProfile } from '../../../features/pages/music-context-profile';
 import { catalogueEntries } from '../../../features/catalogue/catalogue-entry';

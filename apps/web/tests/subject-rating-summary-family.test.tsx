@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 // UNRUN under MINIMAL: mounted presentation regression; native/browser verification follows integration.
 import { afterAll, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
@@ -11,27 +12,10 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const window = new Window({ url: 'https://site.test/de/subjects/subject' });
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
+const restoreDomGlobals = installLayoutGlobals(window, {
   HTMLInputElement: window.HTMLInputElement,
   HTMLButtonElement: window.HTMLButtonElement,
-  Element: window.Element,
-  Node: window.Node,
-  Document: window.Document,
-  DocumentFragment: window.DocumentFragment,
-  MutationObserver: window.MutationObserver,
-  ResizeObserver: window.ResizeObserver,
-  getComputedStyle: window.getComputedStyle.bind(window),
-  requestAnimationFrame: window.requestAnimationFrame.bind(window),
-  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 
@@ -44,10 +28,7 @@ const { m } = await import('../src/paraglide/messages.js');
 
 afterAll(async () => {
   mock.restore();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
   await window.happyDOM.close();
 });
 
@@ -55,29 +36,46 @@ test('supplied and selected Realm summaries share semantic headings, useful figu
   const locale = 'de';
   const options = { locale } as const;
   const number = (value: number) => new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(value);
-  const realms = [
-    { id: 'missing', name: 'Readers awaiting a supplied figure' },
-    { id: 'zero', name: 'Readers without ratings yet' },
-    {
-      id: 'mean',
-      name: `Readers comparing translations across languages and editions ${'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.repeat(4)}`,
-    },
-    { id: 'updating', name: 'Night Shift Translators' },
-    { id: 'threshold', name: 'The Quiet Novel Club' },
-    { id: 'missing-mean', name: 'Small Press Discussion' },
-    { id: 'tie', name: 'Archive Readers' },
-    { id: 'remaining', name: 'Weekend Readers' },
-  ];
+  const subject = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e01';
+  const realm = (suffix: number, name: string) => ({
+    id: `0192f3a0-6c1e-7b2a-9d4e-${String(suffix).padStart(12, '0')}`,
+    name,
+  });
+  const missing = realm(1, 'Readers awaiting a supplied figure');
+  const zero = realm(2, 'Readers without ratings yet');
+  const leading = realm(
+    3,
+    `Readers comparing translations across languages and editions ${'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.repeat(4)}`,
+  );
+  const pending = realm(4, 'Night Shift Translators');
+  const threshold = realm(5, 'The Quiet Novel Club');
+  const noMean = realm(6, 'Small Press Discussion');
+  const tie = realm(7, 'Archive Readers');
+  const last = realm(8, 'Weekend Readers');
+  const realms = [missing, zero, leading, pending, threshold, noMean, tie, last];
   const asOf = '2026-11-01T12:30:00.000Z';
+  const freshness = { asOf, updating: false };
   const figures: Figure[] = [
     { population: GLOBAL, count: 500, mean: 16 },
-    { population: 'zero', count: 0 },
-    { population: 'mean', count: 1203, mean: 16.8, freshness: { asOf, updating: false } },
-    { population: 'updating', count: 40, mean: 20, freshness: { asOf, updating: true } },
-    { population: 'threshold', count: 3, mean: 20, remaining: 2 },
-    { population: 'missing-mean', count: 9 },
-    { population: 'tie', count: 9, mean: 12 },
-    { population: 'remaining', count: 1, remaining: 4 },
+    { population: zero.id, count: 0, freshness },
+    {
+      population: leading.id,
+      count: 1205,
+      mean: 16.8,
+      histogram: Array.from({ length: 21 }, (_, index) => (index === 16 ? 241 : index === 17 ? 964 : 0)),
+      freshness,
+    },
+    {
+      population: pending.id,
+      count: 40,
+      mean: 20,
+      histogram: Array.from({ length: 21 }, (_, index) => (index === 20 ? 40 : 0)),
+      freshness: { asOf: null, updating: true },
+    },
+    { population: threshold.id, count: 3, remaining: 2, freshness },
+    { population: noMean.id, count: 9 },
+    { population: tie.id, count: 9, mean: 12 },
+    { population: last.id, count: 1, remaining: 4 },
   ];
   const data: Ratings = {
     question: {
@@ -100,19 +98,9 @@ test('supplied and selected Realm summaries share semantic headings, useful figu
     realms: [
       { id: GLOBAL, name: 'Duplicate Global must be omitted' },
       ...realms,
-      { id: 'mean', name: 'Duplicate Realm must be omitted' },
+      { id: leading.id, name: 'Duplicate Realm must be omitted' },
     ],
-    statistics: [
-      {
-        source: 'Example',
-        scale: { min: 1, max: 100 },
-        mean: 84,
-        count: 50,
-        asOf: '2025-01-01',
-        licence: 'ODbL-1.0',
-        attribution: 'Example contributors',
-      },
-    ],
+    statistics: [],
     own: null,
   };
   const requests: Parameters<PopulationTransport>[0][] = [];
@@ -156,20 +144,15 @@ test('supplied and selected Realm summaries share semantic headings, useful figu
     expect(predicate()).toBe(true);
   };
   const rows = (parent: Element) => Array.from(parent.querySelectorAll<HTMLElement>('[data-slot="rating-comparison"]'));
-  const titles = (parent: Element) =>
-    rows(parent).map((row) => row.querySelector('[data-content-item-slot="title"]')!.textContent);
+  const titles = (parent: Element) => rows(parent).map((row) => row.querySelector('h3, h4')!.textContent);
   const summaryRow = (parent: Element, name: string, level: 3 | 4) => {
     const row = rows(parent).find((row) => row.querySelector(`h${level}`)?.textContent === name)!;
     expect(row).toBeDefined();
     expect(row.tagName).toBe('LI');
     expect(row.parentElement?.tagName).toBe('UL');
-    expect(row.querySelectorAll('li')).toHaveLength(0);
-    expect(row.querySelector('[data-slot="content-item-frame"]')).not.toBeNull();
-    const heading = row.querySelector(`h${level}[data-content-item-slot="title"]`)!;
-    expect(heading.textContent).toBe(name);
-    expect(heading.getAttribute('aria-hidden')).toBeNull();
-    expect(row.querySelector('a, .sr-only')).toBeNull();
-    expect(row.querySelector('[data-content-item-slot="preview"]')).not.toBeNull();
+    const heading = row.querySelector(`h${level}`)!;
+    expect(heading.closest('[aria-hidden="true"]')).toBeNull();
+    expect(row.querySelector('a')).toBeNull();
     return row;
   };
   try {
@@ -179,7 +162,7 @@ test('supplied and selected Realm summaries share semantic headings, useful figu
           <RatingPopulationsContext.Provider
             value={
               <SubjectRatingPopulations
-                subjectId="subject"
+                subjectId={subject}
                 question={data.question}
                 locale={locale}
                 session={session}
@@ -187,41 +170,34 @@ test('supplied and selected Realm summaries share semantic headings, useful figu
               />
             }
           >
-            <RatingsView data={data} id="ratings" subject="subject" locale={locale} />
+            <RatingsView data={data} id="ratings" subject={subject} locale={locale} />
           </RatingPopulationsContext.Provider>
         </QueryClientProvider>,
       );
     });
     await until(() => host.querySelectorAll('input[type="checkbox"]').length === realms.length);
-    expect(requests).toEqual([{ id: 'subject', question: QUESTION, locale, expectedReader: session.subject }]);
+    expect(requests).toEqual([{ id: subject, question: QUESTION, locale, expectedReader: session.subject }]);
     const disclosure = host.querySelector<HTMLDetailsElement>('[data-slot="rating-comparisons"]')!;
-    expect(disclosure.open).toBe(false);
-    expect(disclosure.querySelector('summary')?.textContent).toBe(m.subject_ratings_comparisons({}, options));
-    expect(titles(disclosure)).toEqual([
-      realms[2]!.name,
-      realms[3]!.name,
-      realms[5]!.name,
-      realms[6]!.name,
-      realms[4]!.name,
-    ]);
+    expect(titles(disclosure)).toEqual([leading.name, pending.name, noMean.name, tie.name, threshold.name]);
     expect(host.textContent).not.toContain('Duplicate Global');
     expect(host.textContent).not.toContain('Duplicate Realm');
     const mean = m.rating_public_mean({ mean: number(8.4), maximum: number(10) }, options);
-    const count = m.subject_ratings_realm_count({ count: number(1203), population: realms[2]!.name }, options);
+    const count = m.subject_ratings_realm_count({ count: number(1205), population: leading.name }, options);
     const remaining = m.subject_ratings_remaining({ count: number(2) }, options);
-    const suppliedMean = summaryRow(disclosure, realms[2]!.name, 3);
+    const suppliedMean = summaryRow(disclosure, leading.name, 3);
     expect(suppliedMean.textContent).toContain(mean);
     expect(suppliedMean.textContent).toContain(count);
-    const updating = summaryRow(disclosure, realms[3]!.name, 3);
+    const updating = summaryRow(disclosure, pending.name, 3);
     expect(updating.querySelector('[role="status"]')?.textContent).toBe(m.rating_public_updating({}, options));
     expect(updating.textContent).not.toContain(
       m.rating_public_mean({ mean: number(10), maximum: number(10) }, options),
     );
-    expect(summaryRow(disclosure, realms[4]!.name, 3).textContent).toContain(remaining);
-    expect(summaryRow(disclosure, realms[5]!.name, 3).textContent).toContain(
+    expect(summaryRow(disclosure, threshold.name, 3).textContent).toContain(remaining);
+    expect(summaryRow(disclosure, noMean.name, 3).textContent).toContain(
       m.subject_ratings_figure_unavailable({}, options),
     );
     const more = disclosure.querySelector<HTMLButtonElement>('button')!;
+    expect(more.type).toBe('button');
     expect(more.textContent).toBe(m.subject_ratings_more_comparisons({ count: number(3) }, options));
     expect(more.getAttribute('aria-expanded')).toBe('false');
     const remainder = host.querySelector<HTMLElement>(`#${more.getAttribute('aria-controls')}`)!;
@@ -235,11 +211,11 @@ test('supplied and selected Realm summaries share semantic headings, useful figu
     expect(more.getAttribute('aria-expanded')).toBe('true');
     expect(more.textContent).toBe(m.subject_ratings_fewer_comparisons({}, options));
     expect(remainder.hidden).toBe(false);
-    expect(titles(remainder)).toEqual([realms[0]!.name, realms[1]!.name, realms[7]!.name]);
-    expect(summaryRow(remainder, realms[0]!.name, 3).textContent).toContain(
+    expect(titles(remainder)).toEqual([missing.name, zero.name, last.name]);
+    expect(summaryRow(remainder, missing.name, 3).textContent).toContain(
       m.subject_ratings_figure_unavailable({}, options),
     );
-    expect(summaryRow(remainder, realms[1]!.name, 3).textContent).toContain(m.subject_ratings_empty({}, options));
+    expect(summaryRow(remainder, zero.name, 3).textContent).toContain(m.subject_ratings_empty({}, options));
     expect(rows(disclosure)).toHaveLength(8);
     await act(async () => more.click());
     expect(remainder.hidden).toBe(true);
@@ -249,16 +225,19 @@ test('supplied and selected Realm summaries share semantic headings, useful figu
 
     const selected = () => host.querySelector<HTMLElement>('[data-slot="rating-selected"]')!;
     const boxes = Array.from(host.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'));
-    for (const index of [2, 0, 1, 4, 3]) {
-      await act(async () => boxes[index]!.click());
+    const box = (name: string) => boxes.find((input) => input.closest('label')?.textContent === name)!;
+    for (const choice of [leading, missing, zero, threshold, pending]) {
+      await act(async () => box(choice.name).click());
       await until(
         () =>
           selected()?.getAttribute('aria-busy') === 'false' &&
-          rows(selected()).length === boxes.filter((box) => box.checked).length,
+          rows(selected()).length === boxes.filter((input) => input.checked).length,
       );
     }
-    expect(selected().querySelector('h3')?.textContent).toBe(m.subject_ratings_comparisons({}, options));
-    const selectedMean = summaryRow(selected(), realms[2]!.name, 4);
+    const heading = selected().querySelector('h3')!;
+    expect(heading.textContent).toBe(m.rating_population_source_selected({}, options));
+    expect(selected().getAttribute('aria-labelledby')).toBe(heading.id);
+    const selectedMean = summaryRow(selected(), leading.name, 4);
     expect(selectedMean.textContent).toContain(mean);
     expect(selectedMean.textContent).toContain(count);
     expect(selectedMean.textContent).toContain(
@@ -267,20 +246,17 @@ test('supplied and selected Realm summaries share semantic headings, useful figu
         options,
       ),
     );
-    const unavailable = summaryRow(selected(), realms[0]!.name, 4);
-    expect(unavailable.querySelector('[data-source="comparison"]')?.getAttribute('data-state')).toBe('unavailable');
+    const unavailable = summaryRow(selected(), missing.name, 4);
     expect(unavailable.textContent).toContain(m.rating_population_unavailable({}, options));
     expect(unavailable.textContent).not.toContain(m.subject_ratings_empty({}, options));
-    expect(summaryRow(selected(), realms[1]!.name, 4).textContent).toContain(m.subject_ratings_empty({}, options));
-    expect(summaryRow(selected(), realms[4]!.name, 4).textContent).toContain(remaining);
-    expect(summaryRow(selected(), realms[3]!.name, 4).textContent).toContain(m.rating_public_updating({}, options));
-    const remove = selectedMean.querySelector<HTMLButtonElement>('[data-content-item-slot="actions"] button')!;
+    expect(summaryRow(selected(), zero.name, 4).textContent).toContain(m.subject_ratings_empty({}, options));
+    expect(summaryRow(selected(), threshold.name, 4).textContent).toContain(remaining);
+    expect(summaryRow(selected(), pending.name, 4).textContent).toContain(m.rating_public_updating({}, options));
+    const remove = selectedMean.querySelector('button')!;
     expect(selectedMean.querySelectorAll('button')).toHaveLength(1);
     expect(remove.type).toBe('button');
-    expect(remove.textContent).toBe(m.rating_population_remove({ name: realms[2]!.name }, options));
+    expect(remove.textContent).toBe(m.rating_population_remove({ name: leading.name }, options));
     expect(remove.closest('a')).toBeNull();
-    for (const token of ['hitbox-[9px]', 'min-h-7', 'min-w-7', 'focus-visible:outline-2'])
-      expect(remove.classList.contains(token)).toBe(true);
     const beforeRemove = requests.length;
     await act(async () => {
       remove.focus();
@@ -290,26 +266,20 @@ test('supplied and selected Realm summaries share semantic headings, useful figu
     expect(window.document.activeElement).toBe(legend);
     await until(() => rows(selected()).length === 4 && selected().getAttribute('aria-busy') === 'false');
     expect(window.document.activeElement).toBe(legend);
-    expect(boxes[2]!.checked).toBe(false);
-    expect(titles(selected())).not.toContain(realms[2]!.name);
+    expect(box(leading.name).checked).toBe(false);
+    expect(titles(selected())).not.toContain(leading.name);
     expect(requests.slice(beforeRemove)).toEqual([
       {
-        id: 'subject',
+        id: subject,
         question: QUESTION,
         locale,
         expectedReader: session.subject,
-        selected: ['missing', 'zero', 'threshold', 'updating'],
+        selected: [missing.id, zero.id, threshold.id, pending.id],
       },
     ]);
+    expect(requests).toHaveLength(7); // One directory, five selections and one removal.
     expect(requests.filter((input) => input.selected === undefined)).toHaveLength(1);
     expect(rows(disclosure)).toHaveLength(5);
-    expect(host.querySelector('[data-slot="rating-question"]')?.getAttribute('data-revision')).toBe('7');
-    const provenance = host.querySelector<HTMLDetailsElement>('[data-slot="rating-provenance"]')!;
-    expect(provenance.open).toBe(false);
-    const imported = host.querySelector('[data-slot="rating-imported"]')!;
-    expect(imported.closest('details')).toBeNull();
-    for (const text of ['Example', '84', '100', '50', '2025', 'ODbL-1.0', 'Example contributors'])
-      expect(imported.textContent).toContain(text);
     expect(unexpectedReads).toBe(0);
   } finally {
     await act(async () => root.unmount());

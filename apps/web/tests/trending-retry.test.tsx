@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
@@ -23,19 +24,19 @@ const page = (display: string, count = 1) => ({
 test('mounted Search retries manually, respects delays and fences session/locale responses', async () => {
   const window = new Window({ url: 'https://site.test/en/search' });
   const calls: { url: string; signal: AbortSignal; resolve: (response: Response) => void }[] = [];
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Node: window.Node,
-    IS_REACT_ACT_ENVIRONMENT: true,
-    fetch: (url: string, init: RequestInit) =>
-      new Promise<Response>((resolve) => calls.push({ url, signal: init.signal!, resolve })),
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, value });
+  const restoreDomGlobals = installDomGlobals(
+    {
+      window,
+      document: window.document,
+      navigator: window.navigator,
+      HTMLElement: window.HTMLElement,
+      Node: window.Node,
+      IS_REACT_ACT_ENVIRONMENT: true,
+      fetch: (url: string, init: RequestInit) =>
+        new Promise<Response>((resolve) => calls.push({ url, signal: init.signal!, resolve })),
+    },
+    { preserveWritability: true },
+  );
   const { createRoot } = await import('react-dom/client');
   const host = window.document.createElement('div');
   window.document.body.append(host);
@@ -136,10 +137,7 @@ test('mounted Search retries manually, respects delays and fences session/locale
     expect(pending.signal.aborted).toBe(true);
     client.clear();
     await window.happyDOM.abort();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 });
 

@@ -128,16 +128,13 @@ export function ZoneDirectoryPage({
     >
       {!zoneId && <ZoneReaderPath locale={locale} directory />}
       <header className="flex flex-col gap-4 pb-5 @min-[34rem]:flex-row @min-[34rem]:items-end @min-[34rem]:justify-between">
-        <div className="min-w-0 flex-1 space-y-2">
-          <PageHeading
-            data-history-return-heading
-            tabIndex={-1}
-            className={zoneId ? 'sr-only focus:not-sr-only' : 'wrap-anywhere'}
-          >
-            {title}
-          </PageHeading>
-          <p className="max-w-prose text-sm/6 text-muted-foreground">{m.rw_zones_intro({}, messages)}</p>
-        </div>
+        <PageHeading
+          data-history-return-heading
+          tabIndex={-1}
+          className={zoneId ? 'sr-only focus:not-sr-only' : 'min-w-0 flex-1 wrap-anywhere'}
+        >
+          {title}
+        </PageHeading>
         <DirectoryLanguage {...directory} onLanguageChange={onLanguageChange} />
       </header>
       <PublicResultWindow

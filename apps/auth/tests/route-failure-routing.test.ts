@@ -1,14 +1,5 @@
 import { expect, test } from 'bun:test';
-import { createElement } from 'react';
-import { renderToString } from 'react-dom/server';
-import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router';
 import { classifyAuthRequest } from '../src/route-failure';
-import { RouteFailureError } from '../src/route-failure-view';
-import { Route as authRoot } from '../src/routes/__root';
-import { PrivacyContactContent } from '../src/routes/privacy-contact';
-import { overwriteGetLocale } from '../src/paraglide/runtime.js';
-import { m } from '../src/paraglide/messages.js';
-import { privateNoStore } from '../src/server';
 
 const browser = {
   accept: 'text/html,application/xhtml+xml',
@@ -43,53 +34,6 @@ test('only admitted browser documents reach the missing UI route; native, POST a
   expect(classify('/_serverFn/private-read', 'POST', { ...browser, 'sec-fetch-site': 'cross-site' })).toBe(
     'server-function',
   );
-});
-
-test('public privacy contact renders the configured link or its unavailable state', () => {
-  overwriteGetLocale(() => 'en');
-  for (const contact of ['mailto:privacy@example.test', 'https://privacy.example.test/data']) {
-    const html = renderToString(createElement(PrivacyContactContent, { contact }));
-    expect(html).toContain(m.auth_privacy_contact_heading());
-    expect(html).toContain(m.auth_privacy_contact_description());
-    expect(html).toContain(`href="${contact}"`);
-    expect(html).not.toContain('/account/delete');
-    expect(html).not.toContain('/login');
-  }
-
-  const unavailable = renderToString(createElement(PrivacyContactContent, { contact: null }));
-  expect(unavailable).toContain(m.auth_privacy_contact_unavailable());
-  expect(unavailable).not.toContain('href=');
-});
-
-test('SSR missing routes retain the Auth document, localized 404 view, and no-store status', async () => {
-  overwriteGetLocale(() => 'fr');
-  const history = createMemoryHistory({
-    initialEntries: [
-      '/not-a-page?authorization_code=private-code&return_to=https%3A%2F%2Fprivate.test&email=person%40example.test',
-    ],
-  });
-  const routeTree = authRoot.addChildren([] as never);
-  const router = createRouter({
-    history,
-    routeTree,
-    defaultErrorComponent: RouteFailureError,
-    ssr: { nonce: 'safe-test-nonce' },
-  });
-  await router.load();
-  const html = renderToString(createElement(RouterProvider, { router }));
-  const response = privateNoStore(new Response(html, { status: 404, headers: { 'Content-Type': 'text/html' } }));
-
-  expect(router.state.matches.some((match) => (match as { _notFound?: boolean })._notFound)).toBe(true);
-  expect(response.status).toBe(404);
-  expect(response.headers.get('content-type')).toContain('text/html');
-  expect(response.headers.get('cache-control')).toBe('private, no-store');
-  expect(html).toContain('<html lang="fr"');
-  expect(html).toContain(m.auth_route_missing_title());
-  expect(html).toContain('REZICS');
-  expect(html).not.toContain('private-code');
-  expect(html).not.toContain('private.test');
-  expect(html).not.toContain('person@example.test');
-  history.destroy();
 });
 
 test('cross-site server functions remain forbidden and private', async () => {

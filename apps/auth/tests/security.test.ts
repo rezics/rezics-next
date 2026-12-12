@@ -313,14 +313,14 @@ afterAll(async () => {
 });
 
 async function passwordForm(page: Page) {
-  const input = page.getByLabel('New password', { exact: true });
+  const input = page.getByLabel(m.auth_security_new_password(), { exact: true });
   await input.waitFor({ state: 'visible' });
   expect(await input.count(), 'security settings has one labelled new password field').toBe(1);
   return {
     input,
-    confirmation: page.getByLabel('Confirm password', { exact: true }),
-    review: page.getByRole('button', { name: 'Review password change', exact: true }),
-    confirm: page.getByRole('button', { name: 'Confirm password change', exact: true }),
+    confirmation: page.getByLabel(m.auth_signup_confirm_password(), { exact: true }),
+    review: page.getByRole('button', { name: m.auth_security_password_review(), exact: true }),
+    confirm: page.getByRole('button', { name: m.auth_security_password_confirm(), exact: true }),
   };
 }
 
@@ -362,30 +362,22 @@ test(
       const form = await passwordForm(page);
       expect(await form.input.getAttribute('autocomplete')).toBe('new-password');
       expect(authCalls('/registration-page')).toHaveLength(1);
-      expect(
-        await form.input.getAttribute('maxlength'),
-        await page.locator('#security-password-help').innerText(),
-      ).toBe('128');
+      expect(await form.input.getAttribute('maxlength')).toBe('128');
       expect(await form.confirmation.getAttribute('autocomplete')).toBe('new-password');
-      expect(await page.getByRole('button', { name: 'Show password', exact: true }).count()).toBe(2);
       await form.input.fill(password);
       await form.confirmation.fill(password);
       await form.review.click();
-      await page.getByRole('heading', { name: 'Review this password change', exact: true }).waitFor();
-      const effects = page.locator('[aria-labelledby="security-password-review-heading"]');
-      const reviewText = await effects.innerText();
-      expect(reviewText).toContain(accountId);
-      expect(reviewText).toContain(
-        'If this replaces an existing password, you are signed out of all sessions, including this one.',
-      );
-      expect(reviewText).toContain('If the account has no password yet, adding one keeps existing sessions signed in.');
+      const review = page.getByRole('heading', { name: m.auth_security_password_review_heading(), exact: true });
+      await review.and(page.locator(':focus')).waitFor();
+      await page.getByText(m.auth_security_password_review_target({ account: accountId }), { exact: true }).waitFor();
+      await page.getByText(m.auth_security_password_consequences(), { exact: true }).waitFor();
       expect(await page.locator('body').innerText()).not.toContain(password);
       expect(authCalls('/credential-effects/stage')).toHaveLength(0);
       await Promise.all([
         page.waitForResponse((response) => new URL(response.url()).pathname === '/credential-effects/apply'),
         form.confirm.click(),
       ]);
-      expect(await page.getByRole('status').innerText()).toContain('Password changed');
+      await page.getByRole('status').filter({ hasText: m.auth_security_password_changed() }).waitFor();
 
       const stage = postBody('/credential-effects/stage');
       const approve = postBody('/credential-effects/approve');
@@ -455,8 +447,8 @@ test(
 
       stepUpRequired = false;
       await page.goto(`${origin}/security`, { waitUntil: 'domcontentloaded' });
-      expect(await page.getByRole('heading', { name: 'Account security' }).count()).toBe(1);
-      expect(await page.getByLabel('New password', { exact: true }).inputValue()).toBe('');
+      expect(await page.getByRole('heading', { name: m.auth_security_heading() }).count()).toBe(1);
+      expect(await page.getByLabel(m.auth_security_new_password(), { exact: true }).inputValue()).toBe('');
     } finally {
       await page.context().close();
     }
@@ -520,9 +512,7 @@ test.each(['before', 'after'] as const)(
       await form.confirmation.fill(password);
       await form.review.click();
       await form.confirm.click();
-      const unknown = page
-        .getByRole('status')
-        .filter({ hasText: 'We could not confirm whether the password changed.' });
+      const unknown = page.getByRole('status').filter({ hasText: m.auth_security_password_apply_unknown() });
       await unknown.waitFor();
       await page.waitForTimeout(100);
       expect(
@@ -540,9 +530,9 @@ test.each(['before', 'after'] as const)(
       if (loss === 'before') {
         await Promise.all([
           page.waitForResponse((response) => new URL(response.url()).pathname === '/credential-effects/apply'),
-          page.getByRole('button', { name: 'Retry original attempt', exact: true }).click(),
+          page.getByRole('button', { name: m.auth_signup_retry_original(), exact: true }).click(),
         ]);
-        expect(await page.getByRole('status').innerText()).toContain('Password changed');
+        await page.getByRole('status').filter({ hasText: m.auth_security_password_changed() }).waitFor();
         expect(authCalls('/credential-effects/apply')).toHaveLength(1);
       } else {
         await page.waitForTimeout(550);
@@ -551,11 +541,9 @@ test.each(['before', 'after'] as const)(
           page.waitForResponse(
             (response) => new URL(response.url()).pathname === '/credential-effects/apply' && response.status() === 409,
           ),
-          page.getByRole('button', { name: 'Retry original attempt', exact: true }).click(),
+          page.getByRole('button', { name: m.auth_signup_retry_original(), exact: true }).click(),
         ]);
-        await page
-          .getByText('A refusal now cannot show whether the password already changed.', { exact: false })
-          .waitFor();
+        await page.getByText(m.auth_security_password_retry_expired(), { exact: true }).waitFor();
         await unknown.waitFor();
         expect(await unknown.count()).toBe(1);
         expect(authCalls('/credential-effects/apply')).toHaveLength(2);
@@ -587,29 +575,32 @@ test(
     revoked.clear();
     const { page } = await open('/security', { locale: 'en', timezoneId: 'America/Los_Angeles' });
     try {
-      const list = page.getByRole('list', { name: 'Sessions' });
+      const list = page.getByRole('list', { name: m.auth_security_sessions_heading() });
       await list.waitFor({ state: 'visible' });
       expect(await list.count()).toBe(1);
       const rows = list.getByRole('listitem');
       expect(await rows.count()).toBe(2);
-      expect(await rows.first().innerText()).toContain('Unknown device');
-      expect(await rows.first().innerText()).toContain('REZICS account');
-      expect(await rows.first().innerText()).toContain('This device');
-      expect(await rows.nth(1).innerText()).toContain('Firefox on Linux');
-      expect(await rows.nth(1).innerText()).toContain('website');
+      const current = rows.filter({ has: page.getByText(m.auth_security_this_device(), { exact: true }) });
+      const remote = rows.filter({ hasText: 'Firefox on Linux' });
+      expect(await current.innerText()).toContain(m.auth_security_unknown_device());
+      expect(await current.innerText()).toContain(m.auth_security_rezics_account());
+      expect(await remote.getByText('website', { exact: true }).count()).toBe(1);
+      const other = sessions.find((row) => row.id === 'older-session')!;
       const formattedDate = new Intl.DateTimeFormat('en', {
         dateStyle: 'medium',
         timeZone: 'America/Los_Angeles',
-      }).format(new Date(sessions[0]!.created_at));
-      expect(await rows.nth(1).innerText()).toContain(formattedDate);
+      }).format(new Date(other.created_at));
+      expect(await remote.innerText()).toContain(formattedDate);
 
-      await rows.nth(1).getByRole('button', { name: 'Sign out Firefox on Linux', exact: true }).click();
-      await page.getByRole('heading', { name: 'Review session sign-out', exact: true }).waitFor();
-      expect(await page.getByText('Signing out this session signs that device out.', { exact: true }).count()).toBe(1);
-      await page.getByRole('button', { name: 'Confirm session sign-out', exact: true }).click();
-      await rows.nth(1).waitFor({ state: 'detached' });
+      const name = m.auth_security_sign_out_session({ device: 'Firefox on Linux' });
+      await remote.getByRole('button', { name, exact: true }).click();
+      await page.getByRole('heading', { name: m.auth_security_review_session(), exact: true }).waitFor();
+      expect(await page.getByText(m.auth_security_session_consequence(), { exact: true }).count()).toBe(1);
+      expect(authCalls('/sessions/revoke')).toHaveLength(0);
+      await page.getByRole('button', { name: m.auth_security_confirm_session(), exact: true }).click();
+      await remote.waitFor({ state: 'detached' });
+      await current.waitFor();
       expect(postBody('/sessions/revoke')).toEqual({ session_id: 'older-session' });
-      await rows.nth(1).waitFor({ state: 'detached' });
       expect(await rows.count()).toBe(1);
       expect(authCalls('/sessions/revoke')).toHaveLength(1);
     } finally {
@@ -628,14 +619,15 @@ test(
     revoked.clear();
     const { page, origin } = await open();
     try {
-      const current = page.getByRole('listitem').filter({ hasText: 'This device' });
+      const current = page.getByRole('listitem').filter({ hasText: m.auth_security_this_device() });
       await current.waitFor({ state: 'visible' });
       expect(await current.count()).toBe(1);
-      await current.getByRole('button', { name: 'Sign out Unknown device', exact: true }).click();
-      await page.getByRole('heading', { name: 'Review session sign-out', exact: true }).waitFor();
+      const name = m.auth_security_sign_out_session({ device: m.auth_security_unknown_device() });
+      await current.getByRole('button', { name, exact: true }).click();
+      await page.getByRole('heading', { name: m.auth_security_review_session(), exact: true }).waitFor();
       await Promise.all([
         page.waitForURL(`${origin}/login`),
-        page.getByRole('button', { name: 'Confirm session sign-out', exact: true }).click(),
+        page.getByRole('button', { name: m.auth_security_confirm_session(), exact: true }).click(),
       ]);
       expect(postBody('/sessions/revoke')).toEqual({ session_id: 'current-session' });
       expect(await page.context().cookies(origin)).not.toContainEqual(
@@ -664,11 +656,12 @@ test(
     };
     const { page, origin } = await open();
     try {
-      const current = page.getByRole('listitem').filter({ hasText: 'This device' });
+      const current = page.getByRole('listitem').filter({ hasText: m.auth_security_this_device() });
       await current.waitFor({ state: 'visible' });
-      await current.getByRole('button', { name: 'Sign out Unknown device', exact: true }).click();
-      await page.getByRole('heading', { name: 'Review session sign-out', exact: true }).waitFor();
-      await page.getByRole('button', { name: 'Confirm session sign-out', exact: true }).click();
+      const name = m.auth_security_sign_out_session({ device: m.auth_security_unknown_device() });
+      await current.getByRole('button', { name, exact: true }).click();
+      await page.getByRole('heading', { name: m.auth_security_review_session(), exact: true }).waitFor();
+      await page.getByRole('button', { name: m.auth_security_confirm_session(), exact: true }).click();
 
       await page.getByText(m.auth_security_target_return_unknown(), { exact: true }).waitFor();
       expect(await page.getByText(m.auth_security_sign_in_required(), { exact: true }).count()).toBe(1);
@@ -719,21 +712,21 @@ test(
     const { page } = await open();
     try {
       await page.getByRole('alert').waitFor();
-      const reload = page.getByRole('button', { name: 'Reload list', exact: true });
+      const reload = page.getByRole('button', { name: m.auth_inventory_reload(), exact: true });
       expect(await reload.count()).toBe(1);
       expect(await page.getByRole('link', { name: 'Sign in', exact: true }).getAttribute('href')).toBe('/login');
-      expect(await page.getByRole('list', { name: 'Sessions', exact: true }).count()).toBe(0);
-      expect(await page.getByText('No active sessions were returned.', { exact: true }).count()).toBe(0);
-      expect(await page.getByLabel('New password', { exact: true }).count()).toBe(0);
+      expect(await page.getByRole('list', { name: m.auth_security_sessions_heading(), exact: true }).count()).toBe(0);
+      expect(await page.getByText(m.auth_security_sessions_empty(), { exact: true }).count()).toBe(0);
+      expect(await page.getByLabel(m.auth_security_new_password(), { exact: true }).count()).toBe(0);
       expect(authCalls('/security-page')).toHaveLength(1);
       expect(authCalls('/sessions')).toHaveLength(0);
 
       inventoryUnavailable = false;
       await reload.click();
-      const list = page.getByRole('list', { name: 'Sessions', exact: true });
+      const list = page.getByRole('list', { name: m.auth_security_sessions_heading(), exact: true });
       await list.waitFor();
       expect(await list.getByRole('listitem').count()).toBe(2);
-      expect(await page.getByLabel('New password', { exact: true }).inputValue()).toBe('');
+      expect(await page.getByLabel(m.auth_security_new_password(), { exact: true }).inputValue()).toBe('');
       expect(authCalls('/security-page')).toHaveLength(2);
       expect(authCalls('/sessions')).toHaveLength(0);
       expectSecurityReadsOnly();
@@ -756,7 +749,7 @@ test(
     const entered = Promise.withResolvers<void>();
     const release = Promise.withResolvers<void>();
     try {
-      const reload = page.getByRole('button', { name: 'Reload list', exact: true });
+      const reload = page.getByRole('button', { name: m.auth_inventory_reload(), exact: true });
       await reload.waitFor();
       beforeSessions = async () => {
         entered.resolve();
@@ -767,10 +760,11 @@ test(
         (button as HTMLButtonElement).click();
       });
       await entered.promise;
-      await page.getByRole('status').filter({ hasText: 'Loading account information…' }).waitFor();
-      expect(await page.locator('.auth-security-page').getAttribute('aria-busy')).toBe('true');
-      expect(await page.getByLabel('New password', { exact: true }).count()).toBe(0);
-      expect(await page.getByRole('list', { name: 'Sessions', exact: true }).count()).toBe(0);
+      const loading = page.getByRole('status').filter({ hasText: m.auth_inventory_loading() });
+      await loading.waitFor();
+      expect(await loading.evaluate((element) => !!element.closest('[aria-busy="true"]'))).toBe(true);
+      expect(await page.getByLabel(m.auth_security_new_password(), { exact: true }).count()).toBe(0);
+      expect(await page.getByRole('list', { name: m.auth_security_sessions_heading(), exact: true }).count()).toBe(0);
       expect(authCalls('/security-page')).toHaveLength(2);
       expect(authCalls('/sessions')).toHaveLength(0);
 
@@ -778,7 +772,7 @@ test(
       await reload.waitFor();
       expect(await page.getByRole('alert').count()).toBe(1);
       expect(await reload.count()).toBe(1);
-      expect(await page.getByText('No active sessions were returned.', { exact: true }).count()).toBe(0);
+      expect(await page.getByText(m.auth_security_sessions_empty(), { exact: true }).count()).toBe(0);
       expect(authCalls('/sessions')).toHaveLength(0);
       expectSecurityReadsOnly();
     } finally {
@@ -800,15 +794,15 @@ test(
     revoked.clear();
     const { page } = await open();
     try {
-      const reload = page.getByRole('button', { name: 'Reload list', exact: true });
+      const reload = page.getByRole('button', { name: m.auth_inventory_reload(), exact: true });
       await reload.waitFor();
       signedOut = true;
       inventoryUnavailable = false;
       await reload.click();
-      await page.getByText('You are signed out. Sign in to manage your security settings.', { exact: true }).waitFor();
+      await page.getByText(m.auth_security_sign_in_required(), { exact: true }).waitFor();
       expect(await page.getByRole('link', { name: 'Sign in', exact: true }).getAttribute('href')).toBe('/login');
       expect(await reload.count()).toBe(0);
-      expect(await page.getByLabel('New password', { exact: true }).count()).toBe(0);
+      expect(await page.getByLabel(m.auth_security_new_password(), { exact: true }).count()).toBe(0);
       expect(await page.getByRole('heading', { name: /^(Sessions|Passkeys)$/ }).count()).toBe(0);
       expect(await page.getByRole('button', { name: 'Check current security settings', exact: true }).count()).toBe(0);
       expect(authCalls('/security-page')).toHaveLength(2);

@@ -1,4 +1,4 @@
-import { chooseSelectValue, expectSelectOptionAvailability } from '../../select-option';
+import { chooseSelectValue, expectSelectOptionAvailability } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { useMemo } from 'react';
@@ -388,10 +388,10 @@ export const CreatedReaderRecovery: Story = {
     await expect(canvas.queryByRole('link', { name: m.catalogue_create_open() })).toBeNull();
     await expect(canvas.getByText(albumId, { selector: 'code' })).toBeVisible();
     fixture.setScenario('concealed');
-    await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_retry() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.catalogue_retry_loading_result() }));
     await expect(await canvas.findByText(m.catalogue_create_concealed())).toBeVisible();
     fixture.setScenario('ready');
-    await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_retry() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.catalogue_retry_loading_result() }));
     await expect(await canvas.findByRole('link', { name: m.catalogue_create_open() })).toHaveAttribute(
       'href',
       expect.stringContaining(`/subjects/${albumId}/`),

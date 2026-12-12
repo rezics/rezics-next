@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act } from 'react';
 import { bundledRelease, bundledDigest } from '@rezics/definitions/bundled';
@@ -121,16 +122,10 @@ test('the released release visit offers exact forward supersession and its inver
 test('mounted release visit labels an invalid date with evidence and keeps chronology separate', async () => {
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/subjects/release/release' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
+  const restoreDomGlobals = installReactGlobals(window, {
     location: window.location,
-    HTMLElement: window.HTMLElement,
     HTMLInputElement: window.HTMLInputElement,
     HTMLFormElement: window.HTMLFormElement,
-    Element: window.Element,
-    Node: window.Node,
     MutationObserver: window.MutationObserver,
     ResizeObserver: window.ResizeObserver,
     getComputedStyle: window.getComputedStyle.bind(window),
@@ -138,11 +133,7 @@ test('mounted release visit labels an invalid date with evidence and keeps chron
     cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
     scrollTo: () => {},
     matchMedia: window.matchMedia.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { createMemoryHistory, createRootRoute, createRouter, RouterProvider } = await import('@tanstack/react-router');
@@ -214,8 +205,6 @@ test('mounted release visit labels an invalid date with evidence and keeps chron
     client.clear();
     host.remove();
     window.happyDOM.abort();
-    for (const [key, descriptor] of previous)
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals();
   }
 });

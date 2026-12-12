@@ -558,7 +558,7 @@ function BookReaderView({
           </>
         }
         titleLabel={
-          page?.kind === 'contents' ? (
+          page?.kind === 'contents' && title !== labels.contents ? (
             <p className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
               <List aria-hidden="true" className="size-4" />
               {labels.contents}
@@ -566,7 +566,7 @@ function BookReaderView({
           ) : null
         }
         identity={
-          page && !rootPage ? (
+          page && !rootPage && page.publicationTitle !== title ? (
             <p className="flex min-w-0 items-start gap-2 text-sm font-medium leading-relaxed">
               <BookOpen aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
               <bdi>{page.publicationTitle}</bdi>
@@ -775,8 +775,12 @@ function BookReaderView({
         ) : (
           <div className="mx-auto grid w-full min-w-0 max-w-3xl grid-cols-1 justify-items-start gap-4 border-y py-6 wrap-anywhere">
             {state.address.kind === 'contents' &&
+            state.address.cursor &&
             state.state !== 'retired' &&
-            (!renderRecovery || (state.address.cursor && (!state.address.selection || state.state === 'unavailable'))) ? (
+            state.state !== 'idle' &&
+            state.state !== 'loading' &&
+            state.state !== 'not-installed' &&
+            (!renderRecovery || !state.address.selection || state.state === 'unavailable') ? (
               <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
                 {m.book_reader_contents_recovery({}, options)}
               </p>
@@ -813,6 +817,7 @@ function BookReaderView({
                 ) : state.state !== 'retired' ? (
                   <>
                     {state.address.kind === 'contents' ? (
+                      state.address.cursor &&
                       destination({ ...state.address, cursor: null }, m.book_reader_first_page({}, options), {
                         movement: 'first',
                       })
@@ -884,7 +889,7 @@ function ChapterTrail({
       </li>
     ));
   return (
-    <nav aria-label={label} className="-mx-1" onKeyDown={dismissReadingDisclosure}>
+    <nav aria-label={label} className="-mx-1 min-w-0" onKeyDown={dismissReadingDisclosure}>
       <ol className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-0.5 text-sm">
         <li className="min-w-0 max-w-full">{rootLink}</li>
         {compact ? (

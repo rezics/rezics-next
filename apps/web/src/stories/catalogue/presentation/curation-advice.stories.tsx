@@ -6,7 +6,7 @@ import type { CurationAdvice } from '../../../features/pages/curation-advice';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime';
 import { PatternStory } from '../../page';
-import { selectSharedOption } from '../../shared-select-interaction';
+import { selectSharedOption } from '../../support/shared-select-interaction';
 
 type Scenario = 'read-only' | 'publish-only' | 'activate-only' | 'unavailable';
 const reader = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e10';
@@ -91,7 +91,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Native opening advice is a current view of independent commands. These states demonstrate disabled controls and retained local work; every command still reauthorizes when submitted.',
+          'Publication and activation need separate permissions. The draft stays editable when either action is unavailable.',
       },
     },
   },
@@ -125,7 +125,10 @@ export const PublishOnly: Story = {
     await expect(canvas.getByText(m.curation_advice_publish_only())).toBeVisible();
     await expect(canvas.getByRole('button', { name: m.curation_publish() })).toBeEnabled();
     await userEvent.click(canvas.getByRole('button', { name: m.curation_publish() }));
-    await expect(await canvas.findByText(m.curation_retry_activation_help())).toBeVisible();
+    await expect(await canvas.findByText(m.curation_partial())).toBeVisible();
+    await expect(canvas.getByRole('button', { name: m.curation_retry_activation() })).toBeDisabled();
+    await expect(canvas.queryByRole('button', { name: m.curation_publish() })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: m.curation_reload() })).toBeNull();
   },
 };
 

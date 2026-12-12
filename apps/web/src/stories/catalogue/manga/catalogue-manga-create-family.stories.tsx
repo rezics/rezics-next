@@ -1,4 +1,4 @@
-import { chooseSelectValue } from '../../select-option';
+import { chooseSelectValue } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { pickText } from '@rezics/composition';
@@ -327,7 +327,7 @@ export const UncertainReplay: Story = {
     const original = structuredClone(writes()[0]!);
     await expect(canvas.getByRole('button', { name: m.catalogue_create_add_language() })).toBeDisabled();
     await expect(canvas.getAllByRole('textbox', { name: m.catalogue_create_label() })[0]!).toBeDisabled();
-    await userEvent.click(await enabled(canvas.getByRole('button', { name: m.correction_retry() })));
+    await userEvent.click(await enabled(canvas.getByRole('button', { name: m.catalogue_create_retry() })));
     await expect(await canvas.findByText(m.manga_created())).toBeVisible();
     await expect(writes()).toHaveLength(2);
     await expect(writes()[1]).toEqual(original);
@@ -391,7 +391,7 @@ async function recoverReader(canvasElement: HTMLElement, concealed: boolean) {
   await expect(canvas.queryByRole('link', { name: m.candidate_view_public() })).toBeNull();
   const before = fixture.calls.length;
   fixture.setScenario('ready');
-  await userEvent.click(await enabled(canvas.getByRole('button', { name: m.correction_retry() })));
+  await userEvent.click(await enabled(canvas.getByRole('button', { name: m.catalogue_retry_loading_result() })));
   await expect(await canvas.findByRole('link', { name: m.candidate_view_public() })).toHaveAttribute(
     'href',
     expect.stringContaining(mangaSeriesId),
@@ -437,6 +437,6 @@ export const RetiredCreation: Story = {
     await waitFor(() => expect(pendingWrite).toBe(false));
     await waitFor(() => expect(canvas.queryByText(m.manga_created())).toBeNull());
     await expect(writes()).toHaveLength(before);
-    await expect(canvas.queryByRole('button', { name: m.correction_retry() })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: m.catalogue_create_retry() })).toBeNull();
   },
 };

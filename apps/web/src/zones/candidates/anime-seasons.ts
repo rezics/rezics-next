@@ -1,5 +1,8 @@
 import type { CompositionDocument, CompositionNode } from '@rezics/composition';
 import {
+  animeCurrentQuarter,
+  animeLinks,
+  animeNote,
   animeQuarterLinks,
   animeQuarterRoute,
   animeQuarterSeries,
@@ -27,22 +30,43 @@ const views = new Map(
   ),
 );
 
-export const animeSeasonRoutes = [...views.keys()];
+export const animeSeasonRoutes = ['seasons', ...views.keys()];
+
+function weeklySchedule(zone: string): CompositionDocument {
+  const date = new Intl.DateTimeFormat('en', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' });
+  const broadcasts = animeQuarterSeries(animeCurrentQuarter.id)
+    .filter((work) => work.state === 'airing')
+    .sort((left, right) => left.next.localeCompare(right.next));
+
+  return {
+    root: { props: {} },
+    content: [
+      { type: 'Heading', props: { id: 'title', level: 1, text: 'This week’s broadcasts' } },
+      animeNote('week', '30 November – 6 December 2026 · Original broadcast dates in Japan'),
+      ...broadcasts.map((work): CompositionNode => ({
+        type: 'Section',
+        props: {
+          id: `broadcast-${work.id}`,
+          title: date.format(new Date(work.next)),
+          children: [
+            animeNote(`episode-${work.id}`, `${work.labels.en} · Episode ${work.episodes + 1}\n${work.description}`),
+          ],
+        },
+      })),
+      animeLinks(zone, 'schedule-links', [
+        { route: animeQuarterRoute(animeCurrentQuarter.id, 'airing'), label: 'Browse airing series' },
+        { route: animeQuarterRoute(animeCurrentQuarter.id), label: animeCurrentQuarter.label },
+      ]),
+    ],
+  };
+}
 
 export function animeSeasonDocument(zone: string, route: string): CompositionDocument | undefined {
+  if (route === 'seasons') return weeklySchedule(zone);
   const selected = views.get(route);
   if (!selected) return;
   const { season, view } = selected;
-  const statusLinks: CompositionNode = {
-    type: 'LinkGrid',
-    props: {
-      id: 'anime-quarter-status',
-      links: [season.lineup, ...season.statuses]
-        .filter((destination) => destination !== view)
-        .map(({ route, label }) => ({ label, href: `/zones/${encodeURIComponent(zone)}/${route}` })),
-    },
-  };
-
+  const destinations = [season.lineup, ...season.statuses].filter((destination) => destination !== view);
   return {
     root: { props: { appearance: { cover: 'portrait' } } },
     content: [
@@ -53,13 +77,16 @@ export function animeSeasonDocument(zone: string, route: string): CompositionDoc
           id: 'anime-season-navigation',
           split: 'even',
           start: [animeQuarterLinks(zone, season.quarter.id)],
-          end: [statusLinks],
+          end: [animeLinks(zone, 'anime-quarter-status', destinations)],
         },
       },
       {
         type: 'TypeList',
         props: { id: 'works', title: view.label, types: ['schema:TVSeries'], sort: 'name', limit: 24 },
       },
+      ...(season.quarter.id === animeCurrentQuarter.id && view.works.some((work) => work.state === 'airing')
+        ? [animeLinks(zone, 'broadcasts', [{ label: 'This week’s broadcasts', route: 'seasons' }])]
+        : [animeNote('season-pick', view.works[0]!.description)]),
     ],
   };
 }

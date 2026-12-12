@@ -13,7 +13,6 @@ import {
 } from '@rezics/ui/cover';
 import { MetaLine } from '@rezics/ui/meta-line';
 import { CoverCard, CoverGrid, CoverPreview } from '@rezics/ui/cover-card';
-import { CoverCredit } from '../../shell/cover-credit';
 import { coverSrc } from '../../media/cover-src';
 import { coverOf, coverSubject } from '../../media/summary';
 import { listKeyFacts } from '../../media/type-presentation';
@@ -164,14 +163,11 @@ function ItemCard({
       {...(item.label.lang ? { titleLang: item.label.lang } : {})}
       cover={cover}
       secondary={
-        <>
-          {catalogue?.context.state === 'ready' ? (
-            <CatalogueSecondary context={catalogue.context} title={title} value={value} />
-          ) : notes.length ? (
-            <MetaLine items={notes} />
-          ) : null}
-          <CoverCredit cover={cover.cover} locale={value.locale} />
-        </>
+        catalogue?.context.state === 'ready' ? (
+          <CatalogueSecondary context={catalogue.context} title={title} value={value} />
+        ) : notes.length ? (
+          <MetaLine items={notes} />
+        ) : null
       }
     />
   );

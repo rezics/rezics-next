@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { LibraryApplicationBoundary } from '../src/session/library-application';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
@@ -13,26 +14,9 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const window = new Window({ url: 'https://site.test/en/library/copies' });
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
+const restoreDomGlobals = installLayoutGlobals(window, {
   HTMLInputElement: window.HTMLInputElement,
-  Element: window.Element,
-  Node: window.Node,
-  Document: window.Document,
-  DocumentFragment: window.DocumentFragment,
-  MutationObserver: window.MutationObserver,
-  ResizeObserver: window.ResizeObserver,
-  getComputedStyle: window.getComputedStyle.bind(window),
-  requestAnimationFrame: window.requestAnimationFrame.bind(window),
-  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 mock.module('cloudflare:workers', () => ({ env: {} }));
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
@@ -77,10 +61,7 @@ setLocale('en', { reload: false });
 afterAll(async () => {
   mock.restore();
   await window.happyDOM.close();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 
 const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
@@ -287,21 +268,6 @@ async function mount(
     },
   };
 }
-function invokeLink(link: HTMLAnchorElement) {
-  const props = Object.entries(link).find(([key]) => key.startsWith('__reactProps$'))?.[1] as
-    | { onClick: (event: { preventDefault(): void; defaultPrevented: boolean; button: number }) => void }
-    | undefined;
-  const event = {
-    defaultPrevented: false,
-    button: 0,
-    preventDefault() {
-      this.defaultPrevented = true;
-    },
-  };
-  if (!props?.onClick) return true;
-  props.onClick(event);
-  return event.defaultPrevented;
-}
 
 test('requested cursor provenance survives one bounded native read and the existing single invalid-cursor fallback', async () => {
   for (const cursor of [undefined, 'exhausted/keyset+page', 'invalid/keyset+page']) {
@@ -440,31 +406,38 @@ test('removing the last loaded row offers recovery without changing exact deleti
   }
 });
 
-test('refresh preserves the original uncertain command; recovery cannot discard it and retired results cannot restore old rows', async () => {
+test('refresh preserves the sealed retry and a viewer change blocks recovery and late results', async () => {
   const h = await mount({ subjectId: edition, cursor: 'later' }, { copies: [copy()] });
   try {
-    const oldRecovery = h.link(m.library_collections_first_page())!;
     await h.click(m.library_copy_edit());
     await h.submit();
     const original = h.writes[0]!;
     await act(async () => original.reject(new Error('Unconfirmed write')));
     await h.refresh({ copies: [], addKey: id(91) });
     expect(h.form()).not.toBeNull();
-    expect(h.link(m.library_collections_first_page())!.getAttribute('aria-disabled')).toBe('true');
-    expect(invokeLink(oldRecovery)).toBe(true);
-    expect(invokeLink(h.link(m.library_collections_first_page())!)).toBe(true);
+    expect(h.form().textContent).toContain(m.library_copy_editor_retry_save());
     await h.session('A', 'rotated-csrf');
     await h.submit();
     const retry = h.writes.at(-1)!;
     expect(retry.input.data).toEqual(original.input.data);
     expect(retry.input.data).toMatchObject({ id: id(1), revision: 7, idempotencyKey: id(101), note: 'Private note A' });
-    expect(new Headers(retry.input.headers).get('x-csrf-token')).toBe('rotated-csrf');
-    await h.session('B');
+    expect(h.writes).toHaveLength(2);
+    expect(new Headers(original.input.headers).get('x-csrf-token')).toBe('csrf-A');
+    expect(new Headers(retry.input.headers).get('x-csrf-token')).toBe('csrf-A');
+    const recovery = h.link(m.library_collections_first_page())!;
+    await act(async () => {
+      h.client.setQueryData(['session'], { state: 'signed-in', subject: 'B', csrfToken: 'csrf-B' });
+      // A modified click bypasses router interception. Only the retiring visit should cancel it.
+      const event = new window.MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true });
+      expect(recovery.isConnected).toBe(true);
+      recovery.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(true);
+    });
+    await flush();
     expect(h.host.textContent).not.toContain('Private note A');
     expect(h.form()).toBeNull();
     await act(async () => retry.resolve({ ok: true, copy: { ...copy(), revision: 8 } }));
     expect(h.host.textContent).not.toContain('Private note A');
-    expect(invokeLink(oldRecovery)).toBe(true);
     await act(async () =>
       h.lists.at(-1)!.resolve(response({ subjectId: edition, cursor: 'later' }, { copies: [copy('B')] }, 'B')),
     );

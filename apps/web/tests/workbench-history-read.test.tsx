@@ -2,6 +2,7 @@ import { expect, mock, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createKernelClient, SESSION_HEADER } from '@rezics/client';
+import { m } from '../src/paraglide/messages.js';
 import type { HistoryEntry } from '../src/moderation/workbench-history/read';
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { readWorkbenchHistory, historySource } = await import('../src/moderation/workbench-history/read');
@@ -17,9 +18,21 @@ const entry: HistoryEntry = {
   decidedAt: '2026-11-04T00:00:00.000Z',
   history: { reasonState: 'retained', decider: 'withheld', receipt: 'permitted', target: 'unavailable' },
 };
+const receipt = {
+  ...entry,
+  appeal: null,
+  appealDeadline: null,
+  viewer: {
+    affectedAuthor: false,
+    observedAt: entry.decidedAt,
+    appeal: { state: 'unavailable', reason: 'not_affected_author' },
+  },
+  targetContext: { state: 'concealed' },
+};
 const page = { entries: [entry], nextCursor: 'history:next/opaque', viewer: { kind: 'board-moderator' } };
 const search = workbenchSearch({
-  board: 'board-one',
+  place: '01900000-0000-7000-8000-000000000001',
+  publicationKind: 'review',
   cursor: 'queue:original',
   history: true,
   historyCursor: 'history:original',
@@ -36,20 +49,7 @@ test('native history transports independent operands and reads one exact receipt
       requests.push(request);
       expect(init?.cache).toBe('no-store');
       expect(init?.signal).toBe(controller.signal);
-      const data =
-        requests.length === 1
-          ? page
-          : {
-              ...entry,
-              appeal: null,
-              appealDeadline: null,
-              viewer: {
-                affectedAuthor: false,
-                observedAt: entry.decidedAt,
-                appeal: { state: 'unavailable', reason: 'not_affected_author' },
-              },
-              targetContext: { state: 'concealed' },
-            };
+      const data = requests.length === 1 ? page : receipt;
       return Response.json(data, { headers: { [SESSION_HEADER]: 'native-source' } });
     }) as typeof fetch,
   });
@@ -62,7 +62,8 @@ test('native history transports independent operands and reads one exact receipt
   expect(result.selected?.state).toBe('ready');
   expect(requests).toHaveLength(2);
   const url = new URL(requests[0]!.url);
-  expect(url.pathname).toBe('/v1/audiences/board-one/moderation-history');
+  expect(url.pathname).toBe(`/v1/publication-places/${search.place}/moderation-history`);
+  expect(url.searchParams.get('kind')).toBe('review');
   expect(url.searchParams.get('cursor')).toBe('history:original');
   expect(url.searchParams.get('targetKind')).toBe('post');
   expect(url.searchParams.get('limit')).toBe('20');
@@ -104,7 +105,7 @@ test('missing native advice, missing source and a replaced exact identity admit 
   let exactReads = 0;
   const exact = async () => {
     exactReads++;
-    return { status: 200, source: 'source', data: { ...entry, targetId: 'replacement' } };
+    return { status: 200, source: 'source', data: { ...receipt, targetId: 'replacement' } };
   };
   const unavailable = { ...entry, history: { ...entry.history, receipt: 'unavailable' as const } };
   const result = await readWorkbenchHistory(
@@ -151,7 +152,8 @@ test('moderator history separates retained empty reasons, retired reasons and un
   expect(markup).toContain('post-one');
   expect(markup).not.toContain('<form');
   expect(markup).not.toContain('href="/posts/');
-  expect(markup).not.toContain('queue:original');
+  expect(markup).toContain(m.moderation_history_reason_empty());
+  expect(markup).toContain(m.moderation_history_reason_retired());
 });
 
 test('a native continuation outside the browser address bound cannot silently become First', async () => {
@@ -176,16 +178,7 @@ test('abort after native page or exact dispatch discards late results without re
         expect(init?.signal).toBe(controller.signal);
         reads++;
         if (phase === 'page' || reads === 2) controller.abort();
-        return Response.json(
-          reads === 1
-            ? page
-            : {
-                ...entry,
-                viewer: { affectedAuthor: false, observedAt: entry.decidedAt, appeal: {} },
-                targetContext: { state: 'concealed' },
-              },
-          { headers: { [SESSION_HEADER]: 'late-source' } },
-        );
+        return Response.json(reads === 1 ? page : receipt, { headers: { [SESSION_HEADER]: 'late-source' } });
       }) as typeof fetch,
     });
     await expect(

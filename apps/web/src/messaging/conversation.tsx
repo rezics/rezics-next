@@ -207,10 +207,19 @@ function LoadedHistory({
                 const mine = message.senderAccountId === viewerAccountId;
                 const name = mine ? copy.self : names.get(message.senderAccountId ?? '') || copy.unknownSender;
                 const messageDate = message.createdAt ? new Date(message.createdAt) : null;
-                const previous = messages[index - 1]?.createdAt;
+                const previous = messages[index - 1];
                 const validDate = messageDate && Number.isFinite(messageDate.getTime());
                 const startsDay =
-                  validDate && (!previous || new Date(previous).toDateString() !== messageDate.toDateString());
+                  validDate &&
+                  (!previous?.createdAt || new Date(previous.createdAt).toDateString() !== messageDate.toDateString());
+                const repeatedSender =
+                  !!message.senderAccountId &&
+                  previous?.senderAccountId === message.senderAccountId &&
+                  previous.body !== null &&
+                  message.body !== null &&
+                  validDate &&
+                  !startsDay &&
+                  (mine || !!names.get(message.senderAccountId));
                 return (
                   <MessageScrollerItem key={message.id} messageId={message.id}>
                     {messageDate && startsDay ? (
@@ -222,18 +231,20 @@ function LoadedHistory({
                     ) : null}
                     <MessageRow align={mine ? 'end' : 'start'}>
                       <MessageContent className="gap-1">
-                        <MessageHeader className="flex w-fit flex-wrap items-baseline gap-x-2 gap-y-1">
-                          <bdi className="min-w-0 wrap-anywhere">{name}</bdi>
-                          {messageDate ? (
-                            <time
-                              dateTime={message.createdAt ?? undefined}
-                              className="font-normal"
-                              suppressHydrationWarning
-                            >
-                              {validDate ? timeFormat.format(messageDate) : message.createdAt}
-                            </time>
-                          ) : null}
-                        </MessageHeader>
+                        {message.senderAccountId || message.body !== null || messageDate ? (
+                          <MessageHeader className="flex w-fit flex-wrap items-baseline gap-x-2 gap-y-1">
+                            <bdi className={repeatedSender ? 'sr-only' : 'min-w-0 wrap-anywhere'}>{name}</bdi>
+                            {messageDate ? (
+                              <time
+                                dateTime={message.createdAt ?? undefined}
+                                className="font-normal"
+                                suppressHydrationWarning
+                              >
+                                {validDate ? timeFormat.format(messageDate) : message.createdAt}
+                              </time>
+                            ) : null}
+                          </MessageHeader>
+                        ) : null}
                         <Bubble variant={mine ? 'tinted' : 'muted'} className="max-w-[92%] sm:max-w-[86%]">
                           <BubbleContent
                             ref={message === last ? latest : undefined}

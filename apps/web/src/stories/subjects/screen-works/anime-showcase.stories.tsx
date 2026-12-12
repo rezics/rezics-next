@@ -4,7 +4,7 @@ import type { View } from '@rezics/composition';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { revealSubjectView, toggleSubjectDisclosure } from '../open-view';
 import { WorkRatingSourcesContext } from '../../../features/pages/work-rating-sources';
-import { animeWorkRatingSources } from '../../work-rating-sources';
+import { animeWorkRatingSources } from '../work-rating-sources';
 import { m } from '../../../paraglide/messages.js';
 import accounts from '../../../kernel/recorded/accounts.json';
 import {
@@ -19,6 +19,7 @@ import {
   animeSpecial,
   animeSummary,
   animeSynopsisDocument,
+  animeSynopsisChoices,
   filmCastSize,
   filmClips,
   filmStills,
@@ -29,6 +30,7 @@ import { subjectVisitReturn, summaryReadingReturn } from '../../../features/page
 import { subjectHref, subjectViewHref } from '../../../subject/subject-href';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { PageStory } from '../../page';
+import { selectSharedOption } from '../../support/shared-select-interaction';
 
 type Entry = 'series' | 'film' | 'season' | 'episode' | 'later-window' | 'sparse-season' | 'progress';
 
@@ -155,9 +157,14 @@ async function seriesReadsReady(canvasElement: HTMLElement) {
   });
 }
 
-export const Series: Story = {
+export const Series = {
   name: 'Anime · series',
   render: () => <AnimeStory />,
+} satisfies Story;
+
+export const SeriesInteractions: Story = {
+  render: Series.render,
+  tags: ['!dev', 'interaction'],
   async play({ canvasElement }) {
     const locale = getLocale();
     const slot = (name: string) => canvasElement.querySelector(`[data-slot="${name}"]`);
@@ -233,6 +240,34 @@ export const Series: Story = {
     await seriesReadsReady(canvasElement);
   },
 };
+export const SynopsisLanguages: Story = {
+  name: 'Anime · synopsis languages and sources',
+  render: () => <AnimeStory scenario="synopses" />,
+  async play({ canvasElement }) {
+    const scope = within(canvasElement);
+    const choice = await scope.findByRole('combobox', { name: m.subject_synopsis_choice() });
+    const names = new Intl.DisplayNames([getLocale()], { type: 'language' });
+    const otherEnglish = `${names.of('en')} · ${m.subject_synopsis_candidate({ number: 2 })}`;
+    for (const [item, label, excerpt] of [
+      [animeSynopsisChoices[0]!, otherEnglish, 'On the last train home'],
+      [animeSynopsisChoices[1]!, names.of('ja')!, '海辺の天文台'],
+    ] as const) {
+      await selectSharedOption(choice, label);
+      await waitFor(() => {
+        expect(choice).toHaveTextContent(label);
+        expect(canvasElement.querySelector('#subject-summary-reading')).toHaveTextContent(excerpt);
+        const link = scope.getByRole<HTMLAnchorElement>('link', { name: m.subject_synopsis_evidence() });
+        const via = new URL(link.href).searchParams.get('via');
+        expect(via && summaryReadingReturn(new URL(via, document.baseURI).hash)).toMatchObject({
+          candidateId: item.statement.id,
+          documentId: item.document.id,
+          language: item.document.language,
+          digest: item.document.digest,
+        });
+      });
+    }
+  },
+};
 export const Film: Story = {
   name: 'Film · companion story',
   render: () => <AnimeStory entry="film" member={false} />,
@@ -241,6 +276,7 @@ export const Film: Story = {
 export const FilmMember: Story = { render: () => <AnimeStory entry="film" /> };
 
 export const FilmInteractions: Story = {
+  tags: ['!dev', 'interaction'],
   render: () => <AnimeStory entry="film" />,
   async play({ canvasElement }) {
     const page = within(canvasElement);
@@ -351,7 +387,8 @@ export const CoverWithheld: Story = {
 };
 
 export const RatingSources: Story = {
-  render: () => <AnimeStory />,
+  tags: ['!dev', 'interaction'],
+  render: Series.render,
   async play({ canvasElement }) {
     const section = await within(canvasElement).findByRole('region', { name: m.work_ratings_title() });
     const ratings = within(section);
@@ -442,8 +479,12 @@ export const FailedListings: Story = {
     await expect(page.getByRole('button', { name: m.subject_purchase_retry() })).toBeEnabled();
   },
 };
-export const FailedEpisodeRetry: Story = {
+export const EpisodesUnavailable = {
   render: () => <AnimeStory scenario="failed-episodes" />,
+} satisfies Story;
+export const FailedEpisodeRetry: Story = {
+  tags: ['!dev', 'interaction'],
+  render: EpisodesUnavailable.render,
   async play({ canvasElement }) {
     const page = within(canvasElement);
     const region = { name: m.screen_episode_reader_title() };

@@ -6,6 +6,7 @@ import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import { SessionRecoveryPage } from '../session';
 import { PageHeading } from '../shell/page-heading';
+import { LibrarySignInLink } from './page-status';
 import { useSession } from './application';
 import { useLibraryWorkspaceAdmission } from './library-workspace-admission';
 import { LoanControls } from './loan-controls';
@@ -70,13 +71,11 @@ export function ExactLoanCurrent({
           origin={origin}
           focusResult={() => heading.current?.focus()}
         />
+      ) : hydrated && session.state === 'signed-out' ? (
+        <LibrarySignInLink pathname={`/${locale}/library/loans/${loanId}`} />
       ) : (
         <p role="status">
-          {!hydrated || session.state === 'unknown'
-            ? m.library_loan_exact_loading()
-            : session.state === 'signed-out'
-              ? m.library_sign_in()
-              : m.library_loan_exact_forbidden()}
+          {!hydrated || session.state === 'unknown' ? m.library_loan_exact_loading() : m.library_loan_exact_forbidden()}
         </p>
       )}
     </section>

@@ -95,12 +95,14 @@ function BrowseSection({
 export function SideNav({
   items,
   pathname,
-  footer,
+  loading = false,
+  unavailable = false,
   showFollowing = true,
 }: {
   items: ShellCommunities['items'];
   pathname: string;
-  footer?: ReactNode;
+  loading?: boolean;
+  unavailable?: boolean;
   showFollowing?: boolean;
 }) {
   const locale = getLocale();
@@ -109,7 +111,7 @@ export function SideNav({
   const realms = items.filter((item) => item.kind === 'realm');
   if (items.length === 0 && !showFollowing) return null;
   return (
-    <div className="mt-3 grid min-w-0 gap-1 border-t border-border/60 pt-3">
+    <div aria-busy={loading || undefined} className="mt-3 grid min-w-0 gap-1 border-t border-border/60 pt-3">
       {zones.length > 0 && (
         <BrowseSection group="zones" title={m.following_kind_zone()} items={zones} context={context} />
       )}
@@ -118,7 +120,11 @@ export function SideNav({
       )}
       {showFollowing && (
         <section aria-label={m.library_following_heading()} className="grid min-w-0 gap-1">
-          {footer}
+          {unavailable && (
+            <p role="status" className="min-w-0 px-3 pt-2 text-xs wrap-anywhere text-muted-foreground">
+              {m.shell_shortcuts_unavailable()}
+            </p>
+          )}
           <ShellPathLink
             path="/library/following"
             href={`/${locale}/library/following`}
@@ -186,31 +192,13 @@ function ShellCommunitiesProvider({ children }: { children: ReactNode }) {
   );
   const visible = showFollowing && current();
   const data = read.isSuccess && read.data.subject === origin.subject && read.data.locale === locale ? read.data : null;
-  const loading = !read.isError && !data;
-  const status =
-    read.isError || data?.unavailable?.length
-      ? m.library_follow_unavailable()
-      : loading
-        ? m.library_follow_loading()
-        : data && data.items.length === 0
-          ? m.library_following_page_empty()
-          : null;
   const communities = (
     <SideNav
       items={showGuestZones ? (guest.data ?? []) : visible ? (data?.items ?? []) : []}
       pathname={pathname}
       showFollowing={visible}
-      footer={
-        visible && status ? (
-          <p
-            role="status"
-            aria-busy={loading || undefined}
-            className="min-w-0 px-3 py-2 text-xs wrap-anywhere text-muted-foreground"
-          >
-            {status}
-          </p>
-        ) : null
-      }
+      loading={visible && read.isPending}
+      unavailable={visible && (read.isError || Boolean(data?.unavailable?.length))}
     />
   );
   return <CommunitiesContext value={communities}>{children}</CommunitiesContext>;

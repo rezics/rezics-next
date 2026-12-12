@@ -8,11 +8,6 @@ export type ShelfSelectionCandidate = Pick<PersonalLibraryEntry, 'subjectId' | '
   subject: { id: string } | null;
 };
 export type ShelfRemovalIdentity = Pick<PersonalLibraryEntry, 'subjectId' | 'revision' | 'incarnationId' | 'removeKey'>;
-export type ShelfOutcome = {
-  subjectId: string;
-  title: string;
-  status: 'changed' | 'unchanged' | 'conflicted' | 'failed' | 'unknown' | 'not-attempted';
-};
 
 /** A label command retains its original input and the entry identity, independently of entry-state keys. */
 export type ShelfLabelIntent = {

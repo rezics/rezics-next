@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { createElement as h } from 'react';
 import * as start from '../.storybook/react-start';
@@ -278,25 +279,7 @@ async function mountCharacterCreate(options: {
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://site.invalid/en/catalogue/character' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const restoreDomGlobals = installLayoutGlobals(window);
   const { act } = await import('react');
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
@@ -374,7 +357,7 @@ async function mountCharacterCreate(options: {
     fixture,
     render,
     submit: async () => {
-      const retry = canvas().queryByRole('button', { name: m.correction_retry() });
+      const retry = canvas().queryByRole('button', { name: m.catalogue_create_retry() });
       if (retry) return act(async () => user.click(retry));
       const create = canvas().queryByRole('button', { name: m.character_create() });
       if (create) return act(async () => user.click(create));
@@ -384,9 +367,7 @@ async function mountCharacterCreate(options: {
       await act(async () => root.unmount());
       window.close();
       setLocale(previousLocale, { reload: false });
-      for (const [key, descriptor] of saved)
-        if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-        else Reflect.deleteProperty(globalThis, key);
+      restoreDomGlobals();
     },
   };
 }
@@ -501,7 +482,7 @@ test('fresh Character create rechecks eligibility; viewer replacement drops a la
     await page.waitFor(() => expect(page.host.textContent).toContain(page.m.identity_intake_authority_allowed()));
     await page.submit();
     await page.waitFor(() =>
-      expect(page.canvas().getByRole('button', { name: page.m.correction_retry() })).toBeDefined(),
+      expect(page.canvas().getByRole('button', { name: page.m.catalogue_create_retry() })).toBeDefined(),
     );
     expect(page.commands).toHaveLength(1);
     observation = { state: 'refused', reason: 'permission' };
@@ -511,7 +492,9 @@ test('fresh Character create rechecks eligibility; viewer replacement drops a la
     expect(page.commands[1]!.key).toBe(page.commands[0]!.key);
     expect(page.commands[1]!.item).toEqual(page.commands[0]!.item);
     expect(page.host.textContent).toContain(page.m.catalogue_create_reader_unavailable());
-    await page.act(async () => page.user.click(page.canvas().getByRole('button', { name: page.m.correction_retry() })));
+    await page.act(async () =>
+      page.user.click(page.canvas().getByRole('button', { name: page.m.catalogue_retry_loading_result() })),
+    );
     await page.waitFor(() =>
       expect(page.canvas().getByRole('link', { name: page.m.candidate_view_public() }).getAttribute('href')).toBe(
         `/en/subjects/${characterCreatedId}/recovered`,

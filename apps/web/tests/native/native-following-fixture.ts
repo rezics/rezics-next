@@ -1,10 +1,10 @@
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { PLATFORM_RESOURCE } from '../../../../services/kernel/src/access/bootstrap-governance.ts';
+import { GLOBAL_CONTEXT } from '../../../../services/kernel/src/semantic/contract/global-context.ts';
+import type { FollowListPage } from '../../src/library/follow-transport.ts';
 import type { NativeWebStack } from './stack.ts';
 
-type JsonRecord = Record<string, unknown>;
-
-async function nativeJson<T>(
+export async function nativeFollowingJson<T>(
   stack: NativeWebStack,
   persona: string,
   path: string,
@@ -22,14 +22,45 @@ async function nativeJson<T>(
     },
     persona,
   );
-  const text = await response.text();
   if (!response.ok)
-    throw new Error(`${options.method ?? 'GET'} ${path} as ${persona} returned ${response.status}: ${text}`);
+    throw new Error(`${options.method ?? 'GET'} ${path.split('?')[0]} as ${persona} returned ${response.status}`);
+  const text = await response.text();
   return (text ? JSON.parse(text) : {}) as T;
 }
 
-function key(): string {
+export function fixtureKey(): string {
   return crypto.randomUUID();
+}
+
+export async function createFollowingRealm(stack: NativeWebStack, title: string) {
+  const { realm } = await nativeFollowingJson<{ realm: { realmId: string; headRevisionId: string; title: string } }>(
+    stack,
+    'bob',
+    '/v1/realms',
+    { method: 'POST', key: fixtureKey(), body: { title, visibility: 'public', contextId: GLOBAL_CONTEXT } },
+  );
+  return realm;
+}
+
+export async function createAddressedFollowingRealm(stack: NativeWebStack, title: string) {
+  const realm = await createFollowingRealm(stack, title);
+  const suffix = fixtureKey().slice(0, 8);
+  const address = `reader-realm-${suffix}`;
+  await nativeFollowingJson(stack, 'bob', `/v1/realms/${realm.realmId}/address`, {
+    method: 'PUT',
+    key: fixtureKey(),
+    headers: { 'if-match': JSON.stringify(realm.headRevisionId) },
+    body: { address },
+  });
+  const deadline = Date.now() + 30_000;
+  while (Date.now() < deadline) {
+    const result = await stack.kernel(`/v1/realmAddresses/${address}`);
+    if (result.status === 200 && ((await result.json()) as { realmId: string }).realmId === realm.realmId)
+      return { realm, address, suffix };
+    if (result.status !== 404) throw new Error(`Unexpected Realm address result for ${address}: ${result.status}`);
+    await Bun.sleep(350);
+  }
+  throw new Error('The public Realm address was not activated');
 }
 
 export type NativeFollowingFixture = {
@@ -37,7 +68,7 @@ export type NativeFollowingFixture = {
   bobAccountId: string;
   subject: { id: string; title: string; href: string };
   collection: { id: string; title: string; revision: number };
-  space: { id: string; title: string; address: string; realmId: string };
+  realm: { id: string; title: string; address: string };
   fillerSubjects: { id: string; title: string }[];
   releaseDigest: string;
 };
@@ -50,7 +81,7 @@ export async function createNativeFollowingFixture(stack: NativeWebStack): Promi
   const [{ accountId: aliceAccountId }, { accountId: bobAccountId }, { accountId: editorAccountId }] =
     await Promise.all([stack.authPersona('alice'), stack.authPersona('bob'), stack.authPersona('editor')]);
 
-  const active = await nativeJson<{ digest: string }>(stack, 'anonymous', '/v1/definitions/active');
+  const active = await nativeFollowingJson<{ digest: string }>(stack, 'anonymous', '/v1/definitions/active');
   if (active.digest !== bundledDigest)
     throw new Error(`Native Following fixture expected bundled digest ${bundledDigest}, received ${active.digest}`);
   if (!bundledRelease.types['schema:Book']) throw new Error('The bundled release has no schema:Book definition');
@@ -58,92 +89,59 @@ export async function createNativeFollowingFixture(stack: NativeWebStack): Promi
   // The cursor scenario creates 99 Books and 101 Alice edges through production APIs; raise only fixture accounts'
   // native request tier so it can cross the real list boundary without exhausting the default write budget.
   for (const accountId of [aliceAccountId, editorAccountId]) {
-    const rateTierKey = key();
-    await nativeJson(stack, 'governor', `/v1/accounts/${encodeURIComponent(accountId)}:setRateTier`, {
+    const rateTierKey = fixtureKey();
+    await nativeFollowingJson(stack, 'governor', `/v1/accounts/${encodeURIComponent(accountId)}:setRateTier`, {
       method: 'POST',
       key: rateTierKey,
       body: { key: rateTierKey, tier: 'trusted' },
     });
   }
 
-  await nativeJson(stack, 'governor', '/v1/platform/exposure/collections:open', { method: 'POST', key: key() });
-  await nativeJson(stack, 'governor', '/v1/platform/exposure/personal_library:open', {
+  await nativeFollowingJson(stack, 'governor', '/v1/platform/exposure/collections:open', {
     method: 'POST',
-    key: key(),
+    key: fixtureKey(),
+  });
+  await nativeFollowingJson(stack, 'governor', '/v1/platform/exposure/personal_library:open', {
+    method: 'POST',
+    key: fixtureKey(),
   });
 
-  const grant = (actions: string[]) =>
-    nativeJson(stack, 'governor', '/v1/grants', {
-      method: 'POST',
-      key: key(),
-      body: {
-        resource: PLATFORM_RESOURCE,
-        subject: { kind: 'account', id: bobAccountId },
-        actions,
-        valid: '(,)',
-      },
-    });
-  await grant(['context:create', 'realm:create', 'space:create']);
-
-  const context = await nativeJson<{ context: { id: string } }>(stack, 'bob', '/v1/contexts', {
+  await nativeFollowingJson(stack, 'governor', '/v1/grants', {
     method: 'POST',
-    key: key(),
-    body: { labels: { en: 'Following fixture context' } },
-  });
-  const createdSpace = await nativeJson<{ space: { spaceId: string } }>(stack, 'bob', '/v1/spaces', {
-    method: 'POST',
-    key: key(),
-    body: { title: 'Following space', summary: 'A native Space followed through its Realm control.' },
-  });
-  const spaceId = createdSpace.space.spaceId;
-  const createdRealm = await nativeJson<{ realm: { realmId: string } }>(stack, 'bob', '/v1/realms', {
-    method: 'POST',
-    key: key(),
+    key: fixtureKey(),
     body: {
-      spaceId,
-      title: 'Following community',
-      summary: 'Public community for the native Following fixture.',
-      visibility: 'public',
-      contextId: context.context.id,
+      resource: PLATFORM_RESOURCE,
+      subject: { kind: 'account', id: bobAccountId },
+      actions: ['realm:create'],
+      valid: '(,)',
     },
   });
-  const currentSpace = await nativeJson<{ space: { headRevisionId: string } }>(
-    stack,
-    'bob',
-    `/v1/spaces/${encodeURIComponent(spaceId)}`,
-  );
-  const address = `following-${key().slice(0, 8)}`;
-  await nativeJson(stack, 'bob', `/v1/spaces/${encodeURIComponent(spaceId)}/address`, {
-    method: 'PUT',
-    key: key(),
-    headers: { 'if-match': JSON.stringify(currentSpace.space.headRevisionId) },
-    body: { address },
-  });
+  const { realm, address } = await createAddressedFollowingRealm(stack, 'Following community');
 
   const collectionTitle = 'Alice follows this Collection';
-  const createdCollection = await nativeJson<{
+  const createdCollection = await nativeFollowingJson<{
     collection: { id: string; revision: number };
   }>(stack, 'bob', '/v1/collections', {
     method: 'POST',
-    key: key(),
+    key: fixtureKey(),
     body: { title: collectionTitle, description: 'A public fixture Collection.', visibility: 'public' },
   });
 
   const subjectTitle = 'Alice follows this subject';
-  const createdSubject = await nativeJson<{ subject: { id: string; labels: Record<string, string> } }>(
+  const createdSubject = await nativeFollowingJson<{ subject: { id: string; labels: Record<string, string> } }>(
     stack,
     'editor',
     '/v1/subjects',
-    { method: 'POST', key: key(), body: { type: 'schema:Book', labels: { en: subjectTitle } } },
+    { method: 'POST', key: fixtureKey(), body: { type: 'schema:Book', labels: { en: subjectTitle } } },
   );
   const { subjectHref } = await import('../../src/subject/subject-href.ts');
 
   const fillerSubjects: { id: string; title: string }[] = [];
   for (let index = 0; index < 98; index++) {
     const title = `Following cursor subject ${String(index + 1).padStart(2, '0')}`;
-    const result = await nativeJson<{ subject: { id: string } }>(stack, 'editor', '/v1/subjects', {
+    const result = await nativeFollowingJson<{ subject: { id: string } }>(stack, 'editor', '/v1/subjects', {
       method: 'POST',
-      key: key(),
+      key: fixtureKey(),
       body: { type: 'schema:Book', labels: { en: title } },
     });
     fillerSubjects.push({ id: result.subject.id, title });
@@ -162,35 +160,13 @@ export async function createNativeFollowingFixture(stack: NativeWebStack): Promi
       title: collectionTitle,
       revision: createdCollection.collection.revision,
     },
-    space: {
-      id: spaceId,
-      title: 'Following space',
-      address,
-      realmId: createdRealm.realm.realmId,
-    },
+    realm: { id: realm.realmId, title: realm.title, address },
     fillerSubjects,
     releaseDigest: active.digest,
   };
 }
 
-export async function nativeFollowingJson<T>(
-  stack: NativeWebStack,
-  persona: string,
-  path: string,
-  options: { method?: string; body?: unknown; key?: string; headers?: Record<string, string> } = {},
-): Promise<T> {
-  return nativeJson<T>(stack, persona, path, options);
-}
-
-export type NativeFollowingRecord = {
-  targetId: string;
-  targetType: 'subject' | 'collection' | 'space';
-  state: 'following' | 'unfollowed';
-  reason: 'explicit' | 'library' | 'membership';
-  target: JsonRecord | null;
-};
-
-export type NativeFollowingPage = { follows: NativeFollowingRecord[]; next: string | null };
+export type NativeFollowingPage = FollowListPage;
 
 export async function readAllNativeFollows(stack: NativeWebStack, persona: string): Promise<NativeFollowingPage[]> {
   const pages: NativeFollowingPage[] = [];
@@ -204,8 +180,4 @@ export async function readAllNativeFollows(stack: NativeWebStack, persona: strin
     if (pages.length > 10) throw new Error('Native Following cursor did not terminate within ten pages');
   } while (cursor);
   return pages;
-}
-
-export function fixtureKey(): string {
-  return key();
 }

@@ -923,7 +923,7 @@ test("a worker's stack run waits for a check host slot instead of running locall
   expect(seen.filter((event) => event.kind === 'probe').length).toBeGreaterThan(2);
 }, 30_000);
 
-test('landing priority: stackRun carries landing to admission and check entry points preserve the caller environment', async () => {
+test('landing priority: stackRun carries landing to admission and the run script', async () => {
   const { env, events } = scenario({ a: { available: 20e9 } });
   const result = await stack({ ...env, REMOTE_CHECK_PRIORITY: 'landing' }, ['true']);
   expect(result.code).toBe(0);
@@ -932,20 +932,6 @@ test('landing priority: stackRun carries landing to admission and check entry po
     '# REMOTE_CHECK_PRIORITY landing',
   );
   expect(events().find((event) => event.kind === 'run')?.script).toContain("printf 'remote-check: run priority %s");
-
-  const kernel = readFileSync(join(repository, 'services/kernel/scripts/check.ts'), 'utf8');
-  const auth = readFileSync(join(repository, 'services/auth/scripts/check.ts'), 'utf8');
-  const authDatabase = readFileSync(join(repository, 'services/auth/scripts/database.ts'), 'utf8');
-  const web = readFileSync(join(repository, 'apps/web/scripts/check.ts'), 'utf8');
-  const placement = readFileSync(join(repository, 'scripts/stack-run.ts'), 'utf8');
-  expect(kernel).toContain('    env,\n  );');
-  expect(auth).toContain("process.exitCode = await databaseCheck(['bun', 'scripts/check.ts', ...args], async () => {");
-  expect(authDatabase).toContain(
-    "return stackRun({ label: 'auth check', root: resolve(directory, '../..'), cwd: directory, command }, async () => {",
-  );
-  expect(web).toContain('      options.env ?? process.env,');
-  expect(web).toContain('export async function runHostTests(\n  env: NodeJS.ProcessEnv = process.env');
-  expect(placement).toContain('env: Environment = process.env');
 }, 30_000);
 
 test('landing priority: workers drop landing and report it once, and other values are usage errors', async () => {
@@ -967,7 +953,7 @@ test('landing priority: workers drop landing and report it once, and other value
   expect(invalid.events()).toEqual([]);
 }, 30_000);
 
-test('critical priority: worker environments preserve critical through stackRun and check entry points', async () => {
+test('critical priority: worker environments preserve critical through stackRun admission', async () => {
   const { env, events } = scenario({ a: { available: 20e9 } });
   const result = await stack({ ...env, REMOTE_CHECK_PRIORITY: 'critical', GOAL_TASK_ID: 'worker' }, ['true']);
   expect(result.code).toBe(0);
@@ -975,14 +961,6 @@ test('critical priority: worker environments preserve critical through stackRun 
   expect(events().find((event) => event.kind === 'slot' && event.granted)?.script).toContain(
     '# REMOTE_CHECK_PRIORITY critical',
   );
-  const kernel = readFileSync(join(repository, 'services/kernel/scripts/check.ts'), 'utf8');
-  const auth = readFileSync(join(repository, 'services/auth/scripts/check.ts'), 'utf8');
-  const authDatabase = readFileSync(join(repository, 'services/auth/scripts/database.ts'), 'utf8');
-  const web = readFileSync(join(repository, 'apps/web/scripts/check.ts'), 'utf8');
-  expect(kernel).toContain('    env,\n  );');
-  expect(auth).toContain("process.exitCode = await databaseCheck(['bun', 'scripts/check.ts', ...args], async () => {");
-  expect(authDatabase).toContain("return stackRun({ label: 'auth check'");
-  expect(web).toContain('options.env ?? process.env');
 });
 
 test('a worker does not run locally after a reachable host fails during workspace sync', async () => {

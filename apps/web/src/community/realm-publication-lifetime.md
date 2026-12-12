@@ -36,10 +36,13 @@ when either optional Subject presentation is concealed, empty, or unavailable. P
 continuation, reconciliation, membership and Board consumers.
 
 The original presentation belongs to the original selected Subject; the terminal presentation belongs to its
-disclosed redirect target. The review shows both identities and each label and cover state independently. Available
-labels carry their native language. Available covers use the shared Cover and image-credit rendering, including the
-complete Content-owned credit and rights obligations. The shelf picker contributes only original identity; its
+disclosed redirect target. The review shows each identity once before the decision controls, adding the final work
+only for a redirect. Each label and cover state stays independent. Available labels carry their native language.
+Available covers use the shared Cover and image-credit rendering, including the complete Content-owned credit
+and rights obligations. The shelf picker contributes only original identity; its
 title, types and image never become native review presentation. Commands continue to address the original Subject.
+Folding the picker keeps pending outcomes and recovery actions available. Reading a current decision leaves
+an uncertain command intact. Reviewing a conflict reopens the selection without sending a change.
 All launch locales provide the review states. Full Realm/Space page composition and its Board and membership
 consumers retain their existing owners.
 

@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import './support/ensure-document';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
@@ -51,34 +52,17 @@ test('editor controls, view labels and both departure warnings follow an explici
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://site.test/en/curate/presentation', width: 1280, height: 900 });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
+  const restoreDomGlobals = installLayoutGlobals(window, {
     localStorage: window.localStorage,
-    HTMLElement: window.HTMLElement,
     HTMLButtonElement: window.HTMLButtonElement,
     HTMLInputElement: window.HTMLInputElement,
     HTMLTextAreaElement: window.HTMLTextAreaElement,
     HTMLIFrameElement: window.HTMLIFrameElement,
-    Element: window.Element,
-    Node: window.Node,
     NodeFilter: window.NodeFilter,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
     ShadowRoot: window.ShadowRoot,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
     matchMedia: window.matchMedia.bind(window),
     scrollTo: window.scrollTo.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   mock.module('cloudflare:workers', () => ({ env: {} }));
   const { createRoot } = await import('react-dom/client');
   const { createMemoryHistory, createRootRoute, createRoute, createRouter, Link, Outlet, RouterProvider } =
@@ -207,8 +191,6 @@ test('editor controls, view labels and both departure warnings follow an explici
     host.remove();
     runtime.setLocale(originalLocale, { reload: false });
     window.happyDOM.abort();
-    for (const [key, value] of previous)
-      if (value) Object.defineProperty(globalThis, key, value);
-      else Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals();
   }
 }, 20_000);

@@ -1,3 +1,4 @@
+import { chooseSelect, selectTrigger } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
@@ -21,7 +22,13 @@ async function mounted(
     HTMLButtonElement: window.HTMLButtonElement,
     HTMLFormElement: window.HTMLFormElement,
     HTMLInputElement: window.HTMLInputElement,
-    HTMLSelectElement: window.HTMLSelectElement,
+    NodeFilter: window.NodeFilter,
+    CSS: window.CSS,
+    Event: window.Event,
+    KeyboardEvent: window.KeyboardEvent,
+    PointerEvent: window.PointerEvent,
+    MouseEvent: window.MouseEvent,
+    FocusEvent: window.FocusEvent,
     Element: window.Element,
     Node: window.Node,
     DocumentFragment: window.DocumentFragment,
@@ -172,14 +179,8 @@ test('classification holders share departure protection through recovery, retrie
     };
     const sections = () =>
       [...host.querySelectorAll<HTMLElement>('section')].filter((section) => section.querySelector('h3'));
-    const choose = async (section: HTMLElement, value: string) =>
-      act(async () => {
-        const select = section.querySelector<HTMLSelectElement>('select')!;
-        select.value = value;
-        select.dispatchEvent(new window.Event('change', { bubbles: true }));
-      });
     const pick = async (section: HTMLElement, title: string) => {
-      const input = section.querySelector<HTMLInputElement>('[role="combobox"]')!;
+      const input = section.querySelector<HTMLInputElement>('input[role="combobox"]')!;
       await act(async () => {
         Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(input, 'concept');
         input.dispatchEvent(new window.Event('input', { bubbles: true }));
@@ -203,7 +204,7 @@ test('classification holders share departure protection through recovery, retrie
     const prompt = () => host.ownerDocument.querySelector<HTMLElement>('[role="alertdialog"]');
     await renderWorkspace();
     const [first, second] = sections();
-    await choose(first!, read.public.subject.statements[property]![0]?.id ?? '');
+    await chooseSelect(selectTrigger(first!), m.facts_selected_value({ number: 1 }));
     await act(async () => button(first!, m.facts_edit_field()).click());
     await act(async () => button(second!, m.facts_add_value()).click());
     expect(beforeUnload()).toBe(false);
@@ -216,7 +217,7 @@ test('classification holders share departure protection through recovery, retrie
       m.thread_authoring_leave_unsaved(),
     );
     await act(async () => button(prompt()!, m.thread_authoring_stay()).click());
-    expect(sections().map((section) => section.querySelector<HTMLInputElement>('[role="combobox"]')!.value)).toEqual([
+    expect(sections().map((section) => section.querySelector<HTMLInputElement>('input[role="combobox"]')!.value)).toEqual([
       'Replacement concept',
       'Original concept',
     ]);
@@ -238,7 +239,7 @@ test('classification holders share departure protection through recovery, retrie
     expect(prompt()).not.toBeNull();
     await act(async () => button(prompt()!, m.thread_authoring_stay()).click());
     await renderWorkspace(true);
-    expect(sections()[0]!.querySelector<HTMLInputElement>('[role="combobox"]')!.value).toBe('Replacement concept');
+    expect(sections()[0]!.querySelector<HTMLInputElement>('input[role="combobox"]')!.value).toBe('Replacement concept');
     expect(button(sections()[0]!, m.correction_retry()).disabled).toBe(false);
     await act(async () => button(sections()[0]!, m.correction_retry()).click());
     await settle(() => firstResult !== undefined);
@@ -253,7 +254,7 @@ test('classification holders share departure protection through recovery, retrie
     await act(async () => finishFirst(firstResult!));
     expect(host.textContent).not.toContain(m.correction_proposed());
     const fresh = sections()[0]!;
-    await choose(fresh, read.public.subject.statements[property]![0]!.id);
+    await chooseSelect(selectTrigger(fresh), m.facts_selected_value({ number: 1 }));
     await act(async () => button(fresh, m.facts_edit_field()).click());
     await pick(fresh, 'Replacement concept');
     await act(async () => button(fresh, m.correction_submit()).click());

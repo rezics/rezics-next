@@ -63,7 +63,6 @@ export function ZoneNameFields({
       <p id="zone-name-help" className="text-sm text-muted-foreground">
         {m.zones_create_names_help({}, options)}
       </p>
-      <p className="text-sm text-muted-foreground">{m.zone_name_fallback({}, options)}</p>
       {!primaryLanguage ? <p className="text-sm text-muted-foreground">{m.zone_name_legacy({}, options)}</p> : null}
       <div className="grid min-w-0 gap-4 sm:grid-cols-[minmax(8rem,1fr)_minmax(0,2fr)]">
         <Field data-invalid={!!descriptions?.['zone-primary-language']}>
@@ -115,7 +114,7 @@ export function ZoneNameFields({
         <NativeDisclosureSummary className="min-h-10 cursor-pointer content-center break-words font-medium focus-visible:outline-2 focus-visible:outline-ring">
           {m.zone_name_translations({}, options)}
         </NativeDisclosureSummary>
-        <p className="text-sm text-muted-foreground">{m.zone_name_translation_help({}, options)}</p>
+        <p className="text-sm text-muted-foreground">{m.zone_name_fallback({}, options)}</p>
         {UI_LOCALES.filter((language) => language !== primary && Object.hasOwn(labels, language)).map((language) => (
           <Field key={language} data-invalid={invalid(language)}>
             <FieldLabel htmlFor={`zone-label-${language}`}>{languageName(language)}</FieldLabel>

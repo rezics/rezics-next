@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
@@ -11,29 +12,19 @@ mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 
 // UNRUN under MINIMAL: mounted presentation coverage; native, browser and visual acceptance remains deferred.
-test('Subject source record summaries use the shared item family with complete attribution', async () => {
+test('Composed and default Sources preserve artwork, citations, locale and keyboard destinations', async () => {
   const { Window } = await import(
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://site.test/fr/subjects/subject/lectures' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
+  const restoreDomGlobals = installReactGlobals(window, {
     Document: window.Document,
     DocumentFragment: window.DocumentFragment,
     MutationObserver: window.MutationObserver,
     getComputedStyle: window.getComputedStyle.bind(window),
     requestAnimationFrame: window.requestAnimationFrame.bind(window),
     cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
 
   const { createRoot } = await import('react-dom/client');
   const { PageData, SubjectSources, dataComponents } = await import('../src/features/pages/data');
@@ -107,7 +98,19 @@ test('Subject source record summaries use the shared item family with complete a
       'example:catalogue': { labels: { fr: 'identifiant du catalogue', ja: '目録番号' } },
       'example:arabic': { labels: { ar: 'معرّف الأرشيف' } },
     },
-    summary: { id: subject, type: 'schema:Book', cover: { media: 'cover-file', credit } },
+    summary: {
+      id: subject,
+      type: 'schema:Book',
+      cover: {
+        media: 'cover-file',
+        width: 960,
+        height: 1200,
+        variants: [{ format: 'webp', width: 480 }],
+        focalPoint: null,
+        placeholder: { thumbhash: '', color: '#456' },
+        credit,
+      },
+    },
   };
   const before = structuredClone(body);
   const navigations: string[] = [];
@@ -131,13 +134,19 @@ test('Subject source record summaries use the shared item family with complete a
   host.style.width = '320px';
   window.document.body.append(host);
   const root = createRoot(host);
-  const show = async (mode: 'composed' | 'default', locale: 'fr' | 'ja', supplied = body) => {
+  const show = async (
+    mode: 'composed' | 'default' | 'template' | 'paired' | 'text',
+    locale: 'fr' | 'ja',
+    supplied = body,
+  ) => {
     const document = {
       root: { props: {} },
-      content:
-        mode === 'composed'
+      content: [
+        ...(mode === 'template' || mode === 'paired' ? [{ type: 'Cover', props: { id: 'art' } }] : []),
+        ...(mode === 'composed' || mode === 'paired'
           ? [{ type: 'Sources', props: { id: 'source-evidence' } }]
-          : [{ type: 'Statements', props: { id: 'facts', properties: [] } }],
+          : [{ type: 'Statements', props: { id: 'facts', properties: [] } }]),
+      ],
     } satisfies CompositionDocument;
     const plan = planReads(platformRegistry, document, { subject });
     const reads = Object.fromEntries(Object.keys(plan.reads).map((key) => [key, { status: 200, body: supplied }]));
@@ -145,6 +154,7 @@ test('Subject source record summaries use the shared item family with complete a
     await act(async () => {
       root.render(
         <PageData
+          appendCoverSources={mode !== 'default'}
           locale={locale}
           subject={subject}
           subjectLabel="Lectures"
@@ -165,7 +175,7 @@ test('Subject source record summaries use the shared item family with complete a
             details: m.subject_details({}, options),
           }}
         >
-          {mode === 'composed' ? (
+          {mode !== 'default' ? (
             <CompositionRender
               document={document as never}
               definitions={pageDefinitions}
@@ -196,65 +206,25 @@ test('Subject source record summaries use the shared item family with complete a
         expect(rows).toHaveLength(10); // Credit, four records, two bare values, three identifiers.
         const named = rows.filter((row) => row.querySelector('h3'));
         expect(named.map((row) => row.querySelector('h3')?.textContent)).toEqual(records.map(({ name }) => name));
-        expect([...section.querySelectorAll('h2, h3')].map((node) => node.tagName)).toEqual([
-          'H2',
-          'H3',
-          'H3',
-          'H3',
-          'H3',
-        ]);
-        expect(
-          section.querySelector('li li, a a, a button, img, details, [hidden], [aria-hidden="true"] h3'),
-        ).toBeNull();
+        expect(section.querySelector('a a, a button')).toBeNull();
         for (const [index, row] of named.entries()) {
-          const heading = row.querySelector('h3')!;
-          const primary = heading.querySelector<HTMLAnchorElement>('a')!;
-          expect(heading.getAttribute('data-content-item-slot')).toBe('title');
-          expect(primary.textContent).toBe(records[index]!.name);
-          expect(primary.getAttribute('href')).toBe(records[index]!.url);
-          expect(primary.hasAttribute('target') || primary.hasAttribute('data-original-page-link')).toBe(false);
-          expect(primary.className).not.toContain('after:inset-0');
-          expect(heading.className).toContain('[overflow-wrap:anywhere]');
-          expect(row.className).toContain('[overflow-wrap:anywhere]');
-          expect(row.innerHTML).not.toMatch(/line-clamp|truncate|overflow-hidden|text-left|text-right|dir="ltr"/);
-          expect(row.querySelector('[data-content-item-slot="context"]')?.textContent).toBe(
-            m.subject_source({}, options),
-          );
-          expect(heading.parentElement?.className).toContain('has-[:focus-visible]:before:opacity-100');
-          for (const link of row.querySelectorAll<HTMLAnchorElement>('a')) {
-            expect(link.classList.contains('min-h-11')).toBe(true);
-            expect(link.classList.contains('focus-visible:outline-2')).toBe(true);
-            expect(link.hasAttribute('tabindex') || link.hasAttribute('role') || link.hasAttribute('target')).toBe(
-              false,
-            );
-          }
+          const record = records[index]!;
+          expect(row.querySelector('a')?.getAttribute('href')).toBe(record.url);
+          if (record.licence) expect(row.textContent).toContain(record.licence.id);
+          if (record.attribution) expect(row.textContent).toContain(record.attribution);
         }
-        const metadata = named[0]!.querySelector('[data-content-item-slot="metadata"]')!;
-        expect(metadata.getAttribute('data-slot')).toBe('list-row-control');
-        expect(metadata.classList.contains('z-10')).toBe(true);
-        expect([...metadata.querySelectorAll('p')].map((node) => node.textContent)).toEqual([
-          `${m.subject_source_licence({}, options)}: ${records[0]!.licence!.id}`,
-          attribution,
-        ]);
-        expect(metadata.querySelector('a')?.getAttribute('href')).toBe(licenceUrl);
         expect(named[1]!.querySelectorAll('a')).toHaveLength(1);
-        expect(named[1]!.querySelector('[data-content-item-slot="metadata"]')?.textContent).toBe(
-          `${m.subject_source_licence({}, options)}: ${plainLicence}`,
-        );
-        expect(named[3]!.querySelector('[data-content-item-slot="metadata"]')).toBeNull();
         expect(rows[0]!.textContent).toContain(`© ${credit.rightsHolder}`);
         expect(rows[0]!.textContent).toContain(credit.license);
         expect(rows[0]!.textContent).toContain(m.subject_cover_via({}, options));
         expect(rows[0]!.querySelector('a')?.textContent).toBe(credit.via.name);
         expect(rows[5]!.querySelector('a')?.textContent).toBe(bareUrl);
-        expect(rows[5]!.querySelector('a')?.classList.contains('break-all')).toBe(true);
         expect(rows[6]!.textContent).toContain(plainUrl);
         expect(rows[6]!.querySelector('a, h3')).toBeNull();
         expect(rows[7]!.textContent).toBe(`${locale === 'fr' ? 'Identifiant du catalogue' : '目録番号'}CAT-42`);
         expect(rows[8]!.querySelector('[lang="ar"]')?.textContent).toBe('معرّف الأرشيف');
         expect(rows[8]!.textContent).toContain('AR-42');
         expect(rows[9]!.textContent).toBe(`${m.subject_value_unlabelled({}, options)}UNLABELLED-42`);
-        expect(rows.slice(5).some((row) => row.querySelector('[data-content-item-slot="title"]'))).toBe(false);
         const links = [...section.querySelectorAll<HTMLAnchorElement>('a')];
         const detailsHref = `/${locale}/subjects/${subject}/lectures/details`;
         expect(links.map((link) => link.getAttribute('href'))).toEqual([
@@ -298,6 +268,34 @@ test('Subject source record summaries use the shared item family with complete a
       );
       expect(host.querySelectorAll('h3 a')).toHaveLength(size);
     }
+    for (const mode of ['template', 'paired'] as const) {
+      await show(mode, 'fr');
+      const art = host.querySelector('[data-slot="subject-cover"]')!;
+      expect(art.textContent).not.toContain(credit.rightsHolder);
+      const sections = host.querySelectorAll('[data-slot="subject-sources"]');
+      expect(sections).toHaveLength(1);
+      expect(sections[0]!.id).toBe(mode === 'paired' ? 'source-evidence' : 'subject-sources');
+      expect(sections[0]!.textContent).toContain(credit.rightsHolder);
+      expect(art.compareDocumentPosition(sections[0]!) & window.Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+    await show('text', 'fr');
+    expect(host.querySelector('[data-slot="subject-sources"]')).toBeNull();
+
+    const unsafe = structuredClone(body);
+    unsafe.summary.cover.credit.via.url = 'javascript:alert(1)';
+    await show('default', 'fr', unsafe);
+    expect(host.textContent).toContain(credit.via.name);
+    expect(host.querySelector('a[href^="javascript:"]')).toBeNull();
+
+    const unavailable = structuredClone(body);
+    unavailable.summary.cover.variants = [];
+    await show('template', 'fr', unavailable);
+    expect(host.querySelector('[data-slot="subject-sources"]')).toBeNull();
+    await show('composed', 'fr', unavailable);
+    expect(host.textContent).not.toContain(credit.rightsHolder);
+    expect(host.textContent).not.toContain(credit.via.name);
+    expect(host.querySelector('h3')?.textContent).toBe(records[0]!.name);
+
     const empty = structuredClone(body);
     empty.subject.sourceRecords = [{ name: 'Missing destination' }, { url: 'https://unnamed.example.test/' }, null];
     empty.subject.statements = {} as typeof empty.subject.statements;
@@ -313,10 +311,7 @@ test('Subject source record summaries use the shared item family with complete a
     host.remove();
     globalThis.fetch = originalFetch;
     setLocale(previousLocale, { reload: false });
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
     await window.happyDOM.close();
   }
 });

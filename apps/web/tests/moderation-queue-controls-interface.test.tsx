@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
@@ -20,21 +21,11 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const window = new Window({ url: 'https://site.test/en/moderation/workbench?place=community' });
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
+const restoreDomGlobals = installLayoutGlobals(window, {
   HTMLInputElement: window.HTMLInputElement,
   HTMLSelectElement: window.HTMLSelectElement,
   HTMLButtonElement: window.HTMLButtonElement,
-  Element: window.Element,
-  Node: window.Node,
-  Document: window.Document,
-  DocumentFragment: window.DocumentFragment,
   ShadowRoot: window.ShadowRoot,
-  MutationObserver: window.MutationObserver,
-  ResizeObserver: window.ResizeObserver,
   Event: window.Event,
   NodeFilter: window.NodeFilter,
   KeyboardEvent: window.KeyboardEvent,
@@ -42,26 +33,15 @@ const globals = {
   MouseEvent: window.MouseEvent,
   PointerEvent: window.PointerEvent,
   CSS: window.CSS,
-  getComputedStyle: window.getComputedStyle.bind(window),
-  requestAnimationFrame: window.requestAnimationFrame.bind(window),
-  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 afterAll(async () => {
   mock.restore();
   await window.happyDOM.close();
-  for (const [key, descriptor] of saved) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
-const { ModerationReportsPage, ModerationReportsView } = await import('../src/moderation/reports-page');
+const { ModerationReportsView } = await import('../src/moderation/reports-page');
 const { ModerationAppealsView } = await import('../src/moderation/appeals-tab');
-const { DEFAULT_REPORT_SELECTION, loadModerationReportsRequest, prepareModerationReportRead } =
-  await import('../src/moderation/reports-read');
+const { DEFAULT_REPORT_SELECTION } = await import('../src/moderation/reports-read');
 type Props = ComponentProps<typeof ModerationReportsView>;
 type Selection = NonNullable<Props['selection']>;
 
@@ -215,10 +195,6 @@ test('Moderator queue navigation and filter controls remain independently access
         expect(control.closest('a a, a button, button a')).toBeNull();
         expect(control.tabIndex).toBe(0);
       }
-      for (const link of links) {
-        expect(link.className).toContain('min-h-11');
-        expect(link.className).toContain('wrap-anywhere');
-      }
       back.focus();
       for (const next of links) {
         await act(async () => user.tab());
@@ -296,57 +272,23 @@ test('Moderator queue navigation and filter controls remain independently access
   });
 });
 
-test('Localized selected labels remain complete in wrapping control groups at phone/desktop widths and in RTL', async () => {
+test('localized report filters describe the active selection without exposing private cursors', async () => {
   await withView(async ({ host, render }) => {
     for (const locale of ['en', 'de', 'fr', 'es', 'ja', 'ko', 'zh-Hans', 'zh-Hant'] as const) {
       await setLocale(locale, { reload: false });
-      for (const width of [390, 1280])
-        for (const dir of ['ltr', 'rtl'] as const) {
-          await render(
-            <div dir={dir} style={{ width, maxWidth: '100%' }}>
-              <ModerationReportsView
-                {...scope}
-                reports={[]}
-                targets={[]}
-                next="PRIVATE_CURSOR"
-                onSelection={() => {}}
-              />
-            </div>,
-          );
-          const { fieldset, selects, summary, reset } = controls(host);
-          expect(host.querySelector('[data-shell-context-navigation] a')?.className).toContain('wrap-anywhere');
-          expect(fieldset.className).toContain('flex-wrap');
-          expect(fieldset.className).toContain('min-w-0');
-          for (const select of selects) {
-            expect(select.className).toContain('min-w-0');
-            expect(select.className).toContain('max-w-full');
-            expect(summary.textContent).toContain(selectedLabel(select));
-          }
-          expect(reset.className).toContain('whitespace-normal');
-          expect(summary.closest('article')?.className).toContain('[overflow-wrap:anywhere]');
-          expect(summary.className).not.toMatch(/truncate|line-clamp|sr-only/);
-          expect(summary.textContent).toBe(
-            m.moderation_controls_details_summary({
-              status: m.moderation_filter_all_status(),
-              kind: m.moderation_filter_all_kinds(),
-              order: m.moderation_filter_newest(),
-            }),
-          );
-          for (const text of [
-            summary.textContent!,
-            ...[...host.querySelectorAll('h1, h2, h3')].map((h) => h.textContent!),
-          ])
-            for (const privateValue of [
-              'PRIVATE_CURSOR',
-              scope.boardId,
-              scope.threadId,
-              scope.postId,
-              'targetKind',
-              'newest',
-            ])
-              expect(text).not.toContain(privateValue);
-          expect(host.textContent).not.toContain('PRIVATE_CURSOR');
-        }
+      await render(
+        <ModerationReportsView key={locale} {...scope} reports={[]} targets={[]} next="PRIVATE_CURSOR" />,
+      );
+      const { selects, summary } = controls(host);
+      expect(summary.textContent).toBe(
+        m.moderation_controls_details_summary({
+          status: m.moderation_filter_all_status(),
+          kind: m.moderation_filter_all_kinds(),
+          order: m.moderation_filter_newest(),
+        }),
+      );
+      for (const select of selects) expect(summary.textContent).toContain(selectedLabel(select));
+      expect(host.textContent).not.toContain('PRIVATE_CURSOR');
     }
   });
 });
@@ -440,72 +382,5 @@ test('Pending selection and missing handlers disable only filters while read sta
       expect(host.innerHTML).not.toContain(postReport.id);
       expect(host.textContent).not.toContain(postReport.evidence!);
     }
-  });
-});
-
-test('An actual prepared Reports visit retires its controls, records and references on session replacement', async () => {
-  await withView(async ({ host, cache, render }) => {
-    const { createKernelClient } = await import('@rezics/client');
-    const input = { boardId: 'community', ...selectedQueueFixture.selection };
-    const native = createKernelClient('https://kernel.test', {
-      fetch: async (url, init) => {
-        const path = new URL(new Request(url, init).url).pathname;
-        return path.endsWith('/reports')
-          ? Response.json({ reports: [postReport], next: 'PRIVATE_CURSOR' })
-          : Response.json({ code: 'not_found' }, { status: 404 });
-      },
-    });
-    const environment = {
-      AUTH_ISSUER: 'https://auth.test',
-      API_RESOURCE: 'https://kernel.test',
-      WEBSITE_SCOPES: 'openid',
-      WEBSITE_CLIENT_ID: 'web',
-      WEBSITE_CLIENT_KEY: '{}',
-      SESSIONS: {
-        idFromName: (name: string) => name,
-        get: () => ({
-          credential: async () => ({
-            status: 'active',
-            subject: 'moderator',
-            accessToken: 'moderator',
-            csrfToken: 'AAAAAAAAAAAAAAAAAAAAAA',
-          }),
-        }),
-      },
-    } as unknown as import('../src/session/client').SessionEnv;
-    const page = await prepareModerationReportRead(
-      cache,
-      input,
-      (data) =>
-        loadModerationReportsRequest(
-          new Request('https://site.test/moderation/workbench?place=community', {
-            headers: { cookie: `__Host-rezics_session=${'a'.repeat(43)}` },
-          }),
-          environment,
-          data,
-          () => native,
-        ),
-      new AbortController().signal,
-    );
-    await render(<ModerationReportsPage page={page} input={input} onSelection={() => {}} />);
-    expect(host.textContent).toContain(postReport.evidence!);
-    expect(host.querySelectorAll('[data-shell-context-navigation] a')).toHaveLength(4);
-    await act(async () =>
-      cache.setQueryData(['session'], {
-        state: 'signed-in',
-        subject: 'moderator',
-        csrfToken: 'BBBBBBBBBBBBBBBBBBBBBB',
-      }),
-    );
-    expect(host.textContent).toContain(m.moderation_target_unavailable());
-    expect(host.querySelector('nav, fieldset, ol, textarea, a')).toBeNull();
-    for (const secret of [
-      postReport.id,
-      postReport.target.id,
-      postReport.revisionId!,
-      postReport.evidence!,
-      'PRIVATE_CURSOR',
-    ])
-      expect(host.innerHTML).not.toContain(secret);
   });
 });

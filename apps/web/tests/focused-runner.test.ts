@@ -255,14 +255,14 @@ test('isolated test files receive shared Vite bindings while a self-hosted journ
       "import { expect, test } from 'bun:test';\ntest('two', () => { console.log('FILE_TWO ' + process.env.WEB_TEST_DEV_SERVER); expect(process.env.WEB_TEST_DEV_SERVER).toBe('shared-descriptor.json'); });\n",
     );
     writeFileSync(
-      join(project, 'tests', 'post-editing.test.ts'),
+      join(project, 'tests', 'shell-navigation.test.ts'),
       "import { expect, test } from 'bun:test';\ntest('self-hosted', () => { console.log('SELF_HOSTED_EXECUTED'); expect(process.env.WEB_TEST_DEV_SERVER).not.toBe('shared-descriptor.json'); });\n",
     );
     const result = await runFocused(project, [
       'bun',
       'test',
       'tests/one.test.ts',
-      'tests/post-editing.test.ts',
+      'tests/shell-navigation.test.ts',
       'tests/two.test.ts',
     ]);
     expect(result.status, result.output).toBe(0);
@@ -292,14 +292,14 @@ test('private-network bun test leaves cache prep on the host network', async () 
         "console.log('WRAPPER ' + process.argv[1]);",
         "const separator = process.argv.indexOf('--');",
         'const command = separator < 0 ? process.argv.slice(2) : process.argv.slice(separator + 1);',
-        "const child = Bun.spawn(command, { stdout: 'inherit', stderr: 'inherit' });",
+        "const child = Bun.spawn(command, { stdout: 'inherit', stderr: 'inherit', env: { ...process.env, WEB_TEST_DEV_SERVER: 'prepared' } });",
         'process.exitCode = await child.exited;',
         '',
       ].join('\n'),
     );
     writeFileSync(
       join(project, 'tests', 'one.test.ts'),
-      "import { expect, test } from 'bun:test';\ntest('one', () => { expect(true).toBe(true); });\n",
+      "import { expect, test } from 'bun:test';\ntest('one', () => { expect(process.env.WEB_TEST_DEV_SERVER).toBe('prepared'); });\n",
     );
     let output = '';
     const status = await runFocusedCommand(['bun', 'test', 'tests/one.test.ts'], {

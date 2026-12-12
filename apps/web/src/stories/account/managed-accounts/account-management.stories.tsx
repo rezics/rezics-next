@@ -29,7 +29,6 @@ export const OwnAccount: Story = {
       'href',
       `/${getLocale()}/settings?managedAccount=${encodeURIComponent(human.id)}#account`,
     );
-    await expect(within(context.canvasElement).getByText(m.managed_options_guidance())).toBeVisible();
     const canvas = within(context.canvasElement);
     const responsibility = canvas.getByRole('heading', { level: 3, name: automation.displayName }).closest('li')!;
     await expect(responsibility).toHaveRole('listitem');
@@ -52,7 +51,6 @@ export const CurrentOperator: Story = {
       'href',
       `/${getLocale()}/settings?managedAccount=${encodeURIComponent(automation.id)}#account`,
     );
-    await expect(within(context.canvasElement).getByText(m.managed_options_guidance())).toBeVisible();
   },
 };
 export const Handleless: Story = { render: () => render('handleless'), play: ready };
@@ -106,7 +104,7 @@ async function accountControls({ canvasElement }: { canvasElement: HTMLElement }
   await expect(refresh).toHaveFocus();
   await expect(refresh.matches(':focus-visible')).toBe(true);
   await expect(retrySupplied).toHaveBeenCalledTimes(1);
-  await expect(canvas.getByText(m.managed_options_guidance())).toBeVisible();
+  await userEvent.click(canvas.getByText(m.managed_changes_title(), { selector: 'summary' }));
   await expect(canvas.getByText(m.managed_operation_status())).toBeVisible();
 }
 export const LongSelfRtl: Story = {

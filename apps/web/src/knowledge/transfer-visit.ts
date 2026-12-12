@@ -1,3 +1,4 @@
+import { clickDownloadLink } from '../shell/local-download';
 import type {
   KnowledgeNavigationPage,
   KnowledgeNavigationRequest,
@@ -71,15 +72,7 @@ export const browserKnowledgeTransferSaver: KnowledgeTransferSaver = (bytes, fil
   const url = URL.createObjectURL(new Blob([bytes], { type: 'application/json' }));
   return {
     save() {
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = filename;
-      document.body.appendChild(link);
-      try {
-        link.click();
-      } finally {
-        link.remove();
-      }
+      clickDownloadLink(url, filename);
     },
     dispose() {
       URL.revokeObjectURL(url);

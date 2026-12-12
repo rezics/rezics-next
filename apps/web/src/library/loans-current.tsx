@@ -1,9 +1,10 @@
-import { LibraryPageStatus } from './page-status';
+import { LibraryPageStatus, LibrarySignInLink } from './page-status';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { CancelledError, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useSession } from './application';
 import { useLibraryWorkspaceAdmission } from './library-workspace-admission';
+import { SessionRecoveryPage } from '../session';
 import { personalRead } from '../session/reading-policy';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
@@ -63,16 +64,16 @@ export function LoansCurrent({
   else if (scope.hydrated !== hydrated) setScope({ ...scope, hydrated });
   const shown = useRef<string | null>(null);
   if (allowed) shown.current = origin.id;
+  if (hydrated && (session.state === 'unknown' || session.state === 'unavailable'))
+    return <SessionRecoveryPage pathname={`/${locale}/library/loans`} locale={locale} />;
   if (!subject || (!allowed && shown.current !== origin.id))
     return (
       <LibraryPageStatus locale={locale} title={m.library_loans_heading()}>
-        <p role="status">
-          {session.state === 'signed-out'
-            ? m.library_sign_in()
-            : !allowed
-              ? m.library_sort_denied()
-              : m.library_sort_preparing()}
-        </p>
+        {session.state === 'signed-out' ? (
+          <LibrarySignInLink pathname={`/${locale}/library/loans`} />
+        ) : (
+          <p role="status">{allowed ? m.library_sort_preparing() : m.library_loans_forbidden()}</p>
+        )}
       </LibraryPageStatus>
     );
   if (address.issue)

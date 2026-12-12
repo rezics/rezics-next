@@ -1,8 +1,8 @@
 import type { CompositionDocument, ZoneConfiguration } from '@rezics/composition';
 import mangaStarter from '@rezics/definitions/presentation/manga/zone.json';
 import type { ZonePublic } from '../appearance';
-import { mangaCatalogueDocument } from './manga-catalogue';
-import { mangaDiscoveryHome } from './manga-discovery';
+import { mangaCatalogueDocument, mangaCatalogueLinkedRoutes } from './manga-catalogue';
+import { mangaBrowseLinks, mangaCatalogueRoutes, mangaDiscoveryHome } from './manga-discovery';
 import { copyStarterIntro } from './starter-document';
 
 export { mangaCandidateSubjectIds, mangaCandidateSubjects } from './manga-discovery';
@@ -19,21 +19,21 @@ export const mangaCandidateIds = {
   concealed: '0193c000-0005-7000-8000-000000000005',
 } as const;
 
-const previewCopy =
-  'Fictional examples for a gated development preview. No adopted official Manga site or public dynamic release is claimed.';
-const volumesCopy = 'This is a static guide route; it does not list individual volumes or read Manga source data.';
+const homeCopy = 'Browse manga by title and compare chapter counts.';
+const volumesCopy =
+  'A volume collects chapters of a series. Editions can group chapters differently, so check where the next volume starts. For a story you can finish in one sitting, try a one-shot.';
 
-function appendIntroCopy(document: CompositionDocument, copy: string): CompositionDocument {
+function withIntro(document: CompositionDocument, copy: string): CompositionDocument {
   const authored = copyStarterIntro(document, 'Manga');
-  authored.intro.props['text'] = `${authored.intro.props['text']} ${copy}`;
+  authored.intro.props['text'] = copy;
   return authored.document;
 }
 
 export const mangaCandidateConfiguration: ZoneConfiguration = {
   ...starter,
   pages: starter.pages.map((page) => {
-    const copy = page.route === '' ? previewCopy : page.route === 'volumes' ? volumesCopy : undefined;
-    return copy ? { ...page, document: appendIntroCopy(page.document, copy) } : page;
+    const copy = page.route === '' ? homeCopy : page.route === 'volumes' ? volumesCopy : undefined;
+    return copy ? { ...page, document: withIntro(page.document, copy) } : page;
   }),
 };
 
@@ -45,7 +45,12 @@ export function mangaCandidateShell(id: string): ZonePublic {
     primaryLanguage: 'en',
     visibility: 'public',
     appearance: {},
-    navigation: [{ route: '' }, { route: 'catalogue' }, { route: 'volumes' }],
+    navigation: [
+      { route: '' },
+      { route: mangaCatalogueRoutes.all },
+      ...(id === mangaCandidateIds.preview ? mangaCatalogueLinkedRoutes.map((route) => ({ route })) : []),
+      { route: 'volumes' },
+    ],
   };
 }
 
@@ -54,8 +59,15 @@ export function mangaCandidateDocument(
   state: keyof typeof mangaCandidateIds,
 ): CompositionDocument | undefined {
   if (route === '' && state === 'preview') return mangaDiscoveryHome(mangaCandidateIds.preview);
-  return (
-    mangaCatalogueDocument(mangaCandidateIds[state], route, state === 'preview') ??
-    mangaCandidateConfiguration.pages.find((page) => page.route === route)?.document
-  );
+  const page = mangaCandidateConfiguration.pages.find((page) => page.route === route);
+  if (page && route === 'volumes' && state === 'preview') {
+    const guide = copyStarterIntro(page.document, 'Manga');
+    const links = mangaBrowseLinks(mangaCandidateIds.preview, [
+      { label: 'One-shots', route: mangaCatalogueRoutes.oneShots },
+      { label: 'Completed series', route: mangaCatalogueRoutes.completed },
+    ]);
+    guide.siblings.splice(guide.siblings.indexOf(guide.intro) + 1, 0, links);
+    return guide.document;
+  }
+  return mangaCatalogueDocument(mangaCandidateIds[state], route, state === 'preview') ?? page?.document;
 }

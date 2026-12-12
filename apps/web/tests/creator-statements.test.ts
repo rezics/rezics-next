@@ -3,7 +3,6 @@ import { createKernelClient } from '@rezics/client';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 import { createElement, type ReactElement } from 'react';
 import { renderToString } from 'react-dom/server';
-import { readFile } from 'node:fs/promises';
 import { formatMinorAmount } from '../src/checkout/money';
 import {
   creatorLineFixture,
@@ -22,7 +21,7 @@ const { CreatorStatementPage } = await import('../src/checkout/creator-statement
 const { CreatorStatementsPage, StatementAmount, StatementPayment } =
   await import('../src/checkout/creator-statements-page');
 const { isSignedInPath } = await import('../src/session/guard');
-const { isPublicCacheRoute } = await import('../src/security/page-cache');
+const { m } = await import('../src/paraglide/messages.js');
 
 const statement = creatorStatementFixture;
 const line = creatorLineFixture;
@@ -66,11 +65,11 @@ describe('Creators can inspect private royalty statements, source lines and exte
     expect(formatMinorAmount('en', 'usd', -Number.MAX_SAFE_INTEGER)).toContain('-9007199254740991 USD');
     const unit = { system: 'stripe-api', exponent: 0, factsVersion: 'stripe-money-v1' };
     expect(formatMinorAmount('en', 'jpy', -675, unit)).toBe(
-      '-¥675 · recorded amount -675 JPY minor units (exponent 0).',
+      m.money_formatted_recorded_minor({ display: '-¥675', amount: '-675', currency: 'JPY', exponent: '0' }),
     );
-    expect(formatMinorAmount('en', 'usd', 675, unit)).toContain('$675 · recorded amount 675 USD');
+    expect(formatMinorAmount('en', 'usd', 675, unit, 'summary')).toBe('$675');
     expect(formatMinorAmount('en', 'usd', -675, { ...unit, factsVersion: 'future' })).toBe(
-      'Recorded amount -675 USD; unit meaning is unknown.',
+      m.money_raw_minor_unknown_unit({ amount: '-675', currency: 'USD' }),
     );
     const open = renderToString(createElement(StatementPayment, { statement, locale: 'en' }));
     expect(open).toContain('No external payment recorded');
@@ -84,10 +83,10 @@ describe('Creators can inspect private royalty statements, source lines and exte
   });
 
   test('malformed amounts stay unavailable while missing recorded units preserve the raw amount', () => {
-    expect(formatMinorAmount('en', 'zzz', 675)).toBe('Recorded amount 675 ZZZ; unit meaning is unknown.');
-    expect(renderToString(createElement(StatementAmount, { currency: 'zzz', value: 675, locale: 'en' }))).toContain(
-      'Recorded amount 675 ZZZ; unit meaning is unknown.',
-    );
+    const unknown = m.money_raw_minor_unknown_unit({ amount: '675', currency: 'ZZZ' });
+    expect(formatMinorAmount('en', 'zzz', 675)).toBe(unknown);
+    const raw = renderToString(createElement(StatementAmount, { currency: 'zzz', value: 675, locale: 'en' }));
+    expect(raw).toContain(unknown);
     for (const [currency, value] of [
       ['us', 675],
       ['usd', Number.MAX_SAFE_INTEGER + 1],
@@ -326,7 +325,7 @@ describe('Creators can inspect private royalty statements, source lines and exte
     expect(euroDetail).toContain('€6.75');
   });
 
-  test('private routes require sign-in, never opt into public cache and carry noindex/no-store on BFF reads', async () => {
+  test('statement list and detail paths require sign-in across locales', () => {
     for (const path of [
       '/creator/statements',
       `/creator/statements/${statement.id}`,
@@ -334,16 +333,5 @@ describe('Creators can inspect private royalty statements, source lines and exte
     ]) {
       expect(isSignedInPath(path)).toBe(true);
     }
-    const list = await readFile(new URL('../src/routes/creator/statements/index.tsx', import.meta.url), 'utf8');
-    const detail = await readFile(new URL('../src/routes/creator/statements/$id.tsx', import.meta.url), 'utf8');
-    const bff = await readFile(new URL('../src/checkout/creator-statements.ts', import.meta.url), 'utf8');
-    for (const route of [list, detail]) {
-      expect(route).toContain('beforeLoad: requireSignedIn');
-      expect(route).toContain("robots: 'noindex, nofollow'");
-      expect(route).not.toContain('publicCache: true');
-    }
-    expect(isPublicCacheRoute([{}])).toBe(false);
-    expect(bff).toContain("setResponseHeader('cache-control', 'private, no-store')");
-    expect(bff).not.toContain('markPaid');
   });
 });

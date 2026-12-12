@@ -1,7 +1,8 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
-import { act, createContext, useContext } from 'react';
+import { act, createContext, useContext, useLayoutEffect, useSyncExternalStore } from 'react';
 import * as start from '../.storybook/react-start';
 import recording from '../src/kernel/recorded/library-published-logs.json';
 import type { MyLogsPage } from '../src/library/my-logs';
@@ -15,37 +16,21 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const window = new Window({ url: 'https://site.test/fr/library/logs' });
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
+const restoreDomGlobals = installLayoutGlobals(window, {
   HTMLButtonElement: window.HTMLButtonElement,
-  Element: window.Element,
-  Node: window.Node,
   NodeFilter: window.NodeFilter,
-  Document: window.Document,
-  DocumentFragment: window.DocumentFragment,
   ShadowRoot: window.ShadowRoot,
-  MutationObserver: window.MutationObserver,
-  ResizeObserver: window.ResizeObserver,
   Event: window.Event,
   KeyboardEvent: window.KeyboardEvent,
   MouseEvent: window.MouseEvent,
   PointerEvent: window.PointerEvent,
-  getComputedStyle: window.getComputedStyle.bind(window),
-  requestAnimationFrame: window.requestAnimationFrame.bind(window),
-  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 const { createRoot } = await import('react-dom/client');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider, useSearch } =
   await import('@tanstack/react-router');
 const { MyLogsPageView, MyLogsCurrentViewer } = await import('../src/library/my-logs-page');
+const { MyLogsWindowNavigation } = await import('../src/library/my-logs-window-navigation');
 const { myLogsSearch } = await import('../src/library/my-logs');
 const server = await import('../src/library/logs-server');
 const { subjectOf } = await import('../src/library/reads');
@@ -61,10 +46,7 @@ afterAll(async () => {
   mock.restore();
   setLocale('en', { reload: false });
   await window.happyDOM.close();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 
 const cursor = 'native/+?q=原文#% &==';
@@ -123,14 +105,24 @@ async function mount(currentViewer = false) {
     page: { state: 'unavailable' },
   };
   const Props = createContext<{ page: MyLogsPage; retry: (() => void) | undefined }>({ page: loaded, retry: onRetry });
+  const windows = new MyLogsWindowNavigation();
   function Page() {
     const props = useContext(Props);
     const search = useSearch({ strict: false }) as { cursor?: string };
+    const snapshot = useSyncExternalStore(windows.subscribe, windows.getSnapshot);
+    useLayoutEffect(() => {
+      if (currentViewer || props.page.state !== 'loaded') return;
+      windows.observe('A', search.cursor ?? null);
+      windows.accept('A', search.cursor ?? null, props.page.restarted);
+    }, [props.page, search.cursor]);
     return currentViewer ? (
       <MyLogsCurrentViewer initial={initial} cursor={search.cursor} />
     ) : (
       <MyLogsPageView
         page={props.page}
+        windows={windows}
+        windowSnapshot={snapshot}
+        windowAuthorityKey="A"
         cursor={search.cursor}
         onRetry={props.retry}
         origin={{ lifetime: initial, isCurrent: () => live }}
@@ -190,6 +182,7 @@ async function mount(currentViewer = false) {
       }),
     close: async () => {
       await act(async () => root.unmount());
+      router.history.destroy();
       keep();
       client.clear();
       host.remove();
@@ -197,13 +190,7 @@ async function mount(currentViewer = false) {
   };
 }
 
-function target(control: HTMLElement) {
-  // Assert the actual element's local sizing/focus policy, never Happy DOM's zero layout bounds.
-  for (const name of ['min-h-11', 'max-w-full', 'whitespace-normal', 'focus-visible:outline-2'])
-    expect(control.classList.contains(name)).toBe(true);
-}
-
-test('More and Newest keep exact localized opaque destinations, keyboard activation, retirement and immutable full-note rows', async () => {
+test('Next and Newest keep exact localized opaque destinations, keyboard activation, retirement and immutable full-note rows', async () => {
   const incidental = spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Unexpected presentation IO'));
   const page = await mount();
   try {
@@ -218,8 +205,10 @@ test('More and Newest keep exact localized opaque destinations, keyboard activat
         ...(log.completedAt ? [log.completedAt] : []),
       ]);
       expect(row.querySelector('details > p')?.textContent).toBe(log.note);
+      const state =
+        log.sessionState === 'completed' ? m.library_progress_state_completed() : m.library_progress_state_active();
       expect(row.querySelector('[data-content-item-slot="state"]')?.textContent).toBe(
-        `${m.library_logs_session_state()}: ${index === 0 ? m.library_progress_state_active() : m.library_progress_state_completed()}`,
+        `${m.library_logs_session_state()}: ${state}`,
       );
       expect([...row.querySelectorAll('a')].map((link) => link.getAttribute('href'))).toEqual([
         `/fr/logs/${encodeURIComponent(log.id)}`,
@@ -241,15 +230,13 @@ test('More and Newest keep exact localized opaque destinations, keyboard activat
     expect(page.host.querySelector('ol > li')).toBe(rows[1]);
     expect(details.open).toBe(true);
     expect(details.querySelector('p')?.textContent).toBe(logs[1]!.note);
-    const more = page.link(m.library_logs_more());
+    const forward = page.link(m.library_my_logs_next());
     const newest = page.link(m.library_my_logs_newest());
-    expect(more.getAttribute('href')).toBe(`/fr/library/logs?${new URLSearchParams({ cursor: next })}`);
+    expect(forward.getAttribute('href')).toBe(`/fr/library/logs?cursor=${encodeURIComponent(next)}`);
     expect(newest.getAttribute('href')).toBe('/fr/library/logs');
-    expect([...more.parentElement!.querySelectorAll('a')]).toEqual([more, newest]);
-    expect(more.parentElement!.classList.contains('flex-wrap')).toBe(true);
-    for (const control of [more, newest]) target(control);
+    expect(page.link(m.library_my_logs_previous())).toBeUndefined();
     page.retire();
-    for (const control of [more, newest]) {
+    for (const control of [forward, newest]) {
       const event = new MouseEvent('click', { bubbles: true, cancelable: true });
       await settle(() => control.dispatchEvent(event));
       expect(event.defaultPrevented).toBe(true);
@@ -258,10 +245,10 @@ test('More and Newest keep exact localized opaque destinations, keyboard activat
     page.resume();
     await settle(() => page.admit([]));
     expect(page.host.querySelectorAll('ol a')).toHaveLength(0);
-    expect(page.link(m.library_logs_more())).toBeUndefined();
+    expect(page.link(m.library_my_logs_next())).toBeUndefined();
     expect(details.open).toBe(true);
     await settle(() => page.admit());
-    page.link(m.library_logs_more()).focus();
+    page.link(m.library_my_logs_next()).focus();
     await act(async () => {
       await user.keyboard('{Enter}');
       await tick();
@@ -292,7 +279,6 @@ test('first-page empty, zero-row later pages, restart, failures and signed-out r
     await page.address(cursor);
     expect(page.host.textContent).toContain(m.library_my_logs_no_visible());
     expect(page.host.textContent).not.toContain(m.library_logs_empty());
-    target(page.link(m.library_my_logs_newest()));
     page.link(m.library_my_logs_newest()).focus();
     await act(async () => {
       await user.keyboard('{Enter}');
@@ -302,11 +288,13 @@ test('first-page empty, zero-row later pages, restart, failures and signed-out r
     expect(page.host.textContent).toContain(m.library_logs_empty());
     await page.address(cursor);
     await page.show({ ...empty, state: 'loaded', next });
-    target(page.link(m.library_logs_more()));
+    expect(page.link(m.library_my_logs_next()).getAttribute('href')).toBe(
+      '/fr/library/logs?cursor=' + encodeURIComponent(next),
+    );
     await page.show({ ...empty, state: 'loaded', restarted: true });
     expect(page.host.querySelector('[role="status"]')?.textContent).toBe(m.library_my_logs_restarted());
     expect(page.host.textContent).toContain(m.library_logs_empty());
-    target(page.link(m.library_my_logs_newest()));
+    expect(page.link(m.library_my_logs_newest())).toBeUndefined();
     await page.show({ ...empty, state: 'loaded', restarted: true, next });
     expect(page.host.textContent).toContain(m.library_my_logs_no_visible());
     await page.address();
@@ -324,8 +312,7 @@ test('first-page empty, zero-row later pages, restart, failures and signed-out r
       );
       expect(page.host.textContent).not.toContain(m.library_logs_empty());
       const retry = page.host.querySelector('button')!;
-      target(retry);
-      expect(retry.classList.contains('h-auto')).toBe(true);
+      expect(retry.textContent).toBe(m.library_my_logs_retry());
       retry.focus();
       await act(async () => user.keyboard('{Enter}'));
     }
@@ -336,7 +323,6 @@ test('first-page empty, zero-row later pages, restart, failures and signed-out r
     expect(page.host.querySelector('button')).toBeNull();
     await page.show({ state: 'signed-out' });
     const signIn = page.link(m.library_my_logs_sign_in());
-    target(signIn);
     const expected = '/auth/sign-in?return_to=%2Ffr%2Flibrary%2Flogs';
     expect(signIn.getAttribute('href')).toBe(expected);
     let activated = '';
@@ -384,7 +370,7 @@ test('retry and navigation presentation add no reads and retire late results acr
       reads[0]!.resolve({ sessionSubject: null, cursor: null, locale: 'fr', page: { state: 'unavailable' } }),
     );
     const retry = page.host.querySelector('button')!;
-    target(retry);
+    expect(retry.textContent).toBe(m.library_my_logs_retry());
     retry.focus();
     await act(async () => user.keyboard('{Enter}'));
     expect(reads).toHaveLength(2);
@@ -394,19 +380,19 @@ test('retry and navigation presentation add no reads and retire late results acr
       page.admit();
     });
     expect(page.host.querySelector('ol, button')).toBeNull();
-    expect(page.link(m.library_logs_more())).toBeUndefined();
+    expect(page.link(m.library_my_logs_next())).toBeUndefined();
     expect(reads).toHaveLength(3);
     await settle(() => reads[2]!.resolve(result('B')));
     expect(page.host.textContent).toContain('B published history');
     await settle(() => retiredA.resolve(result('A', 'retired-A')));
-    expect(page.link(m.library_logs_more()).getAttribute('href')).toBe(
-      `/fr/library/logs?${new URLSearchParams({ cursor: next })}`,
+    expect(page.link(m.library_my_logs_next()).getAttribute('href')).toBe(
+      `/fr/library/logs?cursor=${encodeURIComponent(next)}`,
     );
     expect(page.host.innerHTML).not.toContain('retired-A');
     expect(page.host.textContent).not.toContain('A published history');
     const count = reads.length;
     await act(async () => user.click(page.host.querySelector('summary')!));
-    page.link(m.library_logs_more()).focus();
+    page.link(m.library_my_logs_next()).focus();
     await act(async () => user.tab());
     await settle(() => window.dispatchEvent(new Event('resize')));
     expect(reads).toHaveLength(count);

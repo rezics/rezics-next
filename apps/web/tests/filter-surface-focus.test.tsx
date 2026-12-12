@@ -1,3 +1,5 @@
+import { installReactGlobals } from './support/dom-globals.ts';
+import { chooseSelect, selectTrigger } from './support/select';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, useState, type ReactNode } from 'react';
@@ -20,13 +22,7 @@ const media = {
 Object.defineProperty(window, 'matchMedia', { configurable: true, value: () => media });
 const nativeRaf = window.requestAnimationFrame.bind(window);
 const nativeCancel = window.cancelAnimationFrame.bind(window);
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
-  Element: window.Element,
-  Node: window.Node,
+const restoreDomGlobals = installReactGlobals(window, {
   Document: window.Document,
   DocumentFragment: window.DocumentFragment,
   MutationObserver: window.MutationObserver,
@@ -35,11 +31,7 @@ const globals = {
   requestAnimationFrame: nativeRaf,
   cancelAnimationFrame: nativeCancel,
   scrollTo: window.scrollTo.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 const start = await import('../.storybook/react-start');
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
@@ -56,6 +48,7 @@ const pageData = (query: string) =>
   ({
     queryState: { query, facets: {} },
     selectedFacets: {},
+    refinementApplicability: { statement: 'all' },
     conditionMetadata: { types: { work: { labels: { en: 'Work' }, bases: [], facets: [] } }, properties: {} },
     refinement: {
       key: query,
@@ -133,10 +126,7 @@ const closeButton = () =>
 
 afterAll(() => {
   window.happyDOM.abort();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 
 test('Only the current Filters surface transition may restore focus to its surviving owner', async () => {
@@ -204,10 +194,10 @@ test('Filters keep ordinary desktop and phone focus and drafts across close, reo
     opener().focus();
     await act(async () => opener().click());
     expect(document.activeElement === region()).toBe(true);
-    const language = document.querySelector<HTMLSelectElement>('[data-condition-editor] select')!;
+    const language = selectTrigger(document.querySelector('[data-condition-editor]')!);
+    const names = new Intl.DisplayNames(['en'], { type: 'language' });
+    await chooseSelect(language, `${names.of('zh-Hans')} (zh-Hans)`);
     await act(async () => {
-      language.value = 'zh-Hans';
-      language.dispatchEvent(new window.Event('change', { bubbles: true }));
       [...document.querySelectorAll('button')]
         .find((button) => button.textContent === m.condition_languages_add())!
         .click();

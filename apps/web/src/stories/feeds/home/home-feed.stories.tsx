@@ -13,7 +13,7 @@ import {
   homeQuestionStoryPage,
 } from '../../../kernel/fake/home-feed-stories';
 import { interfaceThreadTitle } from '../../../kernel/fake/realm-home-interface';
-import { selectSharedOption } from '../../shared-select-interaction';
+import { selectSharedOption } from '../../support/shared-select-interaction';
 
 const meta = {
   title: 'Feeds/Home/Home Feed',
@@ -92,7 +92,7 @@ export const SignedIn: Story = {
 
 export const MemberStreamReturn: Story = {
   name: 'Interaction · Following and back to reading',
-  tags: ['interaction'],
+  tags: ['!dev', 'interaction'],
   render: memberHome,
   play: async (context) => {
     await pageReady(context);
@@ -119,7 +119,7 @@ export const MemberStreamReturn: Story = {
 
 export const OutlineInteraction: Story = {
   name: 'Interaction · jump to a conversation',
-  tags: ['interaction'],
+  tags: ['!dev', 'interaction'],
   render: memberHome,
   play: async (context) => {
     await pageReady(context);
@@ -142,7 +142,7 @@ export const OutlineInteraction: Story = {
 
 export const ContinuationInteraction: Story = {
   name: 'Interaction · member continuation',
-  tags: ['interaction'],
+  tags: ['!dev', 'interaction'],
   render: memberHome,
   play: async (context) => {
     await pageReady(context);
@@ -165,7 +165,13 @@ export const SignedOut: Story = {
   play: async (context) => {
     await pageReady(context);
     const canvas = within(context.canvasElement);
-    await canvas.findByRole('heading', { name: bookSummary(book.id, getLocale()).label.value });
+    const work = bookSummary(book.id, getLocale());
+    const title = await canvas.findByRole('heading', { name: work.label.value });
+    const row = title.closest('li')!;
+    const credit = work.cover?.credit;
+    if (!credit?.via) throw new Error('Expected a credited cover in the shared book fixture');
+    await expect(row).not.toHaveTextContent(credit.rightsHolder);
+    await expect(within(row).queryByRole('link', { name: credit.via.name })).toBeNull();
     await expect(canvas.queryByRole('link', { name: m.collection_viewer_heading() })).toBeNull();
     await expect(within(context.canvasElement).queryByRole('button', { name: m.home_feed_following() })).toBeNull();
   },
@@ -190,7 +196,7 @@ export const LongTitle: Story = {
 
 export const GuestLibrary: Story = {
   name: 'Interaction · guest Library return',
-  tags: ['interaction'],
+  tags: ['!dev', 'interaction'],
   render: () => (
     <PageStory
       visitor="Signed Out"
@@ -252,7 +258,7 @@ export const PartialSources: Story = {
 };
 export const PartialSourcesRetryInteraction: Story = {
   name: 'Interaction · partial sources retry',
-  tags: ['interaction'],
+  tags: ['!dev', 'interaction'],
   render: () => <PageStory visitor="Signed In" path={pagePaths.home} homeFeedFixture="partial" />,
   play: async (context) => {
     await pageReady(context);

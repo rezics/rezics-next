@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
@@ -9,25 +10,15 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const window = new Window({ url: 'https://site.test/en/my/zones' });
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
+const restoreDomGlobals = installReactGlobals(window, {
   HTMLButtonElement: window.HTMLButtonElement,
-  Element: window.Element,
-  Node: window.Node,
   DocumentFragment: window.DocumentFragment,
   MutationObserver: window.MutationObserver,
   ResizeObserver: window.ResizeObserver,
   getComputedStyle: window.getComputedStyle.bind(window),
   requestAnimationFrame: window.requestAnimationFrame.bind(window),
   cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 
 const { createRoot } = await import('react-dom/client');
 const { ZonesOwnerWorkspace } = await import('../src/features/zones/manage/workspace');
@@ -36,10 +27,7 @@ const { m } = await import('../src/paraglide/messages.js');
 
 afterAll(async () => {
   await window.happyDOM.close();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 
 test('active and trash supplied summaries share item semantics while keeping native destinations independent', () => {
@@ -78,9 +66,7 @@ test('active and trash supplied summaries share item semantics while keeping nat
     expect(actions?.querySelector(`a[href="/${locale}/zones/${fixtureZoneId}"]`)?.textContent).toBe(
       m.zones_owner_open({}, options),
     );
-    expect(actions?.querySelector(`a[href="/${locale}/my/zones/${fixtureZoneId}/edit"]`)?.textContent).toBe(
-      m.zones_owner_configure({}, options),
-    );
+    expect(active.querySelectorAll(`a[href="/${locale}/my/zones/${fixtureZoneId}/edit"]`)).toHaveLength(1);
     expect(actions?.querySelector('button')?.disabled).toBe(false);
     expect(active.querySelector('[data-content-item-slot="metadata"]')?.textContent).toContain(
       m.zones_owner_private({}, options),
@@ -106,7 +92,9 @@ test('active and trash supplied summaries share item semantics while keeping nat
       const expired = render(true, expiredDeadline);
       expect(expired.querySelector('a')).toBeNull();
       expect(expired.querySelector('[data-content-item-slot="actions"] button')?.disabled).toBe(true);
-      expect(expired.querySelector('[role="status"]')?.textContent).toBe(m.zones_owner_expired({}, options));
+      expect(expired.querySelector('[role="status"]')?.textContent).toBe(
+        expiredDeadline ? m.zones_owner_expired({}, options) : m.zone_editor_option_unavailable({}, options),
+      );
     }
 
     zone.labels = {} as typeof zone.labels;

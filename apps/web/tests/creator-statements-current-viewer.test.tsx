@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, StrictMode, type ComponentType } from 'react';
@@ -22,25 +23,7 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const window = new Window({ url: 'https://site.test/en/creator/statements' });
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
-  Element: window.Element,
-  Node: window.Node,
-  Document: window.Document,
-  DocumentFragment: window.DocumentFragment,
-  MutationObserver: window.MutationObserver,
-  ResizeObserver: window.ResizeObserver,
-  getComputedStyle: window.getComputedStyle.bind(window),
-  requestAnimationFrame: window.requestAnimationFrame.bind(window),
-  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+const restoreDomGlobals = installLayoutGlobals(window);
 const A = creatorStatementFixture.creatorAccountId;
 const B = '019a2100-0000-7000-8000-000000000021';
 const cookie = `__Host-rezics_session=${'a'.repeat(43)}`;
@@ -83,10 +66,7 @@ setLocale('en', { reload: false });
 afterAll(async () => {
   mock.restore();
   await window.happyDOM.close();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 type CurrentRead = CreatorStatementsCurrentRead<CreatorStatementsData | CreatorStatementData>;
 function list(viewer = A, cursor: string | null = null, locale = 'en'): CreatorStatementsCurrentRead {
@@ -288,8 +268,11 @@ test('mounted actual routes keep only current viewer/address data across hydrati
   const { Route: ListRoute } = await import('../src/routes/creator/statements/index');
   const { Route: DetailRoute } = await import('../src/routes/creator/statements/$id');
   const { requireSignedIn } = await import('../src/session/guard');
-  expect(ListRoute.options.beforeLoad).toBe(requireSignedIn);
-  expect(DetailRoute.options.beforeLoad).toBe(requireSignedIn);
+  for (const route of [ListRoute, DetailRoute]) {
+    expect(route.options.beforeLoad).toBe(requireSignedIn);
+    expect(route.options.gcTime).toBe(0);
+    expect(route.options.staticData?.publicCache).not.toBe(true);
+  }
   const pending: (ReturnType<typeof deferred<CurrentRead>> & { address: CreatorStatementsAddress })[] = [];
   const enqueue = (address: CreatorStatementsAddress) => {
     const work = { ...deferred<CurrentRead>(), address };

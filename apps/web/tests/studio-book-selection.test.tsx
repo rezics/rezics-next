@@ -1,9 +1,10 @@
 import { expect, spyOn, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { BookOrganizer } from '../src/studio/book-organizer';
+import { BookPublicationSelection } from '../src/studio/book-publication-selection';
 import type { BookOrganizerPort, BookPlacement, BookStructure, StudioPort } from '../src/studio/contract';
 import { StudioController } from '../src/studio/controller';
+import { renderedDocument } from './support/rendered-document';
 
 const exact = { postId: 'post', revisionId: 'pinned', sha256: 'a'.repeat(64) };
 const part = (occurrenceId: string, parentOccurrenceId: string | null = null): BookPlacement => ({
@@ -162,18 +163,17 @@ test('shared release checkboxes show empty, mixed and checked chapter counts, in
   const f = fixture();
   const markup = () =>
     renderToStaticMarkup(
-      createElement(BookOrganizer, {
+      createElement(BookPublicationSelection, {
         controller: f.controller,
         state: f.controller.snapshot(),
-        onOpen: () => {},
-        onOrganize: () => {},
       }),
     );
   expect(markup()).toContain('0 of 3 chapters selected');
   f.controller.toggleOccurrence('deep', true);
   expect(markup()).toContain('1 of 2 chapters selected');
-  expect(markup().match(/aria-checked="mixed"/g)).toHaveLength(2);
-  expect(markup()).toMatch(/<[^>]*aria-checked="false"[^>]*disabled=""/);
+  const partial = renderedDocument(markup());
+  expect(partial.querySelectorAll('[aria-checked="mixed"]')).toHaveLength(2);
+  expect(partial.querySelector('[aria-checked="false"][disabled]')).not.toBeNull();
   f.controller.selectBookChapters(null, true);
   expect(markup()).toContain('3 of 3 chapters selected');
   expect(markup()).not.toContain('aria-checked="mixed"');

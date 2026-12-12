@@ -1,17 +1,17 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { normalizeDocument } from '@rezics/document';
+import { moderationBearers, moderationRequests, moderationScopes, snapshot } from './support/moderation-http.ts';
+import { grantGlobalDiscussion } from './support/discussion-standing.ts';
+import { installRealmMember, provisionNativeDiscussionPlace } from './support/native-board-host.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { customMethod } from '../../src/http/custom-method.ts';
-import { isProblemSchema, openApiDocument } from '../../src/http/openapi.ts';
+import { committedOpenApi } from '../support/committed-openapi.ts';
+import { isProblemSchema } from '../../src/http/openapi.ts';
 import { actionCatalogue, SESSION_HEADER } from '../../src/http/request.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
-import resourceRoles from '../../src/access/resource-roles.json';
-import { resourceRoleCatalogue } from '../../src/access/resource-roles.ts';
-import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
-import { bundledRelease } from '@rezics/definitions/bundled';
+import { GLOBAL_CONTEXT } from '../../src/semantic/contract/global-context.ts';
 import { standingFixture } from '../access/standing-fixture.ts';
 import { checkGrowth, openGrowthDatabase, seed } from '../support/growth.ts';
 import { seedReportGrowth, type ReportGrowthRow } from './support/report-growth.ts';
@@ -20,15 +20,6 @@ import { configureTestReceiptKeys, testReceiptKeys } from '../support/receipt-ke
 const routeKey = new Uint8Array(32).fill(17);
 const tokens = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(18)]]) };
 const receiptKeys = testReceiptKeys();
-const snapshot = (text: string) =>
-  normalizeDocument({
-    version: 'rezics-document-v1',
-    profile: 'text',
-    doc: {
-      type: 'doc',
-      content: [{ type: 'paragraph', attrs: { id: 'moderation-paragraph' }, content: [{ type: 'text', text }] }],
-    },
-  });
 
 // These assertions exercise the shared Access implementation, including the
 // built-in content owner roles. Auth issuance is the existing standing fixture.
@@ -36,50 +27,17 @@ describe('moderation HTTP with migrated storage and current Access', () => {
   let db: Awaited<ReturnType<typeof openGrowthDatabase>>;
   let fixture: Awaited<ReturnType<typeof standingFixture>>;
   let app: ReturnType<typeof createKernel>;
-  const credentials = new Map<string, string>();
-  const boardId = newId(0x4321);
-  let boardSchemeId: string;
-  let boardConceptId: string;
+  let call: ReturnType<typeof moderationRequests>['call'];
+  let create: ReturnType<typeof moderationRequests>['create'];
+  let credentials: Map<string, string>;
+  let boardId: string;
   const reason = { reason: 'Policy violation' };
 
   beforeAll(async () => {
     db = await openGrowthDatabase();
-    fixture = await standingFixture([
-      'realm:read',
-      'realm:manage',
-      'realm:ban',
-      'realm:publish',
-      'realm:participate',
-      'realm:join',
-
-      'realm:create',
-      'statement:propose',
-      'board:create',
-      'account:read',
-    ]);
-    const catalogue = resourceRoleCatalogue(fixture.access);
-    if (!catalogue) throw new Error('Fixture Access has no resource role catalogue');
-    const roles = catalogue.roles as Map<string, readonly string[]>;
-    for (const [role, actions] of Object.entries(resourceRoles.roles)) roles.set(role, actions);
-    const types = catalogue.types as Map<string, Readonly<{ owner?: string; standing: readonly string[] }>>;
-    for (const [type, definition] of Object.entries(resourceRoles.types)) types.set(type, definition);
-    await fixture.reset();
-    const authenticate = fixture.access.authenticate;
-    let issued = '';
-    fixture.access.authenticate = (token, boundary) => {
-      issued = token;
-      return authenticate(token, { ...boundary, pool: db.pool });
-    };
-    try {
-      for (const id of [fixture.actor, fixture.principal, fixture.recipient]) {
-        await fixture.context(id);
-        credentials.set(id, issued);
-      }
-    } finally {
-      fixture.access.authenticate = authenticate;
-    }
+    fixture = await standingFixture([...moderationScopes, 'realm:create', 'context:read'], db.pool);
+    credentials = await moderationBearers(fixture, 'all');
     configureTestReceiptKeys(db.pool, receiptKeys);
-    await bootstrapRelease(db.pool, bundledRelease);
     app = createKernel({
       pool: db.pool,
       routeKey,
@@ -88,103 +46,32 @@ describe('moderation HTTP with migrated storage and current Access', () => {
       access: fixture.access,
       writeRate: createWriteRateLimiter({ secret: 'moderation-http-fixture-secret-at-least-32-bytes' }),
     });
-    for (const action of [ 'realm:create'])
-      await fixture.grant(fixture.actor, action, PLATFORM_RESOURCE);
-    for (const action of ['subject:create', 'subject:read', 'statement:propose'])
-      await fixture.grant(fixture.actor, action, { route: 0, id: GLOBAL_CONTEXT });
-    const scheme = await call('POST', '/v1/subjects', {
-      type: 'skos:ConceptScheme',
-      labels: { en: 'Moderation board scheme' },
-    });
-    expect(scheme.response.status).toBe(201);
-    boardSchemeId = scheme.body.subject.id;
-    const concept = await call('POST', '/v1/subjects', {
-      type: 'skos:Concept',
-      labels: { en: 'Moderation board concept' },
-      statements: {
-        'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: boardSchemeId } }],
-      },
-    });
-    expect(concept.response.status).toBe(201);
-    boardConceptId = concept.body.subject.id;
-    await db.admin.query(
-      `INSERT INTO content.board
-       (route,board_id,subject_id,title,visibility,security_revision,recorded_transaction_id)
-       VALUES ($1,$2,$3,'Moderation board','published',1,$4)`,
-      [routeOf(boardId), boardId, newId(0x6789), randomUUID()],
-    );
-    await fixture.grant(fixture.actor, 'thread:create', { route: routeOf(boardId)!, id: boardId });
-    await fixture.grant(fixture.actor, 'board:read', { route: routeOf(boardId)!, id: boardId });
-    // Author erasure initiation requires the initiator's own account read as well as post:erase.
-    await fixture.grant(fixture.actor, 'account:read', { route: routeOf(fixture.actor)!, id: fixture.actor });
+    ({ call, create } = moderationRequests(app, fixture.actor, credentials));
+    boardId = await grantGlobalDiscussion(fixture);
+    await fixture.grant(fixture.actor, 'realm:create', PLATFORM_RESOURCE);
+    await fixture.grant(fixture.actor, 'context:read', { route: 0, id: GLOBAL_CONTEXT });
   });
   afterAll(async () => {
     await fixture?.close();
     await db?.close();
   });
 
-  async function call(
-    method: string,
-    path: string,
-    body?: unknown,
-    key: string = randomUUID(),
-    account: string | null = fixture.actor,
-    head?: string,
-  ) {
-    const response = await app.handle(
-      new Request(`http://kernel.test${path}`, {
-        method,
-        headers: {
-          ...(account === null ? {} : { authorization: `Bearer ${credentials.get(account)}` }),
-          ...(method === 'GET' ? {} : { 'idempotency-key': JSON.stringify(key) }),
-          ...(head === undefined ? {} : { 'if-match': JSON.stringify(head) }),
-          ...(body === undefined ? {} : { 'content-type': 'application/json' }),
-        },
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-      }),
+  async function createRealm(label: string) {
+    const place = await provisionNativeDiscussionPlace(
+      app,
+      db.pool,
+      { bearer: credentials.get(fixture.actor)! },
+      {
+        label,
+        origin: 'http://kernel.test',
+      },
     );
-    return { response, body: await response.json() };
-  }
-  async function create(text = 'Authored erasure sentinel', targetBoard = boardId) {
-    const result = await call('POST', '/v1/threads', {
-      title: 'Erasure title sentinel',
-      body: snapshot(text),
-      licence: 'MIT',
-      subjectIds: [],
-      boardId: targetBoard,
-      visibility: 'published',
-    });
-    expect(result.response.status).toBe(201);
-    return result.body.thread;
-  }
-  async function createRealmBoard(title: string) {
-    const created = await call('POST', '/v1/realms', {
-
-      title,
-      summary: `${title} summary`,
-      visibility: 'public',
-      contextId: GLOBAL_CONTEXT,
-    });
-    expect(created.response.status).toBe(201);
-    const realmId = created.body.realm.realmId as string;
-    const realmRoute = routeOf(realmId)!;
-    await fixture.grant(fixture.actor, 'realm:participate', { route: realmRoute, id: realmId });
-    const selectedScheme = await call(
-      'PUT',
-      `/v1/realms/${realmId}/boardScheme`,
-      { schemeId: boardSchemeId },
-      undefined,
-      fixture.actor,
-      created.body.realm.headRevisionId,
-    );
-    expect(selectedScheme.response.status).toBe(200);
-    const createdBoard = await call('POST', `/v1/realms/${realmId}/audiences`, {
-      conceptId: boardConceptId,
-      title: `${title} board`,
-      visibility: 'published',
-    });
-    expect(createdBoard.response.status).toBe(201);
-    return { realmId, route: realmRoute, boardId: createdBoard.body.board.id as string };
+    await installRealmMember(db.pool, place.realmId, fixture.actor);
+    const resource = { route: routeOf(place.realmId)!, id: place.realmId };
+    await fixture.grant(fixture.actor, 'realm:participate', resource);
+    await fixture.grant(fixture.actor, 'thread:create', resource);
+    await fixture.grant(fixture.actor, 'board:read', { route: resource.route, id: place.policyId });
+    return place;
   }
   async function grantRealmRole(
     realmId: string,
@@ -213,9 +100,9 @@ describe('moderation HTTP with migrated storage and current Access', () => {
   }
 
   test('AIP takedown and erasure methods use shared helper and current authorization', async () => {
-    const document = openApiDocument(app);
+    const document = committedOpenApi();
     const actions = actionCatalogue(app);
-    for (const kind of ['boards', 'threads', 'posts']) {
+    for (const kind of ['threads', 'posts']) {
       const internal = customMethod(`/v1/${kind}/:id`, 'takeDown');
       expect(app.routes.filter((route) => route.method === 'POST' && route.path === internal)).toHaveLength(1);
       const operation = document.paths[`/v1/${kind}/{id}:takeDown`]?.post;
@@ -271,12 +158,12 @@ describe('moderation HTTP with migrated storage and current Access', () => {
   });
 
   test('Realm owners and moderators can take down only content in their Realm', async () => {
-    const realmA = await createRealmBoard('Moderation Realm A');
-    const realmB = await createRealmBoard('Moderation Realm B');
+    const realmA = await createRealm('Moderation A');
+    const realmB = await createRealm('Moderation B');
     await grantRealmRole(realmA.realmId, fixture.principal, 'community.realm.moderator');
     await grantRealmRole(realmA.realmId, fixture.recipient, 'community.realm.member');
 
-    const ownerThread = await create('Realm owner target', realmA.boardId);
+    const ownerThread = await create('Realm owner target', realmA.realmId);
     const ownerThreadTakedown = await call(
       'POST',
       `/v1/threads/${ownerThread.id}:takeDown`,
@@ -294,8 +181,8 @@ describe('moderation HTTP with migrated storage and current Access', () => {
     );
     expect(ownerPostTakedown.response.status).toBe(200);
 
-    const moderatorThread = await create('Realm moderator target', realmA.boardId);
-    const memberThread = await create('Realm member target', realmA.boardId);
+    const moderatorThread = await create('Realm moderator target', realmA.realmId);
+    const memberThread = await create('Realm member target', realmA.realmId);
     for (const target of [memberThread.id, memberThread.firstPost.id]) {
       const denied = await call(
         'POST',
@@ -323,10 +210,10 @@ describe('moderation HTTP with migrated storage and current Access', () => {
     );
     expect(moderatorPostTakedown.response.status).toBe(200);
 
-    const outsideThread = await create('Realm B readable target', realmB.boardId);
+    const outsideThread = await create('Realm B readable target', realmB.realmId);
     await grant(realmB.realmId, 'realm:read', fixture.principal);
     for (const [id, action] of [
-      [realmB.boardId, 'board:read'],
+      [realmB.policyId, 'board:read'],
       [outsideThread.id, 'thread:read'],
       [outsideThread.firstPost.id, 'post:read'],
     ] as const)
@@ -446,11 +333,11 @@ describe('moderation HTTP with migrated storage and current Access', () => {
   });
 
   test('checkGrowth proves the declared three-scale machine-independent bound', async () => {
-    const realm = await createRealmBoard('Growth measurement Realm');
+    const realm = await createRealm('Growth measurement');
     await grantRealmRole(realm.realmId, fixture.principal, 'community.realm.moderator');
     // One warm-up and five measured commands per scale, all starting published at revision 1.
     // Prepare every target before the first scale so target creation is not another growth axis.
-    const thread = await create('Fixed measured content', realm.boardId);
+    const thread = await create('Fixed measured content', realm.realmId);
     const targets: { id: string; route: number }[] = [thread];
     const templateThread = (
       await db.admin.query('SELECT * FROM content.thread WHERE route=$1 AND thread_id=$2', [thread.route, thread.id])
@@ -560,7 +447,8 @@ describe('moderation HTTP with migrated storage and current Access', () => {
                   {
                     ...metadata,
                     thread_id: newId(thread.route),
-                    board_id: realm.boardId,
+                    board_id: realm.policyId,
+                    publication_place_id: realm.realmId,
                     title: 'Unrelated thread',
                     first_post_id: null,
                   },
@@ -584,7 +472,7 @@ describe('moderation HTTP with migrated storage and current Access', () => {
                     search_text: 'Unrelated distractor bytes',
                     licence: 'MIT',
                     subject_ids: [],
-                    board_id: realm.boardId,
+                    board_id: realm.policyId,
                     availability: 'available',
                     recorded_transaction_id: transaction,
                   },

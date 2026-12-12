@@ -4,7 +4,6 @@ import { CoverCard, CoverRow } from '@rezics/ui/cover-card';
 import type { MenuEntry } from '@rezics/ui/menu';
 import { ArrowLeftIcon, CalendarCheckIcon, ChevronRightIcon } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
-import { CoverCredit } from '../shell/cover-credit';
 import { RealmMembership } from './realm-membership';
 import { RealmHomeActions, type RealmFollowSession } from './realm-home-actions';
 import { RealmCategories } from './realm-community/categories';
@@ -47,7 +46,7 @@ import {
   type RealmClaimRead,
   type RealmClaimSnapshot,
 } from './realm-claim';
-import { RealmHomeDetails, RealmHomeHeader } from './realm-home-header';
+import { RealmHomeDetails, RealmHomeHeader, RealmImageSources } from './realm-home-header';
 import type { ReadingScheduleEntry } from './reading-schedule';
 import { ReadingScheduleView } from './reading-schedule-view';
 import { RealmCatalogueCurrent } from './realm-catalogue-current';
@@ -108,6 +107,29 @@ function NextReadingMeeting({
       </span>
       <ChevronRightIcon aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
     </RealmPageLink>
+  );
+}
+
+function RealmAboutPreview({ realm, navigation }: { realm: RealmHome; navigation: RealmPageNavigation }) {
+  if (realm.presentation?.state === 'hidden') return null;
+  const community = realm.presentation?.state === 'available' ? realm.presentation.value : null;
+  const introduction = (community ? community.description : realm.summary)?.trim();
+  const hasRules = community?.rules.state === 'available';
+  if (!introduction && !hasRules) return null;
+  return (
+    <div className="space-y-2 px-2 py-2">
+      <h2 className="text-base font-semibold">{m.realm_view_about()}</h2>
+      {introduction ? (
+        <p dir="auto" className="line-clamp-3 text-sm leading-relaxed whitespace-pre-wrap text-muted-foreground">
+          {introduction}
+        </p>
+      ) : null}
+      {hasRules ? (
+        <RealmPageLink navigation={navigation} to="about" rules className="inline-flex min-h-9 items-center text-sm">
+          {m.board_community_rules()}
+        </RealmPageLink>
+      ) : null}
+    </div>
   );
 }
 
@@ -244,12 +266,7 @@ function Published({
                 )}
                 cover={{ subject: cover, cover: subject.cover, src: application.coverSrc }}
                 title={cover.title}
-                secondary={
-                  <>
-                    {subject.typeName}
-                    <CoverCredit cover={subject.cover} locale={locale} />
-                  </>
-                }
+                secondary={subject.typeName}
                 menuLabel={m.realm_publication_actions({ title: cover.title })}
                 {...(editable
                   ? {
@@ -899,10 +916,7 @@ function RealmHome({
               {hasCatalogue ? (
                 <RealmReadingPreview application={application} realm={page.realm} navigation={navigation} />
               ) : null}
-              <div className="space-y-3 px-2 py-2">
-                <h2 className="text-base font-semibold">{m.realm_view_about()}</h2>
-                <RealmHomeDetails realm={page.realm} summary />
-              </div>
+              <RealmAboutPreview realm={page.realm} navigation={navigation} />
             </FeedInformationSidebar>
           </CommunityFeedLayout>
         ) : null}
@@ -911,7 +925,7 @@ function RealmHome({
             <h2 id="realm-about-heading" className="text-2xl font-semibold">
               {m.realm_view_about()}
             </h2>
-            <RealmHomeDetails realm={page.realm} summary showBanner rulesTarget />
+            <RealmHomeDetails realm={page.realm} about />
             {readingSchedule !== undefined ? (
               <ReadingScheduleView
                 schedule={readingSchedule}
@@ -964,6 +978,7 @@ function RealmHome({
           {...(realmClaimAdapter ? { adapter: realmClaimAdapter } : {})}
         />
       ) : null}
+      {showCommunity && (!visit || currentView === 'about') ? <RealmImageSources realm={page.realm} /> : null}
     </article>
   );
 }

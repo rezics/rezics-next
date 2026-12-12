@@ -15,7 +15,10 @@ import type {
 const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
-const browser = new Window({ url: 'https://site.test/en/audiences/board-a?sort=new' });
+const realm = '01900000-0000-7000-8000-000000000001';
+const otherRealm = '01900000-0000-7000-8000-000000000002';
+const discussions = `/en/realms/${realm}/discussions?sort=active`;
+const browser = new Window({ url: `https://site.test${discussions}` });
 const originalGlobals = new Map<string, PropertyDescriptor | undefined>();
 for (const [key, value] of Object.entries({
   window: browser,
@@ -45,10 +48,10 @@ const page = (
 });
 
 const baseline: BoardWatchControlProps = {
-  boardId: 'board-a',
-  returnTo: '/en/audiences/board-a?sort=new&cursor=return-here',
+  boardId: realm,
+  returnTo: `${discussions}&cursor=return-here`,
   session: { state: 'signed-in', subject: 'reader-a', csrfToken: 'csrf-original' },
-  authority: { key: 'board-visit-a', isCurrent: () => true },
+  authority: { key: 'realm-visit-a', isCurrent: () => true },
 };
 
 let host: HTMLDivElement;
@@ -99,7 +102,7 @@ afterAll(() => {
   }
 });
 
-test('Board page watch uses the admitted revision and separates the original acknowledgement from current state', async () => {
+test('realm discussion watch uses the admitted revision and separates the original acknowledgement from current state', async () => {
   const reads: BoardWatchReadRequest[] = [];
   const commands: BoardWatchCommand[] = [];
   let readNumber = 0;
@@ -107,9 +110,9 @@ test('Board page watch uses the admitted revision and separates the original ack
     async read(request) {
       reads.push(request);
       readNumber++;
-      if (readNumber === 1) return { kind: 'current', page: page('board-a', false, 7) };
-      if (readNumber === 2) return { kind: 'current', page: page('board-a', true, 8) };
-      return { kind: 'current', page: page('board-a', false, 9) };
+      if (readNumber === 1) return { kind: 'current', page: page(realm, false, 7) };
+      if (readNumber === 2) return { kind: 'current', page: page(realm, true, 8) };
+      return { kind: 'current', page: page(realm, false, 9) };
     },
     async set(command) {
       commands.push(command);
@@ -127,7 +130,7 @@ test('Board page watch uses the admitted revision and separates the original ack
   expect(commands).toHaveLength(1);
   expect(Object.isFrozen(commands[0])).toBe(true);
   expect(commands[0]).toMatchObject({
-    boardId: 'board-a',
+    boardId: realm,
     accountId: 'reader-a',
     csrfToken: 'csrf-original',
     watching: true,
@@ -151,9 +154,9 @@ test('Board page watch uses the admitted revision and separates the original ack
   expect(host.textContent).not.toContain(m.board_watch_current_watching());
 });
 
-test('denied advice and unavailable reads preserve read-only Board content with a separate state retry', async () => {
+test('denied advice and unavailable reads preserve a read-only watch control with a separate state retry', async () => {
   for (const result of [
-    { kind: 'current' as const, page: page('board-a', false, 2, 'denied') },
+    { kind: 'current' as const, page: page(realm, false, 2, 'denied') },
     { kind: 'unavailable' as const },
   ]) {
     const native: BoardWatchNative = {
@@ -179,7 +182,7 @@ test('a revision conflict requires explicit current-state inspection', async () 
   const native: BoardWatchNative = {
     async read() {
       reads++;
-      return reads === 1 ? { kind: 'conflict' } : { kind: 'current', page: page('board-a', false, 4) };
+      return reads === 1 ? { kind: 'conflict' } : { kind: 'current', page: page(realm, false, 4) };
     },
     async set() {
       throw new Error('a conflicted state must not start a command');
@@ -201,7 +204,7 @@ test('after a command conflict, inspection replaces the stale notice with curren
   const native: BoardWatchNative = {
     async read() {
       reads++;
-      return { kind: 'current', page: page('board-a', reads > 1, reads === 1 ? 7 : 9) };
+      return { kind: 'current', page: page(realm, reads > 1, reads === 1 ? 7 : 9) };
     },
     async set(command) {
       commands.push(command);
@@ -228,7 +231,7 @@ test('after a command conflict, inspection replaces the stale notice with curren
   expect(commands[1]?.idempotencyKey).not.toBe(commands[0]?.idempotencyKey);
 });
 
-test('signed-out readers get a safe Board return and make no private request', async () => {
+test('signed-out readers get a safe realm discussion return and make no private request', async () => {
   let reads = 0;
   const native: BoardWatchNative = {
     async read() {
@@ -246,7 +249,7 @@ test('signed-out readers get a safe Board return and make no private request', a
   expect(link?.getAttribute('href')).toBe(`/auth/sign-in?return_to=${encodeURIComponent(baseline.returnTo)}`);
 });
 
-test('retiring a Board page visit rejects its late watch receipt and keeps the replacement authority', async () => {
+test('retiring a realm discussion visit rejects its late watch receipt and keeps the replacement authority', async () => {
   let release!: (result: Awaited<ReturnType<BoardWatchNative['set']>>) => void;
   const late = new Promise<Awaited<ReturnType<BoardWatchNative['set']>>>((resolve) => (release = resolve));
   let releaseRead!: (result: Awaited<ReturnType<BoardWatchNative['read']>>) => void;
@@ -256,7 +259,7 @@ test('retiring a Board page visit rejects its late watch receipt and keeps the r
   const native: BoardWatchNative = {
     async read(request) {
       reads.push(request.boardId);
-      return request.boardId === 'board-b' ? nextRead : { kind: 'current', page: page(request.boardId, false, 5) };
+      return request.boardId === otherRealm ? nextRead : { kind: 'current', page: page(request.boardId, false, 5) };
     },
     async set(command) {
       commands.push(command);
@@ -271,8 +274,9 @@ test('retiring a Board page visit rejects its late watch receipt and keeps the r
     render(
       {
         ...baseline,
-        boardId: 'board-b',
-        authority: { key: 'board-visit-b', isCurrent: () => true },
+        boardId: otherRealm,
+        returnTo: `/en/realms/${otherRealm}/discussions`,
+        authority: { key: 'realm-visit-b', isCurrent: () => true },
         native,
       },
       true,
@@ -285,11 +289,11 @@ test('retiring a Board page visit rejects its late watch receipt and keeps the r
     expect(host.textContent).toContain(m.board_watch_checking());
     expect(host.textContent).not.toContain(m.board_watch_command_acknowledged());
 
-    releaseRead({ kind: 'current', page: page('board-b', true, 5) });
+    releaseRead({ kind: 'current', page: page(otherRealm, true, 5) });
     await settle();
-    expect(reads).toEqual(['board-a', 'board-b']);
+    expect(reads).toEqual([realm, otherRealm]);
     expect(commands).toHaveLength(1);
-    expect(commands[0]?.boardId).toBe('board-a');
+    expect(commands[0]?.boardId).toBe(realm);
     expect(host.textContent).toContain(m.board_watch_current_watching());
     expect(host.textContent).not.toContain(m.board_watch_command_acknowledged());
     expect(errors.mock.calls.flat().join(' ')).not.toContain('while rendering a different component');
@@ -298,7 +302,7 @@ test('retiring a Board page visit rejects its late watch receipt and keeps the r
   }
 });
 
-test('an unavailable watch session can reload the exact current Board without reading or writing Watch', async () => {
+test('an unavailable watch session can reload the exact discussion listing without reading or writing Watch', async () => {
   let reads = 0;
   let writes = 0;
   const native: BoardWatchNative = {
@@ -312,7 +316,7 @@ test('an unavailable watch session can reload the exact current Board without re
     },
   };
   const original = browser.location.href;
-  browser.history.replaceState(null, '', '/en/audiences/board-a?sort=new&cursor=return-here#discussions');
+  browser.history.replaceState(null, '', `${baseline.returnTo}#discussions`);
   const current = browser.location.href;
   const reload = spyOn(browser.location, 'reload').mockImplementation(() => {});
   try {

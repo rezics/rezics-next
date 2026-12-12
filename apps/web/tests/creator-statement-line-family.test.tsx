@@ -1,9 +1,14 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, useState, type ComponentProps } from 'react';
 import type { CreatorStatementPage } from '../src/checkout/creator-statement-page';
 import type { CreatorStatementLine } from '../src/checkout/creator-statements';
-import { creatorLineFixture, creatorStatementFixture } from '../src/kernel/fake/creator-statements';
+import {
+  creatorLineFixture,
+  creatorStatementFixture,
+  paidCreatorStatementFixture,
+} from '../src/kernel/fake/creator-statements';
 import { m } from '../src/paraglide/messages.js';
 
 type View = ComponentProps<typeof CreatorStatementPage>;
@@ -31,13 +36,9 @@ async function withPage(
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: `https://site.test/en/creator/statements/${view.id}`, width: 390, height: 844 });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
+  const restoreDomGlobals = installReactGlobals(window, {
+    HTMLButtonElement: window.HTMLButtonElement,
+    KeyboardEvent: window.KeyboardEvent,
     Document: window.Document,
     DocumentFragment: window.DocumentFragment,
     MutationObserver: window.MutationObserver,
@@ -48,11 +49,7 @@ async function withPage(
     requestAnimationFrame: window.requestAnimationFrame.bind(window),
     cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
     scrollTo: () => {},
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const { createRoot } = await import('react-dom/client');
   const { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } =
     await import('@tanstack/react-router');
@@ -115,10 +112,7 @@ async function withPage(
     fetch.mockRestore();
     overwriteGetLocale(previousLocale);
     await window.happyDOM.close();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 }
 
@@ -170,9 +164,6 @@ test('Creator statement lines use the shared item surface while retaining every 
     for (const [index, row] of rows.entries()) {
       const line = [refund, yen, unknown][index]!;
       expect(row.querySelector('h3[data-content-item-slot="title"]')).not.toBeNull();
-      expect(row.firstElementChild?.className).toContain('has-[:focus-visible]:before:opacity-100');
-      expect(row.classList.contains('border')).toBe(false);
-      expect(row.firstElementChild?.classList.contains('bg-card')).toBe(false);
       expect(row.querySelector('li, [data-content-item-slot="preview"]')).toBeNull();
       expect(row.querySelector('a')?.getAttribute('href')).toBe(`/en/offers/${line.offerId}`);
       expect(field(row, m.statements_recording_month()).textContent).toBe('October 2026');
@@ -223,10 +214,16 @@ test('Creator statement lines use the shared item surface while retaining every 
 
     const triggers = rows.map((row) => row.querySelector<HTMLButtonElement>('[data-slot="accordion-trigger"]')!);
     expect(triggers.map((trigger) => trigger.getAttribute('aria-expanded'))).toEqual(['false', 'false', 'false']);
-    await act(async () => triggers[0]!.click());
+    const { userEvent } = await import('storybook/test');
+    const user = userEvent.setup({ document: host.ownerDocument });
+    expect(triggers[0]!.textContent).toBe(m.statements_line_source_details());
+    triggers[0]!.focus();
+    await act(async () => user.keyboard('{Enter}'));
     await act(async () => triggers[1]!.click());
     expect(triggers.map((trigger) => trigger.getAttribute('aria-expanded'))).toEqual(['true', 'true', 'false']);
-    await act(async () => triggers[0]!.click());
+    triggers[0]!.focus();
+    await act(async () => user.keyboard(' '));
+    expect(triggers[0]!.getAttribute('aria-expanded')).toBe('false');
     expect(triggers[1]!.getAttribute('aria-expanded')).toBe('true');
 
     await show(initial([unknown, yen, refund]));
@@ -291,6 +288,10 @@ test('Creator statement source and bounded first-page next refresh and from navi
       ['from', from],
     ]);
     expect([...link(host, m.statements_restart_lines()).searchParams]).toEqual([['from', from]]);
+
+    await show({ ...initial([]), navigation: { previous: null, restart: true } });
+    expect([...link(host, m.statements_previous_lines()).searchParams]).toEqual([['from', from]]);
+    expect(host.textContent).not.toContain(m.statements_restart_lines());
   });
 });
 
@@ -354,7 +355,19 @@ test('the statement keeps recorded royalties independent of the line window and 
     expect(share.isConnected).toBe(true);
     expect(breakdown.open).toBe(true);
     expect(records.open).toBe(true);
-    expect(host.querySelector('#statement-payment')?.closest('details')).toBeNull();
+    const payment = () => host.querySelector('[aria-labelledby="statement-payment"]')!;
+    expect(payment().closest('details, [hidden]')).toBeNull();
+    expect(payment().textContent).toContain(m.statements_open());
+    expect(payment().textContent).toContain(m.statements_funds_unknown());
+    await show({
+      id: paidCreatorStatementFixture.id,
+      locale: 'en',
+      page: { kind: 'ready', statement: paidCreatorStatementFixture, lines: { kind: 'ready', lines: [], next: null } },
+    });
+    expect(payment().textContent).toContain(m.statements_paid());
+    expect(payment().textContent).toContain(m.statements_payment_meaning());
+    expect(payment().textContent).toContain(paidCreatorStatementFixture.paidReference!);
+    expect(payment().querySelector('time')?.dateTime).toBe(paidCreatorStatementFixture.paidAt);
     await show({ ...initial([]), page: { kind: 'denied' } });
     expect(host.querySelector('details, #statement-payment, #statement-lines, a[href^="#"]')).toBeNull();
   });

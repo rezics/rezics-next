@@ -29,7 +29,7 @@ const restoreDomGlobals = installLayoutGlobals(window, {
 });
 const { createRoot } = await import('react-dom/client');
 const { userEvent } = await import('storybook/test');
-const { selectSharedOption } = await import('../src/stories/shared-select-interaction');
+const { selectSharedOption } = await import('../src/stories/support/shared-select-interaction');
 const { ContextCreateView } = await import('../src/features/contexts/view');
 const { EditorialContextWorkspace } = await import('../src/features/catalogue/editorial-context-view');
 const { withPageVisitHost } = await import('../src/subject/page-visit-binding');

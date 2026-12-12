@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
@@ -26,29 +27,16 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const window = new Window({ url: 'https://site.test/en/realms/by-address/atlas' });
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
-  Element: window.Element,
-  HTMLElement: window.HTMLElement,
-  Node: window.Node,
+const restoreDomGlobals = installReactGlobals(window, {
   scrollTo: window.scrollTo.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 const { createRoot } = await import('react-dom/client');
 const { RealmMembership } = await import('../src/community/realm-membership');
 type Completion = import('../src/community/realm-membership').RealmMembershipCompletion;
 const { m } = await import('../src/paraglide/messages.js');
 afterAll(async () => {
   await window.happyDOM.close();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 
 test.each(['join', 'leave', 'recovery', 'survive', 'pointer', 'move', 'renew', 'background', 'outer', 'decline'])(
@@ -187,8 +175,8 @@ test('signed-out visitors get the Join action, and no control appears before the
     const join = section()?.querySelector('button');
     expect(join?.getAttribute('aria-haspopup')).toBe('dialog');
     expect(join?.textContent).toBe(m.realm_join());
-    expect(section()?.className).not.toContain('rounded-lg border');
-    expect(section()?.textContent).not.toContain('Sign in to join this Realm.');
+    expect(section()?.getAttribute('aria-label')).toBe(m.realm_membership_label());
+    expect(section()?.querySelectorAll('button')).toHaveLength(1);
   } finally {
     await act(async () => root.unmount());
     host.remove();

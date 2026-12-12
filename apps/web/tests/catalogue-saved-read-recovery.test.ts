@@ -1,3 +1,5 @@
+import { installReactGlobals } from './support/dom-globals.ts';
+import { chooseSelect, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement } from 'react';
@@ -9,13 +11,10 @@ test('A contributor retries only the failed reading after a confirmed save', asy
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://site.test/en/catalogue', width: 390, height: 844 });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
+  const restoreDomGlobals = installReactGlobals(window, {
+    HTMLInputElement: window.HTMLInputElement,
+    HTMLButtonElement: window.HTMLButtonElement,
+    DocumentFragment: window.DocumentFragment,
     Text: window.Text,
     NodeFilter: window.NodeFilter,
     DOMParser: window.DOMParser,
@@ -26,11 +25,7 @@ test('A contributor retries only the failed reading after a confirmed save', asy
     getComputedStyle: window.getComputedStyle.bind(window),
     requestAnimationFrame: window.requestAnimationFrame.bind(window),
     cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   mock.module('cloudflare:workers', () => ({ env: {} }));
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
@@ -225,11 +220,8 @@ test('A contributor retries only the failed reading after a confirmed save', asy
       );
       await Bun.sleep(10);
     });
-    await act(async () => {
-      const mode = termsControl('terms-labels-mode');
-      mode.value = 'set';
-      mode.dispatchEvent(new window.Event('change', { bubbles: true }));
-    });
+    const select = (id: string, value: string) => chooseSelect(termsControl(id), value);
+    await select('terms-labels-mode', 'set');
     await input('terms-labels', 'Corrected title');
     await act(async () => button(m.catalogue_terms_save()).click());
     const receipt = await submitTerms.mock.results[0]!.value;
@@ -292,19 +284,12 @@ test('A contributor retries only the failed reading after a confirmed save', asy
     await act(async () => {
       await Bun.sleep(10);
     });
-    const select = async (id: string, value: string) => {
-      await act(async () => {
-        const control = termsControl(id);
-        control.value = value;
-        control.dispatchEvent(new window.Event('change', { bubbles: true }));
-      });
-    };
     await select('terms-labels-mode', 'set');
     await input('terms-labels', 'Phone draft');
     await select('terms-descriptions-mode', 'remove');
     await input('terms-new-language', 'it');
     await act(async () => button(m.catalogue_create_add_language()).click());
-    expect(termsControl('terms-language').value).toBe('it');
+    expect(selectValue(termsControl('terms-language'))).toBe('it');
     await select('terms-aliases-mode', 'set');
     await act(async () => {
       const aliases = termsControl('terms-aliases');
@@ -359,11 +344,7 @@ test('A contributor retries only the failed reading after a confirmed save', asy
     const choice = [...overlap.querySelectorAll('label')].find(
       (element) => element.textContent === m.catalogue_terms_resolve_choice(),
     )!;
-    await act(async () => {
-      const control = window.document.getElementById(choice.htmlFor) as HTMLSelectElement;
-      control.value = 'draft';
-      control.dispatchEvent(new window.Event('change', { bubbles: true }));
-    });
+    await chooseSelect(window.document.getElementById(choice.htmlFor), 'draft');
     await act(async () => button(m.catalogue_terms_review()).click());
     await act(async () => button(m.catalogue_terms_confirm()).click());
     expect(host.textContent).toContain(m.catalogue_terms_uncertain());
@@ -493,9 +474,6 @@ test('A contributor retries only the failed reading after a confirmed save', asy
     queryClient.clear();
     mock.restore();
     await window.happyDOM.close();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 }, 15_000);

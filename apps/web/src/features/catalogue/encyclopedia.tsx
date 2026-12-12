@@ -56,7 +56,10 @@ function EntryLookup({
   const [draft, setDraft] = useState('');
   const [notice, setNotice] = useState('');
   const label = useId();
+  const picker = useRef<HTMLDivElement>(null);
+  const returnToLookup = () => picker.current?.querySelector('input')?.focus();
   const options = { locale };
+  const selection = editor && { ...editor, id: hit?.id, locale, current, returnToLookup };
   const entry = !disabled && hit && { id: hit.id, label: hit.title };
   const href = disabled ? searchOverlayHref(`/${locale}/catalogue`) : encyclopediaSearchHref(locale, draft);
   const prefix = draft.trim();
@@ -84,6 +87,7 @@ function EntryLookup({
         </h2>
         {!disabled && (
           <div
+            ref={picker}
             className="col-span-full row-start-2 min-w-0"
             onInputCapture={(event) => {
               if (!(event.target instanceof HTMLInputElement) || !current()) return;
@@ -188,11 +192,13 @@ function EntryLookup({
             </a>
           )}
         </nav>
-      ) : status ? null : (
-        <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{m.wikidesk_hint({}, options)}</p>
+      ) : null}
+      {selection && (
+        <div className="flex min-w-0 flex-wrap gap-2 empty:hidden">
+          <EncyclopediaCitations {...selection} />
+          <EncyclopediaLabels {...selection} />
+        </div>
       )}
-      {editor && <EncyclopediaCitations id={hit?.id} locale={locale} current={current} {...editor} />}
-      {editor && <EncyclopediaLabels id={hit?.id} locale={locale} current={current} {...editor} />}
     </section>
   );
 }

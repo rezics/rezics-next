@@ -121,6 +121,7 @@ export function RoutePage({
       <PageHost personal={personal}>
         {!hasPageHeading(page.document.content) && <h1 className="sr-only">{heading}</h1>}
         <PageData
+          appendCoverSources
           locale={locale}
           listTarget={page.route.startsWith('/') ? { route: page.route } : undefined}
           pageTarget={page.route.startsWith('/') ? { route: page.route } : undefined}
@@ -208,6 +209,7 @@ export function ZoneRoutePage({
       <PageHost>
         {!hasPageHeading(page.document.content) && <h1 className="sr-only">{heading}</h1>}
         <PageData
+          appendCoverSources
           locale={locale}
           subject={page.subject ?? null}
           document={page.document}

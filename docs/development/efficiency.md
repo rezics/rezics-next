@@ -83,10 +83,10 @@ days and each firing's immediate next attempt. Token totals include input, inclu
 
 ## Planning
 
-- Plan a few independently writable journeys with an integration owner, caller, interface and smallest native
-  acceptance. Finish independent behaviour when a producer is missing and name the open seam.
-- Estimate 1,500 to 3,000 product lines for a complete increment. Smaller complete changes and bounded repairs
-  qualify. Include the estimate and prepare the next increment before the worker parks.
+- Plan [complete journeys](delivery.md#parallel-ownership) with independent owners and one integration writer.
+  Estimate effort from the affected decisions, callers and risks. Use line counts for diagnostics only. A
+  simplification may remove most of an implementation. Prepare the next coherent increment for the same owner.
+  When a producer is missing, finish independent behavior and name the remaining dependency.
 - Admit ready work in order under the 32-task limit per Goal. Count retries, released dependencies, waiting checks
   and landings. Dependency-held, urgent and control-plane tasks are exempt.
 - Route broken dev type, boot and test outcomes through the manager's urgent grant. Estimate repairs and batch

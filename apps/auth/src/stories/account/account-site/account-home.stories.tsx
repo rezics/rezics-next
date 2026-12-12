@@ -3,7 +3,8 @@ import { AccountHome } from '../../../account-home-view';
 import type { AccountIdentityResult, AccountIdentitySource } from '../../../account-identity';
 import { AuthButton } from '../../../button';
 import { AuthShell } from '../../../frame';
-import { authLocale, reviewParameters } from '../../support/auth-story';
+import { m } from '../../../paraglide/messages.js';
+import { authLocale, button, reviewParameters, waitFor } from '../../support/auth-story';
 
 type IdentityState =
   | 'signed-in'
@@ -85,7 +86,15 @@ export const IdentityLoading = { args: { identity: 'loading' } satisfies HomeArg
 export const AccessDenied = { args: { identity: 'denied' } satisfies HomeArgs };
 export const IdentityUnavailable = { args: { identity: 'unavailable' } satisfies HomeArgs };
 
-export const IdentityRecoversOnRetry = { args: { identity: 'recovers-on-retry' } satisfies HomeArgs };
+export const IdentityRecoversOnRetry = {
+  args: { identity: 'recovers-on-retry' } satisfies HomeArgs,
+  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    (await waitFor(() => button(canvasElement, m.auth_home_identity_retry()))).click();
+    await waitFor(
+      () => canvasElement.querySelector('.auth-account-identity [role="status"]')?.textContent === presentAccount.email,
+    );
+  },
+};
 
 const firstSource: AccountIdentitySource = async () => ({
   kind: 'ready',

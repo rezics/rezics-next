@@ -113,6 +113,7 @@ export const ConflictAndReload: Story = {
     await view.findByText(m.settings_conflict_title());
     await expect(view.getByRole('radio', { name: m.settings_spoiler_1_title() })).toBeChecked();
     await userEvent.click(view.getByRole('button', { name: m.settings_reload() }));
+    await userEvent.click(await view.findByRole('button', { name: m.settings_reading_use_current() }));
     await expect(view.getByRole('radio', { name: m.settings_spoiler_2_title() })).toBeChecked();
     await expect(view.getByRole('switch', { name: m.settings_suitability_title() })).toBeChecked();
     await expect(view.queryByRole('alert')).toBeNull();
@@ -125,10 +126,10 @@ export const ConflictAndReview: Story = {
   play: async ({ canvasElement }) => {
     const view = await change(canvasElement);
     await view.findByText(m.settings_conflict_title());
-    await userEvent.click(view.getByRole('button', { name: m.settings_reading_review_changes() }));
+    await userEvent.click(view.getByRole('button', { name: m.settings_reload() }));
     await view.findByText(m.settings_reading_review_title());
     await expect(view.getByRole('radio', { name: m.settings_spoiler_1_title() })).toBeChecked();
-    await expect(view.getByRole('switch', { name: m.settings_suitability_title() })).not.toBeChecked();
+    await expect(view.getByRole('switch', { name: m.settings_suitability_title() })).toBeChecked();
     await userEvent.click(view.getByRole('button', { name: m.settings_reading_save_draft() }));
     await view.findByText(m.settings_saved());
   },

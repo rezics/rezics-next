@@ -1,8 +1,4 @@
 import { isCalendarDate } from '@rezics/filter';
-import { pickText } from '@rezics/composition';
-import { bundledLegacyCopyStatusLabels } from '@rezics/definitions/bundled-display';
-import { getLocale } from '../paraglide/runtime.js';
-import { m } from '../paraglide/messages.js';
 import type { CopyProfile } from './copies-profiles';
 import type { CopyInventoryOptions } from './copy-inventory-filters';
 import type { CopyReadingContext, NativeCopyListContext, NativeCopyListRow } from './copy-reading-context/types';
@@ -198,10 +194,6 @@ function keyOf(value: unknown): string | undefined {
 
 function statusWriteOf(value: unknown): CopyStatusWrite | undefined {
   return identifier(value);
-}
-
-export function copyStatusLabel(status: CopyStatusRead): string {
-  return pickText(bundledLegacyCopyStatusLabels(status) ?? {}, getLocale()).text || m.library_other();
 }
 
 function textOf(value: unknown, max: number): string | null | undefined {

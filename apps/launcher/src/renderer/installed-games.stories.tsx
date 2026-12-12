@@ -1,0 +1,66 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect } from 'storybook/test';
+import { LauncherApp } from './main';
+import { withDesktop } from './stories/desktop';
+
+const meta = {
+  title: 'Library/Installed Games',
+  component: LauncherApp,
+  args: { development: false },
+  parameters: {
+    docs: {
+      description: {
+        component:
+          'The desktop renderer runs against a temporary local profile. Search, collections, journals, play sessions and Overlay events stay in this canvas.',
+      },
+    },
+  },
+} satisfies Meta<typeof LauncherApp>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const ReturningPlayer: Story = { beforeEach: withDesktop('returning') };
+export const FirstVisit: Story = { beforeEach: withDesktop('welcome') };
+export const EmptyLibrary: Story = { beforeEach: withDesktop('empty') };
+export const FirstNovel: Story = { beforeEach: withDesktop('single') };
+export const ExpeditionArchive: Story = { beforeEach: withDesktop('large') };
+export const OverlayShortcutBusy: Story = { beforeEach: withDesktop('playing') };
+
+export const FindAndFavorite: Story = {
+  tags: ['!dev', 'interaction'],
+  beforeEach: withDesktop('returning'),
+  play: async ({ canvas, userEvent }) => {
+    const search = await canvas.findByRole('searchbox', { name: 'Search installed games' });
+    await userEvent.type(search, 'Orchard');
+    await userEvent.hover(await canvas.findByRole('button', { name: /^Apricot Orchard Local game/ }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Favorite Apricot Orchard' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Open Favorites collection' }));
+    await expect(await canvas.findByRole('heading', { name: 'Favorites 4' })).toBeVisible();
+    await expect(search).toHaveValue('');
+    await expect(canvas.getByRole('button', { name: 'Unfavorite Apricot Orchard' })).toBeEnabled();
+  },
+};
+
+export const ReturnFromLastPage: Story = {
+  tags: ['!dev', 'interaction'],
+  beforeEach: withDesktop('large'),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'Show more games (8)' }));
+    const last = await canvas.findByRole('button', { name: /^Summit Express Local game/ });
+    await userEvent.click(last);
+    await userEvent.click(await canvas.findByRole('button', { name: 'All games' }));
+    await expect(await canvas.findByRole('button', { name: /^Summit Express Local game/ })).toHaveFocus();
+    await expect(canvas.getByRole('button', { name: 'Show previous games (60)' })).toBeVisible();
+  },
+};
+
+export const RecoverOverlay: Story = {
+  tags: ['!dev', 'interaction'],
+  beforeEach: withDesktop('playing'),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'Retry Overlay' }));
+    await expect(await canvas.findByRole('button', { name: 'Restart Overlay' })).toBeEnabled();
+    await expect(canvas.getByRole('region', { name: 'Active game' })).toHaveTextContent('Harbor Pilot');
+  },
+};

@@ -1,3 +1,4 @@
+import { chooseSelect, selectTrigger, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
@@ -163,7 +164,7 @@ test('initial qualifiers reconcile current choices and preserve private holders,
     await click(qualifier('1'), remove());
     await click(qualifier('1'), cancel());
     expect(changed).toHaveBeenCalledTimes(1);
-    expect(window.document.activeElement).toBe(qualifier('1').querySelector('button:last-child'));
+    expect(window.document.activeElement).toBe(within(qualifier('1')).getByRole('button', { name: remove() }));
     await click(qualifier('1'), remove());
     await show(true);
     await click(qualifier('1'), confirm());
@@ -175,7 +176,7 @@ test('initial qualifiers reconcile current choices and preserve private holders,
     expect(current.statement).toEqual({ ...initial.statement, qualifiers: [initial.statement.qualifiers![2]] });
     expect(qualifier('2').querySelector('[role="combobox"]')).toBe(picker);
     expect(window.document.activeElement).toBe(add);
-    await act(async () => user.selectOptions(add, 'schema:position'));
+    await chooseSelect(add, read.release.properties['schema:position']!.labels.en!);
     await click(host, m.relation_add_qualifier({}, { locale: 'en' }));
     expect(current.statement.qualifiers!.at(-1)).toEqual(snak('schema:position', ''));
     expect(current.qualifierIds!.at(-1)).not.toBe('0');
@@ -183,7 +184,7 @@ test('initial qualifiers reconcile current choices and preserve private holders,
     await click(qualifier('2'), confirm());
     expect(current.targets?.['schema:author']).toBe(initial.targets!['schema:author']);
     expect(current.targets?.['wdt:P3831']).toBeUndefined();
-    await act(async () => user.selectOptions(add, 'wdt:P3831'));
+    await chooseSelect(add, read.release.properties['wdt:P3831']!.labels.en!);
     await click(host, m.relation_add_qualifier({}, { locale: 'en' }));
     expect(current.statement.qualifiers!.at(-1)).toEqual(snak('wdt:P3831', ''));
     expect(host.textContent).not.toContain('Retained role');
@@ -199,7 +200,7 @@ test('initial qualifiers reconcile current choices and preserve private holders,
     const choice = () =>
       within(host).getByRole('combobox', {
         name: m.correction_add_qualifier({}, { locale: 'en' }),
-      }) as HTMLSelectElement;
+      });
     const action = () => within(host).getByRole('button', { name: m.relation_add_qualifier({}, { locale: 'en' }) });
     const oldAction = () => {
       const button = action();
@@ -212,7 +213,7 @@ test('initial qualifiers reconcile current choices and preserve private holders,
       read = { ok: true, release: structuredClone(recorded.release) as Release };
       await act(async () => replace(probe));
       await show();
-      await act(async () => user.selectOptions(choice(), 'schema:position'));
+      await chooseSelect(choice(), read.release.properties['schema:position']!.labels.en!);
       const queued = oldAction();
       const calls = changed.mock.calls.length;
       const role = qualifier('private-role');
@@ -245,12 +246,12 @@ test('initial qualifiers reconcile current choices and preserve private holders,
       read = { ok: true, release: structuredClone(recorded.release) as Release };
       await act(async () => replace(probe));
       await show();
-      expect(choice().value).toBe('');
+      expect(selectValue(choice())).toBe('');
       expect(action().matches(':disabled')).toBe(true);
       await act(async () => queued());
       expect(current).toBe(probe);
     }
-    await act(async () => user.selectOptions(choice(), 'schema:position'));
+    await chooseSelect(choice(), read.release.properties['schema:position']!.labels.en!);
     const replaced = oldAction();
     await act(async () => replace({ ...probe }));
     await act(async () => replaced());
@@ -283,7 +284,7 @@ test('initial qualifiers reconcile current choices and preserve private holders,
     const addedIds = new Set<string>();
     for (const outcome of ['admitted', 'repeated', 'refused', 'moved', 'removed', 'locked', 'type']) {
       await act(async () => replace(probe));
-      await act(async () => user.selectOptions(choice(), 'schema:position'));
+      await chooseSelect(choice(), read.release.properties['schema:position']!.labels.en!);
       expect(window.document.activeElement).toBe(choice());
       accept = outcome !== 'refused';
       await act(async () => {
@@ -321,12 +322,12 @@ test('initial qualifiers reconcile current choices and preserve private holders,
         callbacks.forEach((callback) => callback(0));
       });
       if (outcome === 'admitted' || outcome === 'repeated')
-        expect(window.document.activeElement).toBe(qualifier(current.qualifierIds!.at(-1)!).querySelector('select'));
+        expect(window.document.activeElement).toBe(selectTrigger(qualifier(current.qualifierIds!.at(-1)!)));
       else expect(window.document.activeElement).toBe(focus);
     }
     accept = true;
     await act(async () => replace(probe));
-    await act(async () => user.selectOptions(choice(), 'schema:position'));
+    await chooseSelect(choice(), read.release.properties['schema:position']!.labels.en!);
     const retired = oldAction();
     await act(async () => root.render(<p>Retired field</p>));
     await act(async () => retired());

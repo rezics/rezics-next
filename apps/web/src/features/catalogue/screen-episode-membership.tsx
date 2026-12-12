@@ -178,7 +178,6 @@ export function ScreenEpisodeResult({
   search,
   relations,
   onLinked,
-  onRetryRead,
 }: {
   journey: Exclude<EpisodeJourney, { stage: 'edit' }>;
   series: { id: string; label: string };
@@ -187,7 +186,6 @@ export function ScreenEpisodeResult({
   search: EntityPickerSearch;
   relations?: ((id: string) => RelationTransport) | undefined;
   onLinked: (next: Exclude<EpisodeJourney, { stage: 'edit' }>) => void;
-  onRetryRead: () => void;
 }) {
   const o = { locale: locale as never };
   const returnHref = seriesPartsHref(series, locale, journey.id);
@@ -201,17 +199,10 @@ export function ScreenEpisodeResult({
       <p>
         <code className="break-all text-sm">{journey.id}</code>
       </p>
-      {journey.stage === 'unread' ? (
-        <Button type="button" className={actionClassName} variant="outline" onClick={onRetryRead}>
-          {m.catalogue_create_retry({}, o)}
-        </Button>
-      ) : (
-        'reader' in journey &&
-        journey.reader.state === 'ready' && (
-          <a className={`${actionClassName} inline-flex items-center underline`} href={journey.reader.href}>
-            {m.screen_episode_open_created({}, o)}
-          </a>
-        )
+      {'reader' in journey && journey.reader.state === 'ready' && (
+        <a className={`${actionClassName} inline-flex items-center underline`} href={journey.reader.href}>
+          {m.screen_episode_open_created({}, o)}
+        </a>
       )}
       {showLink && relations && (
         <div className="space-y-3">

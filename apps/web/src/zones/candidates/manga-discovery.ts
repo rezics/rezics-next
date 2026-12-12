@@ -5,7 +5,13 @@ export const mangaCandidateSubjectIds = {
   moonlitPostcards: '0193c100-0005-7000-8000-000000000002',
 } as const;
 
-export const mangaOngoingCatalogueRoute = 'catalogue/ongoing';
+export const mangaCatalogueRoutes = {
+  all: 'catalogue',
+  ongoing: 'catalogue/ongoing',
+  completed: 'catalogue/completed',
+  oneShots: 'catalogue/one-shots',
+  genres: 'catalogue/genres',
+} as const;
 
 export const mangaStatusLabels = {
   'one-shot': 'One-shot',
@@ -47,16 +53,31 @@ const shortReads = shelf('short-reads', 'Short reads', (work) => work.state !== 
 const fantasy = shelf('fantasy', 'Fantasy', (work) => work.genre === 'Fantasy');
 const ongoing = shelf('ongoing', 'Ongoing series', (work) => work.state === 'ongoing');
 
-export function mangaDiscoveryHome(zone: string): CompositionDocument {
-  const browseOngoing: CompositionNode = {
+export function mangaBrowseLinks(
+  zone: string,
+  choices: readonly { route: string; label: string }[],
+  id = 'manga-catalogue-links',
+): CompositionNode {
+  return {
     type: 'LinkGrid',
     props: {
-      id: 'manga-browse-ongoing',
-      links: [
-        { label: 'Browse ongoing manga', href: `/zones/${encodeURIComponent(zone)}/${mangaOngoingCatalogueRoute}` },
-      ],
+      id,
+      links: choices.map(({ route, label }) => ({ label, href: `/zones/${encodeURIComponent(zone)}/${route}` })),
     },
   };
+}
+
+export function mangaDiscoveryHome(zone: string): CompositionDocument {
+  const browse = mangaBrowseLinks(
+    zone,
+    [
+      { label: 'One-shots', route: mangaCatalogueRoutes.oneShots },
+      { label: 'Completed series', route: mangaCatalogueRoutes.completed },
+      { label: 'Browse ongoing manga', route: mangaCatalogueRoutes.ongoing },
+      { label: 'Browse by genre', route: mangaCatalogueRoutes.genres },
+    ],
+    'manga-browse-ongoing',
+  );
   return {
     root: { props: { appearance: { cover: 'portrait' } } },
     content: [
@@ -67,6 +88,7 @@ export function mangaDiscoveryHome(zone: string): CompositionDocument {
           gap: 'lg',
           children: [
             { type: 'Heading', props: { id: 'title', level: 1, text: 'Discover manga' } },
+            browse,
             shortReads.block,
             {
               type: 'Columns',
@@ -74,7 +96,7 @@ export function mangaDiscoveryHome(zone: string): CompositionDocument {
                 id: 'manga-shelves',
                 split: 'end',
                 start: [fantasy.block],
-                end: [ongoing.block, browseOngoing],
+                end: [ongoing.block],
               },
             },
           ],

@@ -16,6 +16,7 @@ export type ThreadReviewContextValue = NonNullable<ReadingPageResponse['reviewCo
 /** Subject and published value are reading context. Exact citation operands remain inspectable as supplied. */
 export function ThreadReviewContext({
   context,
+  linkedSubject,
   thread,
   posts,
   cursor,
@@ -23,6 +24,7 @@ export function ThreadReviewContext({
   locale,
 }: {
   context: ThreadReviewContextValue | undefined;
+  linkedSubject?: { id: string; title: string | null } | undefined;
   thread: { id: string; title: string | null };
   posts: readonly ThreadPost[];
   cursor?: string | null | undefined;
@@ -52,13 +54,17 @@ export function ThreadReviewContext({
         }
       : undefined;
 
+  const alreadyLinked = subject && linkedSubject?.id === subject.id && linkedSubject.title === subject.label;
+  const items = context.citations.state === 'current' ? context.citations.items : [];
+  if (alreadyLinked && !items.length) return null;
+
   return (
     <section
       aria-label={m.thread_review_details_heading({}, options)}
       className="min-w-0 space-y-3 rounded-xl border-s-2 border-primary/40 bg-muted/30 px-4 py-3 text-sm [overflow-wrap:anywhere]"
       data-thread-review-context
     >
-      {subject ? (
+      {alreadyLinked ? null : subject ? (
         <div className="min-w-0" data-review-subject={subject.id}>
           <a
             href={reviewSubjectHref(subject.id, subject.label, locale)}
@@ -78,9 +84,9 @@ export function ThreadReviewContext({
               : m.post_history_targets_failed({}, options)}
         </p>
       )}
-      {context.citations.state === 'current' && context.citations.items.length ? (
+      {items.length ? (
         <ol className="m-0 list-none space-y-3" data-review-citations>
-          {context.citations.items.map((item) => {
+          {items.map((item) => {
             const post = posts.find((candidate) => candidate.id === item.postId && candidate.threadId === thread.id);
             const readablePost = post?.availability === 'available' ? post : undefined;
             const exactPost =
@@ -121,9 +127,6 @@ export function ThreadReviewContext({
                         );
                       })}
                     </ul>
-                    <p className="text-xs leading-relaxed text-muted-foreground">
-                      {m.search_review_historical_question_unavailable({}, options)}
-                    </p>
                     <ConversationInspection label={m.conversation_inspect_citation({}, options)}>
                       <a
                         href={exactRevisionHref({ postId: item.postId, revisionId: exactPost.revisionId }, locale)}
@@ -131,13 +134,17 @@ export function ThreadReviewContext({
                       >
                         {m.exact_revision_heading({}, options)}
                       </a>
+                      <p className="text-xs leading-relaxed text-muted-foreground">
+                        {m.search_review_historical_question_unavailable({}, options)}
+                      </p>
                       {available.map((citation) => {
                         const question = citation.currentQuestion;
                         return (
                           <div key={citation.questionId} className="space-y-1">
                             <p>
-                              {m.home_feed_review_cited_units({ units: format(citation.units) }, options)}
-                              {' · '}
+                              {available.length > 1 ? (
+                                <>{m.home_feed_review_cited_units({ units: format(citation.units) }, options)} · </>
+                              ) : null}
                               {m.thread_review_vote_revision({ revision: format(citation.voteRevision) }, options)}
                             </p>
                             <p>
@@ -148,7 +155,7 @@ export function ThreadReviewContext({
                             </p>
                             {question?.id === citation.questionId ? (
                               <p className="text-muted-foreground">
-                                <bdi>{question.label} · </bdi>
+                                {available.length > 1 ? <bdi>{question.label} · </bdi> : null}
                                 {m.thread_review_current_scale({ revision: format(question.revision) }, options)}
                                 {' · '}
                                 {m.post_history_scale_value(
@@ -173,7 +180,7 @@ export function ThreadReviewContext({
                         ? m.thread_review_citation_absent({}, options)
                         : item.citation.state === 'withheld'
                           ? m.post_history_score_concealed({}, options)
-                          : m.post_history_context_failed({}, options)}
+                          : m.subject_community_citation_unavailable({}, options)}
                     </span>
                     {readablePost ? (
                       <a

@@ -139,8 +139,8 @@ export const PendingReview: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getAllByText(m.reporter_status_pending(), { exact: true })).toHaveLength(1);
-    await expect(canvas.getByText(m.reporter_status_awaiting_review())).toBeVisible();
-    await expect(canvas.getByText(m.reporter_status_no_evidence())).toBeVisible();
+    await expect(canvas.getByText(m.report_spam())).toBeVisible();
+    await expect(canvas.queryByRole('heading', { name: m.reporter_status_evidence() })).toBeNull();
   },
 };
 

@@ -270,7 +270,6 @@ export function NativeDraftComposer({
         <h2 id={`${id}-heading`} className="text-xl font-semibold">
           {m.studio_account_create({}, options)}
         </h2>
-        <p className="studio-help">{m.studio_account_intro({}, options)}</p>
         <p id={`${id}-privacy`} className="studio-help">
           {m.studio_workspace_private_help({}, options)}
         </p>
@@ -364,19 +363,15 @@ export function NativeDraftComposer({
           />
         </StudioDraftPreview>
       ) : null}
-      <p className="studio-help" role="status">
-        {state.operation && ownsCommand
-          ? m.studio_workspace_creating({}, options)
-          : ownsCommand && state.issue?.kind === 'uncertain'
-            ? m.studio_workspace_failure_uncertain({}, options)
-            : form.snapshot === 'invalid'
-              ? m.studio_workspace_snapshot_error({}, options)
-              : form.snapshot === 'pending'
-                ? m.studio_workspace_snapshot_pending({}, options)
-                : atRisk
-                  ? m.studio_workspace_unsaved({}, options)
-                  : m.studio_workspace_private_draft({}, options)}
-      </p>
+      {atRisk && (!ownsCommand || form.snapshot !== 'ready') ? (
+        <p className="studio-help" role="status">
+          {form.snapshot === 'invalid'
+            ? m.studio_workspace_snapshot_error({}, options)
+            : form.snapshot === 'pending'
+              ? m.studio_workspace_snapshot_pending({}, options)
+              : m.studio_workspace_unsaved({}, options)}
+        </p>
+      ) : null}
       <NativeDisclosure label={m.studio_native_metadata({}, options)}>
         <FormFields>
           <Field className="min-w-0 gap-2 sm:col-span-2">
@@ -432,7 +427,8 @@ export function NativeDraftComposer({
             </div>
             <div className="min-w-0">
               <dt className="text-sm text-muted-foreground">{m.studio_account_board({}, options)}</dt>
-              <dd className="[overflow-wrap:anywhere]">{submission.placeId === PAGE_GLOBAL_CONTEXT ? m.ctxw_global({}, options) : submission.placeId}
+              <dd className="[overflow-wrap:anywhere]">
+                {submission.placeId === PAGE_GLOBAL_CONTEXT ? m.ctxw_global({}, options) : submission.placeId}
               </dd>
             </div>
           </dl>

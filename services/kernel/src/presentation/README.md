@@ -382,4 +382,4 @@ slots, with each producer's independent examined-input and byte bounds. Output L
 Focused HTTP coverage is `test/presentation/draft-preview.test.ts`; native public admission and wire bounds at
 256/1024/4096 are in `test/presentation/draft-preview-growth.test.ts`. Mounted retention and retirement coverage is
 in `apps/web/tests/presentation-draft-preview.test.tsx`, with the connected `AdmissionReplacementPreservesDraft`
-example in `apps/web/src/stories/presentation-draft-preview.stories.tsx`.
+example in `apps/web/src/stories/catalogue/presentation/presentation-draft-preview.stories.tsx`.

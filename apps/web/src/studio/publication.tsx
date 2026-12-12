@@ -4,6 +4,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { m } from '../paraglide/messages.js';
 import { getLocale, type Locale } from '../paraglide/runtime.js';
+import { fullDateTime } from '../threads/byline-time';
 import { ExactVersionDetails } from './revisions';
 import { bookTocRows } from './book-toc';
 import { bookDocumentCopy } from './book-document-copy';
@@ -29,6 +30,19 @@ export function WithdrawalDetails({ revision, locale }: { revision: string; loca
   );
 }
 
+function PublicationEntries({ entries }: Pick<PublicationReview, 'entries'>) {
+  return (
+    <ol className="studio-review-entries">
+      {entries.map((entry) => (
+        <li key={entry.occurrenceId ?? entry.document.revisionId}>
+          <strong>{entry.title}</strong>
+          <ExactVersionDetails exact={entry.document} />
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 export function StudioPublication({
   controller,
   state,
@@ -41,6 +55,7 @@ export function StudioPublication({
 }) {
   const review = state.review;
   const withdrawal = review?.withdrawal;
+  const reviewTitles = new Map(review?.entries.map((entry) => [entry.occurrenceId, entry.title] as const));
   const locale = getLocale();
   const options = { locale };
   const plural = new Intl.PluralRules(locale);
@@ -97,22 +112,23 @@ export function StudioPublication({
     <section className="studio-stack" aria-label={m.studio_release_region({}, options)}>
       <div className="studio-section-heading">
         <h2>{m.own_drafts_publish({}, options)}</h2>
-        {book ? (
+        {book && review && !withdrawal ? (
           <span>
-            {(plural.select(state.selectedOccurrences.size) === 'one'
+            {(plural.select(review.entries.length) === 'one'
               ? m.studio_release_selected_one
-              : m.studio_release_selected_other)({ count: numbers.format(state.selectedOccurrences.size) }, options)}
+              : m.studio_release_selected_other)({ count: numbers.format(review.entries.length) }, options)}
           </span>
         ) : null}
       </div>
-      <p className="studio-help">
-        {book ? m.studio_release_book_help({}, options) : m.studio_release_article_help({}, options)}
-      </p>
-      {!controller.input.canPublish ? <p>{m.studio_release_unavailable({}, options)}</p> : null}
+      {!withdrawal ? (
+        <p className="studio-help">
+          {book ? m.studio_release_book_help({}, options) : m.studio_release_article_help({}, options)}
+        </p>
+      ) : null}
       {privateOpening ? <p className="studio-help">{bookDocumentCopy[locale].opening}</p> : null}
-      {book ? <BookPublicationSelection controller={controller} state={state} /> : null}
+      {book && !review ? <BookPublicationSelection controller={controller} state={state} /> : null}
       {unsaved ? <p>{m.studio_release_save_first({}, options)}</p> : null}
-      {book && !hasTarget ? <p>{m.studio_release_select_chapters({}, options)}</p> : null}
+      {book && !review && !hasTarget ? <p>{m.studio_release_select_chapters({}, options)}</p> : null}
       {review?.authority === 'local' && review.target.kind === 'article' && review.articleSnapshot ? (
         <ArticlePublicationReview
           controller={controller}
@@ -121,7 +137,7 @@ export function StudioPublication({
           presentation={articlePresentation?.(review)}
         />
       ) : review ? (
-        <div
+        <section
           className="studio-release-review"
           aria-label={withdrawal ? m.studio_withdraw_heading({}, options) : m.studio_release_review_label({}, options)}
         >
@@ -143,30 +159,25 @@ export function StudioPublication({
           {review.bookOutline && !withdrawal ? (
             <nav aria-label={m.studio_release_frozen_outline({}, options)}>
               <ol className="studio-review-entries">
-                {bookTocRows({ ...review.bookOutline, canOrganize: false }).map(({ placement, depth }) => (
-                  <li key={placement.occurrenceId} style={{ marginInlineStart: `${Math.min(depth, 8) * 0.75}rem` }}>
-                    {placement.target.kind === 'part' ? (
+                {bookTocRows({ ...review.bookOutline, canOrganize: false }).map(({ placement, depth }) => {
+                  const title = reviewTitles.get(placement.occurrenceId);
+                  return (
+                    <li key={placement.occurrenceId} style={{ marginInlineStart: `${Math.min(depth, 8) * 0.75}rem` }}>
                       <strong>{placement.title}</strong>
-                    ) : (
-                      <span>{placement.title}</span>
-                    )}
-                  </li>
-                ))}
+                      {placement.target.kind === 'chapter' ? (
+                        <>
+                          {title && title !== placement.title ? <p>{title}</p> : null}
+                          <ExactVersionDetails exact={placement.target.document} />
+                        </>
+                      ) : null}
+                    </li>
+                  );
+                })}
               </ol>
             </nav>
+          ) : review.entries.length ? (
+            <PublicationEntries entries={review.entries} />
           ) : null}
-          <ol className="studio-review-entries">
-            {review.entries.map((entry) => (
-              <li
-                key={
-                  entry.occurrenceId ?? ('postId' in entry.document ? entry.document.postId : entry.document.documentId)
-                }
-              >
-                <strong>{entry.title}</strong>
-                <ExactVersionDetails exact={entry.document} />
-              </li>
-            ))}
-          </ol>
           {review.entries.some(({ document }) => 'documentId' in document) ? (
             <p>{bookDocumentCopy[locale].release}</p>
           ) : null}
@@ -213,17 +224,19 @@ export function StudioPublication({
               {m.library_collection_move_cancel_review({}, options)}
             </Button>
           </div>
-        </div>
+        </section>
       ) : null}
-      <Button
-        type="button"
-        className="h-auto min-h-7 max-w-full whitespace-normal text-start [overflow-wrap:anywhere]"
-        variant={review ? 'outline' : 'default'}
-        disabled={blocked || privateOpening || !hasTarget || Boolean(unsaved) || !controller.input.canPublish}
-        onClick={() => void controller.reviewPublication()}
-      >
-        {review ? m.studio_release_refresh({}, options) : m.studio_release_review({}, options)}
-      </Button>
+      {!withdrawal ? (
+        <Button
+          type="button"
+          className="h-auto min-h-7 max-w-full whitespace-normal text-start [overflow-wrap:anywhere]"
+          variant={review ? 'outline' : 'default'}
+          disabled={blocked || privateOpening || !hasTarget || Boolean(unsaved) || !controller.input.canPublish}
+          onClick={() => void controller.reviewPublication()}
+        >
+          {review ? m.studio_release_refresh({}, options) : m.studio_release_review({}, options)}
+        </Button>
+      ) : null}
       {controller.canWithdrawBook() ? (
         <Button
           type="button"
@@ -231,7 +244,7 @@ export function StudioPublication({
           disabled={blocked || Boolean(unsaved)}
           onClick={() => void controller.reviewWithdrawal()}
         >
-          {m.studio_withdraw_review({}, options)}
+          {withdrawal ? m.studio_release_refresh({}, options) : m.studio_withdraw_review({}, options)}
         </Button>
       ) : null}
       {state.published?.readbackSelection ? (
@@ -257,28 +270,21 @@ export function StudioPublication({
                 <p>
                   {publication.publishedAt ? (
                     <>
-                      <time dateTime={publication.publishedAt}>{publication.publishedAt}</time> ·{' '}
+                      <time dateTime={publication.publishedAt} title={publication.publishedAt}>
+                        {fullDateTime(publication.publishedAt, locale)}
+                      </time>{' '}
+                      ·{' '}
                     </>
                   ) : null}
                   {book ? chapterCount(publication.entries.length) : articleCount(publication.entries.length)}
                 </p>
                 <p className="studio-break">{m.studio_release_revision({ revision: publication.revision }, options)}</p>
-                <details>
-                  <NativeDisclosureSummary>{m.studio_release_included({}, options)}</NativeDisclosureSummary>
-                  <ol>
-                    {publication.entries.map((entry) => (
-                      <li
-                        key={
-                          entry.occurrenceId ??
-                          ('postId' in entry.document ? entry.document.postId : entry.document.documentId)
-                        }
-                      >
-                        {entry.title}
-                        <ExactVersionDetails exact={entry.document} />
-                      </li>
-                    ))}
-                  </ol>
-                </details>
+                {publication.entries.length ? (
+                  <details>
+                    <NativeDisclosureSummary>{m.studio_release_included({}, options)}</NativeDisclosureSummary>
+                    <PublicationEntries entries={publication.entries} />
+                  </details>
+                ) : null}
               </li>
             ))}
           </ol>

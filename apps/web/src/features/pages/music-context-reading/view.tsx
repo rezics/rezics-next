@@ -1,4 +1,3 @@
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { pickText } from '@rezics/composition';
@@ -553,12 +552,6 @@ function MusicContextReadingBound({
             ) : null
           }
         />
-        {title && (
-          <details className="text-sm text-muted-foreground">
-            <NativeDisclosureSummary className="cursor-pointer">{m.music_context_title({}, o)}</NativeDisclosureSummary>
-            <p className="mt-2 max-w-prose">{m.music_context_intro({}, o)}</p>
-          </details>
-        )}
       </header>
       {realm && <p role="status">{m.music_context_realm_unsupported({}, o)}</p>}
       {realm && (
@@ -576,6 +569,9 @@ function MusicContextReadingBound({
       {profile?.kind === 'unsupported' && <p role="status">{kindLabel(profile.kind, locale)}</p>}
       {profile && profile.kind !== 'unsupported' && (
         <div className="min-w-0 space-y-4">
+          {profile.kind === 'instrument' && (
+            <p className="max-w-prose text-sm text-muted-foreground">{m.music_instrument_credit({}, o)}</p>
+          )}
           {profile.facts.length > 0 && (
             <dl className="grid min-w-0 gap-x-5 gap-y-3 sm:grid-cols-[minmax(8rem,0.35fr)_minmax(0,1fr)]">
               {profile.facts.map((fact, index) => (

@@ -20,6 +20,8 @@ const mediaId = '0192f3a0-6c1e-7b2a-9d4e-000000000004';
 const accountId = '0192f3a0-6c1e-7b2a-9d4e-000000000005';
 const subjectId = '0192f3a0-6c1e-7b2a-9d4e-000000000006';
 const questionId = '0192f3a0-6c1e-7b2a-9d4e-000000000007';
+const placeId = '0192f3a0-6c1e-7b2a-9d4e-000000000008';
+const boardId = '0192f3a0-6c1e-7b2a-9d4e-000000000009';
 const opening: Extract<ReadingPage['thread']['firstPost'], { availability: 'available' }> = {
   id: postId,
   threadId,
@@ -27,7 +29,7 @@ const opening: Extract<ReadingPage['thread']['firstPost'], { availability: 'avai
   route: 0,
   authorId: accountId,
   parentId: null,
-  boardId: threadId,
+  boardId,
   subjectIds: [subjectId],
   visibility: 'published',
   securityRevision: '1',
@@ -46,7 +48,8 @@ function page() {
     id: threadId,
     route: 0,
     authorId: accountId,
-    boardId: threadId,
+    boardId,
+    placeId,
     kind: 'review',
     title: 'A review',
     subjectIds: [subjectId],
@@ -93,7 +96,7 @@ test('the mounted review reaches the reader with its recorded zero, vote revisio
       const path = new URL(new Request(input, init).url).pathname;
       paths.push(path);
       if (path === `/v1/threads/${threadId}/reading-page`) return Response.json(response);
-      if (path === `/v1/audiences/${threadId}`) return Response.json({});
+      if (path === `/v1/realms/${placeId}`) return Response.json({ code: 'forbidden' }, { status: 403 });
       throw new Error(`Unexpected enrichment read: ${path}`);
     },
   });
@@ -107,7 +110,9 @@ test('the mounted review reaches the reader with its recorded zero, vote revisio
   );
   expect(loaded.composed?.reviewContext).toEqual(context);
   expect(loaded.documentMentions).toEqual({ state: 'unavailable', sources: [], identities: [] });
-  expect(paths).toEqual([`/v1/threads/${threadId}/reading-page`, `/v1/audiences/${threadId}`]);
+  expect(paths).toEqual([`/v1/threads/${threadId}/reading-page`, `/v1/realms/${placeId}`]);
+  expect(loaded.realm).toBeUndefined();
+  expect(loaded.publicationPlace).toEqual({ kind: 'realm', id: placeId });
   const markup = renderToStaticMarkup(
     <RevisionProvenance
       revision={opening}

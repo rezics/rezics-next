@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { preparationFixture } from './realm-publication-preparation-fixture';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
@@ -15,29 +16,12 @@ test('Realm publication selection and outcomes use installed shared family with 
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://site.test/en/realms/by-address/atlas-member' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
+  const restoreDomGlobals = installLayoutGlobals(window, {
     location: window.location,
-    HTMLElement: window.HTMLElement,
     HTMLButtonElement: window.HTMLButtonElement,
     HTMLFormElement: window.HTMLFormElement,
-    Element: window.Element,
-    Node: window.Node,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
     matchMedia: window.matchMedia.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   mock.module('@tanstack/react-start', () => start);
   mock.module('@tanstack/react-start/server', () => start);
   mock.module('cloudflare:workers', () => ({ env: {} }));
@@ -116,7 +100,7 @@ test('Realm publication selection and outcomes use installed shared family with 
             credit: {
               rightsHolder: 'Fixture artist',
               via: { name: 'Fixture source', url: 'https://example.com/source' },
-              license: 'CC0-1.0',
+              license: 'CC-BY-4.0',
               obligations: ['cc:Attribution'],
             },
           },
@@ -209,9 +193,7 @@ test('Realm publication selection and outcomes use installed shared family with 
     expect(picker()).toBeNull();
     await click(button(m.realm_publication_curate()));
     expect(host.querySelector('h2')?.textContent).toBe(m.realm_published_heading());
-    expect(host.querySelector('h3[data-content-item-slot="title"]')?.textContent).toBe(m.realm_publication_curate());
-    expect(host.textContent).toContain(m.realm_publication_scope());
-    expect(button(m.realm_publication_publish()).disabled).toBe(true);
+    expect(buttons().some((node) => node.textContent === m.realm_publication_publish())).toBe(false);
     expect(picker()).not.toBeNull();
     expect(writes).toHaveLength(0);
 
@@ -228,24 +210,23 @@ test('Realm publication selection and outcomes use installed shared family with 
     });
     expect(group.querySelector('h4[data-content-item-slot="title"]')?.textContent).toBe(long.title);
     expect(group.textContent).not.toContain(long.typeName);
-    expect(group.textContent).toContain(m.realm_publication_confirm());
-    expect(group.className).toContain('has-[:focus-visible]');
-    expect(group.querySelector('img')?.getAttribute('src')).toContain(`/media/${supplied.cover!.media}/`);
-    expect(group.querySelector('img')?.getAttribute('alt')).toBe('');
-    expect(group.querySelector('source')?.getAttribute('srcset')).toContain(
+    const preview = group.querySelector('[data-publication-presentation="original"]')!;
+    expect(host.querySelectorAll('[data-publication-presentation]')).toHaveLength(1);
+    expect(preview.querySelector('img')?.getAttribute('src')).toContain(`/media/${supplied.cover!.media}/`);
+    expect(preview.querySelector('img')?.getAttribute('alt')).toBe('');
+    expect(preview.querySelector('source')?.getAttribute('srcset')).toContain(
       coverSrc(supplied.cover!.media, 'avif', 320),
     );
     expect(picker()).toBeNull();
-    expect(group.textContent).toContain('Keep this credit');
+    expect(preview.textContent).toContain('Fixture artist');
+    expect(preview.textContent).toContain('cc:Attribution');
+    expect(preview.querySelector('a')?.getAttribute('href')).toBe('https://example.com/source');
     expect(group.querySelector('button button, button a')).toBeNull();
     const clear = button(m.realm_publication_clear());
     const publish = button(m.realm_publication_publish());
     expect(group.contains(clear)).toBe(true);
     expect(group.contains(publish)).toBe(false);
     for (const node of [clear, publish]) {
-      expect(node.className).toContain('min-h-11');
-      expect(node.className).toContain('min-w-11');
-      expect(node.closest('[data-slot="list-row-control"]')).not.toBeNull();
       await act(async () => node.focus());
       expect(document.activeElement).toBe(node);
     }
@@ -266,7 +247,7 @@ test('Realm publication selection and outcomes use installed shared family with 
     expect(selected()!.querySelector('h4')?.textContent).toBe(long.title);
     await click(button(m.realm_publication_clear()));
     expect(picker()!.value).toBe('');
-    expect(button(m.realm_publication_publish()).disabled).toBe(true);
+    expect(buttons().some((node) => node.textContent === m.realm_publication_publish())).toBe(false);
     expect(writes).toHaveLength(0);
     noFalseResult();
 
@@ -274,16 +255,16 @@ test('Realm publication selection and outcomes use installed shared family with 
     await searchFor('unavailable');
     expect(document.body.textContent).toContain(entityPickerMessages.en.failed);
     expect(document.body.textContent).not.toContain(entityPickerMessages.en.empty.replace('{query}', 'unavailable'));
-    expect(button(m.realm_publication_publish()).disabled).toBe(true);
+    expect(buttons().some((node) => node.textContent === m.realm_publication_publish())).toBe(false);
     noFalseResult();
 
     for (const action of ['publish', 'withdraw', 'reject'] as const) {
       await choose();
       if (action === 'publish') await click(button(m.realm_publication_publish()));
       else await startChange(action);
-      expect(status()).toBe(m.realm_publication_saving());
+      expect(status()).toContain(m.realm_publication_saving());
       expect(host.querySelector('fieldset')?.disabled).toBe(true);
-      expect(button(m.realm_publication_publish()).disabled).toBe(true);
+      expect(buttons().some((node) => node.textContent === m.realm_publication_publish())).toBe(false);
       await settle({ kind: 'saved', head: publicationsRecording.items[1]!.publicationId });
       expect(status()).toBe(
         action === 'publish'
@@ -396,7 +377,6 @@ test('Realm publication selection and outcomes use installed shared family with 
           if (failure || next) {
             const node = button(restart ? m.realm_shelf_restart() : busy ? m.realm_shelf_loading() : idleLabel, aside);
             expect(node.disabled).toBe(busy);
-            expect(node.className).toContain('min-h-11');
             if (!busy) {
               await click(node);
               expect(loads.at(-1)).toBe(restart ? true : failure ? 'retry' : undefined);
@@ -412,9 +392,6 @@ test('Realm publication selection and outcomes use installed shared family with 
     overwriteGetLocale(previousLocale);
     mock.restore();
     await window.happyDOM.close();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 });

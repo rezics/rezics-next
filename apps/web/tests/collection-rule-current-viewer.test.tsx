@@ -1,4 +1,6 @@
-import { selectTrigger, selectValue, chooseSelect } from './support/select';
+import { installLayoutGlobals } from './support/dom-globals.ts';
+import { selectValue, chooseSelect } from './support/select';
+import { within } from '@testing-library/dom';
 import { SavedQueryConditionInput } from '../src/search/saved-query-condition-input';
 import { afterAll, describe, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
@@ -69,29 +71,12 @@ async function mount(initial: Partial<Props> = {}) {
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://site.test/en/collections/alpha/rule' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
+  const restoreDomGlobals = installLayoutGlobals(window, {
     HTMLButtonElement: window.HTMLButtonElement,
-    DocumentFragment: window.DocumentFragment,
     ShadowRoot: window.ShadowRoot,
-    Document: window.Document,
     NodeFilter: window.NodeFilter,
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    getComputedStyle: window.getComputedStyle.bind(window),
-    ResizeObserver: window.ResizeObserver,
-    MutationObserver: window.MutationObserver,
     HTMLInputElement: window.HTMLInputElement,
-    Element: window.Element,
-    Node: window.Node,
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const { createRoot } = await import('react-dom/client');
   const host = window.document.createElement('div') as unknown as HTMLDivElement;
   window.document.body.append(host);
@@ -149,11 +134,8 @@ async function mount(initial: Partial<Props> = {}) {
       return input;
     },
     async changeLabel() {
-      const select = [...host.querySelectorAll('[data-slot="select-trigger"]')].find(
-        (node) => selectValue(node) === 'alice-label',
-      )!;
-      expect(select).toBeDefined();
-      await chooseSelect(select, 'changed');
+      const select = within(host).getByRole('combobox', { name: m.library_rule_label() });
+      await chooseSelect(select, 'Changed label');
     },
     async unmount() {
       if (!unmounted) await act(async () => root.unmount());
@@ -161,10 +143,7 @@ async function mount(initial: Partial<Props> = {}) {
     },
     async close() {
       if (!unmounted) await act(async () => root.unmount());
-      for (const [key, descriptor] of previous) {
-        if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-        else Reflect.deleteProperty(globalThis, key);
-      }
+      restoreDomGlobals();
       await window.happyDOM.close();
       releaseUi();
     },
@@ -177,29 +156,12 @@ async function mountCurrent(page: RulePage) {
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://site.test/en/library/rules/new' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    getComputedStyle: window.getComputedStyle.bind(window),
-    ResizeObserver: window.ResizeObserver,
-    MutationObserver: window.MutationObserver,
+  const restoreDomGlobals = installLayoutGlobals(window, {
     HTMLButtonElement: window.HTMLButtonElement,
     HTMLInputElement: window.HTMLInputElement,
-    DocumentFragment: window.DocumentFragment,
     ShadowRoot: window.ShadowRoot,
-    Document: window.Document,
     NodeFilter: window.NodeFilter,
-    Element: window.Element,
-    Node: window.Node,
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const { createRoot } = await import('react-dom/client');
   mock.module('../src/library/collection-rule-actions', () => ({
     readCollectionRule: async () => ({ state: 'unavailable' }),
@@ -242,10 +204,7 @@ async function mountCurrent(page: RulePage) {
       await act(async () => root.unmount());
       stopLifetime();
       client.clear();
-      for (const [key, descriptor] of previous) {
-        if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-        else Reflect.deleteProperty(globalThis, key);
-      }
+      restoreDomGlobals();
       await window.happyDOM.close();
       releaseUi();
     },
@@ -295,7 +254,7 @@ describe('Private rule editor data and asynchronous work stay with the originati
       await ui.submit(true);
       expect(calls).toHaveLength(1); // Synchronous lock, before the pending render.
       await ui.render({ viewerId: 'bob', csrfToken: 'csrf-bob' });
-      expect(ui.host.querySelector('form, select, a')).toBeNull();
+      expect(ui.host.querySelector('form, [role="combobox"], a')).toBeNull();
       expect(ui.host.textContent).not.toContain('alice');
       await ui.render({ page: ready('bob') });
       await ui.submit();
@@ -310,7 +269,7 @@ describe('Private rule editor data and asynchronous work stay with the originati
       expect(navigation).toEqual(['bob-saved']);
       expect(ui.host.querySelector('a[href$="/bob-saved"]')).not.toBeNull();
       await ui.render({ viewerId: 'alice', csrfToken: 'csrf-alice', page: alice });
-      expect(ui.host.querySelector('form, select, a')).toBeNull();
+      expect(ui.host.querySelector('form, [role="combobox"], a')).toBeNull();
     } finally {
       await ui.close();
     }
@@ -398,7 +357,7 @@ describe('Private rule editor data and asynchronous work stay with the originati
       try {
         await ui.submit();
         await ui.render(loss);
-        expect(ui.host.querySelector('form, input, select, a')).toBeNull();
+        expect(ui.host.querySelector('form, input, [role="combobox"], a')).toBeNull();
         expect(ui.host.textContent).not.toContain('alice');
         expect(ui.button(m.library_follow_retry()).disabled).toBe(true);
         await ui.render({ csrfToken: 'rotated-csrf', viewerId: 'alice', admitted });
@@ -569,7 +528,7 @@ test('rule label lookup normalizes a copy, corrects invalid prefixes, and retain
       expect(error.getAttribute('role')).toBe('alert');
       await ui.click(m.search_apply());
       expect(reads).toHaveLength(3);
-      expect(selectValue(selectTrigger(ui.host))).toBe('changed');
+      expect(selectValue(within(ui.host).getByRole('combobox', { name: m.library_rule_label() }))).toBe('changed');
     }
     await ui.render({ csrfToken: 'csrf-alice' });
     await ui.submit();

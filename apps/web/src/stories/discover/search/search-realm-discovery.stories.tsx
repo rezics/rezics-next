@@ -73,7 +73,7 @@ export const EmptyQuery: Story = {
   play: async (context) => {
     await pageReady(context);
     const main = within(within(context.canvasElement).getByRole('main'));
-    await expect(await main.findByRole('heading', { name: m.header_search_popular_realms() })).toBeVisible();
+    await expect(await main.findByRole('heading', { name: m.realm_discovery_popular() })).toBeVisible();
   },
 };
 

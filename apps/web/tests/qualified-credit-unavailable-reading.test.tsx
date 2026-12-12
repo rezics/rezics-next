@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
@@ -154,7 +155,7 @@ test('Credits retain actual role, character and part qualifier categories when t
   );
   const window = new Window({ url: 'https://rezics.test/en/subjects/work/cast/credits', width: 320 });
   const requests: string[] = [];
-  const globals = {
+  const restoreDomGlobals = installDomGlobals({
     window,
     document: window.document,
     navigator: window.navigator,
@@ -170,10 +171,7 @@ test('Credits retain actual role, character and part qualifier categories when t
     requestAnimationFrame: window.requestAnimationFrame.bind(window),
     cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
     IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const { createRoot } = await import('react-dom/client');
   const { createMemoryHistory, createRootRoute, createRouter, RouterProvider } = await import('@tanstack/react-router');
   const library = dirname(Bun.resolveSync('storybook/test', import.meta.dir));
@@ -287,8 +285,6 @@ test('Credits retain actual role, character and part qualifier categories when t
     await act(async () => root.unmount());
     client.clear();
     await window.happyDOM.close();
-    for (const [key, descriptor] of previous)
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals();
   }
 });

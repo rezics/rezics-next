@@ -1,4 +1,5 @@
-import { afterAll, afterEach, beforeEach, expect, mock, test } from 'bun:test';
+import { installLayoutGlobals } from './support/dom-globals.ts';
+import { afterAll, afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, StrictMode, type ComponentProps } from 'react';
 import * as start from '../.storybook/react-start';
@@ -16,34 +17,17 @@ window.document.head.appendChild = (node) => {
     node.type = 'application/x-test-inert';
   return appendHeadChild(node);
 };
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
+const restoreDomGlobals = installLayoutGlobals(window, {
   location: window.location,
-  HTMLElement: window.HTMLElement,
   HTMLButtonElement: window.HTMLButtonElement,
   HTMLFormElement: window.HTMLFormElement,
   HTMLInputElement: window.HTMLInputElement,
   HTMLTextAreaElement: window.HTMLTextAreaElement,
   HTMLScriptElement: window.HTMLScriptElement,
-  Element: window.Element,
-  Node: window.Node,
-  Document: window.Document,
-  DocumentFragment: window.DocumentFragment,
   Event: window.Event,
   KeyboardEvent: window.KeyboardEvent,
-  MutationObserver: window.MutationObserver,
-  ResizeObserver: window.ResizeObserver,
-  getComputedStyle: window.getComputedStyle.bind(window),
-  requestAnimationFrame: window.requestAnimationFrame.bind(window),
-  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
   matchMedia: window.matchMedia.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -77,6 +61,7 @@ mock.module('../src/report/actions', () => ({
 const { createRoot } = await import('react-dom/client');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const { sessionQuery } = await import('../src/session/query');
+const verification = spyOn(await import('../src/report/turnstile'), 'Verification');
 const { ResourceMoreActions } = await import('../src/report/content-actions');
 const { m } = await import('../src/paraglide/messages.js');
 
@@ -206,7 +191,7 @@ function menuItem(label: string, index = 0) {
 }
 
 function dialog() {
-  const result = window.document.querySelector<HTMLElement>('[data-slot="dialog-content"]');
+  const result = window.document.querySelector<HTMLElement>('[role="dialog"]');
   expect(result).not.toBeNull();
   return result!;
 }
@@ -299,6 +284,7 @@ function statusLink() {
 }
 
 beforeEach(async () => {
+  verification.mockClear();
   calls.length = 0;
   currentTurnstile = undefined;
   props = baseline();
@@ -320,10 +306,7 @@ afterEach(async () => {
 
 afterAll(async () => {
   await window.happyDOM.close();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
   mock.restore();
 });
 
@@ -534,7 +517,7 @@ for (const [index, boundary] of boundaries.entries()) {
     }
 
     expect(api.resets).toEqual([]);
-    expect(window.document.querySelector('[data-slot="dialog-content"]')).toBeNull();
+    expect(window.document.querySelector('[role="dialog"]')).toBeNull();
     expect(statusLink()).toBeNull();
 
     if (boundary === 'target-id') expect(props.target).toEqual({ kind: 'post', id: 'post-two' });
@@ -562,7 +545,7 @@ for (const [index, boundary] of boundaries.entries()) {
     if (outcome === 'refusal') await settle(0, { ok: false, reason: 'forbidden' });
     if (outcome === 'rejection') await settle(0, new Error('transport failed'));
     expect(calls).toHaveLength(1);
-    expect(window.document.querySelector('[data-slot="dialog-content"]')).not.toBeNull();
+    expect(window.document.querySelector('[role="dialog"]')).not.toBeNull();
     expect(window.document.activeElement).toBe(freshFocus);
     expect(statusLink()).toBeNull();
     expect(window.document.querySelector('[role="alert"]')).toBeNull();
@@ -628,7 +611,7 @@ test('a changed public profile version requires a new confirmation for the same 
 
   await paint({ profileVersion: currentVersion });
   await settle(0, { ok: true, reportId: 'earlier-profile-case' });
-  expect(window.document.querySelector('[data-slot="dialog-content"]')).toBeNull();
+  expect(window.document.querySelector('[role="dialog"]')).toBeNull();
   expect(statusLink()).toBeNull();
   expect(calls).toHaveLength(1);
 
@@ -644,19 +627,17 @@ test('a changed public profile version requires a new confirmation for the same 
   expect(statusLink()?.getAttribute('href')).toContain('/moderation/reports/current-profile-case');
 });
 
-test.each(['realm', 'space'] as const)('a %s menu reports only its displayed community', async (kind) => {
+test('the Realm menu reports only its displayed community', async () => {
   const id = '0192f3a0-6c1e-7b2a-9d4e-000000000303';
-  const target = { kind, id };
-  const title = kind === 'realm' ? m.report_realm_title() : m.report_space_title();
-  const otherTitle = kind === 'realm' ? m.report_space_title() : m.report_realm_title();
+  const target = { kind: 'realm' as const, id };
+  const title = m.report_realm_title();
   props = { verification: props.verification, target };
   await paint();
   await click(button(m.report_more()));
   for (let attempt = 0; attempt < 100 && !window.document.querySelector('[role="menuitem"]'); attempt++)
     await act(() => Bun.sleep(10));
   const items = [...window.document.querySelectorAll('[role="menuitem"]')];
-  expect(items.map((item) => item.textContent?.trim())).not.toContain(otherTitle);
-  expect(items.at(-1)?.textContent?.trim()).toBe(title);
+  expect(items.filter((item) => item.textContent?.trim() === title)).toHaveLength(1);
   await click(menuItem(title));
   expect(dialog().querySelector('[data-slot="dialog-title"]')?.textContent).toBe(title);
   await loadLatestScript(makeTurnstile());
@@ -682,7 +663,7 @@ test('close and reopen starts a new ceremony, removes old private status and ign
     window.document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await tick();
   });
-  expect(window.document.querySelector('[data-slot="dialog-content"]')).toBeNull();
+  expect(window.document.querySelector('[role="dialog"]')).toBeNull();
   expect(statusLink()).not.toBeNull();
   await openReport();
   expect(statusLink()).toBeNull();
@@ -691,7 +672,7 @@ test('close and reopen starts a new ceremony, removes old private status and ign
   expect(button(m.report_submit(), dialog()).hasAttribute('disabled')).toBe(true);
 
   await new Promise((resolve) => setTimeout(resolve, 950));
-  expect(window.document.querySelector('[data-slot="dialog-content"]')).not.toBeNull();
+  expect(window.document.querySelector('[role="dialog"]')).not.toBeNull();
   await click(radio(m.report_spam()));
   await verify(newWidget);
   await click(button(m.report_submit(), dialog()));
@@ -717,7 +698,7 @@ test('session removal fences the retained real form submit before a later signed
     await tick();
   });
   expect(calls).toHaveLength(0);
-  expect(window.document.querySelector('[data-slot="dialog-content"]')).toBeNull();
+  expect(window.document.querySelector('[role="dialog"]')).toBeNull();
 
   await act(async () => {
     client.setQueryData(sessionQuery.queryKey, visitor('reader-two', 'csrf-two'));
@@ -726,7 +707,7 @@ test('session removal fences the retained real form submit before a later signed
   });
   expect(calls).toHaveLength(0);
   oldWidget.options.callback('retained-token-after-sign-in');
-  expect(window.document.querySelector('[data-slot="dialog-content"]')).toBeNull();
+  expect(window.document.querySelector('[role="dialog"]')).toBeNull();
 
   await openReport();
   const freshWidget = activeWidget(api);
@@ -780,27 +761,21 @@ test('independent report dialogs share one script while each retains only its ow
   await settle(0, { ok: true, reportId: 'second-dialog-report' });
 });
 
-// Capture the installed handlers on mounted React elements; no controller or shared component is replaced.
+// The form owns an additional pending/success guard inside ReportDialog. Retain that installed
+// closure for calls after unmount and token replacement, when a DOM click would miss it.
 function retainedFormSubmit() {
   const form = dialog().querySelector('form')!;
   const key = Object.keys(form).find((candidate) => candidate.startsWith('__reactProps$'));
   expect(key).toBeDefined();
   const props = (form as unknown as Record<string, unknown>)[key!] as {
-    onSubmit: (event: { preventDefault(): void }) => Promise<void>;
+    onSubmit: (event: Event) => Promise<void>;
   };
-  return () => props.onSubmit({ preventDefault() {} });
+  return () => props.onSubmit(new window.Event('submit', { cancelable: true }) as unknown as Event);
 }
 
-async function retainedVerificationHandlers() {
-  const { Verification } = await import('../src/report/turnstile');
-  const container = dialog().querySelector('[data-slot="report-verification"] > div')!;
-  const key = Object.keys(container).find((candidate) => candidate.startsWith('__reactFiber$'));
-  expect(key).toBeDefined();
-  type Fiber = { type: unknown; return: Fiber | null; memoizedProps: unknown };
-  let fiber = (container as unknown as Record<string, unknown>)[key!] as Fiber | null;
-  while (fiber && fiber.type !== Verification) fiber = fiber.return;
-  expect(fiber?.type).toBe(Verification);
-  const props = fiber!.memoizedProps as ComponentProps<typeof Verification>;
+function retainedVerificationHandlers() {
+  const props = verification.mock.calls.at(-1)![0];
+  expect(props.reset.current).toBeFunction();
   return { onToken: props.onToken, onStart: props.onStart, reset: props.reset.current! };
 }
 
@@ -813,7 +788,7 @@ test('retained installed submit, start, token and reset handlers cannot touch a 
   await fillDetails('Private prior ceremony');
   await verify(oldWidget);
   const submitOld = retainedFormSubmit();
-  const old = await retainedVerificationHandlers();
+  const old = retainedVerificationHandlers();
   await click(button(m.report_cancel(), dialog()));
   await openReport();
   const freshWidget = activeWidget(api);
@@ -853,13 +828,13 @@ test('equal fresh target/config allocation preserves the draft and token while e
   await fillDetails('Retain through equivalent renders');
   await act(async () => widget.options.callback('equal-token-bytes'));
   const submitOldToken = retainedFormSubmit();
-  const before = await retainedVerificationHandlers();
+  const before = retainedVerificationHandlers();
 
   await paint({ target: { ...props.target }, verification: { ...props.verification } });
   expect(activeWidget(api)).toBe(widget);
   expect(detailField().value).toBe('Retain through equivalent renders');
   expect(button(m.report_submit(), dialog()).hasAttribute('disabled')).toBe(false);
-  expect((await retainedVerificationHandlers()).reset).toBe(before.reset);
+  expect(retainedVerificationHandlers().reset).toBe(before.reset);
   expect(api.removals).toEqual([]);
 
   await act(async () => {
@@ -888,8 +863,8 @@ for (const event of ['equal-success', 'account-away-back', 'remove', 'clear'] as
     await loadLatestScript(api);
     await click(radio(m.report_spam()));
     await verify();
-    const retained = retainedFormSubmit();
-    const handlers = await retainedVerificationHandlers();
+    const form = dialog().querySelector('form')!;
+    const handlers = retainedVerificationHandlers();
     const timestamp = client.getQueryState(sessionQuery.queryKey)!.dataUpdatedAt;
     const same = client.getQueryData(sessionQuery.queryKey);
     await act(async () => {
@@ -902,12 +877,12 @@ for (const event of ['equal-success', 'account-away-back', 'remove', 'clear'] as
       if (event === 'clear') client.clear();
       handlers.onStart();
       handlers.onToken('late-token-before-render');
-      await retained();
+      expect(form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }))).toBe(false);
       await tick();
     });
     expect(calls).toHaveLength(0);
     expect(statusLink()).toBeNull();
-    expect(window.document.querySelector('[data-slot="dialog-content"]')).toBeNull();
+    expect(window.document.querySelector('[role="dialog"]')).toBeNull();
     await act(async () => client.setQueryData(sessionQuery.queryKey, visitor()));
     await openReport();
     await click(radio(m.report_spam()));
@@ -1032,7 +1007,7 @@ for (const outcome of ['success', 'refusal', 'rejection'] as const) {
     await openReport();
     const api = makeTurnstile();
     await loadLatestScript(api);
-    const old = await retainedVerificationHandlers();
+    const old = retainedVerificationHandlers();
     await click(radio(m.report_spam()));
     await verify();
     await click(button(m.report_submit(), dialog()));
@@ -1074,7 +1049,7 @@ test('a held script and actual retained start/token/reset callbacks cannot survi
   await openReport();
   const script = window.document.querySelector<HTMLScriptElement>('script[src]')!;
   const retainedLoad = script.onload!;
-  const old = await retainedVerificationHandlers();
+  const old = retainedVerificationHandlers();
   await paint({ target: { kind: 'thread', id: 'replacement-before-load' } });
   await openReport();
   const currentScript = window.document.querySelector<HTMLScriptElement>('script[src]')!;
@@ -1095,7 +1070,7 @@ test('a held script and actual retained start/token/reset callbacks cannot survi
   await click(radio(m.report_spam()));
   await verify();
   const retainedSubmit = retainedFormSubmit();
-  const current = await retainedVerificationHandlers();
+  const current = retainedVerificationHandlers();
   await unmount();
   const removals = [...api.removals];
   await act(async () => {

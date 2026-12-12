@@ -154,9 +154,11 @@ export function QuestionManagementInspection({
           {m.realm_question_management_definition_revision({ revision: String(question.revision) })}
         </NativeDisclosureSummary>
         <div className="space-y-1 py-2 text-muted-foreground">
-          <p>
-            <bdi>{question.canonicalLabel}</bdi>
-          </p>
+          {question.canonicalLabel !== question.label ? (
+            <p>
+              <bdi>{question.canonicalLabel}</bdi>
+            </p>
+          ) : null}
           <p>{m.realm_question_management_caption_revision({ revision: String(question.labelRevision) })}</p>
           <p>{m.realm_question_management_lifecycle_revision({ revision: String(question.lifecycle.revision) })}</p>
           <p className="select-all font-mono text-xs" dir="ltr">
@@ -961,7 +963,7 @@ export function QuestionManagementContent({
               ))}
             </ul>
           )}
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 empty:hidden">
             <WindowReturn
               {...(onPrevious ? { previous: onPrevious } : {})}
               {...(onFirst ? { first: onFirst } : {})}

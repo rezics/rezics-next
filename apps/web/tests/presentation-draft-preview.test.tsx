@@ -1,3 +1,5 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
+import { chooseSelect, selectOptions } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
@@ -127,32 +129,15 @@ test('mounted editor keeps capture, edits, publication and permanent retirement 
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://site.test/en/curate/presentation' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
+  const restoreDomGlobals = installLayoutGlobals(window, {
     localStorage: window.localStorage,
-    HTMLElement: window.HTMLElement,
     HTMLButtonElement: window.HTMLButtonElement,
     HTMLInputElement: window.HTMLInputElement,
     HTMLSelectElement: window.HTMLSelectElement,
     HTMLIFrameElement: window.HTMLIFrameElement,
-    Element: window.Element,
-    Node: window.Node,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
     ShadowRoot: window.ShadowRoot,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
     matchMedia: window.matchMedia.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   mock.module('cloudflare:workers', () => ({ env: {} }));
   const [
     { createRoot },
@@ -232,7 +217,6 @@ test('mounted editor keeps capture, edits, publication and permanent retirement 
             ),
           );
         const click = (element: HTMLElement) => act(async () => user.click(element));
-        const select = (element: HTMLElement, value: string) => act(async () => user.selectOptions(element, value));
         const canvas = within(host);
         const panel = () => canvas.getByRole('region', { name: m.draft_preview_title({}, { locale }) });
         const controls = () => within(panel());
@@ -262,7 +246,10 @@ test('mounted editor keeps capture, edits, publication and permanent retirement 
         expect(controls().getByRole('alert').textContent).toContain(m.draft_preview_address_required({}, { locale }));
         const address = controls().getByRole('textbox', { name: m.draft_preview_subject_id({}, { locale }) });
         await act(async () => user.type(address, recorded.subject.id));
-        await select(controls().getByRole('combobox', { name: m.draft_preview_view({}, { locale }) }), 'details');
+        await chooseSelect(
+          controls().getByRole('combobox', { name: m.draft_preview_view({}, { locale }) }),
+          m.subject_details({}, { locale }),
+        );
         expect(calls).toHaveLength(0);
         await capture();
         expect(calls[0]!.input.target).toEqual(input().target);
@@ -288,13 +275,14 @@ test('mounted editor keeps capture, edits, publication and permanent retirement 
           headingField!.blur();
         });
         const templates = within(canvas.getByRole('region', { name: m.curation_templates({}, { locale }) }));
-        const companion = templates
-          .getAllByRole('combobox', { name: m.curation_companion_view({}, { locale }) })
-          .find((element: HTMLElement) => element.querySelector('option[value="relations"]'))!;
-        await select(companion, 'relations');
-        await select(
-          templates.getByRole('combobox', { name: m.curation_companion_source({}, { locale }) }),
-          'overview',
+        const companion = within(templates.getByRole('region', { name: m.curation_companion_views({}, { locale }) }));
+        await chooseSelect(
+          companion.getByRole('combobox', { name: m.curation_companion_view({}, { locale }) }),
+          m.subject_relations({}, { locale }),
+        );
+        await chooseSelect(
+          companion.getByRole('combobox', { name: m.curation_companion_source({}, { locale }) }),
+          m.curation_companion_source_overview({}, { locale }),
         );
         await click(templates.getByRole('button', { name: m.curation_companion_add({}, { locale }) }));
         await settle(0, success(0, true));
@@ -377,12 +365,14 @@ test('mounted editor keeps capture, edits, publication and permanent retirement 
           client.setQueryData(['session'], { state: 'signed-in', subject: anotherReader, csrfToken: 'other' }),
         );
         const otherTemplates = within(canvas.getByRole('region', { name: m.curation_templates({}, { locale }) }));
-        const templateOptions = (region: typeof otherTemplates) =>
-          Array.from(
-            region.getByRole('combobox', { name: m.curation_template({}, { locale }) }).querySelectorAll('option'),
-          ).map((option) => option.value);
-        expect(templateOptions(otherTemplates)).not.toContain(JSON.stringify({ scope: 'type', key: 'schema:Book' }));
-        expect(templateOptions(otherTemplates)).not.toContain(JSON.stringify({ scope: 'type', key: 'schema:Novel' }));
+        const optionLabels = async (element: HTMLElement) =>
+          (await selectOptions(element)).map((option) => option.textContent?.trim());
+        const typeLabel = (key: string) => `${m.curation_type({}, { locale })}: ${key}`;
+        const otherOptions = await optionLabels(
+          otherTemplates.getByRole('combobox', { name: m.curation_template({}, { locale }) }),
+        );
+        expect(otherOptions).not.toContain(typeLabel('schema:Book'));
+        expect(otherOptions).not.toContain(typeLabel('schema:Novel'));
         await act(async () =>
           client.setQueryData(['session'], { state: 'signed-in', subject: reader, csrfToken: 'third' }),
         );
@@ -392,14 +382,15 @@ test('mounted editor keeps capture, edits, publication and permanent retirement 
           controls().getByRole('button', { name: m.draft_preview_capture({}, { locale }) }),
         );
         const retainedTemplates = within(canvas.getByRole('region', { name: m.curation_templates({}, { locale }) }));
-        expect(templateOptions(retainedTemplates)).toContain(JSON.stringify({ scope: 'type', key: 'schema:Book' }));
-        expect(templateOptions(retainedTemplates)).toContain(JSON.stringify({ scope: 'type', key: 'schema:Novel' }));
         const templateSelect = retainedTemplates.getByRole('combobox', { name: m.curation_template({}, { locale }) });
-        await select(templateSelect, JSON.stringify({ scope: 'type', key: 'schema:Book' }));
-        const viewSelect = retainedTemplates.getAllByRole('combobox', { name: m.curation_view({}, { locale }) })[0]!;
-        expect(Array.from((viewSelect as HTMLSelectElement).options).map((option) => option.value)).toContain(
-          'relations',
-        );
+        const retainedOptions = await optionLabels(templateSelect);
+        expect(retainedOptions).toContain(typeLabel('schema:Book'));
+        expect(retainedOptions).toContain(typeLabel('schema:Novel'));
+        await chooseSelect(templateSelect, typeLabel('schema:Book'));
+        const viewSelect = retainedTemplates
+          .getAllByRole('combobox', { name: m.curation_view({}, { locale }) })
+          .find((control: HTMLElement) => control.closest('section') === templateSelect.closest('section'))!;
+        expect(await optionLabels(viewSelect)).toContain(m.subject_relations({}, { locale }));
         expect(publications).toBe(2);
         await act(async () => root.render(null));
         detach();
@@ -409,9 +400,6 @@ test('mounted editor keeps capture, edits, publication and permanent retirement 
   } finally {
     await act(async () => root.unmount());
     window.happyDOM.abort();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 }, 180_000);

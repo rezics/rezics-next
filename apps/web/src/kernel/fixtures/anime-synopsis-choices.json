@@ -1,0 +1,58 @@
+[
+  {
+    "language": "en",
+    "body": {
+      "version": "rezics-document-v1",
+      "profile": "text",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "attrs": {
+              "textAlign": null,
+              "id": "0193a000-0000-7000-8000-000000009100",
+              "lang": null,
+              "dir": null
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "On the last train home, Nagi finds a notebook filled with dates and tiny sketches of the sky. Matching them to the observatory’s records brings a group of former visitors back to the hill for one more night."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "digest": "3b3c1fbf04bd229b2e327e0dbefad3603fa8240c73be7841484c0c0d7a2fbaca"
+  },
+  {
+    "language": "ja",
+    "body": {
+      "version": "rezics-document-v1",
+      "profile": "text",
+      "doc": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "paragraph",
+            "attrs": {
+              "textAlign": null,
+              "id": "0193a000-0000-7000-8000-000000009101",
+              "lang": null,
+              "dir": null
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "閉館を控えた海辺の天文台。見習いのナギは、終電に置き忘れられた一冊の手帳をきっかけに、かつてここで星を見上げた人たちを探し始める。"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "digest": "6a9d5b3b8a6121b6d7c525515ba03af84974808cee0eab468851a4fc20cb51b7"
+  }
+]

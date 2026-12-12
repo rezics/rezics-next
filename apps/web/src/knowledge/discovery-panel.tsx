@@ -82,26 +82,18 @@ function DiscoveryRow({
       >
         <span className="min-w-0 [overflow-wrap:anywhere]">{document.title}</span>
       </a>
-      <dl className="grid min-w-0 gap-2 text-sm text-muted-foreground sm:grid-cols-2">
-        <div className="min-w-0">
-          <dt className="font-medium text-foreground">{m.knowledge_published({}, options)}</dt>
-          <dd>
-            <time dateTime={document.publishedAt}>{publicationTime(document.publishedAt, locale)}</time>
-          </dd>
-        </div>
-        {document.language ? (
-          <div className="min-w-0">
-            <dt className="font-medium text-foreground">{m.knowledge_language({}, options)}</dt>
-            <dd>
-              <bdi dir="ltr">{document.language}</bdi>
-            </dd>
-          </div>
-        ) : null}
-        <div className={`min-w-0 ${document.language ? 'sm:col-span-2' : ''}`}>
-          <dt className="font-medium text-foreground">{m.knowledge_licence({}, options)}</dt>
-          <dd className="[overflow-wrap:anywhere]">{document.licence}</dd>
-        </div>
-      </dl>
+      <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground">
+        <time dateTime={document.publishedAt}>
+          <span className="sr-only">{m.knowledge_published({}, options)} </span>
+          {publicationTime(document.publishedAt, locale)}
+        </time>
+        {document.language && (
+          <span>
+            <span className="sr-only">{m.knowledge_language({}, options)} </span>
+            <bdi dir="ltr">{document.language}</bdi>
+          </span>
+        )}
+      </div>
     </li>
   );
 }
@@ -128,11 +120,10 @@ export function KnowledgeDiscoveryPanel({
 }: KnowledgeDiscoveryPanelProps) {
   const options = localeOptions(locale);
   const headingId = useId();
-  const introId = useId();
   const descriptionId = useId();
   const documents = snapshot.state === 'ready' ? (snapshot.page?.documents ?? []) : [];
   const next = snapshot.state === 'ready' ? (snapshot.page?.next ?? null) : null;
-  const exhausted = snapshot.state === 'ready' && next === null;
+  const atEnd = snapshot.state === 'ready' && snapshot.cursor !== null && next === null && documents.length > 0;
   const sparse = snapshot.state === 'ready' && documents.length === 0 && next !== null;
   const empty = snapshot.state === 'ready' && documents.length === 0 && next === null;
   const preparingContinuation = snapshot.state === 'preparing' && !!snapshot.frontier;
@@ -290,7 +281,8 @@ export function KnowledgeDiscoveryPanel({
     preparingContinuation ||
     empty ||
     sparse ||
-    (exhausted && documents.length > 0);
+    atEnd;
+  const restart = snapshot.cursor !== null && snapshot.state !== 'restart' && canRestartKnowledgeDiscovery(snapshot);
   let presentationState: string;
   if (snapshot.state === 'preparing') {
     presentationState = snapshot.frontier
@@ -318,17 +310,12 @@ export function KnowledgeDiscoveryPanel({
       tabIndex={-1}
       className="min-w-0 space-y-4 text-foreground selection:bg-primary/20 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
       aria-labelledby={headingId}
-      aria-describedby={hasStateDescription ? `${introId} ${descriptionId}` : introId}
+      aria-describedby={hasStateDescription ? descriptionId : undefined}
       aria-busy={snapshot.busy || initialPreparing}
     >
-      <header className="min-w-0 space-y-2">
-        <h2 id={headingId} className="text-base font-semibold">
-          {m.knowledge_discovery_heading({}, options)}
-        </h2>
-        <p id={introId} className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-          {m.knowledge_discovery_intro({}, options)}
-        </p>
-      </header>
+      <h2 id={headingId} className="text-base font-semibold">
+        {m.knowledge_discovery_heading({}, options)}
+      </h2>
       {initialPreparing ? (
         <p id={descriptionId} role="status" className="text-sm text-muted-foreground">
           {m.knowledge_discovery_preparing({}, options)}
@@ -392,25 +379,6 @@ export function KnowledgeDiscoveryPanel({
           {m.knowledge_discovery_sparse({}, options)}
         </p>
       ) : null}
-      {exhausted && documents.length > 0 ? (
-        <p id={descriptionId} role="status" className="text-sm text-muted-foreground">
-          {m.knowledge_discovery_end({}, options)}
-        </p>
-      ) : null}
-      {snapshot.state !== 'restart' && canRestartKnowledgeDiscovery(snapshot) && (onRestart || (next && onMore)) ? (
-        <div className="flex flex-wrap gap-2">
-          {next
-            ? actionButton(
-                'more',
-                onMore,
-                m.knowledge_discovery_more({}, options),
-                next,
-                sparse ? descriptionId : undefined,
-              )
-            : null}
-          {actionButton('restart', onRestart, m.knowledge_discovery_restart({}, options), null)}
-        </div>
-      ) : null}
       {documents.length > 0 ? (
         <ul className="min-w-0 space-y-1">
           {documents.map((document) => (
@@ -422,6 +390,25 @@ export function KnowledgeDiscoveryPanel({
             />
           ))}
         </ul>
+      ) : null}
+      {atEnd ? (
+        <p id={descriptionId} role="status" className="text-sm text-muted-foreground">
+          {m.knowledge_discovery_end({}, options)}
+        </p>
+      ) : null}
+      {(next && onMore) || (restart && onRestart) ? (
+        <div className="flex flex-wrap gap-2">
+          {next
+            ? actionButton(
+                'more',
+                onMore,
+                m.knowledge_discovery_more({}, options),
+                next,
+                sparse ? descriptionId : undefined,
+              )
+            : null}
+          {restart && actionButton('restart', onRestart, m.knowledge_discovery_restart({}, options), null)}
+        </div>
       ) : null}
     </section>
   );

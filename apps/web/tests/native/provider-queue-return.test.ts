@@ -1,6 +1,7 @@
 import { expect } from 'bun:test';
 import type { Page } from 'playwright';
 import { m } from '../../src/paraglide/messages.js';
+import { languageName } from '../../src/subject/language';
 import { candidateContext } from '../../src/subject/candidates';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle.ts';
 import {
@@ -170,7 +171,8 @@ nativeTest(
     await page.getByText(book.title, { exact: true }).waitFor({ state: 'detached' });
 
     await current.stack.syncKernelRequests();
-    await page.getByLabel(m.prq_status()).selectOption('accepted_unselected');
+    await page.getByLabel(m.prq_status()).click();
+    await page.getByRole('option', { name: m.prq_accepted(), exact: true }).click();
     await page.getByRole('button', { name: m.prq_load(), exact: true }).click();
     await page.getByText(m.prq_empty(), { exact: true }).waitFor();
     await current.stack.syncKernelRequests();
@@ -203,7 +205,7 @@ nativeTest(
     await reviewerPage.getByRole('checkbox', { name: new RegExp(book.title) }).click();
     await reviewerPage.getByRole('button', { name: m.candidate_accept(), exact: true }).click();
     await reviewerPage.getByRole('button', { name: m.candidate_accept(), exact: true }).last().click();
-    await reviewerPage.getByText('Accepted. Review public selection separately.').waitFor();
+    await reviewerPage.getByText(m.provider_accepted()).waitFor();
 
     const accepted = await readProviderReviewPage(current.stack, 'editor', candidateContext, 'accepted_unselected');
     expect(accepted.status).toBe(200);
@@ -227,9 +229,10 @@ nativeTest(
       await hydrate(targetPage);
       await chooseGlobal(targetPage);
       await targetPage.getByLabel(m.prq_source()).fill(providerReviewSource);
-      await targetPage.getByLabel(m.prq_status()).selectOption('accepted_unselected');
+      await targetPage.getByLabel(m.prq_status()).click();
+      await targetPage.getByRole('option', { name: m.prq_accepted(), exact: true }).click();
       await targetPage.getByRole('button', { name: m.prq_load(), exact: true }).click();
-      const exactLink = targetPage.getByRole('link', { name: m.prq_open_candidate(), exact: true }).first();
+      const exactLink = targetPage.locator(`a[href*="candidate=${book.candidate}"]`);
       await exactLink.waitFor({ state: 'visible' });
       await exactLink.click();
       await targetPage.waitForURL(/\/edit\?/);
@@ -257,16 +260,16 @@ nativeTest(
     await review.getByText(m.candidate_selection_confirmed(), { exact: true }).waitFor();
     await review.getByRole('link', { name: m.candidate_view_public(), exact: true }).waitFor();
     const currentSelection = review.locator('[data-candidate-panel="current"]');
-    await currentSelection.getByText(m.candidate_statement_identity({ id: book.candidate }), { exact: true }).waitFor();
+    const selectedLanguage = languageName(book.language, 'en')!;
+    await currentSelection.getByText(selectedLanguage, { exact: true }).waitFor();
     await currentSelection.locator(`a[href="${sourceReference}"]`).waitFor({ state: 'visible' });
 
     await concurrentReview.getByRole('button', { name: m.candidate_adopt(), exact: true }).last().click();
     await concurrentReview.getByRole('alert').getByText(m.candidate_draft_stale(), { exact: true }).waitFor();
     await concurrentReview.getByRole('alert').getByRole('button', { name: m.candidate_reload(), exact: true }).click();
-    await concurrentReview
-      .locator('[data-candidate-panel="current"]')
-      .getByText(m.candidate_statement_identity({ id: book.candidate }), { exact: true })
-      .waitFor();
+    const refreshedSelection = concurrentReview.locator('[data-candidate-panel="current"]');
+    await refreshedSelection.getByText(selectedLanguage, { exact: true }).waitFor();
+    await refreshedSelection.locator(`a[href="${sourceReference}"]`).waitFor({ state: 'visible' });
     await concurrentReview.getByRole('button', { name: m.candidate_adopt(), exact: true }).click();
     await concurrentReview.getByText(m.candidate_confirm_head({ head: '1' }), { exact: true }).waitFor();
     await concurrentReview.getByRole('button', { name: m.candidate_adopt(), exact: true }).last().click();
@@ -285,9 +288,9 @@ nativeTest(
     await concurrentPage.waitForURL(/\/imports\/review/);
     await concurrentPage.getByText(m.prq_return_moved(), { exact: true }).waitFor();
     expect(await concurrentPage.getByLabel(m.prq_source()).inputValue()).toBe(providerReviewSource);
-    expect(await concurrentPage.getByLabel(m.prq_status()).inputValue()).toBe('accepted_unselected');
+    expect(await concurrentPage.getByLabel(m.prq_status()).textContent()).toContain(m.prq_accepted());
     await concurrentPage.getByText(m.provider_scope_selected({ label: m.prq_global() }), { exact: true }).waitFor();
-    expect(await concurrentPage.getByRole('link', { name: m.prq_open_candidate(), exact: true }).count()).toBe(0);
+    expect(await concurrentPage.locator(`a[href*="candidate=${book.candidate}"]`).count()).toBe(0);
     await page.close();
     await concurrentPage.close();
     await reviewerPage.close();

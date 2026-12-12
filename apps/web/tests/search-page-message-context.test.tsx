@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement, type ReactNode } from 'react';
@@ -39,28 +40,9 @@ const media = {
 };
 Object.defineProperty(window, 'matchMedia', { configurable: true, value: () => media });
 window.scrollTo = () => undefined;
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
-  Element: window.Element,
-  Node: window.Node,
-  Document: window.Document,
-  DocumentFragment: window.DocumentFragment,
-  MutationObserver: window.MutationObserver,
-  ResizeObserver: window.ResizeObserver,
-  getComputedStyle: window.getComputedStyle.bind(window),
-  requestAnimationFrame: window.requestAnimationFrame.bind(window),
-  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
+const restoreDomGlobals = installLayoutGlobals(window, {
   scrollTo: window.scrollTo,
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previousGlobals = new Map(
-  Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]),
-);
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 
 const { createRoot } = await import('react-dom/client');
 const { createMemoryHistory, createRootRoute, createRouter, RouterProvider } = await import('@tanstack/react-router');
@@ -244,16 +226,13 @@ function pageMarkup(locale: 'en' | 'zh-Hans') {
   return renderToStaticMarkup(createElement(SearchPage, { query: 'Mira', data: pageData(), locale }));
 }
 
-function recoveryMarkup(locale: 'en' | 'zh-Hans') {
-  return renderToStaticMarkup(
-    createElement(SearchInputRecovery, {
-      parameter: 'condition',
-      value: '{"and":[]}',
-      locale,
-      onApply() {},
-      onRemove() {},
-    }),
-  );
+function conditionRecovery(locale: 'en' | 'zh-Hans') {
+  return createElement(SearchInputRecovery, {
+    issues: [{ key: 'condition', value: '{"and":[]}', reason: 'invalid-condition', removal: 'structured' }],
+    locale,
+    onApply() {},
+    onRemove() {},
+  });
 }
 
 function expectPageLocale(html: string, locale: 'en' | 'zh-Hans') {
@@ -267,7 +246,6 @@ function expectPageLocale(html: string, locale: 'en' | 'zh-Hans') {
   );
   expect(html).toContain(m.search_heading({}, opt));
   expect(html).toContain(m.search_filters({}, opt));
-  expect(html).toContain(`<h2 class="font-medium">${m.search_filters({}, opt)}</h2>`);
   expect(html).toContain(m.search_close_filters({}, opt));
   expect(html).toContain(m.search_apply({}, opt));
   expect(html).toContain(m.search_no_results({}, opt));
@@ -286,10 +264,7 @@ function expectPageLocale(html: string, locale: 'en' | 'zh-Hans') {
 
 afterAll(() => {
   window.happyDOM.abort();
-  for (const [key, descriptor] of previousGlobals) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 
 test('Search page chrome and malformed-input recovery follow the page locale against the opposite ambient language', () => {
@@ -304,17 +279,24 @@ test('Search page chrome and malformed-input recovery follow the page locale aga
     expect(revert).toContain(m.search_filter_revert_action({}, options.en));
     expect(revert).not.toContain(m.search_filter_revert_action({}, options['zh-Hans']));
 
-    const englishRecovery = recoveryMarkup('en');
-    const chineseRecovery = recoveryMarkup('zh-Hans');
+    const englishRecovery = renderToStaticMarkup(conditionRecovery('en'));
+    const chineseRecovery = renderToStaticMarkup(conditionRecovery('zh-Hans'));
     expect(englishRecovery).toContain(m.search_input_recovery_title({}, options.en));
     expect(englishRecovery).toContain(m.search_input_recovery_apply({}, options.en));
-    expect(englishRecovery).toContain(m.search_input_recovery_remove({}, options.en));
+    expect(englishRecovery).toContain(
+      m.search_input_remove_structured({ field: m.search_input_field_condition({}, options.en) }, options.en),
+    );
     expect(englishRecovery).toContain('condition');
     expect(englishRecovery).toContain('{&quot;and&quot;:[]}');
     expect(englishRecovery).not.toContain(m.search_input_recovery_title({}, options['zh-Hans']));
     expect(chineseRecovery).toContain(m.search_input_recovery_title({}, options['zh-Hans']));
     expect(chineseRecovery).toContain(m.search_input_recovery_apply({}, options['zh-Hans']));
-    expect(chineseRecovery).toContain(m.search_input_recovery_remove({}, options['zh-Hans']));
+    expect(chineseRecovery).toContain(
+      m.search_input_remove_structured(
+        { field: m.search_input_field_condition({}, options['zh-Hans']) },
+        options['zh-Hans'],
+      ),
+    );
     expect(chineseRecovery).toContain('{&quot;and&quot;:[]}');
     expect(chineseRecovery).not.toContain(m.search_input_recovery_title({}, options.en));
 
@@ -324,20 +306,8 @@ test('Search page chrome and malformed-input recovery follow the page locale aga
         null,
         createElement(SearchPage, { query: 'Mira', data: pageData(), locale: 'en' }),
         createElement(SearchPage, { query: 'Mira', data: pageData(), locale: 'zh-Hans' }),
-        createElement(SearchInputRecovery, {
-          parameter: 'condition',
-          value: '{"and":[]}',
-          locale: 'en',
-          onApply() {},
-          onRemove() {},
-        }),
-        createElement(SearchInputRecovery, {
-          parameter: 'condition',
-          value: '{"and":[]}',
-          locale: 'zh-Hans',
-          onApply() {},
-          onRemove() {},
-        }),
+        conditionRecovery('en'),
+        conditionRecovery('zh-Hans'),
       ),
     );
     expect(both).toContain(m.search_filters({}, options.en));

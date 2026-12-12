@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createRef } from 'react';
@@ -33,8 +34,7 @@ const props: SearchResultsRegionProps = {
 test('the result region preserves mixed native identities and current loader context', () => {
   const html = renderToStaticMarkup(<SearchResultsRegion {...props} />);
   expect(html).toContain('data-search-results');
-  expect(html).toContain('data-search-window-current');
-  expect(html).toContain('Window 1');
+  expect(html).not.toContain('data-search-windows');
   expect(html).toContain('data-search-coverage');
   expect(html).toContain('@mira');
   expect(html).toContain('/en/@mira');
@@ -47,23 +47,17 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const window = new Window({ url: 'https://search.test/en/search?q=Mira' });
-const globals = {
+const restoreDomGlobals = installDomGlobals({
   window,
   document: window.document,
   HTMLElement: window.HTMLElement,
   Node: window.Node,
   IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 const { createRoot } = await import('react-dom/client');
 afterAll(() => {
   window.happyDOM.abort();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 
 test('mounted recovery uses the host callback and focus refs, and replacement retires the old visible rows', async () => {
@@ -99,7 +93,24 @@ test('mounted recovery uses the host callback and focus refs, and replacement re
         <SearchResultsRegion
           {...props}
           retryFocus={callbacks}
-          data={{ ...props.data!, discovery: undefined, recovery: { status: 'session' } }}
+          data={{
+            ...props.data!,
+            discovery: { status: 'ready', page: { ...discoveryExample, hits: [], next: null } },
+            recovery: { status: 'unavailable' },
+          }}
+          onRetry={() => retries++}
+        />,
+      ),
+    );
+    expect(host.querySelectorAll('[data-search-recovery]')).toHaveLength(1);
+    expect(host.textContent).not.toContain(m.search_no_results());
+    expect(retryRef.current).not.toBeNull();
+    await act(async () =>
+      root.render(
+        <SearchResultsRegion
+          {...props}
+          retryFocus={callbacks}
+          data={{ ...props.data!, recovery: { status: 'session' } }}
         />,
       ),
     );
@@ -205,17 +216,17 @@ test('mounted result context stays on the executed request through draft edits a
     expect(coverage.textContent).toContain(
       'Title and description language preferences, in this order: Japanese, English',
     );
-    expect(coverage.textContent).toContain('Catalogue Type (including released subtypes)');
+    expect(coverage.textContent).toContain(m.search_context_catalogue_type());
     expect(coverage.textContent).toContain('Catalogue Book');
-    expect(coverage.textContent).toContain('Exact discovery Type');
+    expect(coverage.textContent).toContain(m.search_context_exact_type());
     expect(coverage.textContent).toContain('Exact Book');
     expect(coverage.textContent).toContain('Genre: Fiction, en');
     expect(coverage.textContent).not.toContain('Genre: Fiction, Genre');
     expect(coverage.textContent).toContain('Language property: en');
     expect(coverage.textContent).toContain('personal record');
-    expect(coverage.textContent).toContain('state set');
+    expect(coverage.textContent).toContain(m.search_context_owner_state());
     expect(coverage.textContent).toContain('selected personal label');
-    expect(coverage.textContent).toContain('Session lifecycle: abandoned');
+    expect(coverage.textContent).toContain(m.search_context_owner_session_abandoned());
     expect(coverage.textContent).toContain('profile, kind, status');
     for (const privateId of privateOwnerIds) expect(coverage.textContent).not.toContain(privateId);
 

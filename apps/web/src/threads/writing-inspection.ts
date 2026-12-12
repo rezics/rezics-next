@@ -19,7 +19,6 @@ export const writingInspectionLimits = Object.freeze({
   outline: 100,
   diagnostics: 20,
   labelCodePoints: 80,
-  idleMs: 750,
 });
 
 export type SnapshotPhase = 'ready' | 'pending' | 'failed';
@@ -375,7 +374,7 @@ export type InspectionSource = {
 };
 export type InspectionView = Readonly<{
   open: boolean;
-  phase: 'unmeasured' | 'pending' | 'ready' | 'stale' | 'failed' | 'retired';
+  phase: 'unmeasured' | 'ready' | 'stale' | 'failed' | 'retired';
   projection: InspectionProjection | null;
   problem: InspectionProblem | 'pending' | 'recovery' | null;
   focusMissing: boolean;
@@ -391,7 +390,6 @@ export class WritingInspection {
     problem: null,
     focusMissing: false,
   };
-  private timer: ReturnType<typeof setTimeout> | null = null;
   private revision = -1;
   private factsKey = '';
   private body: DocumentSnapshot | null = null;
@@ -432,28 +430,16 @@ export class WritingInspection {
     if (!this.retired && (!this.source.current() || this.source.signal.aborted)) this.retire();
     return !this.retired;
   }
-  private cancel() {
-    if (this.timer !== null) clearTimeout(this.timer);
-    this.timer = null;
-  }
-  /** O(1) at input time; optional full measurement waits for quiet and is superseded. */
+  /** Invalidate on input. Only opening or refreshing the preview walks the document. */
   changed = () => {
     if (!this.current()) return;
     this.epoch++;
-    this.cancel();
     this.body = null;
     this.selection = null;
     this.focusPlan = null;
     this.revision = this.source.revision();
     this.factsKey = JSON.stringify(this.source.facts());
-    this.publish({ ...this.state, projection: null, phase: this.state.open ? 'stale' : 'pending', problem: null });
-    if (this.state.open) return;
-    const revision = this.source.revision();
-    this.timer = setTimeout(() => {
-      this.timer = null;
-      if (!this.current() || this.source.revision() !== revision) return;
-      this.measure(false);
-    }, writingInspectionLimits.idleMs);
+    this.publish({ ...this.state, projection: null, phase: this.state.open ? 'stale' : 'unmeasured', problem: null });
   };
   /** Called after a render too, catching non-text attachment and command-state changes. */
   sync = () => {
@@ -483,19 +469,18 @@ export class WritingInspection {
     if (!this.current()) return;
     this.rememberSelection();
     this.focusPlan = null;
-    this.measure(true);
+    this.measure();
   };
   refresh = () => {
-    if (this.current()) this.measure(true);
+    this.measure();
   };
-  private measure(open: boolean) {
-    this.cancel();
+  private measure() {
     if (!this.current()) return;
     const { body, phase } = this.source.snapshot();
     if (phase !== 'ready') {
       this.body = null;
       this.publish({
-        open,
+        open: true,
         phase: 'failed',
         projection: null,
         problem: phase === 'pending' ? 'pending' : 'recovery',
@@ -504,17 +489,19 @@ export class WritingInspection {
       return;
     }
     const revision = this.source.revision();
-    if (this.body === body && this.revision === revision && this.state.projection) {
-      this.publish({ ...this.state, open, focusMissing: false });
+    const facts = this.source.facts();
+    const factsKey = JSON.stringify(facts);
+    if (this.body === body && this.revision === revision && this.factsKey === factsKey && this.state.projection) {
+      this.publish({ ...this.state, open: true, focusMissing: false });
       return;
     }
-    const result = projectWriting(body, this.source.title(), this.source.facts());
+    const result = projectWriting(body, this.source.title(), facts);
     if (!this.current() || revision !== this.source.revision()) return;
     this.revision = revision;
-    this.factsKey = JSON.stringify(this.source.facts());
+    this.factsKey = factsKey;
     this.body = result.ok ? body : null;
     this.publish({
-      open,
+      open: true,
       phase: result.ok ? 'ready' : 'failed',
       projection: result.ok ? result.projection : null,
       problem: result.ok ? null : result.problem,
@@ -585,7 +572,6 @@ export class WritingInspection {
     if (this.retired) return;
     this.retired = true;
     this.epoch++;
-    this.cancel();
     this.body = null;
     this.selection = null;
     this.focusPlan = null;

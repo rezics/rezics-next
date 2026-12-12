@@ -40,6 +40,10 @@ export const Owner = {
       <SecurityPage identitySource={identitySource} initial={initial} inventorySource={populatedInventory} />
     </AuthStory>
   ),
+};
+export const NextInventoryPage = {
+  tags: ['!dev', 'interaction'],
+  render: Owner.render,
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
     const next = await waitFor(() => button(canvasElement, m.auth_inventory_next()));
     next.click();

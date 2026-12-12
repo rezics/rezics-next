@@ -4,7 +4,7 @@ import { configure, sb } from 'storybook/test';
 import { isLocale, overwriteGetLocale, overwriteSetLocale, setLocale, type Locale } from '../src/paraglide/runtime.js';
 import './preview.css';
 import { setFakeAdmitted } from '../src/kernel/fake-admissions';
-import { connectedStoryProviders } from '../src/stories/connected-story';
+import { connectedStoryProviders } from '../src/stories/support/connected-story';
 import { pageRenderBinding } from '../src/features/catalogue/page-render-binding';
 import { installSemanticRenderPort } from '../src/features/pages/subject-page-application';
 import { setStoryReportPreview } from './cloudflare-workers';

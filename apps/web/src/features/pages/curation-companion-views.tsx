@@ -79,10 +79,7 @@ export function CurationCompanionViews({
 
   return (
     <section className="space-y-3 border-t border-border pt-3" aria-label={m.curation_companion_views({}, options)}>
-      <div className="space-y-1">
-        <h3 className="font-medium">{m.curation_companion_views({}, options)}</h3>
-        <p className="text-sm text-muted-foreground">{m.curation_companion_views_help({}, options)}</p>
-      </div>
+      <h3 className="font-medium">{m.curation_companion_views({}, options)}</h3>
       {availableViews.length > 0 && (
         <div className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
           <Field className="min-w-0">

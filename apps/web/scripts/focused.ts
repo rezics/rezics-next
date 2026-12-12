@@ -63,14 +63,19 @@ export function focusedTestCommands(command: string[]): string[][] {
 }
 
 /** Mixed private-network checks keep explicitly selected Docker-backed tests on the check host network. */
-export function focusedInvocations(command: string[], wrapShared: boolean, privateNetwork: boolean) {
+export function focusedInvocations(
+  command: string[],
+  wrapShared: boolean,
+  privateNetwork: boolean,
+  appDirectory = app,
+) {
   const files = privateNetwork && command[0] === 'bun' && command[1] === 'test' ? selectedWebTestFiles(command) : [];
   const mixed = files.some(isWebHostTestFile) && files.some((file) => !isWebHostTestFile(file));
   return focusedTestCommands(command).map((childCommand) => {
     const hostNetwork = mixed && selectedWebTestFiles(childCommand).some(isWebHostTestFile);
     const admitted = admitExplicitHostTestCommand(childCommand);
     const args =
-      wrapShared && commandNeedsSharedDevServer(admitted)
+      wrapShared && commandNeedsSharedDevServer(admitted, appDirectory)
         ? ['bun', 'scripts/with-dev-server.ts', '--', ...admitted]
         : privateNetwork && !hostNetwork
           ? privateNetworkCommand(admitted)
@@ -254,7 +259,7 @@ export async function runFocusedCommand(command: string[], options: FocusedRunne
   ])
     delete childEnvironment[name];
   delete childEnvironment.REZICS_WEB_TEST_SELECTION_CONTEXT;
-  const invocations = focusedInvocations(admitted, wrapShared, options.privateNetwork ?? false);
+  const invocations = focusedInvocations(admitted, wrapShared, options.privateNetwork ?? false, appDirectory);
   let child: Bun.Subprocess<'inherit', 'pipe', 'pipe'> | undefined;
   let runtimeStopped = false;
   let receivedSignal: NodeJS.Signals | undefined;

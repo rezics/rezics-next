@@ -233,14 +233,17 @@ export function MessagingWorkspace({
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
-  const collision = existingAfterRace?.accountId === search.to ? existingAfterRace : null;
+  const collision = mode === 'direct' && existingAfterRace?.accountId === search.to ? existingAfterRace : null;
+  useEffect(() => {
+    if (!collision) setExistingAfterRace(null);
+  }, [collision]);
   const prior = direct.data?.kind === 'ready' ? direct.data.data : null;
   const existingId = prior?.id;
   useEffect(() => {
-    if (existingId && !collision) {
+    if (mode === 'direct' && existingId && !collision) {
       void navigate({ to: '/messages/$conversationId', params: { conversationId: existingId }, replace: true });
     }
-  }, [collision, existingId, navigate]);
+  }, [collision, existingId, mode, navigate]);
 
   const { run } = useMessagingCommands(port, closed);
   const creationKey = useMessagingCreationKey();
@@ -358,6 +361,7 @@ export function MessagingWorkspace({
   const recipient = target.data?.kind === 'ready' ? target.data.data : undefined;
   const checkingDirect = !!search.to && !!recipient && (!direct.data || direct.data.kind !== 'ready' || !!existingId);
   const targetFault = recipient?.accountId === viewerAccountId;
+  const hasConversations = conversations.length > 0;
   const directoryLinks = (
     <div className="flex min-w-0 flex-wrap gap-2 [&_a]:h-auto [&_a]:min-h-11 [&_a]:max-w-full [&_a]:whitespace-normal">
       <Link
@@ -383,7 +387,9 @@ export function MessagingWorkspace({
 
   return (
     <div className="@container min-w-0">
-      <div className="grid h-[calc(100dvh-var(--shell-header-height,0px)-var(--bottom-nav-height,0px)-3rem)] min-h-96 min-w-0 grid-rows-[minmax(0,1fr)] @3xl:grid-cols-[minmax(17rem,32%)_minmax(0,1fr)]">
+      <div
+        className={`grid h-[calc(100dvh-var(--shell-header-height,0px)-var(--bottom-nav-height,0px)-3rem)] min-h-96 min-w-0 grid-rows-[minmax(0,1fr)] ${split || hasConversations ? '@3xl:grid-cols-[minmax(17rem,32%)_minmax(0,1fr)]' : 'mx-auto max-w-xl'}`}
+      >
         <div
           ref={directory}
           data-message-directory=""
@@ -432,7 +438,7 @@ export function MessagingWorkspace({
           tabIndex={split ? -1 : undefined}
           role="group"
           aria-label={openDetail ? withFallbackTitle(openDetail).title : m.nav_messages()}
-          className={`min-w-0 flex-col overflow-y-auto px-1 outline-none @3xl:border-s @3xl:ps-5 ${split ? 'flex' : 'hidden @3xl:flex @3xl:justify-center'}`}
+          className={`min-w-0 flex-col overflow-y-auto px-1 outline-none @3xl:border-s @3xl:ps-5 ${split ? 'flex' : hasConversations ? 'hidden @3xl:flex @3xl:justify-center' : 'hidden'}`}
         >
           {split ? (
             <Link
@@ -510,7 +516,10 @@ export function MessagingWorkspace({
                     <Link
                       to="/messages/$conversationId"
                       params={{ conversationId: collision.conversationId }}
-                      className={buttonVariants({ variant: 'outline' })}
+                      className={buttonVariants({
+                        variant: 'outline',
+                        className: 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere',
+                      })}
                     >
                       {m.messaging_page_open_conversation()}
                     </Link>
@@ -519,6 +528,8 @@ export function MessagingWorkspace({
                 <MessagingStart
                   key={JSON.stringify([mode, targetId])}
                   mode={mode}
+                  existingDirect={!!collision}
+                  loadError={list.olderError}
                   {...(recipient ? { recipient } : {})}
                   groups={conversations}
                   viewerAccountId={viewerAccountId}
@@ -555,9 +566,9 @@ export function MessagingWorkspace({
                 />
               </>
             )
-          ) : (
+          ) : hasConversations ? (
             <EmptyState title={m.messaging_page_select()} icon={<MessageCircle />} density="compact" />
-          )}
+          ) : null}
         </div>
       </div>
     </div>

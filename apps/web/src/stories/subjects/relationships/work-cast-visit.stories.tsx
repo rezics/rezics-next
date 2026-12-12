@@ -168,10 +168,9 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const QualifiedPair: Story = { globals: { locale: 'en' } };
+export const QualifiedPair: Story = {};
 export const SamePerformerTwoCharacters: Story = {
   args: { scenario: 'two-characters' },
-  globals: { locale: 'ja' },
 };
 export const ConcealedAssociation: Story = {
   args: { scenario: 'spoiler' },
@@ -184,7 +183,6 @@ export const ConcealedAssociation: Story = {
 };
 export const UnavailableCharacterTarget: Story = {
   args: { scenario: 'unavailable-target', visitor: 'Signed In' },
-  globals: { locale: 'zh-Hant' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByText(new RegExp(m.subject_value_unlabelled()))).toBeVisible();
@@ -193,10 +191,8 @@ export const UnavailableCharacterTarget: Story = {
 };
 export const OriginalCreditUnavailable: Story = {
   args: { scenario: 'unavailable-credit' },
-  globals: { locale: 'ja' },
 };
 export const CurrentTargetReturn: Story = {
-  globals: { locale: 'en' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvasElement.querySelector('[data-slot="work-cast-window"]')).toHaveAttribute(
@@ -214,7 +210,6 @@ export const CurrentTargetReturn: Story = {
 };
 export const ChangedRowAfterReturn: Story = {
   args: { scenario: 'changed' },
-  globals: { locale: 'zh-Hant' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('status')).toHaveTextContent(m.work_cast_window_changed());
@@ -227,7 +222,6 @@ export const ChangedRowAfterReturn: Story = {
 export const RetiredContextReading: Story = {
   name: 'Retired reading after Context changes',
   args: { scenario: 'retired-context' },
-  globals: { locale: 'ja' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('status')).toHaveTextContent(m.work_cast_window_changed());
@@ -239,35 +233,16 @@ export const RetiredContextReading: Story = {
 };
 export const OrdinarySignedIn: Story = {
   args: { visitor: 'Signed In' },
-  globals: { locale: 'en' },
 };
 
-export const SimplifiedChinese: Story = {
-  globals: { locale: 'zh-Hans' },
-};
-export const Korean: Story = {
-  globals: { locale: 'ko' },
-};
-export const French: Story = { globals: { locale: 'fr' } };
-export const German: Story = {
-  globals: { locale: 'de' },
-};
-export const Spanish: Story = {
-  globals: { locale: 'es' },
-};
-
-const retryRoute = new URL(
-  subjectHref({ id: qualifiedSubject.id, label: qualifiedSubject.label }, 'en').href,
-  'https://rezics.test',
-);
-retryRoute.searchParams.set('realm', qualifiedRealm);
 export const CurrentRetryAfterReadFailure: Story = {
   name: 'Current retry after a fresh relation-read failure',
-  globals: { locale: 'en' },
-  render: () => <PageStory visitor="Signed Out" path={`${retryRoute.pathname}${retryRoute.search}`} />,
+  render: () => (
+    <PageStory visitor="Signed Out" path={`${subjectHref(qualifiedSubject, getLocale()).href}?realm=${qualifiedRealm}`} />
+  ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole('link', { name: /^More:/ }));
+    await userEvent.click(await canvas.findByRole('link', { name: m.subject_section_more({ label: 'Cast' }) }));
     const retry = await canvas.findByRole('link', { name: m.subject_section_retry() });
     await userEvent.click(retry);
     await waitFor(() => expect(canvasElement.querySelector('[data-slot="continue-group"]')).toBeNull());

@@ -1,3 +1,4 @@
+import { downloadLocalBlob } from '../shell/local-download';
 import type { Loan } from '@rezics/client';
 import type { Locale } from '../paraglide/runtime.js';
 import { exactLoanHref, loanCalendarDay } from './loans-query';
@@ -83,15 +84,5 @@ export function loanCalendarEvent(
 export function downloadLoanCalendar(loan: CalendarLoan, title: string, link?: CalendarLink) {
   const text = loanCalendarEvent(loan, title, new Date(), link);
   if (!text) return;
-  const anchor = document.createElement('a');
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/calendar;charset=utf-8' }));
-  try {
-    anchor.href = url;
-    anchor.download = 'loan-due.ics';
-    document.body.appendChild(anchor);
-    anchor.click();
-  } finally {
-    anchor.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
+  downloadLocalBlob(new Blob([text], { type: 'text/calendar;charset=utf-8' }), 'loan-due.ics');
 }

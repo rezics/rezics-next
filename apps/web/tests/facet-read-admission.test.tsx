@@ -1,34 +1,10 @@
-import { afterAll, expect, test } from 'bun:test';
-import { dirname } from 'node:path';
+import { chooseSelect } from './support/select';
+import { expect, test } from 'bun:test';
+import { mountDiscovery } from './support/discovery-dom';
 import { act, useState, type ComponentProps } from 'react';
 import { facetSearchInvalidation } from '../src/search/search-recovery';
 import type { FacetState, RequestedFacet } from '../src/search/refinement/request';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
-const window = new Window({ url: 'https://search.test/en/search' });
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
-  Element: window.Element,
-  Node: window.Node,
-  Document: window.Document,
-  DocumentFragment: window.DocumentFragment,
-  MutationObserver: window.MutationObserver,
-  ResizeObserver: window.ResizeObserver,
-  getComputedStyle: window.getComputedStyle.bind(window),
-  requestAnimationFrame: window.requestAnimationFrame.bind(window),
-  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
-
-const { createRoot } = await import('react-dom/client');
 const { createMemoryHistory, createRootRoute, createRouter, RouterProvider } = await import('@tanstack/react-router');
 const { Refinement } = await import('../src/search/refinement/refinement');
 const { m } = await import('../src/paraglide/messages.js');
@@ -67,39 +43,19 @@ function button(host: HTMLElement, text: string) {
   return found as HTMLButtonElement;
 }
 
-async function selectProperty(host: HTMLElement, property: string) {
-  const picker = host.querySelector('select');
-  expect(picker).toBeDefined();
-  await act(async () => {
-    picker!.value = property;
-    picker!.dispatchEvent(new window.Event('change', { bubbles: true }));
-  });
-}
-
-afterAll(() => {
-  setLocale('en', { reload: false });
-  window.happyDOM.abort();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
-});
-
 test('mounted picker, load, More and Retry keep scoped 404 and 429 admission', async () => {
   expect(facetSearchInvalidation({ status: 'refused', httpStatus: 404 })).toBeUndefined();
   expect(
     facetSearchInvalidation({ status: 'unavailable', httpStatus: 429, retryAt: Date.now() + 60_000 }),
   ).toBeUndefined();
 
-  const host = document.createElement('main');
-  document.body.append(host);
+  const { host, root, close } = await mountDiscovery('/en/search');
   const reads: RequestedFacet[][] = [];
   let props = makeProps('restart', { status: 'restart', code: 'repeated_facet_continuation' }, async (facets) => {
     reads.push(facets);
     return { status: 'unavailable', code: 'unused' };
   });
   let update!: (next: Props) => void;
-  let root: ReturnType<typeof createRoot> | undefined;
   const clock = Date.now;
   let now = clock();
   Date.now = () => now;
@@ -116,10 +72,9 @@ test('mounted picker, load, More and Retry keep scoped 404 and 429 admission', a
     const route = createRootRoute({ component: View });
     const router = createRouter({ routeTree: route, history: createMemoryHistory({ initialEntries: ['/en/search'] }) });
     await router.load();
-    root = createRoot(host);
-    await act(async () => root!.render(<RouterProvider router={router} />));
+    await act(async () => root.render(<RouterProvider router={router} />));
 
-    await selectProperty(host, 'schema:inLanguage');
+    await chooseSelect(host.querySelector('button[id$="-property"]'), 'Language');
     expect(reads).toEqual([]);
     expect(host.querySelector('input[type="search"]')).not.toBeNull();
 
@@ -139,7 +94,7 @@ test('mounted picker, load, More and Retry keep scoped 404 and 429 admission', a
         { property: 'schema:inLanguage', size: 10 },
       ],
     ]);
-    await selectProperty(host, 'schema:inLanguage');
+    await chooseSelect(host.querySelector('button[id$="-property"]'), 'Language');
     expect(reads).toHaveLength(1);
 
     const deadline = now + 5_000;
@@ -155,7 +110,7 @@ test('mounted picker, load, More and Retry keep scoped 404 and 429 admission', a
     );
     await act(async () => button(host, m.refinement_more_values()).click());
     expect(reads.at(-1)).toEqual([{ property: 'schema:genre', size: 10, cursor: 'cursor-one' }]);
-    await selectProperty(host, 'schema:inLanguage');
+    await chooseSelect(host.querySelector('button[id$="-property"]'), 'Language');
     expect(button(host, m.search_facet_retry()).disabled).toBe(true);
     expect(reads).toHaveLength(2);
     now = deadline + 1;
@@ -166,14 +121,12 @@ test('mounted picker, load, More and Retry keep scoped 404 and 429 admission', a
     expect(host.textContent).toContain('next-window');
   } finally {
     Date.now = clock;
-    if (root) await act(async () => root!.unmount());
-    host.remove();
+    await close();
   }
 });
 
 test('a replaced owner cannot publish a late facet read', async () => {
-  const host = document.createElement('main');
-  document.body.append(host);
+  const { host, root, close } = await mountDiscovery('/en/search');
   const reads: string[] = [];
   let finish!: (state: FacetState) => void;
   const pending = new Promise<FacetState>((resolve) => {
@@ -184,7 +137,6 @@ test('a replaced owner cannot publish a late facet read', async () => {
     return pending;
   });
   let update!: (next: Props) => void;
-  let root: ReturnType<typeof createRoot> | undefined;
   try {
     setLocale('en', { reload: false });
     function View() {
@@ -198,8 +150,7 @@ test('a replaced owner cannot publish a late facet read', async () => {
     const route = createRootRoute({ component: View });
     const router = createRouter({ routeTree: route, history: createMemoryHistory({ initialEntries: ['/en/search'] }) });
     await router.load();
-    root = createRoot(host);
-    await act(async () => root!.render(<RouterProvider router={router} />));
+    await act(async () => root.render(<RouterProvider router={router} />));
     await act(async () => button(host, m.refinement_load_values()).click());
     await act(async () =>
       update(
@@ -218,7 +169,6 @@ test('a replaced owner cannot publish a late facet read', async () => {
     expect(reads).toEqual(['type,schema:genre,schema:inLanguage', 'current:type,schema:genre,schema:inLanguage']);
     expect(host.textContent).toContain('current-window');
   } finally {
-    if (root) await act(async () => root!.unmount());
-    host.remove();
+    await close();
   }
 });

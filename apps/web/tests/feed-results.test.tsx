@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, test } from 'bun:test';
 import {
   Link,
@@ -40,27 +41,17 @@ async function createSurface() {
   );
   const browser = new Window({ url: 'https://rezics.example/en/realms' });
   browser.document.documentElement.lang = 'en';
-  const globals = {
-    window: browser,
-    document: browser.document,
-    navigator: browser.navigator,
-    HTMLElement: browser.HTMLElement,
+  const restoreDomGlobals = installReactGlobals(browser, {
     HTMLInputElement: browser.HTMLInputElement,
     HTMLSelectElement: browser.HTMLSelectElement,
     HTMLButtonElement: browser.HTMLButtonElement,
-    Element: browser.Element,
-    Node: browser.Node,
     Document: browser.Document,
     ShadowRoot: browser.ShadowRoot,
     DocumentFragment: browser.DocumentFragment,
     MutationObserver: browser.MutationObserver,
     ResizeObserver: browser.ResizeObserver,
     getComputedStyle: browser.getComputedStyle.bind(browser),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const { createRoot } = await import('react-dom/client');
   const host = browser.document.createElement('div');
   browser.document.body.append(host);
@@ -72,10 +63,7 @@ async function createSurface() {
     async close() {
       await act(async () => root.unmount());
       await browser.happyDOM.close();
-      for (const [key, descriptor] of previous) {
-        if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-        else Reflect.deleteProperty(globalThis, key);
-      }
+      restoreDomGlobals();
     },
   };
 }

@@ -156,28 +156,25 @@ export function ConversationView({ result, kind, owner, pagingScope, current, bu
           {page && <WorkspaceSectionButton compact label={m.studio_title()} current={m.rwcreatorreply_title()} />}
         </div>
         {page && (
-          <>
-            <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{m.rwcreatorreply_scope()}</p>
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-              <KindLinks kind={kind} />
-              <div className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
-                <span role="status">
-                  <time dateTime={page.observedAt}>{m.rw_insights_checked({ time: checked + ' UTC' })}</time>
-                </span>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className={control}
-                  disabled={busy}
-                  focusableWhenDisabled
-                  onClick={read}
-                >
-                  <RefreshCw aria-hidden className="size-4" />
-                  {m.managed_refresh()}
-                </Button>
-              </div>
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+            <KindLinks kind={kind} />
+            <div className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+              <span role="status">
+                <time dateTime={page.observedAt}>{m.rw_insights_checked({ time: checked + ' UTC' })}</time>
+              </span>
+              <Button
+                type="button"
+                variant="ghost"
+                className={control}
+                disabled={busy}
+                focusableWhenDisabled
+                onClick={read}
+              >
+                <RefreshCw aria-hidden className="size-4" />
+                {m.managed_refresh()}
+              </Button>
             </div>
-          </>
+          </div>
         )}
       </header>
       {!result && (
@@ -216,13 +213,8 @@ export function ConversationView({ result, kind, owner, pagingScope, current, bu
                   ? m.realm_shelf_stale()
                   : m.rw_insights_unavailable()}
           </p>
-          {replaced && (
-            <Link to={path} search={{ kind }} reloadDocument className={outline}>
-              {m.board_directory_restart()}
-            </Link>
-          )}
-          {result.kind === 'expired' && (
-            <Link to={path} search={{ kind }} preload={false} className={outline}>
+          {(replaced || result.kind === 'expired') && (
+            <Link to={path} search={{ kind }} reloadDocument={!!replaced} preload={false} className={outline}>
               {m.board_directory_restart()}
             </Link>
           )}

@@ -1,7 +1,8 @@
 import { expect, mock, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, StrictMode } from 'react';
-import type { CollectionPublicContext, CollectionPublicPage } from '../src/library/collection-public-document';
+import type { EditableCollectionPage } from '../src/library/collection-load';
+import type { CollectionPublicContext } from '../src/library/collection-public-document';
 import type { CollectionExportCapture, CollectionExportFormat } from '../src/library/collection-export-request';
 
 function deferred() {
@@ -46,7 +47,6 @@ test('a replacement public Collection export stays usable while retired clipboar
     Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   const { createRoot } = await import('react-dom/client');
   const { CollectionExport } = await import('../src/library/collection-export');
-  const { collectionPublicDocument } = await import('../src/library/collection-public-document');
   const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
   const { m } = await import('../src/paraglide/messages.js');
   const previousLocale = getLocale();
@@ -54,13 +54,19 @@ test('a replacement public Collection export stays usable while retired clipboar
   const host = document.createElement('div');
   document.body.append(host);
   const root = createRoot(host);
-  const pageA: CollectionPublicPage = {
+  const pageA: EditableCollectionPage = {
     id: 'public-list',
+    title: 'A public reading list',
+    description: null,
+    curator: null,
+    memberCount: 1,
+    updatedAt: '2026-11-02T00:00:00Z',
+    following: null,
     revision: 1,
     provenance: {
       mode: 'anonymous',
       viewerId: null,
-      request: JSON.stringify(['page', 'public-list', null, false, []]),
+      request: JSON.stringify(['page', 'public-list', null, false, [], null]),
     },
     visibility: null,
     disclosedVisibility: 'public',
@@ -71,13 +77,13 @@ test('a replacement public Collection export stays usable while retired clipboar
     members: [
       {
         id: 'occurrence-a',
-        note: 'Not exported',
+        note: 'Curator note',
         addedAt: '',
         subject: { id: 'subject-a', label: 'Book A', type: 'schema:Book', types: ['schema:Book'], cover: null },
       },
     ],
   };
-  const pageB: CollectionPublicPage = {
+  const pageB: EditableCollectionPage = {
     ...pageA,
     members: pageA.members.map((member) => ({
       ...member,
@@ -85,15 +91,24 @@ test('a replacement public Collection export stays usable while retired clipboar
     })),
   };
   let page = pageA;
-  let publicPage: CollectionPublicPage | undefined;
+  let publicPage: EditableCollectionPage | undefined;
   let context: CollectionPublicContext = { origin: 'https://rezics.com', locale: 'en' };
   let laterPage = false;
   let preparation: ReturnType<typeof deferred> | null = null;
   let nativeUnavailable = false;
-  const preparedFile = () => {
-    const file = collectionPublicDocument(page, context)!;
-    return { ...file, filename: `prepared-${file.filename}`, text: `${file.text}\n` };
-  };
+  // The response owns the bytes. The mounted control may only deliver or retry that response.
+  const preparedFile = () => ({
+    filename: `prepared-${page.id}.jsonld`,
+    mediaType: 'application/ld+json',
+    text:
+      JSON.stringify({
+        '@context': 'https://schema.org',
+        '@type': 'ItemList',
+        itemListElement: page.members.map((entry) => ({
+          url: `${context.origin}/${context.locale}/subjects/${entry.subject!.id}`,
+        })),
+      }) + '\n',
+  });
   const request = mock(
     async (capture: CollectionExportCapture, _context: CollectionPublicContext, format: CollectionExportFormat) => {
       const file =
@@ -302,6 +317,8 @@ test('a replacement public Collection export stays usable while retired clipboar
     await render();
     expect(copy()).toBeUndefined();
     expect(download()).toBeUndefined();
+    expect(host.textContent).not.toContain(m.library_collection_export_note({}, localeOptions()));
+    expect(host.textContent).toContain(m.library_collection_export_markdown_note({}, localeOptions()));
     const markdown = () => button(m.library_collection_export_markdown_copy({}, localeOptions()));
     await act(async () => markdown().click());
     const sent = request.mock.calls.at(-1)!;

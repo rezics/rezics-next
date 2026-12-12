@@ -19,9 +19,6 @@ export type CompositionRulesOutline = Readonly<{
 }>;
 
 export type CompositionDestinationProjection = Readonly<{
-  boardId: string;
-  boardTitle: string | null;
-  purpose: ThreadComposerDestination['purpose'];
   destinationKey: string;
   community:
     | Readonly<{ state: 'global' }>
@@ -30,7 +27,6 @@ export type CompositionDestinationProjection = Readonly<{
         state: 'available';
         name: string;
         realmId: string;
-        contextId: string | null;
         rules: RulesSlot;
       }>;
   rulesIdentity?: CompositionRulesIdentity;
@@ -134,7 +130,6 @@ export function createCompositionDestinationReader() {
           state: 'available',
           name: source.value.name,
           realmId: source.value.realmId,
-          contextId: source.value.contextId,
           rules: source.value.rules,
         };
         if (source.value.rules.state === 'available') {
@@ -159,9 +154,6 @@ export function createCompositionDestinationReader() {
 
       lastBoard = board;
       lastProjection = {
-        boardId: board.id,
-        boardTitle: board.title,
-        purpose: board.purpose,
         destinationKey,
         community,
         ...(rulesIdentity && currentOutline ? { rulesIdentity, outline: currentOutline } : {}),

@@ -572,7 +572,6 @@ export const SharedReadingAndReturn: Story = {
     await userEvent.click(document);
     await expect(await canvas.findByRole('heading', { level: 1, name: longTitle })).toBeVisible();
     await expect(canvas.getByText(m.knowledge_collaboration_read_only({}, options))).toBeVisible();
-    await expect(canvas.queryByText(m.knowledge_workspace_only_you({}, options))).toBeNull();
     await expect(canvas.queryByRole('button', { name: m.knowledge_private_save({}, options) })).toBeNull();
     await expect(canvas.queryByRole('textbox', { name: m.knowledge_private_document_title({}, options) })).toBeNull();
     const back = canvas.getByRole('link', { name: m.knowledge_navigation_return({}, options) });

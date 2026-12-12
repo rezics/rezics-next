@@ -1,7 +1,6 @@
 import { expect } from 'bun:test';
 import type { Page } from 'playwright';
 import { expect as browserExpect } from 'playwright/test';
-import { routeOf } from '../../../../services/kernel/src/route/route.ts';
 import { prepareNativeAuthMessages, startAuthStack, type NativeAuthStack } from './auth-stack.ts';
 import { nativeAfterAll, nativeBeforeAll, NativeTestLifecycle, nativeTest } from './lifecycle.ts';
 import { createNativePrivateAttachmentFixture } from './native-private-attachment-fixture.ts';
@@ -23,32 +22,23 @@ function inventoryPath(accountId: string): string {
   return `/v1/accounts/${accountId}/notification-mutes`;
 }
 
-async function openInventory(page: Page) {
-  const response = await page.goto(stack.web + settingsPath, { waitUntil: 'commit', timeout: 120_000 });
-  expect(response?.status()).toBe(200);
+async function showInventory(page: Page) {
+  await browserExpect(page).toHaveURL(stack.web + settingsPath, { timeout: 120_000 });
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
   const region = page.getByRole('region', { name: 'Muted discussions', exact: true });
   await region.getByRole('button', { name: 'Show muted discussions', exact: true }).click();
   return region;
 }
 
-async function observeOwnerRequest(since: number, method: string, path: string, status: number) {
-  await browserExpect
-    .poll(
-      async () =>
-        (await stack.sampleKernelRequests())
-          .slice(since)
-          .some(
-            (request) =>
-              !request.fixtureRequest &&
-              request.authorization !== null &&
-              request.method === method &&
-              request.url.split('?')[0] === path &&
-              request.responseStatus === status,
-          ),
-      { timeout: 30_000 },
-    )
-    .toBe(true);
+async function expectMuteRequests(since: number, expected: string[]) {
+  await stack.syncKernelRequests();
+  const requests = stack
+    .kernelRequests()
+    .slice(since)
+    .filter((request) => !request.fixtureRequest && request.url.includes('/notification-mutes'));
+  for (const request of requests) expect(request.authorization).not.toBeNull();
+  const observed = requests.map(({ method, url, responseStatus }) => `${method} ${url.split('?')[0]} ${responseStatus}`);
+  expect(observed).toEqual(expected);
 }
 
 nativeTest(
@@ -56,8 +46,7 @@ nativeTest(
   300_000,
   async () => {
     const fixture = await createNativePrivateAttachmentFixture(stack);
-    const { aliceAccountId: aliceId, bobAccountId: bobId, boardId, threadId, threadTitle } = fixture;
-    expect(aliceId).not.toBe(bobId);
+    const { aliceAccountId: aliceId, bobAccountId: bobId, threadId, threadTitle } = fixture;
     const path = inventoryPath(aliceId);
     const pointPath = `${path}/${threadId}`;
     const seed = await stack.kernel(
@@ -79,56 +68,54 @@ nativeTest(
     expect(alice.context()).not.toBe(bob.context());
     await auth.settlePageApp();
     const beforeAlice = (await stack.sampleKernelRequests()).length;
-    const aliceInventory = await openInventory(alice);
+    await alice.bringToFront();
+    const thread = await alice.goto(fixture.threadUrl, { waitUntil: 'commit', timeout: 120_000 });
+    expect(thread?.status()).toBe(200);
+    await alice.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
+    await alice.getByRole('button', { name: 'Discussion notifications', exact: true }).click();
+    await browserExpect(alice.getByRole('button', { name: 'Unmute discussion', exact: true })).toBeVisible({
+      timeout: 30_000,
+    });
+    await alice.getByRole('link', { name: 'Muted discussions', exact: true }).click();
+    const aliceInventory = await showInventory(alice);
     const link = aliceInventory.getByRole('link', { name: threadTitle, exact: true });
     await browserExpect(link).toBeVisible({ timeout: 30_000 });
-    expect(await link.getAttribute('href')).toContain(threadId);
-    await observeOwnerRequest(beforeAlice, 'GET', path, 200);
+    await browserExpect(link).toHaveAttribute('href', new URL(fixture.threadUrl).pathname);
+    await expectMuteRequests(beforeAlice, [`GET ${pointPath} 200`, `GET ${path} 200`]);
 
     const bobPath = inventoryPath(bobId);
     const beforeBob = (await stack.sampleKernelRequests()).length;
-    const bobInventory = await openInventory(bob);
+    const settings = await bob.goto(stack.web + settingsPath, { waitUntil: 'commit', timeout: 120_000 });
+    expect(settings?.status()).toBe(200);
+    const bobInventory = await showInventory(bob);
     await browserExpect(bobInventory.getByText('You have no muted discussions.', { exact: true })).toBeVisible({
       timeout: 30_000,
     });
     await browserExpect(bobInventory.getByText(threadTitle, { exact: true })).toHaveCount(0);
-    await observeOwnerRequest(beforeBob, 'GET', bobPath, 200);
+    await expectMuteRequests(beforeBob, [`GET ${bobPath} 200`]);
     expect((await stack.kernel(path, undefined, 'bob')).status).toBe(404);
 
     await fixture.revokeAliceRealmRead();
-    const boardRoute = routeOf(boardId);
-    if (boardRoute === null) throw new Error('The protected Board needs a native route');
-    const boardRevocation = await stack.kernel(
-      '/v1/grants:revoke',
-      {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'idempotency-key': JSON.stringify(crypto.randomUUID()) },
-        body: JSON.stringify({
-          resource: { route: boardRoute, id: boardId },
-          subject: { kind: 'account', id: aliceId },
-          actions: ['board:read'],
-          valid: '(,)',
-        }),
-      },
-      'bob',
-    );
-    expect(boardRevocation.status).toBe(200);
     expect((await stack.kernel(pointPath, undefined, 'alice')).status).toBe(404);
-    await aliceInventory.getByRole('button', { name: 'Refresh muted discussions', exact: true }).click();
+    const beforeRefresh = (await stack.sampleKernelRequests()).length;
+    const refresh = aliceInventory.getByRole('button', { name: 'Refresh muted discussions', exact: true });
+    await refresh.click();
     const withheld = aliceInventory.getByRole('listitem').filter({ hasText: 'Unavailable discussion' });
     await browserExpect(withheld).toBeVisible({ timeout: 30_000 });
     await browserExpect(aliceInventory.getByRole('link')).toHaveCount(0);
-    await browserExpect(aliceInventory.getByText(threadTitle, { exact: true })).toHaveCount(0);
-    expect(await aliceInventory.innerHTML()).not.toContain(threadId);
+    const markup = await aliceInventory.innerHTML();
+    expect(markup).not.toContain(threadId);
+    expect(markup).not.toContain(threadTitle);
+    await expectMuteRequests(beforeRefresh, [`GET ${path} 200`]);
 
     const beforeClear = (await stack.sampleKernelRequests()).length;
-    await withheld.getByRole('button', { name: 'Unmute', exact: true }).click();
+    await withheld.getByRole('button', { name: 'Unmute', exact: true }).press('Enter');
     await browserExpect(
       aliceInventory.getByText('Discussion unmuted. New notifications follow your preferences.', { exact: true }),
     ).toBeVisible({ timeout: 30_000 });
     await browserExpect(aliceInventory.getByText('You have no muted discussions.', { exact: true })).toBeVisible();
-    await observeOwnerRequest(beforeClear, 'POST', `${path}:clear`, 204);
-    await observeOwnerRequest(beforeClear, 'GET', path, 200);
+    await browserExpect(refresh).toBeFocused();
+    await expectMuteRequests(beforeClear, [`POST ${path}:clear 204`, `GET ${path} 200`]);
 
     const readback = await stack.kernel(path, undefined, 'alice');
     expect(readback.status).toBe(200);

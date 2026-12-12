@@ -94,7 +94,6 @@ async function inspectOptions(canvasElement: HTMLElement, role: 'owner' | 'membe
   // Synthetic key events do not run the browser's native summary activation.
   await userEvent.click(summary);
   await expect(details.open).toBe(true);
-  await expect(within(details).getByText(m.managed_options_guidance())).toBeVisible();
   await expect(within(details).getByText(m.managed_operation_status())).toBeVisible();
   await userEvent.click(summary);
   await expect(details.open).toBe(false);

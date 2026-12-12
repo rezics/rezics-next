@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, test, mock } from 'bun:test';
 import { act, createElement as h } from 'react';
 import { createRequire } from 'node:module';
@@ -24,17 +25,17 @@ test('all three creation profiles retain populated type drafts through withdrawa
   const require = createRequire(import.meta.url);
   const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
   const window = new Window();
-  const globals = {
-    window,
-    document: window.document,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, value });
+  const restoreDomGlobals = installDomGlobals(
+    {
+      window,
+      document: window.document,
+      HTMLElement: window.HTMLElement,
+      Element: window.Element,
+      Node: window.Node,
+      IS_REACT_ACT_ENVIRONMENT: true,
+    },
+    { preserveWritability: true },
+  );
   const { createRoot } = await import('react-dom/client');
   const root = createRoot(window.document.body);
   try {
@@ -121,9 +122,6 @@ test('all three creation profiles retain populated type drafts through withdrawa
   } finally {
     await act(async () => root.unmount());
     await window.happyDOM.abort();
-    for (const [key, descriptor] of saved) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 });

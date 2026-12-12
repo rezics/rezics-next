@@ -344,17 +344,21 @@ export function CurationProfileComparison({
     return [...sections].map(([section, entries]) => (
       <section key={section} className="min-w-0 space-y-2">
         <h4 className="font-semibold [overflow-wrap:anywhere]">{section}</h4>
+        <div className="hidden gap-3 text-xs text-muted-foreground sm:grid sm:grid-cols-3" aria-hidden="true">
+          <span className="col-start-2">{m.curation_draft({}, options)}</span>
+          <span>{m.curation_active({}, options)}</span>
+        </div>
         <dl className="divide-y divide-border">
           {entries.map((key) => (
-            <div key={key} className="min-w-0 py-3 [overflow-wrap:anywhere]">
+            <div key={key} className="grid min-w-0 gap-2 py-2 wrap-anywhere sm:grid-cols-3 sm:gap-3">
               <dt className="text-sm font-medium">{(left.get(key) ?? right.get(key))!.label}</dt>
-              <dd className="mt-2 grid min-w-0 gap-3 sm:grid-cols-2">
+              <dd className="grid min-w-0 gap-3 sm:col-span-2 sm:grid-cols-2">
                 <div className="min-w-0">
-                  <p className="text-xs text-muted-foreground">{m.curation_draft({}, options)}</p>
+                  <p className="text-xs text-muted-foreground sm:sr-only">{m.curation_draft({}, options)}</p>
                   <p className="whitespace-pre-wrap">{reviewValue(left.get(key), options)}</p>
                 </div>
                 <div className="min-w-0">
-                  <p className="text-xs text-muted-foreground">{m.curation_active({}, options)}</p>
+                  <p className="text-xs text-muted-foreground sm:sr-only">{m.curation_active({}, options)}</p>
                   <p className="whitespace-pre-wrap">{reviewValue(right.get(key), options)}</p>
                 </div>
               </dd>
@@ -459,14 +463,17 @@ export function CurationPublicationRecovery({
     <section
       ref={focus.regionRef}
       tabIndex={-1}
-      aria-label={m.curation_recovery({}, options)}
+      aria-label={result?.ok ? m.presentation_editor_publication_details({}, options) : m.curation_recovery({}, options)}
       className="min-w-0 space-y-4 border-t border-border pt-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       aria-busy={busy}
     >
-      <h2 className="font-semibold">{m.curation_recovery({}, options)}</h2>
       {result?.ok ? (
         <>
-          <p role="status">{m.presentation_editor_published({}, options)}</p>
+          <p role="status">
+            {draftDigest === result.digest
+              ? m.presentation_editor_published({}, options)
+              : m.curation_published({ head: result.head }, options)}
+          </p>
           <details className="text-sm">
             <DisclosureSummary className="cursor-pointer">
               {m.presentation_editor_publication_details({}, options)}
@@ -474,31 +481,19 @@ export function CurationPublicationRecovery({
             <p className="mt-2 break-all font-mono">
               {m.presentation_editor_version_reference({ head: result.head, digest: result.digest }, options)}
             </p>
-            <p>{m.curation_published({ head: result.head }, options)}</p>
           </details>
         </>
-      ) : null}
+      ) : (
+        <h2 className="font-semibold">{m.curation_recovery({}, options)}</h2>
+      )}
       {result?.ok === false ? (
         <CurationFailureNotice failure={result} correction={correction} busy={busy} locale={locale} />
       ) : null}
-      {publishedDigest ? (
-        <p role="status" className="break-all">
-          {m.curation_published_waiting({ digest: publishedDigest }, options)}
-        </p>
-      ) : null}
+      {publishedDigest && !result && !busy ? <p role="status">{m.curation_partial({}, options)}</p> : null}
       {busy ? <p role="status">{m.curation_review_working({}, options)}</p> : null}
       {intent ? (
         <>
-          <p>
-            {invalid
-              ? m.curation_invalid_retained({}, options)
-              : stale
-                ? m.curation_review_stale({}, options)
-                : m.presentation_editor_publication_pending({}, options)}
-          </p>
-          <p className="text-sm">
-            {laterChanges ? m.curation_review_later({}, options) : m.curation_review_original_unchanged({}, options)}
-          </p>
+          {laterChanges && !invalid ? <p className="text-sm">{m.curation_review_later({}, options)}</p> : null}
           <div className="space-y-2">
             <p className="text-sm">{m.curation_review_inspect_help({}, options)}</p>
             <Button variant="outline" className={controlClass} disabled={busy || inspectionWaiting} onClick={inspect}>
@@ -513,7 +508,6 @@ export function CurationPublicationRecovery({
           <CurationFailureNotice failure={readFailure} locale={locale} />
         </div>
       ) : null}
-      {intent && !active ? <p>{m.curation_review_no_active({}, options)}</p> : null}
       {active ? (
         <div className="min-w-0 space-y-4">
           <CurationProfileComparison draft={profile} active={active.profile} locale={locale} />
@@ -595,7 +589,9 @@ export function CurationPublicationRecovery({
             </DisclosureSummary>
             <section className="min-w-0 space-y-2">
               <h3 className="font-semibold">{m.curation_review_original({}, options)}</h3>
-              <p>{m.curation_retained({ head: intent.expectedHead }, options)}</p>
+              {publishedDigest ? (
+                <p className="break-all">{m.curation_published_waiting({ digest: publishedDigest }, options)}</p>
+              ) : null}
               <p className="break-all font-mono">
                 {m.presentation_editor_version_reference(
                   { head: intent.expectedHead, digest: originalDigest! },

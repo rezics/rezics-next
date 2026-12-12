@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
 import userEvent from '@testing-library/user-event';
@@ -44,29 +45,12 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const window = new Window({ url: 'https://site.test/en/inbox' });
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
+const restoreDomGlobals = installLayoutGlobals(window, {
   location: window.location,
-  HTMLElement: window.HTMLElement,
   HTMLButtonElement: window.HTMLButtonElement,
-  Element: window.Element,
-  Node: window.Node,
   NodeFilter: window.NodeFilter,
-  Document: window.Document,
-  DocumentFragment: window.DocumentFragment,
-  MutationObserver: window.MutationObserver,
-  ResizeObserver: window.ResizeObserver,
-  getComputedStyle: window.getComputedStyle.bind(window),
   scrollTo: window.scrollTo.bind(window),
-  requestAnimationFrame: window.requestAnimationFrame.bind(window),
-  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 const { createRoot } = await import('react-dom/client');
 const { InboxNoticeDetailView } = await import('../src/inbox/inbox-notice-detail');
 const { decodeInboxNotice, inboxOpenHref, inboxPageSearch, nativeInboxEnvelope } =
@@ -83,10 +67,7 @@ setLocale('en', { reload: false });
 afterAll(async () => {
   mock.restore();
   await window.happyDOM.close();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 
 function notice(overrides: Partial<NoticeInboxItem> = {}): NoticeInboxItem {
@@ -197,7 +178,7 @@ test('conceals withheld actor and target data and offers no destination', async 
   try {
     expect(view.host.textContent).toContain(m.inbox_actor_unknown());
     expect(view.host.textContent).toContain(m.inbox_notice_target_unavailable());
-    expect(view.host.textContent).toContain(m.inbox_notice_destination_unavailable());
+    expect(view.host.textContent).not.toContain(m.inbox_notice_destination_unavailable());
     expect(view.host.textContent).not.toContain('Former or unavailable account');
     expect(view.host.textContent).not.toContain('actor-1');
     expect(view.host.textContent).not.toContain('thread-1');
@@ -306,7 +287,7 @@ test('the mounted exact route retries only its notice and reuses the original ac
     expect(host.querySelector('a[href*="#post-"]')).toBeNull();
     expect(button(m.inbox_notice_seen_retry())).toBeUndefined();
     expect(host.querySelector('a')?.textContent).toBe(m.inbox_notice_back());
-    expect(host.querySelector('a')?.className).toContain('min-h-11');
+    expect(host.querySelector('a')?.getAttribute('href')).toBe('/en/inbox?selection=all');
   } finally {
     await act(async () => root.unmount());
     cache.clear();

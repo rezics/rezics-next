@@ -3,6 +3,8 @@ import { createKernelClient } from '@rezics/client';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { m } from '../src/paraglide/messages.js';
+import { renderedDocument } from './support/rendered-document';
 import {
   admitClassificationAggregate,
   aggregateLeaksCounts,
@@ -252,7 +254,9 @@ test('support, independent lie flag, oppose change, withdrawal, exact retry and 
     replay.operands,
   );
   expect(retried.kind).toBe('accepted');
-  expect(store.writes.filter((item) => item.key?.includes('000000000004'))).toHaveLength(2);
+  const attempts = store.writes.filter((item) => item.key === JSON.stringify(command.idempotencyKey));
+  expect(attempts).toHaveLength(2);
+  expect(attempts[1]).toEqual(attempts[0]);
   expect(store.writes.every((item) => item.authorization === 'Bearer token')).toBe(true);
   store.failNext = 404;
   const hidden = await readClassificationOwnBallot(transport, request(), session, identity);
@@ -283,8 +287,10 @@ test('support, independent lie flag, oppose change, withdrawal, exact retry and 
       onRetry: () => {},
     }),
   );
-  expect(html).toContain('not available');
-  expect(html).not.toContain('You support');
+  const concealed = renderedDocument(html);
+  expect(concealed.body.textContent).toContain(m.subject_classification_assessment_denied());
+  expect(concealed.querySelector('form, fieldset, [data-slot="classification-aggregate"]')).toBeNull();
+  expect(concealed.body.textContent).not.toContain(m.subject_classification_assessment_own_support());
 });
 
 test('stale revision, association and viewer replacement retire previous rows', () => {
@@ -396,9 +402,13 @@ test('suppressed aggregate leaks no counts; published keeps lie flags separate f
       onRetry: () => {},
     }),
   );
-  expect(html).toContain('Published community assessment');
-  expect(html).toContain('false positive');
-  expect(html).not.toContain('How much did you like');
+  const assessment = renderedDocument(html);
+  const aggregate = assessment.querySelector('[data-slot="classification-aggregate"]')!;
+  expect(aggregate.textContent).toContain(m.subject_classification_assessment_published());
+  expect(aggregate.textContent).toContain(m.subject_classification_assessment_support_count({ count: '6' }));
+  expect(aggregate.textContent).toContain(m.subject_classification_assessment_oppose_count({ count: '4' }));
+  expect(aggregate.textContent).toContain(m.subject_classification_assessment_lie_count({ count: '2' }));
+  expect(assessment.querySelector('input[type="range"]')).toBeNull();
   const ratings = renderToStaticMarkup(
     createElement(RatingsView, {
       data: await readRatings(client(store), subjectId),
@@ -408,7 +418,7 @@ test('suppressed aggregate leaks no counts; published keeps lie flags separate f
     }),
   );
   expect(ratings).toContain('8.4');
-  expect(ratings).not.toContain('classification-assessment-editor');
+  expect(renderedDocument(ratings).querySelector('[data-slot="classification-assessment"]')).toBeNull();
 });
 
 test('independent provider rows keep distinct scale, asOf and hidden siblings', async () => {
@@ -453,8 +463,12 @@ test('independent provider rows keep distinct scale, asOf and hidden siblings', 
   );
   expect(both.statistics.kind).toBe('ready');
   if (both.statistics.kind !== 'ready') return;
-  expect(both.statistics.value.map((item) => item.source)).toEqual(['vndb', 'bangumi']);
-  expect(both.statistics.value[1]).toMatchObject({ mean: 0, asOf: '2026-02-02', observation: { kind: 'unversioned' } });
+  expect(new Set(both.statistics.value.map((item) => item.source))).toEqual(new Set(['vndb', 'bangumi']));
+  expect(both.statistics.value.find((item) => item.source === 'bangumi')).toMatchObject({
+    mean: 0,
+    asOf: '2026-02-02',
+    observation: { kind: 'unversioned' },
+  });
   const hidden = await readRatings(
     client({
       own: {
@@ -476,10 +490,15 @@ test('independent provider rows keep distinct scale, asOf and hidden siblings', 
   const html = renderToStaticMarkup(
     createElement(RatingsView, { data: both, id: 'ratings', subject: subjectId, locale: 'en' }),
   );
-  expect(html).toContain(providerStatisticLabel('bangumi'));
-  expect(html).toContain('VNDB');
-  expect(html).toContain('0–10');
-  expect(html).toContain('12');
+  const sources = renderedDocument(html);
+  for (const item of [bangumi, vndb]) {
+    const source = sources.querySelector(`[data-provider="${item.source}"]`)!;
+    expect(source.querySelector('h4')?.textContent).toBe(providerStatisticLabel(item.source));
+    expect(source.textContent).toContain(`${item.mean} (${item.scale.min}–${item.scale.max})`);
+    expect(source.querySelector('details')?.textContent).toContain(
+      m.subject_classification_source_record({ record: item.sourceRecordId! }),
+    );
+  }
   expect(html).not.toContain('https://');
 });
 

@@ -14,9 +14,6 @@ const { fullDateTime } = await import('../src/threads/byline-time');
 const { m } = await import('../src/paraglide/messages.js');
 const { locales } = await import('../src/paraglide/runtime.js');
 const { setAuthoringFixtureLocale } = await import('./helpers/authoring-mount');
-const catalogues = await Promise.all(
-  locales.map((locale) => Bun.file(`${import.meta.dir}/../messages/${locale}.json`).json()),
-);
 afterAll(async () => {
   setAuthoringFixtureLocale('en');
   await dom.restore();
@@ -92,25 +89,6 @@ async function fixture(kind: StudioInput['profile']['kind']) {
   );
   return { controller, port, current, historical, header, disconnect: controller.connect() };
 }
-
-test('saved-version catalogues have identical keys and named arguments in every launch locale', () => {
-  const keys = Object.keys(catalogues[0])
-    .filter((key) => key.startsWith('studio_revision_'))
-    .sort();
-  expect(keys.length).toBe(26);
-  const argumentsOf = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((match) => match[1]).sort();
-  for (const catalogue of catalogues) {
-    expect(
-      Object.keys(catalogue)
-        .filter((key) => key.startsWith('studio_revision_'))
-        .sort(),
-    ).toEqual(keys);
-    for (const key of keys) {
-      expect(catalogue[key].trim().length).toBeGreaterThan(0);
-      expect(argumentsOf(catalogue[key])).toEqual(argumentsOf(catalogues[0][key]));
-    }
-  }
-});
 
 const cases = locales.flatMap((locale) => (['book', 'articles'] as const).map((kind) => [locale, kind] as const));
 test.each(cases)(

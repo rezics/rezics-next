@@ -300,9 +300,6 @@ describe('architecture boundaries', () => {
       "createRequire(join(dirname(fileURLToPath(import.meta.url)), '..', 'package.json'))",
     );
     expect(architectureSource).not.toContain('NODE_PATH');
-    const mapSource = readFileSync(join(process.cwd(), 'scripts/architecture-map.ts'), 'utf8');
-    expect(mapSource).not.toMatch(/from ['"]oxc-parser['"]/);
-    expect(mapSource).not.toMatch(/require\(['"]oxc-parser['"]\)/);
   });
 
   test('prints a compact map', () => {

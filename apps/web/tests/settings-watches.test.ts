@@ -105,7 +105,7 @@ test('sparse continuation uses the exact opaque cursor, fixed request size and o
 test('bounded Previous rereads exact kind/cursor addresses and failed recovery never keeps the prior body', async () => {
   const requests: { kind: string; cursor: string | null; limit: number }[] = [];
   let failPrevious = false;
-  let expireBoardNext = true;
+  let expirePublicationNext = true;
   const { controller } = setup({
     read: async ({ kind, cursor, limit }) => {
       requests.push({ kind, cursor, limit });
@@ -113,8 +113,8 @@ test('bounded Previous rereads exact kind/cursor addresses and failed recovery n
         failPrevious = false;
         throw new Error('previous read failed');
       }
-      if (kind === 'board' && cursor === 'board-1' && expireBoardNext) {
-        expireBoardNext = false;
+      if (kind === 'publication' && cursor === 'publication-1' && expirePublicationNext) {
+        expirePublicationNext = false;
         return { kind: 'invalid_cursor', problem: { status: 400, code: 'invalid_cursor' } };
       }
       const next =
@@ -125,7 +125,7 @@ test('bounded Previous rereads exact kind/cursor addresses and failed recovery n
               ? `thread-${Number(cursor.slice('thread-'.length)) + 1}`
               : null
           : cursor === null
-            ? 'board-1'
+            ? 'publication-1'
             : null;
       return page(kind === 'thread' ? [readable] : [], next);
     },
@@ -134,6 +134,13 @@ test('bounded Previous rereads exact kind/cursor addresses and failed recovery n
 
   await controller.first();
   for (let pageNumber = 1; pageNumber <= 10; pageNumber++) await controller.next();
+  expect(requests).toEqual(
+    Array.from({ length: 11 }, (_, page) => ({
+      kind: 'thread',
+      cursor: page === 0 ? null : `thread-${page}`,
+      limit: watchPageLimit,
+    })),
+  );
   failPrevious = true;
   expect(controller.snapshot()).toMatchObject({
     kind: 'thread',
@@ -161,16 +168,21 @@ test('bounded Previous rereads exact kind/cursor addresses and failed recovery n
     { kind: 'thread', cursor: 'thread-9', limit: watchPageLimit },
   ]);
 
-  await controller.selectKind('board');
-  expect(controller.snapshot()).toMatchObject({ kind: 'board', cursor: null, previous: [] });
+  await controller.selectKind('publication');
+  expect(controller.snapshot()).toMatchObject({ kind: 'publication', cursor: null, previous: [] });
   await controller.next();
-  expect(controller.snapshot()).toMatchObject({ read: 'invalid_cursor', kind: 'board', cursor: 'board-1', rows: [] });
+  expect(controller.snapshot()).toMatchObject({
+    read: 'invalid_cursor',
+    kind: 'publication',
+    cursor: 'publication-1',
+    rows: [],
+  });
   await controller.first();
-  expect(controller.snapshot()).toMatchObject({ read: 'ready', kind: 'board', cursor: null, previous: [] });
+  expect(controller.snapshot()).toMatchObject({ read: 'ready', kind: 'publication', cursor: null, previous: [] });
   expect(requests.slice(-3)).toEqual([
-    { kind: 'board', cursor: null, limit: watchPageLimit },
-    { kind: 'board', cursor: 'board-1', limit: watchPageLimit },
-    { kind: 'board', cursor: null, limit: watchPageLimit },
+    { kind: 'publication', cursor: null, limit: watchPageLimit },
+    { kind: 'publication', cursor: 'publication-1', limit: watchPageLimit },
+    { kind: 'publication', cursor: null, limit: watchPageLimit },
   ]);
 });
 
@@ -195,7 +207,13 @@ test('failed refresh withdraws old rows and their write authority; oversized own
   expect(writes).toBe(0);
   expect(controller.snapshot()).toMatchObject({ read: 'failed', rows: [] });
   fail = false;
-  result = page(Array.from({ length: watchPageLimit + 1 }, (_, n) => ({ ...readable, subscriptionId: `${n}` })));
+  result = page(
+    Array.from({ length: watchPageLimit + 1 }, (_, n) => ({
+      ...readable,
+      subscriptionId: String(n),
+      command: { ...readable.command, watchId: String(n) },
+    })),
+  );
   await controller.refresh();
   expect(controller.snapshot().read).toBe('failed');
 });
@@ -364,7 +382,7 @@ test('definite removal refusal keeps its endpoint wait across current reads, kin
     expect(controller.snapshot()).toMatchObject({ read: 'ready', rows: [readable], writeRetryAt: startedAt + 5000 });
     await controller.stop(readable.subscriptionId);
     expect(commands).toHaveLength(1);
-    await controller.selectKind('board');
+    await controller.selectKind('publication');
     await controller.selectKind('thread');
     expect(controller.snapshot().writeRetryAt).toBe(startedAt + 5000);
     controller.retire();
@@ -486,17 +504,17 @@ test('owner-denied remove advice keeps concealed rows and withholds the stop com
   });
 });
 
-test('a confirmed original board stop preserves a refreshed revision and keeps read feedback separate', async () => {
-  const boardAt = (revision: number, target: ManagedWatch['target']) =>
+test('a confirmed original publication stop preserves a refreshed revision and keeps read feedback separate', async () => {
+  const publicationAt = (revision: number, target: ManagedWatch['target']) =>
     managed({
-      subscriptionId: 'board-subscription',
-      kind: 'board',
+      subscriptionId: 'publication-subscription',
+      kind: 'publication',
       revision,
       createdAt: '2026-11-03T10:00:00.000Z',
       target,
     });
-  const originalRow = boardAt(11, null);
-  const currentRow = boardAt(13, { title: 'Current board', href: '/audiences/current' });
+  const originalRow = publicationAt(11, null);
+  const currentRow = publicationAt(13, { title: 'Current discussions', href: '/discussions' });
   let result: WatchRead = page([originalRow]);
   const commands: StopWatch[] = [];
   const { controller } = setup({
@@ -509,7 +527,7 @@ test('a confirmed original board stop preserves a refreshed revision and keeps r
     },
   });
 
-  await controller.selectKind('board');
+  await controller.selectKind('publication');
   await controller.stop(originalRow.subscriptionId);
   const original = controller.snapshot().command!;
   result = { kind: 'unavailable', problem: { status: 502, code: 'inventory_unavailable' } };
@@ -544,7 +562,7 @@ test('a confirmed original board stop preserves a refreshed revision and keeps r
   });
 
   await controller.stop(currentRow.subscriptionId);
-  expect(commands[2]).toMatchObject({ watchId: 'board-subscription', kind: 'board', expectedRevision: 13 });
+  expect(commands[2]).toMatchObject({ watchId: 'publication-subscription', kind: 'publication', expectedRevision: 13 });
   expect(commands[2]?.idempotencyKey).not.toBe(original.idempotencyKey);
   expect(controller.snapshot()).toMatchObject({ write: 'removed', rows: [], command: null });
 });

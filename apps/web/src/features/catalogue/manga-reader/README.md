@@ -37,9 +37,11 @@ loses its presentation; a pending explicit occurrence return resolves once actua
 claimed focus. Equal actual values preserve the visit; later changes to either field, or a return to unresolved
 preferences, retire it permanently. First preparation never excuses a source or authority replacement.
 
-The inspector renders only the supplied native assertion using the ordinary value surface. Qualifiers retain native
-order. Each native reference remains a separate group, including empty groups; no references means none were disclosed
-by this reading. Technical association details show the original holder, node, assertion, release and revision. An
+Each relation window keeps its own heading, admitted count, rows and continuation. Counts are omitted if any row
+is concealed. Overview offers one link for each available destination. The inspector identifies the original holder,
+relation and direction. It renders the assertion through the ordinary value surface. The known Subject or row label
+can name that assertion's exact endpoint when the related summaries lack a label. Qualifiers keep their supplied
+order. References remain separately grouped, including explicit empty groups. Absent groups take no space. An
 inverse row belongs to its supplied `subject`, while a forward row belongs to the current composition's Subject.
 Neither a target's general facts nor public counts can replace membership evidence. Missing assertions keep inspection
 and correction unavailable. Malformed or over-bound assertions make that window unavailable rather than trimming its

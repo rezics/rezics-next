@@ -1,4 +1,4 @@
-import { Compass, Gamepad, Gamepad2, MonitorPlay, Puzzle, UsersRound } from 'lucide-react';
+import { Compass, Gamepad, Gamepad2, MonitorPlay, Puzzle } from 'lucide-react';
 import { sampleHomeLink } from './address';
 import { DiscoveryHome, rankedDiscoveryTabs, type DiscoveryHomeData, type DiscoveryShelf } from './discovery-home';
 import {
@@ -24,6 +24,7 @@ import {
   type SampleVisit,
   type SampleZone,
 } from './sample-page';
+import { recordingTask } from './software-data';
 
 const catalogue = {
   path: 'games',
@@ -38,6 +39,11 @@ const catalogue = {
 const topics = { path: 'topics', title: 'Find something to play' } as const;
 const allGames = { path: catalogue.path, label: catalogue.title };
 const hardware = gameHardware.map(({ id, label }) => ({ label, path: catalogue.path, search: { platform: id } }));
+const switchPlatform = gameHardware.find(({ id }) => id === 'switch')!;
+const sessionTools = [
+  { label: 'Record a playthrough', zone: 'software', path: recordingTask.path, search: { mode: 'local' } },
+  { label: 'Stream a session', zone: 'software', path: recordingTask.path, search: { mode: 'stream' } },
+];
 const menu = [
   {
     label: 'Browse',
@@ -90,7 +96,20 @@ const tabs = rankedDiscoveryTabs('games/discover', {
     'shortwave-supper',
     'after-the-rain',
   ]),
-  new: listShelf('games/new').works,
+  new: picks([
+    'orbital-dive',
+    'bus-stop-echo',
+    'warm-front',
+    'one-drifting-room',
+    'map-of-sparrows',
+    'braid-and-bridge',
+    'evening-terminal',
+    'doubled-forest',
+    'courier-at-dusk',
+    'cardinal-repair',
+    'hearth-library',
+    'bell-before-dawn',
+  ]),
   updated: picks([
     'lanterns',
     'courier-pulse',
@@ -117,11 +136,17 @@ const home = {
   title: 'Games',
   catalogue: catalogue.path,
   featured,
-  daily: featured,
+  daily: [
+    { work: games.signal, destination: { path: 'guides/first-puzzles', label: 'Start with story puzzles' } },
+    { work: games.post, destination: { path: 'games/online-co-op', label: 'Online co-op' } },
+    { work: games.smallPort, destination: { path: 'collections/paper-maps', label: 'Paper Map Club picks' } },
+    { work: games.radio, destination: { path: 'games/short', label: 'Short play' } },
+  ],
   overview: {
     title: 'All Games',
     description: catalogue.description,
     destination: { ...allGames, label: 'Browse games' },
+    secondary: { path: 'games/local-co-op', label: 'Find local co-op games' },
     icon: Gamepad2,
   },
   tabs,
@@ -130,8 +155,8 @@ const home = {
     title: 'Play on the go',
     description: 'Take a story, a puzzle or a co-op session along on Nintendo Switch.',
     marks: [Gamepad, MonitorPlay, Gamepad2],
-    destination: { ...hardware[2]!, label: 'More Switch games' },
-    works: samplePlatformWorks(gameWorks, gameHardware[2]),
+    destination: { ...allGames, label: 'More Switch games', search: { platform: switchPlatform.id } },
+    works: samplePlatformWorks(gameWorks, switchPlatform),
   },
   collection: {
     title: 'Find your next game',
@@ -158,6 +183,9 @@ function GamesTopics(visit: SampleVisit) {
       </SampleSection>
       <SampleSection title="Ways to play">
         <SampleLinks label="Ways to play" links={hrefs(visit, coOpLinks)} />
+      </SampleSection>
+      <SampleSection title="Share a session">
+        <SampleLinks label="Recording and streaming software" links={hrefs(visit, sessionTools)} />
       </SampleSection>
     </div>
   );

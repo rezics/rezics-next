@@ -1,18 +1,17 @@
 import { expect, mock, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { documentText, fromPlainText } from '@rezics/document';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { HistoryPage } from '../src/threads/post-history-lifetime';
-import type { ThreadSubject } from '../src/threads/subjects';
-import type { ThreadPost } from '../src/threads/thread-page';
+import type { ReadingPage, ThreadPost } from '../src/threads/thread-page';
 import type { ThreadReadingPage } from '../src/threads/thread-reading';
 import { m } from '../src/paraglide/messages.js';
-import { identity, ready, selected } from '../src/stories/exact-revision/fixture';
+import { identity, ready, selected } from '../src/stories/community/publishing-and-revisions/exact-revision/fixture';
 import accounts from '../src/kernel/recorded/accounts.json';
-import board from '../src/kernel/recorded/board.json';
 import subject from '../src/kernel/recorded/subject.json';
 import thread from '../src/kernel/recorded/thread.json';
 import posts from '../src/kernel/recorded/thread-posts.json';
@@ -21,7 +20,6 @@ import { threadLocation } from '../src/threads/thread-href';
 import { loadThreadPageWithAuthors } from '../src/identity/page-loaders';
 import { subjectHref } from '../src/subject/subject-href';
 import { authoredReadingPage } from '../src/kernel/fake/thread-reading-page';
-import type { ReadingPage } from '../src/threads/thread-page';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { ExactRevisionView } = await import('../src/threads/exact-revision-view');
@@ -42,10 +40,14 @@ async function readingPage(fetchPaths: string[]): Promise<ThreadReadingPage> {
     fetch: async (input, init) => {
       const path = new URL(new Request(input, init).url).pathname;
       fetchPaths.push(path);
-      if (path.endsWith('/reading-page'))
+      if (path === `/v1/threads/${thread.thread.id}/reading-page`)
         return Response.json(
           authoredReadingPage(
-            thread.thread as ReadingPage['thread'],
+            {
+              ...thread.thread,
+              placeId: PAGE_GLOBAL_CONTEXT,
+              subjectIds: [subject.subject.id, sourceId],
+            } as ReadingPage['thread'],
             posts.posts.filter((post) => post.id !== thread.thread.firstPost.id) as ReadingPage['replies']['items'],
             accounts.accounts
               .filter((account) => account.state === 'active')
@@ -57,10 +59,9 @@ async function readingPage(fetchPaths: string[]): Promise<ThreadReadingPage> {
               })),
           ),
         );
-      if (path.endsWith('/posts')) return Response.json(posts);
-      if (path.includes('/audiences/')) return Response.json(board);
-      if (path.endsWith('/accounts')) return Response.json(accounts);
-      return Response.json(thread);
+      if (path === `/v1/subjects/${subject.subject.id}`) return Response.json(subject);
+      if (path === `/v1/subjects/${sourceId}`) return Response.json({ code: 'not_found' }, { status: 404 });
+      throw new Error(`Unexpected enrichment read: ${path}`);
     },
   });
   const page = await loadThreadPageWithAuthors(
@@ -78,14 +79,9 @@ async function readingPage(fetchPaths: string[]): Promise<ThreadReadingPage> {
 test('discussion readers keep human context primary and exact source data reachable without added reads', async () => {
   const fetchPaths: string[] = [];
   const page = await readingPage(fetchPaths);
-  const readCountBeforeRendering = fetchPaths.length;
-  const namedSubject: ThreadSubject = {
-    id: subject.subject.id,
-    types: subject.summary.types,
-    label: subject.summary.label?.value ?? null,
-    labels: subject.subject.labels as Record<string, string>,
-    cover: subject.summary.cover,
-  };
+  expect(page.publicationPlace).toEqual({ kind: 'global', id: PAGE_GLOBAL_CONTEXT });
+  expect(page.subjects).toMatchObject([{ id: subject.subject.id }]);
+  const namedSubject = page.subjects[0]!;
   const revision = {
     ...selected,
     subjectIds: [namedSubject.id, sourceId],
@@ -181,5 +177,11 @@ test('discussion readers keep human context primary and exact source data reacha
 
   expect(threadHtml).toContain(m.thread_post_deleted());
   expect(threadHtml).not.toContain(documentText(erasedSource.body));
-  expect(fetchPaths).toHaveLength(readCountBeforeRendering);
+  expect(fetchPaths.sort()).toEqual(
+    [
+      `/v1/threads/${thread.thread.id}/reading-page`,
+      `/v1/subjects/${subject.subject.id}`,
+      `/v1/subjects/${sourceId}`,
+    ].sort(),
+  );
 });

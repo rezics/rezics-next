@@ -1,8 +1,8 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement } from 'react';
 import definitions from '../src/kernel/recorded/definitions-release.json';
-import { performanceAmbientTree } from './performance-ambient';
 
 // Default route and HTTP adapters, with constructed responses. This is not native acceptance evidence.
 // Intentionally unrun under minimal verification; the controller owns the focused outcome gate.
@@ -15,16 +15,10 @@ test('a reader chooses personal Library table columns on the actual page and ret
   canonical.rel = 'canonical';
   canonical.href = 'https://site.test/en/library';
   window.document.head.append(canonical);
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
+  const restoreDomGlobals = installReactGlobals(window, {
     HTMLInputElement: window.HTMLInputElement,
     HTMLButtonElement: window.HTMLButtonElement,
     HTMLFieldSetElement: window.HTMLFieldSetElement,
-    Element: window.Element,
-    Node: window.Node,
     NodeFilter: window.NodeFilter,
     DocumentFragment: window.DocumentFragment,
     MutationObserver: window.MutationObserver,
@@ -35,15 +29,18 @@ test('a reader chooses personal Library table columns on the actual page and ret
     getComputedStyle: window.getComputedStyle.bind(window),
     requestAnimationFrame: window.requestAnimationFrame.bind(window),
     cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const originalFetch = globalThis.fetch;
   const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
   const csrfToken = 'a'.repeat(22);
-  const admitted = ['personal_library', 'reading_progress', 'library_entry.restore'];
+  const admitted = [
+    'personal_library',
+    'reading_progress',
+    'library_entry.delete',
+    'library_entry.restore',
+    'library_label.list',
+    'library_label.assign',
+  ];
   const credential = async () => ({ status: 'active', subject: id(700), accessToken: 'owner-token', csrfToken });
   const sessionEnv = {
     KERNEL_ORIGIN: 'https://kernel.test',
@@ -92,8 +89,9 @@ test('a reader chooses personal Library table columns on the actual page and ret
   const { shelfColumnIds } = await import('../src/library/shelf-params');
   const { shelfColumnLabel } = await import('../src/library/shelf-columns');
   const { Route } = await import('../src/routes/library/index');
-  const { sessionQuery, exposureQuery } = await import('../src/session/query');
-  const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+  const { sessionQuery } = await import('../src/session/query');
+  const { QueryClient } = await import('@tanstack/react-query');
+  const { shelfApplication } = await import('./helpers/shelf-application');
   const { createMemoryHistory, createRootRouteWithContext, createRouter, RouterProvider } =
     await import('@tanstack/react-router');
   const { createRoot } = await import('react-dom/client');
@@ -167,7 +165,7 @@ test('a reader chooses personal Library table columns on the actual page and ret
     );
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: id(700), csrfToken });
-  client.setQueryData(exposureQuery.queryKey, admitted);
+  const application = shelfApplication(client, admitted);
   const routeRoot = createRootRouteWithContext<{ queryClient: InstanceType<typeof QueryClient> }>()();
   const libraryRoute = Route.update({ id: '/library/', path: '/library', getParentRoute: () => routeRoot } as never);
   const routeTree = routeRoot.addChildren([libraryRoute]);
@@ -186,7 +184,7 @@ test('a reader chooses personal Library table columns on the actual page and ret
   const render = async () => {
     await act(async () => {
       await router.load();
-      root.render(createElement(QueryClientProvider, { client }, createElement(RouterProvider, { router })));
+      root.render(application.render(createElement(RouterProvider, { router })));
     });
   };
   const table = () => host.querySelector('table')!;
@@ -195,12 +193,6 @@ test('a reader chooses personal Library table columns on the actual page and ret
     Array.from(scope.querySelectorAll<HTMLButtonElement>('button')).find(
       (node) => node.textContent === label || node.getAttribute('aria-label') === label,
     )!;
-  const chooseLayout = async (value: string) => {
-    await click(host.querySelector<HTMLButtonElement>('[data-slot="layout-select"]')!);
-    await click(
-      window.document.querySelector<HTMLElement>(`[data-layout-option="${value}"]`) as unknown as HTMLElement,
-    );
-  };
   const click = async (node: HTMLElement) => {
     expect(node).toBeDefined();
     await act(async () => node.click());
@@ -281,12 +273,12 @@ test('a reader chooses personal Library table columns on the actual page and ret
     expect(reads()).toHaveLength(2);
     expect(new URL(reads()[1]!.url).search).toBe(initialQuery);
     const reloadedRequests = requests.length;
-    await chooseLayout('list');
+    await click(button(m.library_layout_list()));
     expect(host.querySelector('table')).toBeNull();
     expect(button(m.library_columns())).toBeUndefined();
-    await chooseLayout('grid');
+    await click(button(m.library_layout_grid()));
     await click(button(m.library_size_small()));
-    await chooseLayout('table');
+    await click(button(m.library_layout_table()));
     expect(search().get('columns')).toBe('title,status');
     expect(search().get('cursor')).toBe('native-current');
     expect(headers()).toEqual([m.library_column_title(), m.library_column_status()]);
@@ -370,13 +362,11 @@ test('a reader chooses personal Library table columns on the actual page and ret
     }
   } finally {
     await act(async () => root.unmount());
+    application.release();
     client.clear();
     globalThis.fetch = originalFetch;
     mock.restore();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
     await window.happyDOM.close();
   }
 });

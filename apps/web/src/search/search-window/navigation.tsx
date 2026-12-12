@@ -5,7 +5,8 @@ import { m } from '../../paraglide/messages.js';
 import { locales } from '../../paraglide/runtime.js';
 import type { SearchWindowNavigation } from './use-search-window';
 
-const windowActionClass = 'h-auto min-h-7 min-w-0 max-w-full whitespace-normal text-start wrap-anywhere';
+const windowActionClass =
+  'h-auto min-h-8 min-w-0 max-w-full whitespace-normal text-start wrap-anywhere pointer-coarse:min-h-11';
 
 /** Window numbers describe admitted addresses, never result offsets or totals. */
 export function SearchWindowControls({
@@ -35,17 +36,16 @@ export function SearchWindowControls({
       next={next}
       enabled={enabled}
       label={label}
-      heading={label}
       current={
         <>
           {number === null
             ? m.search_window_address({}, options)
             : m.search_window_current({ number: new Intl.NumberFormat(locale).format(number) }, options)}
           {query && (
-            <>
+            <span className="sr-only">
               {' '}
-              · <bdi className="wrap-anywhere">{query}</bdi>
-            </>
+              · <bdi>{query}</bdi>
+            </span>
           )}
         </>
       }
@@ -69,7 +69,6 @@ export function ResultWindowNavigation({
   next,
   enabled,
   label,
-  heading,
   current,
   labels,
   firstOnRepeated = false,
@@ -84,7 +83,6 @@ export function ResultWindowNavigation({
   next: string | null | undefined;
   enabled: boolean;
   label: string;
-  heading?: string;
   current: ReactNode;
   labels: { previous: string; first: string; next: string; limit: string; repeated: string };
   firstOnRepeated?: boolean;
@@ -100,6 +98,7 @@ export function ResultWindowNavigation({
   const limitId = `${id}-limit`;
   const repeatedId = `${id}-repeated`;
   const previous = visit.position.previous;
+  if (!previous && !cursor && !next && !restart && !retryCurrent && !visit.busy) return null;
   const repeated = !!next && !visit.nextAllowed(next);
   const disabled = !enabled || visit.busy;
   const describedBy = [currentId, visit.position.clipped ? limitId : undefined, repeated ? repeatedId : undefined]
@@ -127,10 +126,9 @@ export function ResultWindowNavigation({
       aria-label={label}
       aria-describedby={describedBy}
       aria-busy={visit.busy || undefined}
-      className={cn('min-w-0 space-y-3', className)}
+      className={cn('flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2', className)}
       {...markers}
     >
-      {heading && <h2 className="min-w-0 text-sm font-medium wrap-anywhere">{heading}</h2>}
       <p
         id={currentId}
         role="status"
@@ -139,7 +137,7 @@ export function ResultWindowNavigation({
       >
         {current}
       </p>
-      <div className="flex min-w-0 flex-wrap gap-3">
+      <div className="flex min-w-0 flex-wrap gap-2 empty:hidden">
         {previous && link(previous.cursor ?? undefined, 'previous', labels.previous)}
         {(cursor || restart || (firstOnRepeated && repeated)) && link(undefined, 'first', labels.first)}
         {next && !repeated && link(next, retryNext ? 'retry' : 'next', labels.next)}

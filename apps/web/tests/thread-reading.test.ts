@@ -1,5 +1,3 @@
-import { authoredReadingPage } from '../src/kernel/fake/thread-reading-page';
-import type { ReadingPage } from '../src/threads/thread-page';
 import { expect, mock, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -9,16 +7,12 @@ import { createKernelClient } from '@rezics/client';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { threadLocation } from '../src/threads/thread-href';
 import { documentText, fromPlainText } from '@rezics/document';
-import { loadThreadPageWithAuthors } from '../src/identity/page-loaders';
+import { readingPage } from './thread-reading-fixture';
 import { ReplyIntent } from '../src/threads/reply-context-intent';
 import { replyToThreadRequest } from '../src/threads/reply-context-request';
 import type { ThreadPost } from '../src/threads/thread-page';
 import type { CreatedPost } from '../src/threads/actions';
 import type { ThreadReadingPage, ThreadReadingPersonal } from '../src/threads/thread-reading';
-import thread from '../src/kernel/recorded/thread.json';
-import posts from '../src/kernel/recorded/thread-posts.json';
-import board from '../src/kernel/recorded/board.json';
-import accounts from '../src/kernel/recorded/accounts.json';
 import realm from '../src/kernel/recorded/board-realm-realm.json';
 import { m } from '../src/paraglide/messages.js';
 
@@ -26,45 +20,6 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 const { ThreadReading } = await import('../src/threads/thread-reading');
 const { ThreadReadingHeader, ThreadReadingPost } = await import('../src/threads/thread-page-view');
 
-async function readingPage(activity?: unknown, cursor?: string): Promise<ThreadReadingPage> {
-  const client = createKernelClient('https://kernel.test', {
-    fetch: async (input, init) => {
-      const path = new URL(new Request(input, init).url).pathname;
-      if (path.endsWith('/reading-page'))
-        return Response.json(
-          Object.assign(
-            authoredReadingPage(
-              thread.thread as ReadingPage['thread'],
-              posts.posts.filter((post) => post.id !== thread.thread.firstPost.id) as ReadingPage['replies']['items'],
-              accounts.accounts
-                .filter((account) => account.state === 'active')
-                .map((account) => ({
-                  id: account.id,
-                  displayName: 'displayName' in account ? account.displayName : null,
-                  handle: 'handle' in account ? account.handle : null,
-                  avatar: null,
-                })),
-            ),
-            activity === undefined ? {} : { conversationActivity: activity },
-          ),
-        );
-      if (path.endsWith('/posts')) return Response.json(posts);
-      if (path.includes('/audiences/')) return Response.json(board);
-      if (path.endsWith('/accounts')) return Response.json(accounts);
-      return Response.json(thread);
-    },
-  });
-  const page = await loadThreadPageWithAuthors(
-    client,
-    new Request('https://rezics.test/'),
-    {},
-    { id: thread.thread.id, ...(cursor === undefined ? {} : { cursor }) },
-    { sitekey: '', scriptUrl: '' },
-    'anonymous',
-  );
-  if ('redirect' in page) throw new Error('The recorded reading page must not redirect');
-  return { ...page, provenanceSubjects: page.subjects };
-}
 async function render(
   page: ThreadReadingPage,
   personal?: ThreadReadingPersonal,
@@ -98,21 +53,21 @@ async function render(
   );
 }
 
-test('the real reading region renders current documents, honest community context and lifecycle slots at a readable measure', async () => {
+test('a guest can read the discussion, follow its Realm and continue past a sparse page', async () => {
   const page = await readingPage();
   const html = await render(page);
   expect(html).toContain('data-slot="thread-reading"');
   expect(html).toContain(page.thread.title!);
   expect(html).toContain('Mira Okabe');
-  expect(html).toContain('max-w-[65ch]');
   expect(html).toContain(m.thread_reading_share());
   expect(html).toContain(m.thread_history_show());
-  expect(html).toContain(m.report_more());
+  expect(html).toContain('Sign in to reply');
+  expect(html).not.toContain('name="idempotency_key"');
   expect(html).not.toContain('thread-community-heading');
-  expect(html).not.toContain('min-h-[22rem]');
   for (const post of page.posts.posts) expect(html).toContain(`id="post-${post.id}"`);
   const lifecycle: ThreadReadingPage = {
     ...page,
+    publicationPlace: { kind: 'realm', id: realm.realm.realmId },
     realm: { id: realm.realm.realmId, title: realm.realm.title, summary: realm.realm.summary },
     posts: {
       ...page.posts,
@@ -126,7 +81,7 @@ test('the real reading region renders current documents, honest community contex
   };
   const removed = await render(lifecycle);
   expect(removed).toContain(realm.realm.summary);
-  expect(removed).toContain('lg:grid-cols-');
+  expect(removed).toContain(`href="/en/realms/${realm.realm.realmId}"`);
   expect(removed).toContain(m.thread_post_deleted());
   expect(removed).toContain(m.thread_post_withheld());
   expect(removed).toContain(m.thread_reply_parent_deleted());
@@ -213,10 +168,10 @@ test('a selected reply keeps its native intent on retry and the returned relatio
   expect(html).toContain(`href="#post-${parent.id}"`);
   expect(html).toContain('A reply returned by the command.');
   expect(html.match(/name="idempotency_key"/g)).toHaveLength(1);
-  expect(html).toContain(m.feed_action_reply());
+  expect(html).toContain(m.thread_reply_to_post());
 });
 
-test('Default thread reading renders the conversation before secondary history and erasure controls while retaining exact revision navigation and mandatory attribution', async () => {
+test('each post keeps its byline, exact link and licence while secondary actions stay closed', async () => {
   const page = await readingPage();
   const first = page.posts.posts[0]!;
   if (first.availability !== 'available') throw new Error('The recorded opening post must be readable');
@@ -265,19 +220,25 @@ test('Default thread reading renders the conversation before secondary history a
     const controls = item.slice(footer);
     expect(item).toContain(m.thread_reading_share());
     expect(item).toContain(m.thread_reply_to_post());
-    expect(item).toContain(m.feed_action_reply());
+    if (post.id === first.id) expect(item).toContain(`aria-label="${m.thread_posts_heading()}"`);
     expect(controls).toContain(`${m.thread_history_licence()}: ${post.licence}`);
     expect(controls).toContain(m.thread_history_show());
-    expect(controls).toContain(`aria-controls="revision-details-${post.id}"`);
-    expect(controls).toMatch(/<div(?=[^>]*data-slot="collapsible-content")(?=[^>]*hidden="")[^>]*>/);
+    expect(controls).toContain(m.exact_revision_heading());
     const historyRegion = controls.match(/aria-controls="(post-history-[^"]+)"/);
     expect(historyRegion).not.toBeNull();
     expect(controls).toContain(`id="${historyRegion![1]}" hidden=""`);
   }
   expect(html).toContain(`title="${displayName} @${handle}"`);
   expect(html).toContain(`href="/en/@${handle}"`);
-  expect(html).toContain('class="block min-w-0"');
   expect(html).toContain(m.thread_post_edited());
+  for (const authors of [{}, null]) {
+    const unknown = await render({ ...page, authors });
+    expect(unknown).toContain(`id="post-${first.id}"`);
+    expect(unknown).toContain(`dateTime="${first.createdAt}"`);
+    expect(unknown).not.toContain('Mira Okabe');
+    expect(unknown).not.toContain('/en/@mira');
+    expect(unknown.includes(m.thread_author_unknown())).toBe(authors !== null);
+  }
 });
 
 test('native page activity stays independent of loaded replies across opening, continuation and return', async () => {
@@ -297,7 +258,7 @@ test('native page activity stays independent of loaded replies across opening, c
     expect(html).toContain('<time dateTime="2026-11-04T00:00:00.000Z"');
     expect(html.indexOf('data-slot="thread-activity"')).toBeLessThan(html.indexOf('id="thread-posts-heading"'));
     expect(await render(page, undefined, false)).not.toContain('Replies: 10,000+');
-    page.composed!.viewer = { kind: 'account', id: thread.thread.authorId };
+    page.composed!.viewer = { kind: 'account', id: page.thread.authorId };
     expect(await render(page)).not.toContain('Replies: 10,000+');
   }
   const zero = await render(
@@ -305,7 +266,7 @@ test('native page activity stays independent of loaded replies across opening, c
   );
   expect(zero).toContain('Replies: 0');
   expect(zero).not.toContain(m.board_thread_last_activity({ time: '' }));
-  for (const activity of [undefined, { state: 'withheld' }, { state: 'unavailable', retryable: true }]) {
+  for (const activity of [{ state: 'withheld' }, { state: 'unavailable', retryable: true }] as const) {
     const html = await render(await readingPage(activity));
     expect(html).toContain(m.board_thread_activity_unavailable());
     expect(html).toContain(m.thread_post_refresh());

@@ -1,3 +1,5 @@
+import { installDomGlobals } from './support/dom-globals.ts';
+import { selectTrigger } from './support/select';
 import { dirname } from 'node:path';
 import { expect, test } from 'bun:test';
 import { act, createElement, useState, type Dispatch, type SetStateAction } from 'react';
@@ -15,14 +17,13 @@ test('queued condition-edit focus cannot steal focus after a user move or target
   const window = new Window({ url: 'https://site.test/en/search' });
   let nextFrame = 1;
   const frames = new Map<number, FrameRequestCallback>();
-  const globals = {
+  const restoreDomGlobals = installDomGlobals({
     window,
     document: window.document,
     navigator: window.navigator,
     HTMLElement: window.HTMLElement,
     HTMLButtonElement: window.HTMLButtonElement,
     HTMLInputElement: window.HTMLInputElement,
-    HTMLSelectElement: window.HTMLSelectElement,
     Element: window.Element,
     Node: window.Node,
     Event: window.Event,
@@ -35,10 +36,7 @@ test('queued condition-edit focus cannot steal focus after a user move or target
     cancelAnimationFrame: (id: number) => {
       frames.delete(id);
     },
-  };
-  const originals = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const { createRoot } = await import('react-dom/client');
   const { ConditionEditor } = await import('../src/search/condition-editor');
   const host = window.document.createElement('form');
@@ -74,10 +72,7 @@ test('queued condition-edit focus cannot steal focus after a user move or target
     });
   const node = (path: string) =>
     host.querySelector<HTMLElement>(`[data-condition-pointer="${CONDITION_POINTER}${path}"]`)!;
-  const control = (path: string) =>
-    node(path).querySelector<HTMLElement>(
-      'select:not(:disabled), input:not([type="hidden"]):not(:disabled), button:not(:disabled)',
-    )!;
+  const control = (path: string) => selectTrigger(node(path));
   const action = (label: string) =>
     [...host.querySelectorAll('button')].find((button) => button.textContent === label)!;
   const press = (label: string) =>
@@ -116,18 +111,18 @@ test('queued condition-edit focus cannot steal focus after a user move or target
     await act(() => setValue(initial));
     flush();
     await press(m.condition_add_type());
-    const scheduledKey = node('/and/1').dataset.conditionNode;
+    const scheduled = node('/and/1');
     await act(() => setValue(replacement));
     flush();
-    expect(node('/and/1').dataset.conditionNode).not.toBe(scheduledKey);
-    expect(window.document.activeElement).not.toBe(node('/and/1').querySelector('select'));
+    expect(node('/and/1')).not.toBe(scheduled);
+    expect(node('/and/1').contains(window.document.activeElement)).toBe(false);
 
     await act(() => setValue(initial));
     flush();
     await press(m.condition_add_type());
     await act(() => setDisabled(true));
     flush();
-    expect(window.document.activeElement).not.toBe(node('/and/1').querySelector('select'));
+    expect(node('/and/1').contains(window.document.activeElement)).toBe(false);
 
     await act(() => setDisabled(false));
     await act(() => setValue(initial));
@@ -139,10 +134,7 @@ test('queued condition-edit focus cannot steal focus after a user move or target
     expect(frames.size).toBe(0);
   } finally {
     if (root) await act(() => root!.unmount());
-    for (const [key, descriptor] of originals) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
     await window.happyDOM.close();
   }
 }, 20_000);

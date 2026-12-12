@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement } from 'react';
@@ -45,19 +46,19 @@ test('stalled and malformed Trending pages are unavailable, and Retry admits onl
   );
   const window = new Window({ url: 'https://site.test/en/search' });
   const pending: { resolve: (response: Response) => void; signal: AbortSignal }[] = [];
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Node: window.Node,
-    IS_REACT_ACT_ENVIRONMENT: true,
-    fetch: (_url: string, { signal }: { signal: AbortSignal }) =>
-      new Promise<Response>((resolve) => pending.push({ resolve, signal })),
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, value });
+  const restoreDomGlobals = installDomGlobals(
+    {
+      window,
+      document: window.document,
+      navigator: window.navigator,
+      HTMLElement: window.HTMLElement,
+      Node: window.Node,
+      IS_REACT_ACT_ENVIRONMENT: true,
+      fetch: (_url: string, { signal }: { signal: AbortSignal }) =>
+        new Promise<Response>((resolve) => pending.push({ resolve, signal })),
+    },
+    { preserveWritability: true },
+  );
   const { createRoot } = await import('react-dom/client');
   const host = window.document.createElement('div');
   window.document.body.append(host);
@@ -114,9 +115,6 @@ test('stalled and malformed Trending pages are unavailable, and Retry admits onl
     timer.mockRestore();
     await act(async () => root.unmount());
     await window.happyDOM.abort();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 });

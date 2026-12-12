@@ -153,18 +153,20 @@ export function StatementPayment({ statement, locale }: { statement: CreatorStat
       </h2>
       <p>{statement.state === 'paid' ? m.statements_paid() : m.statements_open()}</p>
       {statement.state === 'paid' && (
-        <dl className="grid min-w-0 gap-1 text-sm [&_dd]:mb-2 [&_dd]:wrap-anywhere">
-          <dt className="text-muted-foreground">{m.statements_paid_reference()}</dt>
-          <dd className="break-words">
-            {statement.paidReference?.trim() ? statement.paidReference : m.statements_unknown()}
-          </dd>
-          <dt className="text-muted-foreground">{m.statements_paid_at()}</dt>
-          <dd>
-            {statement.paidAt ? <StatementTime value={statement.paidAt} locale={locale} /> : m.statements_unknown()}
-          </dd>
-        </dl>
+        <>
+          <dl className="grid min-w-0 gap-1 text-sm [&_dd]:mb-2 [&_dd]:wrap-anywhere">
+            <dt className="text-muted-foreground">{m.statements_paid_reference()}</dt>
+            <dd className="break-words">
+              {statement.paidReference?.trim() ? statement.paidReference : m.statements_unknown()}
+            </dd>
+            <dt className="text-muted-foreground">{m.statements_paid_at()}</dt>
+            <dd>
+              {statement.paidAt ? <StatementTime value={statement.paidAt} locale={locale} /> : m.statements_unknown()}
+            </dd>
+          </dl>
+          <p className="text-sm leading-relaxed text-muted-foreground">{m.statements_payment_meaning()}</p>
+        </>
       )}
-      <p className="text-sm leading-relaxed text-muted-foreground">{m.statements_payment_meaning()}</p>
       <p className="text-sm text-muted-foreground">{m.statements_funds_unknown()}</p>
     </section>
   );
@@ -199,13 +201,15 @@ export function CreatorStatementsPage({
         <PageHeading id="statements-heading" tabIndex={-1}>
           {m.statements_heading()}
         </PageHeading>
-        {page.kind !== 'preparing' && (
+        {page.kind === 'ready' && (
           <a className={buttonVariants({ variant: 'outline' })} href={href}>
             {m.statements_refresh()}
           </a>
         )}
       </div>
-      <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{m.statements_intro()}</p>
+      {page.kind === 'ready' && page.payoutStatements.length > 0 && (
+        <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{m.statements_intro()}</p>
+      )}
       <StatementDirectoryFrame>
         {page.kind !== 'ready' ? (
           <>
@@ -278,7 +282,7 @@ function StatementListPagination({
   onMovement?: (event: MouseEvent<HTMLAnchorElement>) => void;
 }) {
   const hasPrevious = navigation ? navigation.previous !== undefined : false;
-  const restart = navigation ? navigation.restart : !!cursor;
+  const restart = navigation ? navigation.restart && navigation.previous !== null : !!cursor;
   const next = page.kind === 'ready' ? page.next : null;
   if (!hasPrevious && !restart && !next) return null;
   return (

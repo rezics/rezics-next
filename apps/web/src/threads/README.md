@@ -51,7 +51,8 @@ the writer can return to the verified list without opening an editor. Content re
 The signed-in new-thread route projects the posting destination only from the current board response through
 `boardCommunitySource`. It does not request community details again. Global boards have no community source;
 missing or unavailable producers, an explicit no-rules result and an unavailable rules revision remain separate
-states. The disclosed body keeps its own post, revision, hash and licence identity and grants no posting or membership
+states. An explicit no-rules result needs no panel. Failed reads stay visible beside the posting place.
+The disclosed body keeps its own post, revision, hash and licence identity and grants no posting or membership
 authority.
 
 Ordinary route revalidation may replace the current board response while the existing editor keeps its original
@@ -108,7 +109,7 @@ title with the exact opening revision. A stale write keeps the local edit until 
 it with the current version. Acknowledged title changes reread the Thread through the existing reader, then
 replace the current address using the admitted title and the same Thread ID. Old slugs continue through that
 identity, and canonical navigation keeps the cursor, linked post, history and publication return. Draft titles use
-the existing Studio save. [Browser coverage](../../tests/post-editing.test.ts) ·
+the existing Studio save. [Revision and conflict coverage](../../tests/posting.test.ts) ·
 [Studio coverage](../../tests/studio-native-source.test.ts)
 
 ## Reply moderation
@@ -140,7 +141,9 @@ when Content supplies that projection. Opening searches accept up to 256 UTF-16 
 retains the filters. Changing either restarts the native cursor. A sparse page can still have a next page.
 Global keeps the committed rows and selection together while loading. Its anonymous page supplies at most five
 first-page pins and twenty ordinary results with one batched identity read. Ranking time belongs to Active and
-Hot. Reply counts belong to the admitted Thread activity read.
+Hot. A supplied answer status identifies a question in the row. A repeated title adds no excerpt.
+Thread activity gives the public reply count once, including zero and lower bounds. The opening post's
+discussion link still jumps to the first readable reply or the conversation heading.
 
 Global, Realm and Subject discussion rows offer Save and Watch from the current reading window. The
 first personal read belongs to opening the corresponding control. A Subject quotation has its own
@@ -566,7 +569,8 @@ verifier owns deferred execution; keep unexecuted checks unverified and existing
 
 `PostReadingFrame` owns the byline-to-body hierarchy and the visible permalink/focus surface; its action and reply
 context slots consume the existing controls unchanged. The action row after the body uses the installed `FeedActionBar` detail port
-for reactions, share and the single post-specific reply action; licence, history and provenance follow in Post details.
+for reactions, share and the single post-specific reply action. Post details gives direct access to the recorded
+revision alongside licence, history and available provenance.
 Share and reply are not repeated in that footer. `ThreadPostReadingBody` passes the complete snapshot to the
 existing `DocumentBody` and `NativeDocumentImage`, with a single exact-document media index. The current document's
 post, thread, revision, digest and declared media must all match the supplied disclosure. A replacement revision
@@ -590,7 +594,11 @@ Inspection keeps the same rendered block in authored order; table overflow stays
 reports only a completed clipboard write or offers the same selected code for manual copying. Concealed spoiler content,
 an unavailable post, or an unsupported table structure keeps its ordinary renderer without a second preview or inspector.
 
-Long links and table cells wrap; native media keeps its supplied alt text, credit and unavailability/retry behavior.
+Long links and table cells wrap. Feed photos and expanded browse rows link directly to the post without captions
+or credit badges. Open posts, selected history entries and immutable revisions group image credits in Sources
+below the document. Each disclosed image supplies its own entry regardless of licence or obligations. Concealment,
+failure or replacement removes the entry. The image inspector leads with the selected image's credit. Standalone
+document readers retain their native caption. Alt text and retry stay with the image.
 Spoiler and image-recovery controls retain phone targets and keyboard focus. Detail documents stay selectable and
 complete. The exact-revision page uses the same body composition and its existing localized return-to-post link;
 opening provenance/history never substitutes a current head for the selected immutable revision.
@@ -670,7 +678,8 @@ native response provides no body summary, so there are no body-derived previews 
 Decision: histories initially show collapsed rows; exact immutable links open in another tab so the original
 history, selected inspector, focus and reading position survive the visit without persistent storage.
 
-The loaded-only navigator, row inspection controls and Previous/Next never fetch. A single active inspector
+Multiple loaded revisions enable the navigator. Selecting a version enables movement between those revisions.
+These controls never fetch. A single active inspector
 reuses the existing document/media renderer and provenance view. Closing it removes the full document from the
 DOM without changing that revision's availability. Removed bodies retain only the admitted metadata and an
 honest explanation. The review citation and the author's differing current vote remain separate facts.
@@ -838,7 +847,8 @@ desktop 1280, light/dark, long writing, file inspection, cancellation, export fa
 
 ## Inspecting current unsent writing
 
-New-thread, reply and inline-edit composers offer **Inspect writing** without changing Send or Save. Inspection
+New-thread, reply, private draft and inline-edit composers offer **Inspect writing** beside Send or Save.
+Show the draft and its destination first, followed by repair controls and optional measurements. Inspection
 captures one immutable current body and the applicable title; its single read-only `DocumentBody` is separate from
 the mounted editor. Board/thread/reply context and an edit's source revision remain distinct from draft text. It adds
 no author identity, publication date, licence choice, review routing, storage, import/export or publication command.
@@ -883,13 +893,13 @@ revision. Traversal collects at most 100 outline entries and 20 diagnostic rows 
 reader remains a single document even when navigation is shortened. Tests cover 1 KiB, 64 KiB and 1 MiB inputs,
 many small blocks, one large block, long links, the 32-image boundary and deeply nested rejection. Work is linear in
 serialized bytes and nodes; there are no per-node reads or requests. Typing only invalidates the optional inspection
-in O(1); measurement waits 750 ms after the last change and cancels superseded work. Pending or unmeasured values
-are labeled. The rich input fallback no longer flattens the live ProseMirror document on each keystroke.
+in O(1). Only opening or refreshing the preview measures the document. Unready editor snapshots show their
+pending or recovery state in place of the reader.
 
 Changed writing or supplied readiness facts clear the prior preview immediately and require explicit refresh while
 inspection is open. Target, admission, route, edit source and authoring lifetime replacement retire the old visit.
 Session/account/readiness/CSRF away-and-back changes use the composer's existing synchronous abort authority: private
-preview DOM, selection callbacks and pending measurement are discarded and cannot revive. Browser-only confirmed-
+preview DOM, selection callbacks and cached measurements are discarded and cannot revive. Browser-only confirmed-
 unsent recovery and same-visit immutable-command recovery retain their separate owners; inspection creates no copy
 in browser storage and cannot turn a saved unknown outcome into a new replay. Prepared stories supply outcomes and
 exercise the connected composer; they do not establish native acceptance or final browser capture evidence.

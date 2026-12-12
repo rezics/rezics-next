@@ -207,10 +207,7 @@ export function CopyOptionalFields({
         {expanded ? m.library_copy_less() : m.library_copy_more()}
       </Button>
       <div id={`${prefix}-optional`} hidden={!expanded} className="min-w-0 space-y-5">
-        <header className="space-y-1">
-          <h3 className="font-medium">{m.library_copy_editor_optional_title()}</h3>
-          <p className="text-sm text-muted-foreground">{m.library_copy_editor_optional_description()}</p>
-        </header>
+        <h3 className="font-medium">{m.library_copy_editor_optional_title()}</h3>
         <CopyTextInput
           field="location"
           value={draft.location}
@@ -283,16 +280,19 @@ export function CopyConditionFields({
   onChange: <K extends keyof CopyDraft>(field: K, value: CopyDraft[K]) => void;
 }) {
   const supported = editing?.state === 'supported';
+  if (
+    !supported &&
+    (!media || media.state === 'not_recorded') &&
+    (!packaging || packaging.state === 'not_recorded')
+  )
+    return null;
   const choices =
     supported && editing.choices.length
       ? editing.choices.map(({ id, label }) => ({ id, label }))
       : copyConditionChoices();
   return (
     <section className="min-w-0 space-y-4">
-      <header className="space-y-1">
-        <h3 className="font-medium">{m.library_copy_condition_title()}</h3>
-        <p className="text-sm text-muted-foreground">{m.library_copy_condition_description()}</p>
-      </header>
+      <h3 className="font-medium">{m.library_copy_condition_title()}</h3>
       <CopyConditionSelect
         field="mediaCondition"
         label={m.library_copy_condition_media()}
@@ -342,11 +342,12 @@ function CopyConditionSelect({
 }) {
   const id = `${prefix}-${field}`;
   if (!supported) {
+    if (!current || current.state === 'not_recorded') return null;
     return (
-      <Field>
-        <FieldLabel htmlFor={id}>{label}</FieldLabel>
-        <p id={id}>{copyConditionDisplayText(current)}</p>
-      </Field>
+      <p className="text-sm">
+        <span className="text-muted-foreground">{label}: </span>
+        {copyConditionDisplayText(current)}
+      </p>
     );
   }
   const conditionOptions = [

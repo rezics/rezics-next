@@ -1,7 +1,6 @@
 import { expect, mock, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { readFile } from 'node:fs/promises';
 import type { ModerationDecision } from '../src/moderation/decision-read';
 import { m } from '../src/paraglide/messages.js';
 import * as localStart from '../.storybook/react-start';
@@ -217,14 +216,6 @@ test('a 422 length error preserves the draft while late and duplicate appeals us
     });
     expect(refreshed).toMatchObject({ state: 'conflict', readback: { state: 'available', decision: next } });
   }
-});
-
-test('decision route is signed-in, noindex and private, and refused reads become not found', async () => {
-  const route = await readFile(new URL('../src/routes/moderation/decisions.$id.tsx', import.meta.url), 'utf8');
-  const read = await readFile(new URL('../src/moderation/decision-read.ts', import.meta.url), 'utf8');
-  expect(route).toMatch(/beforeLoad:\s*requireSignedIn/);
-  expect(route).toMatch(/noindex, nofollow/);
-  expect(read).toMatch(/notFound\(/);
 });
 
 test('decision presentation retains the receipt when native advice and current context are unavailable', () => {

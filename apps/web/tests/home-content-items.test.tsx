@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import './support/ensure-document.ts';
 import { expect, test } from 'bun:test';
 import { createRequire } from 'node:module';
@@ -19,21 +20,11 @@ test('Home composes ordered ContentItems and keeps bounded filters accessible in
   );
   const window = new Window({ url: 'https://rezics.example/en' });
   window.document.documentElement.lang = 'en';
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
+  const restoreDomGlobals = installLayoutGlobals(window, {
     HTMLInputElement: window.HTMLInputElement,
     HTMLSelectElement: window.HTMLSelectElement,
     HTMLButtonElement: window.HTMLButtonElement,
-    Element: window.Element,
-    Node: window.Node,
-    Document: window.Document,
     ShadowRoot: window.ShadowRoot,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
     Event: window.Event,
     NodeFilter: window.NodeFilter,
     KeyboardEvent: window.KeyboardEvent,
@@ -41,14 +32,7 @@ test('Home composes ordered ContentItems and keeps bounded filters accessible in
     MouseEvent: window.MouseEvent,
     PointerEvent: window.PointerEvent,
     CSS: window.CSS,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
 
   const require = createRequire(import.meta.url);
   const storybook = createRequire(require.resolve('storybook/test'));
@@ -74,9 +58,6 @@ test('Home composes ordered ContentItems and keeps bounded filters accessible in
     onSelect?: (stream: 'home' | 'following') => void;
   }) {
     const snapshot = useSyncExternalStore(choices.subscribe, choices.snapshot, choices.snapshot);
-    const activeFilters = snapshot.selected
-      ? [`${m.home_kind_label()}: ${snapshot.selected.text || m.home_kind_unnamed()}`]
-      : [];
     return (
       <HomeFeed
         result={result}
@@ -84,7 +65,18 @@ test('Home composes ordered ContentItems and keeps bounded filters accessible in
         signedIn
         stream={stream}
         onSelect={onSelect}
-        activeFilters={activeFilters}
+        filterSelections={
+          snapshot.selected
+            ? [
+                {
+                  key: 'kind',
+                  label: m.home_kind_label(),
+                  value: snapshot.selected.text || m.home_kind_unnamed(),
+                  onRemove: () => choices.select(undefined),
+                },
+              ]
+            : []
+        }
         kindControl={
           <HomeFeedKindControl
             choices={choices}
@@ -179,7 +171,9 @@ test('Home composes ordered ContentItems and keeps bounded filters accessible in
     await act(async () => user.click(filterButton));
     expect(filterButton.getAttribute('aria-expanded')).toBe('false');
     expect(disclosure.hidden).toBe(true);
-    expect(selectedFilters.hidden).toBe(false);
+    const active = host.querySelector('[data-home-filter-summary]');
+    expect(active?.textContent).toContain(kind.text);
+    expect(disclosure.contains(active)).toBe(false);
     filterButton.focus();
     await act(async () => user.keyboard('{Enter}'));
     expect(filterButton.getAttribute('aria-expanded')).toBe('true');
@@ -201,7 +195,7 @@ test('Home composes ordered ContentItems and keeps bounded filters accessible in
     const preparing: HomeFeedResult = { state: 'ready', page: homeFeedStoryPage('en', true, 'preparing') };
     await act(async () => root.render(<ComposedHome result={preparing} />));
     expect(host.querySelector('[data-feed-empty-state="partial"]')?.textContent).toContain(
-      m.home_empty_partial_title(),
+      m.home_feed_source_preparing({ source: m.home_feed_following() }),
     );
     expect(host.querySelector('[data-home-outline]')).toBeNull();
     expect(host.textContent).not.toContain(m.home_feed_empty());
@@ -315,10 +309,7 @@ test('Home composes ordered ContentItems and keeps bounded filters accessible in
     expect(host.querySelector('[data-catalogue-fallback]')).not.toBeNull();
   } finally {
     await act(async () => root.unmount());
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
     await window.happyDOM.close();
   }
 });

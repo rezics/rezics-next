@@ -470,7 +470,6 @@ test('private outline lives in the main navigation while branches, retry and dir
       createDocument: 'denied',
     });
     await view.findText(m.knowledge_collaboration_read_only());
-    view.expectMissingText(m.knowledge_workspace_only_you());
     view.expectMissingText(m.knowledge_private_save());
     view.expectMissingText(m.knowledge_workspace_tools());
     expect(document.querySelector('article')?.textContent).toContain('Private body from the exact current head.');

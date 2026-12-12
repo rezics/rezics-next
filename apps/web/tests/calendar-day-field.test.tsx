@@ -1,32 +1,24 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, describe, expect, it, mock } from 'bun:test';
 import { Window } from 'happy-dom';
 import { act, type ReactNode } from 'react';
 const browser = new Window({ url: 'https://site.test/en/library' });
-const globals = {
-  window: browser,
-  document: browser.document,
-  navigator: browser.navigator,
-  HTMLElement: browser.HTMLElement,
-  Document: browser.Document,
-  Node: browser.Node,
-  Element: browser.Element,
-  MutationObserver: browser.MutationObserver,
-  ResizeObserver: browser.ResizeObserver,
-  getComputedStyle: browser.getComputedStyle.bind(browser),
-  requestAnimationFrame: browser.requestAnimationFrame.bind(browser),
-  cancelAnimationFrame: browser.cancelAnimationFrame.bind(browser),
-  matchMedia: browser.matchMedia.bind(browser),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, value });
+const restoreDomGlobals = installReactGlobals(
+  browser,
+  {
+    Document: browser.Document,
+    MutationObserver: browser.MutationObserver,
+    ResizeObserver: browser.ResizeObserver,
+    getComputedStyle: browser.getComputedStyle.bind(browser),
+    requestAnimationFrame: browser.requestAnimationFrame.bind(browser),
+    cancelAnimationFrame: browser.cancelAnimationFrame.bind(browser),
+    matchMedia: browser.matchMedia.bind(browser),
+  },
+  { preserveWritability: true },
+);
 afterAll(async () => {
   await browser.happyDOM.close();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 const { createRoot } = await import('react-dom/client');
 const { screen, within } = await import('@testing-library/dom');

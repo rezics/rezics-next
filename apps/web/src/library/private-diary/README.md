@@ -3,6 +3,17 @@
 The [Library private diary contract](../README.md#journal-and-history-reading) owns reads, explicit journal correction
 and occurrence lifecycle commands. This directory owns the occurrence caller's local departure integration.
 
+## Reading a period
+
+History shows the selected period's totals once. About counts explains precision, unknown details and
+coverage. Compare months opens the reported year’s twelve months and unallocated finishes when the
+year matches. The whole-year link returns from a month to its totals. A failed summary offers a visible
+retry. If the page also failed, the page retry refreshes both reads.
+
+Reported dates stay beside each entry. Recording details hold exact UTC times, languages, record
+identifiers, revisions and the private assessment. The member’s reported dates never reorder entries.
+The page size and response budget remain transport limits.
+
 ## Finding an entry on a recorded day
 
 When several adjacent entries start on the same UTC day, the date opens a chooser for that group on this
@@ -74,7 +85,7 @@ writer, cache or persistence. Navigation confirmation supplies no native authori
 
 Acceptance source: `private-journal-draft-navigation.test.tsx` and `private-occurrence-assessment.test.tsx` cover
 mounted departure, Clear, settled saves, independent editing and original retry, retirement and replacements.
-The named journal stories are in `stories/private-diary.stories.tsx`. Compiler, tests, native, keyboard, phone,
+The named journal stories are in `stories/library/private-data/private-diary.stories.tsx`. Compiler, tests, native, keyboard, phone,
 themes, all eight locales and browser acceptance are deferred to the verifier.
 
 ## Occurrence lifecycle recovery
@@ -100,7 +111,7 @@ old controls. Focus follows deliberate review/cancel or response recovery only w
 
 Design sources read before implementation: this owner, the linked Library journal/history owner,
 `occurrence-detail.tsx`, the exported `occurrence-server.ts` contracts, the journal departure adapter and focused
-occurrence/departure tests, `stories/private-diary.stories.tsx`, and the read-only main checkout `.reference/INDEX.md`.
+occurrence/departure tests, `stories/library/private-data/private-diary.stories.tsx`, and the read-only main checkout `.reference/INDEX.md`.
 Native authorization and reopen/retire transports retain their existing contracts.
 
 Acceptance source adds unsent cancellation, pending and unknown preservation, exact replay after an independent read,

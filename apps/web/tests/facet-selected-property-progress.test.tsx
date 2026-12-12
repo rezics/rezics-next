@@ -1,43 +1,18 @@
-import { afterAll, afterEach, beforeEach, expect, test } from 'bun:test';
-import { dirname } from 'node:path';
+import { chooseSelect } from './support/select';
+import { afterEach, beforeEach, expect, test } from 'bun:test';
+import { mountDiscovery } from './support/discovery-dom';
 import { act, useState, type ComponentProps } from 'react';
 import { MAX_CACHED_FACET_PROPERTIES, MAX_FACET_CONTINUATIONS } from '../src/search/refinement/facet-continuation';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
-const window = new Window({ url: 'https://search.test/en/search' });
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
-  Element: window.Element,
-  Node: window.Node,
-  Document: window.Document,
-  DocumentFragment: window.DocumentFragment,
-  MutationObserver: window.MutationObserver,
-  ResizeObserver: window.ResizeObserver,
-  getComputedStyle: window.getComputedStyle.bind(window),
-  requestAnimationFrame: window.requestAnimationFrame.bind(window),
-  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
-
-const { createRoot } = await import('react-dom/client');
 const { createMemoryHistory, createRootRoute, createRouter, RouterProvider } = await import('@tanstack/react-router');
 const { Refinement } = await import('../src/search/refinement/refinement');
 const { m } = await import('../src/paraglide/messages.js');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 type Props = ComponentProps<typeof Refinement>;
-const host = document.createElement('main');
-document.body.append(host);
+let host: HTMLElement;
+let close: () => Promise<void>;
 let props: Props;
 let update: (next: Props) => void;
-let root: ReturnType<typeof createRoot>;
 const roster = Array.from({ length: MAX_CACHED_FACET_PROPERTIES + 1 }, (_, index) => ({
   property: `schema:p${index}`,
   labels: { en: `Property ${index}` },
@@ -104,16 +79,13 @@ async function replace(next: Props) {
   await act(async () => update(props));
 }
 
-async function selectProperty(property: string) {
-  const picker = host.querySelector('select');
-  expect(picker).toBeDefined();
-  await act(async () => {
-    picker!.value = property;
-    picker!.dispatchEvent(new window.Event('change', { bubbles: true }));
-  });
-}
+const selectProperty = (index: number) =>
+  chooseSelect(host.querySelector('button[id$="-property"]'), `Property ${index}`);
 
 beforeEach(async () => {
+  const mounted = await mountDiscovery('/en/search');
+  host = mounted.host;
+  close = mounted.close;
   setLocale('en', { reload: false });
   props = makeProps('first', async () => ready('unused', null, 'schema:p0'));
   function View() {
@@ -124,22 +96,11 @@ beforeEach(async () => {
   const route = createRootRoute({ component: View });
   const router = createRouter({ routeTree: route, history: createMemoryHistory({ initialEntries: ['/en/search'] }) });
   await router.load();
-  root = createRoot(host);
-  await act(async () => root.render(<RouterProvider router={router} />));
+  await act(async () => mounted.root.render(<RouterProvider router={router} />));
 });
 
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.replaceChildren();
-});
-
-afterAll(() => {
-  setLocale('en', { reload: false });
-  window.happyDOM.abort();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  await close();
 });
 
 test('A newly selected retained facet property keeps cursor-cycle history and its finite continuation allowance across rerenders', async () => {
@@ -157,7 +118,7 @@ test('A newly selected retained facet property keeps cursor-cycle history and it
     return cursors.length === 1 ? busyRead : ready(values, next, property);
   };
   await replace(makeProps('first', load));
-  await selectProperty('schema:p8');
+  await selectProperty(8);
 
   await act(async () => moreFor('Property 8').click());
   expect(host.textContent).toContain('selected-p8');
@@ -165,7 +126,7 @@ test('A newly selected retained facet property keeps cursor-cycle history and it
   await replace({ ...props, showSummary: false });
   await act(async () => finishBusy(ready('window-1', 'cursor-1', 'schema:p8')));
   expect(host.textContent).toContain('window-1');
-  await selectProperty('schema:p0');
+  await selectProperty(0);
 
   for (let index = 1; index < MAX_FACET_CONTINUATIONS; index++) await act(async () => moreFor('Property 8').click());
   expect(cursors).toEqual(Array.from({ length: MAX_FACET_CONTINUATIONS }, (_, index) => `cursor-${index}`));
@@ -183,7 +144,7 @@ test('A newly selected retained facet property keeps cursor-cycle history and it
       return ready('fresh-window', 'cursor-1', property);
     }),
   );
-  await selectProperty('schema:p8');
+  await selectProperty(8);
   await act(async () => moreFor('Property 8').click());
   expect(fresh).toEqual(['cursor-0']);
   expect(host.textContent).toContain('fresh-window');
@@ -211,7 +172,7 @@ test('a replacement property keeps consumed cursors until genuine eviction remov
   );
 
   await act(async () => moreFor('Property 0').click());
-  await selectProperty('schema:p8');
+  await selectProperty(8);
   expect(hasMore('Property 0')).toBe(true);
   expect(host.textContent).toContain('later-p0');
 
@@ -224,10 +185,10 @@ test('a replacement property keeps consumed cursors until genuine eviction remov
   expect(host.textContent).not.toContain('cycled-p8');
 
   evicted = true;
-  for (const index of [7, 6, 5, 4, 3, 2, 1, 0]) await selectProperty(`schema:p${index}`);
+  for (const index of [7, 6, 5, 4, 3, 2, 1, 0]) await selectProperty(index);
   expect(host.textContent).not.toContain('continued-p8');
 
-  await selectProperty('schema:p8');
+  await selectProperty(8);
   await act(async () => moreFor('Property 8').click());
   expect(p8Cursors).toEqual([undefined, 'cursor-0', 'cursor-1', undefined, 'cursor-0']);
   expect(host.textContent).toContain('fresh schema:p8');

@@ -1,5 +1,6 @@
-import { useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { QueryClientContext } from '@tanstack/react-query';
+import { ImageCreditText } from '@rezics/ui/cover';
 import { MediaImage } from '@rezics/ui/media-image';
 import { Button } from '@rezics/ui/shadcn/button';
 import type { DocumentSnapshot } from '@rezics/document';
@@ -69,7 +70,11 @@ export function useKnowledgeImagePresentations(
   return result?.owner === owner ? result.images : empty;
 }
 
+type LoadedImage = { source: string; image: DocumentImagePresentation; alt: string };
+type RegisterImage = (entry: LoadedImage) => () => void;
+
 function KnowledgeImage({
+  register,
   source,
   image,
   own,
@@ -77,6 +82,7 @@ function KnowledgeImage({
   locale,
   ownedOriginal,
 }: {
+  register: RegisterImage;
   ownedOriginal?: { src: string; width?: number; height?: number } | null;
   source: string;
   image: DocumentImagePresentation | null;
@@ -91,7 +97,9 @@ function KnowledgeImage({
   const variants =
     image?.variants.filter((variant) => knowledgeImageHref(source, `${variant.format}-${variant.width}`, own)) ?? [];
   const available = !!image && variants.length > 0 && phase !== 'failed';
-  const credit = phase === 'loaded' ? image?.credit : null;
+  useLayoutEffect(() => {
+    if (phase === 'loaded' && image?.credit) return register({ source, image, alt });
+  }, [phase, source, image, alt, register]);
   return (
     <figure data-slot="knowledge-image" className="my-5 min-w-0 max-w-full space-y-2">
       {available ? (
@@ -139,18 +147,8 @@ function KnowledgeImage({
             setPhase('initial');
           }}
         >
-          {m.correction_retry({}, options)}
+          {m.document_image_retry({}, options)}
         </Button>
-      ) : null}
-      {credit ? (
-        <figcaption className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
-          {credit.rightsHolder} · {m.document_image_via({}, options)}{' '}
-          <a href={credit.via.url} rel="noopener noreferrer nofollow ugc" className="underline underline-offset-2">
-            {credit.via.name}
-          </a>
-          {' · '}
-          {credit.license}
-        </figcaption>
       ) : null}
     </figure>
   );
@@ -165,12 +163,19 @@ export function useKnowledgeImageRenderer(
 ) {
   const images = useKnowledgeImagePresentations(body, own, locale),
     selectionKey = JSON.stringify(own);
-  return useCallback(
+  // One successful occurrence keeps a source visible even if another copy fails or is removed.
+  const [loaded, setLoaded] = useState<LoadedImage[]>([]);
+  const register = useCallback<RegisterImage>((entry) => {
+    setLoaded((current) => [...current, entry]);
+    return () => setLoaded((current) => current.filter((item) => item !== entry));
+  }, []);
+  const renderImage = useCallback(
     ({ mediaId, alt }: { mediaId: string; alt: string }) => {
       const image = images.get(mediaId) ?? null;
       return (
         <KnowledgeImage
           key={JSON.stringify([mediaId, image, selectionKey])}
+          register={register}
           source={mediaId}
           image={image}
           own={own}
@@ -180,6 +185,28 @@ export function useKnowledgeImageRenderer(
         />
       );
     },
-    [images, selectionKey, locale, ownedOriginal],
+    [images, selectionKey, locale, ownedOriginal, register],
   );
+  const options = { locale: locale as never };
+  const credits = new Map<string, LoadedImage>();
+  for (const entry of loaded) {
+    if (images.get(entry.source) === entry.image && !credits.get(entry.source)?.alt) credits.set(entry.source, entry);
+  }
+  const sources = credits.size ? (
+    <section className="min-w-0 space-y-2 border-t border-border pt-4 text-sm text-muted-foreground [overflow-wrap:anywhere]">
+      <h3 className="font-medium">{m.subject_sources({}, options)}</h3>
+      <ul className="space-y-1">
+        {[...credits.values()].map(({ source, image, alt }) => {
+          const credit = image.credit!;
+          return (
+            <li key={source}>
+              {alt && <bdi>{alt} · </bdi>}
+              <ImageCreditText credit={credit} via={m.document_image_via({}, options)} ugc />
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  ) : null;
+  return { renderImage, sources };
 }

@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, describe, expect, mock, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, Children, Fragment, isValidElement, StrictMode, type ReactNode } from 'react';
@@ -16,30 +17,17 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const window = new Window({ url: 'https://site.test/en/logs/original' });
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
+const restoreDomGlobals = installReactGlobals(window, {
   HTMLButtonElement: window.HTMLButtonElement,
-  Element: window.Element,
-  Node: window.Node,
   DocumentFragment: window.DocumentFragment,
   MutationObserver: window.MutationObserver,
   ResizeObserver: window.ResizeObserver,
   getComputedStyle: window.getComputedStyle.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 afterAll(async () => {
   mock.restore();
   await window.happyDOM.close();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 
 function deferred() {
@@ -72,7 +60,7 @@ let deleteAction: (() => void) | undefined;
 function observeDelete(children: ReactNode) {
   Children.forEach(children, (child) => {
     if (!isValidElement<{ children?: ReactNode; onClick?: () => void }>(child)) return;
-    if (child.type === 'button' && child.props.children === m.library_logs_confirm_delete())
+    if (child.props.onClick && child.props.children === m.library_logs_confirm_delete())
       deleteAction = child.props.onClick;
     observeDelete(child.props.children);
   });
@@ -154,8 +142,9 @@ async function mount(initial = page()) {
   const click = (name: string) => settle(() => button(name).click());
   const confirm = () =>
     settle(() => {
-      deleteAction!();
-      deleteAction!();
+      const control = button(m.library_logs_confirm_delete());
+      control.click();
+      control.click();
     });
   const remove = async () => {
     await click(m.library_logs_delete());
@@ -421,21 +410,18 @@ test('same-page uncertain retries keep exact payloads, evidence and deadline; on
   }
 });
 
-test('owner retract, confirm and Undo keep 44px keyboard-visible targets', async () => {
+test('cancel returns focus to the owner action and deletion moves it to the Undo context', async () => {
   const h = await mount();
   try {
-    const tokens = ['min-h-11', 'min-w-11', 'max-w-full', 'whitespace-normal', 'focus-visible:outline-2'];
-    const remove = h.button(m.library_logs_delete());
-    for (const name of tokens) expect(remove.className).toContain(name);
+    h.button(m.library_logs_delete()).focus();
     await h.click(m.library_logs_delete());
-    for (const name of tokens) {
-      expect(h.button(m.library_logs_confirm_delete()).className).toContain(name);
-      expect(h.button(m.library_logs_cancel()).className).toContain(name);
-    }
-    await h.confirm();
-    await complete(removes.at(-1)!, 'success');
-    const undo = h.button(m.editor_undo());
-    for (const name of tokens) expect(undo.className).toContain(name);
+    expect(document.activeElement).toBe(h.button(m.library_logs_confirm_delete()));
+    await h.click(m.library_logs_cancel());
+    expect(document.activeElement).toBe(h.button(m.library_logs_delete()));
+    expect(removes).toHaveLength(0);
+    await complete(await h.remove(), 'success');
+    expect(document.activeElement?.getAttribute('aria-label')).toBe(m.library_logs_deleted());
+    expect(document.activeElement?.contains(h.button(m.editor_undo()))).toBe(true);
   } finally {
     await h.close();
   }

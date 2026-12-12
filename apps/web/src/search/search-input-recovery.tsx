@@ -17,14 +17,6 @@ function messageOptions(locale: string): MessageOptions {
   return { locale: locales.find((value) => value === locale) ?? 'en' };
 }
 
-type LegacyProps = {
-  parameter: string;
-  value: string;
-  onApply: (value: string) => void;
-  onRemove: () => void;
-  locale?: string;
-};
-
 type IntakeProps = {
   syntax?: 'advanced' | undefined;
   issues: SearchInputIssue[];
@@ -95,41 +87,18 @@ function issueId(issue: SearchInputIssue, index: number): string {
 }
 
 export function SearchInputRecovery(
-  props: (LegacyProps | IntakeProps | OverBudgetProps) & {
+  props: (IntakeProps | OverBudgetProps) & {
     overlay?: boolean;
     onEditQuery?: (range?: { start: number; end: number }) => void;
   },
 ) {
-  const isLegacy = 'parameter' in props;
-  const overBudget = 'overBudget' in props && props.overBudget;
   const locale = props.locale;
   const options = locale === undefined ? { locale: 'en' as const } : messageOptions(locale);
-  const issues: SearchInputIssue[] =
-    'issues' in props
-      ? props.issues
-      : 'parameter' in props
-        ? [
-            {
-              key: props.parameter,
-              value: props.value,
-              reason: props.parameter === 'q' ? 'invalid-query' : 'invalid-shape',
-              removal: 'field',
-            },
-          ]
-        : [];
+  const issues = 'issues' in props ? props.issues : [];
   const syntax = 'syntax' in props ? props.syntax : undefined;
   const [drafts, setDrafts] = useState(() =>
     Object.fromEntries(issues.map((issue, index) => [issueId(issue, index), issue.value])),
   );
-  const apply = (issue: SearchInputIssue, value: string) => {
-    if ('parameter' in props) props.onApply(value);
-    else if ('issues' in props) props.onApply(issue, value);
-  };
-  const remove = (issue: SearchInputIssue) => {
-    if ('parameter' in props) props.onRemove();
-    else if ('issues' in props) props.onRemove(issue);
-  };
-
   return (
     <section
       className="mx-auto max-w-5xl space-y-6"
@@ -145,21 +114,16 @@ export function SearchInputRecovery(
         <EmptyHeader>
           <EmptyTitle className="text-base font-normal">{m.search_input_recovery_title({}, options)}</EmptyTitle>
         </EmptyHeader>
-        {overBudget ? (
+        {'overBudget' in props ? (
           <>
             <p>{m.search_input_recovery_over_budget({}, options)}</p>
-            <Button
-              variant="outline"
-              data-search-input-restart
-              type="button"
-              onClick={() => 'onRestart' in props && props.onRestart()}
-            >
+            <Button variant="outline" data-search-input-restart type="button" onClick={props.onRestart}>
               {m.search_input_restart_request({}, options)}
             </Button>
           </>
         ) : (
           <>
-            {!isLegacy && <p>{m.search_input_recovery_intro({}, options)}</p>}
+            {issues.length > 1 && <p>{m.search_input_recovery_intro({}, options)}</p>}
             <div className="w-full space-y-5">
               {issues.map((issue, index) => {
                 const id = issueId(issue, index);
@@ -199,15 +163,20 @@ export function SearchInputRecovery(
                             syntax={syntax}
                             diagnostic={diagnoseText(drafts[id] ?? issue.value, syntax ?? 'literal')}
                             locale={locale}
-                            onApply={(value) => apply(issue, value)}
+                            onApply={(value) => props.onApply(issue, value)}
                           />
                         )}
-                        <Button variant="outline" type="button" onClick={() => remove(issue)}>
+                        <Button variant="outline" type="button" onClick={() => props.onRemove(issue)}>
                           {removalLabel(issue, field, options)}
                         </Button>
                       </>
                     ) : issue.key === 'cursor' ? (
-                      <Button variant="outline" data-search-input-control type="button" onClick={() => remove(issue)}>
+                      <Button
+                        variant="outline"
+                        data-search-input-control
+                        type="button"
+                        onClick={() => props.onRemove(issue)}
+                      >
                         {removalLabel(issue, field, options)}
                       </Button>
                     ) : (
@@ -215,7 +184,7 @@ export function SearchInputRecovery(
                         className="w-full space-y-3"
                         onSubmit={(event) => {
                           event.preventDefault();
-                          apply(issue, drafts[id] ?? issue.value);
+                          props.onApply(issue, drafts[id] ?? issue.value);
                         }}
                       >
                         <label className="block space-y-2 text-sm font-medium" htmlFor={`search-input-${index}`}>
@@ -237,7 +206,7 @@ export function SearchInputRecovery(
                         </label>
                         <div className="flex flex-wrap gap-3">
                           <Button type="submit">{m.search_input_recovery_apply({}, options)}</Button>
-                          <Button variant="outline" type="button" onClick={() => remove(issue)}>
+                          <Button variant="outline" type="button" onClick={() => props.onRemove(issue)}>
                             {removalLabel(issue, field, options)}
                           </Button>
                         </div>

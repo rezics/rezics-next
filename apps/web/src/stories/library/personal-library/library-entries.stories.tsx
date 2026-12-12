@@ -1,0 +1,603 @@
+import { openLibraryMenu, phoneLibrary } from '../navigation';
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect } from 'storybook/test';
+import { userEvent, within, waitFor } from 'storybook/test';
+import { m } from '../../../paraglide/messages.js';
+import { getLocale } from '../../../paraglide/runtime.js';
+import { displayLibraryTitle } from '../../../library/title';
+import { PageStory, exposureStory, libraryEntriesReady, libraryHeadingReady, pageReady, pagePaths } from '../../page';
+import entries from '../../../kernel/recorded/library-entries.json';
+import progress from '../../../kernel/recorded/library-progress-session.json';
+import { setLibraryProgressStoryMode } from '../../../kernel/fake/library-progress-story';
+import {
+  setLibraryEntriesStoryMode,
+  setLibraryTypesStoryState,
+  setLibraryMemberStoryState,
+} from '../../../kernel/fake/library-entries-story';
+import { pickText } from '@rezics/composition';
+import { displayTypeLabel, type Release } from '../../../subject/definitions';
+import definitions from '../../../kernel/recorded/definitions-release.json';
+import { libraryStateLabel } from '../../../library/profiles';
+import { setContinueStorySize } from '../../../kernel/fake/library-continue';
+import { setLibraryNavigationStoryState } from '../../../kernel/fake/library-pins';
+import { largeShelfCount, shelfVolumeTitle } from '../../../kernel/fake/library-member-fixture';
+import { PERSONAL_SHELF_PAGE_LIMIT } from '../../../library/entries-read';
+
+const meta = {
+  title: 'Library/Personal Library/Personal Library Page',
+  id: 'pages-library-entries',
+  parameters: { layout: 'fullscreen' },
+  beforeEach: () => {
+    setLibraryEntriesStoryMode('recorded');
+    setContinueStorySize(6);
+    setLibraryNavigationStoryState({ pinCount: 0, builtins: 'none' });
+  },
+} satisfies Meta;
+export default meta;
+type Story = StoryObj<typeof meta>;
+const stateFilterEntry = entries.libraryEntries.find((entry) => entry.state === 'planned')!;
+
+function filteredEntriesPath(title: string): string {
+  const row = entries.libraryEntries.find(
+    (entry) => displayLibraryTitle(entry.subject.label, getLocale()).text === title,
+  );
+  if (!row) throw new Error(`No recorded entry exists for ${title}.`);
+  return `${pagePaths['library-entries']}?state=${encodeURIComponent(row.state)}&layout=list`;
+}
+export const SignedIn: Story = {
+  name: 'Owner',
+  beforeEach: () => memberShelf('populated'),
+  play: libraryEntriesReady,
+  render: () => <PageStory visitor="Signed In" path={pagePaths['library-entries']} />,
+};
+export const ExposureOpen: Story = exposureStory(pagePaths['library-entries']);
+export const ExposureClosed: Story = exposureStory(pagePaths['library-entries'], true);
+
+export const StateFilterCleared: Story = {
+  name: 'Owner, state filter cleared',
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      path={`${pagePaths['library-entries']}?state=${encodeURIComponent(stateFilterEntry.state)}&layout=list&size=l`}
+    />
+  ),
+  play: async (context) => {
+    await libraryHeadingReady(context, m.library_heading);
+    const canvas = within(context.canvasElement);
+    const status = libraryStateLabel(
+      definitions.release as unknown as Release,
+      stateFilterEntry.subject.type,
+      stateFilterEntry.state,
+      getLocale(),
+    )!.text;
+    await canvas.findByRole('heading', { name: m.library_tracked_entries_state({ status }) });
+    const clear = await canvas.findByRole('link', { name: m.library_clear_state() });
+    await expect(clear).toHaveAttribute('href', `/${getLocale()}/library?layout=list&size=l`);
+    await expect(context.canvasElement.querySelector('[data-shelf-state-filter]')).toHaveTextContent(status);
+    await userEvent.click(clear);
+    await expect(await canvas.findByRole('heading', { name: m.library_tracked_entries() })).toBeVisible();
+    expect(canvas.queryByRole('link', { name: m.library_clear_state() })).toBeNull();
+    const layout = within(await canvas.findByRole('group', { name: m.library_layout() }));
+    await expect(layout.getByRole('button', { name: m.library_layout_list() })).toHaveAttribute('aria-pressed', 'true');
+  },
+};
+
+export const FilteredEmpty: Story = {
+  render: () => {
+    setLibraryEntriesStoryMode('empty');
+    setContinueStorySize(0);
+    setLibraryNavigationStoryState({ pinCount: 0, builtins: 'none', collectionCount: 0 });
+    return (
+      <PageStory
+        visitor="Signed In"
+        path={`${pagePaths['library-entries']}?state=${encodeURIComponent(entries.libraryEntries[0]!.state)}&layout=list&size=l`}
+      />
+    );
+  },
+  play: async (context) => {
+    await libraryHeadingReady(context, m.library_heading);
+    const main = within(within(context.canvasElement).getByRole('main'));
+    const clear = await main.findByRole('link', { name: m.library_clear_state() });
+    expect(main.queryByText(m.library_empty_title())).toBeNull();
+    await expect(clear.closest('[data-slot="empty-state"]')).toBeVisible();
+    await expect(clear).toHaveAttribute('href', `/${getLocale()}/library?layout=list&size=l`);
+    await expect(main.getAllByRole('link', { name: m.library_clear_state() })).toHaveLength(1);
+  },
+};
+
+async function removeFromShelf(
+  context: { canvasElement: HTMLElement },
+  title = displayLibraryTitle(entries.libraryEntries[0]!.subject.label, getLocale()).text,
+) {
+  await pageReady(context);
+  const canvas = within(context.canvasElement);
+  const actions = await canvas.findByRole('button', { name: m.library_entry_actions({ title }) });
+  await waitFor(() => expect(actions).toBeEnabled());
+  await userEvent.click(actions);
+  const sheet = window.matchMedia('(max-width: 767px)').matches || window.matchMedia('(pointer: coarse)').matches;
+  await userEvent.click(
+    await within(document.body).findByRole(sheet ? 'button' : 'menuitem', {
+      name: m.library_remove_from_library(),
+    }),
+  );
+  await userEvent.click(await within(document.body).findByRole('button', { name: m.library_remove_submit() }));
+  await expect(await within(document.body).findByRole('button', { name: m.editor_undo() })).toBeVisible();
+  await waitFor(() => expect(canvas.queryByRole('button', { name: m.library_entry_actions({ title }) })).toBeNull());
+  window.scrollTo({ top: 0, behavior: 'instant' });
+  await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+}
+
+function removalStory(title: string, refusal: 'occupied' | 'stale' | 'expired') {
+  return async (context: { canvasElement: HTMLElement }) => {
+    await removeFromShelf(context, title);
+    const canvas = within(context.canvasElement);
+    await userEvent.click(await within(document.body).findByRole('button', { name: m.editor_undo() }));
+    await expect(await canvas.findByText(m[`library_restore_${refusal}`]())).toBeVisible();
+    if (refusal === 'occupied') await canvas.findByText('I Am a Cat');
+  };
+}
+
+export const UndoAfterShelfRemoval: Story = {
+  tags: ['!dev'],
+  name: 'Owner, entry removed',
+  play: (context) => removeFromShelf(context),
+  render: () => <PageStory visitor="Signed In" path={pagePaths['library-entries']} />,
+};
+
+export const RestoreOccupied: Story = {
+  tags: ['!dev'],
+  name: 'Restore blocked by existing entry',
+  play: removalStory('I Am a Cat', 'occupied'),
+  render: () => <PageStory visitor="Signed In" path={filteredEntriesPath('I Am a Cat')} />,
+};
+
+export const RestoreStale: Story = {
+  tags: ['!dev'],
+  name: 'Restore blocked by changed entry',
+  play: removalStory('The Tale of Genji', 'stale'),
+  render: () => <PageStory visitor="Signed In" path={filteredEntriesPath('The Tale of Genji')} />,
+};
+
+export const RestoreExpired: Story = {
+  tags: ['!dev'],
+  name: 'Restore window expired',
+  play: removalStory('Norwegian Wood', 'expired'),
+  render: () => <PageStory visitor="Signed In" path={filteredEntriesPath('Norwegian Wood')} />,
+};
+
+export const UndoRestored: Story = {
+  tags: ['!dev'],
+  name: 'Owner, entry restored',
+  play: async (context) => {
+    await removeFromShelf(context);
+    await userEvent.click(await within(document.body).findByRole('button', { name: m.editor_undo() }));
+    await expect(await within(context.canvasElement).findByRole('link', { name: 'Kokoro' })).toBeVisible();
+  },
+  render: () => <PageStory visitor="Signed In" path={pagePaths['library-entries']} />,
+};
+
+export const SelectedLoadedPage: Story = {
+  name: 'Owner, loaded page selected',
+  parameters: {
+    admitted: ['personal_library', 'reading_progress', 'library_operation.preview', 'library_operation.confirm'],
+  },
+  render: () => <PageStory visitor="Signed In" path={pagePaths['library-entries']} />,
+  play: async (context) => {
+    await libraryEntriesReady(context);
+    const canvas = within(context.canvasElement);
+    const select = await canvas.findByRole('button', { name: m.library_selection_page() });
+    await waitFor(() => expect(select).toBeEnabled());
+    await userEvent.click(select);
+    await expect(await canvas.findByRole('region', { name: m.library_selection_heading() })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: m.library_selection_clear() })).toBeEnabled();
+  },
+};
+
+export const ChosenColumns: Story = {
+  name: 'Owner, chosen table columns',
+  render: () => (
+    <PageStory visitor="Signed In" path={`${pagePaths['library-entries']}?layout=table&columns=title,status`} />
+  ),
+  play: async (context) => {
+    await libraryHeadingReady(context, m.library_heading);
+    const canvas = within(context.canvasElement);
+    const title = displayLibraryTitle(entries.libraryEntries[0]!.subject.label, getLocale()).text;
+    await expect(await canvas.findByRole('link', { name: title })).toBeVisible();
+    if (window.matchMedia('(min-width: 640px)').matches) {
+      await expect(canvas.getByRole('button', { name: m.library_columns() })).toBeEnabled();
+      await expect(canvas.getByRole('columnheader', { name: m.library_column_status() })).toBeVisible();
+      await expect(canvas.queryByRole('columnheader', { name: m.library_sort_activity() })).toBeNull();
+    } else {
+      await expect(canvas.queryByRole('button', { name: m.library_columns() })).toBeNull();
+    }
+    await expect(canvas.getByRole('button', { name: m.library_entry_actions({ title }) })).toBeEnabled();
+  },
+};
+
+export const SelectedLabelChoice: Story = {
+  name: 'Owner, existing label chosen for selected entries',
+  beforeEach: () => memberShelf('populated'),
+  parameters: {
+    admitted: ['personal_library', 'reading_progress', 'collections', 'library_label.list', 'library_label.assign'],
+  },
+  render: () => <PageStory visitor="Signed In" path={pagePaths['library-entries']} />,
+  play: async (context) => {
+    await libraryEntriesReady(context);
+    const canvas = within(context.canvasElement);
+    const select = await canvas.findByRole('button', { name: m.library_selection_page() });
+    await waitFor(() => expect(select).toBeEnabled());
+    await userEvent.click(select);
+    const more = canvas.queryByRole('button', { name: m.library_selection_more() });
+    if (more) await userEvent.click(more);
+    const page = within(document.body);
+    await userEvent.click(await page.findByRole('button', { name: m.library_selected_labels_open() }));
+    const dialog = within(await page.findByRole('dialog', { name: m.library_selected_labels_open() }));
+    await userEvent.type(dialog.getByRole('textbox', { name: m.library_selected_labels_search() }), 'Read');
+    await userEvent.click(await dialog.findByRole('checkbox', { name: 'Reading list' }));
+    await userEvent.click(dialog.getByRole('button', { name: m.library_selection_review() }));
+    await expect(await dialog.findByRole('button', { name: m.library_selected_labels_apply() })).toBeEnabled();
+  },
+};
+
+function movieLabel() {
+  return displayTypeLabel(pickText(definitions.release.types['schema:Movie'].labels, getLocale()).text, getLocale());
+}
+
+export const TypeSelected: Story = {
+  name: 'Owner, Type selected',
+  beforeEach: () => setLibraryEntriesStoryMode('type-filter'),
+  render: () => <PageStory visitor="Signed In" path={`${pagePaths['library-entries']}?layout=list&size=l`} />,
+  play: async (context) => {
+    await libraryHeadingReady(context, m.library_heading);
+    const canvas = within(context.canvasElement);
+    const action = await canvas.findByRole('button', { name: m.library_type_action({ type: m.library_types_all() }) });
+    await waitFor(() => expect(action).toBeEnabled());
+    await userEvent.click(action);
+    const dialog = within(await within(document.body).findByRole('dialog', { name: m.library_types_heading() }));
+    await userEvent.click(await dialog.findByRole('button', { name: m.library_types_next() }));
+    await userEvent.click(await dialog.findByRole('link', { name: movieLabel() }));
+    await expect(
+      await canvas.findByRole('button', { name: m.library_type_action({ type: movieLabel() }) }),
+    ).toBeVisible();
+    await expect(canvas.getByRole('link', { name: m.library_type_clear() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/library?layout=list&size=l`,
+    );
+  },
+};
+
+export const TypeNoMatch: Story = {
+  name: 'Owner, no entries match Type',
+  beforeEach: () => setLibraryEntriesStoryMode('type-empty'),
+  render: () => (
+    <PageStory visitor="Signed In" path={`${pagePaths['library-entries']}?type=schema%3AMovie&layout=list&size=l`} />
+  ),
+  play: async (context) => {
+    await libraryHeadingReady(context, m.library_heading);
+    const canvas = within(context.canvasElement);
+    const title = await canvas.findByRole('heading', { name: m.library_type_empty_title({ type: movieLabel() }) });
+    const recovery = within(title.closest('[data-slot="empty-state"]') as HTMLElement);
+    expect(canvas.queryByText(m.library_empty_title())).toBeNull();
+    await expect(recovery.getByRole('link', { name: m.library_type_clear() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/library?layout=list&size=l`,
+    );
+    await expect(canvas.getAllByRole('link', { name: m.library_type_clear() })).toHaveLength(1);
+  },
+};
+
+export const TypePickerUnavailable: Story = {
+  name: 'Owner, Type picker failed with shelf retained',
+  beforeEach: () => {
+    setLibraryEntriesStoryMode('type-filter');
+    setLibraryTypesStoryState('unavailable');
+  },
+  render: () => (
+    <PageStory visitor="Signed In" path={`${pagePaths['library-entries']}?type=schema%3AMovie&layout=list&size=l`} />
+  ),
+  play: async (context) => {
+    await libraryHeadingReady(context, m.library_heading);
+    const canvas = within(context.canvasElement);
+    const action = await canvas.findByRole('button', { name: m.library_type_action({ type: movieLabel() }) });
+    await waitFor(() => expect(action).toBeEnabled());
+    await userEvent.click(action);
+    const dialog = within(await within(document.body).findByRole('dialog', { name: m.library_types_heading() }));
+    await expect(await dialog.findByText(m.library_types_unavailable())).toBeVisible();
+    await expect(dialog.getByRole('button', { name: m.library_types_retry() })).toBeEnabled();
+    expect(canvas.queryAllByRole('listitem').length).toBeGreaterThan(0);
+  },
+};
+
+/** Main review states use the actual route and remain available for ordinary manual navigation. */
+function memberShelf(state: Parameters<typeof setLibraryMemberStoryState>[0]) {
+  setLibraryMemberStoryState(state);
+  setContinueStorySize(0);
+  setLibraryNavigationStoryState({ pinCount: 0, builtins: 'none', collectionCount: 0 });
+}
+
+function prepareProgressShelf() {
+  memberShelf('populated');
+  setLibraryProgressStoryMode('owner-discovery');
+  return () => {
+    setLibraryEntriesStoryMode('recorded');
+    setContinueStorySize(6);
+    setLibraryNavigationStoryState({});
+    setLibraryProgressStoryMode('recorded');
+  };
+}
+
+async function enterLinkOrButton(control: HTMLElement) {
+  control.focus();
+  await expect(control).toHaveFocus();
+  await userEvent.keyboard('{Enter}');
+}
+
+async function openLibraryDestinations(canvasElement: HTMLElement) {
+  return within(await openLibraryMenu(canvasElement, m.library_nav_tracked_entries()));
+}
+
+export const OwnerProgressRoundTrip: Story = {
+  name: 'Open a reading record from Library and return',
+  parameters: { admitted: ['personal_library', 'reading_progress', 'collections'] },
+  render: () => (
+    <PageStory visitor="Signed In" credentialMode="session" path="/library" prepareFixture={prepareProgressShelf} />
+  ),
+  play: async (context) => {
+    const { canvasElement } = context;
+    const canvas = within(canvasElement);
+    const libraryHref = `/${getLocale()}/library`;
+    const indexHref = `${libraryHref}/progress`;
+    const session = progress.progressSession;
+    await libraryEntriesReady(context);
+    const destinations = await openLibraryDestinations(canvasElement);
+    const progressLink = await destinations.findByRole('link', { name: m.library_progress_heading() });
+    await expect(progressLink).toHaveAttribute('href', indexHref);
+    const links = destinations.getAllByRole('link');
+    links[0]!.focus();
+    for (const link of links) {
+      if (link === progressLink) break;
+      await userEvent.tab();
+    }
+    await expect(progressLink).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+
+    await canvas.findByRole('heading', { level: 1, name: m.library_progress_heading() });
+    const record = await canvas.findByRole('link', { name: session.subject.label });
+    await expect(record).toHaveAttribute('href', `${indexHref}/${session.id}`);
+    await enterLinkOrButton(record);
+    const changes = await canvas.findByRole('region', { name: m.library_progress_changes() });
+    await expect(within(changes).getByText(session.locator)).toBeVisible();
+    const back = await canvas.findByRole('link', { name: m.library_progress_return_to_progress() });
+    await expect(back).toHaveAttribute('href', indexHref);
+
+    canvasElement.ownerDocument.defaultView!.history.back();
+    const browserReturn = await waitFor(() => {
+      const row = canvasElement.querySelector<HTMLElement>(`[data-progress-session-id="${session.id}"]`);
+      if (!row) throw new Error('The exact progress row has not returned');
+      return within(row).getByRole('link', { name: session.subject.label });
+    });
+    await expect(browserReturn).toHaveAttribute('href', `${indexHref}/${session.id}`);
+    await waitFor(() => expect(browserReturn.closest('[data-progress-session-id]')).toHaveFocus());
+
+    await enterLinkOrButton(browserReturn);
+    await enterLinkOrButton(await canvas.findByRole('link', { name: m.library_progress_return_to_progress() }));
+    const restored = await canvas.findByRole('link', { name: session.subject.label });
+    await expect(restored).toHaveAttribute('href', `${indexHref}/${session.id}`);
+    await waitFor(() => expect(restored.closest('[data-progress-session-id]')).toHaveFocus());
+    const library = await canvas.findByRole('link', { name: m.library_export_return_library() });
+    await expect(library).toHaveAttribute('href', libraryHref);
+    await enterLinkOrButton(library);
+    await libraryEntriesReady(context);
+  },
+};
+
+export const OwnerProgressWithheld: Story = {
+  name: 'Library destinations with reading progress withheld',
+  parameters: { admitted: ['personal_library', 'collections'] },
+  render: () => (
+    <PageStory visitor="Signed In" credentialMode="session" path="/library" prepareFixture={prepareProgressShelf} />
+  ),
+  play: async (context) => {
+    await libraryHeadingReady(context, m.library_heading);
+    const destinations = await openLibraryDestinations(context.canvasElement);
+    const shortcuts = phoneLibrary() ? destinations : within(context.canvasElement);
+    await expect(await shortcuts.findByRole('link', { name: m.library_nav_tracked_entries() })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await expect(destinations.queryByRole('link', { name: m.library_progress_heading() })).toBeNull();
+    await expect(
+      context.canvasElement.ownerDocument.querySelector(`a[href="/${getLocale()}/library/progress"]`),
+    ).toBeNull();
+    await userEvent.keyboard('{Escape}');
+  },
+};
+
+function mountedShelfRows(canvasElement: HTMLElement) {
+  return canvasElement.querySelectorAll('[data-personal-library-shelf-focus] :is(tbody > tr, [data-slot="list-row"])');
+}
+
+export const StateSelector: Story = {
+  name: 'Filter a movie shelf by keyboard and return to the same view',
+  beforeEach: () => memberShelf('populated'),
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      path="/library?type=schema%3AMovie&orderBy=createdAt&direction=asc&layout=list&size=l"
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const main = within(await within(canvasElement).findByRole('main'));
+    const movie = await main.findByRole('link', { name: 'The Last Tram' });
+    const allStates = `${m.library_shelf_address_state()} ${m.library_state_all()}`;
+    const trigger = await main.findByRole('button', { name: allStates });
+    await enterLinkOrButton(trigger);
+    const menu = await within(document.body).findByRole('navigation', { name: m.library_shelf_address_state() });
+    await expect(menu.querySelectorAll('a')).toHaveLength(6);
+    await expect(menu.querySelector('[aria-current="page"]')).toHaveTextContent(m.library_state_all());
+    const planned = menu.querySelector<HTMLAnchorElement>('a[href*="state=planned"]')!;
+    await expect(planned).toHaveAttribute(
+      'href',
+      `/${getLocale()}/library?type=schema%3AMovie&state=planned&orderBy=createdAt&direction=asc&layout=list&size=l`,
+    );
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(trigger).toHaveFocus());
+    await expect(movie).toBeVisible();
+    await enterLinkOrButton(trigger);
+    const reopened = await within(document.body).findByRole('navigation', { name: m.library_shelf_address_state() });
+    await enterLinkOrButton(reopened.querySelector<HTMLAnchorElement>('a[href*="state=planned"]')!);
+    const clear = await main.findByRole('link', { name: m.library_clear_state() });
+    await expect(clear).toHaveAttribute(
+      'href',
+      `/${getLocale()}/library?type=schema%3AMovie&orderBy=createdAt&direction=asc&layout=list&size=l`,
+    );
+    await expect(await main.findByRole('link', { name: 'The Last Tram' })).toBeVisible();
+    canvasElement.ownerDocument.defaultView!.history.back();
+    await expect(await main.findByRole('button', { name: allStates })).toBeVisible();
+    await waitFor(() => expect(main.queryByRole('link', { name: m.library_clear_state() })).toBeNull());
+    await expect(await main.findByRole('link', { name: 'The Last Tram' })).toBeVisible();
+  },
+};
+
+export const MemberSparse: Story = {
+  name: 'Owner, 3 entries',
+  beforeEach: () => memberShelf('sparse'),
+  render: () => <PageStory visitor="Signed In" credentialMode="session" path="/library?layout=table" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const first = displayLibraryTitle(entries.libraryEntries[0]!.subject.label, getLocale()).text;
+    await expect(await canvas.findByRole('link', { name: first })).toBeVisible();
+    await waitFor(() => expect(mountedShelfRows(canvasElement)).toHaveLength(3));
+    await expect(canvas.queryByRole('link', { name: m.library_next_page() })).toBeNull();
+  },
+};
+
+export const MemberLarge: Story = {
+  name: `Owner, ${largeShelfCount} entries`,
+  beforeEach: () => memberShelf('large'),
+  render: () => <PageStory visitor="Signed In" credentialMode="session" path="/library?layout=table" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole('link', { name: shelfVolumeTitle(1) })).toBeVisible();
+    await expect(mountedShelfRows(canvasElement)).toHaveLength(PERSONAL_SHELF_PAGE_LIMIT);
+    await expect(canvas.queryByRole('link', { name: shelfVolumeTitle(15) })).toBeNull();
+    await expect(canvas.getByRole('link', { name: m.library_next_page() })).toBeVisible();
+    const activityDate = canvasElement.querySelector('[data-personal-library-shelf-focus] tbody td:last-child time');
+    if (activityDate) {
+      const dateText = document.createRange();
+      dateText.selectNodeContents(activityDate);
+      await expect(dateText.getClientRects()).toHaveLength(1);
+    }
+  },
+};
+
+export const MemberLargePaging: Story = {
+  ...MemberLarge,
+  name: 'Owner, large shelf paging',
+  tags: ['!dev'],
+  play: async (context) => {
+    await MemberLarge.play!(context);
+    const { canvasElement } = context;
+    const canvas = within(canvasElement);
+    const heading = canvas.getByRole('heading', { name: m.library_tracked_entries() });
+    const move = async (name: string) => {
+      await waitFor(() => expect(canvas.getByRole('link', { name })).toHaveAttribute('aria-disabled', 'false'));
+      canvas.getByRole('link', { name }).focus();
+      await userEvent.keyboard('{Enter}');
+    };
+    await move(m.library_next_page());
+    await expect(await canvas.findByRole('link', { name: shelfVolumeTitle(15) })).toBeVisible();
+    await expect(canvas.queryByRole('link', { name: shelfVolumeTitle(1) })).toBeNull();
+    await expect(mountedShelfRows(canvasElement)).toHaveLength(PERSONAL_SHELF_PAGE_LIMIT);
+    await waitFor(() => expect(heading).toHaveFocus());
+    await move(m.library_window_previous());
+    await expect(await canvas.findByRole('link', { name: shelfVolumeTitle(1) })).toBeVisible();
+    await expect(canvas.queryByRole('link', { name: shelfVolumeTitle(15) })).toBeNull();
+  },
+};
+
+export const MemberLargeFinalPage: Story = {
+  name: 'Owner, large shelf final page',
+  tags: ['!dev'],
+  beforeEach: () => memberShelf('large'),
+  render: () => {
+    const offset = Math.floor((largeShelfCount - 1) / PERSONAL_SHELF_PAGE_LIMIT) * PERSONAL_SHELF_PAGE_LIMIT;
+    return (
+      <PageStory
+        visitor="Signed In"
+        credentialMode="session"
+        path={`/library?layout=table&cursor=member-shelf%3A${offset}`}
+      />
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole('link', { name: shelfVolumeTitle(240) })).toBeVisible();
+    await expect(mountedShelfRows(canvasElement)).toHaveLength(largeShelfCount % PERSONAL_SHELF_PAGE_LIMIT);
+    await expect(canvas.queryByRole('link', { name: m.library_next_page() })).toBeNull();
+  },
+};
+
+export const MemberFiltered: Story = {
+  name: 'Owner, status and type selected',
+  beforeEach: () => memberShelf('populated'),
+  render: () => <PageStory visitor="Signed In" path="/library?state=planned&type=schema%3ABook&layout=list&size=l" />,
+};
+
+export const MemberSelected: Story = {
+  name: 'Owner, selected page across layouts',
+  parameters: {
+    admitted: ['personal_library', 'reading_progress', 'library_operation.preview', 'library_operation.confirm'],
+  },
+  beforeEach: () => memberShelf('populated'),
+  render: () => <PageStory visitor="Signed In" path="/library?layout=list" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const launcher = await canvas.findByRole('button', { name: m.library_selection_page() });
+    await waitFor(() => expect(launcher).toBeEnabled());
+    launcher.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(launcher).toHaveFocus();
+    const selection = () => canvas.getByRole('region', { name: m.library_selection_heading() });
+    await expect(
+      within(await canvas.findByRole('region', { name: m.library_selection_heading() })).getByText(
+        m.library_selection_count({ count: 8 }),
+      ),
+    ).toBeVisible();
+    const layouts = within(canvas.getByRole('group', { name: m.library_layout() }));
+    await userEvent.click(layouts.getByRole('button', { name: m.library_layout_grid() }));
+    await expect(within(selection()).getByText(m.library_selection_count({ count: 8 }))).toBeVisible();
+    await userEvent.click(within(selection()).getByRole('button', { name: m.library_selection_review() }));
+    await expect(
+      await within(document.body).findByRole('dialog', { name: m.library_selection_review_title() }),
+    ).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+  },
+};
+
+export const FirstUse: Story = {
+  name: 'Owner, empty first use',
+  beforeEach: () => memberShelf('first-use'),
+  render: () => <PageStory visitor="Signed In" path="/library" />,
+};
+
+export const MemberLabel: Story = {
+  name: 'Owner, independent label selected',
+  beforeEach: () => memberShelf('populated'),
+  render: () => (
+    <PageStory visitor="Signed In" path="/library?label=0192f3a0-6c1e-7b2a-9d4e-000000000801&layout=list" />
+  ),
+};
+
+export const MemberPreparing: Story = {
+  name: 'Owner, source-local title preparation',
+  beforeEach: () => memberShelf('preparing'),
+  render: () => <PageStory visitor="Signed In" path="/library?orderBy=title&direction=asc&layout=list" />,
+};
+
+export const MemberUnavailable: Story = {
+  name: 'Owner, source-local retry',
+  beforeEach: () => memberShelf('unavailable'),
+  render: () => <PageStory visitor="Signed In" path="/library?state=in_progress&layout=list" />,
+};

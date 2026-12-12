@@ -137,7 +137,8 @@ export const NegativeAdjustment: Story = {
     await expect(view.getByRole('heading', { name: m.statements_refund({}, options) })).toBeVisible();
     const amount = new Intl.NumberFormat(options.locale, { style: 'currency', currency: 'USD' }).format(-11);
     await expect(view.getByText(amount, { normalizer: (value) => value })).toBeVisible();
-    await userEvent.click(view.getByRole('link', { name: m.statements_restart_lines({}, options) }));
+    await expect(view.queryByRole('link', { name: m.statements_restart_lines({}, options) })).toBeNull();
+    await userEvent.click(view.getByRole('link', { name: m.statements_previous_lines({}, options) }));
     await inspectLine(view, 'txn_creatorCharge', options);
   },
 };

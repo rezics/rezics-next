@@ -1998,21 +1998,19 @@ function SessionRow({
     ? displayLibraryTitle(session.subject.label, getLocale())
     : { text: m.library_subject_unavailable(), lang: undefined };
   const meaning =
-    session.meaning === 'known'
-      ? null
-      : session.meaning === 'unknown'
-        ? m.library_progress_discovery_meaning_unknown()
-        : session.meaning === 'unavailable'
-          ? m.library_progress_discovery_meaning_unavailable()
-          : null;
-  const actionStates = session.allowedActions
+    session.meaning === 'unknown'
+      ? m.library_progress_discovery_meaning_unknown()
+      : session.meaning === 'unavailable' || !session.unitLabel
+        ? m.library_progress_index_reader_history_unavailable()
+        : null;
+  const restrictedActions = session.allowedActions
     ? ([
         [m.library_progress_discovery_action_open(), session.allowedActions.open],
         [m.library_progress_discovery_edit(), session.allowedActions.edit],
         [m.library_progress_complete(), session.allowedActions.complete],
         [m.library_progress_abandon(), session.allowedActions.abandon],
-      ] as const)
-    : null;
+      ] as const).filter(([, action]) => !action.allowed)
+    : [];
   return (
     <ContentItem
       data-progress-session-id={session.id}
@@ -2060,20 +2058,12 @@ function SessionRow({
             />
           </div>
           {meaning ? <p className="text-sm text-muted-foreground">{meaning}</p> : null}
-          {!session.unitLabel && !meaning ? (
-            <p className="text-sm text-muted-foreground">{m.library_progress_index_reader_history_unavailable()}</p>
-          ) : null}
           <details className="text-sm text-muted-foreground">
             <LibraryDisclosureSummary className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
               {m.library_progress_details()}
             </LibraryDisclosureSummary>
             <div className="mt-2 flex flex-col gap-2">
-              {!session.unitLabel ? (
-                <>
-                  <p>{m.library_progress_unit_unspecified()}</p>
-                  <p>{m.library_history_unavailable()}</p>
-                </>
-              ) : null}
+              {!session.unitLabel ? <p>{m.library_progress_unit_unspecified()}</p> : null}
               <dl>
                 <dt>
                   {m.library_progress_mode()} / {m.library_progress_unit()}
@@ -2085,18 +2075,16 @@ function SessionRow({
                 </dd>
               </dl>
             </div>
-            {actionStates ? (
+            {restrictedActions.length ? (
               <div className="mt-3">
                 <p className="font-medium">{m.library_progress_discovery_actions()}</p>
                 <ul className="mt-2 space-y-1">
-                  {actionStates.map(([label, action]) => (
+                  {restrictedActions.map(([label, action]) => (
                     <li key={label}>
                       {label}:{' '}
-                      {action.allowed
-                        ? m.library_progress_discovery_action_available()
-                        : action.reason === 'session_not_active'
-                          ? m.library_progress_discovery_action_not_active()
-                          : m.library_progress_discovery_action_not_authorized()}
+                      {action.reason === 'session_not_active'
+                        ? m.library_progress_discovery_action_not_active()
+                        : m.library_progress_discovery_action_not_authorized()}
                     </li>
                   ))}
                 </ul>

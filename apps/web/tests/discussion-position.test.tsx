@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -75,7 +76,7 @@ test('the website binds a private save to its CSRF-verified viewer and generated
 
 test('a mounted discussion resumes the saved post, retries the original key and retires the previous reader', async () => {
   const browser = new Window({ url: 'https://site.test/en/threads/current' });
-  const globals = {
+  const restoreDomGlobals = installDomGlobals({
     window: browser,
     document: browser.document,
     navigator: browser.navigator,
@@ -83,10 +84,7 @@ test('a mounted discussion resumes the saved post, retries the original key and 
     HTMLButtonElement: browser.HTMLButtonElement,
     Node: browser.Node,
     IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const original = Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
+  });
   const host = document.createElement('div');
   document.body.append(host);
   const root = createRoot(host);
@@ -159,9 +157,6 @@ test('a mounted discussion resumes the saved post, retries the original key and 
     await act(async () => root.unmount());
     client.clear();
     host.remove();
-    for (const [key, descriptor] of original) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 });

@@ -111,7 +111,10 @@ export function readingOverviewExample(domain: ReadingExampleDomain, state: Read
                   : 'At the edge of a quiet city, an apprentice astronomer keeps watch over an observatory due to close. A series of unexpected visitors turns her final season into a journey through the lives of her neighbours.',
           },
   });
-  publicRead.summary = null;
+  publicRead.summary =
+    domain === 'book' && state !== 'sparse' && publicRead.summary
+      ? { ...publicRead.summary, id: identity.id, label: { value: identity.title, language: identity.language } }
+      : null;
   for (const statements of Object.values(publicRead.subject.statements))
     for (const value of statements) value.rezics.release = digest;
   if (domain !== 'game') {

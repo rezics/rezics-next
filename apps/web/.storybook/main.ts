@@ -10,6 +10,7 @@ import { clientModuleSelectorEsm } from '../scripts/client-module-esm.ts';
 import { messageImports } from '../scripts/message-imports.ts';
 import { appMessagePlugin } from '../scripts/paraglide-vite.ts';
 import { webViteWalkClientOptimizeDeps } from '../tests/support/vite-dep-cache.ts';
+import { childCatalogues } from './catalogues.ts';
 import { browserRoutes } from './browser-routes.ts';
 import { staticDocgen } from './static-docgen.ts';
 import { storyKernelOrigin } from './kernel-origin.ts';
@@ -23,11 +24,21 @@ const zonesReview = process.env.STORYBOOK_REVIEW === 'zones';
 const achievementReview = process.argv[2] === 'dev' && process.env.STORYBOOK_PRIVATE_ACHIEVEMENTS === '1';
 const scopedReview = zonesReview || achievementReview;
 const storyLinkScript = readFileSync(new URL('./story-link-redirect.js', import.meta.url), 'utf8');
-const preserveStoryLinks = (head = '') => `<script>${storyLinkScript}</script>${head}`;
-const componentRefs =
+const componentRefs: Record<string, { title: string; url: string }> =
   process.env.STORYBOOK_DISABLE_COMPONENT_REF === '1'
     ? {}
-    : { ui: { title: 'UI Library', url: process.env.STORYBOOK_UI_URL ?? 'http://127.0.0.1:6007' } };
+    : Object.fromEntries(
+        childCatalogues.map(({ id, title, origin, port }) => [
+          id,
+          { title, url: process.env[origin] ?? `http://127.0.0.1:${port}` },
+        ]),
+      );
+
+const preserveStoryLinks = (head = '') => {
+  const launcher = componentRefs.launcher?.url;
+  const attribute = launcher ? ` data-launcher="${encodeURIComponent(launcher)}"` : '';
+  return `<script${attribute}>${storyLinkScript}</script>${head}`;
+};
 
 // A fresh pass also catches deletions/renames and never trusts ignored output after a failed generation.
 const result = spawnSync('node', ['.storybook/generate-routes.ts'], { cwd: app, stdio: 'inherit' });
@@ -55,10 +66,8 @@ const config: StorybookConfig = {
     ? ['./private/achievements.stories.tsx']
     : zonesReview
       ? [
-          '../src/stories/zones*.stories.tsx',
           '../src/stories/zones/**/*.stories.tsx',
-          '../src/stories/zone-directory.stories.tsx',
-          '../src/stories/realm-directory.stories.tsx',
+          '../src/stories/realms/directory/**/*.stories.tsx',
           '../src/discovery/**/*.stories.tsx',
           '../src/discovery/**/*.mdx',
           '../src/stories/discover/search/header-search/header-search.stories.tsx',
@@ -71,7 +80,14 @@ const config: StorybookConfig = {
       order: [
         'Overview',
         'Zones',
-        ['Books', 'Anime', 'Directory', '*', 'Source Previews'],
+        [
+          'Discovery',
+          ['Books', 'Anime', 'Manga', 'Game', 'Software'],
+          'Encyclopedia',
+          'Directory',
+          '*',
+          'Source Previews',
+        ],
         'Book',
         [
           'Works',
@@ -97,7 +113,6 @@ const config: StorybookConfig = {
         'Content',
         'Moderation',
         'Site Shell',
-        'Hosts',
         '*',
       ],
     },

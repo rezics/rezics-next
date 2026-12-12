@@ -1,3 +1,6 @@
+import { installDomGlobals } from './support/dom-globals.ts';
+import { chooseSelect, selectOptions, selectValue } from './support/select';
+import { mountDiscovery } from './support/discovery-dom';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement, useRef } from 'react';
@@ -143,27 +146,11 @@ function releaseSearchTypes(release: FilterRelease): ReleaseSearchType[] {
 const releaseTypes = releaseSearchTypes(bundledRelease);
 
 async function mountReleaseCriteria(locale = 'en') {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
-  const window = new Window({ url: `https://site.test/${locale}/search/releases` });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
-  const { createRoot } = await import('react-dom/client');
-  const host = window.document.createElement('div');
-  window.document.body.append(host);
-  const root = createRoot(host);
+  const { host, window, root, close } = await mountDiscovery(`/${locale}/search/releases`);
   return {
     host,
     window,
+    close,
     render: (
       parsed: ReturnType<typeof parseReleaseSearch>,
       selections?: Parameters<typeof ReleaseSearchFormView>[0]['selections'],
@@ -178,14 +165,6 @@ async function mountReleaseCriteria(locale = 'en') {
           }),
         ),
       ),
-    async close() {
-      await act(async () => root.unmount());
-      window.close();
-      for (const [key, descriptor] of previous) {
-        if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-        else Reflect.deleteProperty(globalThis, key);
-      }
-    },
   };
 }
 function releasePages(date: object) {
@@ -482,7 +461,6 @@ test('platform and producer operands use contextual selections while URLs retain
         state: { status: 'loading' },
       }),
     );
-    expect(html).toContain('role="combobox"');
     expect(html).toContain(m.release_search_subject_help({}, { locale }));
     expect(html).toContain('Nintendo Switch');
     expect(html).toContain('Example Studio');
@@ -538,9 +516,9 @@ test('release criteria update on subtype change, retain repairs, and apply an or
   );
   const input = (id: string) => mounted.host.querySelector<HTMLInputElement>(`#release-search-${id}`)!;
   const changeValue = (id: string, value: string) => {
-    const field = mounted.host.querySelector<HTMLInputElement | HTMLSelectElement>(`#release-search-${id}`)!;
-    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value')?.set?.call(field, value);
-    field.dispatchEvent(new mounted.window.Event(field.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
+    const field = input(id);
+    Object.getOwnPropertyDescriptor(mounted.window.HTMLInputElement.prototype, 'value')!.set!.call(field, value);
+    field.dispatchEvent(new mounted.window.Event('input', { bubbles: true }));
   };
   const choose = async (id: string, query: string) => {
     await act(async () => {
@@ -553,6 +531,8 @@ test('release criteria update on subtype change, retain repairs, and apply an or
   };
   try {
     await mounted.render(original);
+    expect(input('platform').getAttribute('role')).toBe('combobox');
+    expect(input('developer').getAttribute('role')).toBe('combobox');
     await choose('platform', 'Nintendo');
     await choose('developer', 'Studio');
     expect(mounted.host.textContent).toContain('Nintendo Switch');
@@ -571,14 +551,14 @@ test('release criteria update on subtype change, retain repairs, and apply an or
     )!;
     await act(async () => moveJapaneseUp.click());
 
-    await act(async () => {
-      changeValue('subtype', 'rezics:AnimeRelease');
-    });
+    const subtype = mounted.host.querySelector('#release-search-subtype');
+    const ageUnit = () => selectValue(mounted.host.querySelector('#release-search-ageUnit'));
+    await chooseSelect(subtype, 'rezics:AnimeRelease');
     expect(mounted.host.querySelector('[data-criteria-field="platform"]')).not.toBeNull();
     expect(input('platform').getAttribute('aria-invalid')).toBe('true');
     expect(input('developer').getAttribute('aria-invalid')).toBe('true');
     expect(input('ageGte').value).toBe('1.25');
-    expect(input('ageUnit').value).toBe('http://www.wikidata.org/entity/Q577');
+    expect(ageUnit()).toBe('http://www.wikidata.org/entity/Q577');
     expect(input('releaseLanguage').getAttribute('aria-invalid')).toBe('true');
     expect(mounted.host.querySelector('#release-search-errors a[href="#release-search-platform"]')).not.toBeNull();
     const form = mounted.host.querySelector('form')!;
@@ -592,9 +572,7 @@ test('release criteria update on subtype change, retain repairs, and apply an or
       changeValue('releaseLanguage', 'ja, en');
     });
     expect(mounted.window.document.activeElement).toBe(input('releaseLanguage'));
-    await act(async () => {
-      changeValue('subtype', releaseType);
-    });
+    await chooseSelect(subtype, releaseType);
     expect(mounted.host.querySelector('[role="alert"]')).toBeNull();
     const params = new URLSearchParams();
     for (const [key, value] of new mounted.window.FormData(form))
@@ -628,7 +606,7 @@ test('release criteria update on subtype change, retain repairs, and apply an or
     expect(input('lte').value).toBe('2024-03');
     expect(input('ageGte').value).toBe('1.25');
     expect(input('ageLte').value).toBe('3.5');
-    expect(input('ageUnit').value).toBe('http://www.wikidata.org/entity/Q577');
+    expect(ageUnit()).toBe('http://www.wikidata.org/entity/Q577');
     expect(mounted.host.textContent).toContain('Nintendo Switch');
     expect(mounted.host.textContent).toContain('Example Studio');
   } finally {
@@ -766,9 +744,9 @@ test('withdrawn subtype and invalid URL language stay visible until focused corr
   try {
     const parsed = parseReleaseSearch({ subtype: 'local:Withdrawn', language: ['??', 'ja'] }, bundledRelease, 'en');
     await mounted.render(parsed);
-    const subtype = mounted.host.querySelector<HTMLSelectElement>('#release-search-subtype')!;
-    expect(subtype.value).toBe('local:Withdrawn');
-    expect(subtype.querySelector('option[value="local:Withdrawn"]')).not.toBeNull();
+    const subtype = mounted.host.querySelector<HTMLButtonElement>('#release-search-subtype')!;
+    expect(selectValue(subtype)).toBe('local:Withdrawn');
+    expect((await selectOptions(subtype)).map((option) => option.textContent)).toContain('local:Withdrawn');
     expect(subtype.getAttribute('aria-describedby')).toContain('release-search-subtype-error');
     expect(mounted.host.querySelector('#release-search-language')?.getAttribute('aria-invalid')).toBe('true');
     expect(mounted.host.textContent).toContain('??');
@@ -779,10 +757,10 @@ test('withdrawn subtype and invalid URL language stay visible until focused corr
     });
     expect(mounted.window.document.activeElement?.id).toBe('release-search-errors');
     await act(async () => {
-      const changeValue = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(subtype), 'value')?.set;
-      changeValue?.call(subtype, releaseType);
-      subtype.dispatchEvent(new mounted.window.Event('change', { bubbles: true }));
+      mounted.host.querySelector<HTMLAnchorElement>('#release-search-errors a[href="#release-search-subtype"]')!.click();
     });
+    expect(mounted.window.document.activeElement).toBe(subtype);
+    await chooseSelect(subtype, releaseType);
     const removeInvalidTag = [...mounted.host.querySelectorAll<HTMLButtonElement>('button')].find(
       (button) =>
         button.getAttribute('aria-label') === m.condition_languages_remove({ language: '??' }, { locale: 'en' }),
@@ -790,6 +768,7 @@ test('withdrawn subtype and invalid URL language stay visible until focused corr
     await act(async () => removeInvalidTag.click());
     expect(mounted.host.querySelector('[role="alert"]')).toBeNull();
     const data = new mounted.window.FormData(form);
+    expect(data.get('subtype')).toBe(releaseType);
     expect(data.getAll('language')).toEqual(['ja']);
     expect(data.has('cursor')).toBe(false);
   } finally {
@@ -876,17 +855,14 @@ test.each([false, true])('mixed-role work windows keep independent progress (rev
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://site.test/en/search/releases' });
-  const globals = {
+  const restoreDomGlobals = installDomGlobals({
     window,
     document: window.document,
     navigator: window.navigator,
     HTMLElement: window.HTMLElement,
     FormData: window.FormData,
     IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const { createRoot } = await import('react-dom/client');
   const firstWork = '018f0000-0000-7000-8000-000000000012';
   const secondWork = '018f0000-0000-7000-8000-000000000013';
@@ -1071,10 +1047,7 @@ test.each([false, true])('mixed-role work windows keep independent progress (rev
     readChildren = releaseSearchQuery.readReleaseSearchChildren;
     await act(async () => root.unmount());
     window.close();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 });
 
@@ -1087,16 +1060,13 @@ test('current release visits retire pending windows and bound cursor progress wi
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://site.test/en/search/releases' });
-  const globals = {
+  const restoreDomGlobals = installDomGlobals({
     window,
     document: window.document,
     navigator: window.navigator,
     HTMLElement: window.HTMLElement,
     IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const { createRoot } = await import('react-dom/client');
   const client = new QueryClient();
   client.setQueryData(sessionQueryKey, { state: 'signed-in', subject: 'reader', csrfToken: 'one' });
@@ -1319,9 +1289,6 @@ test('current release visits retire pending windows and bound cursor progress wi
     stop();
     client.clear();
     window.close();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 });

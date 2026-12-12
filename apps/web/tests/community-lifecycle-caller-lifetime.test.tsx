@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, beforeEach, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement, StrictMode } from 'react';
@@ -80,28 +81,11 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const testWindow = new Window({ url: `https://site.test/en/realms/${realmTarget.id}`, width: 1280, height: 900 });
-const globals = {
-  window: testWindow,
+const restoreDomGlobals = installLayoutGlobals(testWindow, {
   location: testWindow.location,
-  document: testWindow.document,
-  navigator: testWindow.navigator,
-  HTMLElement: testWindow.HTMLElement,
   HTMLButtonElement: testWindow.HTMLButtonElement,
   HTMLTextAreaElement: testWindow.HTMLTextAreaElement,
-  Element: testWindow.Element,
-  Node: testWindow.Node,
-  Document: testWindow.Document,
-  DocumentFragment: testWindow.DocumentFragment,
-  MutationObserver: testWindow.MutationObserver,
-  ResizeObserver: testWindow.ResizeObserver,
-  getComputedStyle: testWindow.getComputedStyle.bind(testWindow),
-  requestAnimationFrame: testWindow.requestAnimationFrame.bind(testWindow),
-  cancelAnimationFrame: testWindow.cancelAnimationFrame.bind(testWindow),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 
 const { createRoot } = await import('react-dom/client');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
@@ -245,10 +229,7 @@ afterEach(async () => {
 
 afterAll(() => {
   mock.restore();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 
 test('default Panel fences late change, authoritative read and destination on same-account credential replacement', async () => {

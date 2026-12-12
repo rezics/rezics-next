@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
@@ -21,7 +22,7 @@ test('Subject discussion and review summaries keep native read destinations and 
   );
   const window = new Window({ url: 'https://site.test/fr/subjects/subject/reviews' });
   const reads: string[] = [];
-  const globals = {
+  const restoreDomGlobals = installDomGlobals({
     window,
     document: window.document,
     navigator: window.navigator,
@@ -42,10 +43,7 @@ test('Subject discussion and review summaries keep native read destinations and 
       reads.push(String(input));
       throw new Error('Supplied community summaries must not fetch additional data');
     }) as typeof fetch,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
 
   const { createRoot } = await import('react-dom/client');
   const { SubjectCommunityRegion, SubjectCommunityContext } =
@@ -223,9 +221,10 @@ test('Subject discussion and review summaries keep native read destinations and 
         expect(primary.getAttribute('href')).toBe(primaryHrefs[index]!);
         const activity = row.querySelector<HTMLAnchorElement>('a[href$="#thread-posts-heading"]')!;
         expect(activity.getAttribute('href')).toBe(`${primaryHrefs[index]}#thread-posts-heading`);
-        expect(
-          row.querySelector('a a, a[href*="/audiences/"], a[href$="#reply"], [data-slot="community-actions"]'),
-        ).toBeNull();
+        expect(row.querySelector('a a, a[href$="#reply"], [data-slot="community-actions"]')).toBeNull();
+        for (const link of row.querySelectorAll<HTMLAnchorElement>('a[href]')) {
+          expect(link.pathname === primaryHrefs[index] || link.pathname.startsWith('/fr/@')).toBe(true);
+        }
         if (index === 0) {
           await activate(primary);
           await activate(activity);
@@ -295,10 +294,7 @@ test('Subject discussion and review summaries keep native read destinations and 
     await act(async () => root.unmount());
     host.remove();
     setLocale(previousLocale, { reload: false });
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
     await window.happyDOM.close();
   }
 }, 30_000);

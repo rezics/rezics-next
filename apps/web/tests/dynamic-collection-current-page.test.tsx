@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { SavedQueryConditionInput } from '../src/search/saved-query-condition-input';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
@@ -8,6 +9,7 @@ import type { RuleWrite } from '../src/library/collection-rule-actions';
 import type { CollectionWriteResult } from '../src/library/collection-records';
 import type { DynamicMembersResult } from '../src/library/collection-load';
 import type { FilterDocument } from '@rezics/filter';
+import subjectRecording from '../src/kernel/recorded/subject.json';
 import { m } from '../src/paraglide/messages.js';
 
 // UNRUN: mounted default-page regressions for integration, using Puck's installed DOM.
@@ -16,26 +18,16 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const window = new Window({ url: 'https://site.test/en/collections/original' });
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
+const restoreDomGlobals = installReactGlobals(window, {
   location: window.location,
-  HTMLElement: window.HTMLElement,
   HTMLButtonElement: window.HTMLButtonElement,
-  Element: window.Element,
-  Node: window.Node,
   DocumentFragment: window.DocumentFragment,
   MutationObserver: window.MutationObserver,
   ResizeObserver: window.ResizeObserver,
   getComputedStyle: window.getComputedStyle.bind(window),
   requestAnimationFrame: window.requestAnimationFrame.bind(window),
   cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { createRoot } = await import('react-dom/client');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
@@ -62,10 +54,7 @@ setLocale('en', { reload: false });
 afterAll(async () => {
   mock.restore();
   await window.happyDOM.close();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 
 function deferred<T>() {
@@ -302,14 +291,22 @@ test('An old preparing member read cannot merge into a replacement dynamic Colle
 test('Same-ID loader replacement renders immediately and retires clipboard feedback', async () => {
   const h = await mount();
   try {
-    const original = page('same', { ...ready('Old member'), title: 'Old title' });
+    const original = page('same', {
+      ...ready('Old member'),
+      title: 'Old title',
+      coverSource: 'member',
+      cover: { ...subjectRecording.summary.cover, variants: [{ format: 'webp', width: 320 }] },
+    });
     await h.render(original);
+    const artist = subjectRecording.summary.cover.credit.rightsHolder;
+    expect(h.host.querySelector('article')!.lastElementChild!.textContent).toContain(artist);
     await h.click(m.library_collection_share());
-    const replacement = { ...original, ...ready('Current member'), title: 'Current title' };
+    const replacement = page('same', { ...ready('Current member'), title: 'Current title', coverSource: 'none' });
     await h.render(replacement);
     expect(h.commits.at(-1)).toContain('Current member');
     expect(h.commits.at(-1)).not.toContain('Old member');
     expect(h.commits.at(-1)).not.toContain('Old title');
+    expect(h.commits.at(-1)).not.toContain(artist);
     await settle(() => h.copies[0]!.reject(new Error('old clipboard failure')));
     expect(h.host.textContent).not.toContain(m.error_message());
     await h.click(m.library_collection_share());

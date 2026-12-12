@@ -1,6 +1,7 @@
 import type { MouseEvent, ReactNode, RefObject } from 'react';
 import type { PersonalEntry, PersonalEntryObservation, PersonalEntrySourceCorrection } from '@rezics/client';
 import { m } from '../../paraglide/messages.js';
+import { LibraryDisclosureSummary } from '../disclosure-summary';
 import type { AnnotationDraft, AnnotationConfirmation, AnnotationField, AnnotationIssues } from './contract';
 import { AnnotationEditor, type AnnotationEditorRefs } from './annotation-editor';
 import { AnnotationNote, AnnotationPriority, AnnotationReview, AnnotationSaved } from './annotation-review';
@@ -263,7 +264,7 @@ export function EntryWorkspace({
                   className="w-full sm:w-auto"
                   onClick={annotation.onRefreshConflict}
                 >
-                  {m.library_selection_retry()}
+                  {m.library_progress_retry()}
                 </Button>
               )}
             </div>
@@ -293,8 +294,9 @@ export function EntryWorkspace({
             >
               {m.library_rich_entry_sources()}
             </h3>
-            <p className="mt-1 text-sm text-muted-foreground">{m.library_rich_entry_sources_help()}</p>
-            <p className="mt-1 text-sm text-muted-foreground">{m.library_rich_entry_timestamp_is_source_evidence()}</p>
+            {source.factsReady && entry.sourceObservations.length > 0 ? (
+              <p className="mt-1 text-sm text-muted-foreground">{m.library_rich_entry_sources_help()}</p>
+            ) : null}
           </header>
 
           {!source.factsReady ? (
@@ -306,8 +308,15 @@ export function EntryWorkspace({
               {entry.sourceObservations.map((observation) => {
                 const identity = observation.provider + '\u0000' + observation.recordId;
                 const open = source.editorKey === identity;
+                const distinguishRecords = entry.sourceObservations.some(
+                  (item) => item.provider === observation.provider && item.recordId !== observation.recordId,
+                );
                 return (
                   <li key={observation.provider + ':' + observation.recordId} className="min-w-0 py-3">
+                    <h4 className="mb-2 break-words font-medium">
+                      {observation.provider}
+                      {distinguishRecords ? <span className="break-all"> · {observation.recordId}</span> : null}
+                    </h4>
                     <dl className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
                       <div className="min-w-0 sm:col-span-2">
                         <dt className="text-sm font-medium">{m.library_rich_entry_privacy()}</dt>
@@ -323,27 +332,24 @@ export function EntryWorkspace({
                       </div>
                     </dl>
 
-                    <div className="mt-3 space-y-2 border-t pt-3 text-sm">
-                      <p className="h-auto break-words text-muted-foreground">
-                        {m.library_rich_entry_current_source_revision({ revision: observation.revision })}
-                      </p>
-                      <dl className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
-                        <div className="min-w-0">
-                          <dt className="font-medium text-muted-foreground">{m.library_rich_entry_provider()}</dt>
-                          <dd className="h-auto mt-1 break-words">{observation.provider}</dd>
-                        </div>
-                        <div className="min-w-0">
-                          <dt className="font-medium text-muted-foreground">{m.library_rich_entry_record()}</dt>
-                          <dd className="mt-1 break-all">{observation.recordId}</dd>
-                        </div>
-                        <div className="min-w-0 sm:col-span-2">
+                    <details className="mt-2 space-y-2 text-sm">
+                      <LibraryDisclosureSummary>{m.library_insights_exact_details()}</LibraryDisclosureSummary>
+                      <p>{m.library_rich_entry_current_source_revision({ revision: observation.revision })}</p>
+                      <dl className="space-y-2">
+                        {!distinguishRecords ? (
+                          <div>
+                            <dt className="font-medium text-muted-foreground">{m.library_rich_entry_record()}</dt>
+                            <dd className="break-all">{observation.recordId}</dd>
+                          </div>
+                        ) : null}
+                        <div>
                           <dt className="font-medium text-muted-foreground">
                             {m.library_rich_entry_native_recorded()}
                           </dt>
-                          <dd className="h-auto mt-1 break-words">{observation.recordedAt}</dd>
+                          <dd className="break-words">{observation.recordedAt}</dd>
                         </div>
                       </dl>
-                    </div>
+                    </details>
 
                     <Button
                       type="button"

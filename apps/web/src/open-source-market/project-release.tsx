@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { useId } from 'react';
 import { Exposure } from '../kernel/exposure';
@@ -73,16 +74,22 @@ function ProjectDownloads({
   const { repository, commit, license } = release.provenance;
   const source = downloadHref(`${repository}/commit/${commit}`);
   const size = new Intl.NumberFormat(locale);
+  const downloads = release.artifacts.flatMap((artifact) => {
+    const href = downloadHref(artifact.url);
+    if (!href) return [];
+    const target = `${artifact.platform === 'win32' ? 'Windows' : 'Linux'} ${artifact.arch}`;
+    return [{ href, target, artifact }];
+  });
 
   return (
-    <section aria-labelledby={heading} className="min-w-0 space-y-4 border-y py-4">
+    <section aria-labelledby={heading} className="min-w-0 space-y-4 border-y py-4 wrap-anywhere">
       <div className="space-y-2">
         <h2 id={heading} className="text-lg font-semibold">
           Free download
         </h2>
         <p id={explanation} className="text-sm text-muted-foreground">
-          Download a build for your platform without a purchase. To verify and install in REZICS Launcher, open Library
-          → Open-source games and select {title} {release.version} ({release.id}).
+          To verify and install in REZICS Launcher, select {title} {release.version} ({release.id}) in Library →
+          Open-source games.
         </p>
         <p className="text-sm">
           {publisher} · Source licence declared as {license}
@@ -103,31 +110,37 @@ function ProjectDownloads({
         version={release.version}
         locale={locale}
       />
-      <ul className="divide-y" aria-describedby={explanation}>
-        {release.artifacts.map((artifact) => {
-          const href = downloadHref(artifact.url);
-          if (!href) return null;
-          const target = `${artifact.platform === 'win32' ? 'Windows' : 'Linux'} ${artifact.arch}`;
-          return (
+      {downloads.length ? (
+        <ul className="divide-y" aria-describedby={explanation}>
+          {downloads.map(({ href, target, artifact }) => (
             <li
               key={`${artifact.platform}:${artifact.arch}`}
               className="flex min-w-0 flex-col items-start gap-2 py-3 sm:flex-row sm:items-center sm:justify-between"
             >
-              <div className="min-w-0 space-y-1">
-                <p className="text-sm font-medium">
-                  {target} · {size.format(artifact.size)} bytes
-                </p>
-                <p className="wrap-anywhere text-xs text-muted-foreground">
-                  SHA-256 <code>{artifact.sha256}</code>
-                </p>
-              </div>
-              <a href={href} rel="noreferrer" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+              <a
+                href={href}
+                rel="noreferrer"
+                className={buttonVariants({ variant: 'outline', className: 'h-auto min-h-10 whitespace-normal' })}
+              >
                 Download for {target}
               </a>
+              <div className="min-w-0 space-y-1 text-sm text-muted-foreground sm:text-end">
+                <p>{size.format(artifact.size)} bytes</p>
+                <details>
+                  <NativeDisclosureSummary className="min-h-9 cursor-pointer content-center underline underline-offset-4">
+                    SHA-256 <span className="sr-only">{target}</span>
+                  </NativeDisclosureSummary>
+                  <code className="block text-xs select-all">{artifact.sha256}</code>
+                </details>
+              </div>
             </li>
-          );
-        })}
-      </ul>
+          ))}
+        </ul>
+      ) : (
+        <p role="status" className="text-sm text-muted-foreground">
+          The selected Launcher download is unavailable.
+        </p>
+      )}
     </section>
   );
 }

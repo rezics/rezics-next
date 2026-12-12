@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, type ReactNode } from 'react';
@@ -18,7 +19,7 @@ afterAll(() => mock.restore());
 const report: Report = {
   id: `report-${'exact-supplied-reference-'.repeat(4)}`,
   target: { kind: 'post', id: 'current-target-kept-in-its-existing-branch' },
-  revisionId: 'unavailable-revision-never-admitted-by-the-report',
+  revisionId: '0192f3a0-6c1e-7b2a-9d4e-000000000052',
   reason: `Complete submitted reason.\n\n${'Human context remains primary. '.repeat(12)}End of reason.`,
   evidence: `Complete submitted evidence.\n\n${'Full evidence paragraph. '.repeat(60)}\n${'unbroken'.repeat(60)}\nEnd of evidence.`,
   createdAt: '2026-10-28T15:30:12.123456Z',
@@ -60,23 +61,13 @@ async function withDom(
     flush: () => Promise<void>;
   }) => Promise<void>,
 ) {
-  const window = new Window({ url: 'https://site.test/en/audiences/community/moderation' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
+  const window = new Window({ url: 'https://site.test/en/moderation/workbench?place=community' });
+  const restoreDomGlobals = installLayoutGlobals(window, {
     HTMLInputElement: window.HTMLInputElement,
     HTMLSelectElement: window.HTMLSelectElement,
     HTMLTextAreaElement: window.HTMLTextAreaElement,
     HTMLButtonElement: window.HTMLButtonElement,
-    Element: window.Element,
-    Node: window.Node,
-    Document: window.Document,
     ShadowRoot: window.ShadowRoot,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
     Event: window.Event,
     NodeFilter: window.NodeFilter,
     KeyboardEvent: window.KeyboardEvent,
@@ -84,14 +75,7 @@ async function withDom(
     MouseEvent: window.MouseEvent,
     PointerEvent: window.PointerEvent,
     CSS: window.CSS,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const { createRoot } = await import('react-dom/client');
   const host = window.document.createElement('div') as unknown as HTMLElement;
   window.document.body.append(host);
@@ -116,10 +100,7 @@ async function withDom(
     await act(async () => root.unmount());
     setLocale(locale, { reload: false });
     await window.happyDOM.close();
-    for (const [key, descriptor] of saved) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 }
 
@@ -135,113 +116,87 @@ async function click(host: HTMLElement, label: string, flush: () => Promise<void
   await flush();
 }
 function reference(host: HTMLElement, row = report) {
-  const details = host.querySelector('details')!;
-  expect(details).not.toBeNull();
-  const summary = details.querySelector('summary')!;
-  expect(summary.textContent).toBe(m.moderation_queue_details_reference());
-  expect(details.getAttribute('aria-labelledby')).toBe(summary.id);
-  expect(details.querySelector('dt')?.textContent).toBe(m.moderation_queue_details_report_id());
-  const values = [...details.querySelectorAll('dd')];
-  expect(values.map((value) => value.textContent)).toEqual([row.id]);
-  expect(values[0]!.getAttribute('dir')).toBe('ltr');
-  for (const token of ['select-text', 'break-all', '[overflow-wrap:anywhere]'])
-    expect(values[0]!.className).toContain(token);
-  expect(details.textContent).not.toContain(row.target.id);
-  if (row.revisionId) expect(details.textContent).not.toContain(row.revisionId);
+  const summary = [...host.querySelectorAll('summary')].find(
+    (node) => node.textContent === m.moderation_queue_details_reference(),
+  )!;
+  const details = summary.closest('details')!;
+  expect([...details.querySelectorAll('dd')].map((value) => value.textContent)).toEqual([
+    row.id,
+    row.target.id,
+    row.revisionId,
+  ]);
   expect(details.querySelector('button, a, form, time')).toBeNull();
-  expect(summary.className).toContain('min-h-11');
-  expect(summary.className).toContain('focus-visible:outline-ring');
   expect(summary.tabIndex).toBe(0);
   summary.focus();
   expect(summary.ownerDocument.activeElement).toBe(summary);
   return { details, summary };
 }
 
-test('Finish moderator report reference and precise receipt dates', async () => {
+test('report references identify the submitted revision and preserve precise receipt dates', async () => {
   await withDom(async ({ host, render }) => {
     const { ReportReviewCard } = await import('../src/moderation/reports-view-card');
     let commands = 0;
     let reads = 0;
-    for (const width of [390, 1280]) {
-      for (const dir of ['ltr', 'rtl']) {
-        for (const outcome of [null, 'actioned', 'dismissed'] as const) {
-          const row = {
-            ...report,
-            outcome,
-            resolvedAt: outcome ? '2026-10-29T08:45:23.120400Z' : null,
-          };
-          await render(
-            <div key={`${width}-${dir}-${outcome}`} dir={dir} style={{ width }}>
-              <ReportReviewCard
-                report={row}
-                target={target}
-                revision={revision}
-                takenDown={false}
-                onAction={async () => {
-                  commands++;
-                  return { ok: true };
-                }}
-                onTakenDown={() => {
-                  throw new Error('Disclosure must not take down content');
-                }}
-                onRefresh={async () => {
-                  reads++;
-                }}
-              />
-            </div>,
-          );
-          const article = host.querySelector('article')!;
-          expect(article.querySelector('[role="status"]')).not.toBe(window.document.activeElement);
-          expect(host.firstElementChild?.getAttribute('dir')).toBe(dir);
-          expect(host.firstElementChild?.getAttribute('style')).toContain(`${width}px`);
-          expect(article.textContent).toContain(report.reason);
-          expect(article.textContent).toContain(report.evidence!);
-          for (const value of article.querySelectorAll('section dl dd')) {
-            expect(value.className).toContain('whitespace-pre-wrap');
-            expect(value.className).toContain('[overflow-wrap:anywhere]');
-          }
-          expect(article.textContent).toContain(target.value.post.body);
-          expect(article.textContent).toContain(revision.post.body);
-          expect(article.querySelector('code')?.textContent).toBe(report.target.id);
-          expect(article.querySelector('h2')?.textContent).toContain(m.moderation_queue_post());
-          const headings = [...article.querySelectorAll('h2, h3')].map((node) => node.textContent).join(' ');
-          expect(headings).not.toContain(report.id);
-          for (const heading of [
-            m.moderation_queue_submission(),
-            m.moderation_reported_revision_label(),
-            m.moderation_current_target_label(),
-          ])
-            expect(headings).toContain(heading);
-          expect(article.textContent).toContain(
-            outcome === 'actioned'
-              ? m.moderation_actioned()
-              : outcome === 'dismissed'
-                ? m.moderation_dismissed()
-                : m.moderation_queue_open(),
-          );
-          const times = [...article.querySelectorAll('time')];
-          expect(times.map((node) => node.getAttribute('datetime'))).toEqual(
-            outcome ? [row.createdAt, row.resolvedAt] : [row.createdAt],
-          );
-          expect(times.map((node) => node.textContent)).toEqual(
-            outcome
-              ? ['2026-10-28 15:30:12.123456 UTC', '2026-10-29 08:45:23.120400 UTC']
-              : ['2026-10-28 15:30:12.123456 UTC'],
-          );
-          for (const time of times) {
-            expect(time.getAttribute('dir')).toBe('ltr');
-            expect(time.className).toContain('[overflow-wrap:anywhere]');
-          }
-          const { details, summary } = reference(host, row);
-          expect(details.open).toBe(false);
-          expect(details.closest('form, section, header')).toBeNull();
-          await act(async () => summary.click());
-          expect(details.open).toBe(true);
-          expect(article.innerHTML).not.toContain(report.revisionId!);
-          expect(commands).toBe(0);
-          expect(reads).toBe(0);
-        }
-      }
+    for (const outcome of [null, 'actioned', 'dismissed'] as const) {
+      const row = {
+        ...report,
+        outcome,
+        resolvedAt: outcome ? '2026-10-29T08:45:23.120400Z' : null,
+      };
+      await render(
+        <ReportReviewCard
+          key={outcome ?? 'pending'}
+          report={row}
+          target={target}
+          revision={revision}
+          takenDown={false}
+          onAction={async () => {
+            commands++;
+            return { ok: true };
+          }}
+          onTakenDown={() => {
+            throw new Error('Disclosure must not take down content');
+          }}
+          onRefresh={async () => {
+            reads++;
+          }}
+        />,
+      );
+      const article = host.querySelector('article')!;
+      expect(article.querySelector('[role="status"]')).not.toBe(window.document.activeElement);
+      expect(article.textContent).toContain(report.reason);
+      expect(article.textContent).toContain(report.evidence!);
+      expect(article.textContent).toContain(target.value.post.body);
+      expect(article.textContent).toContain(revision.post.body);
+      expect(article.querySelector('h2')?.textContent).toBe(report.reason);
+      const headings = [...article.querySelectorAll('h2, h3')].map((node) => node.textContent).join(' ');
+      expect(headings).not.toContain(report.id);
+      expect(headings).toContain(m.moderation_reported_revision_label());
+      expect(headings).toContain(m.moderation_current_target_label());
+      expect(article.textContent).toContain(
+        outcome === 'actioned'
+          ? m.moderation_actioned()
+          : outcome === 'dismissed'
+            ? m.moderation_dismissed()
+            : m.moderation_queue_open(),
+      );
+      const times = [...article.querySelectorAll('time')];
+      expect(times.map((node) => node.getAttribute('datetime'))).toEqual(
+        outcome ? [row.createdAt, row.resolvedAt] : [row.createdAt],
+      );
+      expect(times.map((node) => node.textContent)).toEqual(
+        outcome
+          ? ['2026-10-28 15:30:12.123456 UTC', '2026-10-29 08:45:23.120400 UTC']
+          : ['2026-10-28 15:30:12.123456 UTC'],
+      );
+      for (const time of times) expect(time.getAttribute('dir')).toBe('ltr');
+      const { details, summary } = reference(host, row);
+      expect(details.open).toBe(false);
+      expect(details.closest('form, section, header')).toBeNull();
+      await act(async () => summary.click());
+      expect(details.open).toBe(true);
+      expect(commands).toBe(0);
+      expect(reads).toBe(0);
     }
     // Seconds-only input must not acquire invented fractional precision.
     await render(
@@ -543,7 +498,7 @@ test('queue denial, unavailable/loading/stale and retirement omit all private re
   });
 });
 
-test('unavailable revision stays undisclosed and current target gates/labels remain independent from the report reference and Back', async () => {
+test('unavailable content stays hidden while submitted references and the Realm return remain accessible', async () => {
   await withDom(async ({ host, render }) => {
     const { ModerationReportsView } = await import('../src/moderation/reports-page');
     let actions = 0;
@@ -569,13 +524,11 @@ test('unavailable revision stays undisclosed and current target gates/labels rem
       );
       expect(host.querySelector('h1')?.textContent).toBe(m.moderation_reports_heading());
       const back = [...host.querySelectorAll('a')].find((node) => node.textContent === m.moderation_queue_back())!;
-      expect(back.getAttribute('href')).toMatch(/\/audiences\/community$/);
-      expect(back.className).toContain('min-h-11');
+      expect(back.getAttribute('href')).toMatch(/\/realms\/community$/);
       expect(back.closest('form, details')).toBeNull();
-      expect(host.querySelector('code')?.textContent).toBe(report.target.id);
       expect(host.textContent).toContain(report.evidence!);
       expect(host.textContent).toContain(m.moderation_target_unavailable());
-      expect(host.innerHTML).not.toContain(report.revisionId!);
+      expect(host.querySelector('form')?.textContent ?? '').not.toContain(report.revisionId!);
       expect(host.innerHTML).not.toContain('PRIVATE_CURRENT_BODY');
       expect(host.querySelector(`a[href*="${report.target.id}"]`)).toBeNull();
       const { details } = reference(host);

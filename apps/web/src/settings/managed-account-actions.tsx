@@ -134,14 +134,14 @@ function TargetActions({ viewerId, csrfToken, authCsrfToken, io, authNavigation,
                       : null
                   : null;
               return (
-                <li key={name} className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                <li key={name} className="min-w-0">
                   {href ? (
                     <a
                       href={href}
                       referrerPolicy="no-referrer"
                       className={cn(
                         buttonVariants({ variant: 'outline' }),
-                        'h-auto max-w-full whitespace-normal text-start min-h-7',
+                        'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere text-start',
                       )}
                     >
                       {labels[name]()}
@@ -157,7 +157,6 @@ function TargetActions({ viewerId, csrfToken, authCsrfToken, io, authNavigation,
                       </p>
                     </div>
                   )}
-                  {href ? <span className="text-sm text-muted-foreground">{m.managed_actions_available()}</span> : null}
                 </li>
               );
             })}

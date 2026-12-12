@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useContext, useId, type MouseEvent, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
+import { realmRulesAnchor } from '../realm-destination';
 import { realmReadingMeetingAnchor } from '../realm-reading-return';
 import { currentPollDirectoryViewer } from './polls-admission';
 import { isCatalogueView, realmViewHref, type RealmView } from './views';
@@ -30,6 +31,7 @@ export function RealmPageLink({
   navigation,
   to,
   meetingId,
+  rules,
   children,
   className,
   descriptionId,
@@ -37,6 +39,7 @@ export function RealmPageLink({
   navigation: RealmPageNavigation;
   to: RealmView;
   meetingId?: string;
+  rules?: boolean;
   children: ReactNode;
   className?: string;
   descriptionId?: string;
@@ -49,7 +52,9 @@ export function RealmPageLink({
   const href =
     to === 'about' && meetingId
       ? `${navigation.path}#${realmReadingMeetingAnchor(meetingId)}`
-      : realmViewHref(navigation.path, to);
+      : to === 'about' && rules
+        ? `${realmViewHref(navigation.path, to)}#${realmRulesAnchor}`
+        : realmViewHref(navigation.path, to);
   function guard(event: MouseEvent<HTMLAnchorElement>) {
     if (!navigation.current() || (pollViewer && !currentPollDirectoryViewer(client, pollViewer)))
       event.preventDefault();

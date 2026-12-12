@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, describe, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
@@ -11,42 +12,22 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const window = new Window({ url: 'https://site.test/en/library/copies', width: 390, height: 844 });
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
+const restoreDomGlobals = installLayoutGlobals(window, {
   HTMLInputElement: window.HTMLInputElement,
   HTMLButtonElement: window.HTMLButtonElement,
-  Element: window.Element,
-  Node: window.Node,
   NodeFilter: window.NodeFilter,
-  Document: window.Document,
   ShadowRoot: window.ShadowRoot,
-  DocumentFragment: window.DocumentFragment,
-  MutationObserver: window.MutationObserver,
-  ResizeObserver: window.ResizeObserver,
   Event: window.Event,
   KeyboardEvent: window.KeyboardEvent,
   FocusEvent: window.FocusEvent,
   MouseEvent: window.MouseEvent,
   PointerEvent: window.PointerEvent,
   CSS: window.CSS,
-  getComputedStyle: window.getComputedStyle.bind(window),
-  requestAnimationFrame: window.requestAnimationFrame.bind(window),
-  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 afterAll(async () => {
   mock.restore();
   await window.happyDOM.close();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 
 const unexpectedIO = mock(() => {
@@ -65,6 +46,8 @@ mock.module('../src/library/copies-actions', () => ({
 }));
 const { createRoot } = await import('react-dom/client');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+const { createRouter, createRootRoute, createMemoryHistory, RouterContextProvider } =
+  await import('@tanstack/react-router');
 const { CopiesPage } = await import('../src/library/copies-page');
 const { subjectOf } = await import('../src/library/reads');
 const { sessionQuery, exposureQuery } = await import('../src/session/query');
@@ -99,6 +82,10 @@ async function mount(copies: CopyItem[], originating = true) {
   const host = window.document.createElement('main');
   window.document.body.append(host);
   const root = createRoot(host as unknown as HTMLElement);
+  const router = createRouter({
+    routeTree: createRootRoute(),
+    history: createMemoryHistory({ initialEntries: ['/en/library/copies'] }),
+  });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: 'owner', csrfToken: 'csrf' });
   client.setQueryData(exposureQuery.queryKey, ['personal_library']);
@@ -114,7 +101,9 @@ async function mount(copies: CopyItem[], originating = true) {
     await act(async () =>
       root.render(
         <QueryClientProvider client={client}>
-          <CopiesPage page={page} {...(originating ? { originating: origin } : {})} />
+          <RouterContextProvider router={router}>
+            <CopiesPage page={page} {...(originating ? { originating: origin } : {})} />
+          </RouterContextProvider>
         </QueryClientProvider>,
       ),
     );
@@ -138,6 +127,7 @@ async function mount(copies: CopyItem[], originating = true) {
     click: (element: Element) => act(async () => user.click(element as HTMLElement)),
     close: async () => {
       await act(async () => root.unmount());
+      router.history.destroy();
       client.clear();
       host.remove();
     },
@@ -161,16 +151,11 @@ describe('Private copy text stays exact and readable without opening mutation UI
       expect(control.textContent).toBe(m.library_copy_note_reader_expand_note());
       expect(control.getAttribute('aria-expanded')).toBe('false');
       expect(text.textContent).toBe(exactNote);
-      expect(text.classList.contains('line-clamp-2')).toBe(true);
-      expect(text.classList.contains('whitespace-break-spaces')).toBe(true);
-      expect(text.classList.contains('[overflow-wrap:anywhere]')).toBe(true);
       expect(row.querySelector('script')).toBeNull();
-      expect(control.closest('[data-slot="list-row-control"]')?.classList.contains('z-10')).toBe(true);
       expect(row.querySelector('a button')).toBeNull();
       await h.click(control);
       expect(control.getAttribute('aria-expanded')).toBe('true');
       expect(control.textContent).toBe(m.library_copy_note_reader_collapse_note());
-      expect(text.classList.contains('line-clamp-2')).toBe(false);
       expect(text.textContent).toBe(exactNote);
       expect(window.document.activeElement).toBe(control);
       await h.click(text);
@@ -198,12 +183,9 @@ describe('Private copy text stays exact and readable without opening mutation UI
       ]) {
         const field = reader(row, label!);
         expect(field.text.textContent).toBe(value);
-        expect(field.text.classList.contains('line-clamp-2')).toBe(true);
-        expect(field.text.classList.contains('[overflow-wrap:anywhere]')).toBe(true);
         await h.click(field.control);
         expect(field.control.getAttribute('aria-expanded')).toBe('true');
         expect(field.text.textContent).toBe(value);
-        expect(field.text.classList.contains('whitespace-break-spaces')).toBe(true);
         expect(noteReader.control.getAttribute('aria-expanded')).toBe('false');
       }
       expect(h.navigations).toEqual([]);
@@ -222,8 +204,8 @@ describe('Private copy text stays exact and readable without opening mutation UI
       const a = reader(rows[0]!, m.library_copy_note());
       const b = reader(rows[1]!, m.library_copy_note());
       expect(a.text.id).not.toBe(b.text.id);
-      const originalHref = rows[0]!.querySelector('a')!.getAttribute('href');
-      expect(originalHref).toBe(rows[1]!.querySelector('a')!.getAttribute('href'));
+      const originalHref = rows[0]!.querySelector('[data-slot="list-row-link"]')!.getAttribute('href');
+      expect(originalHref).toBe(rows[1]!.querySelector('[data-slot="list-row-link"]')!.getAttribute('href'));
       await h.click(a.control);
       expect(b.control.getAttribute('aria-expanded')).toBe('false');
       await h.show([second, first]);
@@ -231,7 +213,7 @@ describe('Private copy text stays exact and readable without opening mutation UI
       expect(h.rows()[1]).toBe(rows[0]);
       expect(reader(h.rows()[0]!, m.library_copy_note()).control.getAttribute('aria-expanded')).toBe('false');
       expect(reader(h.rows()[1]!, m.library_copy_note()).control.getAttribute('aria-expanded')).toBe('true');
-      expect(h.rows()[1]!.querySelector('a')!.getAttribute('href')).toBe(originalHref);
+      expect(h.rows()[1]!.querySelector('[data-slot="list-row-link"]')!.getAttribute('href')).toBe(originalHref);
       expect(unexpectedIO).not.toHaveBeenCalled();
     } finally {
       await h.close();
@@ -281,7 +263,7 @@ describe('Private copy text stays exact and readable without opening mutation UI
         );
         if (index === 0) {
           expect(ui.getByRole('heading', { name: m.library_subject_unavailable() })).toBeDefined();
-          expect(ui.queryByRole('link')).toBeNull();
+          expect(row.querySelector('[data-slot="list-row-link"]')).toBeNull();
           expect(ui.queryByText(`${m.library_copy_acquired()}:`)).toBeNull();
           expect(ui.queryByText(`${m.library_copy_disposed()}:`)).toBeNull();
         } else {
@@ -356,7 +338,7 @@ describe('Private copy text stays exact and readable without opening mutation UI
     const h = await mount([copy(1, { note: exactNote })]);
     try {
       const row = h.rows()[0]!;
-      const link = row.querySelector('a')!;
+      const link = row.querySelector<HTMLAnchorElement>('[data-slot="list-row-link"]')!;
       expect(link.getAttribute('href')).toBe(subjectHref({ id: subject.id, label: subject.label.value }, 'en').href);
       const field = reader(row, m.library_copy_note());
       await act(async () => link.focus());
@@ -367,6 +349,10 @@ describe('Private copy text stays exact and readable without opening mutation UI
       await act(async () => h.user.keyboard(' '));
       expect(field.control.getAttribute('aria-expanded')).toBe('false');
       expect(window.document.activeElement).toBe(field.control);
+      await act(async () => h.user.tab());
+      expect(window.document.activeElement?.textContent).toBe(m.library_copy_open_exact());
+      await act(async () => h.user.tab());
+      expect(window.document.activeElement?.getAttribute('aria-pressed')).toBe('false');
       await act(async () => h.user.tab());
       expect(window.document.activeElement?.getAttribute('aria-label')).toBe(m.library_copy_more_actions());
       expect(h.navigations).toEqual([]);

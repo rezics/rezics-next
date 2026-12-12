@@ -1,87 +1,138 @@
 import { expect, test } from 'bun:test';
-import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
-import { ListRow, ListRowControl, ListRowLink } from '@rezics/ui/list-row';
-import { ShelfList, ShelfListRow } from '@rezics/ui/shelf-list';
+import { join } from 'node:path';
+import { chromium, type Locator } from 'playwright';
+import { uiStylesheet } from './theme-contrast.ts';
 
-const cover = { subject: { id: 'book', title: 'Book', types: ['schema:Book'] }, cover: null, src: () => '' };
-const labels = { select: 'Select book', menu: 'More actions' };
-
-test('a list row has no divider or border at rest and shows its rounded overlay only on hover with a fine pointer, on keyboard focus inside it and while pressed', () => {
-  const html = renderToStaticMarkup(
-    createElement(ListRow, {
-      children: createElement(ListRowLink, { href: '/book', children: 'Book' }),
-    }),
-  );
-  expect(html).toContain('before:rounded-xl');
-  expect(html).toContain('before:bg-foreground/[0.03]');
-  expect(html).toContain('[@media(hover:hover)_and_(pointer:fine)]:hover:before:opacity-100');
-  expect(html).toContain('has-[:focus-visible]:before:opacity-100');
-  expect(html).toContain('active:before:opacity-100');
-  expect(html).toContain('before:-inset-1');
-  expect(html).toContain('before:opacity-0');
-  expect(html).not.toContain('divide-y');
-  expect(html).not.toMatch(/(?:^|\s)border(?:-|\s|\")/);
-});
-
-test('a click anywhere on a row that is not a control follows the row link; its menu, status, stepper, checkbox and other links keep their own target', () => {
-  const shelfRow = createElement(ShelfListRow, {
-    key: 'book',
-    href: '/book',
-    cover,
-    title: 'Book',
-    status: createElement('a', { href: '/status' }, 'Reading'),
-    stepper: { onStep: () => {}, decreaseLabel: 'Decrease', increaseLabel: 'Increase' },
-    menu: createElement('span', null, 'Remove'),
-    labels,
-    selectable: true,
-    selected: false,
-    onSelectedChange: () => {},
+test('shelf selection, reading links and actions retain their own targets on desktop and touch', async () => {
+  const built = await Bun.build({
+    entrypoints: [join(import.meta.dir, 'fixtures/reading-shelf.tsx')],
+    target: 'browser',
+    format: 'iife',
   });
-  const html = renderToStaticMarkup(
-    createElement(ShelfList, {
-      children: [
-        shelfRow,
-        createElement(
-          ListRow,
-          { key: 'other' },
-          createElement(ListRowLink, { href: '/another', children: 'Another item' }),
-          createElement(
-            ListRowControl,
-            null,
-            createElement('input', { type: 'checkbox', 'aria-label': 'Select another' }),
-            createElement('button', { type: 'button', 'aria-label': 'More actions' }),
-            createElement('a', { href: '/other' }, 'Other item'),
-          ),
-        ),
-      ],
-    }),
-  );
-  expect(html).toContain('href="/book"');
-  expect(html).toContain('data-slot="list-row-link"');
-  expect(html).toContain('absolute inset-1 z-0');
-  expect(html.match(/data-slot="list-row-control"/g)?.length).toBeGreaterThanOrEqual(4);
-  expect(html).toContain('href="/status"');
-  expect(html).toContain('href="/other"');
-  expect(html).toContain('aria-label="Select book"');
-  expect(html).toContain('aria-label="Decrease"');
-  expect(html).toContain('aria-label="Increase"');
-  expect(html).toContain('aria-label="More actions"');
-  expect(html).toContain('>Reading</a>');
-});
+  expect(built.success, built.logs.map(String).join('\n')).toBe(true);
+  const script = await built.outputs[0]!.text();
+  const css = await uiStylesheet();
+  const browser = await chromium.launch();
+  try {
+    for (const [width, touch] of [
+      [1024, false],
+      [390, true],
+      [1024, true],
+    ] as const) {
+      const page = await browser.newPage({
+        viewport: { width, height: 900 },
+        hasTouch: touch,
+        reducedMotion: 'reduce',
+      });
+      await page.route('https://reading.test/', (route) =>
+        route.fulfill({
+          contentType: 'text/html',
+          body: '<!doctype html><html lang="fr-CA"><body><div id="app"></div></body></html>',
+        }),
+      );
+      await page.goto('https://reading.test/');
+      await page.addStyleTag({ content: css });
+      await page.addScriptTag({ content: script });
+      const activate = (target: Locator) => (touch ? target.tap() : target.click());
+      const row = page.getByRole('listitem').filter({ has: page.getByRole('checkbox', { name: 'Select The Lake' }) });
+      const title = row.getByRole('link', { name: 'The Lake' });
+      const selected = row.getByRole('checkbox', { name: 'Select The Lake' });
+      await title.waitFor();
+      if (!touch) await page.mouse.move(width - 1, 899);
+      const frame = row.locator('[data-slot="cover"]');
+      const box = (await frame.boundingBox())!;
+      expect(box.width).toBe(width === 390 ? 72 : 96);
+      expect(box.width / box.height).toBeCloseTo(5 / 7, 2);
+      expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(box.height);
+      expect(await row.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+      const overlay = () => row.evaluate((el) => getComputedStyle(el, '::before').opacity);
+      expect(await overlay()).toBe('0');
+      if (!touch) {
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        expect(await overlay()).toBe('1');
+        await page.mouse.move(width - 1, 899);
+        await page.keyboard.press('Tab');
+        expect(await title.evaluate((el) => el === document.activeElement)).toBe(true);
+        expect(await overlay()).toBe('1');
+        await page.keyboard.press('Enter');
+      } else {
+        await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+      }
+      expect(await selected.isChecked()).toBe(true);
+      expect(page.url()).toBe('https://reading.test/');
+      await activate(selected);
+      expect(await selected.isChecked()).toBe(false);
+      await activate(row.getByRole('link', { name: 'A. Author' }));
+      expect(new URL(page.url()).hash).toBe('#author');
+      await activate(row.getByRole('link', { name: 'Reading' }));
+      expect(new URL(page.url()).hash).toBe('#reading');
+      const next = row.getByRole('button', { name: 'Next chapter' });
+      expect((await next.boundingBox())!.height).toBeGreaterThanOrEqual(24);
+      await activate(next);
+      expect(await row.getByRole('progressbar', { name: 'Chapter 3' }).getAttribute('aria-valuenow')).toBe('75');
 
-test("a shelf list row's vertical cover is at least 72 px wide on a phone and 96 px from sm up, and the row height follows the cover instead of a fixed height", () => {
-  const html = renderToStaticMarkup(
-    createElement(ShelfList, {
-      children: createElement(ShelfListRow, { href: '/book', cover, title: 'Book', labels }),
-    }),
-  );
-  expect(html).toContain('w-[72px]');
-  expect(html).toContain('sm:w-24');
-  expect(html).toMatch(/<div\b[^>]*data-slot="cover"[^>]*data-ratio="5:7"[^>]*data-size="fill"/);
-  const frame = html.match(/<div\b[^>]*data-slot="aspect-ratio"[^>]*>/)?.[0];
-  expect(frame).toContain(`style="--ratio:${5 / 7}"`);
-  expect(frame).toContain('aspect-(--ratio)');
-  expect(html.match(/<li\b[^>]*>/)?.[0]).not.toMatch(/(?:^|[\s:"])h-(?:\d|\[)/);
-  expect(html).not.toContain('divide-y');
-});
+      const actions = row.getByRole('button', { name: 'Book actions' });
+      await activate(actions);
+      const panel = page.getByRole(touch ? 'dialog' : 'menu');
+      await panel.waitFor();
+      if (touch) {
+        await panel.locator('[data-slot="drawer-swipe-handle"]').waitFor();
+        const body = panel.locator('[data-slot="bottom-sheet-body"]');
+        expect(await body.evaluate((el) => parseFloat(getComputedStyle(el).paddingBottom))).toBeGreaterThanOrEqual(16);
+        await activate(panel.getByRole('button', { name: 'Terminé' }));
+        await panel.waitFor({ state: 'hidden' });
+        await activate(actions);
+      }
+      await activate(panel.getByRole(touch ? 'button' : 'menuitem', { name: 'Save for later' }));
+      await panel.waitFor({ state: 'hidden' });
+      expect(await page.locator('output').innerText()).toBe('Saved');
+      expect(await selected.isChecked()).toBe(false);
+      expect(new URL(page.url()).hash).toBe('#reading');
+
+      const card = page.getByRole('article');
+      expect((await card.boundingBox())!.width).toBeLessThanOrEqual(120);
+      const surface = await card.evaluate((el) => {
+        const style = getComputedStyle(el);
+        return [style.backgroundColor, style.borderWidth, style.boxShadow];
+      });
+      expect(surface).toEqual(['rgba(0, 0, 0, 0)', '0px', 'none']);
+      const placeholder = card.locator('[data-slot="cover-placeholder-title"]');
+      const colour = await placeholder.evaluate((el) => getComputedStyle(el).color);
+      await page.evaluate(() => document.documentElement.classList.add('dark'));
+      expect(await placeholder.evaluate((el) => getComputedStyle(el).color)).toBe(colour);
+      await activate(card.getByRole('link', { name: 'Series' }));
+      await activate(card.getByRole('button', { name: 'Restart' }));
+      expect(new URL(page.url()).hash).toBe('#series');
+      expect(await row.getByRole('progressbar', { name: 'Chapter 1' }).getAttribute('aria-valuenow')).toBe('25');
+      const related = page.getByRole('list', { name: 'Related works' });
+      const reveal = related.getByRole('button', { name: 'Show cover' });
+      const film = related.getByRole('listitem').filter({ has: page.getByRole('link', { name: 'Film adaptation' }) });
+      const poster = film.locator('[data-slot="cover"]');
+      expect((await poster.boundingBox())!.width).toBe(width === 390 ? 128 : 192);
+      expect(await poster.locator('img').count()).toBe(0);
+      expect((await reveal.boundingBox())!.height).toBeGreaterThanOrEqual(24);
+      await activate(reveal);
+      const artwork = poster.locator('img');
+      await artwork.waitFor();
+      expect(await artwork.evaluate((el) => getComputedStyle(el).objectFit)).toBe('contain');
+      const backdrop = poster.locator('[data-slot="cover-backdrop"]');
+      expect(await backdrop.evaluate((el) => getComputedStyle(el).filter)).toContain('blur(');
+      expect(new URL(page.url()).hash).toBe('#series');
+
+      const item = related.getByRole('listitem', { name: 'Translation, item 2' });
+      const portrait = item.locator('[data-slot="cover"]');
+      expect((await portrait.boundingBox())!.width).toBe(width === 390 ? 72 : 96);
+      const text = item.locator('[data-content-item-slot="metadata"]');
+      const lines = await text.evaluate((el) => el.clientHeight / parseFloat(getComputedStyle(el).lineHeight));
+      expect(lines).toBeCloseTo(4, 1);
+      expect(await item.evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+      const inspect = item.getByRole('button', { name: 'Inspect: Translation, item 2' });
+      await activate(inspect);
+      await item.getByText('Translator notes').waitFor();
+      expect(new URL(page.url()).hash).toBe('#series');
+      await page.close();
+    }
+  } finally {
+    await browser.close();
+  }
+}, 120_000);

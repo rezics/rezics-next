@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
-import { id, selected } from '../src/stories/exact-revision/fixture';
+import { id, selected } from '../src/stories/community/publishing-and-revisions/exact-revision/fixture';
 import { PostHistoryLifetime, type HistoryPage } from '../src/threads/post-history-lifetime';
 import { loadPostHistoryPage } from '../src/threads/post-history-read';
 

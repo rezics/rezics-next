@@ -62,7 +62,7 @@ function render(state: RealmDiscoveryState, locale = 'en') {
   );
 }
 
-test('Realm discovery composes supplied cards as shared ContentItem rows with native destinations and attribution', () => {
+test('Realm discovery rows retain native destinations and omit image credits', () => {
   const markup = render({ kind: 'ready', realms: [realm, initialsRealm], next: 'next-page' }, 'unsupported-locale');
   const rows = [...markup.matchAll(/<li\b[^>]*data-slot="list-row"[^>]*>[\s\S]*?<\/li>/gu)].map((match) => match[0]);
 
@@ -88,11 +88,9 @@ test('Realm discovery composes supplied cards as shared ContentItem rows with na
   expect(rows[0]).toContain('background-color:#aabbcc');
   expect(rows[0]).toContain('object-position:25% 75%');
   expect(rows[0]).toContain(`/media/${realm.avatar!.id}/webp-160`);
-  expect(markup).toContain('Garden contributor');
-  expect(markup).toContain('href="https://commons.wikimedia.org/wiki/File:Garden.jpg"');
-  expect(markup).toContain('Original photograph');
-  expect(markup).toContain('CC BY-SA 4.0');
-  expect(markup).toContain('rel="noopener noreferrer nofollow"');
+  expect(markup).not.toContain('Garden contributor');
+  expect(markup).not.toContain('https://commons.wikimedia.org/wiki/File:Garden.jpg');
+  expect(markup).not.toContain('CC BY-SA 4.0');
 
   expect(rows[1]).toContain(`href="/en/realms/${encodeURIComponent(initialsRealm.realmId)}"`);
   expect(rows[1]).toContain('data-slot="realm-discovery-initials"');
@@ -177,6 +175,7 @@ test('the directory names the applied period and keeps public actions separate t
     expect(pending).toContain('aria-busy="true"');
     expect(pending).toContain('disabled=""');
     expect(pending).not.toContain('private-frontier');
+    expect(pending).not.toContain('Garden contributor');
     expect(pending).not.toContain('<time');
     expect(pending).not.toContain('data-slot="skeleton"');
     const closed = section({ kind: 'closed' });

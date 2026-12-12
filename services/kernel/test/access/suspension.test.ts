@@ -1,5 +1,4 @@
 import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test';
-import { decodeJwt, importJWK, SignJWT } from 'jose';
 import { authoritativeTimeValue } from '../../src/command/command.ts';
 import { createGrantCommands } from '../../src/access/grant-commands.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
@@ -18,7 +17,6 @@ let db: Resources['db'];
 let access: Resources['access'];
 let lifecycle: Resources['lifecycle'];
 let kernel: Resources['kernel'];
-let signingKey: Resources['signingKey'];
 let root: Awaited<ReturnType<typeof person>>;
 let grantor: typeof root;
 let recipient: typeof root;
@@ -34,7 +32,7 @@ const inputFor = (accountId: string, actions = ['account:suspend']) => ({
 });
 
 beforeAll(async () => {
-  ({ db, access, lifecycle, kernel, signingKey } = await fixture.start());
+  ({ db, access, lifecycle, kernel } = await fixture.start());
   grants = createGrantCommands({ pool: db.pool, access, managementAction: 'access:grant' });
   root = await person('grant_root');
   grantor = await person('grant_grantor');
@@ -131,17 +129,7 @@ test('native Auth and mounted platform suspension commit the real terminal state
 test('the mounted action checks Global Context at the sole clock and independently denies actor, scope and principal ceilings', async () => {
   const target = await person('ceilings_target');
   const noScope = await issue('grant_root@suspension.test', ['context:create']);
-  const requestId = newId(routeOf(recipient.accountId)!);
-  await db.admin.query(
-    `INSERT INTO access.principal_assignment(route,principal_id,creator_principal_id,request_id,assigned_actor_id,valid,transaction_id) VALUES($1,$2,$2,$3,$4,'(,)',$5)`,
-    [routeOf(recipient.accountId), recipient.accountId, requestId, root.accountId, Bun.randomUUIDv7()],
-  );
-  const delegated = await new SignJWT({
-    ...decodeJwt<Record<string, unknown>>(root.bearer),
-    requested_by: `urn:rezics:request:${recipient.accountId}:${requestId}`,
-  })
-    .setProtectedHeader({ alg: 'ES256', kid: signingKey.kid, typ: 'at+jwt' })
-    .sign(await importJWK(signingKey, 'ES256'));
+  const delegated = await fixture.delegatedBearer(root, recipient.accountId);
   for (const bearer of [recipient.bearer, noScope, delegated]) {
     const before = await effects();
     const row = await account(target.accountId);

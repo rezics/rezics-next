@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
@@ -42,12 +43,8 @@ const { Window } = await import(
 const window = new Window({ url: 'https://site.test/en/curate/presentation', width: 390, height: 844 });
 // Happy DOM has no layout for the editor’s drag hit testing.
 Object.defineProperty(window.document, 'elementsFromPoint', { value: () => [] });
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
+const restoreDomGlobals = installLayoutGlobals(window, {
   localStorage: window.localStorage,
-  HTMLElement: window.HTMLElement,
   HTMLButtonElement: window.HTMLButtonElement,
   ShadowRoot: window.ShadowRoot,
   CSS: window.CSS,
@@ -61,31 +58,15 @@ const globals = {
   KeyboardEvent: window.KeyboardEvent,
   HTMLTextAreaElement: window.HTMLTextAreaElement,
   HTMLIFrameElement: window.HTMLIFrameElement,
-  Element: window.Element,
-  Node: window.Node,
-  Document: window.Document,
-  DocumentFragment: window.DocumentFragment,
-  MutationObserver: window.MutationObserver,
-  ResizeObserver: window.ResizeObserver,
-  getComputedStyle: window.getComputedStyle.bind(window),
-  requestAnimationFrame: window.requestAnimationFrame.bind(window),
-  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
   matchMedia: window.matchMedia.bind(window),
   scrollTo: window.scrollTo.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
 afterAll(async () => {
   mock.restore();
   await window.happyDOM.close();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 
 async function mountedEditors() {
@@ -267,8 +248,6 @@ test('simultaneous presentation editors own their labels, exact choices, keyboar
     const savedSummary = h.panel(0).querySelector('summary')!;
     await act(async () => h.user.tab());
     expect(h.window.document.activeElement).toBe(savedSummary);
-    expect(savedSummary.className).toContain('focus-visible:ring-2');
-    expect(savedSummary.className).toContain('min-h-11');
     expect(savedSummary.closest('details')!.open).toBe(false);
     await h.click(savedSummary);
     expect(savedSummary.closest('details')!.open).toBe(true);
@@ -287,15 +266,9 @@ test('simultaneous presentation editors own their labels, exact choices, keyboar
     await h.select(0, m.curation_view(), m.subject_details());
     expect(h.selectedLabel(0, m.curation_template())).toBe(`${m.curation_type()}: ${longType}`);
     expect(h.selectedLabel(0, m.curation_view())).toBe(m.subject_details());
-    const template = h.control(0, m.curation_template());
-    const description = h.window.document.getElementById(template.getAttribute('aria-describedby')!)!;
-    expect(description.textContent).toBe(`${m.curation_type()}: ${longType}`);
-    expect(description.closest('details')).toBeNull();
-    expect(description.className).toContain('[overflow-wrap:anywhere]');
     expect(h.selectedLabel(1, m.curation_template())).toBe(m.curation_generic());
     expect(h.selectedLabel(1, m.curation_view())).toBe(m.subject_overview());
     await h.closeEditor(0);
-    expect(h.button(0, m.rw_editions_edit_view()).className).toContain('whitespace-normal');
 
     await h.select(1, m.curation_template(), `${m.curation_route()}: ${longRoute}`);
     expect(h.selectedLabel(1, m.curation_template())).toBe(`${m.curation_route()}: ${longRoute}`);
@@ -307,8 +280,8 @@ test('simultaneous presentation editors own their labels, exact choices, keyboar
     expect(h.control(1, m.curation_key()).value).toBe(addedRoute);
     expect(h.selectedLabel(0, m.curation_scope())).toBe(m.curation_type());
     expect(h.control(0, m.curation_key()).value).toBe('');
-    const keyDescription = h.control(1, m.curation_key()).getAttribute('aria-describedby')!.split(' ').at(-1)!;
-    expect(h.window.document.getElementById(keyDescription)!.textContent).toBe(addedRoute);
+    const keyDescription = h.control(1, m.curation_key()).getAttribute('aria-describedby')!;
+    expect(h.window.document.getElementById(keyDescription)!.textContent).toBe(m.curation_add_help());
     const add = h.button(1, m.curation_add());
     add.focus();
     expect(h.window.document.activeElement).toBe(add);
@@ -317,6 +290,7 @@ test('simultaneous presentation editors own their labels, exact choices, keyboar
     expect(h.control(1, m.curation_key()).value).toBe('');
     expect(await h.options(1, m.curation_scope())).toEqual([m.curation_base(), m.curation_type(), m.curation_route()]);
     await h.select(1, m.curation_scope(), m.curation_base());
+    expect(h.window.document.getElementById(keyDescription)!.textContent).toBe(m.curation_add_hint());
     await h.type(1, 'schema:Thing');
     await h.click(h.button(1, m.curation_add()));
     expect(h.selectedLabel(1, m.curation_template())).toBe(`${m.curation_base()}: schema:Thing`);
@@ -325,7 +299,7 @@ test('simultaneous presentation editors own their labels, exact choices, keyboar
     expect(h.selectedLabel(0, m.curation_view())).toBe(m.subject_details());
     await h.closeEditor(1);
     await h.select(1, m.curation_template(), `${m.curation_route()}: ${addedRoute}`);
-    await h.settle(() => !!h.panel(1).querySelector('select'));
+    await h.settle(() => !!h.panel(1).querySelector(`section[aria-label="${m.curation_editor()}"]`));
     h.uniqueIds();
     for (const index of [0, 1])
       expect(

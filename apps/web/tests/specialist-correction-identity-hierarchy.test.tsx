@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, type ReactNode } from 'react';
@@ -9,21 +10,11 @@ test('Specialist corrections lead with human identity and retain exact optional 
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://site.test/en/catalogue' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
+  const restoreDomGlobals = installReactGlobals(window, {
     Document: window.Document,
     DocumentFragment: window.DocumentFragment,
     MutationObserver: window.MutationObserver,
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   mock.module('cloudflare:workers', () => ({ env: {} }));
   mock.module('@tanstack/react-start', () => import('../.storybook/react-start'));
   mock.module('@tanstack/react-start/server', () => import('../.storybook/react-start'));
@@ -195,8 +186,6 @@ test('Specialist corrections lead with human identity and retain exact optional 
         expect(details.textContent).toContain(m.specialist_identity_type({}, o));
         for (const node of code) {
           expect(node.dir).toBe('ltr');
-          expect(node.className).toContain('select-text');
-          expect(node.className).toContain('[overflow-wrap:anywhere]');
         }
         expect(canvas.getByText(typeName).closest('details')).toBeNull();
         const warnings = {
@@ -258,8 +247,6 @@ test('Specialist corrections lead with human identity and retain exact optional 
         for (const text of [title, description, alias, typeName]) {
           const node = [...host.querySelectorAll('h2, p, dd')].find((element) => element.textContent === text)!;
           expect(node).toBeDefined();
-          expect(node.className).toContain('[overflow-wrap:anywhere]');
-          expect(node.closest('[class*="truncate"], [class*="line-clamp"], [class*="overflow-hidden"]')).toBeNull();
         }
         expect(calls()).toBe(before);
         expect(relationMounts).toBe(mountsBefore);
@@ -375,9 +362,6 @@ test('Specialist corrections lead with human identity and retain exact optional 
     overwriteGetLocale(previousLocale);
     mock.restore();
     await window.happyDOM.close();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 });

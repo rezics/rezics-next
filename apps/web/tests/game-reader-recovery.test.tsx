@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement } from 'react';
@@ -21,22 +22,12 @@ async function ui() {
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://site.example/en/subjects/game/harbour-game' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
+  const restoreDomGlobals = installReactGlobals(window, {
     Event: window.Event,
     MouseEvent: window.MouseEvent,
     MutationObserver: window.MutationObserver,
     getComputedStyle: window.getComputedStyle.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const { createRoot } = await import('react-dom/client');
   const host = document.createElement('div');
   document.body.append(host);
@@ -68,10 +59,7 @@ async function ui() {
     await act(async () => root.unmount());
     client.clear();
     host.remove();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
     await window.happyDOM.close();
   };
   return { host, client, render, click, close };
@@ -118,7 +106,7 @@ test('Previous revisits accepted native addresses, Retry keeps the failed addres
       (node) => node.textContent === m.game_reader_previous(),
     )!;
     expect(previous.disabled).toBe(true);
-    await mounted.click(m.game_reader_start());
+    await mounted.click(m.game_reader_refresh());
     defer = true;
     await mounted.click(m.work_parts_more());
     expect(mounted.host.textContent).toContain(m.game_reader_requested());
@@ -136,7 +124,7 @@ test('Previous revisits accepted native addresses, Retry keeps the failed addres
     await act(async () => {
       deliver!(first);
     });
-    expect(previous.isConnected).toBe(true);
+    expect(mounted.host.textContent).toContain(m.game_reader_first_window());
   } finally {
     await mounted.close();
   }
@@ -167,7 +155,7 @@ test('eight previous addresses evict oldest first and explicit revisits still co
     await mounted.click(m.game_reader_previous());
     expect(calls.length).toBe(fence);
     expect(mounted.host.textContent).toContain(m.game_reader_window_restart());
-    await mounted.click(m.game_reader_start());
+    await mounted.click(m.game_reader_refresh());
     expect(calls.at(-1)).toEqual(fixture.address);
   } finally {
     await mounted.close();
@@ -201,7 +189,7 @@ test('equal-success replacement drops selection and reveal consent; tab return a
       link.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
     });
     const other = Array.from(mounted.host.querySelectorAll('button')).find(
-      (node) => node.textContent === m.game_reader_start(),
+      (node) => node.textContent === m.game_reader_refresh(),
     )!;
     await act(async () => {
       other.focus();
@@ -211,7 +199,7 @@ test('equal-success replacement drops selection and reveal consent; tab return a
     await mounted.click(m.game_reader_close_inspection());
     expect(document.activeElement?.textContent).toBe(m.game_reader_inspect());
     await mounted.click(m.game_reader_inspect());
-    await mounted.click(m.game_reader_start());
+    await mounted.click(m.game_reader_refresh());
     expect(mounted.host.querySelector('[data-slot="game-edition-inspection"]')).toBeNull();
     expect(mounted.host.textContent).toContain('Harbour trial');
     fixture.first.links[0]!.assertion!.qualifiers.push({
@@ -222,7 +210,7 @@ test('equal-success replacement drops selection and reveal consent; tab return a
     await mounted.render({ ...props, source: {}, transport: async () => hidden });
     await mounted.click(m.thread_reveal_spoiler());
     await mounted.click(m.game_reader_inspect());
-    await mounted.click(m.game_reader_start());
+    await mounted.click(m.game_reader_refresh());
     expect(mounted.host.querySelector('[data-slot="game-edition-inspection"]')).toBeNull();
     expect(mounted.host.querySelector(`a[href*="${editionId}"]`)).toBeNull();
   } finally {
@@ -290,7 +278,7 @@ test('preparation keeps the pending read; retirement removes facts and old resul
   }
 });
 
-test('invalid admission offers distinct deliberate Start and safe Details without an implicit read', async () => {
+test('invalid admission offers retry and safe Details without an implicit read', async () => {
   const mounted = await ui();
   try {
     const fixture = gameExample();
@@ -307,7 +295,7 @@ test('invalid admission offers distinct deliberate Start and safe Details withou
     expect(mounted.host.textContent).not.toContain(m.game_reader_unavailable());
     expect(mounted.host.querySelector('a[href*="/details"]')).not.toBeNull();
     expect(mounted.host.querySelector('a[href*="/edit"]')).toBeNull();
-    await mounted.click(m.game_reader_start());
+    await mounted.click(m.album_tracks_retry());
     expect(fixture.calls.length).toBe(2);
     expect(mounted.host.textContent).toContain('Harbour trial');
   } finally {

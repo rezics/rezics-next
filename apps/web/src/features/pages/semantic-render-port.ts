@@ -16,9 +16,6 @@ export type WorkTagReadingProps = {
   spoilerThreshold: number;
   currentHref?: string | undefined;
   realm?: string | undefined;
-  returnToFor?:
-    | ((selection: { property: string; statement: string; spoiler: 0 | 1 | 2; focus: 'browse' | 'evidence' }) => string)
-    | undefined;
 };
 
 export type RecipeCurrentVisitReturnProps = {

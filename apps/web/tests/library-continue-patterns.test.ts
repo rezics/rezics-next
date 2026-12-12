@@ -39,7 +39,7 @@ const { createMemoryHistory, createRootRoute, createRouter, RouterProvider } = a
 const { RecentSearchBinding } = await import('../src/session/recent-search-binding');
 const { performanceAmbientTree } = await import('./performance-ambient');
 const { AppShell } = await import('../src/shell/shell');
-const { ContinueExample, continueExamples } = await import('../src/stories/library-continue/example');
+const { ContinueExample, continueExamples } = await import('../src/stories/library/continue/example');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 setLocale('en', { reload: false });
 

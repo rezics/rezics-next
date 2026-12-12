@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { createElement } from 'react';
+import { renderedDocument } from './support/rendered-document';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
   LibraryNavigation,
@@ -30,18 +31,17 @@ test('My ratings has one signed-in Library navigation contribution in every loca
   for (const locale of locales) expect(entry.label({ locale, pathname: '/library/ratings' })).toBeTruthy();
 });
 
-function expectSelectorName(navigation: string, visibleTitle: string): string[] {
-  const button = navigation.match(/<button\b[^>]*>[\s\S]*?<\/button>/)?.[0];
-  expect(button).toBeDefined();
-  const labelIds = button!.match(/aria-labelledby="([^"]+)"/)?.[1]?.split(' ');
-  expect(labelIds).toHaveLength(2);
-  expect(button).toContain(
-    renderToStaticMarkup(createElement('span', { id: labelIds![0], className: 'truncate' }, visibleTitle)),
-  );
-  expect(button).toContain(
-    renderToStaticMarkup(createElement('span', { id: labelIds![1], className: 'sr-only' }, m.library_nav_selector())),
-  );
-  return labelIds!;
+function expectSelectorName(navigation: string, visibleTitle: string) {
+  const document = renderedDocument(navigation);
+  const buttons = document.querySelectorAll('button');
+  expect(buttons).toHaveLength(1);
+  const selector = buttons[0]!;
+  const labelIds = selector.getAttribute('aria-labelledby')!.split(/\s+/);
+  expect(new Set(labelIds).size).toBe(2);
+  const [title, purpose] = labelIds.map((id) => document.getElementById(id)!);
+  expect(title!.textContent).toBe(visibleTitle);
+  expect(title!.closest('[hidden], [aria-hidden="true"], .sr-only')).toBeNull();
+  expect(purpose!.textContent).toBe(m.library_nav_selector());
 }
 
 test('desktop rail shows eight shortcuts, keeps unavailable identities and offers one All Collections link', () => {
@@ -88,7 +88,6 @@ test('desktop rail shows eight shortcuts, keeps unavailable identities and offer
     );
     expect(html.match(/data-library-pin=/g)).toHaveLength(8);
     expect(html.match(/href="\/en\/library\/collections"/g)).toHaveLength(1);
-    expect(html).not.toContain('overflow-x-auto');
     expectSelectorName(html, m.library_more());
     expect(html).toContain(m.library_nav_all_collections());
     expect(html).not.toContain(`href="/en/collections/collection-${unavailableIndex}"`);
@@ -166,7 +165,6 @@ test('Shared Library selector accessible name includes actual selected visible t
         );
         expectSelectorName(html, typeof current === 'object' ? title : m.library_more());
         if (typeof current === 'string') expect(html).toContain(renderToStaticMarkup(title));
-        expect(html.match(/<button\b/g)).toHaveLength(1);
       }
     }
   } finally {
@@ -199,9 +197,7 @@ test('selected overflow and unavailable pins retain actual titles, current desti
       createElement(LibraryNavigation, { current, pins, collections: [], locale: 'en' }),
     );
     expect(html).not.toContain('data-shell-context-navigation');
-    const labelIds = expectSelectorName(html, title);
-    expect(new Set(labelIds).size).toBe(2);
-    expect(html.match(/<button\b/g)).toHaveLength(1);
+    expectSelectorName(html, title);
     const { primary, pinned, tools, overflow } = libraryNavigationEntries(current, pins, [], 'en');
     const selected = [...primary, ...pinned, ...tools, ...overflow].filter((entry) => entry.current);
     expect(selected).toHaveLength(1);
@@ -307,13 +303,8 @@ test('navigation notices keep pin precedence and distinguish empty, preparing an
       ];
       for (const [props, text] of cases) {
         const html = renderToStaticMarkup(createElement(LibraryNavigationNotice, props));
-        expect(html).toBe(
-          text === null
-            ? ''
-            : renderToStaticMarkup(
-                createElement('p', { role: 'status', className: 'text-sm text-muted-foreground' }, text),
-              ),
-        );
+        if (text === null) expect(html).toBe('');
+        else expect(renderedDocument(html).querySelector('[role="status"]')?.textContent).toBe(text);
       }
     }
   } finally {

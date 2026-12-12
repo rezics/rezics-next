@@ -256,7 +256,7 @@ test('Literary creation metadata recovery admits one read and orients only curre
           return;
         }
         await until(() => !!host.querySelector('[role="alert"]'));
-        const opener = button(host, m.correction_retry());
+        const opener = button(host, m.catalogue_create_retry());
         opener.focus();
         const event = new host.ownerDocument.defaultView!.MouseEvent('click', {
           bubbles: true,
@@ -286,7 +286,7 @@ test('Literary creation metadata recovery admits one read and orients only curre
         );
         if (outcome === 'refused' || outcome === 'rejected') {
           await until(() => !!host.querySelector('[role="alert"]'));
-          expect(button(host, m.correction_retry())).toBe(opener);
+          expect(button(host, m.catalogue_create_retry())).toBe(opener);
           expect(opener.getAttribute('aria-disabled')).toBe('false');
           expect(host.ownerDocument.activeElement).toBe(opener);
         } else if (outcome !== 'caller') {

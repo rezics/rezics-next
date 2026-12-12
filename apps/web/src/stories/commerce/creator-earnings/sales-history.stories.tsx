@@ -96,6 +96,11 @@ export const History: Story = {
     const openComparison = view.getByRole('button', { name: m.creator_review_compare() });
     await userEvent.click(openComparison);
     await expect(view.getByText(m.creator_review_comparison_currencies())).toBeVisible();
+    const details = view.getAllByText(m.creator_review_historical_detail(), { selector: 'summary' });
+    await expect(details).toHaveLength(2);
+    await userEvent.click(details[0]!);
+    await expect(details[0]!.closest('details')).toHaveTextContent(creatorSaleFixture.createdAt);
+    await expect(details[1]!.closest('details')).not.toHaveAttribute('open');
     await userEvent.keyboard('{Escape}');
     await expect(openComparison).toHaveFocus();
     await userEvent.type(search, ' missing');

@@ -1,9 +1,15 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
-import type { Locator } from 'playwright';
+import { m } from '../../src/paraglide/messages.js';
 import { expect as playExpect } from 'playwright/test';
+import { chooseBrowserSelect } from '../support/browser-select.ts';
+import {
+  addCitationPart,
+  creationPosts,
+  expectExactCreationRetry,
+  loseCreationResponse,
+} from './catalogue-creation-fixture.ts';
 import { hydrate, readPublicStatements } from './catalogue-relations-fixture.ts';
 import { startCatalogueStoryArcFixture, type NativeStoryArcFixture } from './catalogue-story-arc-fixture.ts';
-import type { NativeKernelRequest } from './stack.ts';
 
 setDefaultTimeout(900_000);
 
@@ -16,21 +22,6 @@ beforeAll(async () => {
 }, 300_000);
 
 afterAll(async () => fixture?.close(), 180_000);
-
-async function addCitationPart(group: Locator, property: string, label: RegExp, value: string) {
-  await group.getByLabel('Add citation part', { exact: true }).selectOption(property);
-  await group.getByRole('button', { name: 'Add', exact: true }).click();
-  const part = group.locator('div[data-statement-addition]').filter({ hasText: label }).last();
-  await part.getByRole('textbox').fill(value);
-}
-
-function createPosts(label: string): NativeKernelRequest[] {
-  return fixture.stack.kernelRequests().filter((request) => {
-    if (request.fixtureRequest || request.method !== 'POST' || request.url !== '/v1/subjects' || !request.body)
-      return false;
-    return (JSON.parse(request.body) as { labels?: Record<string, string> }).labels?.en === label;
-  });
-}
 
 test('creates cited StoryArc evidence, repairs a native nested diagnostic, and resolves unknown delivery exactly', async () => {
   const token = crypto.randomUUID().slice(0, 8);
@@ -54,70 +45,52 @@ test('creates cited StoryArc evidence, repairs a native nested diagnostic, and r
   await page.getByRole('textbox', { name: 'Name', exact: true }).nth(1).fill(alternate);
   await page.getByRole('textbox', { name: 'Aliases (optional)' }).nth(1).fill(`別名 ${token}`);
 
-  await page.getByLabel('Initial fact property', { exact: true }).selectOption('schema:url');
+  await chooseBrowserSelect(page.getByRole('combobox', { name: 'Initial fact property', exact: true }), 'URL');
   await page.getByRole('button', { name: 'Add URL', exact: true }).click();
-  const urlRow = form.locator('fieldset[id^="story-arc-initial-fact-"]').filter({ hasText: 'URL' }).first();
-  await urlRow.locator('[id$="-fact"]').getByRole('textbox', { name: 'URL', exact: true }).fill(statementUrl);
+  const urlRow = form.getByRole('group', { name: 'URL', exact: true });
+  const url = urlRow.locator('[id$="-fact"]').getByRole('textbox', { name: 'URL', exact: true });
+  await url.fill(statementUrl);
   const urlCitation = urlRow.locator('section[id$="-references"]').getByRole('group', { name: /Citations 1/ });
   await urlCitation.getByLabel('URL', { exact: true }).fill(citation);
-  await addCitationPart(urlCitation, 'wdt:P648', /Open Library ID/i, `OL${token}W`);
-  await addCitationPart(urlCitation, 'schema:inLanguage', /language/i, 'en');
+  await addCitationPart(urlCitation, 'Open Library ID', `OL${token}W`);
+  await addCitationPart(urlCitation, 'language', 'en');
 
-  await page.getByLabel('Initial fact property', { exact: true }).selectOption('schema:sameAs');
-  await page.getByRole('button', { name: /Add same as/i }).click();
-  const sameAsRow = form
-    .locator('fieldset[id^="story-arc-initial-fact-"]')
-    .filter({ hasText: /same as/i })
-    .first();
+  await chooseBrowserSelect(page.getByRole('combobox', { name: 'Initial fact property', exact: true }), 'exact match');
+  await page.getByRole('button', { name: 'Add exact match', exact: true }).click();
+  const sameAsRow = form.getByRole('group', { name: 'exact match', exact: true });
   await sameAsRow.locator('[id$="-fact"]').getByRole('textbox', { name: 'URL', exact: true }).fill(externalUrl);
   await urlRow.getByRole('button', { name: /Reuse this reference/ }).click();
   const reuse = page.locator('[data-fact-reuse]');
   await reuse.getByRole('checkbox').check();
   await reuse.getByRole('button', { name: 'Copy onto selected drafts', exact: true }).click();
 
-  const submit = page.getByRole('button', { name: 'Create subject', exact: true });
+  const submit = page.getByRole('button', { name: m.catalogue_create_submit(), exact: true });
   await submit.click();
-  const review = page.getByRole('region', { name: 'Review this story arc' });
+  const review = page.getByRole('region', { name: m.story_arc_create_review_title() });
   await playExpect(review).toBeVisible();
   await playExpect(review).toContainText(alternate);
   await playExpect(review).toContainText(citation);
   await playExpect(review).toContainText(`OL${token}W`);
   await submit.click();
 
-  const repair = page.getByRole('link', { name: /Value/ }).last();
+  const repair = page.getByRole('link', { name: /Value/ });
   await playExpect(repair).toBeVisible();
   const targetId = decodeURIComponent((await repair.getAttribute('href'))!.slice(1));
   await repair.click();
-  expect(await page.evaluate(() => document.activeElement?.id)).toBe(targetId);
-  await page.locator(`[id="${targetId}"]`).fill(correctedUrl);
+  await playExpect(url).toHaveAttribute('id', targetId);
+  await playExpect(url).toBeFocused();
+  await url.fill(correctedUrl);
 
   await submit.click();
   await playExpect(review).toBeVisible();
-  let droppedResponse: { status: number; body: string } | undefined;
-  const dropFirstCreateResponse = async (route: import('playwright').Route) => {
-    if (!droppedResponse && route.request().method() === 'POST') {
-      const response = await route.fetch();
-      droppedResponse = { status: response.status(), body: await response.text() };
-      await route.abort('failed');
-      return;
-    }
-    await route.continue();
-  };
-  await page.route('**/_serverFn/**', dropFirstCreateResponse);
-  await submit.click();
-  await page.getByRole('button', { name: 'Retry', exact: true }).waitFor({ state: 'visible' });
-  await page.getByRole('button', { name: 'Retry', exact: true }).click();
-  await playExpect(page.getByRole('status').filter({ hasText: 'Subject created.' })).toBeVisible();
-  await page.unroute('**/_serverFn/**', dropFirstCreateResponse);
+  await loseCreationResponse(page, label, () => submit.click());
+  await page.getByRole('button', { name: m.catalogue_create_retry(), exact: true }).click();
+  await playExpect(page.getByRole('status').filter({ hasText: m.catalogue_create_created() })).toBeVisible();
 
-  expect(droppedResponse?.status).toBe(200);
-  await fixture.stack.syncKernelRequests();
-  const posts = createPosts(label);
-  expect(posts).toHaveLength(3);
+  const posts = await creationPosts(fixture.stack, label);
   expect(posts[0]?.responseStatus).toBe(422);
-  expect(posts[1]?.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/i);
-  expect(posts[2]?.idempotencyKey).toBe(posts[1]?.idempotencyKey);
-  expect(posts[2]?.body).toBe(posts[1]?.body);
+  expect(posts[1]?.idempotencyKey).not.toBe(posts[0]?.idempotencyKey);
+  expectExactCreationRetry(posts.slice(1));
   const item = JSON.parse(posts[1]!.body!) as {
     type: string;
     labels: Record<string, string>;

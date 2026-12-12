@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { dirname } from 'node:path';
@@ -7,20 +8,11 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const browser = new Window({ url: 'https://site.test/en/moderation/workbench' });
-const globals = {
-  window: browser,
-  document: browser.document,
-  navigator: browser.navigator,
-  HTMLElement: browser.HTMLElement,
-  Element: browser.Element,
-  Node: browser.Node,
+const restoreDomGlobals = installReactGlobals(browser, {
   MutationObserver: browser.MutationObserver,
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const saved = Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 const { act } = await import('react');
+const { waitFor } = await import('@testing-library/dom');
 const { createRoot } = await import('react-dom/client');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const related = await import('../src/moderation/workbench-queue/read');
@@ -30,14 +22,14 @@ const { m } = await import('../src/paraglide/messages.js');
 
 afterAll(async () => {
   await browser.happyDOM.close();
-  for (const [key, descriptor] of saved)
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
+  restoreDomGlobals();
 });
 
-const scope = { kind: 'board', boardId: 'board-1' } as const;
+const scope = { kind: 'board', boardId: '01900000-0000-7000-8000-000000000001' } as const;
+const queuePath = `/v1/publication-places/${scope.boardId}/reports`;
 const search = related.workbenchSearch({
-  board: scope.boardId,
+  place: scope.boardId,
+  publicationKind: 'review',
   targetKind: 'post',
   order: 'oldest',
   cursor: 'exact-window',
@@ -55,7 +47,7 @@ const report = {
 } as const;
 const onPage = { ...report, id: 'on-page-report', reporterId: 'current-reporter' };
 
-function native(target: string = report.target.id, boardId: string = scope.boardId, denied = false) {
+function native(target: string = report.target.id, placeId: string = scope.boardId, denied = false) {
   const requests: URL[] = [];
   const client = createKernelClient('https://kernel.invalid', {
     fetch: (async (input, init) => {
@@ -65,14 +57,17 @@ function native(target: string = report.target.id, boardId: string = scope.board
       expect(request.method).toBe('GET');
       expect(request.headers.get('authorization')).toBe('Bearer prepared');
       expect(init?.cache).toBe('no-store');
-      if (url.pathname === '/v1/audiences/board-1/reports')
-        return Response.json({ reports: [report, onPage], next: 'next-page' });
+      if (url.pathname === queuePath) return Response.json({ reports: [report, onPage], next: 'next-page' });
       if (denied) return Response.json({ code: 'not_found' }, { status: 404 });
       return Response.json({
         report: { ...report, target: { kind: 'post', id: target } },
         inspection: {
           reportedRevision: { state: 'unavailable', value: null, destination: null },
-          currentTarget: { state: 'available', value: { id: target }, destination: { boardId } },
+          currentTarget: {
+            state: 'available',
+            value: { id: target },
+            destination: { placeId, threadId: 'review-thread' },
+          },
           viewer: { canDismiss: true, canTakeDown: true },
           relatedCases: [
             { id: 'older-report', outcome: 'withdrawn', createdAt: report.createdAt, resolvedAt: report.createdAt },
@@ -84,7 +79,7 @@ function native(target: string = report.target.id, boardId: string = scope.board
   return { client, requests };
 }
 
-test('a Workbench group shows an off-page report under the original Board window', async () => {
+test('a Workbench group shows an off-page report under the original review queue window', async () => {
   const { client: kernel, requests } = native();
   const loader = spyOn(related, 'loadWorkbenchRelatedReports').mockImplementation(async ({ data, signal }) => ({
     readerOrigin: origin,
@@ -98,6 +93,7 @@ test('a Workbench group shows an off-page report under the original Board window
       signal!,
     ),
   }));
+  loader.mockRejectedValueOnce(new Error('Private service diagnostic'));
   const client = new QueryClient();
   client.setQueryData(['session'], { state: 'signed-in', subject: 'moderator', csrfToken: null });
   const host = document.createElement('main');
@@ -133,14 +129,31 @@ test('a Workbench group shows an off-page report under the original Board window
     );
     expect(toggle).toBeDefined();
     await act(async () => toggle!.click());
+    await waitFor(() => expect(host.textContent).toContain(m.moderation_queue_error()), { container: host });
+    expect(host.textContent).not.toContain('Private service diagnostic');
+    expect(requests).toHaveLength(0);
+    const retry = [...host.querySelectorAll('button')].find((node) => node.textContent === m.moderation_queue_retry());
+    await act(async () => retry!.click());
+    await waitFor(() => expect(groupLink('older-report')).toBeDefined(), { container: host });
     const offPage = groupLink('older-report');
     expect(offPage?.pathname).toEndWith('/moderation/cases/older-report');
-    expect(new URL(offPage!.href).searchParams.get('boardId')).toBe(scope.boardId);
-    expect(new URL(offPage!.href).searchParams.get('cursor')).toBe('exact-window');
+    const address = new URL(offPage!.href);
+    expect(address.searchParams.get('boardId')).toBe(scope.boardId);
+    expect(address.searchParams.get('publicationKind')).toBe('review');
+    expect(address.searchParams.get('cursor')).toBe('exact-window');
     expect(groupLink(onPage.id)).toBeDefined();
+    expect(groupLink(report.id)).toBeUndefined();
+    expect(loader).toHaveBeenCalledTimes(2);
     expect(host.querySelectorAll('li[id^="workbench-case-"]')).toHaveLength(2);
-    expect(requests.map((url) => url.pathname)).toEqual(['/v1/audiences/board-1/reports', '/v1/reports/selected-report']);
-    expect(requests[0]?.searchParams.get('cursor')).toBe('exact-window');
+    expect(requests.map((url) => url.pathname)).toEqual([queuePath, '/v1/reports/selected-report']);
+    expect(Object.fromEntries(requests[0]!.searchParams)).toEqual({
+      kind: 'review',
+      status: 'pending',
+      order: 'oldest',
+      targetKind: 'post',
+      limit: '20',
+      cursor: 'exact-window',
+    });
     expect(requests[1]?.searchParams.get('includeRelatedCases')).toBe('true');
     expect(host.textContent).toContain('current-reporter');
   } finally {
@@ -151,10 +164,25 @@ test('a Workbench group shows an off-page report under the original Board window
   }
 });
 
-test('related case summaries stay hidden on target mismatch, wrong Board or refusal', async () => {
+test('a missing anchor on the captured page cannot trigger an exact or later-page read', async () => {
+  const { client, requests } = native();
+  const cases = await related.readWorkbenchRelatedReports(
+    client,
+    scope,
+    search,
+    'older-report',
+    'Bearer prepared',
+    origin,
+    new AbortController().signal,
+  );
+  expect(cases).toEqual([]);
+  expect(requests.map((url) => url.pathname)).toEqual([queuePath]);
+});
+
+test('related case summaries stay hidden on target mismatch, wrong place or refusal', async () => {
   for (const fixture of [
     native('different-post'),
-    native(report.target.id, 'different-board'),
+    native(report.target.id, 'different-place'),
     native(undefined, undefined, true),
   ]) {
     expect(

@@ -1,4 +1,5 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { StatementReferenceGroups } from '../catalogue/statement-reference-groups';
 import { ImportBatchItem, ImportBatchList } from './batch-list';
 import { ImportComparison, ImportComparisonSide } from './comparison';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
@@ -97,18 +98,13 @@ export function ProviderStatement({
           <NativeDisclosureSummary className="min-h-10 cursor-pointer content-center text-primary">
             {m.subject_sources({}, o)}
           </NativeDisclosureSummary>
-          <ul className="space-y-2">
-            {statement.references.map((reference, index) => (
-              <li key={index}>
-                {reference.parts.map((snak, part) => (
-                  <div key={part}>
-                    {pageText(row.related[snak.property.id]?.labels, locale).text || m.candidate_field({}, o)}:{' '}
-                    {value(snak)}
-                  </div>
-                ))}
-              </li>
-            ))}
-          </ul>
+          <StatementReferenceGroups
+            references={statement.references}
+            locale={locale}
+            label={(id) => pageText(row.related[id]?.labels, locale)}
+            value={value}
+            emptyGroup={m.value_reference_unavailable({}, o)}
+          />
         </details>
       )}
       <details className="min-w-0 text-xs text-muted-foreground">
@@ -263,6 +259,10 @@ export function ProviderReviewActions({
   const selected =
     selection.scope === scope && selection.page === pageAddress ? providerSelectionInScope(selection, scope) : [];
   const visible = page?.rows ?? [];
+  const canSelect = (row: ProviderDecisionRow) =>
+    page &&
+    providerRowIsSelectable(row, page.scope) &&
+    (providerRowAllows(row, 'accept') || providerRowAllows(row, 'reject'));
   function concealed(row: ProviderDecisionRow) {
     return (
       concealRows ||
@@ -283,6 +283,7 @@ export function ProviderReviewActions({
       )
     );
   }
+  const hasChoices = visible.some((row) => !concealed(row) && canSelect(row));
   if (
     confirmation &&
     (!page ||
@@ -453,7 +454,7 @@ export function ProviderReviewActions({
     >
       {page && visible.length > 0 && !concealRows && (
         <>
-          {visible.some((row) => !concealed(row)) && (
+          {hasChoices && (
             <>
               <div
                 ref={selectionHeading}
@@ -497,7 +498,7 @@ export function ProviderReviewActions({
                   {m.provider_clear({}, o)}
                 </Button>
                 <p className="w-full text-sm text-muted-foreground">
-                  {m.provider_visible_only({ limit: providerSelectionLimit }, o)} {m.prq_selection_help({}, o)}
+                  {m.provider_visible_only({ limit: providerSelectionLimit }, o)}
                 </p>
               </div>
             </>
@@ -538,9 +539,7 @@ export function ProviderReviewActions({
                           checked={checked}
                           disabled={
                             locked ||
-                            !row.reading?.ok ||
-                            !providerRowIsSelectable(row, page.scope) ||
-                            (!providerRowAllows(row, 'accept') && !providerRowAllows(row, 'reject')) ||
+                            !canSelect(row) ||
                             (!checked && selected.length >= providerSelectionLimit)
                           }
                           onCheckedChange={(value) => {
@@ -566,7 +565,7 @@ export function ProviderReviewActions({
               );
             })}
           </ul>
-          {selected.length > 0 && !locked && (
+          {selected.length > 0 && !locked && hasChoices && (
             <Button
               type="button"
               variant="outline"

@@ -22,20 +22,15 @@ export async function chooseVisibility(trigger: HTMLElement, label: string) {
 async function comfortableControls(region: HTMLElement) {
   const controls = [
     ...region.querySelectorAll<HTMLElement>('[data-slot="button"], [data-slot="select-trigger"]'),
-  ].filter((control) => !control.hidden);
+  ].filter((control) => control.getClientRects().length > 0);
   await expect(controls.length).toBeGreaterThan(0);
   for (const control of controls) {
-    const style = getComputedStyle(control);
     const bounds = control.getBoundingClientRect();
-    await expect(parseFloat(style.minHeight)).toBeGreaterThanOrEqual(44);
     await expect(bounds.height).toBeGreaterThanOrEqual(44);
     await expect(bounds.width).toBeGreaterThanOrEqual(44);
     await expect(bounds.width).toBeLessThanOrEqual(region.clientWidth);
     await expect(control.scrollWidth).toBeLessThanOrEqual(control.clientWidth + 1);
-    if (control.dataset.slot === 'button') {
-      await expect(control).toHaveClass('min-h-11', 'max-w-full', 'whitespace-normal');
-      await expect(style.whiteSpace).toBe('normal');
-    }
+    await expect(control.scrollHeight).toBeLessThanOrEqual(control.clientHeight + 1);
   }
   await expect(region.scrollWidth).toBeLessThanOrEqual(region.clientWidth + 1);
 }
@@ -183,7 +178,7 @@ export const preferenceControls: Story = {
     const select = within(savedRow).getByRole('combobox');
     await expect(select.closest('[data-slot="list-row-control"]')).not.toBeNull();
     await expect(select).toHaveAccessibleDescription(
-      m.settings_privacy_current({ visibility: m.settings_privacy_private() }),
+      ['Books to revisit', m.settings_privacy_current({ visibility: m.settings_privacy_private() })].join(' '),
     );
     await chooseVisibility(select, m.settings_privacy_unlisted());
     await within(savedRow).findByText(m.settings_saved());

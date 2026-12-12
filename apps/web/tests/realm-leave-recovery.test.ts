@@ -5,12 +5,11 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { RealmLeaveRecovery } from '../src/community/realm-leave-recovery.tsx';
 import { classifyRealmLeaveFailure, realmLeaveReadResolves } from '../src/community/realm-leave-recovery';
 import { refreshRealmMembership } from '../src/community/realm-membership-queries';
-import { loadRealmMembership, loadRealmPage, requestRealmMembership } from '../src/community/realm-page-model';
+import { loadRealmMembership, requestRealmMembership } from '../src/community/realm-page-model';
 import { loadAccess } from '../src/accounts/resource-access/data';
 import { readRealmClaim } from '../src/community/realm-claim-native';
-import { communityCurrentClaim, withCommunityCurrentClaim } from '../src/stories/community-current-claim';
-import space from '../src/kernel/recorded/realm.json';
-import participation from '../src/kernel/recorded/realm-participation.json';
+import { communityCurrentClaim, withCommunityCurrentClaim } from '../src/stories/realms/claims/community-current-claim';
+import { m } from '../src/paraglide/messages.js';
 
 const realmId = '0192f3a0-6c1e-7b2a-9d4e-000000000201';
 const idempotencyKey = '123e4567-e89b-42d3-a456-426614174000';
@@ -27,7 +26,7 @@ const problem = (effect = 'not_applied') => ({
   detail: 'An internal explanation must not become an ownership assertion.',
 });
 
-test('A native refused Realm leave preserves membership and gives current-authorized ownership recovery without inferring owner role or replaying an uncertain action', async () => {
+test('a refused leave keeps membership and an uncertain leave requires an explicit retry', async () => {
   let response: 'refused' | 'lost' | 'accepted' = 'refused';
   let member: 'member' | 'none' = 'member';
   const commands: Request[] = [];
@@ -78,10 +77,11 @@ test('A native refused Realm leave preserves membership and gives current-author
       onRetry() {},
     }),
   );
-  expect(markup).toContain('If you are the last explicit owner');
+  expect(markup).toContain(m.realm_leave_owner_policy());
+  expect(markup).toContain(m.realm_leave_review_access());
   expect(markup).not.toContain(problem().detail);
   expect(markup).not.toContain('href='); // Private Access reads wait for an explicit review interaction and hydration.
-  expect(markup).not.toContain('Retry the same leave request');
+  expect(markup).not.toContain(m.realm_leave_retry_same());
   expect(await loadAccess(client, authorization, realmId)).toEqual({ status: 'denied' });
   // A refused request is never replayed automatically. A later fresh membership/admission read releases it.
   expect(realmLeaveReadResolves(recovery, (await read()).state)).toBe(true);
@@ -109,7 +109,7 @@ test('A native refused Realm leave preserves membership and gives current-author
   expect(commands).toHaveLength(3);
 });
 
-test('status, detail, unknown effects and erased applied results never identify an owner or prove non-application', async () => {
+test('ambiguous and erased results cannot identify the owner or prove the leave was refused', async () => {
   for (const body of [
     { code: 'forbidden', detail: 'sole owner must transfer' },
     problem('unknown'),
@@ -171,11 +171,10 @@ test('only the declared closed last-owner problem on leave offers specific owner
       onRetry() {},
     }),
   );
-  expect(markup).toContain('Another eligible explicit owner is required');
-  expect(markup).not.toContain('If you are');
+  expect(markup).toContain(m.realm_leave_owner_required());
+  expect(markup).toContain(m.realm_leave_checking());
   expect(markup).not.toContain('href=');
-  expect(markup).not.toContain('Your request was accepted');
-  expect(markup).not.toContain('Retry the same leave request');
+  expect(markup).not.toContain(m.realm_leave_retry_same());
   // No nearby generic denial, malformed envelope or join result can identify a last owner.
   for (const body of [
     { ...ownerProblem, code: 'forbidden', type: 'https://rezics.com/problems/forbidden' },
@@ -192,32 +191,20 @@ test('only the declared closed last-owner problem on leave offers specific owner
   expect(await failure(ownerProblem, 'join')).toEqual({ kind: 'uncertain', ownerReason: 'unavailable' });
 });
 
-test('positive community journeys share the page and current Realm source without supplying participation or command authority', async () => {
+test('the recorded claim source grants neither participation nor leave authority to a story reader', async () => {
   const source = communityCurrentClaim;
   const credential = 'Bearer recorded-story-token';
-  let participationStatus = participation.status;
+  let participationStatus = 204;
   const delegated: Request[] = [];
   const recorded = withCommunityCurrentClaim((async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(input, init);
     delegated.push(request);
     const path = new URL(request.url).pathname;
-    if (path === `/v1/spaces/${source.realmId}`) return Response.json(space);
-    if (path === '/v1/spaceAddresses/quiet-novel-club') return Response.json({ spaceId: source.realmId });
-    if (path.endsWith('/audiences') || path.endsWith('/publications')) return Response.json({ items: [], next: null });
     if (path === `/v1/realms/${source.realmId}/participation`)
       return new Response(null, { status: participationStatus });
     return Response.json(problem(), { status: 403 });
   }) as typeof fetch);
   const client = createKernelClient('http://kernel.local', { fetch: recorded });
-  const page = await loadRealmPage(
-    client,
-    new Request('https://site.example/en/realms/by-address/quiet-novel-club'),
-    {},
-    { address: 'quiet-novel-club' },
-    'anonymous',
-  );
-  expect(page.realm?.continuity).toEqual(source);
-  expect(page.realm?.presentation?.state).toBe('unavailable');
   const request = () => new Request('https://site.example/action', { headers: { authorization: credential } });
   const read = () => readRealmClaim(client, request(), {}, { realmId: source.realmId, credentialMode: 'session' });
   expect(await read()).toEqual({ kind: 'ready', snapshot: source, admission: 'allowed' });

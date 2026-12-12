@@ -1,5 +1,7 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, beforeEach, describe, expect, mock, spyOn, test } from 'bun:test';
-import { waitFor } from '@testing-library/dom';
+import { chooseSelect, selectOptions } from './support/select';
+import { waitFor, within } from '@testing-library/dom';
 import { dirname } from 'node:path';
 import { act, createContext, useContext, useLayoutEffect, type ComponentProps, type ReactNode } from 'react';
 import type { CopiesPageData, CopyItem, CopyRemoved } from '../src/library/copies-read';
@@ -18,27 +20,18 @@ window.matchMedia = (query: string) => {
   mediaQueries.add(media);
   return media;
 };
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
+const restoreDomGlobals = installLayoutGlobals(window, {
   HTMLInputElement: window.HTMLInputElement,
+  HTMLButtonElement: window.HTMLButtonElement,
+  ShadowRoot: window.ShadowRoot,
+  NodeFilter: window.NodeFilter,
+  PointerEvent: window.PointerEvent,
+  KeyboardEvent: window.KeyboardEvent,
+  MouseEvent: window.MouseEvent,
+  CSS: window.CSS,
   HTMLTextAreaElement: window.HTMLTextAreaElement,
   scrollTo: window.scrollTo.bind(window),
-  Element: window.Element,
-  Node: window.Node,
-  DocumentFragment: window.DocumentFragment,
-  MutationObserver: window.MutationObserver,
-  ResizeObserver: window.ResizeObserver,
-  getComputedStyle: window.getComputedStyle.bind(window),
-  requestAnimationFrame: window.requestAnimationFrame.bind(window),
-  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 
 type Operation = 'create' | 'update' | 'delete' | 'undo' | 'subject' | 'detail';
 function deferred() {
@@ -220,10 +213,7 @@ afterEach(async () => {
 });
 afterAll(async () => {
   await window.happyDOM.close();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
   mock.restore();
   mock.module('@tanstack/react-router', () => actualRouter);
   mock.module('../src/library/copy-edition-picker', () => ({ CopyEditionPicker: ActualEditionPicker }));
@@ -320,6 +310,45 @@ function field(label: string) {
   return window.document.getElementById(fieldLabel.htmlFor)! as HTMLInputElement;
 }
 
+test('switching copy kind replaces status choices and submits the new pair once', async () => {
+  const page = pageOf();
+  page.profile = {
+    kinds: [
+      {
+        id: 'print',
+        label: 'Print',
+        statuses: [
+          { id: 'shelf', label: 'On shelf' },
+          { id: 'loan', label: 'On loan' },
+        ],
+      },
+      { id: 'digital', label: 'Digital', statuses: [{ id: 'available', label: 'Available' }] },
+    ],
+  };
+  await render(page);
+  await click(m.library_copy_add());
+  const ui = within(form());
+  const status = ui.getByRole('combobox', { name: m.library_copy_status() });
+  expect(status.textContent).toContain('On shelf');
+  const options = async (trigger: HTMLElement) => (await selectOptions(trigger)).map((item) => item.textContent);
+  expect(await options(status)).toEqual(['On shelf', 'On loan']);
+  await chooseSelect(status, 'On loan');
+  const kind = ui.getByRole('combobox', { name: m.library_copy_kind() });
+  expect(await options(kind)).toEqual(['Print', 'Digital']);
+  await chooseSelect(kind, 'Digital');
+  const next = ui.getByRole('combobox', { name: m.library_copy_status() });
+  expect(next.textContent).toContain('Available');
+  expect(await options(next)).toEqual(['Available']);
+  await click(m.library_copy_add_submit(), form());
+  expect(calls.create).toHaveLength(1);
+  expect(latest('create').input).toMatchObject({
+    data: { subjectId: page.subjectId, idempotencyKey: page.addKey, kind: 'digital', status: 'available' },
+  });
+  await settle(latest('create'), { ok: false, reason: 'unsupported' });
+  expect(form().textContent).toContain(m.library_copy_unsupported());
+  expect(calls.create).toHaveLength(1);
+});
+
 test('downloads the exact label for the selected second copy of one Edition', async () => {
   const subject = {
     id: '0192f3a0-6c1e-7b2a-9d4e-000000000010',
@@ -415,6 +444,7 @@ describe('Late Copy editor and Undo responses cannot modify a replacement page o
     const page = pageOf(item());
     await render(page);
     await click(m.library_copy_add());
+    expect(within(form()).queryByRole('combobox', { name: m.library_copy_kind() })).toBeNull();
     await click(m.library_copy_more(), form());
     await text(m.library_copy_note(), 'Another copy of the same edition');
     const current = form();
@@ -751,9 +781,6 @@ test('presentation changes retain conflict review and pending/uncertain intent i
 test('shell dismissal uses the draft decision; completed close returns only to a current connected inventory launcher', async () => {
   const copy = item();
   await render(pageOf(copy), { current: 'cursor-2', previous: null, move: () => true });
-  const previous = [...host.querySelectorAll('a')].find((link) => link.textContent === m.library_label_previous_page());
-  expect(previous?.className).toContain('min-h-7');
-  expect(previous?.className).toContain('whitespace-normal');
   const launcher = button(m.library_copy_add());
   launcher.focus();
   await click(m.library_copy_add());

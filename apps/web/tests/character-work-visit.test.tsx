@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement as h } from 'react';
 import { dirname } from 'node:path';
@@ -122,18 +123,7 @@ async function mounted(
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const browser = new Window({ url: `https://site.test/en/subjects/${id(1)}/character` });
-  const globals = {
-    window: browser,
-    document: browser.document,
-    navigator: browser.navigator,
-    HTMLElement: browser.HTMLElement,
-    Element: browser.Element,
-    Node: browser.Node,
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const prior = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, value });
+  const restoreDomGlobals = installReactGlobals(browser, {}, { preserveWritability: true });
   const { createRoot } = await import('react-dom/client');
   const host = document.createElement('div');
   document.body.append(host);
@@ -175,10 +165,7 @@ async function mounted(
   } finally {
     await act(async () => root.unmount());
     client.clear();
-    for (const [key, value] of prior) {
-      if (value) Object.defineProperty(globalThis, key, value);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
     await browser.happyDOM.close();
   }
 }

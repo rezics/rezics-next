@@ -1,0 +1,395 @@
+import { useMemo, useState } from 'react';
+import { createKernelClient } from '@rezics/client';
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, userEvent, within } from 'storybook/test';
+import { RealmMembersPage, type MembersCaller } from '../../../community/members/page';
+import type { MemberPageRead, RealmMembersSource } from '../../../community/members/source';
+import { m } from '../../../paraglide/messages.js';
+import { PatternStory } from '../../page';
+import { AppShell } from '../../../shell/shell';
+import { requestRealmMemberAddition } from '../../../community/realm-page-model';
+import { Button } from '@rezics/ui/shadcn/button';
+
+const realmId = '01a1a000-0000-7000-8000-000000000021';
+const rows = ['01a1a000-0000-7000-8000-000000000031', '01a1a000-0000-7000-8000-000000000032'].map(
+  (accountId, index) => ({
+    kind: 'disclosed' as const,
+    identity: { accountId, reference: `account-0${index + 1}`, label: index === 0 ? 'Alex Chen' : 'María López' },
+    membershipInterval: index === 0 ? 'producer-interval-one' : 'producer-interval-two',
+    membership: 'current' as const,
+  }),
+);
+function fixture(
+  state:
+    | 'ready'
+    | 'long'
+    | 'sparse'
+    | 'denied'
+    | 'selected-unavailable'
+    | 'selected-denied'
+    | 'removal'
+    | 'pending'
+    | 'addition-rejected'
+    | 'addition-unknown'
+    | 'addition-pending',
+): RealmMembersSource {
+  const page: MemberPageRead =
+    state === 'denied'
+      ? { kind: 'denied' }
+      : {
+          kind: 'ready',
+          page: {
+            realm: { id: realmId, label: 'Readers Across Languages' },
+            authority: 'illustrative-current-authority',
+            rows:
+              state === 'sparse'
+                ? []
+                : state === 'long'
+                  ? [
+                      {
+                        ...rows[0]!,
+                        identity: { ...rows[0]!.identity, label: 'TranslationWorkshop共同読書会'.repeat(9) },
+                      },
+                      { ...rows[1]!, identity: { ...rows[1]!.identity, label: 'Account' } },
+                      { kind: 'concealed' },
+                    ]
+                  : rows,
+            next: state === 'sparse' ? 'opaque-next' : null,
+          },
+        };
+  return {
+    pageBound: 20,
+    readPage: async (address) =>
+      address.cursor === null
+        ? page
+        : {
+            kind: 'ready',
+            page: {
+              realm: { id: realmId, label: 'Readers Across Languages' },
+              authority: 'illustrative-current-authority',
+              rows,
+              next: null,
+            },
+          },
+    readSelected: async (address) =>
+      state === 'selected-unavailable'
+        ? { kind: 'unavailable' }
+        : state === 'selected-denied'
+          ? { kind: 'denied' }
+          : {
+              kind: 'ready',
+              ...address,
+              identity: rows.find((row) => row.identity.accountId === address.accountId)?.identity ?? {
+                accountId: address.accountId,
+                reference: 'selected-account-reference',
+                label: 'Alex Chen',
+              },
+              membershipInterval: address.membershipInterval ?? null,
+              membershipEpisode: address.membershipInterval ?? 'selected-absence-episode',
+              membership: state === 'pending' ? 'pending' : state.startsWith('addition-') ? 'none' : 'current',
+              advice: state.startsWith('addition-')
+                ? { add: 'available', ban: 'unavailable', unban: 'unavailable' }
+                : state === 'removal'
+                  ? { add: 'unavailable', ban: 'unavailable', unban: 'unavailable', remove: 'available' }
+                  : { add: 'unavailable', ban: 'available', unban: 'unavailable' },
+            },
+    ...(state === 'removal' ? { removeMember: async () => ({ kind: 'unknown' as const }) } : {}),
+    ...(state.startsWith('addition-')
+      ? {
+          addMember: (intent) => {
+            const response =
+              state === 'addition-unknown' ? 'unknown' : state === 'addition-rejected' ? 'rejected' : 'accepted';
+            const client = createKernelClient('https://kernel.story.invalid', {
+              fetch: Object.assign(
+                async () => {
+                  if (response === 'unknown') throw new Error('Story response unavailable');
+                  if (response === 'rejected')
+                    return Response.json(
+                      {
+                        type: 'https://rezics.com/problems/forbidden',
+                        title: 'Forbidden',
+                        status: 403,
+                        code: 'forbidden',
+                        retryable: false,
+                        effect_status: 'not_applied',
+                        request_id: 'story-command',
+                      },
+                      { status: 403 },
+                    );
+                  return Response.json({ workflowId: 'story-workflow' }, { status: 202 });
+                },
+                { preconnect() {} },
+              ),
+            });
+            return requestRealmMemberAddition(
+              client,
+              new Request('https://site.story.invalid/action', {
+                method: 'POST',
+                headers: { authorization: 'Bearer story-manager' },
+              }),
+              {},
+              {
+                realmId: intent.realmId,
+                accountId: intent.accountId,
+                idempotencyKey: intent.idempotencyKey,
+              },
+            );
+          },
+        }
+      : {}),
+  };
+}
+const ready = fixture('ready');
+const rosterPages = [
+  ['Alex Chen', 'María López'],
+  ['Hana Mori', 'Rémi Marchand'],
+  ['Jamie Wu', 'Asha Singh'],
+].map((labels, index) =>
+  rows.map((row, position) => ({
+    ...row,
+    membershipInterval: `membership-${index}-${position}`,
+    identity: {
+      accountId: row.identity.accountId.slice(0, -2) + String(31 + index * 2 + position),
+      reference: `account-0${index * 2 + position + 1}`,
+      label: labels[position]!,
+    },
+  })),
+);
+const threeWindows: RealmMembersSource = {
+  ...ready,
+  readPage: async ({ cursor }) => {
+    const current = await ready.readPage({ realmId, cursor });
+    if (current.kind !== 'ready') return current;
+    const index = cursor === null ? 0 : cursor === 'window-2' ? 1 : 2;
+    return {
+      ...current,
+      page: { ...current.page, rows: rosterPages[index]!, next: index < 2 ? `window-${index + 2}` : null },
+    };
+  },
+  readSelected: async (address) => {
+    const selected = await ready.readSelected(address);
+    const row = rosterPages.flat().find((member) => member.identity.accountId === address.accountId);
+    return selected.kind === 'ready' && row ? { ...selected, identity: row.identity } : selected;
+  },
+};
+const meta = {
+  title: 'Realms/Membership/Manage Members',
+  id: 'patterns-community-realm-members-management',
+  component: RealmMembersPage,
+  decorators: [
+    (Story) => (
+      <PatternStory visitor="Signed In" path={`/realms/${realmId}/members`}>
+        <AppShell>
+          <Story />
+        </AppShell>
+      </PatternStory>
+    ),
+  ],
+  args: { realmId, source: ready },
+  parameters: {
+    layout: 'fullscreen',
+    docs: {
+      description: {
+        component:
+          'Deterministic source fixtures exercise the consumer. The production route uses the session-scoped native source; generated declarations and native/browser acceptance remain integration-owned.',
+      },
+    },
+  },
+} satisfies Meta<typeof RealmMembersPage>;
+export default meta;
+type Story = StoryObj<typeof meta>;
+const inspect = async (canvasElement: HTMLElement) => {
+  const canvas = within(canvasElement);
+  await userEvent.click((await canvas.findAllByRole('button', { name: /account-01/ }))[0]!);
+  await expect(await canvas.findByRole('heading', { name: m.realm_members_inspection() })).toHaveFocus();
+};
+const inspectEnteredAccount = async (canvasElement: HTMLElement) => {
+  const canvas = within(canvasElement);
+  await userEvent.type(
+    await canvas.findByLabelText(m.realm_bans_inspect_account()),
+    '0192f3a0-6c1e-7b2a-9d4e-000000000301',
+  );
+  await userEvent.click(canvas.getByRole('button', { name: m.realm_members_lookup_account() }));
+};
+export const Ready: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      await canvas.findByRole('link', { name: `${m.rw_realm_manage()} · ${m.rw_realm_community()}` }),
+    ).toHaveAttribute('href', expect.stringContaining(`/realms/${realmId}/manage?section=community`));
+    await userEvent.click(canvas.getByRole('button', { name: m.rm_window_refresh_page() }));
+    await inspect(canvasElement);
+    await expect(canvas.getByText('account-01', { exact: true })).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: m.realm_members_back() }));
+    await expect(canvas.getByRole('button', { name: /account-01/ })).toHaveFocus();
+  },
+};
+export const LongAndPrivateNames: Story = { args: { source: fixture('long') } };
+export const Sparse: Story = {
+  args: { source: fixture('sparse') },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: m.realm_members_more() }));
+    await expect(await canvas.findByRole('button', { name: /account-02/ })).toBeVisible();
+  },
+};
+export const ThreeWindowReturn: Story = {
+  args: { source: threeWindows },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: m.realm_members_more() }));
+    const inspectHana = await canvas.findByRole('button', { name: /account-03/ });
+    await userEvent.click(inspectHana);
+    await expect(await canvas.findByText('Hana Mori')).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await expect(canvas.getByRole('button', { name: /account-03/ })).toHaveFocus();
+    await userEvent.click(await canvas.findByRole('button', { name: m.realm_members_more() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.rm_window_refresh_page() }));
+    await expect(canvas.getByRole('button', { name: m.realm_members_previous() })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: m.realm_members_first() })).toBeVisible();
+    expect(canvas.queryByRole('button', { name: m.realm_members_more() })).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: m.realm_members_previous() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.realm_members_previous() }));
+    await expect(canvas.getByRole('button', { name: m.realm_members_more() })).toBeVisible();
+    expect(canvas.queryByRole('button', { name: m.realm_members_previous() })).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: m.realm_members_more() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.realm_members_first() }));
+    expect(canvas.queryByRole('button', { name: m.realm_members_previous() })).toBeNull();
+    expect(canvas.queryByRole('button', { name: m.realm_members_first() })).toBeNull();
+  },
+};
+export const Denied: Story = {
+  args: { source: fixture('denied') },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText(m.realm_members_denied())).toBeVisible();
+    await expect(canvas.queryByRole('link', { name: `${m.rw_realm_manage()} · ${m.rw_realm_community()}` })).toBeNull();
+    await expect(canvas.queryByRole('textbox', { name: m.realm_bans_inspect_account() })).toBeNull();
+    await expect(canvas.getByRole('link', { name: m.realm_claim_status_back() })).toHaveAttribute(
+      'href',
+      expect.stringContaining(`/realms/${realmId}`),
+    );
+  },
+};
+export const RemovalReview: Story = {
+  args: { source: fixture('removal') },
+  play: async ({ canvasElement }) => {
+    await inspect(canvasElement);
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: m.realm_members_remove() }));
+    await userEvent.keyboard('{Escape}');
+    await expect(canvas.getByRole('button', { name: m.realm_members_remove() })).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await expect(canvas.getByRole('group', { name: m.realm_members_remove() })).toHaveTextContent('Alex Chen');
+  },
+};
+export const SelectedUnavailable: Story = {
+  args: { source: fixture('selected-unavailable') },
+  play: async ({ canvasElement }) => {
+    await inspect(canvasElement);
+    await expect(await within(canvasElement).findByText(m.realm_members_selected_unavailable())).toBeVisible();
+  },
+};
+export const PendingMembership: Story = {
+  args: { source: fixture('pending') },
+  play: async ({ canvasElement }) => {
+    await inspect(canvasElement);
+    await expect(await within(canvasElement).findByText(m.realm_members_pending())).toBeVisible();
+  },
+};
+export const AdditionRejected: Story = {
+  args: { source: fixture('addition-rejected') },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await inspectEnteredAccount(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: m.realm_members_add_member() }));
+    await userEvent.keyboard('{Escape}');
+    await expect(canvas.getByRole('button', { name: m.realm_members_add_member() })).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await userEvent.click(canvas.getByRole('button', { name: m.realm_members_add_member() }));
+    await expect(await canvas.findByRole('alert')).toHaveTextContent(m.realm_members_add_rejected());
+  },
+};
+export const AdditionUnknown: Story = {
+  args: { source: fixture('addition-unknown') },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await inspectEnteredAccount(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: m.realm_members_add_member() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.realm_members_add_member() }));
+    await expect(await canvas.findByText(m.realm_members_unknown_command())).toBeVisible();
+    await expect(canvas.getByRole('button', { name: m.realm_members_retry_command() })).toBeVisible();
+  },
+};
+export const AdditionAcceptedPending: Story = {
+  args: { source: fixture('addition-pending') },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await inspectEnteredAccount(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: m.realm_members_add_member() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.realm_members_add_member() }));
+    await expect(await canvas.findByText(m.realm_members_add_pending())).toBeVisible();
+  },
+};
+function RevokedVisit() {
+  const [current, setCurrent] = useState(true);
+  const caller = useMemo<MembersCaller>(() => ({ current: () => current }), [current]);
+  return (
+    <div className="space-y-6">
+      <Button type="button" variant="outline" size="sm" onClick={() => setCurrent(false)}>
+        Revoke illustrative authority
+      </Button>
+      <RealmMembersPage realmId={realmId} source={ready} caller={caller} />
+    </div>
+  );
+}
+export const RevokedWhileOpen: Story = {
+  render: () => <RevokedVisit />,
+  play: async ({ canvasElement }) => {
+    await inspect(canvasElement);
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: 'Revoke illustrative authority' }));
+    await expect(await canvas.findByText(m.realm_members_retired())).toBeVisible();
+    await expect(canvas.queryByText('account-01', { exact: true })).toBeNull();
+  },
+};
+
+export const SelectedDenied: Story = {
+  args: { source: fixture('selected-denied') },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click((await canvas.findAllByRole('button', { name: /account-01/ }))[0]!);
+    await expect(await canvas.findByText(m.realm_members_denied())).toBeVisible();
+    await expect(canvas.queryByRole('link', { name: `${m.rw_realm_manage()} · ${m.rw_realm_community()}` })).toBeNull();
+    await expect(canvas.queryByText('account-01', { exact: true })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: m.realm_members_add_member() })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: m.realm_members_back() })).toBeNull();
+  },
+};
+
+function AdditionReadbackUnavailable() {
+  const source = useMemo<RealmMembersSource>(() => {
+    const base = fixture('addition-pending');
+    let reads = 0;
+    return {
+      ...base,
+      readSelected: async (address) => (++reads === 1 ? base.readSelected(address) : { kind: 'unavailable' }),
+    };
+  }, []);
+  return <RealmMembersPage realmId={realmId} source={source} />;
+}
+export const AcceptedAdditionWithUnavailableReadback: Story = {
+  render: () => <AdditionReadbackUnavailable />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await inspectEnteredAccount(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: m.realm_members_add_member() }));
+    const review = canvas.getByRole('group', { name: m.realm_members_add_member() });
+    await expect(within(review).getByText(realmId, { exact: true })).toBeVisible();
+    await userEvent.click(within(review).getByRole('button', { name: m.realm_members_add_member() }));
+    await userEvent.click(await canvas.findByRole('button', { name: m.realm_members_check_status() }));
+    await expect(await canvas.findByText(m.realm_members_selected_unavailable())).toBeVisible();
+    await expect(canvas.getByText(m.realm_members_add_pending())).toBeVisible();
+    await expect(canvas.queryByText('selected-account-reference')).toBeNull();
+  },
+};

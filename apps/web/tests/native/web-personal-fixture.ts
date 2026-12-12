@@ -272,7 +272,7 @@ export async function provisionPersonalFixture(stack: NativeWebStack, input: unk
     zoneId: zone.zone.id,
     offerId: offer.offer.id,
     entitlementTarget: subjects[data.commerce.subject]!.id,
-    protected: { realmId: discussion.banRealmId, boardId: discussion.banBoard.id, threadId: discussion.banThread.id },
+    protected: { realmId: discussion.banRealmId, threadId: discussion.banThread.id },
     image: {
       name: 'personal.png',
       mimeType: 'image/png',

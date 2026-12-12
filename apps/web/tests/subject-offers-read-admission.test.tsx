@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
@@ -9,24 +10,18 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const window = new Window({ url: 'https://site.test/en/subjects/example' });
-const globals = {
+const restoreDomGlobals = installReactGlobals(
   window,
-  document: window.document,
-  IS_REACT_ACT_ENVIRONMENT: true,
-  HTMLElement: window.HTMLElement,
-  Element: window.Element,
-  Node: window.Node,
-  ShadowRoot: window.ShadowRoot,
-  Document: window.Document,
-  DocumentFragment: window.DocumentFragment,
-  HTMLButtonElement: window.HTMLButtonElement,
-  HTMLInputElement: window.HTMLInputElement,
-  getComputedStyle: window.getComputedStyle.bind(window),
-  navigator: window.navigator,
-};
-const previous = Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, value });
+  {
+    ShadowRoot: window.ShadowRoot,
+    Document: window.Document,
+    DocumentFragment: window.DocumentFragment,
+    HTMLButtonElement: window.HTMLButtonElement,
+    HTMLInputElement: window.HTMLInputElement,
+    getComputedStyle: window.getComputedStyle.bind(window),
+  },
+  { preserveWritability: true },
+);
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
@@ -51,10 +46,7 @@ const { CurrentSubjectOffersRegion: SubjectOffersRegion } = await import('../src
 const { m } = await import('../src/paraglide/messages.js');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 afterAll(async () => {
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
   await window.happyDOM.close();
 });
 

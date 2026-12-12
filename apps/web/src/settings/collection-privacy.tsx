@@ -16,7 +16,6 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import {
   ContentSection,
   ContentSectionBody,
-  ContentSectionDescription,
   ContentSectionHeader,
   ContentSectionTitle,
 } from '@rezics/ui/content-section';
@@ -275,6 +274,7 @@ function CollectionRowView({
   if (!current) return null;
   const options = [...new Set([...visibilityOptions(current), ...(desired !== current.visibility ? [desired] : [])])];
   const canChangeVisibility = current.revision !== null && current.allowedVisibilityActions.length > 0;
+  const showChoice = canChangeVisibility || phase !== 'idle' || !!changesId;
   const href = `/${getLocale()}/collections/${encodeURIComponent(current.id)}`;
   const visibilityItems = options.map((value) => ({
     value,
@@ -295,7 +295,14 @@ function CollectionRowView({
         >
           {current.title}
         </span>
-        <p id={`${id}-current`} className="mt-1 text-sm font-medium wrap-anywhere">
+        <p
+          id={`${id}-current`}
+          className={
+            showChoice && !changesId && (phase === 'idle' || phase === 'saved')
+              ? 'sr-only'
+              : 'mt-1 text-sm font-medium wrap-anywhere'
+          }
+        >
           {m.settings_privacy_current({ visibility: label(current.visibility) })}
         </p>
         {changesId ? (
@@ -307,55 +314,68 @@ function CollectionRowView({
               <p className="font-medium">{m.rwcollectionprivacy_draft({ visibility: label(state.intent) })}</p>
             ) : null}
           </div>
-        ) : phase === 'idle' || phase === 'saved' ? (
-          <p className="mt-1 text-sm text-muted-foreground">{explanation(current.visibility)}</p>
         ) : null}
       </div>
-      <ListRowControl className="min-w-0 max-w-full">
-        <Field className="min-w-0">
-          <FieldLabel id={`${id}-label`} className="max-w-full wrap-anywhere" htmlFor={id}>
-            {m.settings_privacy_visibility_label()}
-          </FieldLabel>
-          <Select<string, false>
-            items={visibilityItems}
-            disabled={
-              !isCurrent() ||
-              pageState?.loading ||
-              !mayWrite() ||
-              !canSave ||
-              !canChangeVisibility ||
-              phase === 'abandoned' ||
-              (waiting && (phase === 'idle' || phase === 'saved'))
-            }
-            value={desired}
-            onValueChange={(next) => {
-              if (pageState?.loading) return;
-              const value = options.find((option) => option === next);
-              if (value) void editor.edit(value);
-            }}
-          >
-            <SelectTrigger
-              ref={visibilityTrigger}
-              id={id}
-              aria-labelledby={`${id}-label`}
-              aria-describedby={rowDescription}
-              className="w-full min-w-0 max-w-full text-start whitespace-normal data-[size=default]:h-auto data-[size=default]:min-h-11"
+      {showChoice && (
+        <ListRowControl className="min-w-0 max-w-full">
+          <Field className="min-w-0">
+            <FieldLabel id={`${id}-label`} className="max-w-full wrap-anywhere" htmlFor={id}>
+              {m.settings_privacy_visibility_label()}
+            </FieldLabel>
+            <Select<string, false>
+              items={visibilityItems}
+              disabled={
+                !isCurrent() ||
+                pageState?.loading ||
+                !mayWrite() ||
+                !canSave ||
+                !canChangeVisibility ||
+                phase === 'abandoned' ||
+                (waiting && (phase === 'idle' || phase === 'saved'))
+              }
+              value={desired}
+              onValueChange={(next) => {
+                if (pageState?.loading) return;
+                const value = options.find((option) => option === next);
+                if (value) void editor.edit(value);
+              }}
             >
-              <SelectValue className="min-w-0 wrap-anywhere" />
-            </SelectTrigger>
-            <SelectContent alignItemWithTrigger={false}>
-              <SelectGroup>
-                {visibilityItems.map(({ value, label, ...itemProps }) => (
-                  <SelectItem key={value ?? ''} value={value} {...itemProps}>
-                    {label}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-        </Field>
-      </ListRowControl>
-      <ListRowControl className="min-w-0 max-w-full sm:col-span-2">
+              <SelectTrigger
+                ref={visibilityTrigger}
+                id={id}
+                aria-labelledby={`${id}-label`}
+                aria-describedby={rowDescription}
+                className="w-full min-w-0 max-w-full text-start whitespace-normal data-[size=default]:h-auto data-[size=default]:min-h-11"
+              >
+                <SelectValue className="min-w-0 wrap-anywhere" />
+              </SelectTrigger>
+              <SelectContent alignItemWithTrigger={false}>
+                <SelectGroup>
+                  {visibilityItems.map(({ value, label }) => (
+                    <SelectItem
+                      key={value}
+                      value={value}
+                      aria-label={label}
+                      aria-describedby={`${id}-audience-${value}`}
+                      className="[&>span:first-child]:min-w-0 [&>span:first-child]:shrink"
+                    >
+                      <span className="grid min-w-0 gap-1 whitespace-normal wrap-anywhere">
+                        {label}
+                        <span id={`${id}-audience-${value}`} className="text-xs text-muted-foreground">
+                          {explanation(value)}
+                        </span>
+                      </span>
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          </Field>
+        </ListRowControl>
+      )}
+      <ListRowControl
+        className={phase === 'idle' && !busy && !waiting ? 'sr-only' : 'min-w-0 max-w-full sm:col-span-2'}
+      >
         <div aria-live="polite" aria-atomic="true" className="space-y-3">
           {busy ? (
             <p role="status" className="text-sm text-muted-foreground">
@@ -365,7 +385,13 @@ function CollectionRowView({
           {waiting ? <p role="status">{m.settings_privacy_row_retry_wait()}</p> : null}
           {phase === 'saved' || (phase === 'review' && state.savedThenChanged) ? (
             <p role="status" className="text-sm text-muted-foreground">
-              {state.savedThenChanged ? m.rwcollectionprivacy_changed() : m.settings_saved()}
+              {state.savedThenChanged ? (
+                m.rwcollectionprivacy_changed()
+              ) : (
+                <>
+                  <span>{m.settings_saved()}</span> <span>{explanation(current.visibility)}</span>
+                </>
+              )}
             </p>
           ) : null}
           {phase === 'abandoned' ? (
@@ -608,9 +634,6 @@ export function CollectionPrivacyView({
           <ContentSectionTitle>
             <h2 id="settings-privacy-heading">{m.settings_privacy_heading()}</h2>
           </ContentSectionTitle>
-          <ContentSectionDescription>
-            {m.rwcollectionprivacy_scope()} {m.settings_privacy_members()}
-          </ContentSectionDescription>
         </ContentSectionHeader>
         <ContentSectionBody className="min-w-0 space-y-4">
           {state.loading ? <p role="status">{m.settings_privacy_loading()}</p> : null}

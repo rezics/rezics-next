@@ -155,7 +155,7 @@ function PageRows({ page, owner, current }: Props) {
                           {m.rwcreatedate_posted({ time: dates.format(new Date(row.publishedAt)) + ' UTC' }, options)}
                         </time>
                       )}
-                      {at && at !== row.publishedAt && (
+                      {at && (!row.publishedAt || Date.parse(at) !== Date.parse(row.publishedAt)) && (
                         <time dateTime={at}>
                           {m.board_thread_last_activity({ time: dates.format(new Date(at)) + ' UTC' }, options)}
                         </time>

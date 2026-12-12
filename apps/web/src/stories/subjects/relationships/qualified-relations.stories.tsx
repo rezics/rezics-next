@@ -8,7 +8,7 @@ import { relationDefinitions } from '../../../subject/relations';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { AppShell } from '../../../shell/shell';
 import { PatternStory } from '../../page';
-import { longCredit, longCreditPage } from '../../qualified-relations-data';
+import { longCredit, longCreditPage } from './qualified-relations-data';
 import { m } from '../../../paraglide/messages.js';
 const meta = {
   title: 'Subjects/Relationships/Qualified Relations',

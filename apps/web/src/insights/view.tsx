@@ -66,13 +66,9 @@ function Books({ page, days, later }: { page: Inventory; days: Days; later: bool
   return (
     <section className="space-y-3">
       <h2 className={heading}>{m.rw_insights_choose()}</h2>
-      <p className={subtle}>
-        {coverage === 'complete'
-          ? m.studio_books_complete()
-          : coverage === 'partial'
-            ? m.studio_books_partial()
-            : m.studio_books_same_home()}
-      </p>
+      {coverage !== 'complete' && (
+        <p className={subtle}>{coverage === 'partial' ? m.studio_books_partial() : m.studio_books_same_home()}</p>
+      )}
       {page.books.length ? (
         <ul className="px-1">
           {page.books.map((book) => (
@@ -92,7 +88,7 @@ function Books({ page, days, later }: { page: Inventory; days: Days; later: bool
   );
 }
 
-function Outline({ page }: { page: Version }) {
+function Outline({ page, later }: { page: Version; later: boolean }) {
   return (
     <section className="space-y-3">
       <h2 className={heading}>{bookTitle(page)}</h2>
@@ -101,7 +97,7 @@ function Outline({ page }: { page: Version }) {
         <p>{m.studio_book_history_release_empty()}</p>
       ) : (
         <>
-          <p className={subtle}>{m.studio_book_history_outline_help()}</p>
+          {(later || page.next) && <p className={subtle}>{m.studio_book_history_outline_help()}</p>}
           {page.items.length ? (
             <ol className="divide-y">
               {page.items.map((item, index) => (
@@ -206,24 +202,16 @@ export function InsightsView({ scope, result, busy, days, onDays, onRead, visit 
       {result?.kind === 'denied' && (
         <p role="alert">{realm ? m.moderation_queue_read_denied() : m.studio_book_history_denied()}</p>
       )}
-      {result?.kind === 'unavailable' && (
+      {(result?.kind === 'unavailable' || result?.kind === 'stale') && (
         <div className="space-y-3" role="alert">
-          <p>{m.rw_insights_unavailable()}</p>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={busy}
-            focusableWhenDisabled
-            onClick={(event) => read(event.currentTarget)}
-          >
-            {m.moderation_queue_retry()}
-          </Button>
-        </div>
-      )}
-      {result?.kind === 'stale' && (
-        <div className="space-y-3" role="alert">
-          <p>{scope.kind === 'inventory' ? m.studio_inventory_stale() : m.studio_book_history_stale()}</p>
-          {!later && (
+          <p>
+            {result.kind === 'unavailable'
+              ? m.rw_insights_unavailable()
+              : scope.kind === 'inventory'
+                ? m.studio_inventory_stale()
+                : m.studio_book_history_stale()}
+          </p>
+          {(result.kind === 'unavailable' || !later) && (
             <Button
               type="button"
               disabled={busy}
@@ -239,7 +227,7 @@ export function InsightsView({ scope, result, busy, days, onDays, onRead, visit 
       {activity?.kind === 'realm' && <Queue activity={activity} />}
       {activity && <Comparison activity={activity} days={days} onDays={onDays} visit={visit} />}
       {result?.kind === 'inventory' && <Books page={result} days={days} later={later} />}
-      {result?.kind === 'version' && <Outline page={result} />}
+      {result?.kind === 'version' && <Outline page={result} later={later} />}
       {(next || later) && result?.kind !== 'denied' && (
         <div className="flex flex-wrap gap-2">
           {later && (

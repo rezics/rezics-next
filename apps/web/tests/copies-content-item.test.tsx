@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, describe, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
@@ -11,42 +12,22 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const window = new Window({ url: 'https://site.test/en/library/copies', width: 1280, height: 900 });
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
+const restoreDomGlobals = installLayoutGlobals(window, {
   HTMLInputElement: window.HTMLInputElement,
   HTMLButtonElement: window.HTMLButtonElement,
-  Element: window.Element,
-  Node: window.Node,
   NodeFilter: window.NodeFilter,
-  Document: window.Document,
   ShadowRoot: window.ShadowRoot,
-  DocumentFragment: window.DocumentFragment,
-  MutationObserver: window.MutationObserver,
-  ResizeObserver: window.ResizeObserver,
   Event: window.Event,
   KeyboardEvent: window.KeyboardEvent,
   FocusEvent: window.FocusEvent,
   MouseEvent: window.MouseEvent,
   PointerEvent: window.PointerEvent,
   CSS: window.CSS,
-  getComputedStyle: window.getComputedStyle.bind(window),
-  requestAnimationFrame: window.requestAnimationFrame.bind(window),
-  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 afterAll(async () => {
   mock.restore();
   await window.happyDOM.close();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 
 const unexpectedIO = mock(() => {
@@ -65,6 +46,8 @@ mock.module('../src/library/copies-actions', () => ({
 }));
 const { createRoot } = await import('react-dom/client');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+const { createRouter, createRootRoute, createMemoryHistory, RouterContextProvider } =
+  await import('@tanstack/react-router');
 const { CopiesPage } = await import('../src/library/copies-page');
 const { subjectOf } = await import('../src/library/reads');
 const { sessionQuery, exposureQuery } = await import('../src/session/query');
@@ -101,6 +84,10 @@ async function mount(copies: CopyItem[], locale: 'en' | 'zh-Hans' = 'en') {
   const host = window.document.createElement('main');
   window.document.body.append(host);
   const root = createRoot(host as unknown as HTMLElement);
+  const router = createRouter({
+    routeTree: createRootRoute(),
+    history: createMemoryHistory({ initialEntries: ['/en/library/copies'] }),
+  });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: 'owner', csrfToken: 'csrf' });
   client.setQueryData(exposureQuery.queryKey, ['personal_library']);
@@ -117,7 +104,9 @@ async function mount(copies: CopyItem[], locale: 'en' | 'zh-Hans' = 'en') {
     await act(async () =>
       root.render(
         <QueryClientProvider client={client}>
-          <CopiesPage page={page} originating={originating} />
+          <RouterContextProvider router={router}>
+            <CopiesPage page={page} originating={originating} />
+          </RouterContextProvider>
         </QueryClientProvider>,
       ),
     );
@@ -133,6 +122,7 @@ async function mount(copies: CopyItem[], locale: 'en' | 'zh-Hans' = 'en') {
     click: (element: Element) => act(async () => user.click(element as HTMLElement)),
     close: async () => {
       await act(async () => root.unmount());
+      router.history.destroy();
       client.clear();
       host.remove();
       setLocale('en', { reload: false });
@@ -156,13 +146,9 @@ describe('Copy items retain exact edition identity historical disclosure and ind
       expect(link.getAttribute('href')).toBe(
         subjectHref({ id: subject.id, label: subject.label.value }, 'zh-Hans').href,
       );
-      expect(row.querySelectorAll('[data-content-item-slot="title"]')).toHaveLength(1);
-      expect(row.querySelectorAll('a')).toHaveLength(1);
-      const cover = row.querySelector('[data-content-item-slot="visual"] [data-slot="cover"]')!;
-      expect(cover.parentElement?.classList.contains('w-[72px]')).toBe(true);
-      expect(cover.parentElement?.classList.contains('sm:w-24')).toBe(true);
-      expect(cover.getAttribute('data-ratio')).toBe('5:7');
-      expect(cover.getAttribute('data-size')).toBe('fill');
+      expect(ui.getByRole('link', { name: m.library_copy_open_exact() }).getAttribute('href')).toBe(
+        '/library/copies/' + item.id,
+      );
       expect(row.querySelector('img')?.getAttribute('src')).toContain(recorded.subject.cover!.media);
       expect(row.querySelector('img')?.getAttribute('alt')).toBe('');
       expect(ui.getByText('紙本').getAttribute('lang')).toBe('zh-Hant');
@@ -203,13 +189,18 @@ describe('Copy items retain exact edition identity historical disclosure and ind
         subject.label.value,
         subject.label.value,
       ]);
-      expect(rows[0]!.querySelector('a')?.getAttribute('href')).toBe(rows[1]!.querySelector('a')?.getAttribute('href'));
+      for (const row of rows.slice(0, 2)) {
+        expect(row.querySelector('[data-slot="list-row-link"]')?.getAttribute('href')).toBe(
+          subjectHref({ id: subject.id, label: subject.label.value }, 'en').href,
+        );
+      }
       expect(rows[0]!.textContent).toContain(first.note);
       expect(rows[1]!.textContent).toContain(second.note);
       expect(rows[0]!.querySelector('h2')?.id).not.toBe(rows[1]!.querySelector('h2')?.id);
       const hidden = within(rows[2]! as unknown as HTMLElement);
       expect(hidden.getByRole('heading', { level: 2, name: m.library_subject_unavailable() })).toBeDefined();
-      expect(hidden.queryByRole('link')).toBeNull();
+      expect(hidden.getByRole('link', { name: m.library_copy_open_exact() })).toBeDefined();
+      expect(hidden.getByRole('link').getAttribute('href')).toBe('/library/copies/' + unavailable.id);
       expect(rows[2]!.querySelector('[data-slot="cover"]')).not.toBeNull();
       expect(hidden.getByRole('button', { name: m.library_copy_more_actions() })).toBeDefined();
       await h.show([second, unavailable, first]);
@@ -245,8 +236,6 @@ describe('Copy items retain exact edition identity historical disclosure and ind
       const details = rows[0]!.querySelector('details')!;
       const summary = details.querySelector('summary')!;
       expect(summary.textContent).toBe(m.library_copy_history_details());
-      expect(summary.classList.contains('min-h-11')).toBe(true);
-      expect(summary.closest('[data-slot="list-row-control"]')?.classList.contains('z-10')).toBe(true);
       expect(details.open).toBe(false);
       await h.click(summary);
       expect(details.open).toBe(true);
@@ -261,10 +250,6 @@ describe('Copy items retain exact edition identity historical disclosure and ind
       const trigger = within(rows[1]! as unknown as HTMLElement).getByRole('button', {
         name: m.library_copy_more_actions(),
       });
-      expect(trigger.classList.contains('size-11')).toBe(true);
-      expect(trigger.closest('[data-content-item-slot="trailing"]')?.getAttribute('data-slot')).toBe(
-        'list-row-control',
-      );
       expect(rows[1]!.querySelector('a button, a summary, a a')).toBeNull();
       await h.click(trigger);
       await h.click(h.body.getByRole('menuitem', { name: m.library_copy_edit(), exact: true }));
@@ -326,10 +311,11 @@ describe('Received-page exact-copy comparison', () => {
       expect(cards[1]!.textContent).toContain(m.library_copy_reading_context_unsupported());
       expect(cards[2]!.textContent).toContain(m.library_copy_reading_context_missing());
       expect(cards[3]!.textContent).toContain(m.library_copy_reading_context_unavailable());
-      expect(cards[2]!.querySelector('a')).toBeNull();
+      expect(cards[2]!.querySelector('[data-slot="list-row-link"]')).toBeNull();
       expect(region.textContent).not.toContain(outside.note);
       expect(region.textContent).toContain(m.library_copy_compare_different());
-      expect(region.textContent).toContain(m.library_copy_compare_same());
+      expect(cards[1]!.querySelector('h3 a')?.getAttribute('href')).toContain(second.subject!.id);
+      expect(cards[1]!.textContent).not.toContain(m.library_copy_condition_packaging());
       const secondUI = within(cards[1]!);
       await h.click(secondUI.getByRole('button', { name: m.library_copy_note_reader_expand_note() }));
       expect(

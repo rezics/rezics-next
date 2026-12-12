@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { act, type ReactNode } from 'react';
@@ -17,25 +18,7 @@ test('standalone Screen creation reviews evidence, copies references, and retrie
   const require = createRequire(import.meta.url);
   const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
   const window = new Window({ url: 'https://site.invalid/en/catalogue/screen' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const restoreDomGlobals = installLayoutGlobals(window);
   const { createRoot } = await import('react-dom/client');
   const { CandidateReaderBoundary } = await import('../src/subject/candidate-lifetime');
   const { ScreenProfile } = await import('../src/features/catalogue/screen-profile-view');
@@ -324,7 +307,7 @@ test('standalone Screen creation reviews evidence, copies references, and retrie
     await waitFor(() => expect(host.textContent).toContain(m.catalogue_create_reader_unavailable()));
     expect(unread.creation.calls.filter((call) => call.method === 'POST')).toHaveLength(1);
     unread.creation.setScenario('ready');
-    await act(async () => user.click(canvas().getByRole('button', { name: m.catalogue_create_retry() })));
+    await act(async () => user.click(canvas().getByRole('button', { name: m.catalogue_retry_loading_result() })));
     await waitFor(() => expect(canvas().getByRole('link', { name: m.catalogue_create_open() })).toBeDefined());
     expect(unread.creation.calls.filter((call) => call.method === 'POST')).toHaveLength(1);
     expect(unread.creation.calls.filter((call) => call.method === 'GET').map((call) => call.path)).toEqual([
@@ -387,10 +370,7 @@ test('standalone Screen creation reviews evidence, copies references, and retrie
     client.clear();
     setLocale(previousLocale, { reload: false });
     await window.happyDOM.abort();
-    for (const [key, descriptor] of saved) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 }, 45_000);
 
@@ -407,25 +387,7 @@ async function mountScreenCreate(options: {
   const require = createRequire(import.meta.url);
   const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
   const window = new Window({ url: 'https://site.invalid/en/catalogue/screen' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const restoreDomGlobals = installLayoutGlobals(window);
   const { createRoot } = await import('react-dom/client');
   const { CandidateReaderBoundary } = await import('../src/subject/candidate-lifetime');
   const { ScreenProfile } = await import('../src/features/catalogue/screen-profile-view');
@@ -527,9 +489,7 @@ async function mountScreenCreate(options: {
       await act(async () => root.unmount());
       setLocale(previousLocale, { reload: false });
       await window.happyDOM.abort();
-      for (const [key, descriptor] of saved)
-        if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-        else Reflect.deleteProperty(globalThis, key);
+      restoreDomGlobals();
     },
   };
 }
@@ -656,7 +616,7 @@ test('fresh Screen create rechecks eligibility; uncertain retry keeps the exact 
     expect(page.commands[0]!.item.type).toBe('schema:Movie');
     expect(page.host.textContent).toContain(page.m.catalogue_create_reader_unavailable());
     await page.act(async () =>
-      page.user.click(page.canvas().getByRole('button', { name: page.m.catalogue_create_retry() })),
+      page.user.click(page.canvas().getByRole('button', { name: page.m.catalogue_retry_loading_result() })),
     );
     await page.waitFor(() =>
       expect(page.canvas().getByRole('link', { name: page.m.catalogue_create_open() }).getAttribute('href')).toBe(

@@ -1,3 +1,4 @@
+import { cn } from '@rezics/ui/utils';
 import {
   useEffect,
   useId,
@@ -125,7 +126,7 @@ function ImagePreview({
           {m.realm_appearance_retry_image_preview()}
         </Button>
       ) : null}
-      {value ? <ImageCredit image={value} loaded={loaded} /> : null}
+      {value && loaded ? <ImageCredit full image={value} slot={banner ? 'banner' : 'avatar'} /> : null}
     </div>
   );
 }
@@ -647,10 +648,9 @@ export function RealmAppearanceSettings({
     if (!selection || selection.slot !== slot) return null;
     return (
       <fieldset className="min-w-0 space-y-4" aria-busy={selection.busy} data-appearance-selection={slot}>
-        <legend className="max-w-full px-2 font-medium [overflow-wrap:anywhere]">{appearanceLabel(slot)}</legend>
-        <p className="text-sm text-muted-foreground">
+        <legend className="max-w-full font-medium [overflow-wrap:anywhere]">
           {m.realm_appearance_selection_for({ slot: appearanceLabel(slot), realm: snapshot.title })}
-        </p>
+        </legend>
         <Field className="min-w-0">
           <FieldLabel htmlFor={ids + '-reference'}>
             {slot === 'rules' ? m.realm_appearance_rules_link() : m.realm_appearance_image_link()}
@@ -683,11 +683,6 @@ export function RealmAppearanceSettings({
           <p id={ids + '-reference-help'} className="text-sm text-muted-foreground">
             {slot === 'rules' ? m.realm_appearance_rules_link_help() : m.realm_appearance_image_link_help()}
           </p>
-          {selection.link ? (
-            <p className="break-all text-sm text-muted-foreground [overflow-wrap:anywhere]">
-              <span className="select-text">{selection.link}</span>
-            </p>
-          ) : null}
         </Field>
         {selection.candidate?.kind === 'image' ? (
           <ImagePreview
@@ -703,14 +698,14 @@ export function RealmAppearanceSettings({
           </p>
         ) : null}
         {selection.candidate?.kind === 'rules' ? (
-          <RulesPreview rules={{ state: 'available', value: selection.candidate.rules }} />
+          <>
+            <RulesPreview rules={{ state: 'available', value: selection.candidate.rules }} />
+            <p className="text-sm text-muted-foreground">{m.realm_appearance_rules_help()}</p>
+          </>
         ) : null}
         {selection.candidate && selection.candidate.kind !== 'rules' && selection.reference ? (
-          <a
-            className="break-all text-sm text-primary underline [overflow-wrap:anywhere]"
-            href={selection.reference.href}
-          >
-            {m.realm_appearance_source_link()} <span className="select-text">{selection.reference.href}</span>
+          <a className="text-sm text-primary underline" href={selection.reference.href}>
+            {m.realm_appearance_source_link()}
           </a>
         ) : null}
         {selection.invalid || selection.unavailable ? (
@@ -856,9 +851,7 @@ export function RealmAppearanceSettings({
         <h3 id={ids + '-' + slot + '-heading'} className="font-medium">
           {appearanceLabel(slot)}
         </h3>
-        <p className="text-sm text-muted-foreground">
-          {isDraft ? m.realm_appearance_preview() : m.realm_appearance_current()}
-        </p>
+        {isDraft ? <p className="text-sm text-muted-foreground">{m.realm_appearance_preview()}</p> : null}
         <ImagePreview
           key={imagePreviewKey(draft[slot])}
           image={draft[slot]}
@@ -867,12 +860,9 @@ export function RealmAppearanceSettings({
           pending={imagePreviewPending(slot)}
         />
         {reference ? (
-          <p className="break-words text-sm text-muted-foreground">
-            {m.realm_appearance_selection_for({ slot: appearanceLabel(slot), realm: snapshot.title })}{' '}
-            <a className="break-all text-primary underline [overflow-wrap:anywhere]" href={reference.href}>
-              {m.realm_appearance_source_link()} <span className="select-text">{reference.href}</span>
-            </a>
-          </p>
+          <a className="text-sm text-primary underline" href={reference.href}>
+            {m.realm_appearance_source_link()}
+          </a>
         ) : null}
         {snapshot.canManage ? (
           <div className="flex min-w-0 flex-wrap items-start gap-3">
@@ -945,13 +935,10 @@ export function RealmAppearanceSettings({
         <h3 id={ids + '-rules-heading'} className="font-medium">
           {appearanceLabel('rules')}
         </h3>
-        <p className="text-sm text-muted-foreground">
-          {rulesChanged ? m.realm_appearance_preview() : m.realm_appearance_current()}
-        </p>
+        {rulesChanged ? <p className="text-sm text-muted-foreground">{m.realm_appearance_preview()}</p> : null}
         <RulesPreview rules={draft.rules} />
         {snapshot.canManage ? (
           <>
-            <p className="text-sm text-muted-foreground">{m.realm_appearance_rules_help()}</p>
             <div className="flex min-w-0 flex-wrap items-start gap-2">
               <Button
                 type="button"
@@ -1000,26 +987,19 @@ export function RealmAppearanceSettings({
   return withDeparture(
     <section aria-labelledby={ids + '-heading'} className="space-y-6" data-appearance-workspace>
       {heading}
-      <p className="text-sm text-muted-foreground">
-        {snapshot.canManage ? m.realm_appearance_intro() : m.realm_appearance_readonly()}
-      </p>
+      {!snapshot.canManage ? (
+        <p className="text-sm text-muted-foreground">{m.realm_appearance_readonly()}</p>
+      ) : null}
       <div className="grid min-w-0 items-start gap-4 sm:grid-cols-2 lg:gap-6">
         {renderImageSlot('avatar')}
         {renderImageSlot('banner')}
         {renderRulesSlot()}
       </div>
-      <section
-        aria-labelledby={ids + '-save-heading'}
-        className={
-          'min-w-0 space-y-4 rounded-xl p-4 sm:p-5 ' +
-          (hasDraftWork ? 'border border-primary/50 bg-primary/5' : 'bg-muted/40')
-        }
+      <div
+        className={cn('min-w-0 space-y-4', hasDraftWork && 'border-t border-border pt-4')}
         data-appearance-save
         data-dirty={hasDraftWork}
       >
-        <h3 id={ids + '-save-heading'} className="font-medium">
-          {m.realm_appearance_save()}
-        </h3>
         {state.phase === 'uncertain' ? (
           <div role="alert" className="min-w-0 space-y-2">
             <p>{m.realm_appearance_uncertain()}</p>
@@ -1124,7 +1104,7 @@ export function RealmAppearanceSettings({
             {state.phase === 'saving' ? m.realm_appearance_saving() : m.realm_appearance_save()}
           </Button>
         ) : null}
-      </section>
+      </div>
     </section>,
   );
 }

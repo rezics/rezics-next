@@ -229,7 +229,14 @@ test('directed relationship, age-by-work, role, spoiler, vanished, unreadable an
     if (!correct) throw new Error('Expected a correction on the new holder');
     await act(async () => correct.click());
     const draft = host.querySelector('section[id$="-draft-1"]');
-    expect(draft?.querySelector('details code')?.textContent).toBe(ages.id);
+    expect(draft?.textContent).toContain('The traveler');
+    const open = [...draft!.querySelectorAll('button')].find((button) => button.textContent === m.relation_open())!;
+    await act(async () => open.click());
+    expect(ages.calls.find((call) => call.path.endsWith('/candidates'))).toMatchObject({
+      method: 'GET',
+      path: `/v1/subjects/${ages.id}/candidates`,
+      query: { property: ages.relationshipProperty, target: relatedCharacterId },
+    });
     expect(draft?.querySelector('h2')?.textContent).toBe(m.relation_title());
     expect(draft?.getAttribute('aria-label')).toBe(m.rw_relations_draft({ number: '1' }));
 
@@ -268,7 +275,7 @@ test('directed relationship, age-by-work, role, spoiler, vanished, unreadable an
       }),
     );
     expect(host.textContent).toContain(
-      m.character_relationships_endpoint_unreadable({ stream: `inverse:${appearanceProperty}` }),
+      m.character_relationships_endpoint_unreadable({ stream: unreadableRead.stream!.label.text }),
     );
 
     await render(

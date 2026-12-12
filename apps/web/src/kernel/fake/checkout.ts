@@ -1,6 +1,7 @@
 import type { FakeRoute } from '../fake-modules.ts';
 import type { KernelRecording } from '../fake.ts';
 import { fixedEditionTerms, mappedEntitlement } from './entitlements';
+import { fixedOfferTerms } from './subject-offers';
 import pending from '../recorded/order-pending.json';
 import paid from '../recorded/order-paid.json';
 import failed from '../recorded/order-failed.json';
@@ -52,14 +53,9 @@ export const acquisitionProblems = {
   },
 } satisfies Record<string, AcquisitionProblem>;
 
-let mapped = false;
-export function setMappedCheckoutStory(enabled: boolean) {
-  mapped = enabled;
-}
-
-export function prepareMappedOffer() {
-  setMappedCheckoutStory(true);
-  return () => setMappedCheckoutStory(false);
+let mappedOrder = false;
+export function setMappedOrderStory(enabled: boolean) {
+  mappedOrder = enabled;
 }
 
 const offerId = /^\/v1\/offers\/([^/]+)$/;
@@ -123,21 +119,14 @@ export const routes: FakeRoute[] = [
       const locale = new URL(request.url).searchParams.get('languages') ?? 'en';
       const localized = localizedSubject(offer, locale, labels);
       if (!localized) return;
+      const currency = offer.currency;
+      const current =
+        [recordings.offer, recordings['offer-cjk'], recordings['offer-delisted']].includes(recording) &&
+        offer.targetSubjectId === fixedEditionTerms.targetSubjectId &&
+        (currency === 'usd' || currency === 'jpy' || currency === 'eur');
       return {
         ...recording,
-        offer: mapped
-          ? {
-              ...localized,
-              revision: 3,
-              contentEdition: fixedEditionTerms,
-              moneyUnit: {
-                system: 'stripe-api',
-                exponent: offer.currency === 'jpy' ? 0 : 2,
-                factsVersion: 'stripe-money-v1',
-              },
-              taxBehavior: 'exclusive',
-            }
-          : localized,
+        offer: current ? { ...localized, ...fixedOfferTerms(currency) } : localized,
       };
     },
   },
@@ -160,7 +149,7 @@ export const routes: FakeRoute[] = [
         ...recording,
         order: {
           ...localized,
-          ...(mapped ? { contentEdition: fixedEditionTerms } : {}),
+          ...(mappedOrder ? { contentEdition: fixedEditionTerms } : {}),
           ...(receiptMoney
             ? {
                 ...receiptStoryMoney,

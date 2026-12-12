@@ -16,6 +16,7 @@ import {
   type MessagingPort,
   type Recipient,
 } from '../../../messaging/model';
+import { chooseSelectOptionByName } from '../../support/select-option';
 import { MessagingWorkspace } from '../../../messaging/page';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -34,7 +35,15 @@ const meta = {
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
-type Scenario = 'populated' | 'paged' | 'history' | 'empty' | 'unavailable' | 'closed' | 'lost-response';
+type Scenario =
+  | 'populated'
+  | 'paged'
+  | 'history'
+  | 'empty'
+  | 'unavailable'
+  | 'closed'
+  | 'lost-response'
+  | 'direct-race';
 
 const amber = { accountId: '01930000-0000-7001-8000-000000000001', name: 'Amber', handle: 'amber' };
 const muna = { accountId: '01930000-0000-7001-8000-000000000002', name: 'Muna', handle: 'muna' };
@@ -57,9 +66,10 @@ const invitationTitle = 'Tuesday readers — translators and librarians · 冬�
 function fixture(scenario: Scenario): MessagingPort {
   let unavailable = scenario === 'unavailable';
   let loseDecline = scenario === 'lost-response';
+  let racing = scenario === 'direct-race';
   let failedSend: string | undefined;
   const threads: Conversation[] =
-    scenario === 'populated' || scenario === 'paged' || scenario === 'history' || scenario === 'lost-response'
+    ['populated', 'paged', 'history', 'lost-response', 'direct-race'].includes(scenario)
       ? [
           {
             id: incomingId,
@@ -221,13 +231,15 @@ function fixture(scenario: Scenario): MessagingPort {
           data: { items, next: cursor ? null : 'older-chats', viewerAccountId: amber.accountId },
         };
       }
-      return { kind: 'ready', data: { items: structuredClone(threads), next: null, viewerAccountId: amber.accountId } };
+      const visible = racing ? threads.filter((thread) => thread.id !== directId) : threads;
+      return { kind: 'ready', data: { items: structuredClone(visible), next: null, viewerAccountId: amber.accountId } };
     },
     async conversation(id) {
       const thread = read(id);
       return thread ? { kind: 'ready', data: structuredClone(thread) } : { kind: 'denied' };
     },
     async direct(accountId) {
+      if (racing && accountId === sonja.accountId) return { kind: 'ready', data: null };
       const id =
         accountId === muna.accountId
           ? incomingId
@@ -287,6 +299,10 @@ function fixture(scenario: Scenario): MessagingPort {
       return selected ? { kind: 'ready', data: selected } : { kind: 'denied' };
     },
     async command(command) {
+      if (racing && command.kind === 'start-direct' && command.accountId === sonja.accountId) {
+        racing = false;
+        return { kind: 'ready', data: { conversationId: directId, firstMessageRecorded: false } };
+      }
       if (!('conversationId' in command)) return { kind: 'invalid' };
       const thread = read(command.conversationId);
       if (!thread) return { kind: 'denied' };
@@ -406,7 +422,11 @@ export const Inbox: Story = {
 export const Empty: Story = {
   render: () => <MessagingExample path="/messages" scenario="empty" />,
   play: async ({ canvasElement }) => {
-    await within(canvasElement).findByRole('heading', { name: m.messaging_directory_empty() });
+    const page = within(canvasElement);
+    await page.findByRole('heading', { name: m.messaging_directory_empty() });
+    await expect(page.queryByText(m.messaging_page_select())).toBeNull();
+    await userEvent.click(page.getByRole('link', { name: m.messaging_page_new_message() }));
+    await page.findByRole('textbox', { name: m.messaging_start_handle() });
   },
 };
 
@@ -710,6 +730,38 @@ export const ExistingDirectFromProfile: Story = {
     await page.findByText(requestBody);
     await page.findByRole('button', { name: m.messaging_request_accept() });
     await expect(page.queryByText(m.messaging_start_first_message())).toBeNull();
+  },
+};
+
+export const ExistingDirectDuringSend: Story = {
+  render: () => <MessagingExample path={`/messages?to=${sonja.accountId}`} scenario="direct-race" />,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    const draft = await page.findByRole('textbox', { name: m.messaging_start_first_message() });
+    await userEvent.type(draft, retryBody);
+    await userEvent.click(page.getByRole('button', { name: m.messaging_start_send_request() }));
+    const open = await page.findByRole('link', { name: m.messaging_page_open_conversation() });
+    await expect(draft).toHaveValue(retryBody);
+    await expect(page.queryByText(m.messaging_start_failed())).toBeNull();
+    await expect(page.queryByRole('button', { name: m.messaging_start_send_request() })).toBeNull();
+    await userEvent.click(open);
+    const history = await page.findByRole('region', { name: m.messaging_chat_history_label() });
+    await expect(within(history).getByText(directMessage)).toBeVisible();
+    await expect(within(history).queryByText(retryBody)).toBeNull();
+  },
+};
+
+export const InviteFromProfile: Story = {
+  render: () => <MessagingExample path={`/messages?invite=${muna.accountId}`} scenario="populated" />,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    await chooseSelectOptionByName(
+      await page.findByRole('combobox', { name: m.messaging_start_group_label() }),
+      'Tuesday readers',
+    );
+    await userEvent.click(page.getByRole('button', { name: m.messaging_start_invite_action() }));
+    await expect(await page.findByText(m.messaging_start_sent_invitation())).toBeVisible();
+    await expect(page.queryByRole('button', { name: m.messaging_start_invite_action() })).toBeNull();
   },
 };
 

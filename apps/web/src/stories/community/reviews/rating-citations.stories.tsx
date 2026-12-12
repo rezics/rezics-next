@@ -61,14 +61,15 @@ const questionNames = [
 ];
 const directoryId = (index: number) => '019384da-715b-7000-8001-' + String(index).padStart(12, '0');
 const directoryPageSize = 20;
+const directorySize = 2 * directoryPageSize + 1;
 const manyRealms = [
   ...questions.map((row) => ({ realmId: row.realmId, name: row.realmLabel })),
-  ...Array.from({ length: 225 }, (_, index) => ({
+  ...Array.from({ length: directorySize - questions.length }, (_, index) => ({
     realmId: directoryId(index),
     name: realmNames[index % realmNames.length] + ' ' + (index + 1),
   })),
 ];
-const manyQuestions = Array.from({ length: 243 }, (_, index) => ({
+const manyQuestions = Array.from({ length: directorySize }, (_, index) => ({
   id: directoryId(1000 + index),
   label: questionNames[index % questionNames.length] + ' ' + (index + 1),
   grain: 'work',
@@ -317,7 +318,9 @@ export const Edit: Story = {
     const context = await ui.findByRole('region', { name: m.thread_review_details_heading() });
     for (const question of questions) {
       const row = within(context).getByText(question.label, { exact: true }).closest('li')!;
-      await expect(within(row).getByText(m.home_feed_review_cited_units({ units: String(question.units) }), { exact: true })).toBeVisible();
+      await expect(
+        within(row).getByText(m.home_feed_review_cited_units({ units: String(question.units) }), { exact: true }),
+      ).toBeVisible();
     }
     await expect(within(context).getAllByText(m.conversation_inspect_citation())).toHaveLength(1);
     const article = canvasElement.querySelector<HTMLElement>(`[id="post-${threadRecording.thread.firstPost.id}"]`)!;
@@ -342,12 +345,12 @@ export const Edit: Story = {
 };
 
 export const LargeRatingDirectories: Story = {
-  name: '227 rating sources and 243 questions',
+  name: 'Paged sources and questions',
   parameters: {
     docs: {
       description: {
         story:
-          'Synthetic review authoring directories with 227 membership sources and 243 questions. Open rating citations to browse both directories.',
+          'Open rating citations and select a source or question. Its selection stays visible when paging through the other choices.',
       },
     },
   },
@@ -371,6 +374,7 @@ export const LargeRatingDirectoryPagination: Story = {
 
     await userEvent.selectOptions(question, firstQuestion.id);
     const questionControls = within(view.getByRole('group', { name: m.home_question_label() }));
+    await expect(questionControls.queryByRole('button', { name: m.public_account_previous_page() })).toBeNull();
     await userEvent.click(questionControls.getByRole('button', { name: m.threads_next_page() }));
     await within(question).findByRole('option', { name: manyQuestions[directoryPageSize]!.label });
     await expect(within(question).getAllByRole('option')).toHaveLength(directoryPageSize + 2);

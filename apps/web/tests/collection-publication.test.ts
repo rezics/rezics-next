@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, test } from 'bun:test';
 import './support/collection-publication-server-mock';
 import { dirname } from 'node:path';
@@ -277,21 +278,9 @@ test('Selected Collection publication communicates zero one and many selected it
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://site.test/en/collections/publication-example/publish' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
+  const restoreDomGlobals = installReactGlobals(window, {
     scrollTo: () => undefined,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(
-    Object.keys(globals).map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]),
-  );
-  for (const [name, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
+  });
   const previousGetLocale = getLocale;
   const { createRoot } = await import('react-dom/client');
   const host = window.document.createElement('div') as HTMLElement;
@@ -394,10 +383,7 @@ test('Selected Collection publication communicates zero one and many selected it
     host.remove();
     overwriteGetLocale(previousGetLocale);
     await window.happyDOM.close();
-    for (const [name, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
-      else Reflect.deleteProperty(globalThis, name);
-    }
+    restoreDomGlobals();
   }
 });
 

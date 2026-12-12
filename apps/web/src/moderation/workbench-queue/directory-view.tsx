@@ -85,7 +85,6 @@ export function ModerationDirectory({
   return (
     <section aria-label={m.moderation_directory_heading()} className="min-w-0 space-y-4">
       <h2 className="text-lg font-semibold">{m.moderation_directory_heading()}</h2>
-      {observation.items.length > 0 ? <p role="status">{m.moderation_directory_ready()}</p> : null}
       {observation.items.length === 0 ? (
         <p role="status">{next ? m.moderation_directory_empty_next() : m.moderation_directory_empty()}</p>
       ) : null}
@@ -97,7 +96,28 @@ export function ModerationDirectory({
           return (
             <li key={key} className="min-w-0 space-y-3 py-4">
               <div className="min-w-0 space-y-1">
-                <h3 className="break-words font-semibold">{entry.label}</h3>
+                <h3 className="break-words font-semibold">
+                  {allowed ? (
+                    <a
+                      className="underline underline-offset-4"
+                      aria-label={m.moderation_directory_open_scope({ label: entry.label })}
+                      href={localizeHref(
+                        scope.kind === 'publication'
+                          ? entry.parent
+                            ? `/realms/${encodeURIComponent(entry.parent.id)}`
+                            : '/discussions'
+                          : '/moderation/catalogue',
+                      )}
+                      onClick={(event) => {
+                        if (!live()) event.preventDefault();
+                      }}
+                    >
+                      {entry.label}
+                    </a>
+                  ) : (
+                    entry.label
+                  )}
+                </h3>
                 {entry.parent && entry.parent.label !== entry.label ? (
                   <p className="break-words text-sm text-muted-foreground">{entry.parent.label}</p>
                 ) : null}
@@ -155,23 +175,6 @@ export function ModerationDirectory({
                     : m.moderation_directory_unavailable()}
                 </p>
               )}
-              {allowed ? (
-                <a
-                  className="inline-flex max-w-full items-center break-words px-2 underline underline-offset-4"
-                  href={localizeHref(
-                    scope.kind === 'publication'
-                      ? entry.parent
-                        ? `/realms/${encodeURIComponent(entry.parent.id)}`
-                        : '/discussions'
-                      : '/moderation/catalogue',
-                  )}
-                  onClick={(event) => {
-                    if (!live()) event.preventDefault();
-                  }}
-                >
-                  {m.moderation_directory_open_scope({ label: entry.label })}
-                </a>
-              ) : null}
             </li>
           );
         })}

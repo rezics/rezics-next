@@ -1,29 +1,12 @@
-import { expect, test } from 'bun:test';
-import { dirname } from 'node:path';
+import { selectTrigger } from './support/select';
+import { mountDiscovery } from './support/discovery-dom';
+import { afterAll, expect, test } from 'bun:test';
 import { act } from 'react';
 import { ConditionLanguages } from '../src/search/condition-languages';
 import { m } from '../src/paraglide/messages.js';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
-const window = new Window({ url: 'https://site.test/en/search' });
-for (const [key, value] of Object.entries({
-  window,
-  document: window.document,
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
-  HTMLButtonElement: window.HTMLButtonElement,
-  Element: window.Element,
-  Node: window.Node,
-  IS_REACT_ACT_ENVIRONMENT: true,
-}))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
-
-const { createRoot } = await import('react-dom/client');
-const host = window.document.createElement('main') as unknown as HTMLElement;
-window.document.body.append(host);
-const root = createRoot(host);
+const { host, window, root, close } = await mountDiscovery('/en/search');
+afterAll(close);
 const held = { languages: ['en-GB', 'EN', 'xx-unsup'] };
 const render = () =>
   root.render(
@@ -77,13 +60,13 @@ test('keyboard reorder and removal keep focus on the surviving control with exac
 
   await press(control(row('EN'), m.condition_languages_remove({ language: 'EN' })));
   expect(tags()).toEqual([]);
-  expect(document.activeElement).toBe(host.querySelector('select'));
+  expect(document.activeElement).toBe(selectTrigger(host));
 });
 
 test('adding a valid non-interface BCP 47 preference keeps its exact tag and moves focus into the new row', async () => {
   held.languages = ['en'];
   await act(() => render());
-  const input = host.querySelector<HTMLInputElement>('input')!;
+  const input = host.querySelector<HTMLInputElement>('input[id$="-custom"]')!;
   const setValue = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!;
   await act(() => {
     setValue.call(input, 'PT-br');

@@ -1,43 +1,17 @@
-import { afterAll, afterEach, beforeEach, expect, test } from 'bun:test';
-import { dirname } from 'node:path';
+import { chooseSelect } from './support/select';
+import { afterEach, beforeEach, expect, test } from 'bun:test';
+import { mountDiscovery } from './support/discovery-dom';
 import { act, useState, type ComponentProps } from 'react';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
-const window = new Window({ url: 'https://search.test/en/search' });
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
-  Element: window.Element,
-  Node: window.Node,
-  Document: window.Document,
-  DocumentFragment: window.DocumentFragment,
-  MutationObserver: window.MutationObserver,
-  ResizeObserver: window.ResizeObserver,
-  getComputedStyle: window.getComputedStyle.bind(window),
-  scrollTo: window.scrollTo.bind(window),
-  requestAnimationFrame: window.requestAnimationFrame.bind(window),
-  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
-
-const { createRoot } = await import('react-dom/client');
 const { createMemoryHistory, createRootRoute, createRouter, RouterProvider } = await import('@tanstack/react-router');
 const { Refinement } = await import('../src/search/refinement/refinement');
 const { m } = await import('../src/paraglide/messages.js');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 type Props = ComponentProps<typeof Refinement>;
-const host = document.createElement('main');
-document.body.append(host);
+let host: HTMLElement;
+let close: () => Promise<void>;
 let props: Props;
 let update: (next: Props) => void;
-let root: ReturnType<typeof createRoot>;
 
 function ready(value: string | string[], next: string | null, property = 'schema:genre') {
   return {
@@ -91,16 +65,13 @@ async function replace(next: Props) {
   await act(async () => update(props));
 }
 
-async function selectProperty(property: string) {
-  const picker = host.querySelector('select');
-  expect(picker).toBeDefined();
-  await act(async () => {
-    picker!.value = property;
-    picker!.dispatchEvent(new window.Event('change', { bubbles: true }));
-  });
-}
+const selectProperty = (index: number) =>
+  chooseSelect(host.querySelector('button[id$="-property"]'), `Property ${index}`);
 
 beforeEach(async () => {
+  const mounted = await mountDiscovery('/en/search');
+  host = mounted.host;
+  close = mounted.close;
   setLocale('en', { reload: false });
   props = makeProps('first', ready('accepted one', 'opaque-a'), async () => ready('unused', null));
   function View() {
@@ -111,22 +82,11 @@ beforeEach(async () => {
   const route = createRootRoute({ component: View });
   const router = createRouter({ routeTree: route, history: createMemoryHistory({ initialEntries: ['/en/search'] }) });
   await router.load();
-  root = createRoot(host);
-  await act(async () => root.render(<RouterProvider router={router} />));
+  await act(async () => mounted.root.render(<RouterProvider router={router} />));
 });
 
 afterEach(async () => {
-  await act(async () => root.unmount());
-  host.replaceChildren();
-});
-
-afterAll(() => {
-  setLocale('en', { reload: false });
-  window.happyDOM.abort();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  await close();
 });
 
 test('failed reads retry and a cyclic continuation keeps accepted values and offers restart', async () => {
@@ -227,11 +187,11 @@ test('evicting a property frees its cache without dropping its selected predicat
   next.conditions.facetValues = { 'schema:p0': ['retained'] };
   await replace(next);
 
-  for (let index = 1; index <= 8; index++) await selectProperty(`schema:p${index}`);
+  for (let index = 1; index <= 8; index++) await selectProperty(index);
   expect(reads).toEqual(Array.from({ length: 8 }, (_, index) => `schema:p${index + 1}`));
   expect(host.querySelectorAll('input[type="hidden"][name="f.schema:p0"][value="retained"]')).toHaveLength(1);
 
-  await selectProperty('schema:p0');
+  await selectProperty(0);
   expect(reads.at(-1)).toBe('schema:p0');
   expect(host.querySelectorAll('input[type="hidden"][name="f.schema:p0"][value="retained"]')).toHaveLength(1);
 });

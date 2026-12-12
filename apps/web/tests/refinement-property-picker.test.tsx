@@ -1,35 +1,12 @@
+import { chooseSelect, selectOptions } from './support/select';
 import { expect, test } from 'bun:test';
-import { dirname } from 'node:path';
+import { mountDiscovery } from './support/discovery-dom';
 import { act, type ComponentProps } from 'react';
 import type { RequestedFacet } from '../src/search/refinement/request';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
-const window = new Window({ url: 'https://search.test/en/search' });
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
-  Element: window.Element,
-  Node: window.Node,
-  Document: window.Document,
-  DocumentFragment: window.DocumentFragment,
-  MutationObserver: window.MutationObserver,
-  ResizeObserver: window.ResizeObserver,
-  getComputedStyle: window.getComputedStyle.bind(window),
-  requestAnimationFrame: window.requestAnimationFrame.bind(window),
-  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
-
-const { createRoot } = await import('react-dom/client');
 const { createMemoryHistory, createRootRoute, createRouter, RouterProvider } = await import('@tanstack/react-router');
 const { Refinement } = await import('../src/search/refinement/refinement');
+const { m } = await import('../src/paraglide/messages.js');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 
 test('finds and selects a roster property locally by name or exact ID while preserving constraints', async () => {
@@ -61,16 +38,13 @@ test('finds and selects a roster property locally by name or exact ID while pres
     },
     onNavigate: (href: string) => navigations.push(href),
   } satisfies ComponentProps<typeof Refinement>;
-  const host = document.createElement('main');
-  document.body.append(host);
-  let root: ReturnType<typeof createRoot> | undefined;
+  const { host, root, close, window } = await mountDiscovery('/en/search');
   try {
     setLocale('en', { reload: false });
     const route = createRootRoute({ component: () => <Refinement {...props} /> });
     const router = createRouter({ routeTree: route, history: createMemoryHistory({ initialEntries: ['/en/search'] }) });
     await router.load();
-    root = createRoot(host);
-    await act(async () => root!.render(<RouterProvider router={router} />));
+    await act(async () => root.render(<RouterProvider router={router} />));
 
     const search = host.querySelector<HTMLInputElement>('input[type="search"]')!;
     const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!;
@@ -83,20 +57,16 @@ test('finds and selects a roster property locally by name or exact ID while pres
     expect(host.querySelector('[role="status"]')?.textContent).toContain('No matching properties.');
     expect(reads).toHaveLength(0);
     await type('shared');
-    const select = host.querySelector<HTMLSelectElement>('select')!;
-    expect([...select.options].filter((option) => option.value).map((option) => option.textContent)).toEqual([
-      'Shared name (fixture:property:8)',
-      'Shared name (fixture:property:9)',
-    ]);
+    const picker = host.querySelector('button[id$="-property"]');
+    const choices = async () =>
+      (await selectOptions(picker))
+        .map((option) => option.textContent?.trim())
+        .filter((label) => label !== m.refinement_choose_property());
+    expect(await choices()).toEqual(['Shared name (fixture:property:8)', 'Shared name (fixture:property:9)']);
     await type(properties[8]!.property);
-    expect([...select.options].filter((option) => option.value).map((option) => option.value)).toEqual([
-      properties[8]!.property,
-    ]);
+    expect(await choices()).toEqual(['Shared name']);
     expect(reads).toHaveLength(0);
-    await act(async () => {
-      select.value = properties[8]!.property;
-      select.dispatchEvent(new window.Event('change', { bubbles: true }));
-    });
+    await chooseSelect(picker, 'Shared name');
 
     expect(reads).toEqual([[{ property: properties[8]!.property, size: 10 }]]);
     expect(navigations).toEqual([]);
@@ -107,14 +77,9 @@ test('finds and selects a roster property locally by name or exact ID while pres
     expect(
       host.querySelector(`input[type="hidden"][name="f.${properties[7]!.property}"][value="value-7"]`),
     ).not.toBeNull();
-    expect([...select.options].filter((option) => option.value)).toHaveLength(10);
+    expect(search.value).toBe('');
+    expect(await choices()).toHaveLength(properties.length);
   } finally {
-    if (root) await act(async () => root!.unmount());
-    host.remove();
-    window.happyDOM.abort();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    await close();
   }
 });

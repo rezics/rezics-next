@@ -116,7 +116,6 @@ export function WorkFranchiseReading(props: WorkFranchiseReadingProps) {
         <h2 id={heading} ref={journey.heading} tabIndex={-1} className="text-xl font-semibold">
           {m.work_franchise_title({}, options)}
         </h2>
-        {!page && <p className="text-sm text-muted-foreground">{m.work_franchise_preview_scope({}, options)}</p>}
         {journey.missing && (
           <div role="status" className="space-y-2">
             <p>{m.character_work_return_missing({}, options)}</p>

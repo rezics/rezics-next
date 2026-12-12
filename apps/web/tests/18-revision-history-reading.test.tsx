@@ -1,8 +1,9 @@
-import { afterAll, expect, mock, test } from 'bun:test';
+import { installDomGlobals } from './support/dom-globals.ts';
+import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, StrictMode } from 'react';
 import type { ReactNode } from 'react';
-import { selected, later, id } from '../src/stories/exact-revision/fixture';
+import { selected, later, id } from '../src/stories/community/publishing-and-revisions/exact-revision/fixture';
 import type { HistoryPage, HistoryView } from '../src/threads/post-history-lifetime';
 import type { PageAuthor } from '../src/identity/read';
 
@@ -11,7 +12,7 @@ const { Window } = await import(
 );
 const window = new Window({ url: 'https://site.test/en/threads/prepared?post=one' });
 let calls = 0;
-const globals = {
+const restoreDomGlobals = installDomGlobals({
   window,
   document: window.document,
   navigator: window.navigator,
@@ -34,10 +35,7 @@ const globals = {
     calls++;
     throw new Error('Inspection must not fetch');
   },
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 mock.module('cloudflare:workers', () => ({ env: {} }));
 mock.module('../src/threads/exact-revision-read', () => ({
   readExactRevision: async () => ({ state: 'unavailable' }),
@@ -117,10 +115,6 @@ function button(host: ParentNode, label: string) {
 async function click(control: HTMLElement) {
   await act(async () => control.click());
 }
-function retainedClick(control: HTMLElement) {
-  const key = Object.keys(control).find((name) => name.startsWith('__reactProps$'))!;
-  return (control as unknown as Record<string, { onClick: () => void }>)[key]!.onClick;
-}
 async function key(control: HTMLElement, value: string) {
   await act(async () =>
     control.dispatchEvent(new window.KeyboardEvent('keydown', { key: value, bubbles: true }) as unknown as Event),
@@ -129,10 +123,7 @@ async function key(control: HTMLElement, value: string) {
 afterAll(async () => {
   mock.restore();
   await window.happyDOM.close();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 
 test('1/10/100 supplied revisions project once per row without touching bodies, bound metadata and mount one full inspector', async () => {
@@ -141,6 +132,12 @@ test('1/10/100 supplied revisions project once per row without touching bodies, 
     for (const count of [1, 10, 100]) {
       let work = 0;
       const supplied = entries(count);
+      const first = supplied[0]!;
+      first.revision = {
+        ...first.revision,
+        voteCitation: null,
+        voteCitations: [selected.voteCitation!, { ...selected.voteCitation!, questionId: id(41), units: 0 }],
+      };
       const poisoned = supplied.map(({ revision, documentMedia }) => ({
         documentMedia,
         revision: {
@@ -161,6 +158,7 @@ test('1/10/100 supplied revisions project once per row without touching bodies, 
       );
       expect(work).toBe(count);
       expect(projected).toHaveLength(count);
+      expect(projected[0]!.scored).toBe(true);
       for (const summary of projected) {
         expect([...summary.author, ...summary.licence].length).toBeLessThanOrEqual(240);
         expect('body' in summary).toBe(false);
@@ -221,10 +219,8 @@ test('same-tab exact action keeps the selected occurrence association beside dup
       }),
     );
     await click(button(view.host, m.revision_history_inspect({ number: '2' })));
-    expect(view.host.querySelector('[data-history-inspector]')?.textContent).toContain('Prepared author');
-    const exact = [...view.host.querySelectorAll<HTMLAnchorElement>('[data-history-summary] h4 a')].find(
-      (link) => link.getAttribute('href') === `/en/posts/${selected.id}/revisions/${selectedRevisionId}`,
-    )!;
+    expect(view.host.querySelector('[data-history-selected]')?.textContent).toContain('Prepared author');
+    const exact = view.host.querySelector<HTMLAnchorElement>('[data-history-selected] h4 a')!;
     expect(exact.getAttribute('href')).toBe(`/en/posts/${selected.id}/revisions/${selectedRevisionId}`);
     expect(exact.target).toBe('_blank');
     expect(exact.rel).toBe('noopener noreferrer');
@@ -292,6 +288,10 @@ test('loaded-only keyboard navigation, removed documents, continuation and close
 test('immutable copy has a selectable safe fallback; retirement and late callbacks cannot revive an A–B–A reader', async () => {
   const view = mount();
   const rows = entries(10);
+  // The previous row actions outlive their DOM buttons when selection or reader changes.
+  const summaries = spyOn(await import('../src/threads/revision-history-entry'), 'RevisionSummaryRow');
+  const actions = (index: number) =>
+    summaries.mock.calls.findLast(([row]) => row.summary.revisionId === rows[index]!.revision.revisionId)![0];
   let current = true;
   const owns = () => current;
   let rejectCopy!: (error: Error) => void;
@@ -303,9 +303,9 @@ test('immutable copy has a selectable safe fallback; retirement and late callbac
   });
   try {
     await view.render(navigation(rows, { isCurrent: owns }));
-    const retained = retainedClick(button(view.host, m.revision_history_inspect({ number: '3' })));
+    const retained = actions(2).onInspect;
     await click(button(view.host, m.revision_history_inspect({ number: '1' })));
-    const oldCollapse = retainedClick(button(view.host, m.revision_history_collapse({ number: '1' })));
+    const oldCollapse = actions(0).onCollapse;
     await click(button(view.host, m.revision_history_inspect({ number: '2' })));
     await act(async () => oldCollapse());
     expect(button(view.host, m.revision_history_collapse({ number: '2' })).getAttribute('aria-expanded')).toBe('true');
@@ -363,6 +363,7 @@ test('immutable copy has a selectable safe fallback; retirement and late callbac
     expect(view.host.textContent).not.toContain(author.handle);
     expect(calls).toBe(0);
   } finally {
+    summaries.mockRestore();
     await view.dispose();
   }
 });

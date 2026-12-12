@@ -45,6 +45,6 @@ existing Context/Realm casing rules. It never admits nested return navigation, e
 The existing [public-origin witness](../../../../tests/graph-public-origin.test.tsx) pins origin/Global handoffs and
 return admission; [navigation witnesses](../../../../tests/subject-graph-browser-navigation.test.tsx) retain
 Back/Forward, selected node/edge and correction return assertions. Existing
-[graph stories](../../../stories/subject-graph-browser.stories.tsx) cover `MeaningfulRelations`,
+[graph stories](../../../stories/subjects/relationships/subject-graph-browser.stories.tsx) cover `MeaningfulRelations`,
 `LongMultilingualLabels`, `ExactEdgeInspection`, `SparseExpansion`, `PendingSelection`, `FailureRecovery` and
 `ReturnedSelection`. Pure address extraction needs no additional story states.

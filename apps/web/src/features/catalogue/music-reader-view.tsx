@@ -24,7 +24,6 @@ import {
   type ProfileField,
   type ProfileFieldValue,
   type ProfileGroup,
-  type ProfileLibrary,
   type ProfileReaderState,
   type ProfileSourceRecord,
 } from './music-reader';
@@ -142,13 +141,13 @@ function FieldList({
 }
 
 export function ProfileSourceList({ sources, locale }: { sources: readonly ProfileSourceRecord[]; locale: string }) {
+  if (!sources.length) return null;
   const o = options(locale);
   return (
-    <section data-slot="profile-source-evidence" className="min-w-0 space-y-3">
-      <ContentItemHeading level={2} className="text-xl font-semibold">
-        {m.music_reader_source_evidence({}, o)}
+    <section data-slot="profile-source-evidence" className="min-w-0 space-y-3 text-sm">
+      <ContentItemHeading level={2} className="font-semibold">
+        {m.subject_sources({}, o)}
       </ContentItemHeading>
-      <p className="text-sm text-muted-foreground">{m.music_reader_source_editorial({}, o)}</p>
       <SourceRecordList sources={sources} empty={m.music_reader_source_unavailable({}, o)} />
     </section>
   );
@@ -163,33 +162,6 @@ export function ProfileBoundNotes({ bounds, locale }: { bounds: readonly Profile
         <li key={bound.property}>{m.profile_reader_page_incomplete({ label: bound.property }, options(locale))}</li>
       ))}
     </ul>
-  );
-}
-
-export function ProfileLibraryNote({
-  library,
-  unpublished,
-  locale,
-  kind,
-}: {
-  library: ProfileLibrary;
-  unpublished?: { library?: boolean };
-  locale: string;
-  kind: 'music' | 'screen';
-}) {
-  if (kind === 'music' || unpublished?.library || !library.admitted) {
-    return (
-      <p data-slot="profile-library" className="text-sm text-muted-foreground">
-        {kind === 'music'
-          ? m.music_reader_library_unpublished({}, options(locale))
-          : m.screen_reader_library_unpublished({}, options(locale))}
-      </p>
-    );
-  }
-  return (
-    <p data-slot="profile-library" className="text-sm text-muted-foreground">
-      {m.screen_reader_library_admitted({}, options(locale))}
-    </p>
   );
 }
 
@@ -347,7 +319,7 @@ function EditionList({
         </div>
       ) : failure?.reason === 'unavailable' && onRetry ? (
         <Button type="button" variant="outline" className={actionClass} onClick={onRetry}>
-          {m.correction_retry({}, o)}
+          {m.music_context_retry_page({}, o)}
         </Button>
       ) : null}
     </section>
@@ -395,7 +367,6 @@ export function MusicAlbumReader({
         <ContentItemHeading level={2} className="text-xl font-semibold">
           <span lang={visit.grain.lang ?? undefined}>{visit.grain.text}</span>
         </ContentItemHeading>
-        <ProfileLibraryNote library={visit.library} unpublished={visit.unpublished} locale={locale} kind="music" />
       </header>
       {visit.state !== 'ready' && visit.state !== 'empty' ? (
         <p role={visit.state === 'loading' ? 'status' : 'alert'}>{stateCopy(visit.state, locale, 'music')}</p>
@@ -403,7 +374,7 @@ export function MusicAlbumReader({
       {visit.state === 'empty' ? <p role="status">{stateCopy('empty', locale, 'music')}</p> : null}
       {onRetry && visit.state !== 'ready' && visit.state !== 'loading' ? (
         <Button type="button" variant="outline" className={actionClass} onClick={onRetry}>
-          {m.correction_retry({}, o)}
+          {m.catalogue_create_retry({}, o)}
         </Button>
       ) : null}
       {visit.state === 'ready' || visit.state === 'empty' ? (
@@ -424,12 +395,12 @@ export function MusicAlbumReader({
         />
       ) : null}
       <ProfileBoundNotes bounds={visit.bounds} locale={locale} />
-      <ProfileSourceList sources={visit.sources} locale={locale} />
       {visit.correction ? (
         <div className="flex min-w-0 flex-wrap gap-3">
           <AlbumProfileEntry id={visit.correction.id} label={visit.grain.text} locale={locale} />
         </div>
       ) : null}
+      <ProfileSourceList sources={visit.sources} locale={locale} />
     </article>
   );
 }

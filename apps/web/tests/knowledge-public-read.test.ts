@@ -14,8 +14,16 @@ import {
 } from '../src/stories/content/knowledge/knowledge-document-fixtures';
 
 mock.module('@tanstack/react-start', () => start);
-mock.module('@tanstack/react-start/server', () => start);
+const responseHeaders = new Headers();
+const mounted = clientFor(() => new Response(null, { status: 404 }));
+mock.module('@tanstack/react-start/server', () => ({
+  ...start,
+  getRequest: () => new Request('https://site.test/en/knowledge'),
+  setResponseHeader: (key: string, value: string) => responseHeaders.set(key, value),
+}));
 mock.module('cloudflare:workers', () => ({ env: {} }));
+const kernel = await import('../src/kernel/client');
+mock.module('../src/kernel/client', () => ({ ...kernel, kernelClient: () => mounted.client }));
 
 const {
   admitKnowledgePublicResponse,
@@ -26,6 +34,7 @@ const {
   knowledgeLiveHref,
   knowledgeRevisionQuery,
   parseKnowledgeReadRequest,
+  readKnowledgeDocument,
   readKnowledgePublicDocument,
 } = await import('../src/knowledge/public-read');
 const { knowledgeDocumentRequest, knowledgeDocumentSearch } = await import('../src/knowledge/route');
@@ -109,15 +118,12 @@ test('native outcome states and malformed HTTP stay unavailable at the exact add
     state: 'unavailable',
     status: 502,
   });
-  expect(
-    admitKnowledgePublicResponse(200, knowledgePublicDto({ revisionId: knowledgeOtherRevisionId }), exact),
-  ).toEqual({ state: 'unavailable', status: 502 });
   const mismatched = admitKnowledgePublicResponse(
     200,
     knowledgePublicDto({ revisionId: knowledgeOtherRevisionId }),
     exact,
   );
-  expect(mismatched.state).not.toBe('ready');
+  expect(mismatched).toEqual({ state: 'unavailable', status: 502 });
   expect(JSON.stringify(mismatched)).not.toContain(knowledgePublicationText);
 
   for (const body of [
@@ -139,8 +145,6 @@ test('native outcome states and malformed HTTP stay unavailable at the exact add
 
   const { client } = clientFor(() => Response.json({ document: { extra: true } }, { status: 200 }));
   expect(await readKnowledgePublicDocument(client, live)).toEqual({ state: 'unavailable', status: 502 });
-  const missing = clientFor(() => new Response(null, { status: 404 }));
-  expect(await readKnowledgePublicDocument(missing.client, exact)).toEqual({ state: 'not-found', status: 404 });
 });
 
 test('copy reports success, permission denial and missing clipboard', async () => {
@@ -162,20 +166,16 @@ test('copy reports success, permission denial and missing clipboard', async () =
   ).toBe('unavailable');
 });
 
-test('the mounted reader binds one anonymous public_read with private no-store policy', async () => {
-  const publicRead = await Bun.file(new URL('../src/knowledge/public-read.ts', import.meta.url)).text();
-  expect(publicRead).toContain('client.knowledge.documents({ id: request.documentId }).get({');
-  expect(publicRead).toContain("cache: 'no-store'");
-  expect(publicRead).toContain("redirect: 'manual'");
-  expect(publicRead).toContain('kernelClient(data.locale)');
-  expect(publicRead).toContain("'private, no-store'");
-  expect(publicRead).not.toContain('authorization');
-  const route = await Bun.file(new URL('../src/routes/knowledge/documents/$id.tsx', import.meta.url)).text();
-  expect(route).toContain("createFileRoute('/knowledge/documents/$id')");
-  expect(route).toContain('staleTime: 0');
-  expect(route).toContain('gcTime: 0');
-  expect(route).toContain('shouldReload: true');
-  expect(route).not.toContain('publicCache');
+test('a missing exact document stays anonymous and private across the server and route caches', async () => {
+  const { Route } = await import('../src/routes/knowledge/documents/$id');
+  expect(Route.options).toMatchObject({ staleTime: 0, gcTime: 0, shouldReload: true });
+  expect(Route.options.staticData?.publicCache).not.toBe(true);
+  expect(await readKnowledgeDocument({ data: knowledgeExactRequest })).toEqual({ state: 'not-found', status: 404 });
+  expect(responseHeaders.get('cache-control')).toBe('private, no-store');
+  expect(mounted.calls).toHaveLength(1);
+  const request = mounted.calls[0]!;
+  expect(request.headers.has('authorization')).toBe(false);
+  expect(new URL(request.url).searchParams.get('revisionId')).toBe(knowledgeRevisionId);
 });
 
 test('public wire verifies disclosed bytes while retaining a different immutable source citation digest', async () => {

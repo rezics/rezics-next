@@ -1,20 +1,11 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { Pool } from 'pg';
-import { decodeJwt, exportJWK, generateKeyPair } from 'jose';
-import { createAuthHost, type AuthService } from '@rezics/auth';
-import { cloneAuthDatabase } from '../../support/auth-database.ts';
+import { decodeJwt } from 'jose';
+import type { RegisteredPerson as Person } from '../support/registration-host.ts';
 
-// Root `bun test` does not load services/kernel/bunfig.toml. Register the SQL
-// loader before any SQL-bearing module is linked; a static import is linked first.
 await import('reylo/register');
+const { gateFixture } = await import('./gate-fixture.ts');
 const { PLATFORM_RESOURCE } = await import('../../../src/access/bootstrap-governance.ts');
-const { createAuthBindings } = await import('../../../src/access/auth-bindings.ts');
-const { createAccess } = await import('../../../src/access/index.ts');
-const { createRegistrationPorts } = await import('../../support/registration-ports.ts');
-const { createRegistrationProofBindings } = await import('../../../src/access/registration-proof.ts');
-const { createPool, withConnection } = await import('../../../src/database/pool.ts');
-const { createKernel } = await import('../../../src/http/kernel.ts');
-const { actionCatalogue } = await import('../../../src/http/request.ts');
+const { withConnection } = await import('../../../src/database/pool.ts');
 const { accessCheck } = await import('../../../src/request/access.ts');
 const { createDeviceAuthorizationAdmission } =
   await import('../../../src/access/gates/device-authorization-admission.ts');
@@ -22,65 +13,20 @@ const { DEVICE_AUTHORIZATION_GATE_ACTION, DEVICE_AUTHORIZATION_GATE, readExposur
   await import('../../../src/access/gates/catalogue.ts');
 const { createProtocolSessionInvalidation } = await import('../../../src/access/auth-barriers.ts');
 
-const root = new URL('../../../../../', import.meta.url).pathname;
-const script = 'services/kernel/scripts/bootstrap-governance.ts';
-const url = process.env.DATABASE_URL;
-if (!url) throw new Error('DATABASE_URL must name the migrated test database');
-
-const issuer = 'https://gate-grants.auth.test';
-const audience = 'https://gate-grants.api.test';
-const password = 'native gate grant registration password';
-const routeKey = new Uint8Array(32).fill(81);
-const tokens = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(82)]]) };
 const gates = ['gate:any', 'gate:moderation', 'gate:support'] as const;
 const group = 'gate:moderation';
 const otherGroup = 'gate:support';
 
-const pool = createPool(url);
-let authDatabase: Awaited<ReturnType<typeof cloneAuthDatabase>>;
-let authPool: Pool;
-let host: Awaited<ReturnType<typeof createAuthHost>>;
-let service: AuthService;
-let access: ReturnType<typeof createAccess>;
-let kernel: ReturnType<typeof createKernel>;
-let scopes: string[];
-
-type Person = { accountId: string; email: string; bearer: string };
+const fixture = gateFixture('gate-grants', 81);
+const { pool, person, issue, post } = fixture;
+type Resources = Awaited<ReturnType<typeof fixture.start>>;
+let access: Resources['access'];
+let kernel: Resources['kernel'];
 let staff: Person;
 let delegate: Person;
 let plain: Person;
 let recipient: Person;
 let carrier: Person;
-
-async function issue(email: string, scope: readonly string[]) {
-  const signed = await service.handler(
-    new Request(`${issuer}/signin`, {
-      method: 'POST',
-      headers: { origin: issuer, 'content-type': 'application/json' },
-      body: JSON.stringify({ email, password, client_id: 'gate-grants-client', scope }),
-    }),
-  );
-  expect(signed.status).toBe(200);
-  const cookie = signed.headers
-    .getSetCookie()
-    .map((value) => value.split(';')[0])
-    .join('; ');
-  const response = await service.handler(
-    new Request(`${issuer}/token`, {
-      method: 'POST',
-      headers: { origin: issuer, cookie, 'content-type': 'application/json' },
-      body: '{}',
-    }),
-  );
-  expect(response.status).toBe(200);
-  return ((await response.json()) as { access_token: string }).access_token;
-}
-
-async function person(name: string, scope: readonly string[]): Promise<Person> {
-  const email = `${name}@gate.test`;
-  const result = await host.workflows.register({ key: name, handle: name, email, password });
-  return { accountId: result.accountId, email, bearer: await issue(email, scope) };
-}
 
 function grantBody(accountId: string, actions: readonly string[]) {
   return {
@@ -92,18 +38,8 @@ function grantBody(accountId: string, actions: readonly string[]) {
 }
 
 async function call(bearer: string, path: string, body: unknown) {
-  const response = await kernel.handle(
-    new Request(`http://kernel.test${path}`, {
-      method: 'POST',
-      headers: {
-        authorization: `Bearer ${bearer}`,
-        'content-type': 'application/json',
-        'idempotency-key': JSON.stringify(Bun.randomUUIDv7()),
-      },
-      body: JSON.stringify(body),
-    }),
-  );
-  return { status: response.status, value: (await response.json()) as { grant?: { actions: string[] } } };
+  const result = await post(path, bearer, body);
+  return { status: result.response.status, value: result.body };
 }
 
 async function grantRows(): Promise<number> {
@@ -146,97 +82,20 @@ async function formula(bearer: string, action: string): Promise<{ allowed: boole
 
 beforeAll(
   async () => {
-    kernel = createKernel({
-      pool,
-      routeKey,
-      tokens,
-      writeRate: {
-        async spend() {
-          return { allowed: true as const };
-        },
-      },
-      access: () => {
-        if (access) return access;
-        const actions = new Map(actionCatalogue(kernel));
-        for (const action of gates) actions.set(action, { anonymous: false });
-        access = createAccess({
-          actions,
-          auth: {
-            issuer,
-            audience,
-            jwksUrl: `${issuer}/.well-known/jwks.json`,
-            fetch: async () => service.handler(new Request(`${issuer}/.well-known/jwks.json`)),
-          },
-        });
-        return access;
-      },
-    });
-    scopes = ['access:grant', 'gate:any', group, otherGroup, 'thread:create'];
-    authDatabase = await cloneAuthDatabase('granting');
-    authPool = new Pool({ connectionString: authDatabase.url });
-    const signingKey = {
-      ...(await exportJWK((await generateKeyPair('ES256', { extractable: true })).privateKey)),
-      kid: 'gate-grants',
-    };
-    const registration = createRegistrationProofBindings({ pool, referenceKeys: tokens });
-    const { ports: registrationPorts } = createRegistrationPorts({
-      pool,
-      authPool,
-      routeKey,
-      referenceKeys: tokens,
-    });
-    host = await createAuthHost({
-      database: authPool,
-      systemDatabasePool: authPool,
-      issuer,
-      audience,
-      secret: 'gate-grants-auth-persistent-secret-32bytes',
-      signing: { activeKid: signingKey.kid, privateKeys: [signingKey] },
-      trustedAccess: createAuthBindings({
-        pool,
-        ...registration,
-        verifyPendingIdentity: registration.verifyNativePendingIdentity,
-      }),
-      access: registrationPorts,
-      stagingKey: new Uint8Array(32).fill(83),
-      maintenanceSchedule: '0 0 1 1 *',
-      executorId: 'gate-grants-executor',
-    });
-    service = host.service;
-    await service.internal.registerClient({ clientId: 'gate-grants-client', firstParty: true, scopes });
-    await host.start();
-    // Staff's grant token carries access:grant and gate:any, not the group itself.
-    const staffScopes = ['access:grant', 'gate:any', 'thread:create'];
     const broad = ['access:grant', 'gate:any', group, otherGroup, 'thread:create'];
-    staff = await person('gate_staff', staffScopes);
-    delegate = await person('gate_delegate', broad);
-    plain = await person('gate_plain', broad);
-    recipient = await person('gate_recipient', broad);
-    carrier = await person('gate_carrier', broad);
-    const child = Bun.spawn(['bun', script, '--account', staff.accountId], {
-      cwd: root,
-      env: { ...process.env, DATABASE_URL: url },
-      stdout: 'pipe',
-      stderr: 'pipe',
-    });
-    const [code, stdout, stderr] = await Promise.all([
-      child.exited,
-      new Response(child.stdout).text(),
-      new Response(child.stderr).text(),
-    ]);
-    expect({ code, stdout, stderr }).toEqual({ code: 0, stdout: '', stderr: '' });
-    // Auth database setup runs four external commands with 120 s limits, followed
-    // by five native registrations, token exchanges and the governance bootstrap.
+    ({ kernel, access } = await fixture.start(broad, { gates }));
+    // Staff can administer the group using gate:any despite not requesting that specific scope.
+    staff = await person('gate_staff', ['access:grant', 'gate:any', 'thread:create']);
+    delegate = await person('gate_delegate');
+    plain = await person('gate_plain');
+    recipient = await person('gate_recipient');
+    carrier = await person('gate_carrier');
+    await fixture.bootstrap(staff.accountId);
   },
   4 * 120_000 + 60_000,
 );
 
-afterAll(async () => {
-  if (host) await host.stop();
-  else await authPool?.end();
-  await authDatabase?.close();
-  await pool.end();
-}, 60_000);
+afterAll(fixture.close, 60_000);
 
 test('platform gates are granted and revoked through the ordinary grant routes', async () => {
   // A direct access:grant holding alone cannot grant either gate action.

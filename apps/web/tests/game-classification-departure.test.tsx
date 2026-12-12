@@ -1,3 +1,5 @@
+import { installCatalogueCreationDom } from './support/catalogue-creation-dom';
+import { chooseSelect, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { act } from 'react';
@@ -8,26 +10,11 @@ mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
+const { window, contributor } = installCatalogueCreationDom();
+
 test('Game departure preserves every private holder on Stay and permanently releases recovery on Leave', async () => {
   const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
-  const window = new Window({ url: 'https://site.test/edit' });
-  const globals = {
-    ...Object.fromEntries(
-      'document navigator HTMLElement HTMLFormElement HTMLInputElement HTMLSelectElement HTMLButtonElement Node Element Document DocumentFragment MutationObserver ResizeObserver'
-        .split(' ')
-        .map((key) => [key, Reflect.get(window, key)]),
-    ),
-    window,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    scrollTo: window.scrollTo.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  window.history.replaceState(null, '', '/edit');
   const { createRoot } = await import('react-dom/client');
   const { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } =
     await import('@tanstack/react-router');
@@ -40,8 +27,7 @@ test('Game departure preserves every private holder on Stay and permanently rele
   setLocale('en', { reload: false });
   const testing = createRequire(require.resolve('storybook/test'));
   const { within, waitFor } = await import(testing.resolve('@testing-library/dom'));
-  const { default: userEvent } = await import(testing.resolve('@testing-library/user-event'));
-  const user = userEvent.setup({ document: window.document });
+  const { user } = contributor();
   const fixture = gameProfileFixture('ready', 'en', true);
   const initial = await fixture.transport.load();
   if (!initial.ok || !initial.public) throw new Error('Expected an existing Game');
@@ -103,6 +89,10 @@ test('Game departure preserves every private holder on Stay and permanently rele
     [...host.querySelectorAll<HTMLElement>('details')].find(
       (node) => node.querySelector('summary')?.textContent === name,
     )!;
+  const expand = async (name: string) => {
+    const panel = details(name);
+    if (!panel.hasAttribute('open')) await click(panel.querySelector('summary')!);
+  };
   const classification = () => details(m.game_profile_classification());
   const platform = () => host.querySelector<HTMLElement>('[data-classification-property="schema:gamePlatform"]')!;
   const input = () => within(platform()).getByRole('textbox', { name: m.correction_value() }) as HTMLInputElement;
@@ -127,6 +117,7 @@ test('Game departure preserves every private holder on Stay and permanently rele
     expect(router.state.location.pathname).toBe('/edit');
   };
   const edit = async () => {
+    await expand(m.game_profile_classification());
     await click(within(platform()).getAllByRole('button', { name: m.facts_edit_field() })[0]!);
     await fill(input(), 'fr');
   };
@@ -147,7 +138,7 @@ test('Game departure preserves every private holder on Stay and permanently rele
     await ready();
     expect(unload()).toBe(false);
     for (const name of [m.game_profile_classification(), m.game_profile_facts(), m.game_profile_relations()])
-      details(name).setAttribute('open', '');
+      await expand(name);
     await click(within(platform()).getAllByRole('button', { name: m.facts_edit_field() })[0]!);
     expect(unload()).toBe(false); // An unchanged source copy has no unfinished change.
     await fill(input(), 'fr');
@@ -163,26 +154,29 @@ test('Game departure preserves every private holder on Stay and permanently rele
     await click(included);
     expect(unload()).toBe(true); // Exclusion never discards a sibling's private assertion.
     const relations = details(m.game_profile_relations());
-    const property = within(relations).getByLabelText(m.relation_property()) as HTMLSelectElement;
-    await act(async () => user.selectOptions(property, 'schema:author'));
+    const property = within(relations).getByRole('combobox', { name: m.relation_property() });
+    await chooseSelect(property, initial.release.properties['schema:author']!.labels.en!);
     await fill(input(), 'fr');
-    const fields = [...host.querySelectorAll<HTMLInputElement>('input')],
-      values = fields.map((field) => field.value);
+    const qualifier = input();
     await stay();
-    expect([...host.querySelectorAll('input')]).toEqual(fields);
-    expect(fields.map((field) => field.value)).toEqual(values);
+    expect(input()).toBe(qualifier);
+    expect(qualifier.value).toBe('fr');
+    expect(within(relations).getByRole('combobox', { name: m.relation_property() })).toBe(property);
     expect(included.getAttribute('aria-checked')).toBe('false');
-    expect(property.value).toBe('schema:author');
+    expect(selectValue(property)).toBe('schema:author');
     expect(writes()).toHaveLength(0); // Observing dirtiness neither validates nor submits.
     readable = false;
     await click(button(host, m.game_profile_refresh()));
     await waitFor(() => expect(host.textContent).toContain(m.game_profile_refresh_failed()));
-    expect(host.querySelector('input')).toBeNull();
+    expect(within(host).queryByRole('textbox')).toBeNull();
+    expect(within(host).queryByRole('combobox')).toBeNull();
     expect(unload()).toBe(true);
     await stay();
     readable = true;
     await click(button(host, m.game_profile_refresh()));
     await ready();
+    await expand(m.game_profile_classification());
+    await expand(m.game_profile_facts());
     expect(input().value).toBe('fr');
     expect(
       within(details(m.game_profile_facts()))
@@ -214,7 +208,6 @@ test('Game departure preserves every private holder on Stay and permanently rele
     await waitFor(() => expect(router.state.location.pathname).toBe('/away'));
     await go('/edit');
     await ready();
-    details(m.game_profile_classification()).setAttribute('open', '');
     const delivery = Promise.withResolvers<void>(),
       arrival = Promise.withResolvers<void>();
     held = delivery.promise;
@@ -241,10 +234,7 @@ test('Game departure preserves every private holder on Stay and permanently rele
   } finally {
     await act(async () => root.unmount());
     client.clear();
-    await window.happyDOM.abort();
     setLocale(oldLocale, { reload: false });
-    for (const [key, descriptor] of saved)
-      descriptor ? Object.defineProperty(globalThis, key, descriptor) : Reflect.deleteProperty(globalThis, key);
     mock.restore();
   }
 });

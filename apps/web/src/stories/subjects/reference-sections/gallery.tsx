@@ -79,7 +79,7 @@ function GalleryImage({ item, ratio }: { item: GalleryStill; ratio: CoverRatio }
         subject={subject}
         cover={cover}
         src={src}
-        labels={{ title: item.label, via: 'via', close: 'Close image' }}
+        labels={{ title: item.label, via: 'via', close: 'Close image', unavailable: 'Image unavailable' }}
         open={open}
         onOpenChange={setOpen}
       />

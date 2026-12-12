@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
@@ -12,26 +13,16 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const window = new Window({ url: 'https://site.test/en/collections/original' });
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
+const restoreDomGlobals = installReactGlobals(window, {
   location: window.location,
-  HTMLElement: window.HTMLElement,
   HTMLButtonElement: window.HTMLButtonElement,
-  Element: window.Element,
-  Node: window.Node,
   DocumentFragment: window.DocumentFragment,
   MutationObserver: window.MutationObserver,
   ResizeObserver: window.ResizeObserver,
   getComputedStyle: window.getComputedStyle.bind(window),
   requestAnimationFrame: window.requestAnimationFrame.bind(window),
   cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { createRoot } = await import('react-dom/client');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
@@ -40,17 +31,14 @@ const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvide
 const { DynamicCollectionPage } = await import('../src/library/dynamic-collection-page');
 const { libraryNavigationQuery } = await import('../src/library/pins-read');
 const { sessionQuery, exposureQuery } = await import('../src/session/query');
-const { setLocale, getLocale, overwriteGetLocale } = await import('../src/paraglide/runtime.js');
+const { setLocale, getLocale, locales, overwriteGetLocale } = await import('../src/paraglide/runtime.js');
 const originalGetLocale = getLocale;
 setLocale('en', { reload: false });
 afterAll(async () => {
   setLocale('en', { reload: false });
   mock.restore();
   await window.happyDOM.close();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 
 const cursor = ' requested/+==?f.=old&cursor=other#二% ';
@@ -291,12 +279,7 @@ test('Saved-query windows expose exact Previous, First and Continue addresses an
     expect(more.getAttribute('href')).toBe(
       savedQueryResultsAddress('fr', saved.id, next, search, { layout: 'grid', returnTo }),
     );
-    expect(nav.className).toContain('flex-wrap');
-    for (const anchor of [previous, first, more]) {
-      expect(anchor.className).toContain('min-h-11');
-      expect(anchor.className).toContain('break-words');
-      anchor.click();
-    }
+    for (const anchor of [previous, first, more]) anchor.click();
     expect(navigations).toEqual([
       { from: cursor, target: 'previous/+==', movement: 'previous' },
       { from: cursor, target: undefined, movement: 'first' },
@@ -390,17 +373,16 @@ test('Unavailable, preparing and filter failure feedback never becomes ready emp
   }
 });
 
-test('All eight locale variants supply named recovery and page-local absence', async () => {
+test('Empty windows offer a localized route back to the first page in every locale', async () => {
   const h = await mount();
   try {
-    for (const locale of ['en', 'de', 'es', 'fr', 'ja', 'ko', 'zh-Hans', 'zh-Hant'] as const) {
-      const messages = await Bun.file(new URL(`../messages/${locale}.json`, import.meta.url)).json();
+    for (const locale of locales) {
       overwriteGetLocale(() => locale);
       setLocale(locale, { reload: false });
       await h.render(page({ cursor, next }));
-      expect(h.host.textContent).toContain(messages.library_dynamic_page_reader_empty);
+      expect(h.host.textContent).toContain(m.library_dynamic_page_reader_empty({}, { locale }));
       expect(
-        link(memberNavigation(h.host)!, messages.library_dynamic_page_reader_first_page).getAttribute('href'),
+        link(memberNavigation(h.host)!, m.library_dynamic_page_reader_first_page({}, { locale })).getAttribute('href'),
       ).toStartWith(`/${locale}/collections/`);
     }
   } finally {

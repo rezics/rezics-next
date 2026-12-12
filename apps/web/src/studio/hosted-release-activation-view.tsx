@@ -1,4 +1,5 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import { localizeHref, type Locale } from '../paraglide/runtime.js';
@@ -24,7 +25,7 @@ export function HostedReleaseActivationView({
   const state = useSyncExternalStore(visit.subscribe, visit.snapshot, visit.snapshot);
   const copy = activationCopy[locale];
   const preparation = releaseCopy[locale];
-  const feedback = useRef<HTMLHeadingElement>(null);
+  const feedback = useRef<HTMLParagraphElement>(null);
   const phase = state.kind === 'active' ? state.phase : 'ended';
   useEffect(() => {
     if (state.kind === 'active' && !state.busy && visit.isCurrent()) feedback.current?.focus();
@@ -61,14 +62,16 @@ export function HostedReleaseActivationView({
     verified: copy.verified,
   }[state.readback];
   const rows: [string, string][] = [
-    [preparation.catalogue, review.catalogueId],
     [preparation.draft, review.sourceRevisionId],
     [copy.previous, review.expectedPublicationId ?? preparation.absent],
     [preparation.stage, review.stageId],
+  ];
+  const references = [
+    [preparation.catalogue, review.catalogueId],
     [copy.candidateId, review.candidateId],
     [copy.generation, review.candidateGenerationId],
   ];
-  if (progress) rows.push([copy.pass, progress.passId]);
+  if (progress) references.push([copy.pass, progress.passId]);
   if (receipt) rows.push([copy.receipt, receipt.publicationId!]);
   if (state.observedPublicationId !== undefined)
     rows.push([copy.observation, state.observedPublicationId ?? preparation.absent]);
@@ -98,27 +101,36 @@ export function HostedReleaseActivationView({
             <dd className={valueStyle}>{value}</dd>
           </div>
         ))}
+      </dl>
+      <dl className="flex min-w-0 flex-wrap gap-x-6 gap-y-2">
         {counts.map(([label, value]) => (
-          <div key={label} className="contents">
-            <dt>{label}</dt>
-            <dd className="min-w-0 break-all tabular-nums">{new Intl.NumberFormat(locale).format(BigInt(value))}</dd>
+          <div key={label} className="min-w-0">
+            <dt className="studio-help">{label}</dt>
+            <dd className="break-all tabular-nums">{new Intl.NumberFormat(locale).format(BigInt(value))}</dd>
           </div>
         ))}
       </dl>
+      <details className="studio-technical">
+        <NativeDisclosureSummary>{m.catalogue_technical_details({}, { locale })}</NativeDisclosureSummary>
+        <dl>
+          {references.map(([label, value]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </details>
       {state.comparison ? (
         <HostedReleaseComparisonView visit={visit} comparison={state.comparison} locale={locale} />
       ) : null}
       <div className="space-y-4" aria-busy={state.busy}>
-        <h3
+        {openingBookHref ? <h3>{manuscriptCopy[locale].visibility}</h3> : null}
+        <p
           ref={feedback}
           tabIndex={-1}
-          className="max-w-prose rounded-sm outline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
-        >
-          {openingBookHref ? manuscriptCopy[locale].visibility : status}
-        </h3>
-        <p
           role={['unknown', 'blocked', 'restart'].includes(state.phase) ? 'alert' : 'status'}
-          className="max-w-prose text-pretty"
+          className="max-w-prose rounded-sm text-pretty outline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
         >
           {state.busy && state.readback !== 'reading' ? preparation.working : status}
         </p>

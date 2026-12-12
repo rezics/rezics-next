@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
 import * as start from '../.storybook/react-start';
 mock.module('@tanstack/react-start', () => start);
@@ -104,10 +105,12 @@ test('installed Library composition keeps recovery sections independent and eras
   const { LibraryApplicationBoundary } = await import('../src/session/library-application');
   const { useRecoveryLifetime } = await import('../src/library/recovery-lifetime');
   const window = new Window({ url: 'https://site.test/en/library/archive' });
-  const globals = { window, document: window.document, navigator: window.navigator, IS_REACT_ACT_ENVIRONMENT: true };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const restoreDomGlobals = installDomGlobals({
+    window,
+    document: window.document,
+    navigator: window.navigator,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  });
   const root = createRoot(window.document.createElement('div'));
   const client = new QueryClient();
   client.setQueryData(['session'], session('A'));
@@ -361,8 +364,6 @@ test('installed Library composition keeps recovery sections independent and eras
     await act(async () => root.unmount());
     client.clear();
     window.close();
-    for (const [key, descriptor] of previous)
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals();
   }
 });

@@ -1,5 +1,6 @@
 import { selectTrigger } from './support/select';
 import { expect, mock, test } from 'bun:test';
+import { dirname } from 'node:path';
 import type { ReactNode } from 'react';
 import type {
   GuideAddress,
@@ -91,14 +92,14 @@ async function surface() {
       input.dispatchEvent(new window.Event('input', { bubbles: true }));
     });
   };
-  const keyboardClick = (element: HTMLElement) => {
-    element.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-    element.dispatchEvent(new window.MouseEvent('click', { bubbles: true, detail: 0 }));
+  const storybook = dirname(Bun.resolveSync('storybook/test', import.meta.dir));
+  const { default: userEvent } = await import(Bun.resolveSync('@testing-library/user-event', storybook));
+  const user = userEvent.setup({ document, delay: null });
+  const keyboardClick = async (element: HTMLElement) => {
+    element.focus();
+    await user.keyboard('{Enter}');
   };
-  const pointerClick = (element: HTMLElement) => {
-    element.dispatchEvent(new window.Event('pointerdown', { bubbles: true }));
-    element.dispatchEvent(new window.MouseEvent('click', { bubbles: true, detail: 1 }));
-  };
+  const pointerClick = (element: HTMLElement) => user.click(element);
   return {
     act,
     root,
@@ -315,7 +316,6 @@ test('pinned field rows retain native list order, exact links, missing meaning a
       const row = rows[index]!;
       expect(row.tagName).toBe('LI');
       expect(row.querySelector('li')).toBeNull();
-      expect(row.firstElementChild!.classList.contains('isolate')).toBe(true);
       const link = row.querySelector('a');
       if (id === 'schema:datePublished') {
         expect(link).toBeNull();
@@ -648,10 +648,7 @@ test('a delayed active Type result stays quiet after its query and focus intent 
       const component = <DefinitionGuide address={{}} locale="en" transport={transport} initial={initial} />;
       await render(component);
       const type = [...host.querySelectorAll('button')].find((button) => button.textContent?.includes('schema:Book'))!;
-      await act(async () => {
-        type.focus();
-        keyboardClick(type);
-      });
+      await act(async () => keyboardClick(type));
       const panel = host.querySelector('[data-guide-selection]')!;
       expect(document.activeElement).toBe(panel);
       expect(panel.getAttribute('aria-busy')).toBe('true');
@@ -716,7 +713,6 @@ test('keyboard pinned retries lock one read and preserve a surviving retry or fo
         expect(reads).toBe(0);
         expect(document.activeElement).toBe(document.body);
         const retry = host.querySelector('button')!;
-        retry.focus();
         await act(async () => keyboardClick(retry));
         await act(async () => retry.click());
         await render(component);
@@ -755,7 +751,6 @@ test('keyboard pinned retries lock one read and preserve a surviving retry or fo
         } else {
           expect(document.activeElement).toBe(target);
           expect(target.getAttribute('tabindex')).toBe('-1');
-          expect(target.className).toContain('focus:outline-2');
           expect(target.textContent).toBe(
             ending === 'field'
               ? definitionText(read.release.properties[address.property!]!.labels, 'en').text

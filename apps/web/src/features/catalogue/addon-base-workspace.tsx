@@ -86,6 +86,7 @@ export function AddonBaseWorkspace({
       ? draft.statement.value.content
       : '';
   const exact = checked?.subject.id === target ? checked : read.work?.subject.id === target ? read.work : undefined;
+  const targetName = pageText(exact?.subject.labels, locale);
   const pickerValue = target
     ? [
         picked?.id === target
@@ -170,20 +171,18 @@ export function AddonBaseWorkspace({
   }
 
   return (
-    <section className="min-w-0 space-y-4" aria-busy={checking}>
-      <header className="space-y-2">
-        <ContentItemHeading level={2} className="font-sans text-lg font-semibold">
-          {m.addon_base_workspace_title({}, options)}
-        </ContentItemHeading>
-        <p className="text-sm text-muted-foreground">{m.addon_base_workspace_intro({}, options)}</p>
-      </header>
-      {read.workId && (
+    <section className="min-w-0 space-y-4 [overflow-wrap:anywhere]" aria-busy={checking}>
+      <ContentItemHeading level={2} className="font-sans text-lg font-semibold">
+        {m.addon_base_workspace_title({}, options)}
+      </ContentItemHeading>
+      {read.workId && read.workId !== target && (
         <ContentItemFrame as="div" className="min-w-0 space-y-2 rounded-xl bg-muted/30 p-4">
           <h3 className="font-semibold">{m.addon_base_context_title({}, options)}</h3>
           {read.work ? (
             <>
               <p>
                 <a
+                  lang={pageText(read.work.subject.labels, locale).lang ?? undefined}
                   className="underline underline-offset-4"
                   href={
                     subjectHref(
@@ -195,9 +194,6 @@ export function AddonBaseWorkspace({
                   {pageText(read.work.subject.labels, locale).text || m.subject_value_unlabelled({}, options)}
                 </a>
               </p>
-              <p>
-                <code className="break-all text-xs">{read.work.subject.id}</code> · {read.work.subject.type}
-              </p>
               {read.workIssue && <EditorFailure locale={locale} reason={read.workIssue} />}
             </>
           ) : (
@@ -208,7 +204,6 @@ export function AddonBaseWorkspace({
               <EditorFailure locale={locale} reason={read.workIssue ?? 'unavailable'} />
             </>
           )}
-          <p className="text-sm">{m.addon_base_context_note({}, options)}</p>
         </ContentItemFrame>
       )}
       {!admitted && (
@@ -238,13 +233,7 @@ export function AddonBaseWorkspace({
         )}
         {draft && (
           <ContentItemFrame as="div" className="min-w-0 space-y-3 rounded-xl bg-card p-4">
-            <p className="text-sm text-muted-foreground">{m.addon_base_draft_note({}, options)}</p>
-            {target && exact && (
-              <p className="text-sm">
-                {pageText(exact.subject.labels, locale).text || m.subject_value_unlabelled({}, options)} ·{' '}
-                <code className="break-all">{exact.subject.id}</code>
-              </p>
-            )}
+            {target && <p className="text-sm text-muted-foreground">{m.addon_base_draft_note({}, options)}</p>}
             <fieldset disabled={!admitted} className="min-w-0">
               <GameStatementFields
                 id={`addon-base-${draft.key}`}
@@ -252,7 +241,19 @@ export function AddonBaseWorkspace({
                 context={context}
                 locale={locale}
                 search={search}
-                valueControl={<PartValue part={draft.statement} read={context} locale={locale} />}
+                valueControl={
+                  target && exact ? (
+                    <a
+                      href={subjectHref({ id: target, label: targetName.text }, locale).href}
+                      lang={targetName.lang ?? undefined}
+                      className="underline underline-offset-4"
+                    >
+                      {targetName.text || target}
+                    </a>
+                  ) : (
+                    <PartValue part={draft.statement} read={context} locale={locale} />
+                  )
+                }
                 editAllowed={() => canEdit && admitted}
                 change={(statement) => {
                   if (canEdit && admitted) change({ ...draft, statement });

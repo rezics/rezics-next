@@ -26,7 +26,9 @@ export function StatementSummary({
             {property.text}
           </dt>
           <dd>
-            <code className="break-all">{statement.property.id}</code>
+            {property.text !== statement.property.id && (
+              <code className="block break-all text-xs text-muted-foreground">{statement.property.id}</code>
+            )}
             <PartValue part={statement} read={read} locale={locale} />
           </dd>
         </div>
@@ -38,7 +40,9 @@ export function StatementSummary({
                 {m.correction_qualifiers({}, o)} {index + 1}: {label.text}
               </dt>
               <dd>
-                <code className="break-all">{part.property.id}</code>
+                {label.text !== part.property.id && (
+                  <code className="block break-all text-xs text-muted-foreground">{part.property.id}</code>
+                )}
                 <PartValue part={part} read={read} locale={locale} />
               </dd>
             </div>

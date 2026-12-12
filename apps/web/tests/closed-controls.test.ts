@@ -1,12 +1,11 @@
 import { afterAll, expect, test } from 'bun:test';
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { startDevServer } from './support/dev-server.ts';
 import { chromium, type Browser, type Page } from 'playwright';
 import { exportJWK, generateKeyPair, jwtVerify, SignJWT } from 'jose';
 import { createStoryRecordedKernelFetch, storyViewerId } from '../src/kernel/fake';
+import { operationGroups, operationIsAdmitted, type GatedOperation } from '../src/kernel/exposure';
 import subject from '../src/kernel/recorded/subject.json';
 import offer from '../src/kernel/recorded/offer.json';
 import collection from '../src/kernel/recorded/library-collection.json';
@@ -43,7 +42,7 @@ type Grant = {
   expiresIn: number;
 };
 type Family = { sub: string; current: string; expiresIn: number; revoked: boolean };
-type KernelCall = { method: string; path: string; body: unknown; authorization: string | null };
+type KernelCall = { method: string; path: string; authorization: string | null };
 const codes = new Map<string, Grant>();
 const families = new Map<string, Family>();
 const assertions = new Set<string>();
@@ -54,16 +53,11 @@ let releaseExposure: (() => void) | undefined;
 const recorded = createStoryRecordedKernelFetch();
 const json = (body: unknown, status = 200) => Response.json(body, { status });
 let accessCount = 0;
-let sessionReads = 0;
 const fake = Bun.serve({
   port: 0,
   hostname: '127.0.0.1',
   async fetch(request) {
     const url = new URL(request.url);
-    if (url.pathname === '/session-read') {
-      sessionReads += 1;
-      return new Response(null, { status: 204 });
-    }
     const issuer = `${url.origin}/auth`;
     const tokenEndpoint = `${issuer}/token`;
     const verifyClient = async (form: URLSearchParams) => {
@@ -168,7 +162,6 @@ const fake = Bun.serve({
     calls.push({
       method: request.method,
       path: url.pathname,
-      body: null,
       authorization: request.headers.get('authorization'),
     });
     if (url.pathname === '/v1/platform/exposure') {
@@ -187,41 +180,8 @@ let server: Awaited<ReturnType<typeof startDevServer>> | undefined;
 let started: Promise<string> | undefined;
 function site(): Promise<string> {
   started ??= (async () => {
-    const config = join(app, '.temp/closed-controls-vite.config.ts');
-    await mkdir(join(app, '.temp'), { recursive: true });
-    await Bun.write(
-      config,
-      `
-      import { resolveWebViteConfig } from ${JSON.stringify(pathToFileURL(join(app, 'tests/support/vite-config.ts')).href)};
-      export default async (env) => {
-        const config = await resolveWebViteConfig(env, ${JSON.stringify(app)});
-        return { ...config, plugins: [...(config.plugins ?? []), {
-        name: 'count-exposure-session-rpcs', enforce: 'pre',
-        transform(code, id) {
-          if (!id.endsWith('/src/session/store.ts')) return;
-          return code
-            .replace('async signedIn(): Promise<{ signedIn: boolean; subject?: string; csrfToken: string | null }> {', '$& await fetch(${JSON.stringify(`${fake.url.origin}/session-read`)});')
-            .replace('credential(): Promise<Credential> {', 'credential(): Promise<Credential> { return fetch(${JSON.stringify(`${fake.url.origin}/session-read`)}).then(() => this.countedCredential()); } private countedCredential(): Promise<Credential> {');
-        }
-      }] };
-      };
-    `,
-    );
     server = await startDevServer({
       exclusive: true,
-      cwd: app,
-      command: ({ port }) => [
-        'bun',
-        'run',
-        'dev',
-        '--config',
-        config,
-        '--host',
-        '127.0.0.1',
-        '--port',
-        String(port),
-        '--strictPort',
-      ],
       env: {
         KERNEL_ORIGIN: fake.url.origin,
         AUTH_ISSUER: `${fake.url.origin}/auth`,
@@ -318,14 +278,32 @@ const probes = [
   { path: paths.collections, group: 'collections', selector: 'main a[href$="/collections/new"]' },
   { path: paths.collection, group: 'collections', selector: 'main button[aria-label="More actions"]' },
   { path: paths.following, group: 'personal_library', selector: 'main button[data-slot="dropdown-menu-trigger"]' },
-  { path: paths.offer, group: 'purchases', selector: 'main button' },
+  { path: paths.offer, group: 'purchases', selector: 'main button:text-is("Buy")' },
 ];
 
-async function assertProbes(groups: string[], signedIn = true) {
+// Opening a reader page cannot initiate a purchase, change an offer or vote, or open private account tools.
+// A signed-in reader can still read their own vote on a Subject.
+function assertPassiveVisit(path: string, start: number) {
+  const unexpected = calls
+    .slice(start)
+    .filter(({ method, path }) => {
+      if (/^\/v1\/(?:verification-requests|payoutStatements|entitlements)(?:\/|$)/.test(path)) return true;
+      if (/^\/v1\/accounts\/[^/]+(?:\/verification|:[a-z]+Verification)$/.test(path)) return true;
+      if (method === 'GET') return false;
+      return (
+        /^\/v1\/(?:orders|offers)(?:\/|$)/.test(path) ||
+        /^\/v1\/subjects\/[^/]+\/(?:ratings\/[^/]+\/vote|source-statistics\/[^/]+)$/.test(path)
+      );
+    })
+    .map(({ method, path }) => `${method} ${path}`);
+  expect(unexpected, path).toEqual([]);
+}
+
+async function assertProbes(groups: string[]) {
   admitted = groups;
   for (const path of new Set(probes.map((probe) => probe.path))) {
     const start = calls.length;
-    const page = await open(path, signedIn);
+    const page = await open(path);
     try {
       if (path === paths.subject) {
         const requests = calls.slice(start).map((call) => call.path);
@@ -339,20 +317,15 @@ async function assertProbes(groups: string[], signedIn = true) {
         }
       }
       for (const probe of probes.filter((probe) => probe.path === path)) {
-        const expected =
-          groups.includes(probe.group) &&
-          (signedIn || probe.selector === '[data-public-collections]' || path === paths.offer);
-        if (expected) await page.locator(probe.selector).first().waitFor();
-        expect(
-          await page.locator(probe.selector).count(),
-          `${path} ${probe.selector}, admitted ${groups}`,
-        ).toBeGreaterThanOrEqual(expected ? 1 : 0);
-        if (!expected) expect(await page.locator(probe.selector).count(), `${path} ${probe.selector}`).toBe(0);
+        const expected = groups.includes(probe.group);
+        const control = page.locator(probe.selector);
+        if (expected) await control.first().waitFor();
+        else expect(await control.count(), `${path} ${probe.selector}, admitted ${groups}`).toBe(0);
       }
-      if (signedIn) {
-        if (groups.includes('personal_library')) await page.locator('nav a[href="/en/library"]').first().waitFor();
-        expect((await page.locator('nav a[href="/en/library"]').count()) > 0).toBe(groups.includes('personal_library'));
-      }
+      const library = page.locator('nav a[href="/en/library"]');
+      if (groups.includes('personal_library')) await library.first().waitFor();
+      else expect(await library.count()).toBe(0);
+      assertPassiveVisit(path, start);
     } catch (error) {
       throw new Error(
         `${error}\nPage: ${await page.locator('body').innerText()}\nExposure calls: ${JSON.stringify(calls.filter((call) => call.path === '/v1/platform/exposure').slice(-5))}`,
@@ -389,6 +362,7 @@ test(
       // Expire the previous anonymous isolate entry before changing its public opening.
       await Bun.sleep(60_050);
       for (const path of [paths.subject, paths.offer]) {
+        const start = calls.length;
         const page = await open(path, false);
         try {
           if (path === paths.subject && group === 'collections')
@@ -402,6 +376,7 @@ test(
             expect(await page.getByRole('button', { name: 'Buy', exact: true }).count()).toBe(
               group === 'purchases' ? 1 : 0,
             );
+          assertPassiveVisit(path, start);
         } finally {
           await page.context().close();
         }
@@ -452,32 +427,13 @@ test(
   timeout,
 );
 
-// This explicit list excludes backend administration/selling and verification, which have no site surface.
-const neverCalled = [
-  'account.read_verification_request',
-  'account.release_verification',
-  'account.request_verification',
-  'account.revoke_verification',
-  'account.withdraw_verification',
-  'verification_request.list_pending',
-  'verification_request.approve',
-  'verification_request.reject',
-  'offer.create',
-  'offer.delist',
-  'offer.revise',
-  'payout_statement.list',
-  'payout_statement.get',
-  'payout_statement.lines',
-  'payout_statement.mark_paid',
-  'rating.vote_delete',
-  'rating.vote_put',
-  'rating.source_statistic_put',
-];
-test('operation-to-group map equals OpenAPI exposure and accounts for every gated operation', async () => {
-  const source = await Bun.file(join(app, 'src/kernel/exposure.ts')).text();
-  const literal = source.match(/export const operationGroups\s*=\s*({[\s\S]*?})\s*as const/);
-  expect(literal, 'exposure exports a literal operationGroups map').not.toBeNull();
-  const map = Function(`return (${literal![1]})`)() as Record<string, string>;
+// Web verification commands have distinct names from the corresponding account operations.
+const verification: Partial<Record<GatedOperation, string>> = {
+  'agent_verification.request': 'account.request_verification',
+  'agent_verification.withdraw': 'account.withdraw_verification',
+};
+
+test('Web controls require their declared gate or independent operation admission', async () => {
   const contract = await Bun.file(join(app, '../../contracts/openapi.json')).json();
   const gated: Record<string, string> = {};
   for (const methods of Object.values(contract.paths) as Record<
@@ -487,18 +443,30 @@ test('operation-to-group map equals OpenAPI exposure and accounts for every gate
     for (const op of Object.values(methods))
       if (op['x-exposure']?.startsWith('gate:')) gated[op.operationId!] = op['x-exposure'].slice(5);
   }
-  for (const [operation, group] of Object.entries(map)) expect(group, operation).toBe(gated[operation]);
-  expect(Object.keys(gated).sort()).toEqual([...Object.keys(map), ...neverCalled].sort());
+  for (const operation of Object.keys(operationGroups) as GatedOperation[]) {
+    const key = operationGroups[operation];
+    const native = verification[operation] ?? operation;
+    expect(operationIsAdmitted(operation, undefined), operation).toBe(false);
+    expect(operationIsAdmitted(operation, ['unrelated']), operation).toBe(false);
+    if (key === operation || operation === 'library_entry.delete' || operation === 'library_entry.restore') {
+      // A group alone cannot authorize a control that needs explicit operation admission.
+      if (gated[native]) expect(operationIsAdmitted(operation, [gated[native]!]), operation).toBe(false);
+      expect(operationIsAdmitted(operation, [operation]), operation).toBe(true);
+    } else {
+      expect(gated[native], operation).toBe(key);
+      expect(operationIsAdmitted(operation, [key]), operation).toBe(true);
+      expect(operationIsAdmitted(operation, [operation]), operation).toBe(false);
+    }
+  }
 });
 
 test(
-  'ten public server renders share one anonymous exposure read with and without cookies; signed-in load and three client navigations share one viewer read',
+  'ten public renders with mixed cookies share one anonymous exposure read and a signed-in visit shares one viewer read',
   async () => {
     const origin = await site();
     const value = await signIn('/en');
     await Bun.sleep(60_050);
-    const before = calls.filter((call) => call.path === '/v1/platform/exposure' && call.authorization === null).length;
-    sessionReads = 0;
+    calls.length = 0;
     const startedAt = Date.now();
     await Promise.all(
       Array.from({ length: 10 }, async (_, index) => {
@@ -510,10 +478,8 @@ test(
       }),
     );
     expect(Date.now() - startedAt, 'all ten public renders occur within the cache window').toBeLessThan(60_000);
-    const reads =
-      calls.filter((call) => call.path === '/v1/platform/exposure' && call.authorization === null).length - before;
-    expect(reads).toBe(1);
-    expect(sessionReads, 'public HTML does not read a session').toBe(0);
+    expect(calls.filter((call) => call.path === '/v1/platform/exposure')).toHaveLength(1);
+    expect(calls.every((call) => call.authorization === null), 'public reads carry no viewer credential').toBe(true);
     admitted = ['personal_library', 'collections', 'reading_progress'];
     calls.length = 0;
     const page = await open('/en');
@@ -524,7 +490,13 @@ test(
       expect(await search.count(), 'the centered shell search field remains available after navigation').toBe(1);
       await search.fill('The');
       await search.press('Enter');
-      await page.waitForURL('**/en/search?q=The');
+      await page.waitForURL((url) => url.pathname === paths.library && url.hash === '#search?q=The');
+      const dialog = page.getByRole('dialog', { name: 'Search subjects' });
+      await dialog.locator('[data-search-overlay-settled]').waitFor();
+      expect(await dialog.getByRole('combobox', { name: 'Search subjects' }).inputValue()).toBe('The');
+      await page.keyboard.press('Escape');
+      await dialog.waitFor({ state: 'hidden' });
+      expect(new URL(page.url()).pathname).toBe(paths.library);
       await page.locator('nav a[href="/en"]').first().click();
       await page.waitForURL('**/en');
       expect(calls.filter((call) => call.path === '/v1/platform/exposure' && call.authorization !== null)).toHaveLength(

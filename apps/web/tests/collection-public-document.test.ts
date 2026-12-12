@@ -1,13 +1,18 @@
 import { expect, mock, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { loadEditableCollectionPage } from '../src/library/collection-load';
-import { collectionPublicDocument, collectionPublicItemList } from '../src/library/collection-public-document';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { renderedDocument } from './support/rendered-document';
+import { m } from '../src/paraglide/messages.js';
+import { collectionPublicItemList } from '../src/library/collection-public-document';
 import { locales } from '../src/paraglide/runtime.js';
 import collection from '../src/kernel/recorded/library-collection.json';
 import members from '../src/kernel/recorded/library-collection-members.json';
 
 mock.module('cloudflare:workers', () => ({ env: { PUBLIC_ORIGIN: 'https://rezics.com' } }));
-const { collectionPageHead } = await import('../src/library/collection-page');
+const { collectionPageHead } = await import('../src/library/collection-page-head');
+const { CollectionExport } = await import('../src/library/collection-export');
 const context = { origin: 'https://rezics.com', locale: 'en', path: '/collections/public-list' } as const;
 
 async function publicPage() {
@@ -29,26 +34,44 @@ async function publicPage() {
   return page;
 }
 
-test('Only the actual complete first unfiltered public curated view exports the same safe schema.org ItemList already permitted in its head', async () => {
+test('one public list describes visible occurrences and each export describes its own contents', async () => {
   const page = await publicPage();
   for (const locale of locales) {
     const localized = { ...context, locale };
-    const head = JSON.parse(collectionPageHead(page, localized).scripts![0]!.children!);
-    const file = collectionPublicDocument(page, localized)!;
-    const { '@context': schemaContext, ...exported } = JSON.parse(file.text);
-    expect(schemaContext).toBe('https://schema.org');
-    expect(exported).toEqual(head['@graph'][0].mainEntity);
-    expect(file.mediaType).toBe('application/ld+json');
-    expect(file.filename).toBe(`collection-${page.id}.jsonld`);
-    expect(Object.keys(exported)).toEqual(['@type', 'numberOfItems', 'itemListOrder', 'itemListElement']);
-    expect(exported.itemListElement[0]).toEqual({
+    const { scripts } = collectionPageHead(page, localized);
+    expect(scripts).toHaveLength(1);
+    const head = JSON.parse(scripts[0]!.children);
+    const exported = head['@graph'][0].mainEntity;
+    expect(exported['@type']).toBe('ItemList');
+    expect(exported.itemListElement[0]).toMatchObject({
       '@type': 'ListItem',
       position: 1,
-      url: `https://rezics.com/${locale}/subjects/01a17a3b-6c01-77c8-94fd-810a3ae73369/snow-country`,
+      item: {
+        '@id': `https://rezics.com/${locale}/subjects/01a17a3b-6c01-77c8-94fd-810a3ae73369/snow-country`,
+        name: 'Snow Country',
+      },
     });
-    expect(file.text).not.toMatch(
-      /curator|revision|note|visibility|@graph|BreadcrumbList|CollectionPage|Read it first/,
+    expect(JSON.stringify(exported)).not.toMatch(/curatorAccountId|revision|visibility/);
+    const document = renderedDocument(
+      renderToStaticMarkup(createElement(CollectionExport, { page, context: localized })),
     );
+    const labels = new Map([
+      [m.library_collection_export_download({}, { locale }), m.library_collection_export_note({}, { locale })],
+      [m.library_collection_export_copy({}, { locale }), m.library_collection_export_note({}, { locale })],
+      [
+        m.library_collection_export_markdown_copy({}, { locale }),
+        m.library_collection_export_markdown_note({}, { locale }),
+      ],
+    ]);
+    const controls = [...document.querySelectorAll('button')];
+    expect(controls).toHaveLength(labels.size);
+    for (const control of controls) {
+      expect(control.disabled).toBe(false);
+      const description = document.getElementById(control.getAttribute('aria-describedby')!);
+      expect(description).not.toBeNull();
+      expect(description!.textContent).toBe(labels.get(control.textContent!));
+    }
+    expect(document.querySelector('[role="status"]')).not.toBeNull();
   }
 });
 
@@ -84,20 +107,21 @@ test('missing evidence, owner/private, unlisted, filtered, later, pending and dy
     { ...page, preparing: false },
   ];
   for (const variant of variants) {
-    expect(collectionPublicDocument(variant, context)).toBeNull();
+    expect(renderToStaticMarkup(createElement(CollectionExport, { page: variant, context }))).toBe('');
     const headPage = { ...variant, title: page.title, description: page.description, curator: page.curator };
     expect(JSON.stringify(collectionPageHead(headPage, context).scripts)).not.toContain('ItemList');
   }
-  expect(collectionPublicDocument(page, context, true)).toBeNull();
+  expect(renderToStaticMarkup(createElement(CollectionExport, { page, context, laterPage: true }))).toBe('');
+  expect(collectionPublicItemList(page, context, true)).toBeNull();
   // An unknown native total supplies no completeness evidence; an explicit certificate still suffices.
   const unknownCount = { ...page, memberCount: null };
   expect(collectionPublicItemList(unknownCount, context)?.numberOfItems).toBe(4);
   expect(collectionPublicItemList({ ...page, members: [] }, context)?.numberOfItems).toBe(0);
 });
 
-test('only disclosed subject URLs and original occurrence positions survive, with no private fields or native total', async () => {
+test('visible occurrences keep their positions and public notes without disclosing hidden entries, IDs or native totals', async () => {
   const page = await publicPage();
-  const safe = page.members[0]!;
+  const safe = { ...page.members[0]!, note: 'Visible note' };
   const payload = {
     ...page,
     memberCount: 987654,
@@ -107,37 +131,40 @@ test('only disclosed subject URLs and original occurrence positions survive, wit
     pins: ['private-pin'],
     members: [safe, { ...safe, id: 'hidden-occurrence', subject: null, note: 'hidden-note' }, safe],
   };
-  const file = collectionPublicDocument(payload, context)!;
-  const exported = JSON.parse(file.text);
+  const exported = collectionPublicItemList(payload, context)!;
   expect(exported.numberOfItems).toBe(2);
   expect(exported.itemListElement).toEqual([
     {
       '@type': 'ListItem',
       position: 1,
-      url: 'https://rezics.com/en/subjects/01a17a3b-6c01-77c8-94fd-810a3ae73369/snow-country',
+      item: {
+        '@id': 'https://rezics.com/en/subjects/01a17a3b-6c01-77c8-94fd-810a3ae73369/snow-country',
+        name: 'Snow Country',
+      },
+      description: 'Visible note',
     },
     {
       '@type': 'ListItem',
       position: 3,
-      url: 'https://rezics.com/en/subjects/01a17a3b-6c01-77c8-94fd-810a3ae73369/snow-country',
+      item: {
+        '@id': 'https://rezics.com/en/subjects/01a17a3b-6c01-77c8-94fd-810a3ae73369/snow-country',
+        name: 'Snow Country',
+      },
+      description: 'Visible note',
     },
   ]);
-  expect(file.text).not.toMatch(/987654|private|hidden|note|revision|source|transaction|pins/);
-  const current = collectionPublicDocument({ ...page, members: page.members.slice(1) }, context)!;
-  expect(current.text).not.toContain('snow-country');
+  expect(JSON.stringify(exported)).not.toMatch(/987654|private|hidden|identifier|revision|source|transaction|pins/);
+  expect(renderToStaticMarkup(createElement(CollectionExport, { page: payload, context }))).toBe('');
 });
 
-test('filenames stay bounded and URLs require the same canonical HTTP origin', async () => {
+test('head URLs require a canonical HTTP origin', async () => {
   const page = await publicPage();
-  const file = collectionPublicDocument({ ...page, id: '../<script>\\'.repeat(100) }, context)!;
-  expect(file.filename).toMatch(/^collection-[a-zA-Z0-9_-]{1,80}\.jsonld$/);
-  expect(file.text).not.toContain('<');
   for (const origin of [
     'javascript:alert(1)',
     'https://rezics.com/path',
     'https://user:pass@rezics.com',
     '//evil.test',
   ]) {
-    expect(() => collectionPublicDocument(page, { ...context, origin })).toThrow('PUBLIC_ORIGIN');
+    expect(() => collectionPublicItemList(page, { ...context, origin })).toThrow('PUBLIC_ORIGIN');
   }
 });

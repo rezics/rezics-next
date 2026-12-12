@@ -22,6 +22,7 @@ import { newId, routeOf, partitionOf } from '../../src/route/route.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { admittedAccess, authenticateAccount } from '../support/admitted-access.ts';
 import { runAccountIdentityReversal, runAccountIdentityVerification } from '../support/account-identity-publication.ts';
+import { closeDatabaseResources } from '../support/drop-test-database.ts';
 import { createIdentityRegistrar } from '../support/identity-registration.ts';
 import { startAccountIdentityPublication } from '../support/identity-work-process.ts';
 import { configureTestReceiptKeys, testReceiptKeys } from '../support/receipt-keys.ts';
@@ -262,10 +263,12 @@ beforeAll(async () => {
   await openVerification(staff);
 }, 240_000);
 
-afterAll(async () => {
-  await publication?.stop();
-  await db?.close();
-});
+afterAll(() =>
+  closeDatabaseResources(
+    () => publication?.stop(),
+    () => db?.close(),
+  ),
+);
 
 async function verified(kind: 'actor' | 'organization' = 'actor') {
   const account = await seedAccount(`page_${randomUUID().slice(0, 8)}`, { kind });

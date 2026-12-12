@@ -1,3 +1,4 @@
+import type { WalkStackOrigins } from './walk-origins.ts';
 import { lstat, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { BOOK_CATALOGUE_TYPES } from '@rezics/definitions/contract';
@@ -26,7 +27,6 @@ import {
   saveZoneConfiguration,
   type Json,
   type KernelCall,
-  type WalkStackOrigins,
 } from './semantic-first-public-native.ts';
 
 type FixturePersonas = {

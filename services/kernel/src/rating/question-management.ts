@@ -194,7 +194,7 @@ export async function readQuestionManagementPage(
                 canManage && question.lifecycle!.revision < MAX_REVISION
                   ? {
                       method: 'POST' as const,
-                      href: `${selectedBase}/$${question.lifecycle!.state === 'active' ? 'retire' : 'restore'}`,
+                      href: `${selectedBase}:${question.lifecycle!.state === 'active' ? 'retire' : 'restore'}`,
                       expectedLifecycleRevision: question.lifecycle!.revision,
                     }
                   : null,

@@ -18,7 +18,7 @@ import { searchQueryOptions } from '../../../../search/search-query-options';
 import { searchLoaderDeps } from '../../../../search/search-params';
 import { SearchPreferences } from '../../../../settings/search-preferences';
 import { PatternStory } from '../../../page';
-import { discoveryRealm } from '../../../patterns/realm-discovery/fixtures';
+import { discoveryRealm } from '../../../realms/directory/discovery/fixtures';
 
 // Illustrative component recordings, not evidence of native qualification or availability.
 const trending: TrendingPage = {

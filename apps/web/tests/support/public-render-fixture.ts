@@ -21,9 +21,7 @@ export const publicRenderState = {
   authRequests: 0,
   sessionReads: 0,
   credentialReads: 0,
-  sessionQueries: 0,
-  stalled: false,
-  expiresIn: 3600,
+  identityReads: 0,
   kernelRequests: 0,
 };
 
@@ -53,13 +51,12 @@ const fake = Bun.serve({
       publicRenderState.credentialReads += 1;
       return new Response(null, { status: 204 });
     }
-    if (new URL(request.url).pathname === '/session-query') {
-      publicRenderState.sessionQueries += 1;
+    if (new URL(request.url).pathname === '/identity-read') {
+      publicRenderState.identityReads += 1;
       return new Response(null, { status: 204 });
     }
     publicRenderState.authRequests += 1;
     // While stalled, Auth accepts connections and never answers.
-    if (publicRenderState.stalled) return new Promise<Response>(() => {});
     const url = new URL(request.url);
     const issuer = `${url.origin}/auth`;
     const authenticated = async (form: URLSearchParams) => {
@@ -113,7 +110,7 @@ const fake = Bun.serve({
       const tokens: Record<string, unknown> = {
         access_token: `access-${counter}`,
         token_type: 'Bearer',
-        expires_in: publicRenderState.expiresIn,
+        expires_in: 3600,
         refresh_token: `refresh-${counter}`,
         scope: ['openid', 'offline_access', ...scopes].join(' '),
       };
@@ -180,7 +177,24 @@ export function publicRenderSite(): Promise<string> {
     await mkdir(join(root, '.temp'), { recursive: true });
     directory = await mkdtemp(join(root, '.temp/public-render-'));
     const config = join(directory, 'vite.config.ts');
-    // Count real Durable Object RPCs without changing their answers or the application sources.
+    // Wrap the exported reader and Durable Object methods without matching their source text.
+    const identityProbe = `
+      const originalIdentity = readSessionIdentity;
+      readSessionIdentity = async (...args) => {
+        await fetch(${JSON.stringify(`${fake.url.origin}/identity-read`)});
+        return originalIdentity(...args);
+      };
+    `;
+    const storeProbe = `
+      for (const [method, path] of [['signedIn', 'session-read'], ['credential', 'credential-read']]) {
+        const original = SessionStore.prototype[method];
+        if (typeof original !== 'function') throw new Error('Missing SessionStore.' + method);
+        SessionStore.prototype[method] = async function (...args) {
+          await fetch(${JSON.stringify(fake.url.origin)} + '/' + path);
+          return original.apply(this, args);
+        };
+      }
+    `;
     await Bun.write(
       config,
       `
@@ -196,11 +210,8 @@ export function publicRenderSite(): Promise<string> {
               construct(target, args) { return Reflect.construct(target, args.length ? args : [${renderTime}]); },
               get(target, key) { return key === 'now' ? () => ${renderTime} : Reflect.get(target, key); }
             });\` + code;
-          if (id.endsWith('/src/session/state.ts')) return code.replace('return readSessionIdentity(request, env);', 'await fetch(${JSON.stringify(`${fake.url.origin}/session-query`)}); return readSessionIdentity(request, env);');
-          if (!id.endsWith('/src/session/store.ts')) return;
-          return code
-            .replace('async signedIn(): Promise<{ signedIn: boolean; subject?: string; csrfToken: string | null }> {', '$& await fetch(${JSON.stringify(`${fake.url.origin}/session-read`)});')
-            .replace('credential(): Promise<Credential> {', 'credential(): Promise<Credential> { return fetch(${JSON.stringify(`${fake.url.origin}/credential-read`)}).then(() => this.countedCredential()); } private countedCredential(): Promise<Credential> {');
+          if (id.endsWith('/src/session/state.ts')) return code + ${JSON.stringify(identityProbe)};
+          if (id.endsWith('/src/session/store.ts')) return code + ${JSON.stringify(storeProbe)};
         }
       }] };
       };
@@ -243,12 +254,15 @@ export async function publicRenderPage(options: BrowserContextOptions = {}) {
 }
 export async function signedInCookie(origin: string) {
   const client = await publicRenderPage();
-  await client.goto(`${origin}/auth/sign-in?return_to=/en`);
-  await client.waitForLoadState('networkidle');
-  const cookie = (await client.context().cookies()).find((cookie) => cookie.name === sessionCookie)!;
-  if (!cookie) throw new Error('The sign-in flow did not set a session cookie');
-  await client.context().close();
-  return cookie;
+  try {
+    await client.goto(`${origin}/auth/sign-in?return_to=/en`);
+    await client.waitForLoadState('networkidle');
+    const cookie = (await client.context().cookies()).find((cookie) => cookie.name === sessionCookie);
+    if (!cookie) throw new Error('The sign-in flow did not set a session cookie');
+    return cookie;
+  } finally {
+    await client.context().close();
+  }
 }
 
 let closed = false;

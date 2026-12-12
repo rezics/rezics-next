@@ -64,8 +64,8 @@ function draft(rank: 'normal' | 'preferred' = 'normal'): FactDraft {
   };
 }
 
-function handoffInput(overrides: Record<string, unknown> = {}) {
-  const snapshots = snapshotClassificationDrafts([draft('preferred')]);
+function handoffInput(current = draft('preferred')) {
+  const snapshots = snapshotClassificationDrafts([current]);
   if (!snapshots) throw new Error('Expected snapshot');
   return {
     sourceId,
@@ -78,11 +78,10 @@ function handoffInput(overrides: Record<string, unknown> = {}) {
     propertyId: 'schema:keywords',
     propertyLabel: 'keywords',
     holder,
-    originalStatementId: null,
+    originalStatementId: current.source,
     targets: ['skos:Concept'],
     drafts: snapshots,
     reviewFingerprint: '',
-    ...overrides,
   };
 }
 
@@ -124,7 +123,7 @@ test('classification statement copy keeps preferred rank; generic statement inpu
   ).toBe('selected');
 });
 
-test('opaque classification tokens cannot authorize a return across reader, property, expiry or reuse', () => {
+test('classification returns bind the original draft to its reader and reject conflicting identities', () => {
   expect(classificationHandoffSearch({ classificationHandoff: sourceId })).toBe(sourceId);
   expect(classificationHandoffSearch({ classificationHandoff: 'not-a-token' })).toBeUndefined();
   expect(claimClassificationReturn(crypto.randomUUID(), sourceId, reader)).toBeUndefined();
@@ -140,7 +139,13 @@ test('opaque classification tokens cannot authorize a return across reader, prop
   expect(recorded?.createdId).toBe(createdId);
   expect(recordCreatedClassificationIdentity(created!.token, sourceId, reader, crypto.randomUUID())).toBeUndefined();
   expect(readClassificationCreateHandoff(created!.token)).toBeUndefined();
-  const next = createClassificationCreateHandoff(handoffInput());
+  const correction = draft('preferred');
+  correction.source = '00000000-0000-4000-8000-000000008001';
+  correction.baseline = {
+    ...correction.statement,
+    value: { type: 'value', content: '00000000-0000-4000-8000-00000000c100' },
+  };
+  const next = createClassificationCreateHandoff(handoffInput(correction));
   recordCreatedClassificationIdentity(next!.token, sourceId, reader, createdId, {
     id: createdId,
     type: 'skos:Concept',
@@ -151,7 +156,8 @@ test('opaque classification tokens cannot authorize a return across reader, prop
   expect(beginClassificationReturn(next!.token, sourceId, reader)).toBe(true);
   const claimed = claimClassificationReturn(next!.token, sourceId, reader);
   expect(claimed?.identity?.id).toBe(createdId);
-  expect(restoreClassificationDrafts(claimed!.drafts)[0]!.statement.rank).toBe('preferred');
+  expect(claimed?.originalStatementId).toBe(correction.source);
+  expect(restoreClassificationDrafts(claimed!.drafts)).toEqual([correction]);
   expect(claimClassificationReturn(next!.token, sourceId, reader)?.phase).toBe('returned');
   expect(claimClassificationReturn(next!.token, sourceId, 'other-reader')).toBeUndefined();
   const cancelled = createClassificationCreateHandoff(handoffInput());

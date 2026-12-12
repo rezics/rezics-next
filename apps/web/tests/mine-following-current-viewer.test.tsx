@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { dirname } from 'node:path';
@@ -315,32 +316,15 @@ test('the mounted default Following composition retires viewer, cursor and row l
   );
   const window = new Window({ url: `${origin}/en/library/following`, width: 1280, height: 900 });
   window.document.documentElement.lang = 'en';
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
+  const restoreDomGlobals = installLayoutGlobals(window, {
     HTMLButtonElement: window.HTMLButtonElement,
-    Element: window.Element,
-    Node: window.Node,
     NodeFilter: window.NodeFilter,
-    Document: window.Document,
     ShadowRoot: window.ShadowRoot,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
     Event: window.Event,
     MouseEvent: window.MouseEvent,
     PointerEvent: window.PointerEvent,
     scrollTo: window.scrollTo.bind(window),
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } =
@@ -486,7 +470,7 @@ test('the mounted default Following composition retires viewer, cursor and row l
     const deniedA = loaded('A', null, 'A private title');
     deniedA.page = { signedIn: true, forbidden: true, follows: [], next: null };
     await settle(reads[0]!, deniedA);
-    expect(host.textContent).toContain(m.library_my_ratings_denied());
+    expect(host.textContent).toContain(m.public_account_denied());
     expect(host.textContent).not.toContain('A private title');
     expect(host.querySelector('[data-slot="list-row"], [data-slot="follow-control"]')).toBeNull();
     expect(
@@ -499,7 +483,7 @@ test('the mounted default Following composition retires viewer, cursor and row l
     await refresh();
     await settle(reads[1]!, loaded('A', null, 'A private title restored'));
     expect(host.textContent).toContain('A private title restored');
-    expect(host.textContent).not.toContain(m.library_my_ratings_denied());
+    expect(host.textContent).not.toContain(m.public_account_denied());
     await remove();
     const aRetry = writes[1]!;
     expect(aRetry.input).toBe(aRemoval.input);
@@ -625,10 +609,7 @@ test('the mounted default Following composition retires viewer, cursor and row l
     write.mockRestore();
     retainedLoader.mockRestore();
     await window.happyDOM.close();
-    for (const [name, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
-      else Reflect.deleteProperty(globalThis, name);
-    }
+    restoreDomGlobals();
   }
 });
 
@@ -691,32 +672,15 @@ test('Following recovery stays page-local through terminal pages, last-row remov
   );
   const window = new Window({ url: `${origin}/en/library/following`, width: 1280, height: 900 });
   window.document.documentElement.lang = 'en';
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
+  const restoreDomGlobals = installLayoutGlobals(window, {
     HTMLButtonElement: window.HTMLButtonElement,
-    Element: window.Element,
-    Node: window.Node,
     NodeFilter: window.NodeFilter,
-    Document: window.Document,
     ShadowRoot: window.ShadowRoot,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
     Event: window.Event,
     MouseEvent: window.MouseEvent,
     PointerEvent: window.PointerEvent,
     scrollTo: window.scrollTo.bind(window),
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } =
@@ -853,7 +817,7 @@ test('Following recovery stays page-local through terminal pages, last-row remov
       await admitCurrentViewer();
       await tick();
     });
-    expect(host.textContent).toContain(m.library_my_ratings_denied());
+    expect(host.textContent).toContain(m.public_account_denied());
     await act(async () => {
       [...host.querySelectorAll<HTMLButtonElement>('button')]
         .find((button) => button.textContent === m.following_reading_refresh())!
@@ -861,12 +825,12 @@ test('Following recovery stays page-local through terminal pages, last-row remov
       await tick();
     });
     expect(reads).toHaveLength(1);
-    expect(host.textContent).toContain(m.library_my_ratings_denied());
+    expect(host.textContent).toContain(m.public_account_denied());
     expect(host.querySelector('[data-slot="empty-state"], [data-slot="follow-control"]')).toBeNull();
     const kindNavigation = [...host.querySelectorAll('nav')].find(
       (nav) => nav.getAttribute('aria-label') === m.following_kind_label(),
     );
-    expect(kindNavigation?.querySelectorAll('button')).toHaveLength(4);
+    expect(kindNavigation!.querySelector('button[aria-current="page"]')).not.toBeNull();
     expect([...kindNavigation!.querySelectorAll<HTMLButtonElement>('button')].every((button) => button.disabled)).toBe(
       true,
     );
@@ -882,7 +846,7 @@ test('Following recovery stays page-local through terminal pages, last-row remov
     });
     await refetch('A', 'terminal/page+');
     await settle(reads.at(-1)!, initialDenied);
-    expect(host.textContent).toContain(m.library_my_ratings_denied());
+    expect(host.textContent).toContain(m.public_account_denied());
     expect(host.textContent).not.toContain('Last visible row');
     expect(
       host.querySelector(
@@ -898,7 +862,7 @@ test('Following recovery stays page-local through terminal pages, last-row remov
       await tick();
     });
     await settle(reads.at(-1)!, initial);
-    expect(host.textContent).not.toContain(m.library_my_ratings_denied());
+    expect(host.textContent).not.toContain(m.public_account_denied());
     expect(host.textContent).toContain('Last visible row');
     const beforeRemoval = reads.length;
     await remove();
@@ -959,7 +923,7 @@ test('Following recovery stays page-local through terminal pages, last-row remov
     expect(reads).toHaveLength(beforeRetirement + 1);
     const bRead = reads.at(-1)!;
     await settle(oldRead, { ...reset, page: initialDenied.page });
-    expect(host.textContent).not.toContain(m.library_my_ratings_denied());
+    expect(host.textContent).not.toContain(m.public_account_denied());
     await settle(oldRemoval, { ok: true, following: false });
     expectRetired();
     await settle(bRead, reset); // A reset is presentation metadata, never authority for another viewer.
@@ -1111,6 +1075,9 @@ test('Following recovery stays page-local through terminal pages, last-row remov
       await tick();
     });
     expectRetired();
+    expect(host.querySelector('a[href^="/auth/sign-in"]')?.getAttribute('href')).toBe(
+      '/auth/sign-in?return_to=%2Fen%2Flibrary%2Ffollowing',
+    );
   } finally {
     await act(async () => root.unmount());
     client.clear();
@@ -1119,9 +1086,6 @@ test('Following recovery stays page-local through terminal pages, last-row remov
     write.mockRestore();
     retainedLoader.mockRestore();
     await window.happyDOM.close();
-    for (const [name, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
-      else Reflect.deleteProperty(globalThis, name);
-    }
+    restoreDomGlobals();
   }
 });

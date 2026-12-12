@@ -774,7 +774,6 @@ function NativeNeighbourhood({
           {graph && !graph.ok && <p role="alert">{m.subject_section_failed({}, o)}</p>}
           {graph?.ok && (
             <>
-              <p>{m.subject_connections_bounded({}, o)}</p>
               <ul className="space-y-3">
                 {graph.body.edges.flatMap((edge) => {
                   const from = nodes.get(edge.from),

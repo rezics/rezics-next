@@ -221,6 +221,10 @@ export const reviewLiterary: ReviewItem[] = [
   ),
 ];
 export const reviewItems = [...reviewBooks, ...reviewMedia, ...reviewLiterary];
+export const reviewItemMap = new Map(reviewItems.map((entry) => [entry.id, entry]));
+
+const firstArchiveId = 1000;
+export const reviewArchiveSize = 240 - reviewBooks.length;
 const archiveTitles = [
   'The Weather Ledger',
   '港口、犀牛與藏在觀測站裡的日記',
@@ -229,17 +233,25 @@ const archiveTitles = [
   '海峡をわたる風の記録',
   'The Mariner’s Almanac',
 ];
-export const reviewArchiveBooks: ReviewItem[] = Array.from({ length: 240 - reviewBooks.length }, (_, index) => {
+
+/** The paging scenario can reconstruct any result or destination without retaining previous windows. */
+export function reviewArchiveBook(index: number): ReviewItem {
   const example = reviewBooks[index % reviewBooks.length]!;
   return {
     ...example,
-    id: reviewId(1000 + index),
+    id: reviewId(firstArchiveId + index),
     labels: { en: `${archiveTitles[index % archiveTitles.length]} — ${index + 1}` },
-    description: index % 5 === 0 ? '' : example.description,
+    description: index % 5 === 0 || example.year === undefined ? '' : example.description,
     year: 1900 + ((index * 13) % 126),
   };
-});
-export const reviewItemMap = new Map([...reviewItems, ...reviewArchiveBooks].map((entry) => [entry.id, entry]));
+}
+
+export function reviewArchiveBookById(id: string) {
+  const number = Number(id.slice(-12));
+  const index = number - firstArchiveId;
+  if (Number.isInteger(index) && index >= 0 && index < reviewArchiveSize && reviewId(number) === id)
+    return reviewArchiveBook(index);
+}
 
 const coverThumbhashes: Record<number, string> = {
   '101': 'DrcBDQAH2Ih2SbdYqIqWaAeHg3A4',

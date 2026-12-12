@@ -1,3 +1,4 @@
+import { chooseSelect, selectOptions, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
@@ -84,10 +85,11 @@ test('Album and Game reconcile offered choices without reviving intent or changi
           </QueryClientProvider>,
         );
       const render = () => act(async () => paint());
-      const chooser = () => within(host).getByRole('combobox', { name: m.character_add_fact() }) as HTMLSelectElement;
+      const chooser = () => within(host).getByRole('combobox', { name: m.character_add_fact() });
       const add = () =>
         within(host).getByRole('button', { name: m.correction_add(), exact: true }) as HTMLButtonElement;
-      const select = () => act(async () => user.selectOptions(chooser(), property));
+      const label = release.properties[property]!.labels.en!;
+      const select = () => chooseSelect(chooser(), label);
       const clickAdd = () => act(async () => user.click(add()));
       const facts = () => [
         ...host.querySelectorAll<HTMLElement>(album ? 'fieldset[id^="album-row-"]' : '[data-slot="game-initial-fact"]'),
@@ -106,38 +108,39 @@ test('Album and Game reconcile offered choices without reviving intent or changi
       await act(async () =>
         user.type(within(first).getByRole('textbox', { name: m.correction_value(), exact: true }), 'ja'),
       );
-      const controls = [...first.querySelectorAll('input, textarea, select')];
+      const value = () => within(first).getByRole('textbox', { name: m.correction_value(), exact: true });
+      const originalValue = value();
       await select();
       release = structuredClone(release);
       release.properties[property]!.multivalued = false;
       await render();
-      expect(chooser().value).toBe('');
+      expect(selectValue(chooser())).toBe('');
       expect(add().disabled).toBe(true);
-      expect([...chooser().options].some((option) => option.value === property)).toBe(false);
+      expect((await selectOptions(chooser())).some((option) => option.textContent === label)).toBe(false);
       expect(within(host).getByText(m.initial_field_choice_withdrawn())).toBeDefined();
       expect(chooser().getAttribute('aria-describedby')).toBeTruthy();
       release = structuredClone(release);
       release.properties[property]!.multivalued = true;
       await render();
-      expect(chooser().value).toBe('');
+      expect(selectValue(chooser())).toBe('');
       expect(add().disabled).toBe(true);
       await select();
       await clickAdd();
       expect(facts()).toHaveLength(2);
       expect(facts()[0]).toBe(first);
-      expect([...first.querySelectorAll('input, textarea, select')]).toEqual(controls);
-      expect((controls[0] as HTMLInputElement).value).toBe('ja');
+      expect(value()).toBe(originalValue);
+      expect(value().value).toBe('ja');
       await select();
       const original = release;
       release = structuredClone(release);
       release.types[type]!.properties = release.types[type]!.properties.filter((id) => id !== property);
       await render();
-      expect(chooser().value).toBe('');
+      expect(selectValue(chooser())).toBe('');
       expect(add().disabled).toBe(true);
       expect(facts()).toHaveLength(2);
       release = original;
       await render();
-      expect(chooser().value).toBe('');
+      expect(selectValue(chooser())).toBe('');
       expect(add().disabled).toBe(true);
       await select();
       disabled = true;
@@ -173,7 +176,7 @@ test('Album and Game reconcile offered choices without reviving intent or changi
         const authored = structuredClone(rows);
         rows = Array.from({ length: 32 }, (_, index) => ({ ...authored[index % 2]!, key: `slot-${index}` }));
         await render();
-        expect(chooser().value).toBe(property);
+        expect(selectValue(chooser())).toBe(property);
         expect(add().disabled).toBe(true);
         await clickAdd();
         expect(rows).toHaveLength(32);

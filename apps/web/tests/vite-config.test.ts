@@ -489,7 +489,7 @@ test('Vite serves resolved workspace dependencies while keeping files outside it
   }
 });
 
-test('the Worker TypeBox stubs load live ESM from the installed Elysia files', async () => {
+test('serve loads live Worker TypeBox exports and resolves the shared selector adapter', async () => {
   const config = await resolveWebViteConfig({ command: 'serve', mode: 'test' }, appRoot);
   const plugins = (config.plugins ?? []).flatMap((plugin) => (Array.isArray(plugin) ? plugin : [plugin]));
   const typebox = plugins.find(
@@ -509,11 +509,7 @@ test('the Worker TypeBox stubs load live ESM from the installed Elysia files', a
   const code = typeof rewritten === 'string' ? rewritten : rewritten?.code;
   expect(code).toBe(elysiaTypeboxLiveModuleCode(typeboxGraph.first.importer));
   expect(code).toContain('typebox-type-live.mjs');
-});
 
-test('the selector dependency resolves to the shared ESM adapter for client and Worker', async () => {
-  const config = await resolveWebViteConfig({ command: 'serve', mode: 'test' }, appRoot);
-  const plugins = (config.plugins ?? []).flatMap((plugin) => (Array.isArray(plugin) ? plugin : [plugin]));
   const selector = plugins.find(
     (plugin) => plugin !== null && typeof plugin === 'object' && 'name' in plugin && plugin.name === 'web-selector-esm',
   ) as
@@ -527,7 +523,7 @@ test('the selector dependency resolves to the shared ESM adapter for client and 
   expect(resolveId?.(workerSelectorImport)).toBe(join(appRoot, 'src/kernel/use-sync-external-store-with-selector.ts'));
 });
 
-test('SSR optimizeDeps keeps explicit Worker include, noDiscovery, calendar excludes and ESM polyfill alias', async () => {
+test('installed Worker configs bound SSR optimization and resolve ESM aliases and share-card Wasm', () => {
   // Cloudflare's TypeScript config loader requires Node, as used by the real Vite CLI.
   const result = Bun.spawnSync({
     cmd: [
@@ -536,6 +532,7 @@ test('SSR optimizeDeps keeps explicit Worker include, noDiscovery, calendar excl
       '-e',
       `
         import assert from 'node:assert/strict';
+        import { readFileSync, realpathSync } from 'node:fs';
         import { resolve } from 'node:path';
         import { resolveConfig } from 'vite';
         const workerInclude = ${JSON.stringify(workerInclude)};
@@ -618,6 +615,16 @@ test('SSR optimizeDeps keeps explicit Worker include, noDiscovery, calendar excl
           const fromElysia = await resolveId(typebox.specifier, typebox.importer, false, true);
           assert.equal(fromApp, typebox.resolved, command + ':app-typebox-export');
           assert.equal(fromElysia, typebox.resolved, command + ':workspace-typebox-export');
+          if (command === 'build') {
+            assert.equal(config.environments.ssr.resolve.noExternal, true);
+            const importer = resolve('src/media/share-card.worker.ts');
+            for (const exported of ['satori/layout.wasm', '@resvg/resvg-wasm/index_bg.wasm', '@jsquash/webp/codec/dec/webp_dec.wasm']) {
+              const local = realpathSync(resolve('node_modules', exported));
+              for (const query of ['', '?module'])
+                assert.equal(await resolveId(exported + query, importer, false, true), local + query);
+              assert.equal(WebAssembly.validate(readFileSync(local)), true);
+            }
+          }
         }
       `,
     ],
@@ -626,41 +633,8 @@ test('SSR optimizeDeps keeps explicit Worker include, noDiscovery, calendar excl
     stderr: 'pipe',
     timeout: 55_000,
   });
-  if (result.exitCode !== 0) throw new Error(result.stdout.toString() + result.stderr.toString());
-  expect(result.exitCode).toBe(0);
+  expect(result.exitCode, result.stdout.toString() + result.stderr.toString()).toBe(0);
 }, 60_000);
-
-test('Workers resolve the share-card public Wasm exports through the installed dependency links', async () => {
-  // Cloudflare's TypeScript config loader requires Node, as used by the real Vite CLI.
-  const result = Bun.spawnSync({
-    cmd: [
-      'node',
-      '--input-type=module',
-      '-e',
-      `
-        import assert from 'node:assert/strict';
-        import { readFileSync, realpathSync } from 'node:fs';
-        import { resolve } from 'node:path';
-        import { resolveConfig } from 'vite';
-        const config = await resolveConfig({ logLevel: 'silent' }, 'build', 'development');
-        assert.equal(config.environments.ssr.resolve.noExternal, true);
-        const resolveId = config.createResolver();
-        const importer = resolve('src/media/share-card.worker.ts');
-        for (const exported of ['satori/layout.wasm', '@resvg/resvg-wasm/index_bg.wasm', '@jsquash/webp/codec/dec/webp_dec.wasm']) {
-          const local = realpathSync(resolve('node_modules', exported));
-          for (const query of ['', '?module'])
-            assert.equal(await resolveId(exported + query, importer, false, true), local + query);
-          assert.equal(WebAssembly.validate(readFileSync(local)), true);
-        }
-      `,
-    ],
-    cwd: appRoot,
-    stdout: 'pipe',
-    stderr: 'pipe',
-  });
-  if (result.exitCode !== 0) throw new Error(result.stdout.toString() + result.stderr.toString());
-  expect(result.exitCode).toBe(0);
-});
 
 test('standalone Paraglide generation is limited to test runtime custom compilers', () => {
   expect(shouldUseStandaloneLocalizationGenerator({ REZICS_TEST_RUNTIME: '1' })).toBe(false);

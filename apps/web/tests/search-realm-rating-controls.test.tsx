@@ -2,7 +2,9 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, test } from 'bun:test';
 import type { SearchLoaderDeps } from '../src/search/search-params';
-import { RatingPopulationControl } from '../src/search/rating-population-control';
+import { m } from '../src/paraglide/messages.js';
+import { searchOverlayAt, searchOverlayHrefForState } from '../src/search/search-overlay-address';
+import { renderedDocument } from './support/rendered-document';
 import { searchSortHref, SearchSort } from '../src/search/sort';
 
 const realmId = 'c7a2a3f2-537c-4e72-b12d-8253fb240832';
@@ -35,47 +37,66 @@ describe('Realm rating controls', () => {
     expect(restored.searchParams.get('filter')).toBe(filter);
   });
 
-  test('renders a native population form and a truthful standard-question explanation', () => {
-    const html = renderToStaticMarkup(
-      createElement(SearchSort, {
-        locale: 'en',
-        sort: 'rating',
-        query: state.query,
-        facets: state.facets,
-        state,
-        ratingPopulation: realmId,
-        ratingPopulations: [{ id: realmId, label: 'Atlas Realm' }],
-        ratingReadiness: { status: 'ready', question: 'standard', partition: 17 },
-      }),
-    );
+  const options = { locale: 'en' } as const;
+  const sort = {
+    ...options,
+    sort: 'rating' as const,
+    query: state.query,
+    facets: state.facets,
+    state,
+    ratingPopulation: realmId,
+    ratingPopulations: [{ id: realmId, label: 'Atlas Realm' }],
+    hrefForState: (next: SearchLoaderDeps) => searchOverlayHrefForState('/en?cursor=host', next),
+  };
 
-    expect(html).toContain('name="ratingPopulation"');
-    expect(html).toContain('Atlas Realm');
-    expect(html).toContain('Global');
-    expect(html).toContain('standard question');
-    expect(html).toContain('one subject partition');
-    expect(html).toContain('name="filter"');
-    expect(html).not.toContain('generation-bound+/opaque');
-    expect(html).not.toMatch(/candidate count|Realm mean|Realm score:|total votes/i);
+  test('the selected ranking population has its own help, separate from membership', () => {
+    const document = renderedDocument(
+      renderToStaticMarkup(
+        createElement(SearchSort, {
+          ...sort,
+          ratingReadiness: { status: 'ready', question: 'standard', partition: 17 },
+        }),
+      ),
+    );
+    const control = document.querySelector<HTMLSelectElement>('select[name="ratingPopulation"]')!;
+    expect(control.value).toBe(realmId);
+    expect(control.querySelector('option[selected]')?.textContent).toBe('Atlas Realm');
+    expect(control.querySelector('option[value=""]')?.textContent).toBe(m.search_population_global({}, options));
+    const help = document.getElementById(control.getAttribute('aria-describedby')!)!;
+    expect(help.textContent).toContain(m.search_population_help({}, options));
+    expect(help.closest('details')?.textContent).toContain(m.search_population_order_help({}, options));
+    expect(document.querySelector('[role="status"]')?.textContent).toContain(m.search_population_ready({}, options));
+    expect(document.querySelector<HTMLInputElement>('input[name="filter"]')?.value).toBe(filter);
+    expect(document.querySelector('input[name="cursor"]')).toBeNull();
+    expect(document.body.textContent).not.toMatch(/candidate count|Realm mean|Realm score:|total votes/i);
   });
 
-  test('keeps preparing, unavailable, refused and generation changes distinct', () => {
-    const render = (status: 'preparing' | 'unavailable' | 'refused' | 'generation-change') =>
-      renderToStaticMarkup(
-        createElement(RatingPopulationControl, {
-          populations: [{ id: realmId, label: 'Atlas Realm' }],
-          selectedPopulationId: realmId,
-          readiness: { status },
-          restartHref: '/en/search?q=maps&sort=rating&ratingPopulation=' + realmId,
-        }),
+  test('only recoverable rankings offer the same population and membership from the first window', () => {
+    for (const [status, role, message, action] of [
+      ['preparing', 'status', m.search_population_preparing, m.search_population_check_again],
+      ['unavailable', 'alert', m.search_population_unavailable, m.search_population_retry],
+      ['refused', 'alert', m.search_population_refused, undefined],
+      ['generation-change', 'status', m.search_population_generation_change, m.search_population_restart],
+    ] as const) {
+      const document = renderedDocument(
+        renderToStaticMarkup(createElement(SearchSort, { ...sort, ratingReadiness: { status } })),
       );
-
-    expect(render('preparing')).toContain('being prepared');
-    expect(render('preparing')).toContain('Check again');
-    expect(render('unavailable')).toContain('did not rank a loaded preview');
-    expect(render('unavailable')).toContain('replace this order with Global rating');
-    expect(render('refused')).toContain('Native Search refused');
-    expect(render('generation-change')).toContain('not a correction to your conditions');
-    expect(render('generation-change')).toContain('Restart the same search');
+      const notice = document.querySelector(`[role="${role}"]`)!;
+      expect(notice.textContent).toContain(message({}, options));
+      const link = notice.querySelector('a');
+      if (!action) {
+        expect(link).toBeNull();
+        continue;
+      }
+      expect(link!.textContent).toBe(action({}, options));
+      const href = link!.getAttribute('href')!;
+      expect(href).toStartWith('/en?cursor=host#search?');
+      const params = new URLSearchParams(searchOverlayAt(href)!.search);
+      expect(params.get('ratingPopulation')).toBe(realmId);
+      expect(params.get('filter')).toBe(filter);
+      expect(params.get('q')).toBe(state.query);
+      expect(params.get('sort')).toBe('rating');
+      expect(params.has('cursor')).toBe(false);
+    }
   });
 });

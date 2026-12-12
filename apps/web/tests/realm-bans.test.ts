@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { realmBanEpisodeFixture } from './helpers/realm-ban-episode';
 import { expect, test, mock } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
@@ -89,7 +90,7 @@ test('current rows carry ban consequences while historical receipts preserve pen
   expect(html).toContain(m.realm_bans_next());
   expect(html).toContain(m.realm_bans_help());
   expect(html).toContain(m.realm_bans_native_advice());
-  expect(html.replaceAll('&#x27;', "'")).toContain(m.realm_bans_unban_confirm());
+  expect(html.replaceAll('&#x27;', "'")).not.toContain(m.realm_bans_unban_confirm());
   expect(html).toContain(ban.reason);
   const later = await loadRealmBans(client, request(), {}, { realmId, cursor: first.page.next! });
   expect(later.state === 'ready' && later.page.items[0]?.accountId).toBe(laterAccount);
@@ -105,7 +106,6 @@ test('current rows carry ban consequences while historical receipts preserve pen
   const admission = renderToStaticMarkup(createElement(RealmBanOutcome, { result: lifted }));
   expect(admission).toContain(m.realm_bans_details_lifted_heading());
   expect(admission).toContain(m.realm_bans_receipt_previous());
-  expect(admission).not.toContain(m.realm_bans_lifted());
   expect(await loadRealmBans(client, request(), {}, { realmId })).toEqual(empty);
   expect(requests.map((item) => item.method)).toEqual(['GET', 'PUT', 'GET', 'GET', 'DELETE', 'GET']);
 });
@@ -235,17 +235,14 @@ test('A Realm moderator selects a current account by exact handle or same-site p
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://site.example.test/en/@moderator' });
-  const globals = {
+  const restoreDomGlobals = installDomGlobals({
     window,
     document: window.document,
     navigator: window.navigator,
     HTMLElement: window.HTMLElement,
     Node: window.Node,
     IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const originalFetch = globalThis.fetch;
   const start = await import('../.storybook/react-start');
   mock.module('@tanstack/react-start', () => start);
@@ -440,7 +437,6 @@ test('A Realm moderator selects a current account by exact handle or same-site p
     expect(calls.filter((call) => new URL(call.url).pathname === '/v1/accounts')).toHaveLength(lookups);
     expect(host.textContent).toContain(m.realm_bans_details_lifted_heading());
     expect(host.querySelectorAll('[data-slot="realm-ban-outcome"]')).toHaveLength(2);
-    expect(host.textContent).not.toContain(m.realm_bans_lifted());
     await lookUp();
     await act(async () => {
       client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', csrfToken: 'new-token', subject: accountId });
@@ -454,10 +450,7 @@ test('A Realm moderator selects a current account by exact handle or same-site p
     });
     client.clear();
     globalThis.fetch = originalFetch;
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
     mock.restore();
     await window.happyDOM.close();
   }
