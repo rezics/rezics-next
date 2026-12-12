@@ -329,15 +329,14 @@ async function main() {
     await hydrated(visitor);
     const row = visitor.locator(`li[data-feed-id="discovery:commerce:${collection.id}"]`);
     await row.waitFor({ state: 'visible', timeout: 180_000 });
-    const card = {
-      curator: await row.locator('[data-home-curator-state="available"]').count(),
-      preview: await row.locator('[data-home-collection-preview="available"]').count(),
-      members: await row.locator('[data-collection-member-id]').count(),
-    };
-    if (card.curator !== 1 || card.preview !== 1 || card.members < 1)
+    const publicCard = (feedItem.summary as Json).card as Json;
+    const label = (publicCard.curator as Json).label;
+    const members = row.locator('a[href*="/subjects/"][href*="via="]');
+    const card = { members: await members.count() };
+    if (typeof label !== 'string' || !(await row.innerText()).includes(label) || card.members < 1)
       throw new Error(`Collection card facts missing: ${JSON.stringify(card)}`);
     const homeUrl = visitor.url();
-    await row.locator('[data-collection-member-id] a').first().click();
+    await members.first().click();
     await visitor.waitForURL((url) => url.pathname.includes('/subjects/') && url.searchParams.has('via'), {
       timeout: 120_000,
     });
@@ -353,9 +352,14 @@ async function main() {
     await signIn(signupPage, stack, reader);
     await signupPage.goto(`${stack.web}/en/`, { waitUntil: 'domcontentloaded', timeout: 180_000 });
     await hydrated(signupPage);
-    const workEntry = signupPage.locator('[data-slot="home-work-library-entry"]').first();
-    await workEntry.waitFor({ state: 'visible', timeout: 180_000 });
-    const score = await signupPage.locator('[data-slot="home-work-library-score"]').first().textContent();
+    const work = signupPage
+      .locator('li[data-feed-id]')
+      .filter({
+        has: signupPage.locator(`a[href*="/subjects/${showcase.workId}/"][href*="slot=collections"]`),
+      })
+      .first();
+    await work.getByRole('link', { name: 'Your Library', exact: true }).waitFor({ state: 'visible', timeout: 180_000 });
+    const score = await work.locator('[data-slot="home-work-library-score"]').textContent();
     if (!score?.includes('7 / 10')) throw new Error(`reader score was ${JSON.stringify(score)}, expected 7 / 10`);
     steps.push({ name: 'reader personal facts', url: signupPage.url(), observed: { score } });
 

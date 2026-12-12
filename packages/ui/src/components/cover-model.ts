@@ -9,7 +9,12 @@ export type CoverSummary = {
   placeholder: { thumbhash: string; color: string };
   variants: { format: 'avif' | 'webp'; width: number }[];
   focalPoint: { x: number; y: number } | null;
-  credit: { rightsHolder: string; via?: { name: string; url: string }; license?: string } | null;
+  credit: {
+    rightsHolder: string;
+    via?: { name: string; url: string };
+    license?: string;
+    obligations?: readonly string[];
+  } | null;
   withheld?: 'suitability';
 };
 export type CoverSubject = { id: string; title: string; types: readonly string[]; byline?: string };

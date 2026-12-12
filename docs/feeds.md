@@ -16,10 +16,10 @@ Following Collection activity retains its existing meaning and does not establis
 
 The installed `FeedItemSchema` admits public discovery Subject, Account, Collection, review and Realm rows,
 plus Following thread, post and Collection rows. Web consumes the generated union through its existing
-ContentItem adapter and canonical locale-aware owner destinations. Public owner cards show supplied description
-text, explicit empty descriptions and unavailable descriptions. A Collection card shows its installed curator, owner
-presentation and preview states. A Realm card shows the current Realm title, summary and optional address.
-Realm participation still requires its own native membership and grants.
+ContentItem adapter and canonical locale-aware owner destinations. Public previews show nonempty descriptions and available details.
+A Collection can identify its curator and preview members. A Realm can show its address and summary.
+Preserve absent, empty, withheld and unavailable states in the response. Render a status when it changes
+the reader's next action. Membership and grants remain independent of following.
 
 Home public-owner cards keep exact owner navigation usable. Discovery Collection curator, presentation,
 cover and preview come from the installed Library card. Following Collection activity carries the admitted
@@ -691,8 +691,10 @@ The existing consumers are `apps/web/src/features/feed/home-feed-item.tsx` and
 `apps/web/src/features/pages/home-feed.tsx`. The current native review context is the sole authority for its
 reviewed work and citation; absent, concealed or unavailable context never falls back to discovery metadata.
 
-Decision: Home composes the typed native review renderer once in metadata and the immediate-parent renderer once
-in preview; attribution owns author, account, times and image credit. Shared `PublicReviewDetails` and
+Home puts the native review context in metadata and the immediate parent in the preview. Attribution identifies
+the author, account and creation time. Only explicit image obligations add a public cover notice. Work progress
+and a known personal score belong beside the title. The action row pairs commands with their own counts.
+Shared `PublicReviewDetails` and
 `PublicReplyParent` keep their other callers.
 Native absent citation copy describes an uncited post, independently of private rating storage; concealed citations
 keep their own status. Available citations retain supplied units, question/vote revisions and the recorded scale,

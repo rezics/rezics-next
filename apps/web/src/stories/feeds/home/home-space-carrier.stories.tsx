@@ -3,18 +3,23 @@ import { HomeFeed } from '../../../features/pages/home-feed';
 import type { FeedItem, FeedPage } from '../../../features/pages/home-feed-read';
 import { getLocale } from '../../../paraglide/runtime.js';
 
-const realm = (id: string, title: string, address: string | null): FeedItem => ({
+const realm = (id: string, title: string, address: string | null, summary?: string): FeedItem => ({
   id: `discovery:community:${id}`,
   source: 'discovery',
   occurredAt: null,
   key: { owner: 'community', kind: 'realm', route: 0, id },
-  summary: { id, title, address, summary: 'A community for slow reading.' },
+  summary: { id, title, address, ...(summary ? { summary } : {}) },
   destination: { kind: 'realm', id, title, address },
 });
 
 const page: FeedPage = {
   feedItems: [
-    realm('00000000-0000-7000-8000-000000000011', 'Atlas readers', 'atlas-reading-room'),
+    realm(
+      '00000000-0000-7000-8000-000000000011',
+      'Atlas readers',
+      'atlas-reading-room',
+      'Compare maps and translations of The Atlas of Borrowed Days.',
+    ),
     realm('00000000-0000-7000-8000-000000000012', 'Evening readers', null),
   ],
   next: null,

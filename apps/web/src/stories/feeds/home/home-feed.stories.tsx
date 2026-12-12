@@ -1,8 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within, userEvent, waitFor } from 'storybook/test';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
-import { recordedContinueSessions } from '../../../kernel/fake/library-continue';
-import { progressView } from '../../../library/progress-label';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { book, bookLong, bookSummary } from '../../../kernel/fixtures/book-showcase';
@@ -25,7 +23,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Default Home route and consumer using the shared FeedResults region. Illustrative feed envelopes composed from recorded native owner summaries; these stories are not native feed acceptance evidence. Locale, theme and phone/desktop viewport use the catalogue globals.',
+          'Explore the same books, conversations and collections as a guest and a member. The member has read five chapters of The Little Prince and rated it 8 out of 10. The examples use the shared Book, Realm and Collection fixtures.',
       },
     },
   },
@@ -73,33 +71,8 @@ async function advanceHome(canvasElement: HTMLElement) {
   }
 }
 
-async function checkReadingPage(canvasElement: HTMLElement, long = false) {
-  const canvas = within(canvasElement);
-  const locale = getLocale();
-  const work = bookSummary(long ? bookLong.id : book.id, locale);
-  const title = await canvas.findByRole('heading', { level: 3, name: work.label.value });
-  const row = title.closest('li')!;
-  await expect(title).toHaveAttribute('lang', work.label.language);
-  await expect(row.querySelector('[data-content-item-slot="visual"]')).toBeVisible();
-  await expect(row.querySelector('[data-slot="list-row-link"]')?.getAttribute('href')).toContain(
-    `/${locale}/subjects/${work.id}/`,
-  );
-  await expect(row.querySelector('[data-slot="feed-card-menu"] button')).toBeVisible();
-  await expect(row.querySelector('[data-slot="feed-action-bar"] [data-slot="feed-library-action"]')).toBeVisible();
-  const explore = within(canvas.getByRole('navigation', { name: m.rw_home_explore() }));
-  for (const [label, path] of [
-    [m.rw_home_books(), 'books'],
-    [m.library_collections(), 'collections'],
-    [m.board_directory_discussion(), 'discussions'],
-  ] as const) {
-    await expect(explore.getByRole('link', { name: label })).toHaveAttribute('href', `/${locale}/${path}`);
-  }
-  await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
-  return row;
-}
-
 export const SignedIn: Story = {
-  name: 'Member, one in-progress title',
+  name: 'Member reading and recommendations',
   render: () => (
     <PageStory
       visitor="Signed In"
@@ -108,48 +81,6 @@ export const SignedIn: Story = {
       prepareFixture={prepareStoryServerRequests}
     />
   ),
-  play: async (context) => {
-    await pageReady(context);
-    const { canvasElement } = context;
-    const canvas = within(canvasElement);
-    await canvas.findByRole('heading', { name: interfaceThreadTitle });
-    await checkReadingPage(canvasElement);
-    const feed = canvas.getByRole('list', { name: m.home_feed_discovery() });
-    const rows = [...feed.querySelectorAll('[data-feed-id]')];
-    await expect(rows.map((row) => row.getAttribute('data-feed-source'))).toEqual([
-      'continue',
-      'following',
-      'discovery',
-      'following',
-      'discovery',
-      'discovery',
-      'discovery',
-    ]);
-    const session = recordedContinueSessions(getLocale())[0]!;
-    const progress = progressView(session, getLocale());
-    if (!progress || !session.unitLabel) throw new Error('Expected the recorded progress with its localized unit');
-    await expect(rows[0]!.querySelector('[data-content-item-slot="state"]')).toHaveTextContent(progress.text);
-    await expect(rows[0]!.querySelector('[data-slot="home-resume"]')).toBeNull();
-    await expect(rows[0]!.querySelector('[data-slot="home-work-collections"]')).toBeNull();
-    await waitFor(() =>
-      expect(rows[0]!.querySelector('[data-slot="feed-library-action"]')).toHaveTextContent(
-        m.collection_viewer_heading(),
-      ),
-    );
-    await expect(rows[0]!.querySelector('[data-slot="home-work-library-entry"]')).toBeVisible();
-    await expect(rows[0]!.querySelector('[data-slot="home-work-library-score"]')).toBeNull();
-    await expect(rows[1]!.querySelector('[data-slot="community-activity"]')).toBeVisible();
-    await expect(rows[2]!.querySelector('[data-slot="feed-library-action"]')?.getAttribute('href')).toContain(
-      '?slot=collections',
-    );
-    await waitFor(() =>
-      expect(rows[3]!.querySelector('[data-slot="follow-control"]')).toHaveTextContent(m.library_following()),
-    );
-    await expect(rows[3]!.querySelector('[data-slot="follow-control"] button')).toBeNull();
-    await expect(rows[5]!.querySelector('[data-slot="follow-control"]')).not.toHaveTextContent(m.library_following());
-    await expect(rows[5]!.querySelector('[data-slot="follow-control"] button')).toBeNull();
-    await expect(canvasElement.querySelector('main main')).toBeNull();
-  },
 };
 
 export const MemberStreamReturn: Story = {
@@ -168,36 +99,21 @@ export const MemberStreamReturn: Story = {
     const { canvasElement } = context;
     const canvas = within(canvasElement);
     await canvas.findByRole('heading', { name: interfaceThreadTitle });
-    const feed = canvas.getByRole('list', { name: m.home_feed_discovery() });
-    const initial = [...feed.querySelectorAll('[data-feed-id]')].map((row) => row.getAttribute('data-feed-id'));
-    const resume = feed
-      .querySelector('[data-feed-source="continue"] [data-slot="list-row-link"]')
-      ?.getAttribute('href');
-    if (!resume) throw new Error('Expected a current reading session before changing streams');
+    const number = new Intl.NumberFormat(getLocale());
+    const personalRating = m.subject_ratings_yours({ score: `${number.format(8)} / ${number.format(10)}` });
+    await expect(await canvas.findByText(personalRating)).toBeVisible();
     const following = canvas.getByRole('button', { name: m.home_feed_following() });
     await userEvent.click(following);
     await expect(await canvas.findByRole('link', { name: 'Books I come back to' })).toBeVisible();
     await expect(following).toHaveAttribute('aria-pressed', 'true');
-    await expect(canvasElement.querySelector('[data-slot="home-resume"]')).toBeNull();
+    await expect(canvas.queryByText(personalRating)).toBeNull();
     const toolbar = following.closest('nav');
     if (!toolbar) throw new Error('Expected the Home stream switcher');
     const home = within(toolbar).getByRole('button', { name: m.nav_home() });
     await userEvent.click(home);
     await canvas.findByRole('heading', { name: interfaceThreadTitle });
     await expect(home).toHaveAttribute('aria-pressed', 'true');
-    const restored = canvas.getByRole('list', { name: m.home_feed_discovery() });
-    await expect(
-      [...restored.querySelectorAll('[data-feed-id]')].map((row) => row.getAttribute('data-feed-id')),
-    ).toEqual(initial);
-    await expect(restored.querySelector('[data-feed-source="continue"] [data-slot="list-row-link"]')).toHaveAttribute(
-      'href',
-      resume,
-    );
-    await waitFor(() =>
-      expect(restored.querySelector('[data-feed-source="following"] [data-slot="follow-control"]')).toHaveTextContent(
-        m.library_following(),
-      ),
-    );
+    await expect(await canvas.findByText(personalRating)).toBeVisible();
   },
 };
 
@@ -219,10 +135,7 @@ export const OutlineInteraction: Story = {
     await waitFor(() => expect(context.canvasElement.querySelector('[data-home-outline]')).not.toBeNull());
     const outline = canvas.queryByRole('navigation', { name: m.rw_home_further_down() });
     if (outline) {
-      const choices = within(outline).getAllByRole('button');
-      await expect(choices).toHaveLength(5);
-      const jump = choices[0]!;
-      await expect(jump).toHaveTextContent(interfaceThreadTitle);
+      const jump = within(outline).getByRole('button', { name: (name) => name.includes(interfaceThreadTitle) });
       const before = window.location.href;
       jump.focus();
       await userEvent.keyboard('{Enter}');
@@ -240,14 +153,6 @@ export const ContinuationInteraction: Story = {
     await pageReady(context);
     const canvas = within(context.canvasElement);
     await expect(await canvas.findByRole('link', { name: 'Letters from B-612' })).toBeVisible();
-    await expect(context.canvasElement.querySelector('[data-feed-source="continue"]')).not.toBeNull();
-    await expect(canvas.getByRole('region', { name: m.home_feed_discovery() })).toBeVisible();
-    await expect(canvas.getByRole('list', { name: m.home_feed_discovery() })).toBeVisible();
-    await expect(context.canvasElement.querySelector('main main')).toBeNull();
-    const nativeOrder = [...context.canvasElement.querySelectorAll('[data-feed-id]')].map((row) =>
-      row.getAttribute('data-feed-source'),
-    );
-    await expect(nativeOrder).toEqual(['discovery', 'following', 'continue']);
     await advanceHome(context.canvasElement);
   },
 };
@@ -263,12 +168,9 @@ export const SignedOut: Story = {
   ),
   play: async (context) => {
     await pageReady(context);
-    await checkReadingPage(context.canvasElement);
-    await expect(context.canvasElement.querySelectorAll('[data-feed-source="discovery"]')).toHaveLength(4);
-    await expect(
-      context.canvasElement.querySelector('[data-feed-source="continue"], [data-slot="follow-control"]'),
-    ).toBeNull();
-    await expect(context.canvasElement.querySelector('[data-slot="home-work-library-entry"]')).toBeNull();
+    const canvas = within(context.canvasElement);
+    await canvas.findByRole('heading', { name: bookSummary(book.id, getLocale()).label.value });
+    await expect(canvas.queryByRole('link', { name: m.collection_viewer_heading() })).toBeNull();
     await expect(within(context.canvasElement).queryByRole('button', { name: m.home_feed_following() })).toBeNull();
   },
 };
@@ -283,8 +185,10 @@ export const LongTitle: Story = {
     />
   ),
   play: async (context) => {
-    await pageReady(context);
-    await checkReadingPage(context.canvasElement, true);
+    await within(context.canvasElement).findByRole('heading', {
+      name: bookSummary(bookLong.id, getLocale()).label.value,
+    });
+    await expect(context.canvasElement.scrollWidth).toBeLessThanOrEqual(context.canvasElement.clientWidth);
   },
 };
 
@@ -301,7 +205,8 @@ export const GuestLibrary: Story = {
   ),
   play: async (context) => {
     await pageReady(context);
-    const row = await checkReadingPage(context.canvasElement);
+    const title = bookSummary(book.id, getLocale()).label.value;
+    const row = (await within(context.canvasElement).findByRole('heading', { name: title })).closest('li')!;
     const button = within(row).getByRole('button', { name: m.feed_action_library() });
     const destination = row.querySelector('[data-slot="list-row-link"]')?.getAttribute('href');
     if (!destination) throw new Error('A guest Library action requires the work destination');

@@ -89,7 +89,7 @@ function inspect(board: boolean): NonNullable<Story['play']> {
       await expect(scope.queryByRole('status', { name: '0' })).toBeNull();
     } else {
       await expect(href.hash).toBe('#reply');
-      await expect(row.querySelector('[data-slot="vote-unavailable"]')).toBeVisible();
+      await expect(scope.queryByRole('button', { name: m.reaction_upvote() })).toBeNull();
     }
     await userEvent.click(title);
     await expect(await canvas.findByRole('heading', { name: thread.title!, level: 1 })).toBeVisible();

@@ -145,10 +145,10 @@ function reviewCollection(kind: keyof typeof collectionReviewIds, all: ReturnTyp
           : 'Across the harbour: books, games and animation',
     description:
       kind === 'books'
-        ? 'Eight stories about finding a place in the world. Read in the curator’s order, or refine the supplied author, genre and publication facts.'
+        ? 'Eight stories about finding a place in the world, from a changing coastline to a garden beside the tracks.'
         : kind === 'empty'
-          ? 'A new collection, ready for its first discovery.'
-          : 'Different ways into one imagined coastline. Novels sit beside games and animation; each keeps its own identity, date and curator note.',
+          ? 'For the train from the old port to the salt marshes.'
+          : 'Walk the same imagined coastline through a novel, a game and an animated film.',
     visibility: 'public',
     revision: 1,
     memberCount: all.length,
@@ -231,6 +231,56 @@ function searchEntries(input: SearchInput) {
     entries.sort((a, b) => rating(b).score - rating(a).score || a.id.localeCompare(b.id));
   return entries;
 }
+export function collectionReviewCard(
+  kind: keyof typeof collectionReviewIds,
+  members: ReturnType<typeof collectionRows>,
+) {
+  const item = reviewCollection(kind, members);
+  const preview = members.slice(0, 3).flatMap(({ id, subject }) =>
+    subject
+      ? [
+          {
+            id,
+            subject: {
+              id: subject.id,
+              type: subject.type,
+              types: subject.types,
+              label: typeof subject.label === 'string' ? { value: subject.label, language: 'en' } : subject.label,
+            },
+          },
+        ]
+      : [],
+  );
+  return {
+    kind: 'collection' as const,
+    id: item.id,
+    destination: `/collections/${item.id}` as const,
+    title: item.title,
+    description: item.description,
+    visibility: 'public' as const,
+    revision: item.revision,
+    sourceGeneration: '1',
+    presentationKind: item.presentationKind,
+    presentationKindSource: item.presentationKindSource,
+    cover: item.cover,
+    coverSource: item.coverSource,
+    curator: {
+      state: 'available' as const,
+      id: item.curatorAccountId,
+      label: item.curator.displayName,
+      destination: null,
+    },
+    membershipKind: 'curated' as const,
+    memberCount: members.length,
+    orderEpoch: 1,
+    createdAt: item.createdAt,
+    updatedAt: item.updatedAt,
+    preview: preview.length
+      ? { state: 'available' as const, members: preview, partial: false, truncated: members.length > preview.length }
+      : { state: 'empty' as const },
+  };
+}
+
 function directoryAnswer(input: SearchInput) {
   const selection = input.collectionDirectory!;
   if (input.cursor && (!pagedDirectory || input.cursor !== directoryReviewCursor))
@@ -240,60 +290,20 @@ function directoryAnswer(input: SearchInput) {
   const hits: DiscoveryHit[] = [];
   for (const kind of kinds) {
     const members = collectionRows(kind, input.languages?.[0] ?? 'en');
-    const item = reviewCollection(kind, members);
+    const item = collectionReviewCard(kind, members);
     if (
       (selection.presentationKind && selection.presentationKind !== (item.presentationKind ?? 'mixed')) ||
-      (selection.curator && selection.curator !== item.curatorAccountId) ||
+      (selection.curator && selection.curator !== item.curator.id) ||
       (selection.subject && !members.some((member) => member.subject?.id === selection.subject))
     )
       continue;
-    const preview = members.slice(0, 3).flatMap(({ id, subject }) =>
-      subject
-        ? [
-            {
-              id,
-              subject: {
-                id: subject.id,
-                type: subject.type,
-                types: subject.types,
-                label: typeof subject.label === 'string' ? { value: subject.label, language: 'en' } : subject.label,
-              },
-            },
-          ]
-        : [],
-    );
-    const card = {
-      kind: 'collection' as const,
-      id: item.id,
-      destination: collectionReviewPath(kind),
-      title: item.title,
-      description: item.description,
-      visibility: 'public' as const,
-      revision: item.revision,
-      sourceGeneration: '1',
-      presentationKind: item.presentationKind,
-      presentationKindSource: item.presentationKindSource,
-      cover: item.cover,
-      coverSource: item.coverSource,
-      curator: {
-        state: 'available' as const,
-        id: item.curatorAccountId,
-        label: item.curator.displayName,
-        destination: null,
-      },
-      membershipKind: 'curated' as const,
-      memberCount: members.length,
-      orderEpoch: 1,
-      createdAt: item.createdAt,
-      updatedAt: item.updatedAt,
-      preview: preview.length
-        ? { state: 'available' as const, members: preview, partial: false, truncated: members.length > preview.length }
-        : { state: 'empty' as const },
-    };
     hits.push({
       key: { owner: 'library', kind: 'collection', route: 0, id: item.id },
       matchEvidence: { state: 'unsupported' },
-      summary: { kind: 'collection', value: { id: item.id, title: item.title, description: item.description, card } },
+      summary: {
+        kind: 'collection',
+        value: { id: item.id, title: item.title, description: item.description, card: item },
+      },
     });
   }
   return {

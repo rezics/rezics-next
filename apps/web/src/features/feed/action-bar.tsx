@@ -12,13 +12,7 @@ import {
   type ReactNode,
 } from 'react';
 import { QueryClientContext } from '@tanstack/react-query';
-import {
-  CheckIcon,
-  BookmarkIcon,
-  LinkIcon,
-  MessageCircleIcon,
-  Share2Icon,
-} from 'lucide-react';
+import { CheckIcon, BookmarkIcon, LinkIcon, MessageCircleIcon, Share2Icon } from 'lucide-react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import type { MenuEntry } from '@rezics/ui/menu';
@@ -391,15 +385,17 @@ function ActionVisit({
       data-slot="feed-action-bar"
       className="relative z-10 flex w-full min-w-0 flex-wrap items-center gap-x-3 gap-y-2 pointer-coarse:gap-y-3"
     >
-      <div className="flex min-w-0 max-w-full flex-wrap items-center" data-slot="feed-reaction-cluster">
-        <VoteControl
-          reaction={reaction}
-          signedIn={signedIn}
-          href={href}
-          locale={locale}
-          signInAllowed={unavailableReaction === 'sign-in'}
-        />
-      </div>
+      {reaction || unavailableReaction ? (
+        <div className="flex min-w-0 max-w-full flex-wrap items-center" data-slot="feed-reaction-cluster">
+          <VoteControl
+            reaction={reaction}
+            signedIn={signedIn}
+            href={href}
+            locale={locale}
+            signInAllowed={unavailableReaction === 'sign-in'}
+          />
+        </div>
+      ) : null}
       {actions}
       {viewerReactionUnavailable ? (
         <p role="status" className="basis-full text-sm text-muted-foreground">

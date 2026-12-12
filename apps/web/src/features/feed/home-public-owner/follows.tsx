@@ -123,7 +123,7 @@ export function HomeOwnerFollows({
 
   const renderFollow = (item: FeedItem) => {
     const type = targetType(item);
-    if (!type) return null;
+    if (!type || !page?.viewerFollows) return null;
     const targetId = item.key.id;
     const edge = bound ? rows?.get(targetId) : undefined;
     const canFollow = origin.allowed[0] === true && edge?.follow === true;

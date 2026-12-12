@@ -1,192 +1,38 @@
 import { useContext, type ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
-import { Badge } from '@rezics/ui/shadcn/badge';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../../../paraglide/messages.js';
 import type { Locale } from '../../../paraglide/runtime.js';
-import { homeCollectionMemberHref } from './member-destination';
-import { accountHref } from '../../../subject/subject-href';
+import { CollectionByline, CollectionPreview } from '../../../shell/collection-presentation';
 import type { FeedItem } from '../../pages/home-feed-read';
 import { homeFeedDestination, homeFeedTitle, isHomeFollowingCollection } from '../../pages/home-feed-destination';
 import { HomeOwnerFollowsContext } from './follows';
 
-type CollectionCard = Extract<FeedItem['summary'], { card: unknown }>['card'];
-
-/** Only a same-application `/@handle` curator destination becomes a link; anything else stays text. */
-function curatorHref(locale: string, destination: string | null): string | undefined {
-  const handle = destination?.startsWith('/@') ? destination.slice(2) : undefined;
-  return handle && /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(handle) ? accountHref(locale, handle) : undefined;
-}
-
-/** Native curator facts: an available curator names itself, and unavailable reasons stay unlabelled. */
-function HomeCollectionCurator({ curator, locale }: { curator: CollectionCard['curator']; locale: string }) {
-  const options = { locale: locale as Locale };
-  if (curator.state !== 'available')
-    return (
-      <p
-        className="text-muted-foreground"
-        data-home-curator-state="unavailable"
-        data-home-curator-reason={curator.reason}
-      >
-        {m.discovery_collection_curator_unavailable({}, options)}
-      </p>
-    );
-  const label = curator.label || m.discovery_unnamed_account({}, options);
-  const href = curatorHref(locale, curator.destination);
-  return (
-    <p className="text-muted-foreground" data-home-curator-state="available">
-      {m.discovery_collection_curator({}, options)}{' '}
-      {href ? (
-        <a href={href} className="text-primary underline underline-offset-4">
-          <bdi>{label}</bdi>
-        </a>
-      ) : (
-        <bdi>{label}</bdi>
-      )}
-    </p>
-  );
-}
-
-/** The admitted preview members link to their exact occurrence; empty, withheld and unavailable stay distinct. */
-function HomeCollectionPreview({
-  preview,
-  locale,
-  href,
-}: {
-  preview: CollectionCard['preview'];
-  locale: string;
-  href: string;
-}) {
-  const options = { locale: locale as Locale };
-  if (preview.state !== 'available')
-    return (
-      <p className="text-sm text-muted-foreground" data-home-collection-preview={preview.state}>
-        {preview.state === 'empty'
-          ? m.discovery_collection_empty({}, options)
-          : preview.state === 'withheld'
-            ? m.discovery_collection_withheld({}, options)
-            : m.discovery_collection_preview_unavailable({}, options)}
-      </p>
-    );
-  return (
-    <div className="space-y-2" data-home-collection-preview="available">
-      <p className="text-sm font-medium">{m.discovery_collection_preview({}, options)}</p>
-      <ul className="space-y-1" aria-label={m.discovery_collection_preview({}, options)}>
-        {preview.members.map((member) => {
-          const label = member.subject.label?.value ?? '';
-          return (
-            <li key={member.id} data-collection-member-id={member.id} className="min-w-0">
-              <a
-                lang={member.subject.label?.language}
-                href={homeCollectionMemberHref({
-                  id: member.subject.id,
-                  label,
-                  locale,
-                  collectionHref: href,
-                  memberId: member.id,
-                })}
-                className="max-w-full text-primary underline underline-offset-4 [overflow-wrap:anywhere]"
-              >
-                <bdi>{label || m.subject_value_unlabelled({}, options)}</bdi>
-              </a>
-            </li>
-          );
-        })}
-      </ul>
-      {preview.partial ? (
-        <p className="text-sm text-muted-foreground">{m.discovery_collection_partial({}, options)}</p>
-      ) : null}
-      {preview.truncated ? (
-        <p className="text-sm text-muted-foreground">{m.discovery_collection_truncated({}, options)}</p>
-      ) : null}
-    </div>
-  );
-}
-
-/** Library's owner-presentation badge and kind, as one feed line; the Library help copy stays on Library. */
-function HomeCollectionPresentation({ card, locale }: { card: CollectionCard; locale: string }) {
-  const options = { locale: locale as Locale };
-  const kind = card.presentationKindSource === 'owner' ? card.presentationKind : null;
-  const dynamic = card.membershipKind === 'dynamic';
-  return (
-    <p
-      className="flex min-w-0 flex-wrap items-center gap-x-2 text-sm"
-      data-home-collection-presentation={dynamic ? 'dynamic' : 'ordered'}
-    >
-      <Badge variant="secondary">
-        {dynamic ? m.collection_presentation_dynamic({}, options) : m.collection_presentation_ordered({}, options)}
-      </Badge>
-      <span
-        className="min-w-0 text-muted-foreground [overflow-wrap:anywhere]"
-        data-home-collection-kind={kind ?? 'mixed'}
-      >
-        {m.library_collection_kind({}, options)}: {kind ?? m.library_collection_mixed_label({}, options)}
-      </span>
-    </p>
-  );
-}
-
-/** The installed curator, owner presentation and preview states of one discovery Collection. */
-function HomeCollectionContext({ card, locale, href }: { card: CollectionCard; locale: string; href: string }) {
-  const options = { locale: locale as Locale };
-  return (
-    <div className="min-w-0 space-y-2">
-      <HomeCollectionCurator curator={card.curator} locale={locale} />
-      {card.membershipKind === 'curated' ? (
-        <p className="text-sm text-muted-foreground">
-          {m.library_collection_item_count({ count: card.memberCount }, options)}
-        </p>
-      ) : null}
-      <HomeCollectionPresentation card={card} locale={locale} />
-      <HomeCollectionPreview preview={card.preview} locale={locale} href={href} />
-    </div>
-  );
-}
-
-/** Only native page summaries: no target hydration, membership inference or private cache. */
+/** Only identify the public owner when it matches the admitted destination. */
 export function HomePublicOwnerContext({ item, locale }: { item: FeedItem; locale: string }) {
-  const kind = item.destination.kind;
-  if (kind !== 'collection' && kind !== 'realm') return null;
-  const options = { locale: locale as Locale };
+  const { summary, destination } = item;
+  if (!homeFeedDestination(item, locale)) return null;
+  if (destination.kind === 'realm' && 'address' in summary && summary.address)
+    return <bdi dir="ltr">{summary.address}</bdi>;
+  if (destination.kind !== 'collection') return null;
+  if (item.source === 'discovery' && 'card' in summary) {
+    const { card } = summary;
+    return (
+      <CollectionByline
+        curator={card.curator}
+        memberCount={card.membershipKind === 'curated' ? card.memberCount : undefined}
+        locale={locale}
+      />
+    );
+  }
+  return isHomeFollowingCollection(item) ? <CollectionByline curator={item.summary.curator} locale={locale} /> : null;
+}
+
+export function HomeCollectionPreview({ item, locale }: { item: FeedItem; locale: string }) {
+  if (item.source !== 'discovery' || item.destination.kind !== 'collection' || !('card' in item.summary)) return null;
   const href = homeFeedDestination(item, locale);
-  if (!href) return <p role="status">{m.home_owner_context_unavailable({}, options)}</p>;
-  const summary = item.summary;
-  const description =
-    kind === 'collection' && 'description' in summary
-      ? summary.description
-      : kind === 'realm' && 'address' in summary
-        ? summary.summary
-        : undefined;
-  return (
-    <div className="space-y-2 text-sm wrap-anywhere" data-home-public-owner-context={kind}>
-      {description ? (
-        <p className="line-clamp-4 max-w-prose text-base leading-relaxed whitespace-pre-line" data-feed-card-preview>
-          <bdi>{description}</bdi>
-        </p>
-      ) : (
-        <p className="text-muted-foreground" data-owner-description={description === '' ? 'empty' : 'unavailable'}>
-          {description === ''
-            ? m.home_owner_description_empty({}, options)
-            : m.home_owner_description_unavailable({}, options)}
-        </p>
-      )}
-      {kind === 'realm' && 'address' in summary && summary.address ? (
-        <p className="text-muted-foreground" data-home-realm-address={summary.address}>
-          <bdi>{m.realm_setup_address({}, options)}:</bdi> <bdi>{summary.address}</bdi>
-        </p>
-      ) : null}
-      {kind === 'collection' ? (
-        item.source === 'discovery' && 'card' in summary ? (
-          <HomeCollectionContext card={summary.card} locale={locale} href={href} />
-        ) : isHomeFollowingCollection(item) ? (
-          <HomeCollectionCurator curator={item.summary.curator} locale={locale} />
-        ) : (
-          <p className="text-muted-foreground">{m.home_owner_curator_unavailable({}, options)}</p>
-        )
-      ) : null}
-    </div>
-  );
+  return href ? <CollectionPreview preview={item.summary.card.preview} locale={locale} collectionHref={href} /> : null;
 }
 
 /** Public navigation stays usable while the viewer's own follow state is unavailable. */
@@ -220,17 +66,8 @@ export function HomePublicOwnerActions({
         <span className="sr-only"> {homeFeedTitle(item, locale)}</span>
         <ChevronRight aria-hidden className="size-4 shrink-0" />
       </a>
-      {signedIn
-        ? (renderFollow?.(item) ?? (
-            <p role="status" className="text-sm text-muted-foreground">
-              {m.library_follow_unavailable({}, options)}
-            </p>
-          ))
-        : null}
-      <div className="ms-auto flex min-w-0 items-center">{children}</div>
-      <p className="basis-full text-xs leading-relaxed text-muted-foreground">
-        {m.home_owner_follow_context({}, options)}
-      </p>
+      {signedIn ? renderFollow?.(item) : null}
+      {children}
     </div>
   );
 }

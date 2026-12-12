@@ -87,8 +87,10 @@ export type ContentItemProps = ContentItemElement & {
   headingLevel?: ContentItemHeadingLevel;
   visual?: ReactNode;
   context?: ReactNode;
+  /** Facts that describe this item or the reader's relationship to it, such as progress or a personal score. */
   metadata?: ReactNode;
   preview?: ReactNode;
+  /** Feedback and state associated with the controls in the rail. */
   state?: ReactNode;
   actions?: ReactNode;
   /** Place compact controls beside the content at every width, or keep expansive controls below it. */
@@ -127,6 +129,7 @@ export function ContentItem({
 }: ContentItemProps) {
   const titleId = useId();
   const hasRail = hasSlot(state) || hasSlot(actions) || hasSlot(trailing);
+  const fullWidthRail = hasRail && railPlacement === 'below' && hasSlot(visual);
   const hasPrimaryLinkLabel = primaryLinkLabel !== undefined && primaryLinkLabel.trim() !== '';
 
   return (
@@ -134,7 +137,8 @@ export function ContentItem({
       {...liProps}
       forceOverlay={forceOverlay}
       className={cn(
-        '@container/content-item flex min-w-0 items-start gap-3 sm:gap-4',
+        '@container/content-item min-w-0 items-start gap-3 sm:gap-4',
+        fullWidthRail ? 'grid grid-cols-[auto_minmax(0,1fr)] sm:gap-y-3' : 'flex',
         density === 'compact' ? 'py-2' : 'py-3 sm:py-4',
         className,
       )}
@@ -157,7 +161,7 @@ export function ContentItem({
       )}
       <div
         className={cn(
-          'min-w-0 flex-1 wrap-anywhere',
+          fullWidthRail ? 'contents' : 'min-w-0 flex-1 wrap-anywhere',
           hasRail &&
             railPlacement === 'responsive' &&
             '@min-[40rem]/content-item:grid @min-[40rem]/content-item:grid-cols-[minmax(0,1fr)_fit-content(40%)] @min-[40rem]/content-item:items-start @min-[40rem]/content-item:gap-x-4',
@@ -166,7 +170,7 @@ export function ContentItem({
             'grid grid-cols-[minmax(0,1fr)_fit-content(40%)] items-start gap-x-3 sm:gap-x-4',
         )}
       >
-        <div className="min-w-0">
+        <div className="min-w-0 wrap-anywhere">
           {hasSlot(context) && (
             <div
               data-content-item-slot="context"
@@ -194,7 +198,7 @@ export function ContentItem({
             <div
               data-content-item-slot="metadata"
               className={cn(
-                'mt-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 whitespace-normal text-[13px] leading-snug text-muted-foreground sm:text-sm [&>*]:min-w-0 [&>*]:max-w-full',
+                'mt-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 empty:hidden whitespace-normal text-[13px] leading-snug text-muted-foreground sm:text-sm [&>*]:min-w-0 [&>*]:max-w-full',
                 independentControlsClassName,
               )}
             >
@@ -204,7 +208,7 @@ export function ContentItem({
           {hasSlot(preview) && (
             <div
               data-content-item-slot="preview"
-              className={cn('mt-2 min-w-0 text-sm leading-relaxed', independentControlsClassName)}
+              className={cn('mt-2 min-w-0 text-sm leading-relaxed empty:hidden', independentControlsClassName)}
             >
               {preview}
             </div>
@@ -214,7 +218,7 @@ export function ContentItem({
           <div
             className={cn(
               'flex min-w-0 flex-wrap items-center gap-2 [&>*]:max-w-full',
-              railPlacement === 'beside' ? 'justify-end' : 'mt-3',
+              fullWidthRail ? 'col-span-full' : railPlacement === 'beside' ? 'justify-end' : 'mt-3',
               railPlacement === 'responsive' &&
                 '@min-[40rem]/content-item:col-start-2 @min-[40rem]/content-item:row-start-1 @min-[40rem]/content-item:mt-0 @min-[40rem]/content-item:justify-end',
             )}

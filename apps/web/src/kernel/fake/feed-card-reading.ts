@@ -1,122 +1,67 @@
-import type { FeedItem } from '../../features/pages/home-feed-read';
-import { discoveryCollectionCard } from './discovery-collection-card';
-import { homeFeedStoryPage } from './home-feed-stories';
+import { documentText } from '@rezics/document';
+import type { FeedItem, FeedPage } from '../../features/pages/home-feed-read';
+import { bookPublisher } from '../fixtures/book-showcase';
+import { conversationAuthor, conversationDiscussion, conversationDiscussionReplies } from './board-conversation';
 
-/** Prepared native-shaped reading examples, not evidence of native selection or pending branch delivery. */
-export function preparedFeedCardReading(long = false): FeedItem[] {
-  const page = homeFeedStoryPage('en', true, 'mixed');
-  const work = page.feedItems.find((item) => item.source === 'discovery')!;
+/** Review all card kinds against the same mounted work, community and collection destinations as Home. */
+export function cardReadingItems(page: FeedPage, long = false): FeedItem[] {
+  const work = page.feedItems.find((item) => item.source === 'discovery' && item.destination.kind === 'subject')!;
+  const review = page.feedItems.find((item) => item.key.kind === 'review')!;
+  const collection = page.feedItems.find((item) => item.destination.kind === 'collection')!;
+  const realm = page.feedItems.find((item) => item.destination.kind === 'realm')!;
   const continued = page.feedItems.find((item) => item.source === 'continue')!;
-  const id = '01a1a000-0000-7000-8000-000000000921';
-  const title = long ? '閱讀の記憶 · Les voix du monde · 긴 이름 '.repeat(12) : 'Prepared: voices of a reader';
-  const author = {
-    displayName: long ? '讀者 · Reader · 독자 '.repeat(15) : 'Prepared reader',
-    handle: 'prepared_reader',
-    avatar: null,
-  };
+  const discussion = conversationDiscussion;
+  const { id, createdAt } = discussion;
+  const title = long ? '閱讀の記憶 · Les voix du monde · 긴 이름 '.repeat(12) : discussion.title;
+  const author = conversationAuthor(discussion.authorId);
   const thread: FeedItem = {
-    id: 'prepared:discussion',
+    id: `activity:${id}`,
     source: 'following',
-    key: { owner: 'content', kind: 'thread', route: 4660, id },
-    occurredAt: '2026-11-03T08:30:00.000Z',
+    key: { owner: 'content', kind: 'thread', route: discussion.route, id },
+    occurredAt: createdAt,
     summary: {
       id,
       kind: 'discussion',
       title,
-      createdAt: '2026-10-01T09:00:00.000Z',
-      author,
-      excerpt: 'Prepared opening: a reader notices a new detail.\nAnother line keeps its own rhythm.',
+      createdAt,
+      author: long ? { ...author, displayName: '讀者 · Reader · 독자 '.repeat(15) } : author,
+      excerpt: documentText(discussion.firstPost.body),
     },
     destination: { kind: 'thread', id, title },
   };
-  const review: FeedItem = {
-    id: 'prepared:review',
-    source: 'discovery',
-    key: { owner: 'content', kind: 'review', route: 4660, id: 'prepared-review' },
-    occurredAt: null,
-    summary: {
-      id: 'prepared-review',
-      kind: 'review',
-      title: 'Prepared: a careful reread',
-      author: { displayName: author.displayName, handle: author.handle },
-      excerpt: 'Prepared review: the opening supports another reading.',
-      subject: { id: work.summary.id, title: 'Prepared reviewed Subject' },
-    },
-    destination: { kind: 'thread', id: 'prepared-review', title: 'Prepared: a careful reread' },
-  };
+  const post = conversationDiscussionReplies[0]!;
   const reply: FeedItem = {
-    id: 'prepared:reply',
+    id: `activity:${post.id}`,
     source: 'following',
-    key: { owner: 'content', kind: 'post', route: 4660, id: 'prepared-post' },
-    occurredAt: '2026-11-03T09:00:00.000Z',
+    key: { owner: 'content', kind: 'post', route: post.route, id: post.id },
+    occurredAt: post.createdAt,
     summary: {
-      id: 'prepared-post',
+      id: post.id,
       threadId: id,
       title,
-      createdAt: '2026-10-02T09:00:00.000Z',
-      author,
-      excerpt: 'Prepared reply: this opens the exact post in its discussion, not the first page alone.',
+      createdAt: post.createdAt,
+      author: conversationAuthor(post.authorId),
+      excerpt: documentText(post.body),
     },
-    destination: { kind: 'post', id: 'prepared-post', threadId: id, postId: 'prepared-post', title },
+    destination: { kind: 'post', id: post.id, threadId: id, postId: post.id, title },
   };
+  const publisher = '0193c100-0000-7000-8000-000000000921';
   const account: FeedItem = {
-    id: 'prepared:account',
+    id: `discovery:accounts:${publisher}`,
     source: 'discovery',
-    key: { owner: 'accounts', kind: 'account', route: 4660, id: 'prepared-account' },
+    key: { owner: 'accounts', kind: 'account', route: 0, id: publisher },
     occurredAt: null,
     summary: {
-      id: 'prepared-account',
-      displayName: author.displayName,
-      handle: 'prepared_reader',
+      id: publisher,
+      displayName: bookPublisher.label,
+      handle: 'lanternquay',
       accountKind: 'organization',
       automated: true,
       operatorId: null,
       avatar: null,
-      verifiedAgent: { id: work.summary.id, label: 'Prepared identity', type: 'schema:Person' },
+      verifiedAgent: { ...bookPublisher, type: 'schema:Organization' },
     },
-    destination: { kind: 'account', id: 'prepared-account', title: author.displayName },
+    destination: { kind: 'account', id: publisher, title: bookPublisher.label },
   };
-  return [
-    work,
-    thread,
-    reply,
-    review,
-    {
-      id: 'discovery:commerce:prepared-collection',
-      source: 'discovery',
-      key: { owner: 'commerce', kind: 'collection', route: 4660, id: 'prepared-collection' },
-      occurredAt: null,
-      summary: {
-        id: 'prepared-collection',
-        title: 'Prepared: short novels',
-        description: 'Prepared public description. No private Collection rules are supplied.',
-        card: discoveryCollectionCard({
-          id: 'prepared-collection',
-          title: 'Prepared: short novels',
-          description: 'Prepared public description. No private Collection rules are supplied.',
-        }),
-      },
-      destination: { kind: 'collection', id: 'prepared-collection', title: 'Prepared: short novels' },
-    },
-    account,
-    {
-      id: 'discovery:community:prepared-realm',
-      source: 'discovery',
-      key: { owner: 'community', kind: 'realm', route: 4660, id: 'prepared-realm' },
-      occurredAt: null,
-      summary: {
-        id: 'prepared-realm',
-        title: 'Prepared Realm',
-        address: 'prepared-reading-room',
-        summary: 'Preview of a Realm discovery result.',
-      },
-      destination: {
-        kind: 'realm',
-        id: 'prepared-realm',
-        title: 'Prepared Realm',
-        address: 'prepared-reading-room',
-      },
-    },
-    continued,
-  ];
+  return [work, thread, reply, review, collection, account, realm, continued];
 }

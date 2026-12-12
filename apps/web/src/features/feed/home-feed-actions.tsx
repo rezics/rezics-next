@@ -184,7 +184,6 @@ export function HomeFeedActions({
                 <HomeWorkLibraryAction
                   rowKey={item.id}
                   subjectId={workId}
-                  subjectType={'type' in item.summary ? item.summary.type : undefined}
                   href={`${href}?slot=collections`}
                   locale={locale}
                   signedIn={signedIn}

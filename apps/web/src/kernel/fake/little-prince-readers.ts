@@ -36,7 +36,7 @@ const discussion = {
   actions: { react: 'sign-in', reply: 'sign-in', share: 'available' },
 } as const;
 
-function summary(languages: readonly string[]) {
+export function littlePrinceSummary(languages: readonly string[]) {
   const [language, value] = Object.entries(chosenLabels(littlePrinceWork.labels, languages))[0] ?? [
     'en',
     littlePrinceWork.labels.en,
@@ -66,7 +66,7 @@ function publications(languages: readonly string[]): NativeRealmHomePage['public
           subjectRevisionId: null,
           publishedAt: littlePrinceRealm.createdAt,
         },
-        summary: summary(languages),
+        summary: littlePrinceSummary(languages),
       },
     ],
     next: null,
