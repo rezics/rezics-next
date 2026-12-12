@@ -1,9 +1,7 @@
+import { chooseSelect, selectOptions, selectTrigger, selectValue } from './support/select';
+import { mountDiscovery } from './support/discovery-dom';
 import { expect, test } from 'bun:test';
-import { dirname } from 'node:path';
-import { createElement } from 'react';
-import { act, useState } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
-import type { Root } from 'react-dom/client';
+import { act, createElement, useState } from 'react';
 import type { FilterDocument } from '@rezics/filter';
 import recording from '../src/kernel/recorded/definitions-release.json';
 import { ConditionEditor } from '../src/search/condition-editor';
@@ -18,11 +16,7 @@ import { searchLoaderDeps } from '../src/search/search-params';
 import { discoveryRequest } from '../src/search/search-request';
 import { m } from '../src/paraglide/messages.js';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
-
-test('Distinct released condition choices with identical localized labels are distinguishable in the existing selector without changing native IDs filter meaning or retained problem pointers', () => {
+test('translated type collisions preserve exact operands and link the error to its editable choice', async () => {
   const metadata = conditionMetadata(recording.release);
   const before = JSON.stringify(metadata);
   const tree: FilterDocument = {
@@ -34,40 +28,43 @@ test('Distinct released condition choices with identical localized labels are di
   const pointer = `${CONDITION_POINTER}/and/1/or/0/not/type/in/0`;
   const locale = 'zh-Hans';
   const options = { locale };
-  const html = renderToStaticMarkup(
-    createElement(ConditionEditor, {
-      value: tree,
-      metadata,
-      locale,
-      issues: [{ pointer, code: 'unsupported' }],
-      onChange() {},
-    }),
-  );
-  const selectors = [...html.matchAll(/<select\b[^>]*>[\s\S]*?<\/select>/g)].map(([select]) => select);
-  const invalid = selectors.find((select) => select.includes('aria-invalid="true"'))!;
-  expect(invalid).toContain('value="bf:Instance">版本 (bf:Instance)</option>');
-  expect(invalid).toContain('value="wd:Q20631656" selected="">版本 (wd:Q20631656)</option>');
-  expect(invalid).toContain('value="schema:Book">书籍</option>');
-  const errorId = invalid.match(/aria-describedby="([^"]+)"/)?.[1];
-  expect(errorId).toBeDefined();
-  const expectedError = m.search_reader_condition_unsupported(
-    { field: m.condition_value({ number: 1 }, options) },
-    options,
-  );
-  expect(html.split(`id="${errorId}"`)[1]?.match(/^[^>]*>([^<]*)/)?.[1]).toBe(expectedError);
-  expect(html).toContain('value="bf:Instance" selected="">版本 (bf:Instance)</option>');
-  expect(html).toContain('value="retired:Type" selected="">retired:Type</option>');
-  expect(html).toContain(`data-error-pointer="${pointer}"`);
-  expect(html).toContain('data-error-code="unsupported"');
-  const limits = html.match(/<details\b[^>]*>[\s\S]*?<\/details>/)?.[0];
-  expect(limits).toBeDefined();
-  expect(limits).not.toMatch(/\sopen(?:=|\s|>)/);
-  expect(limits).toContain('<summary');
-  expect(limits).toContain(m.search_reader_condition_limits_title({}, options));
-  expect(limits).toContain(m.search_reader_condition_limits({}, options));
-  const actualValues = [...invalid.matchAll(/<option\b[^>]*\bvalue="([^"]*)"/g)].map(([, value]) => value);
-  expect(actualValues).toEqual(['', ...Object.keys(metadata.types)]);
-  expect(JSON.stringify(metadata)).toBe(before);
+  const { host, root, close } = await mountDiscovery('/zh-Hans/search');
+  try {
+    await act(() =>
+      root.render(
+        createElement(ConditionEditor, {
+          value: tree,
+          metadata,
+          locale,
+          issues: [{ pointer, code: 'unsupported' }],
+          onChange() {},
+        }),
+      ),
+    );
+    const at = (path: string) => selectTrigger(host.querySelector(`[data-condition-field-pointer="${path}"]`)!);
+    const invalid = at(pointer);
+    expect(invalid.getAttribute('aria-invalid')).toBe('true');
+    const error = document.getElementById(invalid.getAttribute('aria-describedby')!);
+    expect(error?.textContent).toBe(
+      m.search_reader_condition_unsupported({ field: m.condition_value({ number: 1 }, options) }, options),
+    );
+    await act(() => host.querySelector<HTMLButtonElement>(`[data-error-pointer="${pointer}"] button`)!.click());
+    expect(document.activeElement).toBe(invalid);
+    expect(selectValue(invalid)).toBe('wd:Q20631656');
+    expect(selectValue(at(`${CONDITION_POINTER}/and/0/type/in/0`))).toBe('bf:Instance');
+    expect(selectValue(at(`${CONDITION_POINTER}/and/1/or/1/type/in/0`))).toBe('retired:Type');
+    const labels = (await selectOptions(invalid)).map((option) => option.textContent);
+    expect(labels).toHaveLength(Object.keys(metadata.types).length + 1);
+    expect(labels).toContain('版本 (bf:Instance)');
+    expect(labels).toContain('版本 (wd:Q20631656)');
+    expect(labels).toContain('书籍');
+    const limits = host.querySelector('details')!;
+    expect(limits.open).toBe(false);
+    expect(limits.querySelector('summary')?.textContent).toBe(m.search_reader_condition_limits_title({}, options));
+    expect(JSON.stringify(metadata)).toBe(before);
+  } finally {
+    await close();
+  }
 
   const state = searchLoaderDeps({ q: 'Mira', language: ['ja'], condition: JSON.stringify(tree), cursor: 'old' });
   const edited = conditionSearchState(state, tree);
@@ -101,34 +98,13 @@ test('choice labels use generic native IDs only for collisions and retain unique
 });
 
 test('choosing inverse on a released relation keeps its operand and same-statement qualifier', async () => {
-  const window = new Window({ url: 'https://site.test/en/search' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    HTMLSelectElement: window.HTMLSelectElement,
-    Element: window.Element,
-    Node: window.Node,
-    Event: window.Event,
-    IS_REACT_ACT_ENVIRONMENT: true,
-    requestAnimationFrame: (callback: FrameRequestCallback) => window.requestAnimationFrame(callback),
-    cancelAnimationFrame: (id: number) => window.cancelAnimationFrame(id),
-  };
-  const originals = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
-  const { createRoot } = await import('react-dom/client');
-  const host = window.document.createElement('div');
-  window.document.body.append(host);
   const metadata = conditionMetadata(recording.release);
-  const [, definition] = Object.entries(metadata.properties).find(
+  const [property, definition] = Object.entries(metadata.properties).find(
     ([, entry]) =>
       entry.datatype === 'wikibase-item' &&
       entry.relation &&
       entry.qualifiers?.some((property) => metadata.properties[property]?.datatype === 'wikibase-item'),
   )!;
-  const property = Object.keys(metadata.properties).find((id) => metadata.properties[id] === definition)!;
   const qualifier = definition.qualifiers!.find((id) => metadata.properties[id]?.datatype === 'wikibase-item')!;
   const operand = '018f0000-0000-7000-8000-00a000000020';
   const qualifierValue = '018f0000-0000-7000-8000-00a000000021';
@@ -142,19 +118,18 @@ test('choosing inverse on a released relation keeps its operand and same-stateme
     current = value;
     return createElement(ConditionEditor, { value, metadata, locale: 'en', values, onChange: setValue });
   }
-  let root: Root | undefined;
+  const { host, root, close } = await mountDiscovery('/en/search');
   try {
-    root = createRoot(host as unknown as HTMLElement);
-    await act(() => root!.render(createElement(Harness)));
-    const direction = host.querySelector<HTMLSelectElement>(
-      `[data-condition-field-pointer="${CONDITION_POINTER}/statement/inverse"] select`,
-    )!;
-    expect(direction.value).toBe('direct');
-    expect(direction.textContent).toContain('Selected work');
-    await act(() => {
-      Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value')!.set!.call(direction, 'inverse');
-      direction.dispatchEvent(new window.Event('change', { bubbles: true }));
-    });
+    await act(() => root.render(createElement(Harness)));
+    const direction = selectTrigger(
+      host.querySelector(`[data-condition-field-pointer="${CONDITION_POINTER}/statement/inverse"]`)!,
+    );
+    expect(selectValue(direction)).toBe('direct');
+    const label = localizedLabel(definition.labels ?? {}, 'en').text || property;
+    const operands = { property: label, values: 'Selected work' };
+    expect(direction.textContent).toContain(m.condition_relation_direct(operands));
+    await chooseSelect(direction, m.condition_relation_inverse(operands));
+    expect(selectValue(direction)).toBe('inverse');
     expect(current).toEqual({
       statement: {
         property,
@@ -164,11 +139,6 @@ test('choosing inverse on a released relation keeps its operand and same-stateme
       },
     });
   } finally {
-    if (root) await act(() => root!.unmount());
-    for (const [key, descriptor] of originals) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
-    await window.happyDOM.close();
+    await close();
   }
 });

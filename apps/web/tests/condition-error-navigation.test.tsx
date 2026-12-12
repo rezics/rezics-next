@@ -1,7 +1,7 @@
-import { createRequire } from 'node:module';
+import { chooseSelect, selectTrigger } from './support/select';
+import { mountDiscovery } from './support/discovery-dom';
 import { expect, test } from 'bun:test';
 import { act, createElement } from 'react';
-import type { Root } from 'react-dom/client';
 import type { FilterDocument } from '@rezics/filter';
 import recording from '../src/kernel/recorded/definitions-release.json';
 import { ConditionEditor } from '../src/search/condition-editor';
@@ -10,34 +10,8 @@ import { findConditionErrorTarget } from '../src/search/condition-error-target';
 import { m } from '../src/paraglide/messages.js';
 
 test('summary navigation focuses the scoped qualifier field, then its group when hidden, without editing the draft', async () => {
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
-  const window = new Window({ url: 'https://site.test/en/search' });
-  const original = new Map<string, PropertyDescriptor | undefined>();
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
-    Event: window.Event,
-    MouseEvent: window.MouseEvent,
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  for (const [key, value] of Object.entries(globals)) {
-    original.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
-  }
-
-  let root: Root | undefined;
+  const { host, root, window, close } = await mountDiscovery('/en/search');
   try {
-    const { createRoot } = await import('react-dom/client');
-    const host = window.document.createElement('main');
-    window.document.body.append(host);
-    root = createRoot(host as unknown as HTMLElement);
     const metadata = conditionMetadata(recording.release);
     metadata.properties['schema:author'] = {
       ...metadata.properties['schema:author']!,
@@ -73,7 +47,7 @@ test('summary navigation focuses the scoped qualifier field, then its group when
       });
     const emptyPointer = `${CONDITION_POINTER}/and/0/statement/property`;
     await act(async () => {
-      root!.render(
+      root.render(
         createElement(
           'div',
           null,
@@ -114,7 +88,7 @@ test('summary navigation focuses the scoped qualifier field, then its group when
     // Reopen an inverse occurrence, review replacement, cancel, then deliberately repair a retained range.
     let current: FilterDocument = { statement: { ...tree.statement, inverse: true } };
     const renderCorrection = () =>
-      root!.render(
+      root.render(
         createElement(ConditionEditor, {
           value: current,
           metadata,
@@ -129,27 +103,21 @@ test('summary navigation focuses the scoped qualifier field, then its group when
           },
         }),
       );
-    const select = async (pointer: string, value: string) => {
-      const control = host.querySelector<HTMLSelectElement>(
-        `[data-condition-field-pointer="${CONDITION_POINTER}/statement/${pointer}"] select`,
-      )!;
-      await act(async () => {
-        control.value = value;
-        control.dispatchEvent(new window.Event('change', { bubbles: true }));
-      });
-    };
+    const statementControl = (pointer: string) =>
+      selectTrigger(host.querySelector(`[data-condition-field-pointer="${CONDITION_POINTER}/statement/${pointer}"]`)!);
+    const chooseWordCount = () => chooseSelect(statementControl('property'), 'word count');
     const press = async (label: string) =>
       act(async () => {
         [...host.querySelectorAll('button')].find((button) => button.textContent === label)!.click();
       });
     await act(async () => renderCorrection());
     const originalInverse = current;
-    await select('property', 'schema:wordCount');
+    await chooseWordCount();
     expect(host.querySelector('dialog')?.textContent).toContain(m.condition_property_change_direction_reset());
     expect(host.querySelector('[data-property-change-version="original"]')?.textContent).toContain('Selected author');
     await press(m.condition_property_change_cancel());
     expect(current).toBe(originalInverse);
-    await select('property', 'schema:wordCount');
+    await chooseWordCount();
     await press(m.condition_property_change_confirm());
     expect(current).toMatchObject({ statement: { property: 'schema:wordCount', range: {} } });
     expect('inverse' in (current as typeof tree).statement).toBe(false);
@@ -157,11 +125,14 @@ test('summary navigation focuses the scoped qualifier field, then its group when
       statement: { property: 'schema:wordCount', range: { gte: 7 }, inverse: true },
     } as unknown as FilterDocument;
     await act(async () => renderCorrection());
-    await select('inverse', 'direct');
+    await chooseSelect(
+      statementControl('inverse'),
+      m.condition_relation_direct({ property: 'word count', values: m.condition_relation_operand_missing() }),
+    );
     expect(current).toEqual({ statement: { property: 'schema:wordCount', range: { gte: 7 } } });
     current = originalInverse;
     await act(async () => renderCorrection());
-    await select('property', 'schema:wordCount');
+    await chooseWordCount();
     current = { statement: { ...tree.statement, inverse: true, in: ['different'] } };
     await act(async () => renderCorrection());
     expect(host.querySelector('dialog')).toBeNull();
@@ -193,12 +164,6 @@ test('summary navigation focuses the scoped qualifier field, then its group when
     synthetic.append(sibling);
     expect(findConditionErrorTarget(synthetic, `${CONDITION_POINTER}/and/10/statement/property`)?.kind).toBe('summary');
   } finally {
-    if (root) await act(async () => root!.unmount());
-    for (const [key] of Object.entries(globals)) {
-      const descriptor = original.get(key);
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
-    await window.happyDOM.close();
+    await close();
   }
 });

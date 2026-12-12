@@ -1,8 +1,8 @@
-import { createRequire } from 'node:module';
+import { chooseSelect, selectTrigger, selectValue } from './support/select';
+import { mountDiscovery } from './support/discovery-dom';
 import { expect, test } from 'bun:test';
 import { act, createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import type { Root } from 'react-dom/client';
 import { type FilterDocument } from '@rezics/filter';
 import recording from '../src/kernel/recorded/definitions-release.json';
 import { ConditionEditor } from '../src/search/condition-editor';
@@ -20,35 +20,16 @@ import { locales } from '../src/paraglide/runtime.js';
 
 // Mount the receiving editor in its real native form boundary; request/URL assertions use existing adapters.
 test('author, combine, repair, apply and reopen precise calendar conditions; semantic replacements retire drafts', async () => {
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
-  const window = new Window({ url: 'https://site.test/en/search' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
-    Event: window.Event,
-    IS_REACT_ACT_ENVIRONMENT: true,
-    requestAnimationFrame: (callback: FrameRequestCallback) => window.requestAnimationFrame(callback),
-    cancelAnimationFrame: (id: number) => window.cancelAnimationFrame(id),
-  };
-  const originals = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
-  let root: Root | undefined;
+  const { host, root, window, close } = await mountDiscovery('/en/search');
   try {
-    const { createRoot } = await import('react-dom/client');
-    const host = window.document.createElement('form');
-    window.document.body.append(host);
-    root = createRoot(host as unknown as HTMLElement);
+    const form = document.createElement('form');
+    host.before(form);
+    form.append(host);
     const metadata = conditionMetadata(recording.release);
     let value: FilterDocument | undefined = { statement: { property: '', in: [''] } };
     let requestIdentity = 'first';
     const render = () =>
-      root!.render(
+      root.render(
         createElement(ConditionEditor, {
           value,
           metadata,
@@ -61,58 +42,56 @@ test('author, combine, repair, apply and reopen precise calendar conditions; sem
         }),
       );
     const field = (suffix: string) =>
-      host.querySelector<HTMLInputElement | HTMLSelectElement>(
-        `[data-condition-field-pointer="${CONDITION_POINTER}${suffix}"] input, [data-condition-field-pointer="${CONDITION_POINTER}${suffix}"] select`,
-      )!;
-    const change = async (element: HTMLInputElement | HTMLSelectElement, text: string) =>
+      host.querySelector(`[data-condition-field-pointer="${CONDITION_POINTER}${suffix}"]`)!;
+    const change = async (element: HTMLInputElement, value: string) =>
       act(async () => {
-        const prototype =
-          element.tagName === 'INPUT' ? window.HTMLInputElement.prototype : window.HTMLSelectElement.prototype;
-        Object.getOwnPropertyDescriptor(prototype, 'value')!.set!.call(element, text);
-        element.dispatchEvent(new window.Event(element.tagName === 'INPUT' ? 'input' : 'change', { bubbles: true }));
+        Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(element, value);
+        element.dispatchEvent(new window.Event('input', { bubbles: true }));
       });
     const button = (text: string) =>
       Array.from(host.querySelectorAll('button')).find((node) => node.textContent === text)!;
     const click = async (text: string) => act(async () => button(text).click());
-    const mode = () =>
-      Array.from(host.querySelectorAll('select')).find((node) => node.querySelector('option[value="calendar"]'))!;
-    const bound = (name = 'gte', path = '') => field(`${path}/statement/range/${name}`) as HTMLInputElement;
+    const mode = () => {
+      const label = [...host.querySelectorAll('label')].find((item) => item.textContent === m.condition_range_mode())!;
+      return document.getElementById(label.htmlFor)!;
+    };
+    const bound = (name = 'gte', path = '') => field(`${path}/statement/range/${name}`).querySelector('input')!;
     await act(async () => render());
-    await change(field('/statement/property'), 'schema:datePublished');
+    await chooseSelect(selectTrigger(field('/statement/property')), 'publication date');
     expect(value).toEqual({ statement: { property: 'schema:datePublished', range: {} } });
-    await change(mode(), 'calendar');
-    expect(mode().value).toBe('year');
+    await chooseSelect(mode(), m.condition_range_calendar_mode());
+    expect(selectValue(mode())).toBe('year');
     await click(m.condition_range_replace_confirm());
-    expect(mode().value).toBe('calendar');
-    expect(host.checkValidity()).toBe(false);
+    expect(selectValue(mode())).toBe('calendar');
+    expect(form.checkValidity()).toBe(false);
     await change(bound(), '2024-02');
     await change(bound('lte'), '2024-03-01');
-    expect(host.checkValidity()).toBe(true);
+    expect(form.checkValidity()).toBe(true);
     expect(host.textContent).toContain(m.condition_calendar_month());
     expect(host.textContent).toContain(m.condition_calendar_day());
     // Wrapping the occurrence preserves raw repair state and every sibling predicate.
     const lastExecutable = value;
     await change(bound(), '2024-02-30');
-    expect(host.checkValidity()).toBe(false);
+    expect(form.checkValidity()).toBe(false);
     expect(value).toBe(lastExecutable);
-    await change(field(''), 'and');
+    await chooseSelect(selectTrigger(field('')), m.condition_and());
     expect(bound('gte', '/and/0').value).toBe('2024-02-30');
     await click(m.condition_add_type());
-    await change(field('/and/1/type/in/0'), 'schema:Book');
+    await chooseSelect(selectTrigger(field('/and/1/type/in/0')), 'book');
     const combined = value;
     for (const raw of ['2023-02-29', '2024-0', ' 2024', '2025']) {
       await change(bound('gte', '/and/0'), raw);
       expect(bound('gte', '/and/0').value).toBe(raw);
       expect(bound('gte', '/and/0').getAttribute('aria-invalid')).toBe('true');
-      expect(host.checkValidity()).toBe(false);
+      expect(form.checkValidity()).toBe(false);
       expect(value).toBe(combined);
     }
     await act(async () => render());
     expect(bound('gte', '/and/0').value).toBe('2025');
     await change(bound('gte', '/and/0'), '2024-02');
-    expect(host.checkValidity()).toBe(true);
+    expect(form.checkValidity()).toBe(true);
     let applied = '';
-    host.addEventListener('submit', (event: Event) => {
+    form.addEventListener('submit', (event: Event) => {
       event.preventDefault();
       applied = host.querySelector<HTMLInputElement>('input[name="condition"]')!.value;
     });
@@ -132,16 +111,16 @@ test('author, combine, repair, apply and reopen precise calendar conditions; sem
     expect(bound('gte', '/and/0').value).toBe('2024-02');
     expect(bound('lte', '/and/0').value).toBe('2024-03-01');
     await change(bound('gte', '/and/0'), ''); // One-sided calendar ranges stay typed.
-    expect(host.checkValidity()).toBe(true);
+    expect(form.checkValidity()).toBe(true);
     const open = value;
     await change(bound('lte', '/and/0'), '');
-    expect(host.checkValidity()).toBe(false);
+    expect(form.checkValidity()).toBe(false);
     expect(value).toBe(open);
     applied = '';
     await click(m.search_apply());
     expect(applied).toBe('');
     await change(bound('lte', '/and/0'), '+012345-06');
-    expect(host.checkValidity()).toBe(true);
+    expect(form.checkValidity()).toBe(true);
     const extendedOpen = JSON.parse(JSON.stringify(value));
     await act(async () => {
       value = extendedOpen;
@@ -150,24 +129,24 @@ test('author, combine, repair, apply and reopen precise calendar conditions; sem
     expect(bound('gte', '/and/0').value).toBe('');
     expect(bound('lte', '/and/0').value).toBe('+012345-06');
     await change(bound('gte', '/and/0'), '-0044');
-    expect(host.checkValidity()).toBe(true);
+    expect(form.checkValidity()).toBe(true);
     await change(bound('gte', '/and/0'), '-');
     await act(async () => {
       requestIdentity = 'replacement';
       render();
     });
     expect(bound('gte', '/and/0').value).toBe('-0044');
-    expect(host.checkValidity()).toBe(true);
+    expect(form.checkValidity()).toBe(true);
     // A compatible property keeps its authored bounds but cannot revive a retired raw edit on return.
     metadata.properties['ex:calendarDate'] = { ...metadata.properties['schema:datePublished']! };
     metadata.types['schema:Book']!.facets = [...(metadata.types['schema:Book']!.facets ?? []), 'ex:calendarDate'];
     await act(async () => render());
     await change(bound('gte', '/and/0'), '2024-02-');
-    await change(field('/and/0/statement/property'), 'ex:calendarDate');
+    await chooseSelect(selectTrigger(field('/and/0/statement/property')), 'publication date (ex:calendarDate)');
     expect(bound('gte', '/and/0').value).toBe('-0044');
-    await change(field('/and/0/statement/property'), 'schema:datePublished');
+    await chooseSelect(selectTrigger(field('/and/0/statement/property')), 'publication date (schema:datePublished)');
     expect(bound('gte', '/and/0').value).toBe('-0044');
-    expect(host.checkValidity()).toBe(true);
+    expect(form.checkValidity()).toBe(true);
     // Existing numeric years are untouched by mounting, rerendering, or a cancelled transition.
     const numeric: FilterDocument = { statement: { property: 'schema:datePublished', range: { gte: -44, lte: 2024 } } };
     await act(async () => {
@@ -176,26 +155,21 @@ test('author, combine, repair, apply and reopen precise calendar conditions; sem
     });
     await act(async () => render());
     expect(value).toBe(numeric);
-    await change(mode(), 'calendar');
+    await chooseSelect(mode(), m.condition_range_calendar_mode());
     await click(m.condition_property_change_cancel());
     expect(value).toBe(numeric);
     expect(bound().value).toBe('-44');
-    await change(mode(), 'calendar');
+    await chooseSelect(mode(), m.condition_range_calendar_mode());
     await click(m.condition_range_replace_confirm());
     expect(bound().value).toBe('');
     expect(value).toEqual({ statement: { property: 'schema:datePublished', range: { type: 'time' } } });
-    expect(host.checkValidity()).toBe(false);
+    expect(form.checkValidity()).toBe(false);
     await change(bound(), '2024-02-');
-    await change(field('/statement/property'), 'schema:wordCount');
+    await chooseSelect(selectTrigger(field('/statement/property')), 'word count');
     expect(bound().value).toBe('');
     expect(host.textContent).not.toContain(m.condition_calendar_incomplete());
   } finally {
-    if (root) await act(async () => root!.unmount());
-    for (const [key, descriptor] of originals) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
-    await window.happyDOM.close();
+    await close();
   }
 });
 
