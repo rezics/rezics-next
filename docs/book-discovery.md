@@ -245,6 +245,16 @@ feed source. Renaming the list keeps the existing binding. Public collection cou
 by inclusion in public Collections and does not measure readership. The canvas makes no
 reader requests.
 
+With a standalone Work list in the draft, **Add chapter tabs** appends Latest Chapters, Updated
+and New Serials as one editable group. The editor requires an explicit source, opens Latest
+Chapters first and limits each preview to six rows. A matching group opens for editing instead
+of being inserted twice. The proposed page must fit the composition budget. Undo removes the
+insertion as a single edit. Saving updates the chosen Zone. The inert starter stays unchanged.
+
+The New Serials card keeps the Work link, original start date and current first main chapter.
+The inline preview and full reader use the same pinned chapter destination. If it is withdrawn,
+the preview drops the chapter and its link.
+
 A filtered feed links back to
 its source controls when the list and feed agree on the applied filters. Clearing them from
 the feed keeps unrelated choices and returns focus to that feed on the new first page.
@@ -307,6 +317,10 @@ the retained terms in that same native order. Bind this choice to the prepared r
 alone supplies neither a witness nor a label. If a term has no remaining witness or more than
 eight terms of one property are selected, allow removal of unlisted terms without revealing
 an old name, a count or an inferred label.
+
+When two current shortcuts in one property share a label, give them separate option numbers
+in list order. Readers can expand each option to compare its scheme and Concept IDs. The number
+is local to this response. Only the native identities select or remove a term.
 
 When a well-formed selection can no longer open a configured route, keep the ordinary missing
 or error response. Let the reader explicitly clear the filters, tabs, continuation and focus
