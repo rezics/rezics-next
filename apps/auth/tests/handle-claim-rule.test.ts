@@ -1,14 +1,11 @@
 import { afterAll, expect, test } from 'bun:test';
-import { spawn, type ChildProcess } from 'node:child_process';
-import { createServer } from 'node:net';
-import { join } from 'node:path';
+import { authDevSite } from './auth-dev-site';
 import { chromium, type Browser, type Page } from 'playwright';
 import { readRegistrationPage } from '../../../services/auth/src/registration-page';
 import { isClaimHandle, isReservedHandle } from '../../../services/kernel/src/access/handle-policy';
 import { accountOperationProfile } from '../src/account-operation-step-up';
 import { normalizeSignupHandle } from '../src/signup';
 
-const app = join(import.meta.dir, '..');
 const timeout = 300_000;
 const rules = {
   en: 'Use 3 to 64 characters: letters a–z, numbers, hyphens or underscores. Start and end with a letter or number.',
@@ -42,22 +39,12 @@ const refused = [
 const paths = ['/signup', '/organizations/new'] as const;
 type ClaimPage = (typeof paths)[number];
 const calls: { path: string; body: Record<string, unknown> }[] = [];
-let issuer: ReturnType<typeof Bun.serve> | undefined;
-let child: ChildProcess | undefined;
+let dev: ReturnType<typeof authDevSite> | undefined;
 let browser: Browser;
 let origin: string;
 
 async function startSite() {
-  const port = await new Promise<number>((resolve, reject) => {
-    const probe = createServer();
-    probe.once('error', reject);
-    probe.listen(0, '127.0.0.1', () => {
-      const { port } = probe.address() as { port: number };
-      probe.close((error) => (error ? reject(error) : resolve(port)));
-    });
-  });
-  origin = `http://127.0.0.1:${port}`;
-  issuer = Bun.serve({
+  const issuer = Bun.serve({
     hostname: '127.0.0.1',
     port: 0,
     async fetch(request) {
@@ -101,45 +88,19 @@ async function startSite() {
       return new Response('Not Found', { status: 404 });
     },
   });
-  let output = '';
-  child = spawn('bun', ['run', 'dev', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], {
-    cwd: app,
-    detached: true,
-    stdio: ['ignore', 'pipe', 'pipe'],
+  dev = authDevSite(issuer, {
+    readyPath: '/signup',
     env: {
-      ...process.env,
-      AUTH_ORIGIN: issuer.url.origin,
       AUTH_SECURITY_SCOPE_CONFIGURATION: 'native-no-catalogue',
       TURNSTILE_SITE_KEY: 'claim-test',
       TURNSTILE_SCRIPT_URL: `${issuer.url.origin}/turnstile.js`,
     },
   });
-  const keep = (chunk: Buffer) => {
-    output = (output + chunk.toString()).slice(-8000);
-  };
-  child.stdout!.on('data', keep);
-  child.stderr!.on('data', keep);
-  const deadline = Date.now() + 150_000;
-  for (;;) {
-    if (child.exitCode !== null) throw new Error(`dev server exited: ${output}`);
-    try {
-      if ((await fetch(`${origin}/signup`, { signal: AbortSignal.timeout(60_000) })).status === 200) break;
-    } catch {}
-    if (Date.now() > deadline) throw new Error(`dev server did not start: ${output}`);
-    await Bun.sleep(500);
-  }
+  origin = await dev.site();
   browser = await chromium.launch();
 }
 
-afterAll(async () => {
-  await browser?.close();
-  issuer?.stop(true);
-  if (child?.pid && child.exitCode === null) {
-    try {
-      process.kill(-child.pid, 'SIGTERM');
-    } catch {}
-  }
-});
+afterAll(() => dev?.close(browser), 20_000);
 
 async function open(path: ClaimPage, locale: string): Promise<Page> {
   const context = await browser.newContext({ locale, extraHTTPHeaders: { 'Accept-Language': locale } });

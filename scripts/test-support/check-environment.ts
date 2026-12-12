@@ -37,6 +37,7 @@ export function isolateCheckSuite(repository: string, root: string) {
   const before = new Set(filesUnder(realLedger));
   const privateLedger = join(root, 'check-ledger');
   const ownedFiles = new Set<string>();
+  const logicalChecks = new Set<string>();
   for (const [key] of inherited) delete process.env[key];
   process.env[CHECK_LEDGER_DIRECTORY_ENV] = privateLedger;
 
@@ -59,11 +60,30 @@ export function isolateCheckSuite(repository: string, root: string) {
       });
   }
 
+  function verifyFixture(directory: string) {
+    // A child Git repository is its own main checkout. Inspect its fallback before removing the fixture.
+    assert.deepEqual(filesUnder(join(directory, '.temp/check-ledger')), [], 'Check fixture used its default ledger');
+    // A detached runner can write only relative argv. Its result still records the logical id, even if a
+    // misplaced ledger entry has no private copy or a rerun has a different physical id.
+    const results = join(directory, '.temp/goal/checks/results');
+    if (existsSync(results)) {
+      for (const file of readdirSync(results)) {
+        if (file.endsWith('.json')) logicalChecks.add(basename(file, '.json'));
+      }
+    }
+  }
+
   return {
     entries,
-    finish() {
+    verifyFixture,
+    fixtureLedger(directory: string) {
+      return join(privateLedger, basename(directory));
+    },
+    finish(directories: readonly string[] = []) {
       try {
         assert.equal(process.env[CHECK_LEDGER_DIRECTORY_ENV], privateLedger);
+        verifyFixture(root);
+        for (const directory of directories) verifyFixture(directory);
         assert(
           entries().some((entry) => entry.runId === witness),
           'Missing private check ledger witness',
@@ -75,7 +95,20 @@ export function isolateCheckSuite(repository: string, root: string) {
           assert(!privateCheckout && !ownedFiles.has(basename(file)), `Check suite wrote to ${file}`);
           // An exclusive write to the shared ledger may have no corresponding private entry.
           if (file.endsWith('.json') && lstatSync(file, { throwIfNoEntry: false })?.isFile()) {
-            assert(!readFileSync(file, 'utf8').includes(root), `Check suite wrote to ${file}`);
+            const contents = readFileSync(file, 'utf8');
+            assert(!contents.includes(root), `Check suite wrote to ${file}`);
+            if (logicalChecks.size) {
+              let entry: CheckLedgerEntry;
+              try {
+                entry = JSON.parse(contents);
+              } catch {
+                continue; // A malformed, unrelated ledger entry establishes no ownership.
+              }
+              assert(
+                !entry?.logicalCheckId || !logicalChecks.has(entry.logicalCheckId),
+                `Check suite wrote to ${file}`,
+              );
+            }
           }
         }
       } finally {
