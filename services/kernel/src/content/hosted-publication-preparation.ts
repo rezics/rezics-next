@@ -122,7 +122,7 @@ function preparationResult(value: HostedPublicationPreparationProgress, changed:
 }
 
 /** Every preparation operation is an ordinary catalogue-home command. `runCommand` performs
- * current Post/container/revise authorization before it reads the retained
+ * current catalogue authorization before it reads the retained
  * receipt, so exact retries keep their original response after later progress. */
 function preparationCommand(
   deps: HostedPublicationPreparationDependencies,

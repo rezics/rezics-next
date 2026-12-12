@@ -10,8 +10,8 @@ CREATE TABLE content.hosted_publication_staging_cleanup (
   phase text NOT NULL DEFAULT 'candidate' CHECK (phase IN ('candidate', 'input', 'target', 'done')),
   candidate_frontier bigint NOT NULL DEFAULT -1 CHECK (candidate_frontier >= -1),
   input_frontier bigint NOT NULL DEFAULT -1 CHECK (input_frontier >= -1),
-  target_thread_id uuid,
-  target_post_id uuid,
+  target_source_key text COLLATE "C",
+  target_document_id uuid,
   target_revision_id uuid,
   target_sha256 bytea,
   deleted_row_count bigint NOT NULL DEFAULT 0 CHECK (deleted_row_count >= 0),
@@ -21,9 +21,10 @@ CREATE TABLE content.hosted_publication_staging_cleanup (
   PRIMARY KEY (route, catalogue_id, stage_id),
   FOREIGN KEY (route, catalogue_id, stage_id)
     REFERENCES content.hosted_publication_staging(route, catalogue_id, stage_id),
-  CHECK ((target_thread_id IS NULL AND target_post_id IS NULL AND target_revision_id IS NULL AND target_sha256 IS NULL)
-      OR (target_thread_id IS NOT NULL AND target_post_id IS NOT NULL
-        AND target_revision_id IS NOT NULL AND target_sha256 IS NOT NULL AND octet_length(target_sha256) = 32)),
+  CHECK ((target_source_key IS NULL AND target_document_id IS NULL AND target_revision_id IS NULL AND target_sha256 IS NULL)
+      OR (target_source_key IS NOT NULL AND target_document_id IS NOT NULL
+        AND target_revision_id IS NOT NULL AND target_sha256 IS NOT NULL AND octet_length(target_sha256) = 32
+        AND content.valid_hosted_stage_target(catalogue_id,target_source_key,target_document_id,target_revision_id))),
   CHECK ((phase = 'done') = (completed_at IS NOT NULL)),
   CHECK (NOT cleanup_active OR phase <> 'done'),
   CHECK (route = get_byte(uuid_send(catalogue_id), 10) * 256 + get_byte(uuid_send(catalogue_id), 11)),
@@ -40,8 +41,8 @@ CREATE TABLE content.hosted_publication_staging_cleanup_step (
   phase text NOT NULL CHECK (phase IN ('candidate', 'input', 'target', 'done')),
   candidate_frontier bigint NOT NULL CHECK (candidate_frontier >= -1),
   input_frontier bigint NOT NULL CHECK (input_frontier >= -1),
-  target_thread_id uuid,
-  target_post_id uuid,
+  target_source_key text COLLATE "C",
+  target_document_id uuid,
   target_revision_id uuid,
   target_sha256 bytea,
   deleted_row_count bigint NOT NULL CHECK (deleted_row_count >= 0),
@@ -51,9 +52,10 @@ CREATE TABLE content.hosted_publication_staging_cleanup_step (
   PRIMARY KEY (route, catalogue_id, stage_id, step_id),
   FOREIGN KEY (route, catalogue_id, stage_id)
     REFERENCES content.hosted_publication_staging_cleanup(route, catalogue_id, stage_id),
-  CHECK ((target_thread_id IS NULL AND target_post_id IS NULL AND target_revision_id IS NULL AND target_sha256 IS NULL)
-      OR (target_thread_id IS NOT NULL AND target_post_id IS NOT NULL
-        AND target_revision_id IS NOT NULL AND target_sha256 IS NOT NULL AND octet_length(target_sha256) = 32)),
+  CHECK ((target_source_key IS NULL AND target_document_id IS NULL AND target_revision_id IS NULL AND target_sha256 IS NULL)
+      OR (target_source_key IS NOT NULL AND target_document_id IS NOT NULL
+        AND target_revision_id IS NOT NULL AND target_sha256 IS NOT NULL AND octet_length(target_sha256) = 32
+        AND content.valid_hosted_stage_target(catalogue_id,target_source_key,target_document_id,target_revision_id))),
   CHECK (completed = (phase = 'done')),
   CHECK (route = get_byte(uuid_send(step_id), 10) * 256 + get_byte(uuid_send(step_id), 11))
 );
@@ -71,7 +73,7 @@ BEGIN
      OR stage_status NOT IN ('cancelled','expired','failed')
      OR stage_sealed_at IS NOT NULL
      OR NEW.phase <> 'candidate' OR NEW.candidate_frontier <> -1 OR NEW.input_frontier <> -1
-     OR NEW.target_thread_id IS NOT NULL OR NEW.deleted_row_count <> 0
+     OR NEW.target_source_key IS NOT NULL OR NEW.deleted_row_count <> 0
      OR NEW.cleanup_active OR NEW.completed_at IS NOT NULL
      OR EXISTS (
        SELECT 1 FROM content.hosted_publication_staging_seal
@@ -91,12 +93,12 @@ BEGIN
   IF TG_OP = 'DELETE' THEN
     RAISE EXCEPTION 'Hosted publication cleanup progress is durable' USING ERRCODE = '23514';
   END IF;
-  IF (to_jsonb(NEW) - 'phase' - 'candidate_frontier' - 'input_frontier' - 'target_thread_id'
-        - 'target_post_id' - 'target_revision_id' - 'target_sha256' - 'deleted_row_count'
+  IF (to_jsonb(NEW) - 'phase' - 'candidate_frontier' - 'input_frontier' - 'target_source_key'
+        - 'target_document_id' - 'target_revision_id' - 'target_sha256' - 'deleted_row_count'
         - 'cleanup_active' - 'completed_at')
      IS DISTINCT FROM
-     (to_jsonb(OLD) - 'phase' - 'candidate_frontier' - 'input_frontier' - 'target_thread_id'
-        - 'target_post_id' - 'target_revision_id' - 'target_sha256' - 'deleted_row_count'
+     (to_jsonb(OLD) - 'phase' - 'candidate_frontier' - 'input_frontier' - 'target_source_key'
+        - 'target_document_id' - 'target_revision_id' - 'target_sha256' - 'deleted_row_count'
         - 'cleanup_active' - 'completed_at') THEN
     RAISE EXCEPTION 'Hosted publication cleanup binding is immutable' USING ERRCODE = '23514';
   END IF;
@@ -108,8 +110,8 @@ BEGIN
        NEW.phase IS DISTINCT FROM OLD.phase
        OR NEW.candidate_frontier IS DISTINCT FROM OLD.candidate_frontier
        OR NEW.input_frontier IS DISTINCT FROM OLD.input_frontier
-       OR NEW.target_thread_id IS DISTINCT FROM OLD.target_thread_id
-       OR NEW.target_post_id IS DISTINCT FROM OLD.target_post_id
+       OR NEW.target_source_key IS DISTINCT FROM OLD.target_source_key
+       OR NEW.target_document_id IS DISTINCT FROM OLD.target_document_id
        OR NEW.target_revision_id IS DISTINCT FROM OLD.target_revision_id
        OR NEW.target_sha256 IS DISTINCT FROM OLD.target_sha256
        OR NEW.deleted_row_count IS DISTINCT FROM OLD.deleted_row_count
@@ -121,10 +123,10 @@ BEGIN
        OR NEW.candidate_frontier < OLD.candidate_frontier
        OR NEW.input_frontier < OLD.input_frontier
        OR NEW.deleted_row_count < OLD.deleted_row_count
-       OR (OLD.target_thread_id IS NOT NULL AND NEW.target_thread_id IS NULL)
-       OR (OLD.target_thread_id IS NOT NULL AND NEW.target_thread_id IS NOT NULL AND
-         ROW(NEW.target_thread_id,NEW.target_post_id,NEW.target_revision_id,NEW.target_sha256) <
-         ROW(OLD.target_thread_id,OLD.target_post_id,OLD.target_revision_id,OLD.target_sha256))
+       OR (OLD.target_source_key IS NOT NULL AND NEW.target_source_key IS NULL)
+       OR (OLD.target_source_key IS NOT NULL AND NEW.target_source_key IS NOT NULL AND
+         ROW(NEW.target_source_key,NEW.target_document_id,NEW.target_revision_id,NEW.target_sha256) <
+         ROW(OLD.target_source_key,OLD.target_document_id,OLD.target_revision_id,OLD.target_sha256))
      )) THEN
     RAISE EXCEPTION 'Hosted publication cleanup progress requires its exact active step'
       USING ERRCODE = '23514';

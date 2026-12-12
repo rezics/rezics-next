@@ -2,12 +2,23 @@ import { createHash } from 'node:crypto';
 import type { QueryResultRow } from 'pg';
 import type { AccessClient, Actor } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
+import { hostedTargetKey, validateHostedTarget } from './hosted-target.ts';
+import {
+  readStagedTarget,
+  stagedTargetFields,
+  type StagedTargetIdentity,
+} from './hosted-publication-staging-target.ts';
 import { ContentNotFoundError, snapshot } from './reads.ts';
 import {
   observeHostedChapterAttachments,
   type HostedChapterAttachmentObservation,
 } from './hosted-chapters-attachments.ts';
-import type { HostedChapterTarget, HostedDependencies, OrderedHostedPlacement } from './hosted-chapters-model.ts';
+import {
+  InvalidHostedStructureError,
+  type HostedChapterTarget,
+  type HostedDependencies,
+  type OrderedHostedPlacement,
+} from './hosted-chapters-model.ts';
 import {
   prepareHostedPublicationLanguageTargets,
   applyHostedPublicationLanguageTargets,
@@ -94,20 +105,14 @@ type SourceRow = QueryResultRow & {
   source_segment: 'snapshot' | 'base' | 'append' | 'ordered';
   kind: 'part' | 'chapter';
   title: string | null;
-  thread_id: string | null;
-  post_id: string | null;
+  source_key: string | null;
+  document_id: string | null;
   target_revision_id: string | null;
   sha256: string | null;
   chapterRole?: import('./hosted-chapters-model.ts').HostedChapterRole;
   body_languages?: import('./hosted-chapters-model.ts').HostedChapterLanguages | null;
 };
 type InputRow = QueryResultRow & { input_position: string; occurrence_id: string };
-type TargetIdentityRow = QueryResultRow & {
-  thread_id: string;
-  post_id: string;
-  target_revision_id: string;
-  sha256: string;
-};
 type PreparationAdvanceReceiptRow = QueryResultRow & {
   phase: HostedPublicationAdvancePhase;
   processed: number;
@@ -150,18 +155,7 @@ type PinnedSourceRow = QueryResultRow & {
   base_root_count: string | null;
   high_water: string | null;
 };
-type StepCandidate = Readonly<{
-  sourceOrder: string;
-  occurrenceId: string;
-  parentId: string | null;
-  position: string;
-  sourceSegment: 'snapshot' | 'base' | 'append' | 'ordered';
-  kind: 'part' | 'chapter';
-  title: string | null;
-  target: HostedChapterTarget | null;
-  chapterRole?: import('./hosted-chapters-model.ts').HostedChapterRole;
-  bodyLanguages?: import('./hosted-chapters-model.ts').HostedChapterLanguages;
-}>;
+type StepCandidate = HostedPublicationStagedCandidate;
 type SourcePage = Readonly<{ rows: readonly SourceRow[]; exhausted: boolean }>;
 type SelectionSettlement = Readonly<{
   input_position: string;
@@ -190,12 +184,7 @@ export type HostedPublicationStagingAdvancePreparation = Readonly<{
   targetUnavailable: boolean;
   languageTargets?: import('./hosted-publication-language-targets.ts').HostedPublicationLanguagePreparation | null;
 }>;
-type OutputTargetCursor = Readonly<{
-  threadId: string;
-  postId: string;
-  revisionId: string;
-  sha256: string;
-}>;
+const PART_TARGET = { source_key: null, document_id: null, target_revision_id: null, sha256: null };
 
 const STAGE_SELECT = `
     SELECT route,catalogue_id,stage_id,initiator_account_id,owner_epoch::text AS owner_epoch,
@@ -213,13 +202,19 @@ const STAGE_SELECT = `
   FROM content.hosted_publication_staging
   WHERE route=$1 AND catalogue_id=$2 AND stage_id=$3`;
 
+const OCCURRENCE_SOURCE_FIELDS = `
+  CASE WHEN o.document_id IS NOT NULL AND o.thread_id IS NULL AND o.post_id IS NULL
+       THEN 'book/' || o.catalogue_id::text
+       WHEN o.document_id IS NULL AND o.thread_id IS NOT NULL AND o.post_id IS NOT NULL
+       THEN 'thread/' || o.thread_id::text END AS source_key,
+  COALESCE(o.document_id,o.post_id) AS document_id`;
 const SOURCE_FIELDS = `
   p.ordinal::bigint::text AS source_order,p.occurrence_id,p.parent_id,p.position::bigint::text AS position,
-  'snapshot'::text AS source_segment,o.kind,p.title,o.thread_id,o.post_id,p.target_revision_id,
+  'snapshot'::text AS source_segment,o.kind,p.title,${OCCURRENCE_SOURCE_FIELDS},p.target_revision_id,
   encode(p.body_sha256,'hex') AS sha256`;
 const PREFIX_BASE_FIELDS = `
   p.ordinal::bigint::text AS source_order,p.occurrence_id,p.parent_id,p.position::bigint::text AS position,
-  'base'::text AS source_segment,o.kind,p.title,o.thread_id,o.post_id,p.target_revision_id,
+  'base'::text AS source_segment,o.kind,p.title,${OCCURRENCE_SOURCE_FIELDS},p.target_revision_id,
   encode(p.body_sha256,'hex') AS sha256`;
 function stagingConflict(message?: string): HostedPublicationStagingConflictError {
   return new HostedPublicationStagingConflictError(message);
@@ -434,8 +429,9 @@ function orderedSource(stage: StageRow): HostedPublicationOrderedSource {
   };
 }
 
-function orderedSourceRow(placement: OrderedHostedPlacement): SourceRow {
+function orderedSourceRow(placement: OrderedHostedPlacement, catalogueId: string): SourceRow {
   const target = placement.kind === 'chapter' ? placement.target : null;
+  if (target) validateHostedTarget(target, catalogueId);
   return {
     source_order: String(placement.ordinal),
     occurrence_id: placement.occurrenceId,
@@ -444,10 +440,10 @@ function orderedSourceRow(placement: OrderedHostedPlacement): SourceRow {
     source_segment: 'ordered',
     kind: placement.kind,
     title: placement.title,
-    thread_id: target?.threadId ?? null,
-    post_id: target?.postId ?? null,
-    target_revision_id: target?.revisionId ?? null,
-    sha256: target?.sha256 ?? null,
+    ...(target ? stagedTargetFields(target) : PART_TARGET),
+    ...(placement.kind === 'chapter' && placement.chapterRole !== undefined
+      ? { chapterRole: placement.chapterRole }
+      : {}),
     body_languages: placement.kind === 'chapter' ? (placement.bodyLanguages ?? null) : null,
   };
 }
@@ -823,9 +819,9 @@ export async function prepareHostedPublicationStagingAdvance(
       if (prior.rowCount) return null;
 
       const plan = stage.is_expired ? null : await readStagingAdvancePlan(client, stage);
-      const targets = plan && !plan.failure ? planTargets(plan) : [];
+      const targets = plan && !plan.failure ? distinctTargets(plan.candidates) : [];
       const existing = plan ? await existingTargetKeys(client, stage, targets) : new Set<string>();
-      const targetKeys = targets.filter((target) => !existing.has(targetKey(target))).map(targetKey);
+      const targetKeys = targets.filter((target) => !existing.has(hostedTargetKey(target))).map(hostedTargetKey);
       return {
         stageFingerprint: stagingStageFingerprint(stage),
         pageFingerprint: plan ? stagingPlanFingerprint(plan) : null,
@@ -843,12 +839,15 @@ export async function prepareHostedPublicationStagingAdvance(
   let observations: readonly HostedChapterAttachmentObservation[] = [];
   let targetUnavailable = false;
   if (preview.targetKeys.length) {
-    const targets = new Set(preview.targetKeys);
-    const placements = preview.candidates
-      .filter((candidate) => candidate.target && targets.has(targetKey(candidate.target)))
-      .map(toPlacement);
     try {
-      observations = await observeHostedChapterAttachments(deps, placements, { actor, deadline });
+      observations = await observeTargets(
+        deps,
+        actor,
+        deadline,
+        locator.catalogueId,
+        preview.candidates,
+        new Set(preview.targetKeys),
+      );
     } catch (error) {
       if (!(error instanceof ContentNotFoundError)) throw error;
       targetUnavailable = true;
@@ -914,13 +913,10 @@ async function readStagingAdvancePlan(client: AccessClient, stage: StageRow): Pr
   return null;
 }
 
-function planTargets(plan: StagingAdvancePlan): HostedChapterTarget[] {
-  return distinctTargets(plan.candidates);
-}
-
 function distinctTargets(candidates: readonly StepCandidate[]): HostedChapterTarget[] {
   const targets = new Map<string, HostedChapterTarget>();
-  for (const candidate of candidates) if (candidate.target) targets.set(targetKey(candidate.target), candidate.target);
+  for (const candidate of candidates)
+    if (candidate.target) targets.set(hostedTargetKey(candidate.target), candidate.target);
   return [...targets.values()];
 }
 
@@ -937,17 +933,8 @@ async function advanceWhole(
   assertPreparedPlan(stage, plan, preparation);
   if (plan.failure) return failStep(client, stage, 'whole', plan.failure, 0);
   const candidates = plan.candidates;
-  let observations: readonly HostedChapterAttachmentObservation[];
-  try {
-    const prepared = preparation
-      ? await storePreparedTargetObservations(client, stage, candidates, preparation)
-      : undefined;
-    if (prepared === null) return failStep(client, stage, 'whole', 'target_unavailable', 0);
-    observations = prepared ?? (await observeNewTargets(deps, client, actor, deadline, stage, candidates));
-  } catch (error) {
-    if (error instanceof ContentNotFoundError) return failStep(client, stage, 'whole', 'target_unavailable', 0);
-    throw error;
-  }
+  const inserted = await stageTargetObservations(deps, client, actor, deadline, stage, candidates, preparation);
+  if (inserted === null) return failStep(client, stage, 'whole', 'target_unavailable', 0);
   await insertCandidates(client, stage, candidates);
   const nextFrontier = candidates.at(-1)?.sourceOrder ?? stage.source_frontier;
   const nextStatus = plan.exhausted ? 'ready' : 'building';
@@ -963,7 +950,7 @@ async function advanceWhole(
       nextFrontier,
       plan.exhausted,
       candidates.length,
-      observations.length,
+      inserted,
       nextStatus,
     ],
   );
@@ -981,7 +968,7 @@ async function advanceWhole(
 
 async function readWholeAdvancePlan(client: AccessClient, stage: StageRow): Promise<WholeAdvancePlan> {
   const page = await readWholeSourcePage(client, stage);
-  const candidates = page.rows.map(toCandidate);
+  const candidates = page.rows.map((row) => toCandidate(row, stage.catalogue_id));
   return {
     phase: 'whole',
     candidates,
@@ -995,7 +982,10 @@ async function readWholeSourcePage(client: AccessClient, stage: StageRow): Promi
   const limit = HOSTED_PUBLICATION_STAGING_STEP_LIMIT;
   if (stage.source_kind === 'ordered') {
     const page = await pageHostedPublicationOrderedSource(client, orderedSource(stage), stage.source_frontier, limit);
-    return { rows: page.placements.map(orderedSourceRow), exhausted: page.exhausted };
+    return {
+      rows: page.placements.map((placement) => orderedSourceRow(placement, stage.catalogue_id)),
+      exhausted: page.exhausted,
+    };
   }
   if (!stage.source_has_descriptor) {
     const rows = (
@@ -1051,7 +1041,7 @@ async function readWholeSourcePage(client: AccessClient, stage: StageRow): Promi
         `SELECT ($6::bigint+a.append_offset)::text AS source_order,a.occurrence_id,
            NULL::uuid AS parent_id,($7::bigint+a.append_offset)::text AS position,
            'append'::text AS source_segment,'chapter'::text AS kind,a.title,
-           o.thread_id,o.post_id,a.target_revision_id,encode(a.body_sha256,'hex') AS sha256
+           ${OCCURRENCE_SOURCE_FIELDS},a.target_revision_id,encode(a.body_sha256,'hex') AS sha256
          FROM content.hosted_append a
          JOIN content.hosted_occurrence o
            ON o.route=a.route AND o.catalogue_id=a.catalogue_id AND o.occurrence_id=a.occurrence_id
@@ -1115,17 +1105,8 @@ async function advanceSelection(
     return { replayed: false, phase: 'selection', processed: 0, progress: checkpoint(updated) };
   }
 
-  let observations: readonly HostedChapterAttachmentObservation[];
-  try {
-    const prepared = preparation
-      ? await storePreparedTargetObservations(client, stage, candidates, preparation)
-      : undefined;
-    if (prepared === null) return failStep(client, stage, 'selection', 'target_unavailable', 0);
-    observations = prepared ?? (await observeNewTargets(deps, client, actor, deadline, stage, candidates));
-  } catch (error) {
-    if (error instanceof ContentNotFoundError) return failStep(client, stage, 'selection', 'target_unavailable', 0);
-    throw error;
-  }
+  const inserted = await stageTargetObservations(deps, client, actor, deadline, stage, candidates, preparation);
+  if (inserted === null) return failStep(client, stage, 'selection', 'target_unavailable', 0);
   await insertCandidates(client, stage, candidates);
   await client.query(
     `UPDATE content.hosted_publication_staging_input i
@@ -1159,7 +1140,7 @@ async function advanceSelection(
       candidates.length,
       duplicate,
       unknown,
-      observations.length,
+      inserted,
       nextStatus,
       nextFailure,
     ],
@@ -1232,7 +1213,7 @@ async function readSelectionAdvancePlan(client: AccessClient, stage: StageRow): 
       settlements.push({ input_position: input.input_position, settlement: 'unknown', source_order: null });
       continue;
     }
-    candidates.push(toCandidate(source));
+    candidates.push(toCandidate(source, stage.catalogue_id));
     settlements.push({
       input_position: input.input_position,
       settlement: 'selected',
@@ -1256,7 +1237,9 @@ async function readExactSourceRows(
   if (!occurrenceIds.length) return [];
   if (stage.source_kind === 'ordered') {
     const placements = await readHostedPublicationOrderedSourcePoints(client, orderedSource(stage), occurrenceIds);
-    return placements.flatMap((placement) => (placement === null ? [] : [orderedSourceRow(placement)]));
+    return placements.flatMap((placement) =>
+      placement === null ? [] : [orderedSourceRow(placement, stage.catalogue_id)],
+    );
   }
   const baseRevision = stage.source_has_descriptor ? stage.source_base_revision_id : stage.source_revision_id;
   const base = (
@@ -1275,7 +1258,7 @@ async function readExactSourceRows(
       `SELECT ($4::bigint+a.append_offset)::text AS source_order,a.occurrence_id,
          NULL::uuid AS parent_id,($5::bigint+a.append_offset)::text AS position,
          'append'::text AS source_segment,'chapter'::text AS kind,a.title,
-         o.thread_id,o.post_id,a.target_revision_id,encode(a.body_sha256,'hex') AS sha256
+         ${OCCURRENCE_SOURCE_FIELDS},a.target_revision_id,encode(a.body_sha256,'hex') AS sha256
        FROM content.hosted_append a
        JOIN content.hosted_occurrence o
          ON o.route=a.route AND o.catalogue_id=a.catalogue_id AND o.occurrence_id=a.occurrence_id
@@ -1315,12 +1298,12 @@ async function failStep(
   return { replayed: false, phase, processed, progress: checkpoint(updated) };
 }
 
-function toCandidate(row: SourceRow): StepCandidate {
+function toCandidate(row: SourceRow, catalogueId: string): StepCandidate {
   const sourceOrder = BigInt(row.source_order);
   if (sourceOrder < 0n || sourceOrder > BigInt(Number.MAX_SAFE_INTEGER))
     throw stagingConflict('Pinned source order exceeds the supported exact range');
   if (row.kind === 'part') {
-    if (row.thread_id !== null || row.post_id !== null || row.target_revision_id !== null || row.sha256 !== null)
+    if (row.source_key !== null || row.document_id !== null || row.target_revision_id !== null || row.sha256 !== null)
       throw stagingConflict('Pinned part has target fields');
     return {
       sourceOrder: sourceOrder.toString(),
@@ -1333,7 +1316,13 @@ function toCandidate(row: SourceRow): StepCandidate {
       target: null,
     };
   }
-  if (!row.thread_id || !row.post_id || !row.target_revision_id || !row.sha256 || !/^[0-9a-f]{64}$/.test(row.sha256))
+  if (
+    !row.source_key ||
+    !row.document_id ||
+    !row.target_revision_id ||
+    !row.sha256 ||
+    !/^[0-9a-f]{64}$/.test(row.sha256)
+  )
     throw stagingConflict('Pinned chapter has an incomplete exact target');
   return {
     sourceOrder: sourceOrder.toString(),
@@ -1343,12 +1332,12 @@ function toCandidate(row: SourceRow): StepCandidate {
     sourceSegment: row.source_segment,
     kind: 'chapter',
     title: row.title,
-    target: {
-      threadId: row.thread_id,
-      postId: row.post_id,
-      revisionId: row.target_revision_id,
+    target: readStagedTarget(catalogueId, {
+      source_key: row.source_key,
+      document_id: row.document_id,
+      target_revision_id: row.target_revision_id,
       sha256: row.sha256,
-    },
+    }),
     ...(row.chapterRole === undefined ? {} : { chapterRole: row.chapterRole }),
     ...(row.body_languages == null ? {} : { bodyLanguages: row.body_languages }),
   };
@@ -1369,76 +1358,50 @@ function toPlacement(candidate: StepCandidate): OrderedHostedPlacement {
     ...common,
     kind: 'chapter',
     target: candidate.target!,
+    ...(candidate.chapterRole === undefined ? {} : { chapterRole: candidate.chapterRole }),
     ...(candidate.bodyLanguages === undefined ? {} : { bodyLanguages: candidate.bodyLanguages }),
   };
 }
-function targetKey(target: HostedChapterTarget): string {
-  return `${target.threadId}/${target.postId}/${target.revisionId}/${target.sha256}`;
-}
-async function observeNewTargets(
-  deps: HostedDependencies,
-  client: AccessClient,
-  actor: AccountActor,
-  deadline: number,
-  stage: StageRow,
-  candidates: readonly StepCandidate[],
-): Promise<readonly HostedChapterAttachmentObservation[]> {
-  const targets = new Map<string, HostedChapterTarget>();
-  for (const candidate of candidates) if (candidate.target) targets.set(targetKey(candidate.target), candidate.target);
-  if (!targets.size) return [];
-  const existing = await existingTargetKeys(client, stage, [...targets.values()]);
-  const newTargetKeys = [...targets.keys()].filter((key) => !existing.has(key));
-  if (!newTargetKeys.length) return [];
-  const observations = await observeTargets(deps, actor, deadline, candidates, new Set(newTargetKeys));
-  await insertTargetObservations(client, stage, observations);
-  return observations;
-}
-
 async function existingTargetKeys(
   client: AccessClient,
   stage: StageRow,
   targets: readonly HostedChapterTarget[],
 ): Promise<Set<string>> {
   if (!targets.length) return new Set();
-  const requested = [...targets.values()].map((target) => ({
-    thread_id: target.threadId,
-    post_id: target.postId,
-    target_revision_id: target.revisionId,
-    sha256: target.sha256,
-  }));
+  const requested = targets.map(stagedTargetFields);
   const found = (
-    await client.query<TargetIdentityRow>(
-      `WITH requested AS (
-         SELECT x.thread_id,x.post_id,x.target_revision_id,decode(x.sha256,'hex') AS body_sha256
-         FROM jsonb_to_recordset($4::jsonb)
-           AS x(thread_id uuid,post_id uuid,target_revision_id uuid,sha256 text)
-       )
-       SELECT t.thread_id,t.post_id,t.target_revision_id,encode(t.body_sha256,'hex') AS sha256
-       FROM content.hosted_publication_staging_target t
-       JOIN requested r USING (thread_id,post_id,target_revision_id,body_sha256)
-       WHERE t.route=$1 AND t.catalogue_id=$2 AND t.stage_id=$3`,
+    await client.query<StagedTargetIdentity>(
+      `SELECT x.source_key,x.document_id,x.target_revision_id,x.sha256
+       FROM jsonb_to_recordset($4::jsonb)
+         AS x(source_key text,document_id uuid,target_revision_id uuid,sha256 text)
+       JOIN LATERAL (
+         SELECT 1 FROM content.hosted_publication_staging_target t
+         WHERE t.route=$1 AND t.catalogue_id=$2 AND t.stage_id=$3
+           AND t.source_key=x.source_key COLLATE "C" AND t.document_id=x.document_id
+           AND t.target_revision_id=x.target_revision_id AND t.body_sha256=decode(x.sha256,'hex')
+         LIMIT 1
+       ) retained ON true`,
       [stage.route, stage.catalogue_id, stage.stage_id, JSON.stringify(requested)],
     )
   ).rows;
-  return new Set(
-    found.map((target) => `${target.thread_id}/${target.post_id}/${target.target_revision_id}/${target.sha256}`),
-  );
+  return new Set(found.map((row) => hostedTargetKey(readStagedTarget(stage.catalogue_id, row))));
 }
 
 async function observeTargets(
   deps: HostedDependencies,
   actor: AccountActor,
   deadline: number,
+  catalogueId: string,
   candidates: readonly StepCandidate[],
   targetKeys: ReadonlySet<string>,
 ): Promise<readonly HostedChapterAttachmentObservation[]> {
   const placements = candidates
     .filter((candidate): candidate is StepCandidate & { target: HostedChapterTarget } => {
       const target = candidate.target;
-      return target !== null && targetKeys.has(targetKey(target));
+      return target !== null && targetKeys.has(hostedTargetKey(target));
     })
     .map(toPlacement);
-  return observeHostedChapterAttachments(deps, placements, { actor, deadline });
+  return observeHostedChapterAttachments(deps, placements, { actor, deadline }, catalogueId);
 }
 
 async function insertTargetObservations(
@@ -1446,22 +1409,20 @@ async function insertTargetObservations(
   stage: StageRow,
   observations: readonly HostedChapterAttachmentObservation[],
 ): Promise<number> {
+  for (const { target } of observations) validateHostedTarget(target, stage.catalogue_id);
   const observationRows = observations.map(({ target, authorId, licence }) => ({
-    thread_id: target.threadId,
-    post_id: target.postId,
-    target_revision_id: target.revisionId,
-    sha256: target.sha256,
+    ...stagedTargetFields(target),
     author_account_id: authorId,
     licence,
   }));
   if (observationRows.length) {
     const inserted = await client.query(
       `INSERT INTO content.hosted_publication_staging_target
-         (route,catalogue_id,stage_id,thread_id,post_id,target_revision_id,body_sha256,author_account_id,licence)
-       SELECT $1,$2,$3,x.thread_id,x.post_id,x.target_revision_id,decode(x.sha256,'hex'),x.author_account_id,x.licence
+         (route,catalogue_id,stage_id,source_key,document_id,target_revision_id,body_sha256,author_account_id,licence)
+       SELECT $1,$2,$3,x.source_key,x.document_id,x.target_revision_id,decode(x.sha256,'hex'),x.author_account_id,x.licence
        FROM jsonb_to_recordset($4::jsonb)
-         AS x(thread_id uuid,post_id uuid,target_revision_id uuid,sha256 text,author_account_id uuid,licence text)
-       ON CONFLICT DO NOTHING RETURNING thread_id`,
+         AS x(source_key text,document_id uuid,target_revision_id uuid,sha256 text,author_account_id uuid,licence text)
+       ON CONFLICT DO NOTHING RETURNING source_key`,
       [stage.route, stage.catalogue_id, stage.stage_id, JSON.stringify(observationRows)],
     );
     return inserted.rows.length;
@@ -1469,26 +1430,43 @@ async function insertTargetObservations(
   return 0;
 }
 
-async function storePreparedTargetObservations(
+/** Resolve one locked source page. Count only newly retained observations,
+ * including when an exact target appeared on an earlier page. */
+async function stageTargetObservations(
+  deps: HostedDependencies,
   client: AccessClient,
+  actor: AccountActor,
+  deadline: number,
   stage: StageRow,
   candidates: readonly StepCandidate[],
-  preparation: HostedPublicationStagingAdvancePreparation,
-): Promise<readonly HostedChapterAttachmentObservation[] | null> {
+  preparation?: HostedPublicationStagingAdvancePreparation,
+): Promise<number | null> {
   const targets = distinctTargets(candidates);
   const existing = await existingTargetKeys(client, stage, targets);
-  const expected = targets.map(targetKey).filter((key) => !existing.has(key));
-  if (!sameStringSet(expected, preparation.targetKeys))
+  const expected = targets.map(hostedTargetKey).filter((key) => !existing.has(key));
+  if (preparation && !sameStringSet(expected, preparation.targetKeys))
     throw stagingConflict('Prepared target set does not match the locked source page');
-  if (preparation.targetUnavailable) {
+  if (preparation?.targetUnavailable) {
     if (preparation.observations.length) throw stagingConflict('Unavailable target preparation retained metadata');
     return null;
   }
-  const observedKeys = preparation.observations.map((observation) => targetKey(observation.target));
-  if (!sameStringSet(expected, observedKeys))
+  let observations = preparation?.observations ?? [];
+  if (!preparation && expected.length) {
+    try {
+      observations = await observeTargets(deps, actor, deadline, stage.catalogue_id, candidates, new Set(expected));
+    } catch (error) {
+      if (error instanceof ContentNotFoundError) return null;
+      throw error;
+    }
+  }
+  if (
+    !sameStringSet(
+      expected,
+      observations.map(({ target }) => hostedTargetKey(target)),
+    )
+  )
     throw stagingConflict('Prepared target observations do not match the locked source page');
-  await insertTargetObservations(client, stage, preparation.observations);
-  return preparation.observations;
+  return insertTargetObservations(client, stage, observations);
 }
 
 function sameStringSet(left: readonly string[], right: readonly string[]): boolean {
@@ -1509,21 +1487,18 @@ async function insertCandidates(
     position: candidate.position,
     source_segment: candidate.sourceSegment,
     kind: candidate.kind,
-    thread_id: candidate.target?.threadId ?? null,
-    post_id: candidate.target?.postId ?? null,
-    target_revision_id: candidate.target?.revisionId ?? null,
-    sha256: candidate.target?.sha256 ?? null,
+    ...(candidate.target ? stagedTargetFields(candidate.target) : PART_TARGET),
     body_languages: candidate.bodyLanguages ?? null,
   }));
   await client.query(
     `INSERT INTO content.hosted_publication_staging_candidate
        (route,catalogue_id,stage_id,source_order,occurrence_id,parent_id,position,source_segment,kind,
-        thread_id,post_id,target_revision_id,body_sha256,body_languages)
+        source_key,document_id,target_revision_id,body_sha256,body_languages)
      SELECT $1,$2,$3,x.source_order,x.occurrence_id,x.parent_id,x.position,x.source_segment,x.kind,
-       x.thread_id,x.post_id,x.target_revision_id,decode(x.sha256,'hex'),x.body_languages
+       x.source_key,x.document_id,x.target_revision_id,decode(x.sha256,'hex'),x.body_languages
      FROM jsonb_to_recordset($4::jsonb) AS x(
        source_order bigint,occurrence_id uuid,parent_id uuid,position bigint,source_segment text,kind text,
-       thread_id uuid,post_id uuid,target_revision_id uuid,sha256 text,body_languages jsonb
+       source_key text,document_id uuid,target_revision_id uuid,sha256 text,body_languages jsonb
      )`,
     [stage.route, stage.catalogue_id, stage.stage_id, JSON.stringify(rows)],
   );
@@ -1676,7 +1651,7 @@ export async function readHostedPublicationStagingCandidates(
       `SELECT c.source_order::text,c.occurrence_id,c.parent_id,c.position::text,c.source_segment,
          c.kind,
          CASE WHEN c.source_segment='append' THEN a.title ELSE p.title END AS title,
-         c.thread_id,c.post_id,c.target_revision_id,encode(c.body_sha256,'hex') AS sha256
+         c.source_key,c.document_id,c.target_revision_id,encode(c.body_sha256,'hex') AS sha256
        FROM content.hosted_publication_staging_candidate c
        JOIN content.hosted_publication_staging s
          ON s.route=c.route AND s.catalogue_id=c.catalogue_id AND s.stage_id=c.stage_id
@@ -1693,6 +1668,8 @@ export async function readHostedPublicationStagingCandidates(
       [route, locator.catalogueId, locator.stageId, after.toString(), limit + 1],
     )
   ).rows;
+  const more = rows.length > limit;
+  rows = rows.slice(0, limit);
   if (stage.source_kind === 'ordered' && rows.length) {
     const placements = await readHostedPublicationOrderedSourcePoints(
       client,
@@ -1702,7 +1679,7 @@ export async function readHostedPublicationStagingCandidates(
     rows = rows.map((row, index) => {
       const placement = placements[index];
       if (!placement) throw stagingConflict('Staged candidate is missing from its pinned ordered source');
-      const source = orderedSourceRow(placement);
+      const source = orderedSourceRow(placement, stage.catalogue_id);
       if (
         row.source_segment !== source.source_segment ||
         row.source_order !== source.source_order ||
@@ -1710,8 +1687,8 @@ export async function readHostedPublicationStagingCandidates(
         row.parent_id !== source.parent_id ||
         row.position !== source.position ||
         row.kind !== source.kind ||
-        row.thread_id !== source.thread_id ||
-        row.post_id !== source.post_id ||
+        row.source_key !== source.source_key ||
+        row.document_id !== source.document_id ||
         row.target_revision_id !== source.target_revision_id ||
         row.sha256 !== source.sha256
       )
@@ -1726,9 +1703,8 @@ export async function readHostedPublicationStagingCandidates(
       };
     });
   }
-  const more = rows.length > limit;
-  const items = rows.slice(0, limit).map((row) => {
-    const candidate = toCandidate(row);
+  const items = rows.map((row) => {
+    const candidate = toCandidate(row, stage.catalogue_id);
     return {
       sourceOrder: candidate.sourceOrder,
       occurrenceId: candidate.occurrenceId,
@@ -1747,78 +1723,90 @@ export async function readHostedPublicationStagingCandidates(
   return { items, next: more ? items.at(-1)!.sourceOrder : null };
 }
 
-/** Read successful exact target metadata observations separately from the
- * selected membership output. They do not provide current authority to a builder. */
+type ObservationRow = StagedTargetIdentity & {
+  author_account_id: string;
+  licence: string;
+  observed_at: string;
+};
+
+// The empty string sorts before every valid source. Keep a seek on the same
+// four-column index even for a generic plan and the first page.
+const TARGET_PAGE = `
+  SELECT source_key,document_id,target_revision_id,body_sha256,author_account_id,licence,observed_at
+  FROM content.hosted_publication_staging_target
+  WHERE route=$1 AND catalogue_id=$2 AND stage_id=$3
+    AND ROW(source_key,document_id,target_revision_id,body_sha256)>
+        ROW(COALESCE($4::text,'') COLLATE "C",$5::uuid,$6::uuid,decode($7,'hex'))
+  ORDER BY source_key,document_id,target_revision_id,body_sha256 LIMIT $8`;
+
+const OBSERVATION_FIELDS = `
+  t.source_key,t.document_id,t.target_revision_id,encode(t.body_sha256,'hex') AS sha256,
+  t.author_account_id,t.licence,
+  to_char(t.observed_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS observed_at`;
+
+function targetPageParameters(
+  route: number,
+  catalogueId: string,
+  stageId: string,
+  after: HostedPublicationTargetCursor | null,
+  limit: number,
+) {
+  if (!Number.isInteger(limit) || limit < 1 || limit > HOSTED_PUBLICATION_STAGING_STEP_LIMIT)
+    throw stagingConflict('Staged target pages are limited to the Book step size');
+  if (after) {
+    try {
+      validateHostedTarget(after, catalogueId);
+    } catch (error) {
+      if (!(error instanceof InvalidHostedStructureError)) throw error;
+      throw stagingConflict('Invalid exact target cursor');
+    }
+  }
+  const cursor = after ? stagedTargetFields(after) : null;
+  return [
+    route,
+    catalogueId,
+    stageId,
+    cursor?.source_key ?? null,
+    cursor?.document_id ?? null,
+    cursor?.target_revision_id ?? null,
+    cursor?.sha256 ?? null,
+    limit + 1,
+  ];
+}
+
+function targetObservation(catalogueId: string, row: ObservationRow): HostedPublicationTargetObservation {
+  return {
+    target: readStagedTarget(catalogueId, row),
+    authorId: row.author_account_id,
+    licence: row.licence,
+    observedAt: row.observed_at,
+  };
+}
+
+/** Successful observations carry no current authority to a builder. */
 export async function readHostedPublicationStagingTargetObservations(
   client: AccessClient,
   actorInput: Actor,
   locator: HostedPublicationStagingLocator,
-  after: OutputTargetCursor | null,
+  after: HostedPublicationTargetCursor | null,
   limit = HOSTED_PUBLICATION_STAGING_STEP_LIMIT,
-): Promise<HostedPublicationStagingPage<HostedPublicationTargetObservation, OutputTargetCursor>> {
+): Promise<HostedPublicationStagingPage<HostedPublicationTargetObservation, HostedPublicationTargetCursor>> {
   const actor = accountActor(actorInput);
   const route = validateLocator(locator);
-  if (!Number.isInteger(limit) || limit < 1 || limit > HOSTED_PUBLICATION_STAGING_STEP_LIMIT)
-    throw stagingConflict('Staged target pages are limited to the Book step size');
-  if (after) {
-    const targetRoute = routeOf(after.threadId);
-    if (
-      targetRoute === null ||
-      routeOf(after.postId) !== targetRoute ||
-      routeOf(after.revisionId) !== targetRoute ||
-      !/^[0-9a-f]{64}$/.test(after.sha256)
-    )
-      throw stagingConflict('Invalid exact target cursor');
-  }
+  const parameters = targetPageParameters(route, locator.catalogueId, locator.stageId, after, limit);
   const stage = await lockStage(client, locator);
   assertActorBinding(stage, actor);
   await requireSealedStage(client, stage);
-  const rows = (
-    await client.query<TargetIdentityRow & { author_account_id: string; licence: string; observed_at: string }>(
-      `SELECT thread_id,post_id,target_revision_id,encode(body_sha256,'hex') AS sha256,
-         author_account_id,licence,
-         to_char(observed_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS observed_at
-       FROM content.hosted_publication_staging_target
-       WHERE route=$1 AND catalogue_id=$2 AND stage_id=$3
-         AND ($4::uuid IS NULL OR ROW(thread_id,post_id,target_revision_id,body_sha256)>
-           ROW($4::uuid,$5::uuid,$6::uuid,decode($7,'hex')))
-       ORDER BY thread_id,post_id,target_revision_id,body_sha256 LIMIT $8`,
-      [
-        route,
-        locator.catalogueId,
-        locator.stageId,
-        after?.threadId ?? null,
-        after?.postId ?? null,
-        after?.revisionId ?? null,
-        after?.sha256 ?? null,
-        limit + 1,
-      ],
-    )
-  ).rows;
-  const more = rows.length > limit;
-  const items: HostedPublicationTargetObservation[] = rows.slice(0, limit).map((row) => ({
-    target: { threadId: row.thread_id, postId: row.post_id, revisionId: row.target_revision_id, sha256: row.sha256 },
-    authorId: row.author_account_id,
-    licence: row.licence,
-    observedAt: row.observed_at,
-  }));
-  const last = items.at(-1);
-  const next =
-    more && last
-      ? {
-          threadId: last.target.threadId,
-          postId: last.target.postId,
-          revisionId: last.target.revisionId,
-          sha256: last.target.sha256,
-        }
-      : null;
-  return { items, next };
+  const { rows } = await client.query<ObservationRow>(
+    `SELECT ${OBSERVATION_FIELDS} FROM (${TARGET_PAGE}) t
+     ORDER BY t.source_key,t.document_id,t.target_revision_id,t.body_sha256`,
+    parameters,
+  );
+  const items = rows.slice(0, limit).map((row) => targetObservation(locator.catalogueId, row));
+  return { items, next: rows.length > limit ? items.at(-1)!.target : null };
 }
 
-/** Read exact, distinct candidate targets with one candidate-owned occurrence
- * for consent membership. This remains private to the sealed candidate and is
- * ordered by target identity so a Book of any size can be checked in 20-target
- * authority pages. */
+/** Repeat the prepared page under the stage lock and exact seal. */
 export async function readHostedPublicationStagingActivationTargets(
   client: AccessClient,
   actorInput: Actor,
@@ -1828,89 +1816,50 @@ export async function readHostedPublicationStagingActivationTargets(
 ): Promise<HostedPublicationStagingPage<HostedPublicationActivationTarget, HostedPublicationTargetCursor>> {
   const actor = accountActor(actorInput);
   const route = validateLocator(locator);
-  if (!Number.isInteger(limit) || limit < 1 || limit > HOSTED_PUBLICATION_STAGING_STEP_LIMIT)
-    throw stagingConflict('Activation target pages are limited to 20 distinct targets');
-  if (after) {
-    const targetRoute = routeOf(after.threadId);
-    if (
-      targetRoute === null ||
-      routeOf(after.postId) !== targetRoute ||
-      routeOf(after.revisionId) !== targetRoute ||
-      !/^[0-9a-f]{64}$/.test(after.sha256)
-    )
-      throw stagingConflict('Invalid activation target cursor');
-  }
   const stage = await lockStage(client, locator);
   assertActorBinding(stage, actor);
   await requireSealedStage(client, stage);
-  const rows = (
-    await client.query<
-      TargetIdentityRow & {
-        occurrence_id: string;
-        author_account_id: string;
-        licence: string;
-        observed_at: string;
-      }
-    >(
-      `SELECT t.thread_id,t.post_id,t.target_revision_id,encode(t.body_sha256,'hex') AS sha256,
-         candidate.occurrence_id,t.author_account_id,t.licence,
-         to_char(t.observed_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS observed_at
-       FROM (
-         SELECT thread_id,post_id,target_revision_id,body_sha256,author_account_id,licence,observed_at
-         FROM content.hosted_publication_staging_target
-         WHERE route=$1 AND catalogue_id=$2 AND stage_id=$3
-           AND ($4::uuid IS NULL OR ROW(thread_id,post_id,target_revision_id,body_sha256)>
-             ROW($4::uuid,$5::uuid,$6::uuid,decode($7,'hex')))
-         ORDER BY thread_id,post_id,target_revision_id,body_sha256
-         LIMIT $8
-       ) t
-       JOIN LATERAL (
-         SELECT c.occurrence_id
-         FROM content.hosted_publication_staging_candidate c
-         WHERE c.route=$1 AND c.catalogue_id=$2 AND c.stage_id=$3 AND c.kind='chapter'
-           AND c.thread_id=t.thread_id AND c.post_id=t.post_id
-           AND c.target_revision_id=t.target_revision_id AND c.body_sha256=t.body_sha256
-         UNION ALL
-         SELECT language.occurrence_id FROM content.hosted_publication_language_target language
-         WHERE language.route=$1 AND language.catalogue_id=$2 AND language.stage_id=$3
-           AND language.thread_id=t.thread_id AND language.post_id=t.post_id
-           AND language.target_revision_id=t.target_revision_id AND language.body_sha256=t.body_sha256
-         ORDER BY occurrence_id
-         LIMIT 1
-       ) candidate ON true
-       ORDER BY t.thread_id,t.post_id,t.target_revision_id,t.body_sha256
-       LIMIT $8`,
-      [
-        route,
-        locator.catalogueId,
-        locator.stageId,
-        after?.threadId ?? null,
-        after?.postId ?? null,
-        after?.revisionId ?? null,
-        after?.sha256 ?? null,
-        limit + 1,
-      ],
-    )
-  ).rows;
-  const more = rows.length > limit;
-  const items: HostedPublicationActivationTarget[] = rows.slice(0, limit).map((row) => ({
-    target: { threadId: row.thread_id, postId: row.post_id, revisionId: row.target_revision_id, sha256: row.sha256 },
-    occurrenceId: row.occurrence_id,
-    authorId: row.author_account_id,
-    licence: row.licence,
-    observedAt: row.observed_at,
-  }));
-  const last = items.at(-1);
-  const next =
-    more && last
-      ? {
-          threadId: last.target.threadId,
-          postId: last.target.postId,
-          revisionId: last.target.revisionId,
-          sha256: last.target.sha256,
-        }
-      : null;
-  return { items, next };
+  return readActivationPageForPreparation(client, route, locator.catalogueId, locator.stageId, after, limit);
+}
+
+/** The authorized activation preflight and locked reread must select the same
+ * representative even when many occurrences and languages reuse one source.
+ * Each index contributes at most one occurrence per exact target. */
+export async function readActivationPageForPreparation(
+  client: AccessClient,
+  route: number,
+  catalogueId: string,
+  stageId: string,
+  after: HostedPublicationTargetCursor | null,
+  limit: number,
+): Promise<HostedPublicationStagingPage<HostedPublicationActivationTarget, HostedPublicationTargetCursor>> {
+  const { rows } = await client.query<ObservationRow & { occurrence_id: string | null }>(
+    `SELECT ${OBSERVATION_FIELDS},candidate.occurrence_id
+     FROM (${TARGET_PAGE}) t
+     LEFT JOIN LATERAL (
+       (SELECT c.occurrence_id
+        FROM content.hosted_publication_staging_candidate c
+        WHERE c.route=$1 AND c.catalogue_id=$2 AND c.stage_id=$3 AND c.kind='chapter'
+          AND c.source_key=t.source_key AND c.document_id=t.document_id
+          AND c.target_revision_id=t.target_revision_id AND c.body_sha256=t.body_sha256
+        ORDER BY c.occurrence_id LIMIT 1)
+       UNION ALL
+       (SELECT l.occurrence_id
+        FROM content.hosted_publication_language_target l
+        WHERE l.route=$1 AND l.catalogue_id=$2 AND l.stage_id=$3
+          AND l.source_key=t.source_key AND l.document_id=t.document_id
+          AND l.target_revision_id=t.target_revision_id AND l.body_sha256=t.body_sha256
+        ORDER BY l.occurrence_id LIMIT 1)
+       ORDER BY occurrence_id LIMIT 1
+     ) candidate ON true
+     ORDER BY t.source_key,t.document_id,t.target_revision_id,t.body_sha256`,
+    targetPageParameters(route, catalogueId, stageId, after, limit),
+  );
+  const items = rows.slice(0, limit).map((row) => {
+    if (!row.occurrence_id) throw stagingConflict('Staged target is missing its selected occurrence');
+    return { ...targetObservation(catalogueId, row), occurrenceId: row.occurrence_id };
+  });
+  return { items, next: rows.length > limit ? items.at(-1)!.target : null };
 }
 
 async function requireSealedStage(client: AccessClient, stageInput: StageRow): Promise<void> {

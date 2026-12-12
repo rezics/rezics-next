@@ -414,6 +414,17 @@ revalidates current caller and stage owner, the pinned source, stage state/front
 those observations. `hosted-publication-staging.ts` owns the shared page and target-observation path for mounted and
 standalone callers; `hosted-publication-preparation.ts` joins it to command authorization and receipt replay.
 
+A preparation retains one observation for each exact source across selected placements and alternative
+languages. A manuscript chapter must belong to this catalogue and differ from its opening. A reused Post
+keeps its Thread and Post identity, including when its home differs from the Book's. Saving a later document
+revision leaves the selected pin intact. Repinning changes the structure head, so a fresh step on the old
+preparation fails while an authorized retry of an acknowledged step can still return its checkpoint.
+
+Target pages seek by source (`book/<catalogueId>` or `thread/<threadId>` in byte order), document or Post ID,
+revision ID and digest. An activation page takes at most 20 distinct targets and the first selected occurrence
+of each across default and language memberships. The same query runs at preflight and under the stage lock.
+Staged observations establish neither reader access nor current Post consent.
+
 Decision: selection append emits preparation-changed when it adds a retained batch or its locked progress read persists
 expiry; an exact retained batch replay under a fresh authorized command receipt adds no input and emits no change event.
 
@@ -485,9 +496,10 @@ Ordered staging pins the current immutable revision, generation and sequence, pa
 preorder reads, and resolves selected points and candidate titles from that same snapshot; legacy snapshot and prefix
 sources retain their existing readers.
 
-Decision: cleanup enters only cancelled, expired or failed unsealed stages under the exact owner epoch and stage lock;
-it uses one 100-row budget across indexed candidate, input and target keysets while retaining terminal progress,
-existing staging receipts and all source/lifecycle records.
+Cleanup enters only cancelled, expired or failed unsealed stages under the exact owner epoch and stage lock.
+Private language rows, candidates, inputs and targets share one 100-row budget. Cleanup records the full target
+key in both its frontier and step receipt so a lost response replays even after those rows are gone.
+Terminal progress, existing staging receipts and source records survive.
 
 Decision: sealed whole and explicit-selection Book candidate reclamation follows the
 [terminal source claim contract](hosted-append-lifecycle.md#cancelled-sealed-book-candidate-reclamation),
