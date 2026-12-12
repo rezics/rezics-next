@@ -3,7 +3,7 @@ import type { Page } from 'playwright';
 import { subjectHref } from '../../src/subject/subject-href.ts';
 import { m } from '../../src/paraglide/messages.js';
 import { chooseBrowserSelect, openBrowserSelect } from '../support/browser-select.ts';
-import { failNextCreationCheck, loseCommandResponse, withCreationRevoked } from './catalogue-command-response.ts';
+import { failNextCreationCheck, loseCommandResponse, withCreationRevoked } from './catalogue-creation-fixture.ts';
 import { startAuthStack } from './auth-stack.ts';
 import { startNativeWebStack } from './stack.ts';
 

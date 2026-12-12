@@ -7,7 +7,7 @@ import {
   creationReadStatuses,
   expectExactCreationRetry,
   loseCreationResponse,
-} from './catalogue-command-response.ts';
+} from './catalogue-creation-fixture.ts';
 import { startAuthStack } from './auth-stack.ts';
 import { startNativeWebStack } from './stack.ts';
 

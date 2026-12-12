@@ -3,7 +3,7 @@ import { documentText, fromPlainText, type DocumentSnapshot } from '@rezics/docu
 import { expect } from 'playwright/test';
 import { m } from '../../src/paraglide/messages.js';
 import { subjectHref } from '../../src/subject/subject-href.ts';
-import { loseCommandResponse } from './catalogue-command-response.ts';
+import { loseCommandResponse } from './catalogue-creation-fixture.ts';
 import { startAuthStack, type NativeAuthStack } from './auth-stack.ts';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll } from './lifecycle.ts';
 import { startNativeWebStack, type NativeWebStack } from './stack.ts';

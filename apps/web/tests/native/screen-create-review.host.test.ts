@@ -8,7 +8,8 @@ import {
   creationPosts,
   expectExactCreationRetry,
   loseCreationResponse,
-} from './catalogue-command-response.ts';
+  reviewAndCreate,
+} from './catalogue-creation-fixture.ts';
 import { startAuthStack } from './auth-stack.ts';
 import { startNativeWebStack } from './stack.ts';
 
@@ -31,13 +32,6 @@ async function addFact(page: Page, label: string) {
   await chooseBrowserSelect(facts.getByRole('combobox', { name: 'Add fact', exact: true }), label);
   await facts.getByRole('button', { name: 'Add', exact: true, disabled: false }).click();
   return facts.locator('section').filter({ has: page.getByRole('heading', { name: label, exact: true }) });
-}
-
-async function confirmCreate(page: Page) {
-  const submit = page.getByRole('button', { name: 'Create subject', exact: true });
-  await submit.click();
-  await page.locator('[data-screen-create-review]').waitFor({ state: 'visible' });
-  await submit.click();
 }
 
 test('Screen creation reviews grouped evidence, copies a reference, and retries unknown delivery with the same key', async () => {
@@ -70,7 +64,7 @@ test('Screen creation reviews grouped evidence, copies a reference, and retries 
   const copy = languageRow.getByRole('group', { name: 'Citations 2', exact: true });
   await playExpect(copy.getByRole('textbox', { name: 'URL' })).toHaveValue(source);
 
-  await loseCreationResponse(page, label, () => confirmCreate(page));
+  await loseCreationResponse(page, label, () => reviewAndCreate(page, m.screen_profile_review_title()));
   await page.getByRole('button', { name: m.catalogue_create_retry(), exact: true }).click();
   await page.waitForURL((url) => url.pathname.includes('/subjects/'));
 

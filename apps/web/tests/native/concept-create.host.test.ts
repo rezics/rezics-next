@@ -10,8 +10,9 @@ import {
   expectExactCreationRetry,
   failNextCreationCheck,
   loseCreationResponse,
+  reviewAndCreate,
   withCreationRevoked,
-} from './catalogue-command-response.ts';
+} from './catalogue-creation-fixture.ts';
 import { startAuthStack } from './auth-stack.ts';
 import { startNativeWebStack } from './stack.ts';
 
@@ -53,13 +54,6 @@ async function confirmIdentity(page: Page, label: string) {
   await page.getByRole('button', { name: m.identity_intake_continue(), exact: true }).click();
 }
 
-async function confirmCreate(page: Page) {
-  const submit = page.getByRole('button', { name: 'Create subject', exact: true });
-  await submit.click();
-  await page.locator('[data-concept-create-review]').waitFor({ state: 'visible' });
-  await submit.click();
-}
-
 test('eligible Concept create retries unknown delivery with the same key and recovers a known id', async () => {
   const journey = await auth.signIn('alice', { returnTo: '/en/catalogue/concept' });
   expect(journey.url).toBe(`${stack.web}/en/catalogue/concept`);
@@ -70,7 +64,7 @@ test('eligible Concept create retries unknown delivery with the same key and rec
   await selectConceptType(page);
   const label = `Native concept ${crypto.randomUUID().slice(0, 8)}`;
   await confirmIdentity(page, label);
-  await loseCreationResponse(page, label, () => confirmCreate(page));
+  await loseCreationResponse(page, label, () => reviewAndCreate(page, m.concept_create_review_title()));
   await page.getByRole('button', { name: m.catalogue_create_retry(), exact: true }).click();
   await page.waitForURL((url) => url.pathname.includes('/subjects/'));
   const createdId = new URL(page.url()).pathname.match(/^\/en\/subjects\/([^/]+)/)?.[1];
@@ -85,7 +79,7 @@ test('eligible Concept create retries unknown delivery with the same key and rec
   const recoveredLabel = `Recovered concept ${crypto.randomUUID().slice(0, 8)}`;
   await confirmIdentity(page, recoveredLabel);
   await stack.injectCreatedSubjectReadFailureOnce({ status: 503, body: '{"title":"Reader temporarily unavailable"}' });
-  await confirmCreate(page);
+  await reviewAndCreate(page, m.concept_create_review_title());
   const outcome = page.getByRole('status').filter({ hasText: m.catalogue_create_created() });
   await outcome.getByText(m.catalogue_create_reader_unavailable()).waitFor();
   const recoveredId = (await outcome.locator('code').innerText()).trim();
@@ -144,7 +138,7 @@ test('an expired classification handoff still creates and never writes a classif
   await selectConceptType(page);
   const label = `Handoff concept ${crypto.randomUUID().slice(0, 8)}`;
   await confirmIdentity(page, label);
-  await confirmCreate(page);
+  await reviewAndCreate(page, m.concept_create_review_title());
   await page.waitForURL((url) => url.pathname.includes('/subjects/'));
   const createdId = new URL(page.url()).pathname.match(/^\/en\/subjects\/([^/]+)/)?.[1];
   expect(createdId).toBeTruthy();
@@ -228,7 +222,7 @@ test('an acknowledged detour resumes by UUID and returns a fresh suggestion with
     status: 503,
     body: '{"title":"Reader temporarily unavailable"}',
   });
-  await confirmCreate(page);
+  await reviewAndCreate(page, m.concept_create_review_title());
   const result = page.getByRole('status').filter({ hasText: m.catalogue_create_created() });
   await result.getByText(m.catalogue_create_reader_unavailable()).waitFor();
   const createdId = (await result.locator('code').innerText()).trim();
@@ -247,7 +241,7 @@ test('an acknowledged detour resumes by UUID and returns a fresh suggestion with
   expect(await creationReadStatuses(stack, createdId)).toEqual([503, 200]);
   await page.getByRole('button', { name: m.classification_create_return_to_draft(), exact: true }).click();
   await page.waitForURL((url) => url.pathname === returnPath);
-  await page.getByRole('button', { name: m.classification_create_choose(), exact: true }).waitFor({ state: 'visible' });
+  await page.getByRole('button', { name: m.classification_create_choose(), exact: true }).waitFor();
   const attempts = await creationPosts(stack, label);
   expect(attempts).toHaveLength(1);
   const [createdPost] = attempts;

@@ -1,5 +1,4 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
-import type { Page } from 'playwright';
 import { expect as playExpect } from 'playwright/test';
 import { chooseBrowserSelect } from '../support/browser-select.ts';
 import {
@@ -7,7 +6,8 @@ import {
   creationPosts,
   expectExactCreationRetry,
   loseCreationResponse,
-} from './catalogue-command-response.ts';
+  reviewAndCreate,
+} from './catalogue-creation-fixture.ts';
 import { startAuthStack } from './auth-stack.ts';
 import { startNativeWebStack } from './stack.ts';
 
@@ -24,13 +24,6 @@ afterAll(async () => {
   await auth?.stop();
   await stack?.stop();
 }, 180_000);
-
-async function confirmCreate(page: Page) {
-  const submit = page.getByRole('button', { name: 'Create subject', exact: true });
-  await submit.click();
-  await page.locator('[data-people-create-review]').waitFor({ state: 'visible' });
-  await submit.click();
-}
 
 test('Person creation reviews grouped evidence, copies a reference, and retries unknown delivery with the same key', async () => {
   const { m } = await import('../../src/paraglide/messages.js');
@@ -64,7 +57,7 @@ test('Person creation reviews grouped evidence, copies a reference, and retries 
   const copy = sameRow.getByRole('group', { name: 'Citations 2', exact: true });
   await playExpect(copy.getByRole('textbox', { name: 'URL' })).toHaveValue(source);
 
-  await loseCreationResponse(page, label, () => confirmCreate(page));
+  await loseCreationResponse(page, label, () => reviewAndCreate(page, m.people_profile_review_title()));
   await page.getByRole('button', { name: m.catalogue_create_retry(), exact: true }).click();
   await page.waitForURL((url) => url.pathname.includes('/subjects/'));
 

@@ -7,7 +7,7 @@ import {
   creationPosts,
   expectExactCreationRetry,
   loseCreationResponse,
-} from './catalogue-command-response.ts';
+} from './catalogue-creation-fixture.ts';
 import { hydrate, readPublicStatements } from './catalogue-relations-fixture.ts';
 import { startCatalogueStoryArcFixture, type NativeStoryArcFixture } from './catalogue-story-arc-fixture.ts';
 
@@ -64,9 +64,9 @@ test('creates cited StoryArc evidence, repairs a native nested diagnostic, and r
   await reuse.getByRole('checkbox').check();
   await reuse.getByRole('button', { name: 'Copy onto selected drafts', exact: true }).click();
 
-  const submit = page.getByRole('button', { name: 'Create subject', exact: true });
+  const submit = page.getByRole('button', { name: m.catalogue_create_submit(), exact: true });
   await submit.click();
-  const review = page.getByRole('region', { name: 'Review this story arc' });
+  const review = page.getByRole('region', { name: m.story_arc_create_review_title() });
   await playExpect(review).toBeVisible();
   await playExpect(review).toContainText(alternate);
   await playExpect(review).toContainText(citation);

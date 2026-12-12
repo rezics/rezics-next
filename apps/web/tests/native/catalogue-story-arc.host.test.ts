@@ -11,7 +11,7 @@ import {
   failNextCreationCheck,
   loseCreationResponse,
   withCreationRevoked,
-} from './catalogue-command-response.ts';
+} from './catalogue-creation-fixture.ts';
 import { hydrate, readPublicStatements, readSlotCandidates, waitForSuggestion } from './catalogue-relations-fixture.ts';
 import { startCatalogueStoryArcFixture, type NativeStoryArcFixture } from './catalogue-story-arc-fixture.ts';
 import type { NativeKernelRequest } from './stack.ts';
@@ -89,9 +89,9 @@ test('creating a story arc keeps parent linking, read recovery, and selection as
     status: 503,
     body: '{"title":"Temporarily unavailable"}',
   });
-  const create = page.getByRole('button', { name: 'Create subject', exact: true });
+  const create = page.getByRole('button', { name: m.catalogue_create_submit(), exact: true });
   await create.click();
-  await playExpect(page.getByRole('region', { name: 'Review this story arc' })).toBeVisible();
+  await playExpect(page.getByRole('region', { name: m.story_arc_create_review_title() })).toBeVisible();
   await create.click();
   const outcome = page.getByRole('status').filter({ hasText: m.catalogue_create_created() });
   await playExpect(outcome.getByText(m.catalogue_create_reader_unavailable())).toBeVisible();
@@ -226,7 +226,7 @@ test('a Realm address stays unavailable, and a volume, season or release is not 
     'href',
     '/en/catalogue/story-arc',
   );
-  expect(await page.getByRole('button', { name: 'Create subject', exact: true }).count()).toBe(0);
+  expect(await page.getByRole('button', { name: m.catalogue_create_submit(), exact: true }).count()).toBe(0);
 
   for (const subject of [fixture.volume, fixture.season, fixture.release]) {
     const href = `${subjectHref(subject, 'en').href}/story-arc`;
@@ -234,7 +234,7 @@ test('a Realm address stays unavailable, and a volume, season or release is not 
     expect(opened?.status()).toBe(200);
     await hydrate(page);
     await playExpect(page.getByRole('alert').filter({ hasText: 'Check the value and citations.' })).toBeVisible();
-    expect(await page.getByRole('button', { name: 'Create subject', exact: true }).count()).toBe(0);
+    expect(await page.getByRole('button', { name: m.catalogue_create_submit(), exact: true }).count()).toBe(0);
     expect(await page.getByRole('heading', { name: subject.label, exact: true }).count()).toBe(0);
   }
   await fixture.stack.syncKernelRequests();
@@ -259,7 +259,7 @@ test('guest, unsigned grant, and unavailable observation keep work readable and 
     .filter({ hasText: m.identity_intake_authority_guest() })
     .waitFor({ state: 'visible' });
   expect(await guest.getByRole('textbox', { name: 'Name', exact: true }).count()).toBeGreaterThan(0);
-  expect(await guest.getByRole('button', { name: 'Create subject', exact: true }).isDisabled()).toBe(true);
+  expect(await guest.getByRole('button', { name: m.catalogue_create_submit(), exact: true }).isDisabled()).toBe(true);
   await guest.close();
 
   const bob = await fixture.auth.signIn('bob', { returnTo: createPath });
@@ -273,7 +273,7 @@ test('guest, unsigned grant, and unavailable observation keep work readable and 
     .waitFor({ state: 'visible' });
   const bobLabel = `Unsigned story arc ${crypto.randomUUID()}`;
   await bobPage.getByRole('textbox', { name: 'Name', exact: true }).fill(bobLabel);
-  expect(await bobPage.getByRole('button', { name: 'Create subject', exact: true }).isDisabled()).toBe(true);
+  await playExpect(bobPage.getByRole('button', { name: m.catalogue_create_submit(), exact: true })).toBeDisabled();
   expect(await creationPosts(fixture.stack, bobLabel)).toHaveLength(0);
   await bobPage.close();
 
@@ -288,7 +288,7 @@ test('guest, unsigned grant, and unavailable observation keep work readable and 
     .filter({ hasText: m.identity_intake_authority_dependency() })
     .waitFor({ state: 'visible' });
   expect(await page.getByRole('textbox', { name: 'Name', exact: true }).count()).toBeGreaterThan(0);
-  expect(await page.getByRole('button', { name: 'Create subject', exact: true }).isDisabled()).toBe(true);
+  expect(await page.getByRole('button', { name: m.catalogue_create_submit(), exact: true }).isDisabled()).toBe(true);
   await page.getByRole('button', { name: m.identity_intake_authority_retry(), exact: true }).click();
   await page
     .getByRole('status')
@@ -310,9 +310,9 @@ test('revoked Story Arc eligibility refuses a stale review, then exact-key recov
     .filter({ hasText: m.identity_intake_authority_allowed() })
     .waitFor({ state: 'visible' });
   await page.getByRole('textbox', { name: 'Name', exact: true }).fill(arcLabel);
-  const create = page.getByRole('button', { name: 'Create subject', exact: true });
+  const create = page.getByRole('button', { name: m.catalogue_create_submit(), exact: true });
   await create.click();
-  await playExpect(page.getByRole('region', { name: 'Review this story arc' })).toBeVisible();
+  await playExpect(page.getByRole('region', { name: m.story_arc_create_review_title() })).toBeVisible();
 
   const alice = await fixture.stack.authPersona('alice');
   await withCreationRevoked(fixture.stack, alice.accountId, async () => {

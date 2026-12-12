@@ -10,7 +10,7 @@ import {
   failNextCreationCheck,
   loseCreationResponse,
   withCreationRevoked,
-} from './catalogue-command-response.ts';
+} from './catalogue-creation-fixture.ts';
 import { startAuthStack } from './auth-stack.ts';
 import { startNativeWebStack } from './stack.ts';
 
@@ -29,10 +29,10 @@ afterAll(async () => {
 }, 180_000);
 
 async function confirmCreate(page: Page) {
-  const submit = page.getByRole('button', { name: 'Create subject', exact: true });
+  const submit = page.getByRole('button', { name: m.catalogue_create_submit(), exact: true });
   await submit.click();
-  await page.locator('[data-addon-create-review]').waitFor({ state: 'visible' });
-  await playExpect(page.getByText(m.addon_create_review_base_omitted(), { exact: true })).toBeVisible();
+  const review = page.getByRole('region', { name: m.addon_create_review_title(), exact: true });
+  await playExpect(review.getByText(m.addon_create_review_base_omitted(), { exact: true })).toBeVisible();
   await submit.click();
 }
 

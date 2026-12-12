@@ -14,7 +14,7 @@ import {
   loseCreationResponse,
   withCommandRoute,
   withCreationRevoked,
-} from './catalogue-command-response.ts';
+} from './catalogue-creation-fixture.ts';
 import { startAuthStack } from './auth-stack.ts';
 import { startNativeWebStack } from './stack.ts';
 
@@ -47,7 +47,9 @@ async function identity(page: Page, label: string) {
 
 async function review(page: Page) {
   await page.getByRole('button', { name: m.manga_create_review() }).click();
-  await page.locator('[data-manga-create-review]').waitFor({ state: 'visible' });
+  const region = page.getByRole('region', { name: m.catalogue_create_review_title(), exact: true });
+  await region.waitFor();
+  return region;
 }
 
 async function readCreated(id: string) {
@@ -171,8 +173,7 @@ test('Manga creation uses current parent authority, exact identity review and na
     .getByRole('textbox', { name: m.relation_citation() })
     .fill('https://example.org/native-original-manga-text');
   await identity(page, seriesLabel);
-  await review(page);
-  const seriesReview = page.locator('[data-manga-create-review]');
+  const seriesReview = await review(page);
   await seriesReview.getByText(seriesLabel, { exact: true }).waitFor({ state: 'visible' });
   await seriesReview.getByText(seriesText, { exact: false }).waitFor({ state: 'visible' });
 
@@ -212,8 +213,7 @@ test('Manga creation uses current parent authority, exact identity review and na
   await page.getByRole('textbox', { name: m.correction_value() }).fill('2');
   await page.getByRole('textbox', { name: m.relation_citation() }).fill('https://example.org/native-volume-membership');
   await identity(page, volumeLabel);
-  await review(page);
-  const volumeReview = page.locator('[data-manga-create-review]');
+  const volumeReview = await review(page);
   await volumeReview.getByText(m.manga_independent(), { exact: false }).waitFor({ state: 'visible' });
   await stack.injectCreatedSubjectReadFailureOnce({
     status: 503,

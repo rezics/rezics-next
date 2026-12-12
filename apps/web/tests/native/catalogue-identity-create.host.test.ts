@@ -7,7 +7,7 @@ import {
   failNextCreationCheck,
   failNextIdentitySearch,
   withCreationRevoked,
-} from './catalogue-command-response.ts';
+} from './catalogue-creation-fixture.ts';
 import { startAuthStack } from './auth-stack.ts';
 import { startNativeWebStack } from './stack.ts';
 
@@ -55,7 +55,7 @@ test('identity search remains usable across revocation and restores the confirme
   await confirmIdentity(page, label);
   const submit = page.locator('#create-subject-submit');
   await submit.click();
-  await page.getByRole('region', { name: m.catalogue_create_review_title(), exact: true }).waitFor({ state: 'visible' });
+  await page.getByRole('region', { name: m.catalogue_create_review_title(), exact: true }).waitFor();
   await submit.click();
   await page.waitForURL((url) => url.pathname.includes('/subjects/'));
   const createdId = new URL(page.url()).pathname.match(/^\/en\/subjects\/([^/]+)/)?.[1];

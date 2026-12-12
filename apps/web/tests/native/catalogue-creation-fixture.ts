@@ -100,6 +100,14 @@ export async function creationReadStatuses(stack: NativeWebStack, id: string) {
     .map((request) => request.responseStatus);
 }
 
+export async function reviewAndCreate(page: Page, reviewTitle: string) {
+  const { m } = await import('../../src/paraglide/messages.js');
+  const submit = page.getByRole('button', { name: m.catalogue_create_submit(), exact: true });
+  await submit.click();
+  await page.getByRole('region', { name: reviewTitle, exact: true }).waitFor();
+  await submit.click();
+}
+
 export async function addCitationPart(group: Locator, label: string, value: string) {
   await chooseBrowserSelect(group.getByRole('combobox', { name: 'Add citation part', exact: true }), label);
   await group.getByRole('button', { name: 'Add', exact: true }).click();

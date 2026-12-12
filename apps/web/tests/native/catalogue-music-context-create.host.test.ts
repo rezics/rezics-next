@@ -8,9 +8,10 @@ import {
   expectExactCreationRetry,
   failNextCreationCheck,
   loseCreationResponse,
+  reviewAndCreate,
   withCommandRoute,
   withCreationRevoked,
-} from './catalogue-command-response.ts';
+} from './catalogue-creation-fixture.ts';
 import { startAuthStack } from './auth-stack.ts';
 import { startNativeWebStack } from './stack.ts';
 
@@ -38,13 +39,6 @@ async function choosePlace(page: Page) {
   await chooseBrowserSelect(page.getByRole('combobox', { name: 'Type', exact: true }), 'place');
 }
 
-async function confirmCreate(page: Page) {
-  const submit = page.getByRole('button', { name: 'Create subject', exact: true });
-  await submit.click();
-  await page.locator('[data-music-context-create-review]').waitFor({ state: 'visible' });
-  await submit.click();
-}
-
 test('a place is created once and independently readable with its initial URL', async () => {
   const journey = await auth.signIn('alice', { returnTo: '/en/catalogue/music-context' });
   expect(journey.url).toBe(`${stack.web}/en/catalogue/music-context`);
@@ -65,7 +59,7 @@ test('a place is created once and independently readable with its initial URL', 
   await page.getByRole('button', { name: 'Add', exact: true, disabled: false }).click();
   const row = page.locator('[data-slot="music-context-initial-fact"]');
   await row.getByRole('textbox', { name: 'URL', exact: true }).first().fill(`https://example.org/place/${token}`);
-  await confirmCreate(page);
+  await reviewAndCreate(page, m.music_context_create_review_title());
   await page.waitForURL((url) => url.pathname.includes('/subjects/') && !url.pathname.endsWith('/music-context'));
   const createdId = new URL(page.url()).pathname.match(/^\/en\/subjects\/([^/]+)/)?.[1];
   expect(createdId).toBeTruthy();
@@ -141,8 +135,8 @@ test('guest, unavailable observation, revoked grant, and a stale sealed command 
   const staleLabel = `Stale music context ${crypto.randomUUID().slice(0, 8)}`;
   await page.locator('#create-language-0').fill('en');
   await page.locator('#create-label-0').fill(staleLabel);
-  await page.getByRole('button', { name: 'Create subject', exact: true }).click();
-  await page.locator('[data-music-context-create-review]').waitFor({ state: 'visible' });
+  await page.getByRole('button', { name: m.catalogue_create_submit(), exact: true }).click();
+  await page.getByRole('region', { name: m.music_context_create_review_title(), exact: true }).waitFor();
   // Block delivery before the kernel can admit this command. Only its retry will reach the revoked grant.
   let blockedCommand = '';
   await withCommandRoute(
@@ -182,7 +176,7 @@ test('unknown delivery retries the same bytes and key; a known acknowledgment re
   const uncertainLabel = `Uncertain music context ${token}`;
   await page.locator('#create-language-0').fill('en');
   await page.locator('#create-label-0').fill(uncertainLabel);
-  await loseCreationResponse(page, uncertainLabel, () => confirmCreate(page));
+  await loseCreationResponse(page, uncertainLabel, () => reviewAndCreate(page, m.music_context_create_review_title()));
   await page.getByRole('button', { name: m.catalogue_create_retry(), exact: true }).click();
   await page.waitForURL((url) => url.pathname.includes('/subjects/'));
   const uncertain = await creationPosts(stack, uncertainLabel);
@@ -197,7 +191,7 @@ test('unknown delivery retries the same bytes and key; a known acknowledgment re
     status: 503,
     body: '{"title":"Reader temporarily unavailable"}',
   });
-  await confirmCreate(page);
+  await reviewAndCreate(page, m.music_context_create_review_title());
   const outcome = page.getByRole('status').filter({ hasText: m.catalogue_create_created() });
   await outcome.getByText(m.catalogue_create_reader_unavailable()).waitFor();
   const recoveredId = (await outcome.locator('code').innerText()).trim();

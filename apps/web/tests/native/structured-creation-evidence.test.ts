@@ -1,14 +1,15 @@
 import { m } from '../../src/paraglide/messages.js';
 import { chooseBrowserSelect } from '../support/browser-select.ts';
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
-import type { Locator, Page } from 'playwright';
+import type { Page } from 'playwright';
 import { expect as playExpect } from 'playwright/test';
 import {
   addCitationPart,
   creationPosts,
   expectExactCreationRetry,
   loseCreationResponse,
-} from './catalogue-command-response.ts';
+  reviewAndCreate,
+} from './catalogue-creation-fixture.ts';
 import {
   createNativeCatalogueRelationsFixture,
   type NativeCatalogueRelationsFixture,
@@ -27,13 +28,6 @@ async function open(page: Page, route: string) {
   const response = await page.goto(`${fixture.stack.web}${route}`, { waitUntil: 'domcontentloaded' });
   expect(response?.status()).toBe(200);
   await page.locator('#create-type').waitFor({ state: 'visible' });
-}
-
-async function reviewAndCreate(page: Page, review: Locator) {
-  const submit = page.locator('#create-subject-submit');
-  await submit.click();
-  await playExpect(review).toBeVisible();
-  await submit.click();
 }
 
 async function readCreated(id: string) {
@@ -76,7 +70,7 @@ test('Literary and Screen creation retain grouped evidence, addressed repair, an
   await literaryReference.getByRole('textbox').fill(literaryUrl);
   await addCitationPart(literaryReference, 'Open Library ID', 'OL27548W');
   await addCitationPart(literaryReference, 'language', 'en');
-  await reviewAndCreate(literaryPage, literaryPage.locator('[data-literary-create-review]'));
+  await reviewAndCreate(literaryPage, m.literary_review_title());
   await literaryPage.waitForURL((url) => /^\/en\/subjects\/[0-9a-f-]+\//i.test(url.pathname));
   const literaryId = new URL(literaryPage.url()).pathname.match(/^\/en\/subjects\/([^/]+)/)?.[1];
   expect(literaryId).toBeTruthy();
@@ -137,8 +131,7 @@ test('Literary and Screen creation retain grouped evidence, addressed repair, an
     status: 422,
     body: JSON.stringify({ title: 'Invalid subject', status: 422, errors: [{ pointer: errorPointer }] }),
   });
-  const review = screenPage.locator('[data-screen-create-review]');
-  await reviewAndCreate(screenPage, review);
+  await reviewAndCreate(screenPage, m.screen_profile_review_title());
   const repair = screenPage.getByRole('alert').getByRole('link', { name: /Open Library ID/i });
   await playExpect(repair).toBeVisible();
   const targetId = decodeURIComponent((await repair.getAttribute('href'))!.slice(1));
@@ -156,7 +149,9 @@ test('Literary and Screen creation retain grouped evidence, addressed repair, an
   await playExpect(repaired).toBeFocused();
   await repaired.fill('OL91234W');
 
-  await loseCreationResponse(screenPage, screenLabel, () => reviewAndCreate(screenPage, review));
+  await loseCreationResponse(screenPage, screenLabel, () =>
+    reviewAndCreate(screenPage, m.screen_profile_review_title()),
+  );
   await screenPage.getByRole('button', { name: m.catalogue_create_retry(), exact: true }).click();
   await screenPage.waitForURL((url) => /^\/en\/subjects\/[0-9a-f-]+\//i.test(url.pathname));
 

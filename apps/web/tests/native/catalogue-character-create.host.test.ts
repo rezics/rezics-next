@@ -8,7 +8,7 @@ import {
   failNextCreationCheck,
   loseCreationResponse,
   withCreationRevoked,
-} from './catalogue-command-response.ts';
+} from './catalogue-creation-fixture.ts';
 import { startAuthStack } from './auth-stack.ts';
 import { createSubject, hydrate } from './catalogue-relations-fixture.ts';
 import { startNativeWebStack } from './stack.ts';

@@ -9,7 +9,7 @@ import {
   failNextCreationCheck,
   loseCreationResponse,
   withCreationRevoked,
-} from './catalogue-command-response.ts';
+} from './catalogue-creation-fixture.ts';
 import { startAuthStack } from './auth-stack.ts';
 import { startNativeWebStack } from './stack.ts';
 
@@ -34,9 +34,10 @@ async function nameRecord(page: Page, type: string, label: string) {
 }
 
 async function confirmCreate(page: Page, grain: string) {
-  const submit = page.getByRole('button', { name: 'Create subject', exact: true });
+  const submit = page.getByRole('button', { name: m.catalogue_create_submit(), exact: true });
   await submit.click();
-  await playExpect(page.locator('[data-catalogue-file-create-review]').getByText(grain)).toBeVisible();
+  const review = page.getByRole('region', { name: m.catalogue_file_create_review_title(), exact: true });
+  await playExpect(review.getByText(grain)).toBeVisible();
   await submit.click();
 }
 
@@ -173,8 +174,8 @@ test('guest, unavailable observation, revoked grant, and a stale sealed command 
   await page.getByText(m.identity_intake_authority_allowed()).waitFor({ state: 'visible' });
   const staleLabel = `Stale catalogue file ${crypto.randomUUID().slice(0, 8)}`;
   await nameRecord(page, 'media object', staleLabel);
-  await page.getByRole('button', { name: 'Create subject', exact: true }).click();
-  await page.locator('[data-catalogue-file-create-review]').waitFor({ state: 'visible' });
+  await page.getByRole('button', { name: m.catalogue_create_submit(), exact: true }).click();
+  await page.getByRole('region', { name: m.catalogue_file_create_review_title(), exact: true }).waitFor();
   await stack.injectKernelFailureOnce({
     method: 'POST',
     path: '/v1/subjects',
@@ -182,7 +183,7 @@ test('guest, unavailable observation, revoked grant, and a stale sealed command 
     status: 503,
     body: JSON.stringify({ title: 'Overloaded', status: 503, code: 'overloaded', effect_status: 'not_applied' }),
   });
-  await page.getByRole('button', { name: 'Create subject', exact: true }).click();
+  await page.getByRole('button', { name: m.catalogue_create_submit(), exact: true }).click();
   await page.getByRole('alert').filter({ hasText: m.catalogue_create_uncertain() }).waitFor();
   await withCreationRevoked(stack, alice.accountId, async () => {
     await page.getByRole('button', { name: m.catalogue_create_retry(), exact: true }).click();

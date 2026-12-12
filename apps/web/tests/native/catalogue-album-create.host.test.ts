@@ -8,7 +8,7 @@ import {
   failNextCreationCheck,
   loseCreationResponse,
   withCreationRevoked,
-} from './catalogue-command-response.ts';
+} from './catalogue-creation-fixture.ts';
 import { startAuthStack } from './auth-stack.ts';
 import { startNativeWebStack } from './stack.ts';
 
@@ -27,7 +27,7 @@ afterAll(async () => {
 
 async function confirmAlbum(page: Page) {
   await page.getByRole('button', { name: m.album_create_review(), exact: true }).click();
-  await page.locator('[data-album-create-review]').waitFor({ state: 'visible' });
+  await page.getByRole('region', { name: m.album_create_review_title(), exact: true }).waitFor();
   await page.getByRole('button', { name: m.album_create(), exact: true }).click();
 }
 
