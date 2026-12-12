@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { selectSharedOption } from '../../shared-select-interaction';
 import { useEffect, useMemo, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -20,6 +21,7 @@ import type { KnowledgePrivateHead } from '../../../knowledge/private-knowledge'
 import type { KnowledgeHistoryRevision } from '../../../knowledge/history';
 import {
   knowledgeBody,
+  knowledgeLongStudyBody,
   knowledgeDocumentId as documentId,
   knowledgeRevisionId as revisionA,
   knowledgeOtherRevisionId as revisionB,
@@ -52,6 +54,7 @@ const access: Extract<KnowledgePrivatePageAccess, { state: 'ready' }> = {
 type Scenario =
   | 'Revisions'
   | 'Comparison'
+  | 'LongBlockComparison'
   | 'ConflictedDraft'
   | 'Sparse'
   | 'Unavailable'
@@ -72,14 +75,25 @@ function illustrativeOperations(scenario: Scenario): KnowledgePrivateOperations 
     language: 'en',
     licence: 'CC-BY-SA-4.0',
     subjectIds: [knowledgeSubjectId],
-    body: knowledgeBody(
-      'The character avoids the question at first.\nA promise changes the decision.\nThe scene ends before we know the cost.',
-    ),
+    body:
+      scenario === 'LongBlockComparison'
+        ? knowledgeLongStudyBody
+        : knowledgeBody(
+            'The character avoids the question at first.\nA promise changes the decision.\nThe scene ends before we know the cost.',
+          ),
   };
   const revisedBody = structuredClone(original.body);
-  revisedBody.doc.content![1]!.content = [
-    { type: 'text', text: 'A promise changes what the character is willing to risk.' },
-  ];
+  const blocks = revisedBody.doc.content!;
+  if (scenario === 'LongBlockComparison') {
+    blocks[3]!.content = [
+      { type: 'text', text: 'Mara puts the letter in her coat. Her brother stops pouring tea before she speaks.' },
+    ];
+    blocks.splice(9, 2, blocks[10]!, blocks[9]!);
+    blocks.splice(6, 1);
+    blocks.splice(1, 0, knowledgeBody('Listen for the ferry horn before the first line of dialogue.').doc.content![0]!);
+  } else {
+    blocks[1]!.content = [{ type: 'text', text: 'A promise changes what the character is willing to risk.' }];
+  }
   const current: KnowledgePrivateHead = {
     ...original,
     revisionId: revisionB,
@@ -248,23 +262,86 @@ async function open(canvasElement: HTMLElement) {
   await userEvent.click(await canvas.findByRole('button', { name: m.knowledge_history_open() }));
   return canvas;
 }
+async function revisionControl(canvasElement: HTMLElement, side: string, id: string) {
+  const canvas = within(canvasElement);
+  const trigger = await canvas.findByRole('combobox', { name: side });
+  await expect(await canvas.findByText(id, { selector: '#knowledge-revisions ol > li > p' })).toBeVisible();
+  await waitFor(() => expect(trigger).toBeEnabled());
+  return trigger;
+}
+async function chooseRevision(canvasElement: HTMLElement, side: string, id: string) {
+  const trigger = await revisionControl(canvasElement, side, id);
+  await selectSharedOption(trigger, new RegExp(id));
+  await expect(trigger).toHaveTextContent(id);
+}
+
+async function compareRevisions(canvasElement: HTMLElement) {
+  const canvas = await open(canvasElement);
+  await chooseRevision(canvasElement, m.knowledge_history_left(), revisionA);
+  await chooseRevision(canvasElement, m.knowledge_history_right(), revisionB);
+  await userEvent.click(canvas.getByRole('button', { name: m.knowledge_history_compare() }));
+  await expect(await canvas.findByText(m.knowledge_history_difference_help())).toBeVisible();
+  return canvas;
+}
 export const Revisions: Story = {
   args: { scenario: 'Revisions' },
   play: async ({ canvasElement }) => {
-    const canvas = await open(canvasElement);
-    await expect(
-      await canvas.findByRole('radio', { name: `${m.knowledge_history_left()}: ${revisionA}` }),
-    ).toBeVisible();
+    await open(canvasElement);
+    await expect(await revisionControl(canvasElement, m.knowledge_history_left(), revisionA)).toBeVisible();
   },
 };
 export const Comparison: Story = {
   args: { scenario: 'Comparison' },
   play: async ({ canvasElement }) => {
-    const canvas = await open(canvasElement);
-    await userEvent.click(await canvas.findByRole('radio', { name: `${m.knowledge_history_left()}: ${revisionA}` }));
-    await userEvent.click(canvas.getByRole('radio', { name: `${m.knowledge_history_right()}: ${revisionB}` }));
-    await userEvent.click(canvas.getByRole('button', { name: m.knowledge_history_compare() }));
-    await expect(await canvas.findByText(m.knowledge_history_difference_help())).toBeVisible();
+    const canvas = await compareRevisions(canvasElement);
+    await expect(canvas.getByRole('button', { name: m.rwkbblocks_first() })).toBeEnabled();
+    await expect(canvas.queryByRole('button', { name: m.rwkbblocks_next() })).toBeNull();
+  },
+};
+export const LongBlockComparison: Story = {
+  args: { scenario: 'LongBlockComparison' },
+  play: async ({ canvasElement }) => {
+    const canvas = await compareRevisions(canvasElement);
+    const first = canvas.getByRole('button', { name: m.rwkbblocks_first() });
+    await userEvent.click(canvas.getByRole('radio', { name: m.knowledge_history_left() }));
+    first.focus();
+    await userEvent.keyboard('[Enter]');
+    const changes = [
+      m.knowledge_history_changed(),
+      m.rwkbblocks_left_only(),
+      m.rwkbblocks_order(),
+      m.rwkbblocks_order(),
+      m.rwkbblocks_right_only(),
+    ];
+    for (const [index, change] of changes.entries()) {
+      const name = `${m.rwkbblocks_difference({ current: index + 1, total: changes.length })} · ${change}`;
+      const group = within(canvas.getByRole('group', { name }));
+      const heading = group.getByRole('heading', { name });
+      await expect(heading).toHaveFocus();
+      await expect(heading.closest('li')!.scrollWidth).toBeLessThanOrEqual(heading.closest('li')!.clientWidth + 1);
+      await userEvent.tab();
+      if (index < changes.length - 1) {
+        await expect(group.getByRole('button', { name: m.rwkbblocks_next() })).toHaveFocus();
+        await userEvent.keyboard('[Enter]');
+      } else {
+        const passage = 'Listen for the ferry horn before the first line of dialogue.';
+        await expect(within(heading.closest('li')!).queryByText(passage)).toBeNull();
+        await expect(group.getByRole('button', { name: m.rwkbblocks_both() })).toHaveFocus();
+        await userEvent.keyboard('[Enter]');
+        await expect(heading).toHaveFocus();
+        await expect(within(heading.closest('li')!).getByText(passage)).toBeVisible();
+        await expect(canvas.getByRole('radio', { name: m.rwkbblocks_both() })).toBeChecked();
+        await expect(group.queryByRole('button', { name: m.rwkbblocks_next() })).toBeNull();
+        await userEvent.tab();
+        await expect(group.getByRole('button', { name: m.rwkbblocks_controls() })).toHaveFocus();
+        await userEvent.keyboard('[Enter]');
+        await expect(first).toHaveFocus();
+      }
+    }
+    await userEvent.click(canvas.getByRole('radio', { name: m.knowledge_history_right() }));
+    await expect(canvas.getByRole('region', { name: m.knowledge_history_left() })).toBeVisible();
+    await expect(canvas.getByRole('region', { name: m.knowledge_history_right() })).toBeVisible();
+    await expect(canvas.getByRole('region', { name: m.knowledge_private_your_draft() })).toBeVisible();
   },
 };
 export const ConflictedDraft: Story = {
@@ -288,7 +365,7 @@ export const Sparse: Story = {
     await expect(await canvas.findByText(m.knowledge_history_sparse())).toBeVisible();
     await expect(canvas.getByRole('button', { name: m.knowledge_history_more() })).toBeEnabled();
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_history_more() }));
-    await canvas.findByRole('radio', { name: `${m.knowledge_history_left()}: ${revisionA}` });
+    await revisionControl(canvasElement, m.knowledge_history_left(), revisionA);
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_history_previous() }));
     await expect(await canvas.findByText(m.knowledge_history_sparse())).toBeVisible();
   },
@@ -310,23 +387,19 @@ export const CrossPageComparisonReturn: Story = {
     await userEvent.clear(title);
     await userEvent.type(title, 'My retained cross-page draft');
     await open(canvasElement);
-    await userEvent.click(await canvas.findByRole('radio', { name: `${m.knowledge_history_left()}: ${revisionB}` }));
+    await chooseRevision(canvasElement, m.knowledge_history_left(), revisionB);
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_history_more() }));
-    await userEvent.click(await canvas.findByRole('radio', { name: `${m.knowledge_history_right()}: ${revisionA}` }));
+    await chooseRevision(canvasElement, m.knowledge_history_right(), revisionA);
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_history_compare() }));
     await expect(await canvas.findByText(m.knowledge_history_difference_help())).toBeVisible();
     canvas.getByRole('button', { name: m.knowledge_history_back() }).focus();
     await userEvent.keyboard('[Enter]');
     await expect(canvas.getByRole('button', { name: m.knowledge_history_compare() })).toHaveFocus();
-    await expect(canvas.getByRole('radio', { name: `${m.knowledge_history_right()}: ${revisionA}` })).toBeChecked();
+    await expect(canvas.getByRole('combobox', { name: m.knowledge_history_right() })).toHaveTextContent(revisionA);
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_history_previous() }));
-    await expect(
-      await canvas.findByRole('radio', { name: `${m.knowledge_history_left()}: ${revisionB}` }),
-    ).toBeChecked();
+    await expect(await revisionControl(canvasElement, m.knowledge_history_left(), revisionB)).toHaveTextContent(revisionB);
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_history_more() }));
-    await expect(
-      await canvas.findByRole('radio', { name: `${m.knowledge_history_right()}: ${revisionA}` }),
-    ).toBeChecked();
+    await expect(await revisionControl(canvasElement, m.knowledge_history_right(), revisionA)).toHaveTextContent(revisionA);
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_history_return() }));
     await expect(title).toHaveValue('My retained cross-page draft');
   },
@@ -335,7 +408,7 @@ export const FailedExactRetry: Story = {
   args: { scenario: 'FailedExactRetry' },
   play: async ({ canvasElement }) => {
     const canvas = await open(canvasElement);
-    await canvas.findByRole('radio', { name: `${m.knowledge_history_left()}: ${revisionB}` });
+    await revisionControl(canvasElement, m.knowledge_history_left(), revisionB);
     canvas.getByRole('button', { name: m.knowledge_history_more() }).focus();
     await userEvent.keyboard('[Enter]');
     await expect(await canvas.findByText(m.knowledge_history_unavailable())).toBeVisible();
@@ -343,14 +416,10 @@ export const FailedExactRetry: Story = {
     await expect(history).toHaveFocus();
     canvas.getByRole('button', { name: m.knowledge_private_retry() }).focus();
     await userEvent.keyboard('[Enter]');
-    await expect(
-      await canvas.findByRole('radio', { name: `${m.knowledge_history_left()}: ${revisionA}` }),
-    ).toBeVisible();
+    await expect(await revisionControl(canvasElement, m.knowledge_history_left(), revisionA)).toBeVisible();
     await expect(history).toHaveFocus();
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_history_previous() }));
-    await expect(
-      await canvas.findByRole('radio', { name: `${m.knowledge_history_left()}: ${revisionB}` }),
-    ).toBeVisible();
+    await expect(await revisionControl(canvasElement, m.knowledge_history_left(), revisionB)).toBeVisible();
   },
 };
 export const WindowEdge: Story = {
@@ -375,19 +444,19 @@ export const DeliberateFocus: Story = {
   args: { scenario: 'DeliberateFocus' },
   play: async ({ canvasElement }) => {
     const canvas = await open(canvasElement);
-    await canvas.findByRole('radio', { name: `${m.knowledge_history_left()}: ${revisionA}` });
+    await revisionControl(canvasElement, m.knowledge_history_left(), revisionA);
     await expect(canvas.getByRole('heading', { name: m.knowledge_history_heading(), level: 2 })).not.toHaveFocus();
     canvas.getByRole('button', { name: m.knowledge_history_return() }).focus();
     await userEvent.keyboard('[Enter]');
     await expect(canvas.getByRole('button', { name: m.knowledge_history_open() })).toHaveFocus();
     await userEvent.keyboard('[Enter]');
-    await canvas.findByRole('radio', { name: `${m.knowledge_history_left()}: ${revisionA}` });
+    await revisionControl(canvasElement, m.knowledge_history_left(), revisionA);
     await expect(canvas.getByRole('heading', { name: m.knowledge_history_heading(), level: 2 })).toHaveFocus();
     canvas.getByRole('button', { name: m.knowledge_history_restart() }).focus();
     await userEvent.keyboard('[Enter]');
     const title = canvas.getByLabelText(m.knowledge_private_document_title(), { selector: 'input' });
     await userEvent.click(title);
-    await canvas.findByRole('radio', { name: `${m.knowledge_history_left()}: ${revisionA}` });
+    await revisionControl(canvasElement, m.knowledge_history_left(), revisionA);
     await expect(title).toHaveFocus();
   },
 };
