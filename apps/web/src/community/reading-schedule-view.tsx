@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { EntityPicker, type EntityPickerSearch, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useQueryClient } from '@tanstack/react-query';
@@ -36,6 +36,8 @@ export function ReadingScheduleView({
   locale: string;
   currentHref: string;
 }) {
+  const router = useRouter({ warn: false });
+  const lifetime = useRealmPageLifetime();
   const heading = useRef<HTMLHeadingElement>(null);
   const meeting = useRef<HTMLLIElement>(null);
   const path = currentHref.split(/[?#]/u, 1)[0];
@@ -48,7 +50,15 @@ export function ReadingScheduleView({
     target?.scrollIntoView({ block: 'start' });
   }, [hash, selected]);
 
+  function guard(event: MouseEvent<HTMLAnchorElement>) {
+    if (lifetime && !lifetime.current()) event.preventDefault();
+  }
+
   const format = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' });
+  const dates = schedule?.map(({ date }) => date).sort();
+  const first = dates?.at(0);
+  const last = dates?.at(-1);
+  const missing = first && hash?.startsWith(`${realmReadingScheduleHeading}-`) && !selected;
   return (
     <section aria-labelledby={realmReadingScheduleHeading} className="min-w-0 space-y-3">
       <h2
@@ -59,6 +69,10 @@ export function ReadingScheduleView({
       >
         {m.realm_reading_schedule_heading()}
       </h2>
+      {first && last && first !== last && (
+        <p className="text-sm text-muted-foreground">{format.formatRange(new Date(first), new Date(last))}</p>
+      )}
+      {missing && <p role="status">{m.realm_reading_schedule_missing()}</p>}
       {schedule === null ? (
         <p role="status" className="text-sm text-muted-foreground">
           {m.realm_reading_schedule_unavailable()}
@@ -67,6 +81,7 @@ export function ReadingScheduleView({
         <ul className="divide-y">
           {schedule.map(({ id, date, edition, reading }) => {
             const anchor = realmReadingMeetingAnchor(id);
+            const meetingHref = realmReadingReturn(`${path}#${anchor}`, locale);
             const editionHref = edition
               ? subjectVisitReturnHref({ id: edition.id, label: edition.label ?? '' }, locale, `${path}#${anchor}`)
               : undefined;
@@ -78,10 +93,27 @@ export function ReadingScheduleView({
                 tabIndex={-1}
                 className="grid min-w-0 scroll-mt-24 gap-x-4 gap-y-1 py-3 focus-visible:outline-2 focus-visible:outline-ring sm:grid-cols-[11rem_1fr]"
               >
-                <time dateTime={date} className="text-sm font-medium">
-                  {format.format(new Date(`${date}T00:00:00Z`))}
-                </time>
-                <div className="grid min-w-0 justify-items-start gap-1 wrap-anywhere">
+                <div className="flex flex-col items-start gap-1 text-sm font-medium">
+                  {id === selected && <span className="text-primary">{m.realm_reading_schedule_selected()}</span>}
+                  <a
+                    href={meetingHref}
+                    aria-current={id === selected ? 'location' : undefined}
+                    aria-describedby={`${anchor}-assignment`}
+                    className="inline-flex min-h-10 items-center underline underline-offset-4 pointer-coarse:min-h-11"
+                    onAuxClick={guard}
+                    onContextMenu={guard}
+                    onClick={(event) => {
+                      guard(event);
+                      if (!router || !meetingHref || event.defaultPrevented || event.button) return;
+                      if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+                      event.preventDefault();
+                      void router.navigate({ href: meetingHref });
+                    }}
+                  >
+                    <time dateTime={date}>{format.format(new Date(date))}</time>
+                  </a>
+                </div>
+                <div id={`${anchor}-assignment`} className="grid min-w-0 justify-items-start gap-1 wrap-anywhere">
                   {edition && editionHref ? (
                     <a className="font-medium text-primary underline underline-offset-4" href={editionHref}>
                       {edition.label || m.realm_reading_schedule_edition()}
