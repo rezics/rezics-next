@@ -2,7 +2,7 @@
   "format": "https://rezics.com/definitions/release/1",
   "catalogue": {
     "id": "https://rezics.com/catalogue/rezics",
-    "version": "1.0.19"
+    "version": "1.0.20"
   },
   "generator": {
     "name": "@neverblink/linkml",
@@ -1520,6 +1520,8 @@
         "rezics:expansionCounterpart",
         "rezics:galleryImage",
         "rezics:galleryVideo",
+        "rezics:gamePlayUrl",
+        "rezics:gameStoreUrl",
         "rezics:representativeEdition",
         "rezics:sameCharacters",
         "rezics:sameSetting",
@@ -1536,6 +1538,7 @@
         "schema:creativeWorkStatus",
         "schema:datePublished",
         "schema:director",
+        "schema:downloadUrl",
         "schema:gamePlatform",
         "schema:genre",
         "schema:illustrator",
@@ -1724,7 +1727,9 @@
       "bases": [],
       "properties": [
         "rezics:gameMinimumSystemRequirements",
+        "rezics:gamePlayUrl",
         "rezics:gameRecommendedSystemRequirements",
+        "rezics:gameStoreUrl",
         "rezics:releaseSupersedes",
         "schema:alternateName",
         "schema:author",
@@ -1732,6 +1737,7 @@
         "schema:creativeWorkStatus",
         "schema:datePublished",
         "schema:director",
+        "schema:downloadUrl",
         "schema:exampleOfWork",
         "schema:gamePlatform",
         "schema:gtin",
@@ -1744,6 +1750,7 @@
         "schema:productionCompany",
         "schema:publisher",
         "schema:sameAs",
+        "schema:softwareVersion",
         "schema:translator",
         "schema:url",
         "wdt:P155",
@@ -2432,6 +2439,8 @@
         "rezics:expansionCounterpart",
         "rezics:galleryImage",
         "rezics:galleryVideo",
+        "rezics:gamePlayUrl",
+        "rezics:gameStoreUrl",
         "rezics:representativeEdition",
         "rezics:sameCharacters",
         "rezics:sameSetting",
@@ -2448,6 +2457,7 @@
         "schema:creativeWorkStatus",
         "schema:datePublished",
         "schema:director",
+        "schema:downloadUrl",
         "schema:genre",
         "schema:illustrator",
         "schema:image",
@@ -9102,6 +9112,40 @@
         "zh-Hant": "此作品或發行版所接續的前一部作品或前一發行版。"
       }
     },
+    "schema:downloadUrl": {
+      "iri": "http://schema.org/downloadUrl",
+      "labels": {
+        "de": "Download-URL",
+        "en": "Download URL",
+        "es": "URL de descarga",
+        "fr": "URL de téléchargement",
+        "ja": "ダウンロードURL",
+        "ko": "다운로드 URL",
+        "zh-Hans": "下载网址",
+        "zh-Hant": "下載網址"
+      },
+      "mappings": [],
+      "datatype": "url",
+      "multivalued": true,
+      "qualifiers": [
+        "rezics:spoilerLevel"
+      ],
+      "value": {
+        "type": "string",
+        "maxLength": 1500,
+        "pattern": "^https?://[^\\s]+$"
+      },
+      "descriptions": {
+        "de": "HTTPS-Link zum Bezug dieses Spiels oder genau dieser Ausgabe.",
+        "en": "HTTPS link to get this game or this exact release.",
+        "es": "Enlace HTTPS para obtener este juego o esta edición concreta.",
+        "fr": "Lien HTTPS pour obtenir ce jeu ou cette édition précise.",
+        "ja": "このゲームまたはこの版を入手できるHTTPSリンク。",
+        "ko": "이 게임 또는 해당 출시 버전을 받을 수 있는 HTTPS 링크입니다.",
+        "zh-Hans": "获取本游戏或此发行版本的 HTTPS 链接。",
+        "zh-Hant": "取得本遊戲或此發行版本的 HTTPS 連結。"
+      }
+    },
     "rezics:gameMinimumSystemRequirements": {
       "iri": "https://rezics.com/vocab/gameMinimumSystemRequirements",
       "labels": {
@@ -9192,6 +9236,40 @@
         "ko": "게임이나 출시판이 실행되는 플랫폼 개념입니다. 언어 한정자로 플랫폼과 언어의 연결을 보존할 수 있습니다.",
         "zh-Hans": "游戏或发行版可运行的平台概念，可用语言限定词保留平台与语言的对应。",
         "zh-Hant": "遊戲或發行版可執行的平台概念，可用語言限定詞保留平台與語言的對應。"
+      }
+    },
+    "rezics:gamePlayUrl": {
+      "iri": "https://rezics.com/vocab/gamePlayUrl",
+      "labels": {
+        "de": "URL zum Spielen im Browser",
+        "en": "Browser play URL",
+        "es": "URL para jugar en el navegador",
+        "fr": "URL pour jouer en ligne",
+        "ja": "ブラウザーで遊べるURL",
+        "ko": "브라우저 플레이 URL",
+        "zh-Hans": "网页游玩网址",
+        "zh-Hant": "網頁遊玩網址"
+      },
+      "mappings": [],
+      "datatype": "url",
+      "multivalued": true,
+      "qualifiers": [
+        "rezics:spoilerLevel"
+      ],
+      "value": {
+        "type": "string",
+        "maxLength": 1500,
+        "pattern": "^https?://[^\\s]+$"
+      },
+      "descriptions": {
+        "de": "HTTPS-Seite, auf der dieses Spiel im Browser gespielt werden kann.",
+        "en": "HTTPS page where people can play this game in a browser.",
+        "es": "Página HTTPS para jugar en el navegador.",
+        "fr": "Page HTTPS où ce jeu est jouable dans le navigateur.",
+        "ja": "このゲームをブラウザーで遊べるHTTPSページ。",
+        "ko": "브라우저에서 이 게임을 플레이할 수 있는 HTTPS 페이지입니다.",
+        "zh-Hans": "可在浏览器中游玩本游戏的 HTTPS 页面。",
+        "zh-Hant": "可在瀏覽器中遊玩本遊戲的 HTTPS 頁面。"
       }
     },
     "rezics:gameRecommendedSystemRequirements": {
@@ -9426,6 +9504,40 @@
       ],
       "minimum": 0,
       "minimumExclusive": true
+    },
+    "rezics:gameStoreUrl": {
+      "iri": "https://rezics.com/vocab/gameStoreUrl",
+      "labels": {
+        "de": "Shop-URL",
+        "en": "Store URL",
+        "es": "URL de la tienda",
+        "fr": "URL de la boutique",
+        "ja": "ストアURL",
+        "ko": "스토어 URL",
+        "zh-Hans": "商店网址",
+        "zh-Hant": "商店網址"
+      },
+      "mappings": [],
+      "datatype": "url",
+      "multivalued": true,
+      "qualifiers": [
+        "rezics:spoilerLevel"
+      ],
+      "value": {
+        "type": "string",
+        "maxLength": 1500,
+        "pattern": "^https?://[^\\s]+$"
+      },
+      "descriptions": {
+        "de": "HTTPS-Angebotsseite für dieses Spiel oder genau diese Ausgabe.",
+        "en": "HTTPS store listing for this game or this exact release.",
+        "es": "Página HTTPS de la tienda para este juego o esta edición concreta.",
+        "fr": "Fiche HTTPS de la boutique pour ce jeu ou cette édition précise.",
+        "ja": "このゲームまたはこの版のストアのHTTPSページ。",
+        "ko": "이 게임 또는 해당 출시 버전의 HTTPS 스토어 페이지입니다.",
+        "zh-Hans": "本游戏或此发行版本的 HTTPS 商店页面。",
+        "zh-Hant": "本遊戲或此發行版本的 HTTPS 商店頁面。"
+      }
     },
     "schema:gtin": {
       "iri": "http://schema.org/gtin",
