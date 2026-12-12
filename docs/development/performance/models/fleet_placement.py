@@ -32,7 +32,7 @@ def model(folder):
     allocation = next(r for r in load(folder, "placement_relation_totals")
                       if r["group"] == "role" and r["relation"] == "search.discovery_copy")
     measured = int(allocation["total_delta"]) / int(allocation["live_delta"])
-    fleet, replay, retirement = [], [], []
+    fleet, replay, retirement, dispatch = [], [], [], []
     for parent in load(folder, "placement_budget"):
         if parent["case"] != "proxy_compound":
             continue
@@ -87,6 +87,19 @@ def model(folder):
                                    ms_per_page_for_day=page_ms,
                                    pages_per_tick_zero_sql=ceil(100 / page_ms),
                                    ms_per_24_pages_after_wait=24 * page_ms - 100))
+            # One active and one retiring generation, no Accounts or other maintenance.
+            # The last page may end outside the dispatch window. Always count the final
+            # delay before a fresh empty observation, even when the last page was full.
+            for cost in (0, 1, 4, 5, 9, 20):
+                batch = min(24, ceil(100 / cost)) if cost else 24
+                ticks = ceil(pages / batch)
+                elapsed = pages * cost + ticks * 100
+                dispatch.append(dict(objects=n, case=case, assumed_page_ms=cost,
+                                     pages_per_turn=batch, turns=ticks,
+                                     hours_after_grace=elapsed / 3600000,
+                                     hours_with_grace=elapsed / 3600000 + .25,
+                                     extra_ms_per_turn_for_day=(85500000 - elapsed) / ticks))
+    save("dispatch", dispatch)
     save("placement", fleet)
     save("replay", replay)
     save("retirement", retirement)

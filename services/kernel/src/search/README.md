@@ -2352,6 +2352,20 @@ under physical custody before deletion. A continuation can resume on its own cop
 Once Book moves, a continuation from the predecessor requires restart. [Discovery contract](discovery-request.ts) ·
 [Book publication](discovery-replacement.ts) · [Native coverage](../../db/semantic/migrations/20261201235220_discovery_book_view_admission.sql)
 
+After grace, [Discovery retirement](runner.ts) holds the physical writer lock through confirmation
+of removal and one ordered 100-key locator page. It locks the matching, still unbound retiring row
+for the statement. A busy row yields no progress. A page free of Accounts uses one keyed delete.
+A page with an Account keeps the ordered per-key erasure protocol outside the physical lock.
+Retirement still needs a new empty observation and a final transaction that proves no copies remain.
+
+Only default timer turns with one active and one retiring generation may start additional full
+pages, up to 24 pages within a 100 ms dispatch window. Every page reacquires the lock, verifies
+the allocation, Book binding and physical identity, and releases its connection. Stop on pause,
+changed eligibility, an Account, an incomplete page or the enclosing deadline. Explicit refresh,
+custom timers, concurrent retirements and rebuilds retain one page per turn.
+[Placement and catch-up costs](../../../../docs/development/performance/shared-placement.md#locality-and-catch-up)
+remain conditional on current foreground load and the mix of locators.
+
 Identical anonymous first pages can share an ordinary complete Book rank. The group queues one native dispatch.
 Followers waiting for that permit reserve positions under the normal and shared waiting limits. Dispatch releases
 those reservations and funds a group of up to eight originals. During the leader's preparation the running group

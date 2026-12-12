@@ -231,7 +231,7 @@ are supported through ordinary rebuild. Use the same count for both indexes and 
 [global scoring and complete shard responses](../../../services/kernel/src/search/public-filter-consumer.ts#L2990-L3007).
 The optional single-primary receiver cannot supply the multi-shard price.
 
-| Objects | Selected PostgreSQL floor, TB | PostgreSQL estimate, raw TiB | Busiest of four Search nodes, GB, even / skewed | Cold replay heap, GB | Old locator drain, hours |
+| Objects | Selected PostgreSQL floor, TB | PostgreSQL estimate, raw TiB | Busiest of four Search nodes, GB, even / skewed | Cold replay heap, GB | Prior locator drain, hours |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | 1B | 2.22 | 5.51 | 73 / 157 | 137 | 27.8 |
 | 3B | 6.67 | 16.49 | 212 / 461 | 430 | 83.4 |
@@ -265,20 +265,27 @@ preserve resumable work after timeout.
 [Discovery](../../../services/kernel/src/search/generations.ts#L947-L972) starts from
 current heads and owes a separate population and catch-up.
 
-After grace and confirmed physical removal, [retirement](../../../services/kernel/src/search/runner.ts#L938-L1045)
-deletes up to 100 locators individually per turn. With only active and retiring
-generations, one [timer](../../../services/kernel/src/search/runner.ts#L812-L863) with [100 ms delay](../../../services/kernel/src/search/runner.ts#L618-L623)
-and no extra calls, even zero SQL time gives the [drain times](models/fleet_retirement.csv)
-above. Old rows still occupy a [generation place](../../../services/kernel/src/search/generations.ts#L875-L941)
+At `00ffd8fb4aabb`, after grace and confirmed removal, retirement deleted up to 100 individual
+locators per turn. With one active and one retiring generation, a 100 ms delay and no extra
+calls, even zero SQL time gives the [prior drain times](models/fleet_retirement.csv) above.
+Old rows occupy a [generation place](../../../services/kernel/src/search/generations.ts#L875-L941)
 until cleanup finishes.
 
-Run `python3 fleet_placement.py` in [models](models/fleet_placement.py). For a
-daily cutover experiment, first compare individual deletes with one keyed delete per
-non-Account group, preserving the 100-key page and all Account erasure steps. At
-10B only 8.55 ms per page remains after 15 minutes of grace, including scheduling.
-Vary pages per turn separately under existing deadlines. Measure replay, cleanup,
-per-shard bytes, WAL, locks and missed foreground work through restart. Reject
-a changed rank, lost receipt or withdrawal, unfinished erasure or growing backlog.
+The [worker](../../../services/kernel/src/search/runner.ts) now deletes a non-Account page as a
+set under physical custody. Such a full page takes five SQL submissions including the initial
+eligibility check and unlock, down from 105. An Account anywhere in the page keeps all
+ordered steps. The default timer can start up to 24 pages within 100 ms. Each page still
+pays for a new lock, current proof and an observation of the physical index.
+
+Run `python3 fleet_placement.py` in [models](models/fleet_placement.py). The
+[dispatch model](models/fleet_dispatch.csv) charges the 100 ms timer delay between
+turns, a final delay before confirming empty, and 15 minutes of grace. With no Accounts,
+zero competing maintenance and a uniform page price of 4 ms, the Discovery roots of the
+10B object mix need 22.94 hours. At 5 ms the dispatch window fits 20 pages and the time
+rises to 28.03 hours. Only 9.18 ms per turn remains for other work at 4 ms per page
+on a daily cutover. These are conditional prices. Measure mixed pages, actual engine
+time, WAL, locks, restart and competing foreground work. Reject a changed rank, lost
+receipt, missed withdrawal, unfinished erasure or growing backlog.
 
 ## Locality and catch-up
 
