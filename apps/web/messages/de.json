@@ -10648,6 +10648,8 @@
   "post_quote_copy_failed": "Automatisches Kopieren fehlgeschlagen. Wähle das Zitat und den Versionslink aus und kopiere beides manuell.",
   "post_quote_copy_pending": "Zitat wird kopiert…",
   "post_quote_manual": "Zitat und Versionslink",
+  "post_quote_reply": "In Antwort zitieren",
+  "post_quote_reply_unavailable": "Das Zitat konnte nicht in die Antwort eingefügt werden. Versuche es erneut.",
   "post_quote_select": "Zitat und Versionslink auswählen",
   "post_references_back": "Zurück zu den Referenzen",
   "post_references_close": "Referenzen schließen",

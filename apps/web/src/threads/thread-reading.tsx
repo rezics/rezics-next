@@ -41,6 +41,7 @@ import { conversationPageModel } from './conversation-page-model';
 import { threadPageViewerMatches } from './thread-page-advice';
 import { replyToThread } from './actions';
 import { csrfHeaders, draftFetch } from './composer';
+import type { ReplyQuoteReceiver } from './reply-quote-blocks';
 import { ThreadReplyComposer } from './reply-context-composer';
 import { useReplyLock } from './reply-lock';
 import { AuthorErasureEntry } from './author-erasure-entry';
@@ -666,6 +667,7 @@ export function ThreadReading({
         {m.thread_answer_clear()}
       </Button>
     ) : null;
+  const quoteReplyRef = useRef<ReplyQuoteReceiver | null>(null);
   const canFocusReply = pageCurrent && !!currentPersonal && replyAvailable && !replyPending;
   const focusedReplyLocation = useRef<typeof location | undefined>(undefined);
   useEffect(() => {
@@ -879,6 +881,23 @@ export function ThreadReading({
                       onReply={() => {
                         if (replyAvailable) selectReplyParent(post.id);
                       }}
+                      onQuoteReply={
+                        canFocusReply && currentPersonal?.viewerId && row.readable
+                          ? (quote) => {
+                              if (
+                                !isPageCallbackCurrent() ||
+                                currentWriteVisit.current !== writeVisit ||
+                                observation.snapshot() !== sessionRevision ||
+                                replyTargetRef.current !== replyTarget
+                              )
+                                return false;
+                              if (!quoteReplyRef.current?.(quote)) return false;
+                              // The first citation can start a targeted reply. Further citations never redirect it.
+                              selectReplyParent(replyTarget.parentId ?? post.id);
+                              return true;
+                            }
+                          : undefined
+                      }
                       acceptedAnswerAction={
                         answerOwner && reply && !alreadyAccepted ? (
                           <Button
@@ -1002,6 +1021,7 @@ export function ThreadReading({
                 <ThreadReplyComposer
                   key={`${thread.id}:${composer.current.viewerId}`}
                   initialKey={composer.current.initialKey}
+                  quoteReplyRef={quoteReplyRef}
                   canStart={replyAvailable}
                   canSubmit={pageCurrent && (replyAdvised || replyLock.blocked) && currentPersonal !== undefined}
                   slowModeAdvice={

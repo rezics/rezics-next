@@ -9,7 +9,13 @@ import {
   type DocumentSnapshot,
 } from '@rezics/document';
 import { DocumentBody } from '@rezics/editor/reader';
-import type { RichTextEditorLabels, RichTextEditorProps, UploadState, UploadAttachment } from '@rezics/editor';
+import type {
+  EditorEditPositionRestorer,
+  RichTextEditorLabels,
+  RichTextEditorProps,
+  UploadState,
+  UploadAttachment,
+} from '@rezics/editor';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Label } from '@rezics/ui/shadcn/label';
@@ -20,6 +26,7 @@ import {
   useContext,
   useEffect,
   useId,
+  useImperativeHandle,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -39,6 +46,7 @@ import { ReplyImageUploadRecovery, ReplyUploadRecoveryRefusal, type ReplyUploadT
 import { ComposerAttachmentEpisode } from './thread-upload-episode/attachments';
 import { ComposerAttachmentRow } from './thread-upload-episode/attachment-row';
 import { ExistingReviewNotice } from './write-prompts';
+import { replyQuoteBlocks, type ReplyQuoteReceiver } from './reply-quote-blocks';
 import { ReplyIntent, type ReplyCommand } from './reply-context-intent';
 import { threadTitleCodeUnitLimit } from './authoring-limits';
 import type { PublicationScope } from './publication-scope';
@@ -724,6 +732,7 @@ type PostComposerProps<T, Context> = {
   slowModeSource?: SlowModeVisitOwner;
   slowModeSelection?: SlowModeVisitOwner;
   replyTargetId?: string | null;
+  quoteReplyRef?: RefObject<ReplyQuoteReceiver | null>;
   replyContext?: ReactNode;
   slowModeAdvice?: import('./thread-page').ThreadPageObservation['slowMode'] | undefined;
   focusRequest?: number;
@@ -764,6 +773,7 @@ function PostComposerContent<T, Context = undefined>({
   slowModeSource,
   slowModeSelection,
   replyTargetId,
+  quoteReplyRef,
   replyContext,
   slowModeAdvice,
   focusRequest = 0,
@@ -1013,6 +1023,39 @@ function PostComposerContent<T, Context = undefined>({
     return () => observer.disconnect();
   }, []);
   const plainEditorVisible = !editorReady;
+  const appendBlocks = useRef<((reviewed: DocumentSnapshot, blocks: readonly DocumentNode[]) => boolean) | null>(null);
+  const revealCaret = useRef<EditorEditPositionRestorer | null>(null);
+  useImperativeHandle(quoteReplyRef, (): ReplyQuoteReceiver => (quote) => {
+    // This is a synchronous edit of the live draft. Neither a delayed insertion into a
+    // replacement editor nor rewriting the body from an earlier snapshot is safe.
+    if (
+      !lifetime.current() ||
+      !canStart ||
+      !canSubmit ||
+      replyTargetId === undefined ||
+      !editorReady ||
+      !editorHost.current?.isConnected ||
+      !appendBlocks.current ||
+      pendingRef.current ||
+      submittingRef.current ||
+      request.current?.acknowledged ||
+      replyIntent.current.unresolved ||
+      snapshotPhaseRef.current !== 'ready' ||
+      bodyRef.current !== body
+    )
+      return false;
+    let blocks: readonly DocumentNode[] | null;
+    try {
+      blocks = replyQuoteBlocks(quote);
+    } catch {
+      // The selection may exceed a document limit despite fitting the plain text bound.
+      return false;
+    }
+    const blockId = blocks?.at(-1)?.attrs?.id;
+    if (!blocks || typeof blockId !== 'string' || !appendBlocks.current(body, blocks)) return false;
+    revealCaret.current?.({ blockId, offset: 0 });
+    return true;
+  });
 
   useEffect(() => {
     if (replyTargetId === undefined) return;
@@ -1519,6 +1562,7 @@ function PostComposerContent<T, Context = undefined>({
           ) : null}
           <RichTextEditor
             key={editorGeneration}
+            {...(quoteReplyRef ? { appendBlocksRef: appendBlocks, editPositionRef: revealCaret } : {})}
             value={body}
             onChange={updateBody}
             onSnapshotPending={snapshotPending}
@@ -1566,7 +1610,8 @@ function PostComposerContent<T, Context = undefined>({
           ) : (
             <>
               <p>
-                {failure.reason === 'rate-limited' && (openingScope?.placeId || boardId || failure.retryAfter === undefined)
+                {failure.reason === 'rate-limited' &&
+                (openingScope?.placeId || boardId || failure.retryAfter === undefined)
                   ? m.thread_write_wait()
                   : lastAccountDraft.current && failure.reason === 'forbidden'
                     ? m.thread_new_private_denied()

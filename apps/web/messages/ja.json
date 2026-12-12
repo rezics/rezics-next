@@ -10648,6 +10648,8 @@
   "post_quote_copy_failed": "自動でコピーできませんでした。引用文とこの版へのリンクを選択し、手動でコピーしてください。",
   "post_quote_copy_pending": "引用文をコピー中…",
   "post_quote_manual": "引用文とこの版へのリンク",
+  "post_quote_reply": "返信に引用",
+  "post_quote_reply_unavailable": "返信に引用文を追加できませんでした。もう一度お試しください。",
   "post_quote_select": "引用文とこの版へのリンクを選択",
   "post_references_back": "参考先一覧に戻る",
   "post_references_close": "参考先を閉じる",

@@ -10648,6 +10648,8 @@
   "post_quote_copy_failed": "无法自动复制。请选择引文和此版本的链接，再手动复制。",
   "post_quote_copy_pending": "正在复制引文…",
   "post_quote_manual": "引文和此版本的链接",
+  "post_quote_reply": "在回复中引用",
+  "post_quote_reply_unavailable": "无法将引文加入回复，请重试。",
   "post_quote_select": "选择引文和此版本的链接",
   "post_references_back": "返回参考资料",
   "post_references_close": "关闭参考资料",
