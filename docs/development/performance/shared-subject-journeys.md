@@ -326,6 +326,94 @@ each. Count all 121 Home and 120 Kind attempts. All 221 observed point-in-time o
 107 closes succeeded in this different state. Treat initial readiness and sustained pressure
 as distinct failure modes.
 
+### When the public feed never becomes available
+
+Single-A `mxjryzbb-e858b381` at `32c29d0557f3a` restored a fresh database and both
+index generations for each arm. The writer fixture enrolled 100 accounts, 24 Books
+and two Concepts. The [public sample](../../../scripts/performance/public-read-fixture.sql)
+contained 60 Persons, 11 Books and one Concept. At 12 visits/s for 120 seconds,
+1,440/1,440 visits were issued, 939 were correct and 238 met both correctness and time.
+The [public ledger](models/public_visits.csv) counts 100 ms for a single visit and
+200 ms for pagination, both strict. Times are nearest-rank p50 / p95 / p99 in ms
+for correct visits. Report HTTP latency independently of usable results.
+
+| Action | Correct / 240 | Correct but late | Correct ms | HTTP requests | All HTTP ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Home | 0 | 0 | unavailable | 240 | 38 / 71 / 224 |
+| Detail | 240 | 4 | 14 / 31 / 144 | 240 | 13 / 31 / 142 |
+| Composed page | 240 | 240 | 194 / 279 / 1,587 | 441 | 121 / 211 / 801 |
+| Kind | 0 | 0 | unavailable | 240 | 60 / 105 / 578 |
+| Text | 235 | 233 | 269 / 507 / 1,344 | 240 | 265 / 504 / 1,816 |
+| Pagination | 224 | 224 | 437 / 664 / 2,182 | 468 | 215 / 389 / 1,170 |
+
+All Home responses were HTTP 200 without the required ready page. All Kind responses
+were 503. Text lost four visits to 409 and one to 503. Pagination lost fifteen to 409
+and one to 503. Composed pages include 201 HTTP 308 responses. The [page owner](../../../services/kernel/src/presentation/page-application.ts)
+directs active account Subjects to the current handle after the Subject proof. Preserve
+the public address, permissions, identity, target and automatic redirect cost.
+
+The node reported the default limit of 300 PIT contexts. Its inventory rose from 3 to 231
+with 445 successful opens and 218 successful closes and was still 231 at the final sample
+30 seconds after traffic stopped. The sampled inventory and listener deltas differ by one.
+Retain both observations. Exhaustion cannot explain the initial Home and Kind failures in this
+arm. Look for an attachable name-ordered parent and its verified source and acknowledgement
+positions before changing any engine limit. Other arms lost availability later.
+
+### A fixed mix below the target
+
+The other three offers in `mxjryzbb-e858b381` used 400 VUs and 20 seconds each, one listener,
+the same actor and seed digests, the normal 32 permits and 40 data connections. The schedule
+kept 15/3/2 originals per 20 arrivals. All 4,000 were issued. Of these 3,151 were correct
+before cutoff, 53 correct after cutoff and 796 failed. The columns below use k6's interpolated
+successful p50 / p95 / p99 in ms including late responses. The [issuer reduction](models/offer_stages.csv)
+also retains nearest ranks from integer step timestamps for reproducibility. Cutoff and latency
+are different tests.
+
+| Offered/s | Action | Originals | Failed | Late | Timely | Successful ms |
+| ---: | --- | ---: | ---: | ---: | ---: | --- |
+| 20 | Detail | 300 | 0 | 0 | 300 | 27.5 / 81 / 119.1 |
+| 20 | Search | 60 | 11 | 1 | 48 | 323 / 655.6 / 812.4 |
+| 20 | Create | 40 | 0 | 0 | 40 | 127.5 / 415.1 / 464.4 |
+| 60 | Detail | 900 | 0 | 1 | 899 | 42 / 121.1 / 172.0 |
+| 60 | Search | 180 | 131 | 0 | 49 | 693 / 997 / 1,113.6 |
+| 60 | Create | 120 | 15 | 1 | 104 | 270 / 1,517.6 / 1,736.4 |
+| 120 | Detail | 1,800 | 239 | 31 | 1,530 | 379 / 583 / 669.4 |
+| 120 | Search | 360 | 210 | 12 | 138 | 1,838.5 / 2,296.6 / 2,345.6 |
+| 120 | Create | 240 | 190 | 7 | 43 | 1,177 / 1,885.5 / 1,950.4 |
+
+| Offered/s | Exact first / second / Detail | First within 200 ms | First / second index unavailable | Restart at second | Overloaded first / second / Detail | Create deadline / contention / overload |
+| ---: | --- | ---: | --- | ---: | --- | --- |
+| 20 | 54 / 49 / 49 | 31 / 60 | 6 / 1 | 4 | 0 / 0 / 0 | 0 / 0 / 0 |
+| 60 | 114 / 49 / 49 | 19 / 180 | 66 / 30 | 35 | 0 / 0 / 0 | 12 / 3 / 0 |
+| 120 | 260 / 151 / 150 | 0 / 360 | 38 / 17 | 74 | 62 / 18 / 1 | 93 / 57 / 40 |
+
+All 113 second-page restarts matched the refusal at the [final stock rank check](../../../services/kernel/src/search/book-rank-window-reader.ts).
+This signal combines the current retained window, bound parent and keyword. It cannot
+identify which proof was missing. Preserve the earlier [settled-cut rejection](neon-qualification.md#matched-a-decision-on-late-cut-recovery)
+when considering any retry. At 60/s the listener recorded 9–14 contention retries on the
+twelve deadline errors. The observed 105 successful creations happened on distinct homes.
+Do not infer absence of transaction conflicts from different homes.
+
+The following backlog counts are pending positions for the **Subject / Discovery** families,
+sampled once per second in each offer. The final sample time is relative to the end of the
+offer, including issuer drain and inspection. Each family ended with zero pending positions
+and all acknowledged births in the checkpoint and physical evidence. One sampled scored
+receipt per arm replayed exactly. None establishes sustained capacity at 100 durable creates/s.
+
+| Offered/s | Durable by cutoff / through drain | Peak positions | Oldest sampled ms | At client drain | Final sample ms | Listener cores / peak MiB | Global WAL delta MiB |
+| ---: | --- | --- | --- | --- | ---: | --- | ---: |
+| 20 | 40 / 40 | 8 / 8 | 203 / 203 | 2 / 2 | 1,350 | 0.60 / 642 | 36.86 |
+| 60 | 104 / 105 | 53 / 59 | 942 / 942 | 0 / 0 | 5,078 | 1.09 / 710 | 81.11 |
+| 120 | 43 / 50 | 15 / 20 | 639 / 639 | 11 / 10 | 8,567 | 1.24 / 776 | 55.93 |
+
+The physical WAL span includes concurrent cluster activity from the pre-offer sample through
+the last observation. No database deadlocks were recorded. The separate three publication
+probes per arm used 13, 17 and 3 searches. At 20/s all three became visible, with maximum
+ACK-to-visibility of 1,551 / 2,251 ms. At 60/s all three became visible within 2,709 / 5,084 ms.
+At 120/s two probe commands failed. One became visible after 3,992 / 1,216 ms. Every successful
+probe replayed exactly. Exclude these probes from scored throughput and charge their HTTP
+work to the [observed demand](unified-capacity.md#which-prices-survive-higher-traffic).
+
 ### Placement rejection
 
 The [mixed placement inventory](../../../scripts/performance/README.md#mixed-record-placement)
