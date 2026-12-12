@@ -6,6 +6,7 @@ import { m } from '../paraglide/messages.js';
 import { ClosedErrorPage } from '../shell/closed';
 import { RouteState, routeStateControl } from '../shell/route-state';
 import { disclosedZoneListReturn, zoneLocationSearch } from './visit';
+import { useZoneWithdrawal } from './use-zone-withdrawal';
 import { zoneRouteHeading } from './zone-title';
 
 // An empty query keeps the requested path without identifying a missing Zone or guessing a route.
@@ -24,6 +25,12 @@ function useSelectionRecovery() {
 // Initial reads throw to the router. A continuation instead renders inside ZoneReadBoundary.
 export function ZoneRouteNotFound() {
   return <RouteState kind="missing" recovery={useSelectionRecovery()} />;
+}
+
+// An initial 404 renders outside ZoneSubjectRoute. Continuations already share its withdrawal boundary.
+export function InitialZoneSubjectMissing({ id, data }: { id: string; data?: unknown }) {
+  const withdrawn = useZoneWithdrawal(data && typeof data === 'object' ? data : undefined);
+  return withdrawn ? <RouteState kind="missing" /> : <ZoneSubjectMissing id={id} data={data} />;
 }
 
 /** A missing subject never supplies the title, membership or a replacement work. */

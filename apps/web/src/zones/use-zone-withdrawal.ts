@@ -2,10 +2,11 @@ import { useLayoutEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 
 /** Clear the old document and its portals before a persisted departure, even if a fresh read stalls. */
-export function useZoneWithdrawal(read: object) {
+export function useZoneWithdrawal(read: object | undefined) {
   const [withdrawn, setWithdrawn] = useState(false);
   useLayoutEffect(() => {
     setWithdrawn(false);
+    if (!read) return;
     const transition = (event: PageTransitionEvent) => {
       if (!event.isTrusted || !event.persisted) return;
       flushSync(() => setWithdrawn(true));
