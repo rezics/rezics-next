@@ -121,6 +121,15 @@ test('discovers the Ren’Py save base in engine order and backs up the actual p
       saveName: name,
       gameSaveDirectory: local,
     });
+    const blocked = join(installation, 'profiles');
+    await writeFile(blocked, 'not a directory');
+    process.env.RENPY_PATH_TO_SAVES = join('profiles', 'uncreated');
+    expect((await instances.inspectVisualNovel({ executable })).detectedSaveDirectory).toBeUndefined();
+    expect(await instances.saveRoots(await instances.find(instance.id))).toEqual([{ id: 'game', path: local }]);
+    await rename(blocked, join(installation, 'profiles.txt'));
+    expect((await instances.inspectVisualNovel({ executable })).detectedSaveDirectory).toBe(
+      join(blocked, 'uncreated', name),
+    );
   } finally {
     if (previous === undefined) delete process.env.RENPY_PATH_TO_SAVES;
     else process.env.RENPY_PATH_TO_SAVES = previous;

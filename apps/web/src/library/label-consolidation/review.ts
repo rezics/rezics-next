@@ -115,7 +115,13 @@ export class ConsolidationReview {
           !item.source.effective
         )
           return null;
-        items.push({ ...item, source: item.source, outcome: item.outcome });
+        items.push({
+          selected: item.selected,
+          subjectBinding: item.subjectBinding,
+          source: item.source,
+          target: item.target,
+          outcome: item.outcome,
+        });
       }
     return structuredClone({
       selection: first.selection,

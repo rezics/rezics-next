@@ -70,6 +70,14 @@ export function KnowledgeRestorePanel({
     else if (!busy) orientation.arrive(boundary.current);
   }, [state.retired, restore, busy, orientation]);
 
+  useLayoutEffect(() => {
+    const picker = input.current;
+    if (!picker) return;
+    const cancel = () => orientation.cancel();
+    picker.addEventListener('cancel', cancel);
+    return () => picker.removeEventListener('cancel', cancel);
+  }, [canRestore, state.retired, orientation]);
+
   function activate(event: MouseEvent<HTMLElement>, action: () => void) {
     orientation.request(event.currentTarget, event.detail === 0, operations.current);
     action();
@@ -130,7 +138,6 @@ export function KnowledgeRestorePanel({
               if (file) void visit.select(file);
               else orientation.cancel();
             }}
-            onCancel={() => orientation.cancel()}
           />
           <Button
             type="button"

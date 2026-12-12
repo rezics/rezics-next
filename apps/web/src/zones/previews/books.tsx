@@ -16,6 +16,7 @@ import {
   type ReviewItem,
 } from '../../kernel/fixtures/collection-showcase';
 import { CataloguePageNavigation } from '../../search/catalogue-page-navigation';
+import { sampleHomeLink } from './address';
 import { zoneBookFixtures } from './books-fixtures';
 import { BookChapterActivity, BookTopicCarousel } from './books-home-sections';
 import { BrowseTabs, DiscoveryHome, rankedDiscoveryTabs, type DiscoveryHomeData } from './discovery-home';
@@ -433,7 +434,7 @@ function BookCatalogueResults({ entries }: { entries: readonly SampleEntry[] }) 
 }
 
 function scopedBookHref(visit: SampleVisit, work: SampleWork, section = visit.path) {
-  const query = new URLSearchParams(visit.query);
+  const query = new URLSearchParams(visit.path ? visit.query : visit.homeQuery);
   query.set('from', visit.path || `home/${section}`);
   return visit.href(bookDetailPath(work), query);
 }
@@ -475,7 +476,7 @@ function BookHomeLink({ visit, path, children }: { visit: SampleVisit; path: str
   return (
     <a
       id={sampleSectionAnchor(path)}
-      href={visit.href(path, visit.query)}
+      href={visit.href(path, visit.homeQuery)}
       onClick={rememberSectionHeading}
       className="inline-flex min-h-11 items-center gap-2"
     >
@@ -567,7 +568,7 @@ function BookHomeSections({ visit, zone }: { visit: SampleVisit; zone: SampleZon
       return {
         id: sampleSectionAnchor(destination.path),
         label: destination.label,
-        href: visit.href(destination.path, visit.query),
+        href: visit.href(destination.path, visit.homeQuery),
         count: works.length,
         cover: cover ? <Cover {...bookCoverProps(sampleBook(cover))} size="xs" decorative /> : undefined,
       };
@@ -665,9 +666,7 @@ function BookHomeSections({ visit, zone }: { visit: SampleVisit; zone: SampleZon
 }
 
 function BookListPage({ list, visit }: { list: SampleList; visit: SampleVisit }) {
-  const back = homePaths.has(visit.path)
-    ? { label: 'Back to home', href: visit.href('', visit.query, sampleSectionAnchor(visit.path)) }
-    : undefined;
+  const back = sampleHomeLink(visit, homePaths.has(visit.path) ? sampleSectionAnchor(visit.path) : undefined);
   const { page, pages, rows: entries } = samplePageWindow(list.entries, visit.query.get('page'));
   const hrefForPage = (number: number) => {
     const query = new URLSearchParams(visit.query);
@@ -677,11 +676,7 @@ function BookListPage({ list, visit }: { list: SampleList; visit: SampleVisit })
   };
   return (
     <div className="zone-sample-reading">
-      <SampleHeading
-        title={list.title}
-        {...(list.description ? { subtitle: list.description } : {})}
-        {...(back ? { back } : {})}
-      />
+      <SampleHeading title={list.title} {...(list.description ? { subtitle: list.description } : {})} back={back} />
       {list.entries.some((entry) => entry.note) ? (
         <BookReadingEntries list={{ ...list, entries }} visit={visit} path={visit.path} headingLevel={2} />
       ) : (
@@ -711,7 +706,7 @@ function bookReturn(visit: SampleVisit, work: SampleWork, zone: SampleZone) {
   query.delete('from');
   const homeSection = from?.startsWith('home/') ? from.slice(5) : undefined;
   if (homeSection && homePaths.has(homeSection)) {
-    return { label: 'Back to Books home', href: visit.href('', query, sampleSectionAnchor(homeSection)) };
+    return { label: 'Back to Books home', href: visit.href('', visit.homeQuery, sampleSectionAnchor(homeSection)) };
   }
   const list = from ? zone.pages.get(from)?.list : undefined;
   if (from && list) return { label: `Back to ${list.title}`, href: visit.href(from, query, sampleWorkAnchor(work.id)) };

@@ -71,6 +71,8 @@ export const OwnerDiscovery: Story = {
     await expect(kokoro()).toBeVisible();
     await expect(await view.findByRole('link', { name: /^The Tale of Genji$/ })).toBeVisible();
 
+    const shortcut = view.getByRole('link', { name: m.library_insights_active() });
+    await expect(shortcut).toHaveAttribute('href', `/${getLocale()}/library/progress?state=active`);
     const filter = await view.findByText(m.library_progress_discovery_filter_by(), { selector: 'summary' });
     filter.focus();
     await userEvent.keyboard('{Enter}');
@@ -79,6 +81,7 @@ export const OwnerDiscovery: Story = {
     await userEvent.click(await view.findByRole('combobox', { name: m.library_progress_discovery_state_filter() }));
     await userEvent.click(await page.findByRole('option', { name: m.library_progress_state_active() }));
 
+    await expect(shortcut).not.toBeInTheDocument();
     const apply = view.getByRole('link', { name: m.library_progress_address_apply() });
     const target = new URL(apply.getAttribute('href')!, context.canvasElement.ownerDocument.location.origin);
     await expect(target.pathname).toBe(`/${getLocale()}/library/progress`);

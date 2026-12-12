@@ -97,7 +97,7 @@ export const ReferenceAuthoring: Story = {
     const chooseKind = async (label: string) => {
       await userEvent.click(kind);
       const listbox = await screen.findByRole('listbox');
-      await userEvent.click(within(listbox).getByRole('option', { name: label, exact: true }));
+      await userEvent.click(within(listbox).getByRole('option', { name: label }));
       await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument());
     };
     await chooseKind(copy.live);
@@ -105,6 +105,13 @@ export const ReferenceAuthoring: Story = {
     await expect(canvas.queryByRole('textbox', { name: copy.revisionId })).not.toBeInTheDocument();
     await chooseKind(copy.exact);
     await expect(canvas.getByRole('textbox', { name: copy.revisionId })).toHaveValue(knowledgeRevisionId);
+    const digest = canvas.getByRole('textbox', { name: copy.digest });
+    await expect(digest).toHaveValue('a'.repeat(64));
+    await userEvent.clear(digest);
+    await userEvent.click(canvas.getByRole('button', { name: copy.apply }));
+    await expect(canvas.getByRole('alert')).toHaveTextContent(copy.invalid);
+    await expect(canvas.getByRole('textbox', { name: copy.blockId })).toHaveValue('theorem-statement');
+    await userEvent.type(digest, 'a'.repeat(64));
     await userEvent.click(canvas.getByRole('button', { name: copy.apply }));
     await expect(canvas.queryByRole('combobox', { name: copy.kind })).not.toBeInTheDocument();
   },
@@ -113,6 +120,15 @@ export const ExactCitation: Story = {
   render: () => {
     const draft = illustrativeProblem();
     return <KnowledgeReferenceList {...draft} locale={getLocale()} inspect={async () => ({ state: 'unavailable' })} />;
+  },
+  play: async ({ canvas }) => {
+    const [theorem, definition] = canvas.getAllByRole('link', { name: referenceCopy(getLocale()).open });
+    await expect(theorem).toHaveAttribute(
+      'href',
+      `/${getLocale()}/knowledge/documents/${knowledgeDocumentId}?revisionId=${knowledgeRevisionId}&sha256=${'a'.repeat(64)}&blockId=theorem-statement`,
+    );
+    await expect(definition).toHaveAttribute('href', expect.stringContaining('&sha256=' + 'b'.repeat(64)));
+    await expect(definition).not.toHaveAttribute('href', expect.stringContaining('blockId='));
   },
 };
 export const TargetUnavailable: Story = {
@@ -125,5 +141,11 @@ export const TargetUnavailable: Story = {
         locale={getLocale()}
       />
     );
+  },
+  play: async ({ canvas }) => {
+    const copy = referenceCopy(getLocale());
+    await expect(canvas.getAllByText(copy.unavailable)).toHaveLength(2);
+    await expect(canvas.queryByRole('link')).not.toBeInTheDocument();
+    await expect(canvas.queryByRole('button', { name: copy.inspect })).not.toBeInTheDocument();
   },
 };

@@ -19,7 +19,11 @@ import { pageHeadContext } from '../../shell/head-context';
 import { postCommandSessionSource } from '../../threads/post-command-lifetime';
 
 export const Route = createFileRoute('/access/$resourceId')({
+  staticData: { publicCache: false },
   beforeLoad: requireSignedIn,
+  gcTime: 0,
+  validateSearch: (search: Record<string, unknown>): { from?: string } =>
+    typeof search.from === 'string' && search.from.length <= 32768 ? { from: search.from } : {},
   loader: async ({ params, abortController, context }) => {
     const revision = postCommandSessionSource(context.queryClient).snapshot();
     const initial = routedId(params.resourceId)
@@ -37,6 +41,7 @@ export const Route = createFileRoute('/access/$resourceId')({
 
 function AccessRoute() {
   const loaded = Route.useLoaderData();
+  const { from } = Route.useSearch();
   const { resourceId } = Route.useParams();
   const client = useQueryClient();
   const source = postCommandSessionSource(client);
@@ -73,5 +78,5 @@ function AccessRoute() {
   useLayoutEffect(() => {
     if (loaded.revision !== revision || recovery.snapshot().pending) void recovery.reload();
   }, [loaded, revision, recovery]);
-  return <ResourceAccessPage key={binding} initial={initial} io={io} recovery={recovery} />;
+  return <ResourceAccessPage key={binding} initial={initial} io={io} recovery={recovery} from={from} />;
 }

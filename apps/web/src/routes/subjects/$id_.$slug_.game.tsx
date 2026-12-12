@@ -1,3 +1,4 @@
+import { SpecialistVisit } from '../../features/catalogue/specialist-profile';
 import { pickText } from '@rezics/composition';
 import { encodedBytes } from '../../features/catalogue/release-fidelity/encoding';
 import { createFileRoute, notFound, redirect } from '@tanstack/react-router';
@@ -59,6 +60,8 @@ function GameRoute() {
   const { id, intent } = Route.useLoaderData();
   if (!intent.valid) return <GameVisitNotice locale={getLocale()} invalid />;
   return (
-    <GameProfileSession id={id} locale={getLocale()} visit={intent.visit} address={gameVisitSearch(intent.visit)} />
+    <SpecialistVisit>
+      <GameProfileSession id={id} locale={getLocale()} visit={intent.visit} address={gameVisitSearch(intent.visit)} />
+    </SpecialistVisit>
   );
 }

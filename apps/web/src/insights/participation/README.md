@@ -13,9 +13,14 @@ directory puts the next conversation within reach of its date. A bounded page ca
 Use the [Insights periods](../README.md#decisions-and-coverage). A manager selects 7 or 28 completed UTC
 days and either period to see its dated rows. The default is the recent week. The address keeps `days`,
 `window=previous` when selected and the opaque page cursor. Both period controls reuse the same observation.
-Refreshing replaces that observation. Every row opens its thread in the current locale. Back rechecks the
-page and returns focus to the surviving opener or heading for the same reader. The management link returns
-to `/realms/{realmId}/manage` and preserves an [admitted original Realm address](../../community/realm-management/address.ts).
+Changing the duration or period keeps the activating button focused. Only changes to `days`, `window` and
+`cursor` can keep this page mounted for the same manager and Realm. A pending read keeps its last rows,
+coverage, dates and selection together. The switches stay focusable and resume accepting changes when the
+read settles. Modified clicks leave the switches alone and follow normal browser behavior on links.
+
+Refresh replaces the observation. Every row opens its thread in the current locale. Back rechecks the page
+and returns focus to the surviving opener or heading for the same reader. The management link returns to
+`/realms/{realmId}/manage` and preserves an [admitted original Realm address](../../community/realm-management/address.ts).
 
 Count each currently readable discussion once by thread ID and first publication time. Content checks the
 Realm and discussion, including member access. A delayed publication can have an older creation date. Native
@@ -26,7 +31,8 @@ this manager can still read. Disclosure changes and index delays may change the 
 
 Only a terminal first page with dates for all eligible discussions can show zero or an exact visible count.
 An undated opening and an incomplete page have separate explanations. Either makes both counts minimums,
-with Unknown for an empty sample. Continuations replace the page and never add observations together.
+with Unknown for an empty sample. The two bars compare exact counts against the larger count. Omit both
+bars for partial coverage or two empty periods. Continuations replace the page and never add observations together.
 A sparse page can continue. An expired cursor requires starting again. No membership trends, replies,
 private performance, readership or reach are inferred.
 
@@ -51,5 +57,6 @@ retires the private rows and controls. Retry repeats the selected read.
 After route and locale generation, run
 `bun run --cwd apps/web test src/insights/participation/native.test.ts src/insights/participation/view.test.tsx tests/realm-management.test.tsx`.
 Exercise the routed `realms-management-discussion-activity--*` stories at desktop1280 and phone390.
-Verify manager-only entry, reports-only denial, the earlier period by keyboard, thread Back, the original
-named Realm return, a delayed refresh followed by revocation, sparse and expired pages, long titles and retry.
+Verify both manager-only entries, reports-only denial, keyboard focus and read reuse on both switches,
+modified clicks, thread Back and the original named Realm return. Check a delayed change of page and period,
+revocation during refresh, sparse and expired pages, long titles and retry.

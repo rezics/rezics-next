@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react';
+import { sampleHomeLink } from './address';
 import { CatalogueFilterForm, type CatalogueSelectField } from '../../search/catalogue-filter-form';
 import { CataloguePageNavigation } from '../../search/catalogue-page-navigation';
 import { PublicResultWindow } from '../../search/public-result-window';
@@ -107,8 +108,15 @@ export function SampleCataloguePage({
   results?: ComponentType<{ entries: readonly SampleEntry[] }>;
 }) {
   const result = catalogueWindow(catalogue, visit.query);
-  const selection = result.selection();
-  const search = selection.toString();
+  const origin = new URLSearchParams(visit.homeQuery);
+  if (visit.homeAnchor) origin.set('shelf', visit.homeAnchor);
+  function pageQuery(number = result.page) {
+    const query = result.selection(number);
+    for (const [key, value] of origin) query.set(key, value);
+    return query;
+  }
+  const selection = pageQuery();
+  const search = result.selection(1).toString();
   const action = visit.href(catalogue.path);
   const entries = detailPath
     ? result.entries.map((entry) => ({ ...entry, href: visit.href(detailPath(entry.work), selection) }))
@@ -130,10 +138,11 @@ export function SampleCataloguePage({
   });
   return (
     <div className="zone-sample-reading">
-      <SampleHeading title={catalogue.title} subtitle={catalogue.description} {...(back ? { back } : {})} />
+      <SampleHeading title={catalogue.title} subtitle={catalogue.description} back={back ?? sampleHomeLink(visit)} />
       <CatalogueFilterForm
         action={action}
-        committedKey={search}
+        committedKey={selection.toString()}
+        hiddenFields={[...origin]}
         keyword={{
           name: 'q',
           label: 'Search',
@@ -143,13 +152,13 @@ export function SampleCataloguePage({
         }}
         fields={fields}
         submitLabel="Apply filters"
-        className="min-w-0"
+        className="zone-sample-filters"
       />
       <div className="zone-sample-result-count">
         <p role={result.total ? 'status' : undefined}>
           {result.total} {result.total === 1 ? 'result' : 'results'}
         </p>
-        {search && <a href={action}>Clear filters</a>}
+        {search && <a href={visit.href(catalogue.path, origin)}>Clear filters</a>}
       </div>
       <PublicResultWindow
         locale="en"
@@ -163,7 +172,7 @@ export function SampleCataloguePage({
           <CataloguePageNavigation
             page={result.page}
             pages={result.pages}
-            hrefForPage={(number) => visit.href(catalogue.path, result.selection(number))}
+            hrefForPage={(number) => visit.href(catalogue.path, pageQuery(number))}
             labels={{
               navigation: 'Result pages',
               previous: 'Previous page',
@@ -196,14 +205,12 @@ export function sampleListPage(initial: SampleList, catalogue: SampleCatalogue, 
     list: initial,
     render: (visit, zone) => {
       const list = zone.pages.get(visit.path)?.list ?? initial;
-      const back = linkedFromHome
-        ? { back: { label: 'Back to home', href: visit.href('', undefined, sampleSectionAnchor(visit.path)) } }
-        : {};
+      const back = sampleHomeLink(visit, linkedFromHome ? sampleSectionAnchor(visit.path) : undefined);
       const scoped = scopedCatalogue(catalogue, visit.path, list);
-      if (scoped) return <SampleCataloguePage catalogue={scoped} visit={visit} {...back} />;
+      if (scoped) return <SampleCataloguePage catalogue={scoped} visit={visit} back={back} />;
       return (
         <div className="zone-sample-reading">
-          <SampleHeading title={list.title} {...(list.description ? { subtitle: list.description } : {})} {...back} />
+          <SampleHeading title={list.title} {...(list.description ? { subtitle: list.description } : {})} back={back} />
           <SampleEntries entries={list.entries} {...(list.ordered === undefined ? {} : { ordered: list.ordered })} />
         </div>
       );

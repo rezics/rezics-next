@@ -173,8 +173,11 @@ function MangaProfileEditorLive({
   const pending = retrying || (failed && query.isFetching);
   return (
     <article className="mx-auto w-full max-w-4xl space-y-6 px-4 py-8 sm:px-6">
-      <ViewHeadingActions headingClassName="font-sans" label={id ? m.manga_edit({}, o) : m.manga_title({}, o)} />
-      <p className="max-w-prose text-muted-foreground">{m.manga_intro({}, o)}</p>
+      <ViewHeadingActions
+        headingClassName={id ? 'font-sans text-lg sm:text-xl' : 'font-sans'}
+        label={id ? m.manga_edit({}, o) : m.manga_title({}, o)}
+      />
+      {!id && <p className="max-w-prose text-muted-foreground">{m.manga_intro({}, o)}</p>}
       {id && visit && (
         <MangaPublicVisitNotice id={id} locale={locale} visit={visit} changed={!!candidate && !originMatches} />
       )}

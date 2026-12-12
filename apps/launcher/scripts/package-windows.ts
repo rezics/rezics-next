@@ -23,7 +23,10 @@ await mkdir(resources, { recursive: true });
 const host = await Bun.build({
   entrypoints: ['scripts/host.ts'],
   compile: {
-    target: 'bun-windows-x64-baseline',
+    // Native builds already have the exact locked x64 runtime, including canary builds.
+    ...(process.platform === 'win32' && process.arch === 'x64'
+      ? { executablePath: process.execPath }
+      : { target: 'bun-windows-x64' as const }),
     outfile: resolve(resources, hostCommand),
     autoloadDotenv: false,
     autoloadBunfig: false,

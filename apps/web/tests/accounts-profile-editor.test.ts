@@ -287,3 +287,38 @@ test('delegated retries reacquire field advice without changing the original com
   expect(api.requests.every((request) => request.headers.get('authorization') === 'Bearer current-viewer')).toBe(true);
   expect(api.requests.filter((request) => request.method === 'GET')).toHaveLength(5);
 });
+
+test('the delegated address comes only from the bound private read and never from a draft', async () => {
+  const api = boundary();
+  const { accountId: id, biography: bio, ...fields } = profile();
+  for (const handle of ['atlas-editors', null, '../admin', 'https://example.test/']) {
+    api.response(officialProfileRead({ id, handle, bio, ...fields }, viewerId));
+    const page = await readTarget(api.client, 'Bearer current-viewer', target);
+    if (page.state !== 'ready') throw new Error('Expected an admitted private read');
+    expect(page.viewerId).toBe(viewerId);
+    expect(page.profile.accountId).toBe(accountId);
+    expect(page.publishedHandle).toBe(handle === 'atlas-editors' ? handle : undefined);
+  }
+});
+
+test('an inapplicable draft cannot open review, and loss of the read cancels a pending approval', async () => {
+  const api = boundary();
+  const { accountId: id, biography: bio, ...fields } = profile();
+  const observation = officialProfileRead({ id, handle: null, bio, ...fields }, viewerId);
+  observation.editing.fields.displayName.applicable = false;
+  observation.editing.fields.publicViews.flags = ['posts'];
+  api.response(observation);
+  await api.editor.reload();
+  api.editor.edit({ displayName: 'Unavailable', publicViews: { ...fields.publicViews, realms: true } });
+  await api.editor.submit('profile');
+  expect(api.editor.confirmationSnapshot()).toBeNull();
+  await api.editor.submit('views');
+  expect(api.editor.confirmationSnapshot()).toBeNull();
+  api.editor.edit({ publicViews: { ...fields.publicViews, posts: true } });
+  await api.editor.submit('views');
+  expect(api.editor.confirmationSnapshot()).toBe('views');
+  api.editor.unavailable(profilePageReadError({ state: 'denied' }));
+  expect(api.editor.confirmationSnapshot()).toBeNull();
+  await api.editor.confirm();
+  expect(api.writes).toHaveLength(0);
+});

@@ -1,3 +1,4 @@
+import { AdmittedImportSources } from '../../library/personal-list-import/admitted-sources';
 import { createFileRoute, useLocation } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { hasKernelOrigin, kernelClient, preparePrivatePage } from '../../kernel/client';
@@ -39,13 +40,15 @@ function VndbImportRoute() {
   const libraryReturn = useLocation({ select: (location) => location.hash.replace(/^#/, '') === importLibraryAnchor });
   if (!available || !admitted) return <VndbUnavailable />;
   return (
-    <PersonalVndbImportPage
-      libraryReturn={libraryReturn}
-      {...(search.uploadId ? { address: { uploadId: search.uploadId, offset: search.offset ?? 0 } } : {})}
-      onAddressChange={(address) => {
-        if (search.uploadId !== address.uploadId || search.offset !== address.offset)
-          void navigate({ search: address, replace: true, ignoreBlocker: true, resetScroll: false });
-      }}
-    />
+    <AdmittedImportSources current="vndb">
+      <PersonalVndbImportPage
+        libraryReturn={libraryReturn}
+        {...(search.uploadId ? { address: { uploadId: search.uploadId, offset: search.offset ?? 0 } } : {})}
+        onAddressChange={(address) => {
+          if (search.uploadId !== address.uploadId || search.offset !== address.offset)
+            void navigate({ search: address, replace: true, ignoreBlocker: true, resetScroll: false });
+        }}
+      />
+    </AdmittedImportSources>
   );
 }

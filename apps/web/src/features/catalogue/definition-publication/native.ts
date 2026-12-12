@@ -164,6 +164,7 @@ export function definitionPublicationNative(
       try {
         const write = writeHeaders(authorization, command.key);
         const result = await fetchCommand(client, command, write);
+        if (result.status >= 500) return { ok: false, reason: 'uncertain' };
         if (result.status === 409) {
           const expected =
             record(result.data) && record(result.data.current) && typeof result.data.current.head === 'number'
@@ -172,25 +173,25 @@ export function definitionPublicationNative(
           return { ok: false, reason: 'stale', ...(expected === undefined ? {} : { expectedHead: expected }) };
         }
         if (result.status !== 200 && result.status !== 201) return { ok: false, reason: failureOf(result) };
-        if (!record(result.data) || typeof result.data.digest !== 'string') {
-          if (record(result.data) && record(result.data.pin) && typeof result.data.pin.rootDigest === 'string') {
+        if (!record(result.data) || !isPublicationDigest(result.data.digest)) {
+          if (record(result.data) && record(result.data.pin) && isPublicationDigest(result.data.pin.rootDigest)) {
             return {
               ok: true,
               status: result.status,
               result: {
-                digest: result.data.pin.rootDigest as string,
+                digest: result.data.pin.rootDigest,
                 ...(typeof result.data.head === 'number' ? { head: result.data.head } : {}),
-                pin: { rootDigest: result.data.pin.rootDigest as string },
+                pin: { rootDigest: result.data.pin.rootDigest },
               },
             };
           }
-          return { ok: false, reason: 'invalid' };
+          return { ok: false, reason: 'uncertain' };
         }
         return {
           ok: true,
           status: result.status,
           result: {
-            digest: result.data.digest as string,
+            digest: result.data.digest,
             ...(typeof result.data.head === 'number' ? { head: result.data.head } : {}),
           },
         };
@@ -236,10 +237,11 @@ export function definitionPublicationNative(
           { type, labels: { en: type } },
           { headers: writeHeaders(authorization, key) },
         );
-        if ((result.status !== 200 && result.status !== 201) || !record(result.data) || !record(result.data.subject))
-          return { ok: false, reason: failureOf(result) };
+        if (result.status >= 500) return { ok: false, reason: 'uncertain' };
+        if (result.status !== 200 && result.status !== 201) return { ok: false, reason: failureOf(result) };
+        if (!record(result.data) || !record(result.data.subject)) return { ok: false, reason: 'uncertain' };
         const id = result.data.subject.id;
-        return typeof id === 'string' ? { ok: true, id } : { ok: false, reason: 'invalid' };
+        return typeof id === 'string' ? { ok: true, id } : { ok: false, reason: 'uncertain' };
       } catch {
         return { ok: false, reason: 'uncertain' };
       }

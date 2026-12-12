@@ -29,6 +29,10 @@ function fixture(canConfirm: boolean) {
 async function compare(canvasElement: HTMLElement, comparison: ReturnType<typeof personComparisonFixture>) {
   const canvas = within(canvasElement);
   const region = await canvas.findByRole('region', { name: m.person_review_title() });
+  const personLink = canvas.getByRole('link', { name: m.person_review_title() });
+  expect(personLink).toHaveAttribute('href', '#provider-person-review');
+  const queueLink = canvas.getByRole('link', { name: m.prq_return_to_queue() });
+  expect(queueLink).toHaveAttribute('href', '#provider-review-queue');
   const view = within(region);
   for (const [index, original] of comparison.originals.entries()) {
     const group = within(view.getByRole('group', { name: index === 0 ? /^Bangumi/ : /^VNDB/ }));

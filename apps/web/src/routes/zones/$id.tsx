@@ -92,7 +92,7 @@ function ZoneHomeRoute() {
 
         const heading = zonePageTitle(page.zone, '', locale);
         return (
-          <ZoneShell zone={page.zone} locale={locale}>
+          <ZoneShell zone={page.zone} locale={locale} directory={directory.kind === 'zones'}>
             <ZonePageSurface zone={page.zone} document={page.document}>
               {() => {
                 if (directory.kind === 'realms')
@@ -110,6 +110,7 @@ function ZoneHomeRoute() {
                       locale={locale}
                       page={directory.listing.page}
                       zoneId={id}
+                      {...(cursor ? { compositionCursor: cursor } : {})}
                       heading={heading}
                       {...(directoryCursor ? { cursor: directoryCursor } : {})}
                       {...(primaryLanguage ? { primaryLanguage } : {})}
