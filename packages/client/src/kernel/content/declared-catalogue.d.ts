@@ -441,5 +441,6 @@ export declare function contentDeclaredEvents(): Readonly<{
         disclosureId: Type.TString;
         catalogueId: Type.TString;
     }>;
+    'com.rezics.content.thread.reply-lock.changed.v1': Type.TObject<{}>;
     'com.rezics.content.thread.accepted-answer.changed.v1': Type.TObject<{}>;
 }>;
