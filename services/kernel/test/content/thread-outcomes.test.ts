@@ -102,6 +102,7 @@ test('checkGrowth proves the declared three-scale machine-independent bound', as
     try {
       const report = await checkGrowth(database, {
         name: 'content.thread.create',
+        captureMode: 'cost-folded',
         scales: [32, 256, 2048],
         bounds: { rows: 'constant', statements: 'constant', blocks: 'logarithmic' },
         grow: async (db, scale, previous) => {

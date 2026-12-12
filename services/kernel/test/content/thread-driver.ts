@@ -318,6 +318,8 @@ export async function openMeasuredThreadCreate(database: { url: string; pool: Pg
     const referenceKeys = { current: 1, keys: new Map([[1, crypto.getRandomValues(new Uint8Array(32))]]) };
     const clock = () => new Date();
     let nativeAuth: AuthService;
+    const { createAccess } = await import('../../src/access/index.ts');
+    let access!: ReturnType<typeof createAccess>;
     const kernel = createKernel({
       requestDeadlineMs: TEST_REQUEST_DEADLINE_MS,
       receiptKeys: testReceiptKeys(),
@@ -326,20 +328,24 @@ export async function openMeasuredThreadCreate(database: { url: string; pool: Pg
       tokens: tokenKeys,
       clock,
       content: { cursorNow: () => clock().getTime() },
-      access: () => access,
+      // Keep the mounted current-buyer and Realm readers on the observed pool.
+      access: (config) =>
+        createAccess({
+          ...config,
+          auth: {
+            issuer,
+            audience: AUDIENCE,
+            jwksUrl: `${issuer}/.well-known/jwks.json`,
+            fetch: (input, init) => nativeAuth.handler(new Request(input, init)),
+          },
+        }),
+      onAccessReady(ready) {
+        access = ready;
+      },
       writeRate: createWriteRateLimiter({ secret: crypto.randomUUID() + crypto.randomUUID(), overrides: '{}' }),
       ratePeer: () => '127.0.0.1',
     });
     const actions = actionCatalogue(kernel);
-    const access = (await import('../../src/access/index.ts')).createAccess({
-      actions,
-      auth: {
-        issuer,
-        audience: AUDIENCE,
-        jwksUrl: `${issuer}/.well-known/jwks.json`,
-        fetch: (input, init) => nativeAuth.handler(new Request(input, init)),
-      },
-    });
     const proofs = createNativeWorkflowProofPorts({ database: authPool });
     const bindings = createNativeAccountBindings({
       pool: database.pool,

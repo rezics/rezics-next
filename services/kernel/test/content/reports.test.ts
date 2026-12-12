@@ -7,6 +7,7 @@ import { fromPlainText } from '@rezics/document';
 import type { Pool } from 'pg';
 import { PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
+import { receiptKeyCandidates, receiptKeysFor } from '../../src/command/receipt-key.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { IdempotencyConflictError, principalCommandIdentity } from '../../src/command/command.ts';
 import { createThread } from '../../src/content/commands.ts';
@@ -367,11 +368,18 @@ test('anonymous UUIDv4 receipt replay and digest conflict use shared pipeline', 
   const row = await nativeReport(first.value.reportId);
   expect(row.reporter_account_id).toBeNull();
   expect(JSON.stringify(row)).not.toContain('one-use-proof-');
+  const { principal } = principalCommandIdentity(anonymous);
+  const candidates = receiptKeyCandidates(
+    receiptKeysFor(system.database.pool),
+    'content.report.create',
+    principal,
+    key,
+  );
   const receipt = await system.database.pool.query(
     `SELECT principal_kind,principal_id,response FROM core.receipt
      WHERE partition_no=$1 AND principal_kind='anonymous' AND principal_id=$2
-       AND command_kind='content.report.create' AND idempotency_key=$3`,
-    [partitionOf(routeOf(first.value.reportId)!), '00000000-0000-0000-0000-000000000000', key],
+       AND command_kind='content.report.create' AND idempotency_key=ANY($3::text[])`,
+    [partitionOf(routeOf(first.value.reportId)!), principal.id, candidates],
   );
   expect(receipt.rows).toEqual([
     { principal_kind: 'anonymous', principal_id: '00000000-0000-0000-0000-000000000000', response: first.value },
@@ -634,6 +642,7 @@ test('checkGrowth proves the declared three-scale machine-independent bound', as
   try {
     const report = await checkGrowth(db, {
       name: 'report create, reverse projection and bounded reporter and moderator inspection',
+      captureMode: 'cost-folded',
       scales: [32, 256, 2048],
       bounds: { rows: 'constant', statements: 'constant', blocks: 'logarithmic' },
       grow,
