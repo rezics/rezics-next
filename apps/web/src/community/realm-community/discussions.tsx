@@ -17,6 +17,7 @@ import { DiscussionFilters } from '../../threads/discussion-filters';
 import { DiscussionQuestionEntry } from '../../threads/discussion-question-entry';
 import { ConversationKind } from '../../threads/conversation-presentation';
 import { StartDiscussion } from '../../threads/discussion-start';
+import { DiscussionWatchEntry } from '../../threads/discussion-watch-entry';
 import { QuestionStatus } from '../../threads/question-status';
 import { threadLocation } from '../../threads/thread-href';
 import { realmDiscussionsHref, realmPlace, type RealmDiscussionSearch } from './discussion-address';
@@ -168,6 +169,7 @@ export function RealmDiscussions({ realmId, search }: { realmId: string; search:
             </PageHeading>
             {page.state === 'ready' ? (
               <>
+                <DiscussionWatchEntry placeId={realmId} returnTo={returnHref} />
                 <DiscussionQuestionEntry placeId={realmId} />
                 <StartDiscussion placeId={realmId} returnTo={returnHref} current={resultCurrent} />
               </>

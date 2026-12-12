@@ -22,6 +22,7 @@ import { DiscussionQuestionEntry } from '../threads/discussion-question-entry';
 import { DiscussionRows } from '../threads/discussion-rows';
 import { SavedDiscussions } from '../threads/saved-discussions';
 import { StartDiscussion } from '../threads/discussion-start';
+import { DiscussionWatchEntry } from '../threads/discussion-watch-entry';
 import {
   discussionSearch,
   discussionWindowHref,
@@ -163,7 +164,12 @@ function GlobalDiscussions() {
                   : undefined
               }
             />
-            {state === 'ready' ? <DiscussionQuestionEntry placeId={PAGE_GLOBAL_CONTEXT} /> : null}
+            {state === 'ready' && !updating ? (
+              <>
+                <DiscussionWatchEntry placeId={PAGE_GLOBAL_CONTEXT} returnTo={returnHref} />
+                <DiscussionQuestionEntry placeId={PAGE_GLOBAL_CONTEXT} />
+              </>
+            ) : null}
             <StartDiscussion placeId={PAGE_GLOBAL_CONTEXT} returnTo={returnHref} />
           </div>
         ) : null}
