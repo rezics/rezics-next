@@ -15,6 +15,10 @@ export async function adoptCharacter(driver: CommunityDriver, actor: Account, su
     { method: 'POST', actor, path: '/v1/realms', body: { title, visibility: 'public', contextId: context.id } },
     201,
   );
+  return publishCharacter(driver, actor, subjectId, realm);
+}
+
+export async function publishCharacter(driver: CommunityDriver, actor: Account, subjectId: string, realm: Realm) {
   const submit = performance.now();
   const { publication } = await characterRequest<{ publication: Publication }>(
     driver,

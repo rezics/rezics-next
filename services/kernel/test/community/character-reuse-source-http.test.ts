@@ -1,4 +1,6 @@
 import { afterAll, expect, test } from 'bun:test';
+import type { Command, Realm } from '../../../../specs/community-driver.ts';
+import type { Subject } from '../../../../specs/semantic-driver.ts';
 import { settleJourneyEffects } from '../performance/support/settle-journey-effects.ts';
 import { bootstrapProfile } from '../../src/presentation/profiles.ts';
 import { platformProfile } from '../../src/presentation/setup.ts';
@@ -11,7 +13,7 @@ import {
   readCharacter,
   selectStatement,
 } from './character-journey.ts';
-import { adoptCharacter } from './character-realm.ts';
+import { adoptCharacter, publishCharacter } from './character-realm.ts';
 import { closeCommunityDrivers, communityFixtureRuntime, createCommunityDriver, worker } from './community-driver.ts';
 
 afterAll(closeCommunityDrivers);
@@ -63,7 +65,40 @@ test('withdrawing cited support hides that evidence in all readings without chan
   const { candidate, revision } = results[0]!.value;
   expect(await readCharacter(driver, characterId)).toMatchObject({ sourceRecords: [] });
   await selectStatement(driver, characterId, subjectOwner, GLOBAL_CONTEXT, candidate, property);
-  const first = await adoptCharacter(driver, owner, characterId, 'Reading club');
+  // The encyclopedia entry is already usable when the organizer founds a community without a catalogue.
+  const { realm: club } = await characterRequest<{ realm: Omit<Realm, 'contextId'> & { contextId: null } }>(
+    driver,
+    { actor: owner, method: 'POST', path: '/v1/realms', body: { title: 'Reading club', visibility: 'public' } },
+    201,
+  );
+  expect(club.contextId).toBeNull();
+  const path = `/v1/realms/${club.realmId}`;
+  await characterRequest(
+    driver,
+    { actor: owner, method: 'POST', path: path + '/publications', body: { subjectId: characterId } },
+    403,
+  );
+  const { context } = await characterRequest<{ context: { id: string } }>(
+    driver,
+    { actor: owner, method: 'POST', path: '/v1/contexts', body: { labels: { en: club.title } } },
+    201,
+  );
+  const configure: Command = {
+    actor: owner,
+    method: 'PATCH',
+    path,
+    body: { contextId: context.id },
+    key: JSON.stringify(crypto.randomUUID()),
+    ifMatch: JSON.stringify(club.headRevisionId),
+  };
+  const configured = await characterRequest<{ realm: Realm }>(driver, configure);
+  expect(configured.realm).toMatchObject({
+    realmId: club.realmId,
+    contextId: context.id,
+    predecessor: club.headRevisionId,
+  });
+  expect(await characterRequest(driver, configure)).toEqual(configured);
+  const first = await publishCharacter(driver, owner, characterId, configured.realm);
   const second = await adoptCharacter(driver, owner, characterId, 'Character archive');
   await selectStatement(driver, characterId, owner, second.realm.contextId, candidate, property);
   await settleJourneyEffects();
@@ -90,14 +125,24 @@ test('withdrawing cited support hides that evidence in all readings without chan
       );
       if (!withdrawn) expect(explanation).toMatchObject({ change: { candidate, reading: { selected: true } } });
       else checkEvidence(explanation);
-      checkEvidence(
-        await characterRequest(driver, {
+      for (const realm of [undefined, first.realm, second.realm]) {
+        const page = await characterRequest<{
+          context?: { id: string };
+          reads: Record<string, { status: number; body?: { subject?: Subject } }>;
+        }>(driver, {
           actor,
           method: 'POST',
           path: '/v1/pages:read',
-          body: { target: { subject: characterId }, languages: ['zh-Hant'] },
-        }),
-      );
+          body: { target: { subject: characterId, ...(realm && { realm: realm.realmId }) }, languages: ['zh-Hant'] },
+        });
+        if (realm) expect(page.context?.id).toBe(realm.contextId);
+        const entry = Object.values(page.reads).find(
+          ({ status, body }) => status === 200 && body?.subject?.id === characterId,
+        )?.body?.subject;
+        expect(entry?.context).toBe(realm?.contextId ?? GLOBAL_CONTEXT);
+        expect(entry?.statements[aliasProperty]?.map(({ id }) => id)).toEqual([statementId]);
+        checkEvidence(page);
+      }
       for (const context of [GLOBAL_CONTEXT, first.realm.contextId, second.realm.contextId]) {
         const current = await readCharacter(driver, characterId, actor, context);
         expect(current.statements[aliasProperty]![0]!.id).toBe(statementId);
