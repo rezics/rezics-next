@@ -10,7 +10,7 @@ import { useOwnVotesCurrentOrigin } from './current-origin';
 import { OwnVotesDeparture, type OwnVotesDepartureControl, type OwnVotesDepartureRef } from './departure';
 import { OwnVoteEditor, type OwnVoteFeedback } from './editor';
 import { indexOwnVotes, removeOwnVote, replaceOwnVote, votePairKey, type VotePair } from './inventory';
-import { createOwnVoteIntent, isAdmittedVoteAction, type OwnVoteIntent } from './intent';
+import { createOwnVoteIntent, isAdmittedVoteAction, validOwnVoteUnits, type OwnVoteIntent } from './intent';
 import type { OwnVoteReadback } from './readback';
 import { OwnVotesInspection } from './inspection';
 import {
@@ -24,6 +24,18 @@ import {
 
 type Execute = (input: { data: OwnVoteIntent }) => Promise<Awaited<ReturnType<typeof executeOwnVoteIntent>>>;
 type Review = (input: { data: { intent: OwnVoteIntent; after: 'REVIEW' } }) => Promise<OwnVoteReadback>;
+
+function matchesVoteObservation(entry: OwnVoteEntry, read: Extract<OwnVoteReadback, { kind: 'current' }>) {
+  return (
+    read.revision <= 2_147_483_647 &&
+    validOwnVoteUnits(read.units, entry.question.scale) &&
+    Number.isFinite(Date.parse(read.at)) &&
+    (read.revision > entry.own.revision ||
+      (read.revision === entry.own.revision &&
+        read.units === entry.own.units &&
+        Date.parse(read.at) === Date.parse(entry.own.at)))
+  );
+}
 
 export function CurrentViewerOwnVotesPage({
   initial,
@@ -436,7 +448,7 @@ export function OwnVotesWorkspace({
       setBusy(false);
       if (result.kind === 'acknowledged') {
         const readback = result.readback;
-        if (readback.kind === 'current') {
+        if (readback.kind === 'current' && matchesVoteObservation(activeEntry, readback)) {
           replaceFromReadback(readback, active);
           if (active.method === 'PUT' && readback.units === active.body?.units) {
             setFeedback({ kind: 'saved' });
@@ -509,7 +521,7 @@ export function OwnVotesWorkspace({
       const result = await review({ data: { intent: active, after: 'REVIEW' } });
       if (!ownsResult()) return;
       setBusy(false);
-      if (result.kind === 'current') {
+      if (result.kind === 'current' && matchesVoteObservation(activeEntry, result)) {
         replaceFromReadback(result, active);
         if (!wasUncertain) {
           setFeedback({ kind: 'review-current', value: result.units });

@@ -670,7 +670,7 @@ export function ThreadPage() {
           isCurrent={isCallbackCurrent}
         >
           <ThreadReading
-            key={id}
+            key={JSON.stringify([id, cursor, post])}
             page={page}
             readAuthority={readScope}
             historyReadAuthority={historyReadAuthority}

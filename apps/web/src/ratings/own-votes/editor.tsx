@@ -14,7 +14,7 @@ import {
 } from '@rezics/ui/shadcn/alert-dialog';
 import type { OwnVoteEntry } from './types';
 import { m } from '../../paraglide/messages.js';
-import { ownVoteScale } from './presentation';
+import { ownVoteReviewComparison, ownVoteScale } from './presentation';
 import { isAdmittedVoteAction } from './intent';
 
 export type OwnVoteFeedback =
@@ -82,6 +82,14 @@ export function OwnVoteEditor({
       editor.focus();
     wasEditing.current = editing;
   }, [editing]);
+  const comparison =
+    !busy &&
+    (!feedback ||
+      feedback.kind === 'saved' ||
+      feedback.kind === 'review-current' ||
+      feedback.kind === 'review-pending')
+      ? ownVoteReviewComparison(entry, locale)
+      : null;
   const parsedDraft = draft === '' ? Number.NaN : Number(draft);
   const validDraft =
     Number.isSafeInteger(parsedDraft) &&
@@ -221,6 +229,8 @@ export function OwnVoteEditor({
           {entry.targetId} · {entry.questionId}
         </p>
       </details>
+
+      {comparison ? <p className="text-sm tabular-nums">{comparison}</p> : null}
 
       <AlertDialog open={confirmingClear && canClear} onOpenChange={setConfirmingClear}>
         <AlertDialogContent>
