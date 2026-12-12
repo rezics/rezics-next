@@ -3,7 +3,7 @@ import { useLocation } from '@tanstack/react-router';
 import { ContentItem } from '@rezics/ui/content-item';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { ArrowLeft, UsersRound } from 'lucide-react';
+import { ArrowLeft, Shapes } from 'lucide-react';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { FeedRows } from '../../features/feed/feed-results';
 import { m } from '../../paraglide/messages.js';
@@ -150,11 +150,11 @@ export function RealmDiscussions({ realmId, search }: { realmId: string; search:
             {page.hasCatalogue ? (
               <a
                 href={realmViewHref(home, 'categories')}
-                data-history-return-key="characters"
+                data-history-return-key="categories"
                 className={buttonVariants({ variant: 'ghost', size: 'sm', className: 'pointer-coarse:min-h-11' })}
               >
-                <UsersRound aria-hidden="true" />
-                {m.character_person_characters()}
+                <Shapes aria-hidden="true" />
+                {m.realm_view_categories()}
               </a>
             ) : null}
           </nav>
