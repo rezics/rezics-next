@@ -14,7 +14,7 @@ import { ClosedErrorPage } from '../../shell/closed';
 import { restoreHistoryReturnFocus } from '../../shell/history-return-focus';
 import { PageHeading } from '../../shell/page-heading';
 import { zoneRouteHref } from '../visit';
-import { ZoneReaderPath } from '../reader-path';
+import { DiscoveryHomeLink, DiscoverySpotlight } from '../../discovery/discovery-spotlight';
 import { ZoneDirectoryCard } from './card';
 import { validDirectoryLanguage } from './role';
 import './page.css';
@@ -51,6 +51,7 @@ function DirectoryLanguage({
             method="get"
             className="flex min-w-0 flex-wrap items-center gap-2"
           >
+            <input type="hidden" name="view" value="all" />
             {compositionCursor && <input type="hidden" name="cursor" value={compositionCursor} />}
             <NativeSelect
               id={id}
@@ -97,12 +98,14 @@ export function ZoneDirectoryPage({
   page,
   cursor,
   heading,
+  catalogue,
   onLanguageChange,
   ...directory
 }: DirectoryAddress & {
   page: DirectoryPage;
   cursor?: string;
   heading?: string;
+  catalogue: boolean;
   onLanguageChange: LanguageChange;
 }) {
   const router = useRouter();
@@ -112,7 +115,13 @@ export function ZoneDirectoryPage({
     if (root.current) restoreHistoryReturnFocus(router, 'zone-directory', root.current);
   }, [router, page]);
   const messages = { locale };
-  const title = heading ?? m.zone_directory_heading({}, messages);
+  const home = !catalogue && !cursor && !primaryLanguage;
+  const title = heading ?? (home ? m.following_kind_zone({}, messages) : m.zone_directory_heading({}, messages));
+  const entries = page.zones.map((zone) => (
+    <li key={zone.id} className="min-w-0 py-2">
+      <ZoneDirectoryCard zone={zone} locale={locale} />
+    </li>
+  ));
   const empty =
     page.next || cursor
       ? m.zone_directory_empty_page({}, messages)
@@ -126,7 +135,6 @@ export function ZoneDirectoryPage({
       className="@container mx-auto flex w-full min-w-0 max-w-6xl scroll-mt-32 flex-col pb-8"
       data-slot="zone-directory"
     >
-      {!zoneId && <ZoneReaderPath locale={locale} directory />}
       <header className="flex flex-col gap-4 pb-5 @min-[34rem]:flex-row @min-[34rem]:items-end @min-[34rem]:justify-between">
         <PageHeading
           data-history-return-heading
@@ -135,6 +143,7 @@ export function ZoneDirectoryPage({
         >
           {title}
         </PageHeading>
+        {!home && <DiscoveryHomeLink kind="zones" locale={locale} zoneId={zoneId} />}
         <DirectoryLanguage {...directory} onLanguageChange={onLanguageChange} />
       </header>
       <PublicResultWindow
@@ -144,13 +153,15 @@ export function ZoneDirectoryPage({
           page.zones.length
             ? {
                 kind: 'results',
-                rows: (
-                  <ul role="list" aria-label={title} className="grid gap-x-10 @min-[54rem]:grid-cols-2">
-                    {page.zones.map((zone) => (
-                      <li key={zone.id} className="min-w-0 border-t border-border/80 py-2">
-                        <ZoneDirectoryCard zone={zone} locale={locale} />
-                      </li>
-                    ))}
+                rows: home ? (
+                  <DiscoverySpotlight kind="zones" locale={locale} zoneId={zoneId} items={entries} />
+                ) : (
+                  <ul
+                    role="list"
+                    aria-label={title}
+                    className="grid gap-x-10 @min-[54rem]:grid-cols-2 [&>li]:border-t [&>li]:border-border/80"
+                  >
+                    {entries}
                   </ul>
                 ),
               }
@@ -193,7 +204,7 @@ function DirectoryPageLink({
     variant: cursor ? 'default' : 'outline',
     className: 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere',
   });
-  const filter = primaryLanguage ? { primaryLanguage } : {};
+  const filter = primaryLanguage ? { primaryLanguage } : cursor ? {} : { view: 'all' as const };
   return zoneId ? (
     <Link
       to="/zones/$id"
@@ -237,7 +248,6 @@ export function ZoneDirectoryError({
   ) {
     return (
       <section className="mx-auto max-w-3xl space-y-4 py-6">
-        {!directory.zoneId && <ZoneReaderPath locale={directory.locale} directory />}
         <PageHeading>{m.zone_directory_heading({}, messages)}</PageHeading>
         <p role="alert" className="max-w-prose leading-7">
           {m.rw_zones_expired({}, messages)}

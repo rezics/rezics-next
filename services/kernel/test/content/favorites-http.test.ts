@@ -64,6 +64,64 @@ test('native private favorites preserve the owner’s notes and order through cu
     );
     expect(await page(owner)).toEqual({ entries: [], nextCursor: null });
 
+    const resource = { resourceKind: 'realm', resourceId: fixture.placeId };
+    const state = (actor: string) => get(actor, favorites + '/states?' + new URLSearchParams(resource));
+    await grant(owner, 'realm:read', { route: routeOf(fixture.placeId)!, id: fixture.placeId });
+    const saved = await call(owner, 'PUT', favorites + '/target', resource);
+    expect(saved.status).toBe(200);
+    expect(await call(owner, 'PUT', favorites + '/target', resource)).toMatchObject({
+      status: 200,
+      value: saved.value,
+    });
+    expect(await state(owner)).toMatchObject({ value: { resource: { ...resource, favoriteId: saved.value.id } } });
+    expect((await page(owner)).entries).toMatchObject([{ target: resource }]);
+
+    await grant(owner, 'gate:collections', PLATFORM_RESOURCE);
+    const create = async (title: string) => {
+      const response = await call(owner, 'POST', '/v1/collections', {
+        title,
+        description: 'Reference links',
+        visibility: 'private',
+      });
+      expect(response.status).toBe(201);
+      return response.value.collection.id as string;
+    };
+    const reading = await create('Reading');
+    const reference = await create('Reference');
+    const linked = { resourceKind: 'collection', resourceId: reference, collectionId: reading };
+    const inReading = '?collectionId=' + reading;
+    const inReference = '?collectionId=' + reference;
+    const inside = await call(owner, 'PUT', favorites + '/target', { ...resource, collectionId: reference });
+    expect(inside.status).toBe(200);
+    expect(inside.value.id).not.toBe(saved.value.id);
+    const link = await call(owner, 'PUT', favorites + '/target', linked);
+    expect(link.status).toBe(200);
+    expect((await call(owner, 'PUT', favorites + '/target', linked)).value).toEqual(link.value);
+    expect((await call(owner, 'PUT', favorites + '/target', { ...linked, collectionId: reference })).status).toBe(400);
+    expect((await get(peer, favorites + inReading)).status).toBe(404);
+    expect(await page(owner, inReading)).toMatchObject({
+      collectionId: reading,
+      entries: [
+        { id: link.value.id, target: { resourceKind: 'collection', resourceId: reference, title: 'Reference' } },
+      ],
+    });
+    expect((await get(owner, favorites + '/states?' + new URLSearchParams(linked))).value).toMatchObject({
+      collectionId: reading,
+      resource: { resourceKind: 'collection', resourceId: reference, favoriteId: link.value.id },
+    });
+    // No traversal into Reference. Removing the direct edge leaves both other locations intact.
+    expect((await remove(owner, link.value.id)).status).toBe(200);
+    expect((await page(owner, inReading)).entries).toEqual([]);
+    expect((await page(owner, inReference)).entries).toMatchObject([{ id: inside.value.id, target: resource }]);
+    expect((await page(owner)).entries).toMatchObject([{ id: saved.value.id, target: resource }]);
+    expect((await remove(owner, inside.value.id)).status).toBe(200);
+    expect((await page(peer)).entries).toEqual([]);
+    expect((await call(owner, 'PUT', favorites + '/target', { ...resource, threadId: fixture.placeId })).status).toBe(
+      400,
+    );
+    expect((await remove(owner, saved.value.id)).status).toBe(200);
+    expect(await state(owner)).toMatchObject({ value: { resource: { ...resource, favoriteId: null } } });
+
     const thread = await fixture.thread();
     const reply = await fixture.post(thread.id, author, thread.firstPost.id);
     const unrelated = await fixture.thread();

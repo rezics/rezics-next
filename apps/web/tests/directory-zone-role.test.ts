@@ -1,7 +1,13 @@
 import { expect, test } from 'bun:test';
 import { directoryZoneFixtureIdentity, directoryZoneFixtureIds } from '../src/kernel/fake/directory-zone-identity';
 import { type ReceivedZonePage } from '../src/zones/receive';
-import { admittedDirectoryZoneRole, directoryZoneSearch, zoneDirectorySearch } from '../src/zones/directory/role';
+import {
+  admittedDirectoryZoneRole,
+  directoryZoneSearch,
+  realmBrowseSearch,
+  zoneBrowseSearch,
+  zoneDirectorySearch,
+} from '../src/zones/directory/role';
 
 const env = {
   ZONES_DIRECTORY_ZONE_ID: directoryZoneFixtureIds.zones,
@@ -60,4 +66,18 @@ test('Zone composition continuation is separate from bounded directory continuat
     primaryLanguage: 'en',
   });
   expect(zoneDirectorySearch({ primaryLanguage: 'ZH-hant' })).toEqual({});
+});
+
+test('discovery and the full catalogue have distinct links without changing native window criteria', () => {
+  for (const parse of [zoneBrowseSearch, realmBrowseSearch, directoryZoneSearch]) {
+    expect(parse({})).toEqual({});
+    expect(parse({ view: 'all' })).toEqual({ view: 'all' });
+    expect(parse({ view: 'other' })).toEqual({});
+  }
+  expect(zoneBrowseSearch({ view: 'all', cursor: 'next', primaryLanguage: 'ja' })).toEqual({
+    cursor: 'next',
+    primaryLanguage: 'ja',
+  });
+  expect(realmBrowseSearch({ view: 'all', sort: 'trending' })).toEqual({ sort: 'trending' });
+  expect(zoneDirectorySearch({ view: 'all' })).toEqual({});
 });

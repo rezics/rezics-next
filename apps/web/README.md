@@ -763,9 +763,12 @@ account authority, and no bearer is injected into a browser.
 
 ### Storybook and page recordings
 
-The Book showcase groups pages by work under **Book → Works**. **Dream of the Red Chamber** opens the first
-folder with **Home**, Contents, Characters and Reviews. Each of the other classics has its own folder. The main
-reader and Books Zone use the shared
+The Book showcase opens at **Book → Works → Complete Book Overview** with a signed-in reader.
+Use **Editions and Translations** to compare translated editions, **Series and Reading Order** to follow
+volume links, and **Ratings and Reviews** to edit the same rating from either location. **Rate or write a review**
+opens at the Book invitation. **Write a Review** takes the reader to a dedicated page for that Book. Guests
+sign in before composing. Separate examples cover authors and similar books, manga chapters and volumes, long multilingual titles, missing metadata
+and large Web catalogues. The main reader and Books Zone use the shared
 [classics fixture](../../fixtures/literature/README.md). The showcase uses the application shell, released Book
 composition, real router and development fake transport. Named synthetic cases cover large catalogues and
 uncommon states, including 1,000 nested Web chapters, published volumes, manga chapters, shared chapter Posts
@@ -787,8 +790,8 @@ Canonical entries for the existing publisher:
 - Direct tabs: `pages-library-books--editions`, `--contents`, `--characters`, `--credits`, `--relations`,
   `--reviews`, `--discussion`, `--lists` and `--details` (each suffix uses the same `pages-library-books` prefix).
 - The edition return is `pages-library-books--edition-return`. The series return opens under
-  **Book → Works → The Tide Archive** at `pages-library-books--series-return`.
-- Named states for The Atlas of Borrowed Days include `pages-library-books--section-retry`,
+  **Book → Works → Series and Reading Order** at `pages-library-books--series-return`.
+- Named edition and rating states include `pages-library-books--section-retry`,
   `--permission-limited` and `--member-readback` (the same prefix applies).
 - The Books Zone index is `pages-books-catalogue--anonymous-browse`. Global Book results are under
   **Discover → Search → Book Results** at `pages-books-catalogue--complete-book-list`. The Book Library visit
@@ -822,8 +825,9 @@ their preserved continuation and retry assertions run in `pages-discovery-home--
 Ordinary Library Following and Progress readiness also leaves focus, menus and pointer state alone. Following's
 keyboard menu assertions live at `pages-library-following--keyboard-menu-interaction`; its action-specific menu
 and removal examples retain their named workflows.
-`src/stories/book/works/the-atlas-of-borrowed-days.stories.tsx` retains complete tab navigation, Back/Forward, continuation, identity
-returns, failed-section retry and personal readback in its interaction scenarios. `tests/book-showcase.test.ts`
+The [edition examples](src/stories/book/works/the-atlas-of-borrowed-days.stories.tsx) retain tab navigation,
+Back/Forward, continuation, edition returns and retry. The [rating examples](src/stories/book/works/ratings-and-reviews.stories.tsx)
+exercise personal readback, review filtering and recovery. `tests/book-showcase.test.ts`
 pins transport, released views, locale readback and isolation across retired visits. The dev verifier runs these
 acceptance assertions and manual keyboard, phone and desktop review after landing; source work does not run browsers,
 screenshots or a navigation/resize matrix.

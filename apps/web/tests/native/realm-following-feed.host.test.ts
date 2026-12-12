@@ -31,6 +31,13 @@ nativeBeforeAll(lifecycle, bundledWebFixtureTimeoutMs + 120_000, async () => {
   auth = await startAuthStack(stack);
   await write('governor', '/v1/platform/exposure/personal_library:open');
   await write('governor', '/v1/platform/exposure/reading_progress:open');
+  const reader = await stack.authPersona('alice');
+  await write('governor', '/v1/grants', {
+    resource: PLATFORM_RESOURCE,
+    subject: { kind: 'account', id: reader.accountId },
+    actions: ['gate:content_favorites'],
+    valid: '(,)',
+  });
   const { accountId } = await stack.authPersona('bob');
   const key = fixtureKey();
   await nativeFollowingJson(stack, 'governor', `/v1/accounts/${accountId}:setRateTier`, {
@@ -164,14 +171,16 @@ nativeTest(
     });
     const save = row.locator('button[data-slot="feed-save"]');
     const cardMenu = row.getByRole('button', { name: 'More actions', exact: true });
-    const favorites = home.getByRole('dialog', { name: 'Favorites', exact: true });
+    const picker = home.getByRole('dialog', { name: m.favorites_save_to({}, en), exact: true });
     const watch = home.getByRole('dialog', { name: 'Watch', exact: true });
     for (let attempt = 0; attempt < 2; attempt++) {
       await save.press('Enter');
-      await browserExpect(favorites).toBeVisible();
-      await browserExpect(favorites).toContainText(title);
-      await home.keyboard.press('Escape');
-      await browserExpect(favorites).toBeHidden();
+      await browserExpect(picker).toBeVisible();
+      await browserExpect(picker.getByRole('radio', { name: m.favorites_heading({}, en) })).toBeChecked();
+      await browserExpect(picker.getByRole('button', { name: m.favorites_save({}, en), exact: true })).toBeEnabled();
+      if (attempt === 0) await home.keyboard.press('Escape');
+      else await picker.getByRole('button', { name: m.action_cancel({}, en) }).press('Enter');
+      await browserExpect(picker).toBeHidden();
       await browserExpect(save).toBeFocused();
 
       await cardMenu.press('Enter');
@@ -181,6 +190,26 @@ nativeTest(
       await home.keyboard.press('Escape');
       await browserExpect(watch).toBeHidden();
       await browserExpect(cardMenu).toBeFocused();
+    }
+
+    // The card saves the discussion. Its opening post remains a separate destination.
+    await save.click();
+    await picker.getByRole('button', { name: m.favorites_save({}, en), exact: true }).click();
+    await browserExpect(save).toBeFocused();
+    const discussion = await journey.context.newPage();
+    try {
+      await discussion.goto(new URL(threadLocation('en', { id: thread.id, title }), stack.web).href);
+      const header = discussion.locator('[data-slot="thread-reader-actions"] [data-slot="thread-save"]');
+      const opening = discussion.locator('[data-slot="feed-action-bar"] [data-slot="thread-save"]').first();
+      await browserExpect(header).toHaveAccessibleName(m.favorites_saved({}, en));
+      await browserExpect(opening).toHaveAccessibleName(m.favorites_save({}, en));
+      await header.press('Enter');
+      const edit = discussion.getByRole('dialog', { name: m.favorites_save_to({}, en) });
+      await edit.getByRole('button', { name: m.favorites_unsave({}, en), exact: true }).click();
+      await browserExpect(header).toBeFocused();
+      await browserExpect(header).toHaveAccessibleName(m.favorites_save({}, en));
+    } finally {
+      await discussion.close();
     }
 
     // Establish a fresh native read only after the item was positively observed.
@@ -428,9 +457,9 @@ nativeTest(
       const reads = await followingReads(start);
       const cursor = reads[0]?.cursor;
       expect(Boolean(cursor)).toBe(true);
-      expect(
-        isDeepStrictEqual(reads, [{ authenticated: true, method: 'GET', limit: '20', cursor, status: 200 }]),
-      ).toBe(true);
+      expect(isDeepStrictEqual(reads, [{ authenticated: true, method: 'GET', limit: '20', cursor, status: 200 }])).toBe(
+        true,
+      );
       const entry = {
         version: 1,
         origin: home.origin,

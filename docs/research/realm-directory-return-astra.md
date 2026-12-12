@@ -46,7 +46,7 @@ The existing native A receipt `mx0bnkpb-148927e3` covered public inventory, with
 and cursor behavior. The desktop and phone Storybook journeys now specify a Tab/Enter activation on the
 second Popular window, the canonical Space, and the same sort, window and focused row after Back. The direct
 story also checks the exact number of returning discovery reads. These are routed fixtures.
-[Direct story](../../apps/web/src/stories/realms/directory/realm-directory.stories.tsx) · [Configured Zone story](../../apps/web/src/stories/realms/directory/browse-realms.stories.tsx)
+[Direct and configured Zone stories](../../apps/web/src/stories/zones/discovery/realms.stories.tsx)
 
 The mounted return cases exercise the production result rows, router history and query observer with
 controlled discovery responses. The original read sequence was first page, second page, first page. After

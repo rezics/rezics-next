@@ -12,9 +12,13 @@ For a complete product structure, use the [reference-led design guide](reference
 Use the installed shared component for each standard control in routes and Storybook. Add missing behavior
 at the component owner. Features supply content, labels, state and destinations.
 
-Use the shared resource More actions control in detail headers, feed cards and Realm and Zone directory cards.
+The global or replacement header owns navigation, search and account controls. The hero introduces
+the current resource. Place its toolbar in the hero, with a transparent More trigger at the upper right.
+A toolbar can distribute actions across placements. A Book keeps reading, shelf and personal rating
+under the cover. A Zone keeps the toolbar in the inline masthead even when compact navigation takes over.
+Use the shared resource More actions control in these toolbars, feed cards and Realm and Zone catalogue cards.
 Supply the exact disclosed resource identity, its admitted copy destination, current visit and optional actions.
-Copy link comes first when sharing is admitted. The primary Report comes last when the report target and
+Copy link comes first when sharing is admitted. Save or Unsave targets the same resource through Favorites. The primary Report comes last when the report target and
 verification are available. Both use shared icons. Context or type-specific actions belong between them.
 
 Subject cards and detail pages report the Subject. A Subject opened inside a Zone keeps that identity and copies

@@ -8,7 +8,9 @@ supplies neither. Opening a row takes the reader to the Realm for current partic
 
 ## Public directory
 
-The direct and configured Zone routes share one directory. Keep the selected order alongside the results,
+The direct and configured routes share the [discovery home and full catalogue](../../../../../docs/zones.md#public-directory).
+Popular and Trending open the selected ranking. All Realms returns to the unranked catalogue.
+Keep the selected order alongside the results,
 show the UTC period for ranked orders and disclose qualification through the help control. Keep the compact
 heading and ranking help in embedded Search. Both use the same primary identity link and independent
 resource actions. Image credits belong on [About](../realm-page-lifetime.md#public-page-composition).
@@ -44,5 +46,5 @@ At 390 and 1440 pixels, follow a ranked continuation and return by keyboard to t
 Check a withdrawn row, a closed response, a long name, a withheld destination and a cancelled leave review.
 Open guest creation and dismiss the account dialog. As a signed-in reader, keep a draft on attempted
 departure, select a readable Context and check the protected Realm receipt. The
-[directory](../../stories/realms/directory/realm-directory.stories.tsx), [membership](../../stories/realms/your-realms/my-realms-current-entry.stories.tsx)
+[directory](../../stories/zones/discovery/realms.stories.tsx), [membership](../../stories/realms/your-realms/my-realms-current-entry.stories.tsx)
 and [setup](../../stories/community/spaces/space-setup.stories.tsx) stories use isolated fixtures.

@@ -7,7 +7,8 @@ import type { CommunityEntry, SubjectCommunity } from '../src/features/pages/sub
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
-const { BookRatingsAuthoring } = await import('../src/features/pages/book-ratings-authoring');
+const { BookRatingProvider, BookRatingsAuthoring, BookPersonalRating } =
+  await import('../src/features/pages/book-ratings-authoring');
 const { bookStarUnits } = await import('../src/features/pages/book-rating-stars');
 const { RatingControlView } = await import('../src/features/pages/rating-control');
 const { GLOBAL, QUESTION } = await import('../src/features/pages/subject-ratings');
@@ -70,12 +71,10 @@ function renderAuthoring(session: 'signed-in' | 'signed-out', entry?: CommunityE
             }}
           >
             <SubjectCommunityContext.Provider value={community}>
-              <BookRatingsAuthoring
-                subjectId={subjectId}
-                subjectTitle="The Atlas of Borrowed Days"
-                locale="en"
-                returnTo={returnTo}
-              />
+              <BookRatingProvider subjectId={subjectId} locale="en" returnTo={returnTo}>
+                <BookPersonalRating />
+                <BookRatingsAuthoring subjectId={subjectId} locale="en" returnTo={returnTo} />
+              </BookRatingProvider>
             </SubjectCommunityContext.Provider>
           </RatingsContext.Provider>
         </RatingControlContext.Provider>
@@ -94,19 +93,46 @@ test('guests can sign in to rate or review the displayed Book', () => {
   });
   const document = renderedDocument(html);
   const links = Array.from(document.querySelectorAll('a[href^="/auth/sign-in?"]'));
-  expect(links).toHaveLength(2);
-  expect(links.some((link) => link.getAttribute('href')?.includes(encodeURIComponent(returnTo)))).toBe(true);
-  expect(links.some((link) => link.textContent?.includes('Write a review'))).toBe(true);
+  expect(links).toHaveLength(3);
+  const ratings = links.filter((link) => link.textContent?.includes('Rate this book'));
+  expect(ratings).toHaveLength(2);
+  for (const rating of ratings) {
+    expect(rating.getAttribute('href')).toContain(encodeURIComponent(returnTo));
+    expect(rating.querySelectorAll('[data-slot=book-rating-star]')).toHaveLength(5);
+  }
+  const section = document.querySelector('#book-ratings-and-reviews')!;
+  expect(section.querySelector('h2')?.textContent).toBe('Ratings & Reviews');
+  expect(section.querySelector('h3')?.textContent).toBe('What do you think?');
+  expect(section.querySelector('[data-slot=avatar-fallback] svg')).not.toBeNull();
+  const invitation = section.querySelector('[data-slot=book-ratings-actions]')!;
+  expect(invitation.querySelectorAll('[data-slot=book-rating-star]')).toHaveLength(5);
+  const link = invitation.querySelector('[data-slot=book-write-review]')!;
+  expect(link.textContent).toBe('Write a Review');
+  const signIn = new URL(link.getAttribute('href')!, 'https://rezics.invalid');
+  expect(signIn.pathname).toBe('/auth/sign-in');
+  const composer = new URL(signIn.searchParams.get('return_to')!, signIn);
+  expect(composer.pathname).toBe(`/en/subjects/${subjectId}/publish/${GLOBAL}/review`);
+  expect(composer.searchParams.get('returnTo')).toBe(`${returnTo}#subject-community-reviews`);
 });
 
-test('Book authoring uses the native place and Subject, and requires current publication advice', () => {
+test('Book review invitations target the current place directly and preserve the regional return', () => {
   const entry = { state: 'current', policy: { title: 'Reviews', revision: '1' }, action: 'allowed' } as const;
-  const allowed = renderAuthoring('signed-in', entry, boardId);
-  expect(allowed).toContain(`/en/subjects/${subjectId}/publish/${boardId}/review`);
-  expect(allowed).not.toContain('audienceId');
-  expect(renderAuthoring('signed-in', { ...entry, action: 'denied' })).not.toContain('Write a review');
-  expect(renderAuthoring('signed-in', { state: 'concealed' })).not.toContain('Write a review');
-  expect(renderAuthoring('signed-out', undefined)).not.toContain('Write a review');
+  for (const place of [GLOBAL, boardId]) {
+    const document = renderedDocument(renderAuthoring('signed-in', entry, place));
+    const link = document.querySelector('a[data-slot=book-write-review]')!;
+    const composer = new URL(link.getAttribute('href')!, 'https://rezics.invalid');
+    expect(composer.pathname).toBe(`/en/subjects/${subjectId}/publish/${place}/review`);
+    expect(composer.searchParams.has('audienceId')).toBe(false);
+    expect(composer.searchParams.get('returnTo')).toBe(
+      `${returnTo}${place === GLOBAL ? '' : '?realm=' + place}#subject-community-reviews`,
+    );
+    expect(document.querySelector('textarea, #review-realm-heading')).toBeNull();
+  }
+  const guest = renderedDocument(renderAuthoring('signed-out', entry));
+  expect(guest.querySelector('a[data-slot=book-write-review]')?.getAttribute('href')).toStartWith('/auth/sign-in?');
+  expect(renderAuthoring('signed-in', { ...entry, action: 'denied' })).not.toContain('book-write-review');
+  expect(renderAuthoring('signed-in', { state: 'concealed' })).not.toContain('book-write-review');
+  expect(renderAuthoring('signed-out', undefined)).not.toContain('book-write-review');
 });
 
 test('five Book stars represent valid native choices and retain an exact current rating and clear action', () => {

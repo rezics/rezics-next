@@ -18,6 +18,7 @@ import { draftFetch, PostComposer } from './composer';
 import { NewPostTemplate } from '../templates/insert-launch';
 import { publicationWritingScope } from './publication-writing-scope';
 import { ReviewFields } from './review-fields';
+import { ReviewDestination } from '../subject/write-review';
 import type { StartedThread, VoteCitation } from './post-writes';
 import type { ThreadPublication, ThreadComposerDestination } from './new-thread-read';
 import { RelatedDiscussions } from './new-thread-related';
@@ -329,14 +330,34 @@ function NewThreadEditor({
         <article
           className={`mx-auto w-full min-w-0 space-y-5 text-foreground wrap-anywhere ${hasRules ? 'max-w-6xl' : 'max-w-3xl'}`}
         >
-          <header className="min-w-0 space-y-2">
+          <header className={review ? 'min-w-0 space-y-3 border-b pb-4' : 'min-w-0 space-y-2'}>
             {bound && origin.returnTo ? <CompositionReturn href={origin.returnTo} meeting={!!meeting} /> : null}
-            <PageHeading>{heading}</PageHeading>
+            <PageHeading className={review ? 'font-serif' : ''}>{heading}</PageHeading>
+            {review && bound && origin.subjectRoot && (
+              <p
+                data-slot="review-selected-subject"
+                className="text-xl font-medium text-balance wrap-anywhere"
+                dir="auto"
+              >
+                {m.thread_review_details_selected_subject({ title: subjectTitle })}
+              </p>
+            )}
             {!bound || !lifetime.csrfToken ? <p role="status">{m.rw_drafts_read_only()}</p> : null}
             <dl className="flex min-w-0 flex-wrap gap-x-6 gap-y-1 text-sm">
               <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
                 <dt className="text-muted-foreground">{m.composition_destination_heading()}</dt>
-                <dd className="min-w-0 font-medium">{realm?.name === place ? realmLink : place}</dd>
+                <dd className="flex min-w-0 flex-wrap items-baseline gap-x-2 font-medium">
+                  {realm?.name === place ? realmLink : place}
+                  {review && editable && bound && origin.subjectRoot && (
+                    <ReviewDestination
+                      subjectId={origin.subjectRoot}
+                      subjectTitle={subjectTitle}
+                      locale={getLocale()}
+                      placeId={placeId}
+                      returnTo={origin.returnTo}
+                    />
+                  )}
+                </dd>
               </div>
               {realm && realm.name !== place ? (
                 <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
@@ -344,14 +365,10 @@ function NewThreadEditor({
                   <dd className="min-w-0 font-medium">{realmLink}</dd>
                 </div>
               ) : null}
-              {bound && origin.subjectRoot ? (
+              {!review && bound && origin.subjectRoot ? (
                 <div className="flex min-w-0 flex-wrap items-baseline gap-x-2" data-slot="discussion-root-subject">
-                  <dt className={review ? 'sr-only' : 'text-muted-foreground'}>
-                    {review ? m.thread_review_subject() : m.thread_discussion_subject()}
-                  </dt>
-                  <dd className="min-w-0 font-medium" data-slot={review ? 'review-selected-subject' : undefined}>
-                    {review ? m.thread_review_details_selected_subject({ title: subjectTitle }) : subjectTitle}
-                  </dd>
+                  <dt className="text-muted-foreground">{m.thread_discussion_subject()}</dt>
+                  <dd className="min-w-0 font-medium">{subjectTitle}</dd>
                 </div>
               ) : null}
             </dl>
@@ -391,6 +408,7 @@ function NewThreadEditor({
                       : undefined
                   }
                   opening={{
+                    review,
                     options,
                     retainedDraft: !bound,
                     context: !bound

@@ -171,8 +171,13 @@ for (const domain of ['book', 'game', 'anime'] as const) {
     if (domain === 'book') {
       expect(offered).toContain('editions');
       expect(offered).toContain('contents');
-      expect(header.querySelector('a[href="#book-ratings-and-reviews"]')).not.toBeNull();
-      expect(document.getElementById('book-ratings-and-reviews')).not.toBeNull();
+      expect(header.querySelectorAll('[data-slot=book-more-actions] button')).toHaveLength(1);
+      expect(header.querySelector('[data-slot=book-cover-rail] [data-slot=book-more-actions]')).toBeNull();
+      expect(header.querySelectorAll('[data-slot=subject-primary-actions] [data-slot=book-rating-star]')).toHaveLength(
+        5,
+      );
+      expect(document.querySelectorAll('#book-ratings-and-reviews [data-slot=book-rating-star]')).toHaveLength(5);
+      expect(headline.querySelectorAll('[data-slot=book-rating-mark]')).toHaveLength(5);
       expect(document.querySelector('[data-slot=book-details-disclosure] [data-slot=subject-list]')).not.toBeNull();
       expect(html).toContain('data-slot="literary-overview-destinations"');
       expect(html).toContain(`href="${hostedWorkLink(fixture)}"`);

@@ -11,17 +11,9 @@ import { atView } from './book-showcase-story';
 
 export const frontPageClassic = 'dream-of-the-red-chamber';
 
-export function ClassicBookStory({
-  book = frontPageClassic,
-  member = true,
-  view = 'overview',
-}: {
-  book?: string;
-  member?: boolean;
-  view?: View;
-}) {
+export function ClassicBookStory({ member = true, view = 'overview' }: { member?: boolean; view?: View }) {
   const locale = getLocale();
-  const id = classicBook(book).id;
+  const id = classicBook(frontPageClassic).id;
   const summary = classicSummary(id, locale);
   return (
     <PageStory
@@ -36,12 +28,12 @@ export function ClassicBookStory({
   );
 }
 
-export function classicBookReady(book = frontPageClassic, member = true) {
+export function classicBookReady(member = true) {
   return async (context: { canvasElement: HTMLElement }) => {
     await atView(context, 'overview');
     const canvas = within(context.canvasElement);
     const locale = getLocale();
-    const work = classicBook(book);
+    const work = classicBook(frontPageClassic);
     const summary = classicSummary(work.id, locale);
     const author = classicSummary(work.author.id, locale).label.value;
     await expect(await canvas.findByRole('heading', { level: 1, name: summary.label.value })).toBeVisible();

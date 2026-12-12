@@ -293,10 +293,11 @@ test('Book authoring preserves the mounted review region through Global publicat
   const expectedReturn = `${href}#subject-community-${node}`;
   const view = await surface('signed-in', { href, node });
   try {
-    await view.click(m.thread_review_write());
-    await view.click(m.rating_population_source_global());
-    expect(navigations).toHaveLength(1);
-    const composer = new URL(navigations[0]!, 'https://review.test');
+    const link = view.host.querySelector('a[data-slot="book-write-review"]')!;
+    expect(link.textContent).toBe(m.subject_book_review_write());
+    expect(view.host.querySelector('#review-realm-heading')).toBeNull();
+    expect(calls).toHaveLength(0);
+    const composer = new URL(link.getAttribute('href')!, 'https://review.test');
     expect(composer.pathname).toBe(`/en/subjects/${subjectId}/publish/${GLOBAL}/review`);
     expect(composer.searchParams.get('returnTo')).toBe(expectedReturn);
     expect(composer.searchParams.has('board')).toBe(false);

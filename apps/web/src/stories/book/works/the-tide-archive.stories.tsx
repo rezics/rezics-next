@@ -5,7 +5,7 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import { BookStory, atView, bookReady } from '../../support/book-showcase-story';
 
 const meta = {
-  title: 'Book/Works/The Tide Archive',
+  title: 'Book/Works/Series and Reading Order',
   id: 'catalogue-series-reading-visit',
   parameters: {
     layout: 'fullscreen',
@@ -44,7 +44,7 @@ export const SeriesReturnInteraction: Story = {
   name: 'Interaction · series → ordered Book → series',
   parameters: { __id: 'pages-library-books--series-return-interaction' },
   render: () => <BookStory subject="series" view="contents" realm />,
-  tags: ['interaction'],
+  tags: ['!dev', 'interaction'],
   play: async (context) => {
     const frameUrl = window.location.href;
     await atView(context, 'contents');

@@ -735,6 +735,7 @@ type PostComposerProps<T, Context> = {
   openingScope?: PublicationScope & { subjectId?: string };
   openingImages?: boolean;
   opening?: {
+    review?: boolean;
     options: ReactNode;
     context: string;
     recovery: WritingScope | null;
@@ -1488,11 +1489,13 @@ function PostComposerContent<T, Context = undefined>({
       </p>
     );
 
-  const bodyLabel = allowEmptyBody
-    ? m.thread_poll_optional_commentary()
-    : titleRequired
-      ? m.thread_new_body_label()
-      : m.thread_reply_label();
+  const bodyLabel = opening?.review
+    ? m.thread_review_body()
+    : allowEmptyBody
+      ? m.thread_poll_optional_commentary()
+      : titleRequired
+        ? m.thread_new_body_label()
+        : m.thread_reply_label();
   const editorSize = titleRequired ? 'thread-opening-editor' : 'thread-reply-editor';
   const fallbackSize = titleRequired ? 'thread-opening-fallback' : 'thread-reply-fallback';
   const composerTarget = replyTargetId ?? containerId ?? boardId;
@@ -1505,7 +1508,11 @@ function PostComposerContent<T, Context = undefined>({
       disabled={!ready || submitting || pendingUploads > 0 || storageChanged}
     >
       {submitting && opening ? <Spinner aria-hidden="true" role="presentation" /> : null}
-      {opening?.accountDraft ? m.thread_new_private_save() : m.thread_write_send()}
+      {opening?.accountDraft
+        ? m.thread_new_private_save()
+        : opening?.review
+          ? m.thread_review_publish()
+          : m.thread_write_send()}
     </Button>
   );
   return (

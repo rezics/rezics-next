@@ -21,6 +21,7 @@ import {
 } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale, localizeHref } from '../paraglide/runtime.js';
+import { FavoriteMenu } from '../favorites/menu';
 import { sessionQuery } from '../session/query';
 import { sendReport } from './actions';
 import { submittedReason } from './submission';
@@ -235,7 +236,7 @@ export function ResourceMoreActions({
   showCopyLink = true,
   commandLease,
   labels: actionLabels,
-  outlinedTrigger = false,
+  favoriteThreadId,
   sourceIsCurrent,
   waitingForReader = false,
   canStartReport = true,
@@ -255,7 +256,7 @@ export function ResourceMoreActions({
   /** Optional original native operation lease for a mounted contribution action. */
   commandLease?: OperationLease<'report'>;
   labels?: { moreActions: string; report: string };
-  outlinedTrigger?: boolean;
+  favoriteThreadId?: string;
   sourceIsCurrent?: () => boolean;
   /** A read can show public content before its session-bound actions are admitted. */
   waitingForReader?: boolean;
@@ -282,6 +283,7 @@ export function ResourceMoreActions({
     authority.fingerprint,
     target.kind,
     target.id,
+    favoriteThreadId ?? null,
     revisionId ?? null,
     profileVersion ?? null,
     manuscript,
@@ -299,14 +301,7 @@ export function ResourceMoreActions({
 
   if (!showCopyLink && !verification && !extraEntries?.length) return null;
   if (waitingForReader)
-    return (
-      <ContentActionTrigger
-        aria-busy
-        aria-label={actionLabels?.moreActions ?? m.report_more()}
-        disabled
-        outlined={outlinedTrigger}
-      />
-    );
+    return <ContentActionTrigger aria-busy aria-label={actionLabels?.moreActions ?? m.report_more()} disabled />;
 
   return (
     <ReportActionsVisit
@@ -325,7 +320,7 @@ export function ResourceMoreActions({
       shareTitle={shareTitle}
       canStartReport={canStartReport}
       actionLabels={actionLabels}
-      outlinedTrigger={outlinedTrigger}
+      favoriteThreadId={favoriteThreadId}
       sourceIsCurrent={sourceIsCurrent}
       {...(commandLease ? { commandLease } : {})}
       {...(extraEntries ? { extraEntries } : {})}
@@ -354,7 +349,7 @@ function ReportActionsVisit({
   showCopyLink,
   commandLease,
   actionLabels,
-  outlinedTrigger,
+  favoriteThreadId,
   sourceIsCurrent,
 }: {
   activeOwner: MutableRefObject<OwnerToken | null>;
@@ -369,7 +364,7 @@ function ReportActionsVisit({
   verification: VerificationConfig | undefined;
   canStartReport: boolean;
   actionLabels: { moreActions: string; report: string } | undefined;
-  outlinedTrigger: boolean;
+  favoriteThreadId: string | undefined;
   sourceIsCurrent: (() => boolean) | undefined;
   extraEntries?: MenuEntry[];
   reportEntry?: ReportEntry;
@@ -825,44 +820,54 @@ function ReportActionsVisit({
   return (
     <>
       <div className="contents" onKeyDownCapture={onCopyMenuKeyDownCapture}>
-        <ContentActions
-          key={ceremony}
-          ownsContent={false}
-          extraEntries={entries}
-          onCopyLink={() => sendLink(false)}
-          showCopyLink={showCopyLink}
-          showReport={showReport}
-          closeOnNavigation
+        <FavoriteMenu
+          target={target}
           triggerRef={copyTrigger}
-          outlinedTrigger={outlinedTrigger}
-          onReport={report}
-          onReportOpenChange={changeReportOpen}
-          reportOpen={reportOpen}
-          labels={{
-            moreActions: actionLabels?.moreActions ?? m.report_more(),
-            copyLink: m.report_copy(),
-            report: resourceReportLabel ?? m.report_action(),
-          }}
-          reportLabels={dialogLabels}
-          {...(activeReportEntry ? { reportReason: 'other' } : {})}
-          maxDetails={
-            activeReportEntry
-              ? reportEvidenceLimit - activeReportEntry.evidence.length - evidenceSeparator.length
-              : reportEvidenceLimit
-          }
-          verified={canReport && Boolean(token.value)}
-          verification={
-            verification && (
-              <Verification
-                config={verification}
-                locale={getLocale()}
-                onToken={updateToken}
-                reset={reset}
-                onStart={startChallenge}
-              />
-            )
-          }
-        />
+          threadId={favoriteThreadId}
+          current={currentOwner}
+          href={canonicalHref}
+          session={currentAuthority.available ? currentAuthority.session?.state : undefined}
+        >
+          {(favorite) => (
+            <ContentActions
+              key={ceremony}
+              ownsContent={false}
+              extraEntries={favorite ? [favorite, ...entries] : entries}
+              onCopyLink={() => sendLink(false)}
+              showCopyLink={showCopyLink}
+              showReport={showReport}
+              closeOnNavigation
+              triggerRef={copyTrigger}
+              onReport={report}
+              onReportOpenChange={changeReportOpen}
+              reportOpen={reportOpen}
+              labels={{
+                moreActions: actionLabels?.moreActions ?? m.report_more(),
+                copyLink: m.report_copy(),
+                report: resourceReportLabel ?? m.report_action(),
+              }}
+              reportLabels={dialogLabels}
+              {...(activeReportEntry ? { reportReason: 'other' } : {})}
+              maxDetails={
+                activeReportEntry
+                  ? reportEvidenceLimit - activeReportEntry.evidence.length - evidenceSeparator.length
+                  : reportEvidenceLimit
+              }
+              verified={canReport && Boolean(token.value)}
+              verification={
+                verification && (
+                  <Verification
+                    config={verification}
+                    locale={getLocale()}
+                    onToken={updateToken}
+                    reset={reset}
+                    onStart={startChallenge}
+                  />
+                )
+              }
+            />
+          )}
+        </FavoriteMenu>
       </div>
       {uncertainReport ? (
         <section

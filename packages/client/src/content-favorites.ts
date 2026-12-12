@@ -1,15 +1,21 @@
 import type { KernelClient } from './index.ts';
 
 export type FavoriteSort = 'manual' | 'newest' | 'oldest';
+export type FavoritePageKey = { resourceKind: 'subject' | 'zone' | 'realm' | 'collection'; resourceId: string };
 export type FavoriteEntry = {
   id: string;
   note: string | null;
   createdAt: string;
   updatedAt: string;
-  target: { threadId: string; postId: string | null; title: string | null } | null;
+  target:
+    | { threadId: string; postId: string | null; title: string | null }
+    | (FavoritePageKey & { title: string | null })
+    | null;
 };
-export type FavoritePage = { entries: FavoriteEntry[]; nextCursor: string | null };
-export type FavoriteStates = {
+type Destination = { collectionId?: string };
+export type FavoritePage = Destination & { entries: FavoriteEntry[]; nextCursor: string | null };
+export type FavoriteStates = Destination & {
+  resource?: FavoritePageKey & { favoriteId: string | null };
   available: boolean;
   threadId: string | null;
   threadFavoriteId: string | null;
@@ -22,12 +28,19 @@ type Result<T> = Promise<{ data: T | null; error?: unknown; status: number }>;
 type FavoriteId = { id: string };
 
 type ContentFavoritesClient = {
-  get(options: Options & { query: { sort: FavoriteSort; limit: number; cursor?: string } }): Result<FavoritePage>;
+  get(
+    options: Options & { query: Destination & { sort: FavoriteSort; limit: number; cursor?: string } },
+  ): Result<FavoritePage>;
   states: {
-    get(options: Options & { query: { threadId: string; postIds?: string } }): Result<FavoriteStates>;
+    get(
+      options: Options & { query: Destination & ({ threadId: string; postIds?: string } | FavoritePageKey) },
+    ): Result<FavoriteStates>;
   };
   target: {
-    put(body: { threadId: string; postId?: string }, options: WriteOptions): Result<FavoriteId>;
+    put(
+      body: Destination & ({ threadId: string; postId?: string } | FavoritePageKey),
+      options: WriteOptions,
+    ): Result<FavoriteId>;
   };
   (input: FavoriteId): {
     patch(

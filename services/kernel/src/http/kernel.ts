@@ -49,6 +49,9 @@ import {
 } from '../command/receipt-key.ts';
 import { randomBytes } from 'node:crypto';
 import { pickZoneName, zoneRoutes, requireZoneResourceRuntime } from '../zones/index.ts';
+import type { FavoritePageKey } from '../content/favorite-authority.ts';
+import { createCollectionReads } from '../library/collection-reads.ts';
+import { fullView as currentLibraryView } from '../library/views.ts';
 import { createRealmCategoryFollowTargetAdapter, createZoneFollowTargetAdapter } from '../library/domain.ts';
 import { zoneViewerActionResource } from '../zones/viewer-actions.ts';
 import type { Elysia } from 'elysia';
@@ -959,7 +962,56 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
     });
     return realmParticipation(client, input, time);
   };
+  const zoneTarget = createZoneFollowTargetAdapter(async (actor, id, deadline) => {
+    try {
+      const runtime = requireZoneResourceRuntime({
+        pool: dependencies.pool,
+        tokens,
+        clock,
+        access: resolveAccess({ actions: actionCatalogue(zones), realmRoleReader }),
+      });
+      const { zone } = await runtime.reads.metadata(actor, id, deadline);
+      const label = pickZoneName(zone, zone.primaryLanguage ?? '').text;
+      return label ? { id: zone.id, revision: zone.revision, visibility: zone.visibility, label } : null;
+    } catch (error) {
+      if (error instanceof ProblemError && (error.code === 'not_found' || error.code === 'forbidden')) return null;
+      throw error;
+    }
+  });
   const contentDependencies = {
+    async favoriteDestination(actor: Actor, id: string, deadline: number) {
+      if (actor.kind !== 'account') return false;
+      const reads = createCollectionReads({
+        pool: dependencies.pool,
+        routeKey: dependencies.routeKey,
+        tokens,
+        clock,
+        access: resolveAccess({ actions: actionCatalogue(zones), realmRoleReader }),
+      });
+      const collection = await reads.readCollection(actor, id, deadline, undefined, true);
+      return collection.curatorAccountId === actor.accountId && collection.membershipKind === 'curated';
+    },
+    async favoritePages(actor: Actor, keys: readonly FavoritePageKey[], deadline: number) {
+      const entries = keys.map(({ resourceKind, resourceId }) => ({ targetId: resourceId, targetType: resourceKind }));
+      const { entries: disclosed } = await currentLibraryView(
+        {
+          pool: dependencies.pool,
+          routeKey: dependencies.routeKey,
+          clock,
+          tokens,
+          access: resolveAccess({ actions: actionCatalogue(zones), realmRoleReader }),
+        },
+        actor,
+        'FULL',
+        { entries },
+        { deadline, withholdChangedSource: true, nativeFollowTargets: [zoneTarget] },
+      );
+      return disclosed.map(({ target, targetId, targetType }) => {
+        if (!target || target.id !== targetId) return null;
+        if (targetType === 'subject') return 'types' in target ? { title: target.label?.value ?? null } : null;
+        return target.type === targetType && typeof target.label === 'string' ? { title: target.label } : null;
+      });
+    },
     ...createModerationDirectoryReaders({
       pool: dependencies.pool,
       clock,
@@ -1134,22 +1186,7 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
             }
           : null;
       }),
-      createZoneFollowTargetAdapter(async (actor, id, deadline) => {
-        try {
-          const runtime = requireZoneResourceRuntime({
-            pool: dependencies.pool,
-            tokens,
-            clock,
-            access: resolveAccess({ actions: actionCatalogue(zones), realmRoleReader }),
-          });
-          const { zone } = await runtime.reads.metadata(actor, id, deadline);
-          const label = pickZoneName(zone, zone.primaryLanguage ?? '').text;
-          return label ? { id: zone.id, revision: zone.revision, visibility: zone.visibility, label } : null;
-        } catch (error) {
-          if (error instanceof ProblemError && (error.code === 'not_found' || error.code === 'forbidden')) return null;
-          throw error;
-        }
-      }),
+      zoneTarget,
     ],
     followingRealmTargets: (actor, ids, deadline) => {
       if (!viewerResources || !viewerBindings) throw new ProblemError('dependency_unavailable');

@@ -59,6 +59,12 @@ async function realmHome(context: Canvas) {
     identity.querySelector('[data-slot="community-banner-image"], [data-slot="board-banner-fallback"]'),
   ).toBeNull();
   await expect(main.querySelectorAll('[data-slot="community-members"]')).toHaveLength(1);
+  const more = await within(identity).findByRole('button', { name: m.report_more() });
+  const hero = identity.getBoundingClientRect();
+  const trigger = more.getBoundingClientRect();
+  const end = getComputedStyle(identity).direction === 'rtl' ? 'left' : 'right';
+  await expect(Math.abs(trigger.top - hero.top)).toBeLessThan(2);
+  await expect(Math.abs(trigger[end] - hero[end])).toBeLessThan(2);
   return view;
 }
 
@@ -79,6 +85,48 @@ async function dismissMenu(menu: HTMLElement, opener: () => HTMLElement) {
 }
 
 export const Home: Story = {
+  render: () => <PageStory visitor="Signed In" credentialMode="session" path={realmPath} />,
+  play: async (context) => {
+    const view = await realmHome(context);
+    const header = within(view.getByRole('region', { name: interfaceRealmTitle }));
+    await waitFor(() => expect(header.getByRole('button', { name: m.report_more() })).toBeEnabled());
+  },
+};
+
+export const ToggleSavedRealm: Story = {
+  tags: ['!dev', 'interaction'],
+  render: Home.render!,
+  play: async (context) => {
+    const header = within((await realmHome(context)).getByRole('region', { name: interfaceRealmTitle }));
+    const portal = within(context.canvasElement.ownerDocument.body);
+    const more = header.getByRole('button', { name: m.report_more() });
+    await waitFor(() => expect(more).toBeEnabled());
+    const open = async () => {
+      await userEvent.click(more);
+      await userEvent.click(
+        await portal.findByText(m.favorites_save(), { selector: '[data-slot="menu-entry-label"]' }),
+      );
+      return within(await portal.findByRole('dialog', { name: m.favorites_save_to() }));
+    };
+    const dismiss = async (label: string) => {
+      const dialog = within(portal.getByRole('dialog', { name: m.favorites_save_to() }));
+      await userEvent.click(dialog.getByRole('button', { name: label, exact: true }));
+      await waitFor(() => expect(portal.queryByRole('dialog', { name: m.favorites_save_to() })).toBeNull());
+    };
+    await open();
+    await dismiss(m.action_cancel());
+    const first = await open();
+    expect(first.getByRole('radio', { name: m.favorites_heading() })).toBeChecked();
+    await userEvent.click(first.getByRole('radio', { name: 'For reference' }));
+    await dismiss(m.favorites_save());
+    const second = await open();
+    expect(second.getByRole('button', { name: m.favorites_save(), exact: true })).toBeEnabled();
+    await userEvent.click(second.getByRole('radio', { name: 'For reference' }));
+    await dismiss(m.favorites_unsave());
+  },
+};
+
+export const Guest: Story = {
   render: () => <PageStory visitor="Signed Out" path={realmPath} />,
   play: async (context) => {
     const view = await realmHome(context);

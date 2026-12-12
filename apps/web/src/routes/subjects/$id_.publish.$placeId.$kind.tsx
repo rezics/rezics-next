@@ -50,16 +50,19 @@ export const Route = createFileRoute('/subjects/$id_/publish/$placeId/$kind')({
 });
 
 function SubjectPublicationUnavailable() {
-  const { kind, placeId } = Route.useParams();
+  const { kind, placeId, id } = Route.useParams();
   const { returnTo } = Route.useSearch();
-  const href = kind === 'question' && publicationReturnForPlace(returnTo, placeId, getLocale());
+  const review = kind === 'review';
+  const href = review
+    ? subjectPublicationReturn(returnTo, [id], getLocale())
+    : kind === 'question' && publicationReturnForPlace(returnTo, placeId, getLocale());
   if (!href) return <NotFoundPage />;
   return (
     <section className="mx-auto max-w-2xl space-y-4 py-6">
-      <h1 className="text-xl font-semibold">{m.thread_question_write()}</h1>
-      <p role="status">{m.board_start_unavailable()}</p>
+      <h1 className="text-xl font-semibold">{review ? m.thread_review_write() : m.thread_question_write()}</h1>
+      <p role="status">{review ? m.thread_review_unavailable() : m.board_start_unavailable()}</p>
       <a href={href} className={buttonVariants({ variant: 'outline' })}>
-        {m.board_directory_discussion()}
+        {review ? m.library_subject_return_reader() : m.board_directory_discussion()}
       </a>
     </section>
   );

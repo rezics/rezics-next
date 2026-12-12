@@ -269,7 +269,7 @@ async function saveBookAndOpenChooser(
 
 async function followHostedBooksLink(page: Page, subjectId: string, locale: Locale) {
   const reader = page
-    .locator('[data-slot="literary-overview-destinations"]')
+    .locator('[data-slot="subject-primary-actions"]')
     .getByRole('link', { name: m.book_reader_open_books({}, { locale }), exact: true });
   const chooser = new URL((await reader.getAttribute('href')) ?? '', page.url());
   expect(chooser.origin).toBe(new URL(stack.web).origin);

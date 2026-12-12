@@ -195,6 +195,14 @@ async function mount() {
     }
     now = end;
   };
+  const share = async () => {
+    await settle(() => host.querySelector<HTMLButtonElement>('[data-slot="content-action-trigger"]')!.click());
+    const entry = [...host.ownerDocument.querySelectorAll<HTMLElement>('[data-slot="menu-entry-label"]')].find(
+      (node) => node.textContent?.trim() === m.library_collection_share(),
+    );
+    expect(entry).toBeDefined();
+    await settle(() => entry!.click());
+  };
   const click = (label: string) =>
     settle(() => {
       const button = [...host.querySelectorAll<HTMLButtonElement>('button')].find(
@@ -215,6 +223,7 @@ async function mount() {
     settle(() => client.setQueryData(sessionQuery.queryKey, { state: 'signed-out', csrfToken: null, subject: null }));
   return {
     host,
+    share,
     calls,
     copies,
     reader,
@@ -300,7 +309,7 @@ test('Same-ID loader replacement renders immediately and retires clipboard feedb
     await h.render(original);
     const artist = subjectRecording.summary.cover.credit.rightsHolder;
     expect(h.host.querySelector('article')!.lastElementChild!.textContent).toContain(artist);
-    await h.click(m.library_collection_share());
+    await h.share();
     const replacement = page('same', { ...ready('Current member'), title: 'Current title', coverSource: 'none' });
     await h.render(replacement);
     expect(h.commits.at(-1)).toContain('Current member');
@@ -309,7 +318,7 @@ test('Same-ID loader replacement renders immediately and retires clipboard feedb
     expect(h.commits.at(-1)).not.toContain(artist);
     await settle(() => h.copies[0]!.reject(new Error('old clipboard failure')));
     expect(h.host.textContent).not.toContain(m.error_message());
-    await h.click(m.library_collection_share());
+    await h.share();
     await settle(() => h.copies[1]!.reject(new Error('current clipboard failure')));
     expect(h.host.textContent).toContain(m.error_message());
   } finally {
@@ -497,7 +506,7 @@ test('Unmount clears future preparation timers and ignores member and clipboard 
       await h.advance();
       const old = h.calls.at(-1)!;
       const count = h.calls.length;
-      await h.click(m.library_collection_share());
+      await h.share();
       await h.render(null);
       await settle(() => {
         if (outcome === 'success') old.resolve(preparing());
@@ -591,7 +600,7 @@ test('Explicit recovery replaces current definition-bound results and retires un
       members: ready('Old member').members,
     });
     await h.render(original, h.reader('origin-filter'));
-    await h.click(m.library_collection_share());
+    await h.share();
     await h.click(m.library_dynamic_retry_unavailable());
     expect(h.calls).toHaveLength(1);
     expect(h.host.textContent).toContain(m.library_dynamic_retry_pending());

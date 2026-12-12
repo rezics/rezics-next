@@ -17,25 +17,22 @@ import {
 } from '../../../kernel/fixtures/book-showcase';
 import { bookDiscussionTitles, bookReviewTitles, staleComparisonEdition } from '../../../kernel/fake/book-showcase';
 import { bookRatingText } from '../../../features/pages/book-rating-stars';
-import { standardRatingQuestion } from '../../../kernel/fake/ratings';
 import { atlasShowcaseReviewer } from '../../../kernel/fake/book-review-fixtures';
-import { recordedBookState } from '../../../kernel/fake/library-entry-states';
 import { subjectViewHref } from '../../../subject/subject-href';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
-import { BookStory, atView, bookReady, tabs } from '../../support/book-showcase-story';
+import { BookStory, atView, bookReady, historyTo, tabs, visit } from '../../support/book-showcase-story';
 import { pageReady } from '../../page';
-import { chooseSelectValue, expectSelectValue } from '../../support/select-option';
 
 const meta = {
-  title: 'Book/Works/The Atlas of Borrowed Days',
+  title: 'Book/Works/Editions and Translations',
   id: 'pages-library-books',
   parameters: {
     layout: 'fullscreen',
     docs: {
       description: {
         component:
-          'A generated work for testing permissions, native pagination and recovery. Three catalogue Parts group fifteen interludes. Use the explicitly named interaction stories for scripted navigation and readback.',
+          'Compare translated editions, follow a volume back to the work and explore its credited contributors. The contents include three parts and fifteen interludes.',
       },
     },
   },
@@ -68,23 +65,19 @@ function viaAddress(destination: URL) {
   return via;
 }
 
-async function visit(context: Context, view: View) {
-  const link = tabs(context.canvasElement).querySelector<HTMLAnchorElement>(`a[data-view="${view}"]`)!;
-  const overflow = link.closest('details');
-  if (overflow && !overflow.open) await userEvent.click(overflow.querySelector('summary')!);
-  await userEvent.click(link);
-  await atView(context, view);
-}
-async function historyTo(context: Context, direction: 'back' | 'forward', view: View) {
-  window.history[direction]();
-  await atView(context, view);
-}
-
 export const Home: Story = {
   parameters: {
     reportPreview: true,
     docs: { description: { story: 'Reviewer totals, tags and following are local Storybook samples.' } },
   },
+  render: () => <BookStory />,
+  play: bookReady,
+};
+
+export const CreditsAndReviewActions: Story = {
+  name: 'Interaction · check contributor links, edition disclosure and review actions',
+  tags: ['!dev', 'interaction'],
+  parameters: { reportPreview: true },
   render: () => <BookStory />,
   play: async (context) => {
     await bookReady(context);
@@ -109,10 +102,7 @@ export const Home: Story = {
     );
     await expect(state).toBeEnabled();
     await expect(collection).toBeEnabled();
-    await expect(await actions.findByRole('link', { name: bookRatingText(8.5, getLocale()) })).toHaveAttribute(
-      'href',
-      '#book-ratings-and-reviews',
-    );
+    await expect(await actions.findByText(bookRatingText(8.5, getLocale()))).toBeVisible();
     const hosted = canvas.getByRole('link', { name: m.book_reader_open_books() });
     await expect(hosted).toBeVisible();
     const hostedAddress = new URL(linkHref(hosted), window.location.href);
@@ -159,7 +149,7 @@ export const Home: Story = {
       const items = within(menu);
       const role = sheet ? 'button' : 'menuitem';
       await waitFor(() => {
-        for (const name of [m.report_copy(), m.favorites_heading(), m.thread_watch_watch()])
+        for (const name of [m.report_copy(), m.favorites_save(), m.thread_watch_watch()])
           expect(items.getByRole(role, { name })).toBeVisible();
         if (index === 0) {
           const report = items.getByRole(role, { name: m.report_action() });
@@ -207,94 +197,6 @@ export const Home: Story = {
     await expect(within(author).queryByRole('link', { name: bookIllustrator.label })).toBeNull();
   },
 };
-export const CommunityReviewDisclosure: Story = {
-  name: 'Interaction · read the rest of a community review',
-  tags: ['interaction'],
-  render: () => <BookStory />,
-  play: async (context) => {
-    const canvas = within(context.canvasElement);
-    const community = await canvas.findByRole('region', { name: m.subject_book_community_reviews() });
-    const [first, second] = within(community).getAllByRole('article');
-    const row = within(first!);
-    const detail = first!.querySelector<HTMLDetailsElement>('[data-slot="native-text-disclosure"] > details')!;
-    const summary = detail.querySelector('summary')!;
-    const full = within(detail.querySelector<HTMLElement>('div')!);
-    const tail = full.getByText(/I came back the evening after I finished/);
-    await expect(tail).not.toBeVisible();
-    await userEvent.click(row.getByText(m.disclosure_show_more(), { exact: true }));
-    await expect(detail).toHaveAttribute('open');
-    await expect(summary).toHaveFocus();
-    await expect(tail).toBeVisible();
-    await expect(second!.querySelector('details[open]')).toBeNull();
-    await userEvent.click(row.getByText(m.disclosure_show_less(), { exact: true }));
-    await expect(detail).not.toHaveAttribute('open');
-    await expect(tail).not.toBeVisible();
-    const follow = `${m.library_follow()}: ${atlasShowcaseReviewer.displayName}`;
-    const unfollow = `${m.library_follow_unfollow()}: ${atlasShowcaseReviewer.displayName}`;
-    await userEvent.click(row.getByRole('button', { name: follow }));
-    await userEvent.click(await row.findByRole('button', { name: unfollow }));
-    await expect(await row.findByRole('button', { name: follow })).toBeVisible();
-  },
-};
-
-export const CommunityReviewSearch: Story = {
-  name: 'Interaction · search published reviews',
-  tags: ['interaction'],
-  render: () => <BookStory />,
-  play: async (context) => {
-    await atView(context, 'overview');
-    const canvas = within(context.canvasElement);
-    const title = bookReviewTitles[10]!;
-    const reviewRegion = () => context.canvasElement.querySelector<HTMLElement>('[data-slot="review-list"]')!;
-    const search = (region: HTMLElement, value: string) =>
-      userEvent.type(
-        within(region).getByRole('searchbox', { name: m.subject_book_review_search() }),
-        value + '{Enter}',
-      );
-    await search(reviewRegion(), 'READING ALOUD');
-    await atView(context, 'reviews');
-    await expect(await canvas.findByRole('link', { name: title })).toBeVisible();
-    await expect(reviewRegion().querySelectorAll('article')).toHaveLength(1);
-    await expect(canvas.getByRole('searchbox', { name: m.subject_book_review_search() })).toHaveValue('reading aloud');
-    await userEvent.click(canvas.getByRole('link', { name: m.subject_book_review_search_clear() }));
-    await expect(await canvas.findByRole('link', { name: bookReviewTitles[0]! })).toBeVisible();
-    await userEvent.click(within(reviewRegion()).getByRole('link', { name: m.subject_community_more() }));
-    await waitFor(() => expect(within(reviewRegion()).queryByRole('link', { name: bookReviewTitles[0]! })).toBeNull());
-    await search(reviewRegion(), 'whose cloth went around a parcel');
-    await expect(await canvas.findByRole('link', { name: bookReviewTitles[5]! })).toBeVisible();
-    await expect(reviewRegion().querySelectorAll('article')).toHaveLength(1);
-  },
-};
-
-export const CommunityReviewFilter: Story = {
-  name: 'Interaction · filter by a published rating criterion',
-  tags: ['interaction'],
-  render: () => <BookStory />,
-  play: async (context) => {
-    await atView(context, 'overview');
-    const controls = () =>
-      within(context.canvasElement.querySelector<HTMLElement>('[data-slot="book-review-controls"]')!);
-    await userEvent.click(await controls().findByText(m.search_filters(), { exact: true }));
-    const criterion = controls().getByRole('link', { name: standardRatingQuestion.label });
-    await expect(criterion).toHaveAttribute(
-      'href',
-      expect.stringContaining(`ratingQuestionId=${standardRatingQuestion.id}`),
-    );
-    await userEvent.click(criterion);
-    await atView(context, 'reviews');
-    const input = await controls().findByRole('searchbox', { name: m.subject_book_review_search() });
-    await userEvent.type(input, 'ending room{Enter}');
-    const canvas = within(context.canvasElement);
-    await expect(await canvas.findByText(m.search_no_results())).toBeVisible();
-    await userEvent.click(controls().getByText(m.search_filters(), { exact: true }));
-    await userEvent.click(controls().getByRole('link', { name: m.subject_book_review_any_criterion() }));
-    await expect(await canvas.findByRole('link', { name: bookReviewTitles[7]! })).toBeVisible();
-    await expect(controls().getByRole('searchbox', { name: m.subject_book_review_search() })).toHaveValue(
-      'ending room',
-    );
-  },
-};
-
 export const Editions: Story = {
   render: () => <BookStory view="editions" />,
   play: async (context) => {
@@ -316,11 +218,6 @@ export const Credits: Story = {
 export const Relations: Story = {
   render: () => <BookStory view="relations" />,
   play: (context) => atView(context, 'relations'),
-};
-export const Reviews: Story = {
-  parameters: { __id: 'book-works-the-atlas-of-borrowed-days--reviews' },
-  render: () => <BookStory view="reviews" />,
-  play: (context) => atView(context, 'reviews'),
 };
 export const Discussion: Story = {
   render: () => <BookStory view="discussion" />,
@@ -369,9 +266,11 @@ export const EditionReturn: Story = {
   name: 'Edition → same Book',
   render: () => <BookStory subject="edition" realm />,
   play: async (context) => {
-    const { details, disclosure } = await openEditionWorkDetails(context);
-    await userEvent.click(details.getByText(m.subject_book_details_fewer(), { exact: true }));
-    await expect(disclosure).not.toHaveAttribute('open');
+    await pageReady(context);
+    const edition = bookSummary(bookEditions[2]!.id, getLocale());
+    await expect(
+      await within(context.canvasElement).findByRole('heading', { level: 1, name: edition.label.value }),
+    ).toBeVisible();
   },
 };
 export const SectionRetry: Story = {
@@ -384,53 +283,10 @@ export const SectionRetry: Story = {
     ).toBeVisible();
   },
 };
-export const PermissionLimited: Story = {
-  name: 'Member with limited contribution permission',
-  render: () => <BookStory state="limited" />,
-  play: bookReady,
-};
-export const MemberReadback: Story = {
-  name: 'Member library and rating readback',
-  render: () => <BookStory />,
-  play: async (context) => {
-    await bookReady(context);
-    const canvas = within(context.canvasElement);
-    const state = await canvas.findByRole('combobox', { name: m.library_subject_entry() });
-    await waitFor(() => expect(state).toBeEnabled());
-    await expectSelectValue(state, recordedBookState(1)!);
-    await expect(await canvas.findByRole('link', { name: bookRatingText(8.5, getLocale()) })).toBeVisible();
-  },
-};
-
-export const PublicRatingRetry: Story = {
-  name: 'Interaction · recover the public score alongside a saved rating',
-  render: () => <BookStory state="rating-retry" />,
-  tags: ['interaction'],
-  play: async (context) => {
-    await bookReady(context);
-    const canvas = within(context.canvasElement);
-    const saved = await canvas.findByRole('link', { name: bookRatingText(8.5, getLocale()) });
-    const status = await canvas.findByRole('group', { name: m.rating_population_source_figure() });
-    const retry = within(status).getByRole('button', { name: m.subject_section_retry() });
-    await expect(context.canvasElement.querySelector('[data-slot="work-rating-headline"]')).toBeNull();
-    retry.focus();
-    await userEvent.keyboard('{Enter}');
-    await waitFor(() => {
-      expect(status.querySelector('[data-slot="work-rating-distribution"]')).toBeVisible();
-      expect(context.canvasElement.querySelector('[data-slot="work-rating-headline"]')).toHaveAttribute(
-        'href',
-        '#work-ratings',
-      );
-      expect(status).toHaveFocus();
-    });
-    await expect(saved).toHaveAttribute('href', '#book-ratings-and-reviews');
-  },
-};
-
 export const TabNavigationInteraction: Story = {
   name: 'Interaction · all Book tabs and Back/Forward',
   render: () => <BookStory />,
-  tags: ['interaction'],
+  tags: ['!dev', 'interaction'],
   play: async (context) => {
     const frameUrl = window.location.href;
     await bookReady(context);
@@ -452,40 +308,10 @@ export const TabNavigationInteraction: Story = {
     await expect(window.location.href).toBe(frameUrl);
   },
 };
-export const SignedOutNavigationInteraction: Story = {
-  name: 'Interaction · signed-out reviews and return',
-  render: () => <BookStory member={false} />,
-  tags: ['interaction'],
-  play: async (context) => {
-    await bookReady(context);
-    await expect(within(context.canvasElement).queryByRole('combobox', { name: m.library_subject_entry() })).toBeNull();
-    await visit(context, 'reviews');
-    const title = 'A city worth getting lost in';
-    const search = () => within(context.canvasElement).getByRole('searchbox', { name: m.subject_book_review_search() });
-    const review = () =>
-      within(context.canvasElement.querySelector<HTMLElement>('[data-slot="review-list"]')!).findByRole('link', {
-        name: title,
-      });
-    await userEvent.type(search(), title.toUpperCase() + '{Enter}');
-    await waitFor(() => expect(search()).toHaveValue(title.toLowerCase()));
-    (await review()).focus();
-    await userEvent.keyboard('{Enter}');
-    await expect(await within(context.canvasElement).findByRole('heading', { name: title, level: 1 })).toBeVisible();
-    await historyTo(context, 'back', 'reviews');
-    await expect(search()).toHaveValue(title.toLowerCase());
-    await expect(await review()).toHaveFocus();
-    await waitFor(async () => {
-      const bounds = (await review()).getBoundingClientRect();
-      expect(bounds.top).toBeGreaterThanOrEqual(0);
-      expect(bounds.bottom).toBeLessThanOrEqual(window.innerHeight);
-    });
-    await visit(context, 'overview');
-  },
-};
 export const EditionsPaginationInteraction: Story = {
   name: 'Interaction · editions continuation and Back',
   render: () => <BookStory view="editions" />,
-  tags: ['interaction'],
+  tags: ['!dev', 'interaction'],
   play: async (context) => {
     await atView(context, 'editions');
     const canvas = within(context.canvasElement);
@@ -503,7 +329,7 @@ export const EditionsPaginationInteraction: Story = {
 export const EditionsComparisonInteraction: Story = {
   name: 'Interaction · compare editions from a later page',
   render: () => <BookStory view="editions" state="stale-edition-work" />,
-  tags: ['interaction'],
+  tags: ['!dev', 'interaction'],
   play: async (context) => {
     await atView(context, 'editions');
     const canvas = within(context.canvasElement);
@@ -549,7 +375,7 @@ export const EditionsComparisonInteraction: Story = {
 export const NestedContentsReturnInteraction: Story = {
   name: 'Interaction · nested contents item and exact return',
   render: () => <BookStory view="contents" />,
-  tags: ['interaction'],
+  tags: ['!dev', 'interaction'],
   parameters: {
     docs: {
       description: {
@@ -609,26 +435,10 @@ export const NestedContentsReturnInteraction: Story = {
     await expect(await canvas.findByRole('link', { name: partLabel })).toBeVisible();
   },
 };
-export const ReviewReturnInteraction: Story = {
-  name: 'Interaction · review continuation, reader and return',
-  render: () => <BookStory view="reviews" />,
-  tags: ['interaction'],
-  play: async (context) => {
-    await atView(context, 'reviews');
-    const canvas = within(context.canvasElement);
-    await userEvent.click(await canvas.findByRole('link', { name: m.subject_community_more() }));
-    const review = await canvas.findByRole('link', { name: 'Every borrowed day has a cost' });
-    await userEvent.click(review);
-    await expect(await canvas.findByRole('heading', { level: 1, name: 'Every borrowed day has a cost' })).toBeVisible();
-    await historyTo(context, 'back', 'reviews');
-    await visit(context, 'overview');
-    await bookReady(context);
-  },
-};
 export const EditionReturnInteraction: Story = {
   name: 'Interaction · edition → same Book → edition',
   render: () => <BookStory subject="edition" realm />,
-  tags: ['interaction'],
+  tags: ['!dev', 'interaction'],
   play: async (context) => {
     const frameUrl = window.location.href;
     const canvas = within(context.canvasElement);
@@ -671,7 +481,7 @@ export const EditionReturnInteraction: Story = {
 export const SectionRetryInteraction: Story = {
   name: 'Interaction · editions retry and independent reviews',
   render: () => <BookStory state="failure" view="editions" />,
-  tags: ['interaction'],
+  tags: ['!dev', 'interaction'],
   play: async (context) => {
     await atView(context, 'editions');
     const canvas = within(context.canvasElement);
@@ -679,52 +489,5 @@ export const SectionRetryInteraction: Story = {
     await expect(await canvas.findByRole('link', { name: bookEditions[0]!.labels.en! })).toBeVisible();
     await visit(context, 'reviews');
     await expect(await canvas.findByRole('link', { name: 'A city worth getting lost in' })).toBeVisible();
-  },
-};
-export const PermissionLimitedInteraction: Story = {
-  name: 'Interaction · denied rating and saved readback',
-  render: () => <BookStory state="limited" />,
-  tags: ['interaction'],
-  play: async (context) => {
-    await bookReady(context);
-    const canvas = within(context.canvasElement);
-    const rating = await canvas.findByRole('button', {
-      name: m.subject_book_rate_stars({ stars: new Intl.NumberFormat(getLocale()).format(4) }),
-    });
-    rating.focus();
-    await userEvent.keyboard('{Enter}');
-    await expect(await canvas.findByText(m.subject_rating_control_error())).toBeVisible();
-    await visit(context, 'details');
-    await visit(context, 'overview');
-    await expect(await canvas.findByRole('link', { name: bookRatingText(8.5, getLocale()) })).toBeVisible();
-  },
-};
-export const MemberReadbackInteraction: Story = {
-  name: 'Interaction · library and rating writes read back',
-  render: () => <BookStory />,
-  tags: ['interaction'],
-  play: async (context) => {
-    await bookReady(context);
-    const canvas = within(context.canvasElement);
-    const state = await canvas.findByRole('combobox', { name: m.library_subject_entry() });
-    await waitFor(() => expect(state).toBeEnabled());
-    await chooseSelectValue(state, recordedBookState(2)!);
-    await expectSelectValue(
-      await canvas.findByRole('combobox', { name: m.library_subject_entry() }),
-      recordedBookState(2)!,
-    );
-    const rating = await canvas.findByRole('button', {
-      name: m.subject_book_rate_stars({ stars: new Intl.NumberFormat(getLocale()).format(4) }),
-    });
-    rating.focus();
-    await userEvent.keyboard('{Enter}');
-    await expect(await canvas.findByRole('link', { name: bookRatingText(8, getLocale()) })).toBeVisible();
-    await visit(context, 'details');
-    await visit(context, 'overview');
-    await expect(await canvas.findByRole('link', { name: bookRatingText(8, getLocale()) })).toBeVisible();
-    await expectSelectValue(
-      await canvas.findByRole('combobox', { name: m.library_subject_entry() }),
-      recordedBookState(2)!,
-    );
   },
 };

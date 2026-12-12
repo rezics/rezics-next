@@ -6,7 +6,7 @@ import { m } from '../../../paraglide/messages.js';
 import { atView, BookStory, tabs } from '../../support/book-showcase-story';
 
 const meta = {
-  title: 'Book/Works/The Atlas of Borrowed Days · Author and similar books',
+  title: 'Book/Works/Author and Similar Books',
   id: 'atlas-author-similar',
   parameters: { layout: 'fullscreen' },
 } satisfies Meta;
@@ -14,6 +14,20 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Overview: Story = {
+  name: 'Author profile and recommendations',
+  render: () => <BookStory />,
+  play: async (context) => {
+    await atView(context, 'overview');
+    const canvas = within(context.canvasElement);
+    const author = await canvas.findByRole('region', { name: m.subject_about_author() });
+    await expect(await canvas.findByRole('region', { name: 'Readers also enjoyed' })).toBeVisible();
+    author.scrollIntoView({ block: 'start', behavior: 'instant' });
+  },
+};
+
+export const FollowAndBrowse: Story = {
+  name: 'Interaction · follow the author and browse similar books',
+  tags: ['!dev', 'interaction'],
   render: () => <BookStory />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -68,7 +82,7 @@ export const Overview: Story = {
 };
 
 export const WithheldFirstAuthor: Story = {
-  render: () => <BookStory state="withheld-author" member={false} />,
+  render: () => <BookStory state="withheld-author" />,
   play: async (context) => {
     await atView(context, 'overview');
     const canvas = within(context.canvasElement);

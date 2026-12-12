@@ -69,12 +69,9 @@ async function staticJourneyReady({ canvasElement }: { canvasElement: HTMLElemen
   await view.findByRole('navigation', { name: m.zone_navigation() });
 
   const guideHref = localizedZonePath(siteHome.zone.id, 'guide');
-  const exits = within(view.getByRole('navigation', { name: m.rw_zones_exits() }));
-  expect(exits.getByRole('link', { name: m.rw_zones_back() })).toHaveAttribute('href', `/${getLocale()}`);
-  expect(exits.getByRole('link', { name: m.zone_directory_heading() })).toHaveAttribute(
-    'href',
-    `/${getLocale()}/zones`,
-  );
+  expect(canvasElement.querySelector('[data-zone-shell] [data-slot="breadcrumb-list"]')).toBeNull();
+  const toolbar = within(canvasElement.querySelector<HTMLElement>('[data-zone-masthead] [data-zone-toolbar]')!);
+  await expect(await toolbar.findByRole('button', { name: m.report_more() })).toBeVisible();
   await followZoneMenu(canvasElement, 'Guide', openByKeyboard(guideHref));
   await view.findByRole('heading', { level: 1, name: guideTitle });
   await view.findByText(guideCopy);
@@ -123,13 +120,13 @@ async function sourceClosedReady({ canvasElement }: { canvasElement: HTMLElement
 export const HomeGuideReturn: Story = {
   name: 'Configured home → guide → home',
   play: staticJourneyReady,
-  render: () => <PageStory visitor="Signed Out" path={`/zones/${siteHome.zone.id}`} />,
+  render: () => <PageStory visitor="Signed In" path={`/zones/${siteHome.zone.id}`} />,
 };
 
 export const GuideSectionReturn: Story = {
   name: 'Jump to a guide section and return from Zone home',
   globals: { locale: 'zh-Hant' },
-  render: () => <PageStory visitor="Signed Out" path={`/zones/${siteGuide.zone.id}/guide`} />,
+  render: () => <PageStory visitor="Signed In" path={`/zones/${siteGuide.zone.id}/guide`} />,
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     const label = m.rwzonespot_on_this_page();
@@ -153,7 +150,7 @@ export const GuideSectionReturn: Story = {
 
 export const ConfiguredHeaderMode: Story = {
   name: 'Tideglass Atlas with its saved header mode',
-  render: () => <PageStory visitor="Signed Out" path={`/zones/${siteGuide.zone.id}/guide`} />,
+  render: () => <PageStory visitor="Signed In" path={`/zones/${siteGuide.zone.id}/guide`} />,
   play: async ({ canvasElement }) => {
     await pageReady({ canvasElement });
     const view = within(canvasElement);

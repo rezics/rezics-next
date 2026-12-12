@@ -190,13 +190,24 @@ describe('Storybook catalogue', () => {
       if (!first.has(entry.title)) first.set(entry.title, entry);
     }
     const zones = [...first.keys()].filter((title) => title.startsWith('Zones/'));
-    expect(zones.slice(0, 2)).toEqual(['Zones/Discovery/Books', 'Zones/Discovery/Anime']);
+    expect(zones.slice(0, 4)).toEqual([
+      'Zones/Discovery/Zones',
+      'Zones/Discovery/Realms',
+      'Zones/Discovery/Books',
+      'Zones/Discovery/Anime',
+    ]);
+    expect(first.get('Discover/Browse by Type')?.name).toBe('Home');
     expect(first.get('Zones/Encyclopedia/The Siltglass Meridian')?.id).toBe('zones-work-encyclopedia--home');
     expect(visibleStories(launcher)[0]?.id).toBe('library-installed-games--returning-player');
     for (const [title, entry] of first) {
       if (/^Zones\/(Discovery|Encyclopedia)\//.test(title)) expect(entry.name, title).toBe('Home');
       if (/^(Realms|Zones)\/[^/]+$/.test(title)) expect(['Home', 'Catalogue'], title).toContain(entry.name);
     }
+    const books = [...first.keys()].filter((title) => title.startsWith('Book/Works/'));
+    expect(books[0]).toBe('Book/Works/Complete Book Overview');
+    expect(first.get(books[0]!)?.id).toBe('pages-library-books--rich-member');
+    expect(web['pages-library-books--member-readback']?.title).toBe('Book/Works/Ratings and Reviews');
+    expect(web['pages-library-books--editions']?.title).toBe('Book/Works/Editions and Translations');
     for (const entry of stories) {
       if (entry.title.startsWith('Book/Works/') && entry.name === 'Home')
         expect(first.get(entry.title)?.id, entry.title).toBe(entry.id);
@@ -258,6 +269,7 @@ describe('Storybook catalogue', () => {
       for (const path of [
         '/story/pages-books-catalogue--anonymous-browse',
         '/story/pages-library-books--rich-member',
+        '/story/book-works-review-composer--write-a-review',
         '/story/patterns-collection-editor--details',
         '/story/zones-books--home',
         '/story/zones-candidates-anime--admitted-preview-deferred',
@@ -266,8 +278,9 @@ describe('Storybook catalogue', () => {
         '/docs/launcher_overview--docs',
         '/story/launcher_library-installed-games--returning-player',
         '/story/launcher_hosts-launcher-package-install-review--changes-ready',
-        '/story/zones-realm-directory--public-home',
-        '/story/zones-zone-directory--public-home',
+        '/story/discover-browse-by-type--home',
+        '/story/zones-realm-directory--home',
+        '/story/zones-zone-directory--home',
         '/story/zones-game--home',
         '/story/realms-readers-across-languages--home',
         '/docs/discovery-directories-discovery-card--docs',

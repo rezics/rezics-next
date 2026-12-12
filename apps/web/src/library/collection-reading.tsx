@@ -4,7 +4,7 @@ import { MemberReadingDetail, MemberReadingItem } from '@rezics/ui/list-presenta
 import { collectionPagePositions, type CollectionPageOrder } from './collection-page-order';
 import { CollectionMemberFinder } from './collection-member-finder';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
-import { Button } from '@rezics/ui/shadcn/button';
+import { ResourceMoreActions } from '../report/content-actions';
 import { Share2Icon } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { pageText } from '../features/pages/shared';
@@ -51,12 +51,33 @@ export function CollectionReadingTools({ actions, details }: { actions: ReactNod
 }
 
 /** A dynamic result page has its own share action and visit-bound failure handling. */
-export function CollectionReadActions({ onShare }: { onShare: () => void | Promise<void> }) {
+export function CollectionReadActions({
+  id,
+  current,
+  onShare,
+}: {
+  id: string;
+  current: () => boolean;
+  onShare: () => void | Promise<void>;
+}) {
   return (
-    <Button type="button" variant="outline" onClick={onShare}>
-      <Share2Icon aria-hidden="true" />
-      {m.library_collection_share()}
-    </Button>
+    <ResourceMoreActions
+      target={{ kind: 'collection', id }}
+      labels={{ moreActions: m.library_collection_actions(), report: m.report_action() }}
+      canonicalHref={`/${getLocale()}/collections/${encodeURIComponent(id)}`}
+      sourceIsCurrent={current}
+      showCopyLink={false}
+      extraEntries={[
+        {
+          type: 'item',
+          icon: <Share2Icon />,
+          label: m.library_collection_share(),
+          onSelect: () => {
+            if (current()) void onShare();
+          },
+        },
+      ]}
+    />
   );
 }
 
