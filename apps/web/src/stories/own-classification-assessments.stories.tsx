@@ -12,6 +12,7 @@ import type {
 } from '../ratings/own-classifications/types';
 import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
+import { PageStory, pageReady } from './page';
 import { selectSharedOption } from './shared-select-interaction';
 
 const subjectId = '00000000-0000-8000-8000-000000000010';
@@ -22,8 +23,13 @@ const available: OwnClassification = {
   state: 'available',
   subjectId,
   associationId,
-  subject: { id: subjectId, type: 'schema:Book', label: 'Own-page subject', href: `/v1/subjects/${subjectId}` },
-  target: { id: targetId, type: 'skos:Concept', label: 'Own-page concept', href: `/v1/subjects/${targetId}` },
+  subject: {
+    id: subjectId,
+    type: 'schema:Book',
+    label: 'The Left Hand of Darkness',
+    href: `/v1/subjects/${subjectId}`,
+  },
+  target: { id: targetId, type: 'skos:Concept', label: 'Science fiction', href: `/v1/subjects/${targetId}` },
   association: {
     subjectId,
     associationId,
@@ -76,7 +82,9 @@ function occurrence(index: number): OwnClassification {
     clear: `${exact}?expectedRevision=1`,
     readback: exact,
   };
-  row.target.label = `Own-page concept ${index + 1}`;
+  row.target.label =
+    ['Science fiction', 'First contact', 'Political fiction', 'Anthropology'][index] ??
+    `Speculative fiction · Reading group ${index + 1}`;
   return row;
 }
 function sample(mode: Mode): OwnClassificationsPage {
@@ -226,10 +234,32 @@ export const Ready: StoryType = {
   args: { mode: 'ready' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: m.subject_classification_assessment_inspect() }));
+    const opener = await canvas.findByRole('button', { name: m.subject_classification_assessment_inspect() });
+    const subject = canvas.getByRole('link', { name: 'The Left Hand of Darkness' });
+    await expect(subject).toHaveAttribute('href', expect.stringContaining(`/subjects/${subjectId}/`));
+    await expect(subject.getAttribute('href')).not.toContain('darkness');
+    await userEvent.click(opener);
+    await expect(canvas.getByRole('region')).toHaveAccessibleName('The Left Hand of Darkness · Science fiction');
     await userEvent.click(canvas.getByText(m.own_classifications_technical()));
     await expect(canvas.getByText(m.subject_classification_assessment_provenance())).toBeVisible();
     await expect(canvas.getByRole('button', { name: m.subject_classification_assessment_withdraw() })).toBeVisible();
+  },
+};
+export const InvalidSelection: StoryType = {
+  args: { mode: 'ready' },
+  render: () => (
+    <PageStory visitor="Signed In" path={`/library/classification-assessments?selectedSubjectId=${subjectId}`} />
+  ),
+  play: async ({ canvasElement }) => {
+    await pageReady({ canvasElement });
+    const main = within(canvasElement).getByRole('main');
+    const view = within(main);
+    await expect(await view.findByText(m.own_classifications_invalid())).toBeVisible();
+    await expect(view.getByRole('link', { name: m.library_collections_first_page() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/library/classification-assessments`,
+    );
+    await expect(main.querySelector('ol, fieldset, a[href*="/subjects/"]')).toBeNull();
   },
 };
 export const Empty: StoryType = { args: { mode: 'empty' } };
@@ -277,6 +307,8 @@ export const LongTitleKeyboardInspection: StoryType = {
     await expect(inspect).toHaveFocus();
     await expect(canvas.getByRole('status')).toHaveTextContent(m.own_classifications_coverage());
     await expect(canvas.getByRole('heading', { name: /A long disclosed title/ })).toBeVisible();
+    const row = canvas.getByRole('listitem');
+    await expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth + 1);
   },
 };
 export const KeyboardAssessmentChange: StoryType = {
@@ -286,7 +318,7 @@ export const KeyboardAssessmentChange: StoryType = {
     const inspect = canvas.getByRole('button', { name: m.subject_classification_assessment_inspect() });
     inspect.focus();
     await userEvent.keyboard('{Enter}');
-    const assessment = canvas.getByRole('combobox');
+    const assessment = canvas.getByRole('combobox', { name: m.subject_classification_assessment_select() });
     await selectSharedOption(assessment, m.subject_classification_assessment_oppose());
     await userEvent.click(canvas.getByRole('button', { name: m.subject_classification_assessment_change() }));
     await expect(canvas.getByText(m.own_classifications_acknowledged())).toBeVisible();

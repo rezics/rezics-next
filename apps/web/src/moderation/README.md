@@ -65,7 +65,26 @@ closes. A closed or recovering read supplies no task links or private title. Rec
 The Board readers and exact Workbench report and appeal use the same status notice with their own recovery actions.
 My Reports, exact reporter and Board Decision History receipts share the native disclosure for selectable references.
 Each reader supplies the fields its view may display. Exact reporter receipts continue to own clipboard settlement.
-Board and Catalogue report review use the same native disclosure for admitted submission evidence.
+Board review and a retained Catalogue command share a disclosure for admitted submission evidence. An exact case
+places the submission, reported revision and independently admitted current context before review. Enable only
+advised actions. Takedown identifies the current revision beside the editable reason. Withheld content supplies
+only its state. The recipient sees the decision outcome and appeal deadline first, followed by the reason, current
+target and their own appeal or advised action. Missing context never grants an appeal.
+
+### Catalogue review and queue return
+
+The [2026-12-12 reference review](../../../../ref/web/reference-structure.md#outside-references) found GitHub
+Discussions kept the selected category beside the results. Keep selection and filters with the bounded report
+list here. On phones the list takes only part of the viewport. Selecting a row focuses its evidence and the
+return control focuses that row. Following the distinction between reports and removals in Reddit Mod Insights,
+present the recorded outcome separately from the current subject and the visibility command receipt.
+
+An exact Catalogue visit reads one report and omits the list and filters. A same-locale visit from the local
+Catalogue workbench reconstructs the queue link from validated queue, order and cursor values. Direct entry
+links to the local Catalogue queue. No return URL is accepted from search and no queue coordinates reach the
+exact read. Refresh retains selection only if the fresh page still includes that report. Guard departure from
+an edited reason and keep the original target, report, action and reason together through uncertain retry,
+even when another report is inspected.
 
 ## Workbench queue and scope
 
@@ -223,13 +242,13 @@ references remain inspectable in a native disclosure; available target reference
 Unknown native reason strings remain readable. Rows keep native order and frontier, with no lookup, hydration or
 invented context.
 
-The single outcome describes the supplied history observation. Help beside the row actions explains the selection
-gate and distinguishes it from a fresh exact status read. Unselected status entry would discard the existing return
-coordinates and keyboard orientation, so presentation retains the selected-only anchor. The status page leads with its
+The single outcome describes the supplied history observation. One instruction above the list describes the selection
+gate for every row and distinguishes it from a fresh exact status read. Only the selected row links to status so
+the return preserves its coordinates and keyboard orientation. The status page leads with its
 own observed outcome and explanation, then presents timeline, submitted reason/evidence, target availability and
-inspectable references as plain sections. It retains the submitted target reference even when that exact status
-response marks the target unavailable; availability never
-creates target navigation. Only history's supplied public target destination is an independent target link.
+inspectable references as plain sections. Times use UTC. A missing review time on a resolved receipt is explicitly
+unavailable. The receipt retains the submitted target reference even when that exact response marks the target
+unavailable. Only history's supplied public target destination is an independent target link.
 
 While the current exact report is pending, its status page offers a confirmed withdrawal. Web sends the one
 report ID through the same-session CSRF-protected server action. An uncertain delivery retains the command key

@@ -1,49 +1,67 @@
+import { ShellPathLink } from '../../shell/path-link';
 import { FormActions, FormFields, FormSection } from '@rezics/ui/form-layout';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
-import type { ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
+import { TransferSteps } from '../transfer-steps';
+import { ImportSourceContext } from './sources';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { importLibraryReturnHref } from '../showcase-import-return/navigation';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 
 /** Presentation only: providers retain their own admission, review and command custody. */
-export function ImportJourney({ stage, help }: { stage: string; help?: string }) {
-  const index = stage === 'upload' || stage === 'cleanup' ? 0 : stage === 'review' ? 1 : stage === 'confirm' ? 2 : 3;
-  const steps = [
-    m.library_import_upload(),
-    m.library_import_review(),
-    m.library_import_confirm(),
-    m.library_import_results(),
-  ];
+export function ImportJourney({
+  stage,
+  help,
+  allowSourceChange = false,
+}: {
+  stage: string;
+  help?: string;
+  allowSourceChange?: boolean;
+}) {
+  const sources = useContext(ImportSourceContext);
+  const index =
+    stage === 'upload' || stage === 'cleanup'
+      ? 0
+      : stage === 'review'
+        ? 1
+        : stage === 'confirm' || stage === 'applying'
+          ? 2
+          : 3;
   return (
-    <div className="min-w-0 space-y-3">
-      <ol className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm sm:grid-cols-4" aria-label={m.library_import_steps()}>
-        {steps.map((label, step) => (
-          <li
-            key={step}
-            aria-current={index === step ? 'step' : undefined}
-            className={`flex min-w-0 items-start gap-2 border-t-2 pt-2 ${index === step ? 'border-primary font-semibold text-foreground' : 'border-border text-muted-foreground'}`}
-          >
-            <span
-              aria-hidden="true"
-              className={`grid size-5 shrink-0 place-items-center rounded-full text-xs tabular-nums ${index === step ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`}
-            >
-              {step + 1}
-            </span>
-            <span className="min-w-0 leading-5 [overflow-wrap:anywhere]">{label}</span>
-          </li>
-        ))}
-      </ol>
-      <p className="max-w-prose text-sm text-muted-foreground">{help ?? m.library_import_private_help()}</p>
+    <div className="min-w-0 space-y-2">
+      <TransferSteps
+        title={m.library_import_steps()}
+        current={index}
+        labels={[
+          m.library_import_upload(),
+          m.library_import_review(),
+          m.library_import_confirm(),
+          m.library_import_results(),
+        ]}
+      />
+      {stage === 'upload' && allowSourceChange ? sources : null}
+      {stage === 'upload' && help ? <p className="max-w-prose text-sm text-muted-foreground">{help}</p> : null}
+      {stage === 'review' && !help ? (
+        <p className="max-w-prose text-sm text-muted-foreground">{m.library_import_private_help()}</p>
+      ) : null}
     </div>
+  );
+}
+
+export function ReviewedChoices({ count }: { count: number }) {
+  return (
+    <p role="status" className="text-sm font-medium tabular-nums">
+      {m.rw_portability_reviewed({ count })}
+    </p>
   );
 }
 
 export function ImportUploadPanel({ children, action }: { children: ReactNode; action: ReactNode }) {
   return (
-    <FormSection>
+    <FormSection className="max-w-3xl">
       <FormFields className="sm:grid-cols-1">{children}</FormFields>
-      <FormActions>{action}</FormActions>
+      <FormActions className="border-0 pt-0">{action}</FormActions>
     </FormSection>
   );
 }
@@ -82,10 +100,17 @@ export function ImportEmpty({ results = false }: { results?: boolean }) {
   );
 }
 
-export function ImportReturn() {
+export function ImportReturn({ currentLibrary = false }: { currentLibrary?: boolean }) {
   return (
-    <a className={buttonVariants({ variant: 'link' })} href={importLibraryReturnHref(getLocale())}>
+    <ShellPathLink
+      className={buttonVariants({
+        variant: 'link',
+        className: 'h-auto min-h-11 max-w-full shrink whitespace-normal [overflow-wrap:anywhere]',
+      })}
+      path={currentLibrary ? undefined : '/library'}
+      href={currentLibrary ? importLibraryReturnHref(getLocale()) : `/${getLocale()}/library`}
+    >
       {m.library_anilist_return_library()}
-    </a>
+    </ShellPathLink>
   );
 }

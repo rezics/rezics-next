@@ -3,7 +3,8 @@ import { expect, fn, userEvent, within } from 'storybook/test';
 import { DecisionPageView, type DecisionAppealAction } from '../../../moderation/decision-page';
 import { m } from '../../../paraglide/messages.js';
 import { AppShell } from '../../../shell/shell';
-import { PatternStory } from '../../page';
+import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
+import { PageStory, PatternStory } from '../../page';
 import { reporterStatusViewports } from '../reports/fixtures';
 import { decisionNow, openDecision, pendingDecision } from './fixtures';
 import * as pattern from './recipient-decision-region.stories';
@@ -34,13 +35,16 @@ const meta = {
   component: DecisionPageView,
   parameters: { layout: 'fullscreen', viewport: { options: reporterStatusViewports } },
   decorators: [
-    (Story) => (
-      <PatternStory visitor="Signed In" path={`/moderation/decisions/${openDecision.decision.id}`}>
-        <AppShell>
-          <Story />
-        </AppShell>
-      </PatternStory>
-    ),
+    (Story, context) =>
+      context.parameters.routed ? (
+        <Story />
+      ) : (
+        <PatternStory visitor="Signed In" path={`/moderation/decisions/${openDecision.decision.id}`}>
+          <AppShell>
+            <Story />
+          </AppShell>
+        </PatternStory>
+      ),
   ],
   args: {
     page: openDecision,
@@ -85,15 +89,44 @@ export const IllustrativeLongReferences: Story = {
     await expect(view.getByRole('heading', { level: 1, name: m.decision_heading() })).toBeVisible();
     await expect(view.getByText(m.decision_target_concealed())).toBeVisible();
     await expect(view.queryByRole('link', { name: /affected by this decision/i })).toBeNull();
-    await expect(view.getByText(longDecisionReason)).toBeVisible();
+    await expect(
+      canvasElement.querySelector('section[aria-labelledby="decision-reasons"] blockquote')?.textContent,
+    ).toBe(longDecisionReason);
     await expect(view.getByText(m.decision_appeal_pending())).toBeVisible();
     const header = canvasElement.querySelector('article[aria-labelledby="decision-heading"] > header')!;
     await expect(header.querySelector('time[datetime="2027-04-02T09:30:00.000Z"]')).toBeVisible();
-    const reference = view.getByText(m.reporter_status_reference(), { exact: true });
+    const reference = view.getByText(m.moderation_workbench_case_reference(), { exact: true });
     await userEvent.click(reference);
     await expect(view.getByText(longReferencePage.decision.id, { exact: true })).toBeVisible();
     await expect(view.getByText(longReferencePage.decision.appeal!.id, { exact: true })).toBeVisible();
     await expect(view.queryByText(longReferencePage.decision.targetId, { exact: true })).toBeNull();
     expect(canvasElement.innerHTML).not.toContain(longReferencePage.decision.targetId);
+  },
+};
+
+export const PendingReceipt: Story = {
+  tags: ['interaction'],
+  parameters: { routed: true },
+  render: () => (
+    <PageStory
+      path="/moderation/decisions/decision-pending"
+      visitor="Signed In"
+      credentialMode="session"
+      prepareFixture={prepareStoryServerRequests}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    await expect(await view.findByText(m.decision_appeal_pending())).toBeVisible();
+    await expect(view.getByText(m.decision_target_concealed())).toBeVisible();
+    await expect(view.queryByRole('textbox')).toBeNull();
+    await expect(view.queryByRole('button', { name: m.decision_appeal_submit() })).toBeNull();
+    await expect(view.getByRole('link', { name: m.decision_back() })).toHaveAttribute(
+      'href',
+      expect.stringContaining('/inbox'),
+    );
+    await userEvent.click(view.getByText(m.moderation_workbench_case_reference()));
+    await expect(view.getByText('appeal-1', { exact: true })).toBeVisible();
+    await expect(canvasElement.innerHTML).not.toContain('decision-post');
   },
 };

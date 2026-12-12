@@ -674,6 +674,11 @@ Readers Across Languages exercises the public and signed-in home, Categories, Ca
 
 ## apps/web/src/routes/search.tsx
 
+`apps/web/src/stories/discover/search/search-rating.stories.tsx#MemberBookReturn`
+(`pages-discovery-search--member-book-return`) opens a Book with Enter and checks the restored Search address,
+results and composer focus after Back on phone and desktop. SignedOut and SignedIn check both recorded Books
+through an illustrative discovery response. Facets and ActiveFacet cover loading and restoring genre choices.
+
 | Route                          | State                   | Viewer                          | Desktop                                                                  | Phone   |
 | ------------------------------ | ----------------------- | ------------------------------- | ------------------------------------------------------------------------ | ------- |
 | apps/web/src/routes/search.tsx | populated               | anonymous                       | apps/web/src/stories/discover/search/search-rating.stories.tsx#SignedOut | missing |

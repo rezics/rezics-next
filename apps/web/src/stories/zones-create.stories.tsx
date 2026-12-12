@@ -1,41 +1,25 @@
+import { pickText } from '@rezics/composition';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useMemo } from 'react';
-import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { CreateZone } from '../features/zones/manage/create';
-import { zonesFixture, fixtureZoneId, type Scenario } from '../features/zones/manage/fixtures';
-import { zonesNavigation } from '../features/zones/manage/navigation';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
+import { fixtureZoneId, type Scenario } from '../features/zones/manage/fixtures';
+import { starterChoices } from '../features/zones/manage/starters';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { AppShell } from '../shell/shell';
-import { PatternStory } from './page';
-import { pickText } from '@rezics/composition';
-import { starterChoices } from '../features/zones/manage/starters';
 import { selectSharedOption } from './shared-select-interaction';
+import { ZoneOwnerStory } from './zones/owner-visit';
 
 function bookStarterLabel() {
   return pickText(starterChoices.find((choice) => choice.id === 'book')!.labels, getLocale()).text;
 }
 
-function CreateStory({ scenario = 'list' }: { scenario?: Scenario | 'loading' | 'signed-out' }) {
-  const locale = getLocale();
-  const fixture = useMemo(
-    () => zonesFixture(scenario === 'loading' || scenario === 'signed-out' ? 'list' : scenario),
-    [scenario],
-  );
-  return (
-    <PatternStory path="/my/zones/new" visitor={scenario === 'signed-out' ? 'Signed Out' : 'Signed In'}>
-      <AppShell navigation={zonesNavigation}>
-        <CreateZone
-          locale={locale}
-          session={scenario === 'loading' ? 'unknown' : scenario === 'signed-out' ? 'signed-out' : 'signed-in'}
-          onCreate={fixture.create}
-          onNavigate={() => {
-            /* Keep the real saved destination reviewable in the canvas. */
-          }}
-        />
-      </AppShell>
-    </PatternStory>
-  );
+function CreateStory({
+  scenario = 'empty',
+  onNavigate,
+}: {
+  scenario?: Scenario | 'loading' | 'signed-out';
+  onNavigate?: (href: string) => void;
+}) {
+  return <ZoneOwnerStory path="/my/zones/new" scenario={scenario} onNavigate={onNavigate} />;
 }
 
 const meta = {
@@ -64,45 +48,95 @@ type Story = StoryObj<typeof meta>;
 export const ChooseStarter: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByRole('combobox', { name: m.zones_create_starter() });
-    const openNavigation = canvas.queryByRole('button', { name: m.shell_open_navigation() });
-    if (openNavigation) await userEvent.click(openNavigation);
+    const main = within(await canvas.findByRole('main'));
+    const directoryHref = `/${getLocale()}/my/zones`;
+    const createHref = `${directoryHref}/new`;
+    await expect(await main.findByRole('heading', { level: 1, name: m.zones_owner_create() })).toBeVisible();
+    const starter = main.getByRole('combobox', { name: m.zones_create_starter() });
+    await expect(starter).toHaveAccessibleDescription(m.zones_create_starter_help());
+    const back = main.getByRole('link', { name: m.zones_owner_title() });
+    await expect(back).toHaveAttribute('href', directoryHref);
+    await expect(back).not.toHaveAttribute('aria-current');
+
     const shell = within(canvasElement.ownerDocument.body);
-    const createHref = `/${getLocale()}/my/zones/new`;
-    for (const link of await shell.findAllByRole('link', { name: m.zones_owner_create() })) {
-      await expect(link).toHaveAttribute('href', createHref);
-      await expect(link).toHaveAttribute('aria-current', 'page');
-    }
-    for (const link of await shell.findAllByRole('link', { name: m.zones_owner_title() })) {
-      await expect(link).toHaveAttribute('href', `/${getLocale()}/my/zones`);
-      await expect(link).not.toHaveAttribute('aria-current');
-    }
+    const phone = canvas.queryByRole('navigation', { name: m.shell_phone_tabs() });
+    const controls = within(phone ?? canvas.getByRole('banner'));
+    const create = await controls.findByRole('button', { name: m.shell_create() });
+    create.focus();
+    await userEvent.keyboard('{Enter}');
+    const menu = await shell.findByRole('dialog', { name: m.shell_create() });
+    const destination = await within(menu).findByRole('link', { name: m.zones_owner_create() });
+    await expect(destination).toHaveAttribute('href', createHref);
+    await expect(destination).toHaveAttribute('aria-current', 'page');
     for (const link of shell.getAllByRole('link', { current: 'page' })) {
       await expect(link).toHaveAttribute('href', createHref);
     }
-    if (openNavigation) await userEvent.keyboard('{Escape}');
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(menu).not.toBeInTheDocument());
+    await expect(create).toHaveFocus();
+
+    const accountName = phone ? m.shell_you() : m.account_menu();
+    const account = await controls.findByRole('button', { name: accountName });
+    await userEvent.click(account);
+    const tools = within(await shell.findByRole('dialog', { name: accountName }));
+    await userEvent.click(await tools.findByText(m.shell_account_tools()));
+    const directory = await tools.findByRole('link', { name: m.zones_owner_title() });
+    await expect(directory).toHaveAttribute('href', directoryHref);
+    await expect(directory).not.toHaveAttribute('aria-current');
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(account).toHaveFocus());
+    await expect(starter).toHaveTextContent(m.zones_create_choose());
+    await expect(main.getByText(m.zones_create_intro())).toBeVisible();
   },
 };
 export const Loading: Story = { args: { scenario: 'loading' } };
-export const SignedOut: Story = { args: { scenario: 'signed-out' } };
+export const SignedOut: Story = {
+  args: { scenario: 'signed-out' },
+  play: async ({ canvasElement }) => {
+    const main = within(await within(canvasElement).findByRole('main'));
+    await expect(await main.findByRole('link', { name: m.zones_owner_sign_in() })).toHaveAttribute(
+      'href',
+      `/auth/sign-in?return_to=${encodeURIComponent(`/${getLocale()}/my/zones/new`)}`,
+    );
+    await expect(main.queryByRole('combobox')).toBeNull();
+    await expect(main.queryByRole('button', { name: m.zones_create_submit() })).toBeNull();
+  },
+};
+const createdName = 'Night Train · Reader editions';
+
 async function submit(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
   await selectSharedOption(await canvas.findByRole('combobox', { name: m.zones_create_starter() }), bookStarterLabel());
-  await userEvent.type(canvas.getByRole('textbox', { name: m.zone_name_primary() }), 'Night Train · Reader editions');
+  await userEvent.type(canvas.getByRole('textbox', { name: m.zone_name_primary() }), createdName);
   await userEvent.click(canvas.getByRole('button', { name: m.zones_create_submit() }));
   return canvas;
 }
 export const Created: Story = {
-  play: async ({ canvasElement }) => {
+  args: { onNavigate: fn() },
+  play: async ({ canvasElement, args }) => {
     const canvas = await submit(canvasElement);
-    expect(await canvas.findByRole('link', { name: m.zones_owner_configure() })).toHaveAttribute(
-      'href',
-      `/${getLocale()}/my/zones/${fixtureZoneId}/edit`,
-    );
+    const editor = `/${getLocale()}/my/zones/${fixtureZoneId}/edit`;
+    await expect(await canvas.findByRole('link', { name: m.zones_owner_configure() })).toHaveAttribute('href', editor);
+    await expect(args.onNavigate).toHaveBeenCalledTimes(1);
+    await expect(args.onNavigate).toHaveBeenCalledWith(editor);
     expect(canvas.getByRole('link', { name: m.zones_owner_open() })).toHaveAttribute(
       'href',
       `/${getLocale()}/zones/${fixtureZoneId}`,
     );
+  },
+};
+export const CreatedReturn: Story = {
+  globals: { locale: 'ja' },
+  play: async ({ canvasElement }) => {
+    const canvas = await submit(canvasElement);
+    await canvas.findByText(m.zones_create_saved());
+    const back = canvas.getByRole('link', { name: m.zones_owner_title() });
+    await expect(back).toHaveAttribute('href', `/${getLocale()}/my/zones`);
+    await userEvent.click(back);
+    const active = within(await canvas.findByRole('list', { name: m.zones_owner_active() }));
+    const saved = active.getByRole('link', { name: m.zones_owner_configure_named({ title: createdName }) });
+    await expect(saved).toHaveAttribute('href', `/${getLocale()}/my/zones/${fixtureZoneId}/edit`);
+    await expect(canvas.queryByRole('button', { name: m.zone_editor_stay() })).toBeNull();
   },
 };
 export const Validation: Story = {

@@ -16,6 +16,7 @@ import {
   type PrivateFollowCountsStoryMode,
 } from '../../../kernel/fake/private-follow-counts-stories';
 import { m } from '../../../paraglide/messages.js';
+import { selectSharedOption } from '../../shared-select-interaction';
 import { PageStory, PatternStory, pageReady } from '../../page';
 
 const countsPath = '/library/follow-counts';
@@ -61,6 +62,13 @@ export const ContextualZero: Story = {
     await expect(await canvas.findByText('0', { exact: true })).toBeVisible();
     await expect(canvas.getByText('24', { exact: true })).toBeVisible();
     await expect(canvas.queryByText(m.library_follow_counts_context_help())).toBeNull();
+    const region = canvas.getByRole('region', { name: m.library_follow_counts_target() });
+    const summary = region.querySelector('summary')!;
+    summary.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(within(region).getByText(privateFollowCountsStoryTarget.targetId)).toBeVisible();
+    await userEvent.keyboard('{Enter}');
+    await expect(within(region).getByText(privateFollowCountsStoryTarget.targetId)).not.toBeVisible();
   },
 };
 export const DeniedContext: Story = {
@@ -69,6 +77,7 @@ export const DeniedContext: Story = {
     await pageReady({ canvasElement });
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole('alert')).toHaveTextContent(m.library_follow_counts_denied());
+    await expect(canvas.queryByText(privateFollowCountsStoryTarget.targetId)).toBeNull();
     await expect(canvas.queryByText('0', { exact: true })).toBeNull();
     await expect(canvas.getByText('24', { exact: true })).toBeVisible();
   },
@@ -96,8 +105,29 @@ export const Loading: Story = {
 export const InvalidContext: Story = {
   render: () => <CountsStory mode="nonzero" path={`${countsPath}?targetType=collection`} />,
   play: async ({ canvasElement }) => {
-    await expect(await within(canvasElement).findByRole('status')).toHaveTextContent(
-      m.library_follow_counts_invalid_context(),
+    const region = await within(canvasElement).findByRole('region', { name: m.library_follow_counts_target() });
+    const view = within(region);
+    await expect(view.getByRole('status')).toHaveTextContent(m.library_follow_counts_invalid_context());
+    await selectSharedOption(
+      view.getByRole('combobox', { name: m.library_follow_count_context_type_label() }),
+      m.library_follow_count_context_collection(),
+    );
+    const id = view.getByRole('textbox', { name: m.library_follow_count_context_id_label() });
+    await userEvent.type(id, 'bad-id');
+    await expect(id).toBeInvalid();
+    await userEvent.clear(id);
+    await userEvent.type(id, privateFollowCountsStoryTarget.targetId);
+    await expect(id).toBeValid();
+    const form = id.closest('form')!;
+    await expect(form).toHaveAttribute('method', 'get');
+    await expect(form.checkValidity()).toBe(true);
+    await expect(Object.fromEntries(new FormData(form))).toEqual({
+      targetType: 'collection',
+      targetId: privateFollowCountsStoryTarget.targetId,
+    });
+    await expect(view.getByRole('link', { name: m.library_follow_count_context_clear() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/library/follow-counts`,
     );
   },
 };

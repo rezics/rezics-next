@@ -82,6 +82,9 @@ check on the current owner's admitted upload. It reports each selected original 
 and unsupported records selected for inspection. Selection, mapping or upload changes retire the preview and
 discard any stale reply. Preview keeps the draft mappings, field choices and current values.
 
+Each preview record and the eligible count use the same filtered original ordinals as **Save review**. A
+conflict label alone cannot determine eligibility. Inspection-only rows remain visible without entering review.
+
 **Save review** sends only eligible mappings to native review. The selected choices and returned
 ordinal, status and `reviewRevision` appear together. Apply requires a separate explicit confirmation of the
 returned revisions. A review refresh or selection edit clears confirmation. Native currentness checks still run

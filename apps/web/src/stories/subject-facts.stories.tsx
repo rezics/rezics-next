@@ -10,7 +10,7 @@ import type { StatementScenario } from '../kernel/fake/catalogue-statements';
 import { getLocale } from '../paraglide/runtime';
 import { m } from '../paraglide/messages.js';
 import { AppShell } from '../shell/shell';
-import { PatternStory } from './page';
+import { pagePaths, PatternStory } from './page';
 import definitions from '../kernel/recorded/definitions-release.json';
 import { identifiersProfileFixture, identifiersCitation } from '../kernel/fake/catalogue-identifiers-profile';
 
@@ -52,7 +52,7 @@ function Workspace({ scenario }: { scenario: Scenario }) {
 }
 function Example({ scenario = 'ready' }: { scenario?: Scenario }) {
   return (
-    <PatternStory visitor="Signed In">
+    <PatternStory visitor="Signed In" path={`${pagePaths.subject}/edit`}>
       <AppShell>
         <Workspace scenario={scenario} />
       </AppShell>
@@ -132,6 +132,25 @@ export const Unavailable: Story = {
 export const Editing: Story = {
   play: async ({ canvasElement }) => {
     await editFields(canvasElement);
+  },
+};
+export const ReviewAndRevise: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = await editFields(canvasElement);
+    const review = canvas.getByRole('button', { name: m.facts_review() });
+    review.focus();
+    await userEvent.keyboard('{Enter}');
+    const comparison = canvas.getByRole('region', { name: m.facts_review_title() });
+    expect(comparison).toHaveFocus();
+    expect(comparison.scrollWidth).toBeLessThanOrEqual(comparison.clientWidth + 1);
+    const fields = within(comparison).getAllByRole('button', { name: m.facts_review_open_field() });
+    expect(fields).toHaveLength(2);
+    await userEvent.click(fields[0]!);
+    expect(canvas.getByRole('button', { name: m.facts_submit() })).toBeDisabled();
+    expect(within(comparison).getByText(m.facts_review_stale())).toBeVisible();
+    await userEvent.click(review);
+    expect(comparison).toHaveFocus();
+    expect(canvas.getByRole('button', { name: m.facts_submit() })).toBeEnabled();
   },
 };
 export const Unchanged: Story = {

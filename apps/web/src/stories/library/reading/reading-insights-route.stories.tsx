@@ -5,6 +5,7 @@ import {
   readingInsightsFixture,
   readingInsightsYear,
 } from '../../../kernel/fake/library-reading-insights';
+import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 import { PageStory } from '../../page';
 
@@ -40,6 +41,16 @@ export const OpenEmptyYear: Story = {
       expect.stringContaining(`year=${readingInsightsYear}`),
     );
 
+    await expect(originalYear.getByRole('link', { name: m.library_yearly_goal_title() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/library/goals?year=${readingInsightsYear}`,
+    );
+    const breakdown = originalYear.getByText(m.rw_progress_month_details(), { selector: 'summary' });
+    breakdown.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(breakdown.closest('details')).toHaveAttribute('open');
+    const table = originalYear.getByRole('table');
+    await expect(table.scrollWidth).toBeLessThanOrEqual(table.parentElement!.clientWidth + 1);
     const year = canvas.getByRole('textbox', { name: m.library_insights_year() });
     await userEvent.clear(year);
     await userEvent.type(year, String(emptyReadingInsightsYear));
@@ -53,6 +64,13 @@ export const OpenEmptyYear: Story = {
       'href',
       expect.stringContaining(`year=${emptyReadingInsightsYear}&month=unallocated`),
     );
+    const destination = new URL((unallocated as HTMLAnchorElement).href);
+    await expect(destination.searchParams.get('returnTo')).toBe(
+      `/${getLocale()}/library/insights?year=${emptyReadingInsightsYear}`,
+    );
+    await expect(
+      selectedYear.getByText(m.rw_progress_month_details(), { selector: 'summary' }).closest('details'),
+    ).not.toHaveAttribute('open');
     for (const count of within(unallocated.closest('tr')!).getAllByRole('cell')) {
       await expect(count).toHaveTextContent(/^0$/);
     }

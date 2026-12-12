@@ -27,11 +27,12 @@ const { act } = React;
 const { createRoot } = await import('react-dom/client');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const { m } = await import('../src/paraglide/messages.js');
+const { localizeHref } = await import('../src/paraglide/runtime.js');
 const { privateReaderFingerprint } = await import('../src/moderation/private-reader-origin');
 const { catalogueReportsReadKey, prepareCatalogueReportsRead, readCatalogueReports, readCatalogueSubject } =
   await import('../src/moderation/catalogue-reports-read');
 const { sendCatalogueReportAction } = await import('../src/moderation/catalogue-reports-actions');
-const { CatalogueReportsCurrent, CatalogueReportsView, catalogueReportsSearch } =
+const { CatalogueReportsCurrent, CatalogueReportsView, catalogueReportsSearch, catalogueQueueReturn } =
   await import('../src/moderation/catalogue-reports-page');
 const { createCatalogueReportsJourney } = await import('../src/moderation/catalogue-reports-journey');
 const { submitReport, validateReport } = await import('../src/report/submit.server');
@@ -616,4 +617,99 @@ test('restoring current Subject visibility leaves an actioned report actioned', 
     subject: { state: 'changed', visibility: 'visible' },
   });
   journey.retire();
+});
+
+test('only a previous local catalogue queue contributes return coordinates to an exact visit', () => {
+  const path = localizeHref('/moderation/workbench');
+  const address = `${path}?scope=catalogue&queue=resolved&cursor=case%2Fpage&order=oldest&directory=true&directoryCursor=list%2Bpage&place=unrelated&return_to=untrusted`;
+  const origin = catalogueQueueReturn(address);
+  expect(origin?.queue).toEqual({
+    scope: 'catalogue',
+    queue: 'resolved',
+    status: 'resolved',
+    targetKind: 'all',
+    order: 'oldest',
+    cursor: 'case/page',
+    directory: true,
+    directoryCursor: 'list+page',
+  });
+  expect(catalogueReportsSearch({ ...origin?.queue, reportId })).toEqual({ reportId });
+  for (const unrelated of [
+    undefined,
+    `https://example.com${address}`,
+    `${path}?place=board`,
+    `${path}?scope=catalogue&queue=appeals`,
+    '/moderation/catalogue',
+  ]) {
+    expect(catalogueQueueReturn(unrelated)).toBeUndefined();
+  }
+});
+
+test('browsing another submission retains one uncertain command and keeps its retry on the original report', async () => {
+  const { cache, origin } = await privateCache();
+  const other = {
+    ...report,
+    id: id(402),
+    target: { ...report.target, id: id(302) },
+    reason: 'spam',
+    evidence: 'Repeated links to an unrelated sale.',
+  };
+  const initial = await preparedPage(cache, origin, [report, other], 'next');
+  const commands: Parameters<typeof sendCatalogueReportAction>[1][] = [];
+  const mounted = await mountCurrent(cache, initial, {
+    readSubject: async (subjectId) => ({ subjectId, readerOrigin: origin, result: { state: 'unavailable' } }),
+    action: async (input) => {
+      commands.push(input);
+      return { ok: false, state: 'uncertain' };
+    },
+  });
+  try {
+    const { host } = mounted;
+    await act(async () => button(host, m.moderation_dismiss())!.click());
+    expect(button(host, m.threads_next_page())?.disabled).toBe(true);
+    await act(async () => button(host, other.target.id)!.click());
+    const detail = host.querySelector('article')!;
+    expect(detail.textContent).toContain(other.evidence);
+    expect(detail.textContent).not.toContain(report.evidence);
+    expect(document.activeElement === detail.querySelector('h2')).toBe(true);
+    expect(detail.querySelector('textarea')).toBeNull();
+    const retry = button(host, m.moderation_queue_retry_action())!;
+    expect(retry.closest('section')?.textContent).toContain(reportId);
+    await act(async () => retry.click());
+    expect(commands).toHaveLength(2);
+    expect(commands[1]).toBe(commands[0]);
+    expect(commands[1]?.reportId).toBe(reportId);
+    await act(async () => button(host, m.rw_casework_back_to_list())!.click());
+    expect(document.activeElement === button(host, other.target.id)).toBe(true);
+    await act(async () => cache.clear());
+    expect(host.textContent).not.toContain(reportId);
+    expect(host.textContent).not.toContain(other.evidence);
+    expect(host.querySelector('a, textarea, button')).toBeNull();
+  } finally {
+    await mounted.cleanup();
+  }
+});
+
+test('refresh keeps the inspected Subject report when the new queue still admits it', async () => {
+  const { cache, origin } = await privateCache();
+  const other = { ...report, id: id(402), target: { ...report.target, id: id(302) } };
+  const initial = await preparedPage(cache, origin, [report, other]);
+  let admitted = [report, other];
+  const journey = createCatalogueReportsJourney({
+    cache,
+    initial,
+    readPage: () => preparedPage(cache, origin, admitted),
+    readSubject: async (subjectId) => ({ subjectId, readerOrigin: origin, result: { state: 'unavailable' } }),
+    action: async () => ({ ok: false, state: 'uncertain' }),
+  });
+  try {
+    await journey.select(other.id);
+    await journey.refresh();
+    expect(journey.snapshot()).toMatchObject({ state: 'loaded', selectedId: other.id });
+    admitted = [report];
+    await journey.refresh();
+    expect(journey.snapshot()).toMatchObject({ state: 'loaded', selectedId: report.id, reports: [report] });
+  } finally {
+    journey.retire();
+  }
 });

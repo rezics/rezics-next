@@ -123,7 +123,7 @@ test('malformed, mismatched, unfinished and lost native responses never fabricat
     const { client } = transport(() => Response.json(body));
     expect((await readFollowCounts(client, authorization, {})).outgoing.state).toBe('unavailable');
   }
-  for (const targetType of ['subject', 'collection', 'space'] as const) {
+  for (const targetType of ['subject', 'collection', 'realm'] as const) {
     const context = { ...target, targetType };
     const { client, calls } = transport((request) =>
       Response.json(
@@ -156,7 +156,7 @@ test('private query identity and target isolate cache entries and fence late old
   const alice = privateFollowCountsQuery(viewer, target, async () => ready);
   const bob = privateFollowCountsQuery({ ...viewer, subject: 'bob' }, target, async () => ready);
   const renewed = privateFollowCountsQuery({ ...viewer, csrfToken: 'B'.repeat(22) }, target, async () => ready);
-  const other = privateFollowCountsQuery(viewer, { ...target, targetType: 'space' }, async () => ready);
+  const other = privateFollowCountsQuery(viewer, { ...target, targetType: 'realm' }, async () => ready);
   const own = privateFollowCountsQuery(viewer, {}, async () => ready);
   expect(renewed.queryKey).toEqual(alice.queryKey);
   expect(new Set([alice, bob, other, own].map((query) => JSON.stringify(query.queryKey))).size).toBe(4);
@@ -233,5 +233,22 @@ test('page shows a real zero, loading, refused, unavailable and context guidance
     expect(html).not.toContain('<main');
     expect(html.includes('data-follow-count="0"')).toBe(state.state === 'ready');
     expect(html).toContain('Open follower counts from a resource');
+  }
+});
+
+test('only a ready resource count discloses its exact resource reference', () => {
+  for (const state of ['denied', 'loading', 'unavailable', 'ready'] as const) {
+    const html = renderToStaticMarkup(
+      createElement(PrivateFollowCountsPageView, {
+        page: {
+          context: target,
+          outgoing: { state: 'ready', count: 3 },
+          target: state === 'ready' ? { state, count: 0 } : { state },
+        },
+      }),
+    );
+    expect(html.includes(target.targetId)).toBe(state === 'ready');
+    expect(html.includes('<summary')).toBe(state === 'ready');
+    expect(html).toContain('data-follow-count="3"');
   }
 });

@@ -14,9 +14,10 @@ import { loadMineFollowingPage } from '../src/library/mine-following';
 import type { SessionEnv } from '../src/session/client';
 
 test('kind address admits the rebuilt target kinds without broadening unknown filters', () => {
-  for (const kind of ['all', 'subject', 'collection', 'space', 'zone']) expect(followingKind(kind)).toBe(kind);
+  for (const kind of ['all', 'subject', 'collection', 'realm', 'zone', 'realm_category'])
+    expect(followingKind(kind)).toBe(kind);
   expect(followingKind(undefined)).toBe('all');
-  for (const invalid of ['', 'author', 'concept', 'realm', ['space'], null, 1])
+  for (const invalid of ['', 'author', 'concept', 'space', ['realm'], null, 1])
     expect(followingKind(invalid)).toBeNull();
 });
 
@@ -66,7 +67,7 @@ test('native reads select a complete kind, retain it on stale restart, and omit 
       }),
     },
   } as unknown as Partial<SessionEnv>;
-  for (const kind of ['subject', 'collection', 'space', 'zone', 'all']) {
+  for (const kind of ['subject', 'collection', 'realm', 'zone', 'realm_category', 'all']) {
     const request = new Request('https://site.test/library/following', {
       headers: { cookie: `__Host-rezics_session=${'a'.repeat(43)}` },
     });
@@ -98,15 +99,15 @@ test('native reads select a complete kind, retain it on stale restart, and omit 
 
 test('unavailable kind retires inspection and destinations without presenting an empty population', async () => {
   const { mountFollowing, follow, page } = await import('./helpers/following-reading');
-  const row = follow('space');
-  row.destination = { kind: 'space', spaceId: row.targetId, address: 'reading' };
-  const view = await mountFollowing(page(row));
+  const row = follow('realm');
+  row.destination = { kind: 'realm', realmId: row.targetId, address: 'reading' };
+  const view = await mountFollowing(page(row), async (input) => ({ ...input, result: { state: 'unavailable' } }));
   try {
     await view.inspect(row.targetId);
-    expect(view.host.querySelector('h2')?.textContent).toBe('space title');
+    expect(view.host.querySelector('[role="dialog"] h2')?.textContent).toBe('realm title');
     await view.replace({ signedIn: true, follows: [], next: null, kindUnavailable: true });
-    expect(view.host.querySelector('h2')).toBeNull();
-    expect(view.host.querySelector('a[href*="/spaces/"]')).toBeNull();
+    expect(view.host.querySelector('[role="dialog"] h2')).toBeNull();
+    expect(view.host.querySelector('a[href*="/realms/"]')).toBeNull();
     expect(view.host.querySelector('[role="alert"]')?.textContent).toContain('currently unavailable');
     expect(view.host.textContent).not.toContain('You aren’t following');
     expect(view.host.querySelector('nav a[aria-current="page"]')?.textContent).toBe('All kinds');
@@ -216,14 +217,14 @@ test('window history bounds branches, retries exact addresses, and clears on Fir
   const stagedKind = stageFollowingWindow(history, {
     from: first,
     addressVisit: history.current!.addressVisit,
-    target: { cursor: null, kind: 'space' },
+    target: { cursor: null, kind: 'realm' },
     movement: 'kind',
     identity,
     id: 14,
     keyboard: false,
   })!;
   identity = { ...identity, source: {} };
-  history = acceptFollowingWindow(stagedKind, { cursor: null, kind: 'space' }, 14, identity);
+  history = acceptFollowingWindow(stagedKind, { cursor: null, kind: 'realm' }, 14, identity);
   expect(history.previous).toEqual([]);
 });
 

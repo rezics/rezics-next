@@ -1,3 +1,5 @@
+import { profileAdvice } from './profile-correction';
+import { loadProfileCorrectionActions } from './profile-correction-actions';
 import { editorRequest } from './editor-request';
 import { useCatalogueLifetime } from '../../subject/candidate-lifetime';
 import { candidateSession } from '../../subject/candidate-lifetime';
@@ -51,7 +53,16 @@ function PeopleProfileSessionLive({
       {...(returnAfterSignIn ? { returnAfterSignIn } : {})}
       session={state}
       transport={{
-        load: () => loadPeopleProfile({ data: { ...(id ? { id } : {}), ...(work !== undefined ? { work } : {}) } }),
+        load: async () => {
+          const read = await loadPeopleProfile({
+            data: { ...(id ? { id } : {}), ...(work !== undefined ? { work } : {}) },
+          });
+          if (!read.ok || !read.public) return read;
+          const advice = await profileAdvice(editorWork, state, id, read.public.subject, (data) =>
+            loadProfileCorrectionActions({ data, headers: csrfHeaders() }),
+          );
+          return { ...read, ...advice };
+        },
         eligibility: () => readCatalogueCreateEligibility(),
         create: (data) =>
           createCataloguePeopleProfile({ data: editorRequest(data, editorWork), headers: csrfHeaders() }),

@@ -1,5 +1,5 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { buttonVariants } from '@rezics/ui/shadcn/button';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import {
   createContext,
@@ -23,7 +23,7 @@ import { admitFacts, factAddress, factFieldAnchor, sameFactReading, type FactPro
 
 export const factControl = cn(
   buttonVariants({ variant: 'link' }),
-  'h-auto min-h-7 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]',
+  'h-auto min-h-10 max-w-full justify-start whitespace-normal px-0 py-1 text-start [overflow-wrap:anywhere]',
   'underline',
 );
 type Visit = { statement: PersonStatement; source: HTMLAnchorElement; field: string };
@@ -164,16 +164,14 @@ function FactVisit({
             }
           }}
         >
-          <button
+          <Button
+            variant="outline"
             type="button"
-            className={cn(
-              buttonVariants({ variant: 'outline' }),
-              'h-auto min-h-7 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]',
-            )}
+            className="h-auto min-h-10 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]"
             onClick={close}
           >
             {m.people_facts_return({}, o)}
-          </button>
+          </Button>
           <ValueExplanationSession
             id={address.address.id}
             address={address.address}
@@ -233,8 +231,7 @@ export function FactInspectionEntry({ statement, reading }: { statement: PersonS
       >
         {m.value_why({}, o)}
       </a>
-      {visit && !visit.projection && <p role="status">{m.people_facts_unavailable({}, o)}</p>}
-      <details>
+      <details className="min-w-0 max-w-full">
         <NativeDisclosureSummary className={factControl}>
           {m.catalogue_technical_details({}, o)}
         </NativeDisclosureSummary>

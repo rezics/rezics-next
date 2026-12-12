@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Badge } from '@rezics/ui/shadcn/badge';
+import { TransferSteps } from '../transfer-steps';
 import { m } from '../../paraglide/messages.js';
 import type { RecoveryCollection } from './contract';
 
@@ -38,29 +38,6 @@ function stepLabel(step: (typeof steps)[number]) {
   }
 }
 
-function stageLabel(stage: RecoveryWorkspaceStage) {
-  switch (stage) {
-    case 'upload':
-      return m.library_archive_recovery_upload_title();
-    case 'collections':
-      return m.library_archive_recovery_collections_title();
-    case 'occurrences':
-      return m.library_archive_recovery_occurrences_title();
-    case 'review':
-      return m.library_archive_recovery_review_title();
-    case 'conflict':
-      return m.library_archive_recovery_conflict_title();
-    case 'expired':
-      return m.library_archive_recovery_expired_title();
-    case 'denied':
-      return m.library_archive_recovery_denied();
-    case 'unavailable':
-      return m.library_archive_recovery_unavailable();
-    case 'results':
-      return m.library_archive_recovery_result_title();
-  }
-}
-
 export function ArchiveCollectionWorkspace({
   routeHeading,
   stage,
@@ -77,52 +54,45 @@ export function ArchiveCollectionWorkspace({
   const currentStep = stepFor(stage);
 
   return (
-    <div className="mx-auto grid w-full max-w-7xl gap-6 px-4 py-6">
-      <header className="grid gap-5">
+    <div className="mx-auto grid w-full min-w-0 max-w-5xl gap-5 px-4 py-5 [overflow-wrap:anywhere] sm:py-7">
+      <header className="grid min-w-0 gap-4">
         {routeHeading}
-        <nav aria-label={m.library_archive_recovery_steps()}>
-          <ol className="flex flex-wrap gap-2 text-sm">
-            {steps.map((step, index) => (
-              <li key={step} aria-current={currentStep === step ? 'step' : undefined}>
-                <Badge
-                  variant={currentStep === step ? 'default' : 'outline'}
-                  className="h-auto min-h-5 max-w-full whitespace-normal"
-                >
-                  {index + 1}. {stepLabel(step)}
-                </Badge>
-              </li>
-            ))}
-          </ol>
-        </nav>
+        <TransferSteps
+          title={m.library_archive_recovery_steps()}
+          labels={steps.map(stepLabel)}
+          current={steps.indexOf(currentStep)}
+        />
       </header>
-
-      <div className="grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(14rem,0.72fr)_minmax(0,2fr)]">
-        <aside className="grid min-w-0 content-start gap-4">
-          <h2 className="text-lg font-semibold">{stageLabel(stage)}</h2>
-          {collection ? (
-            <section
-              className="grid min-w-0 gap-2 rounded-lg bg-muted/40 p-3"
-              aria-label={m.library_archive_recovery_selected_label()}
-            >
-              <p className="text-xs font-medium text-muted-foreground">{m.library_archive_recovery_selected_label()}</p>
-              <p className="h-auto break-words font-medium">
-                {collection.title || m.library_archive_recovery_untitled()}
-              </p>
-              {collection.description ? (
-                <p className="h-auto whitespace-pre-wrap break-words text-sm">{collection.description}</p>
-              ) : null}
-              <p className="text-sm text-muted-foreground">
-                {m.library_archive_recovery_collection_members({ count: collection.memberCount })}
-                {' · '}
-                {collection.orderComplete
-                  ? m.library_archive_recovery_order_available()
-                  : m.library_archive_recovery_order_incomplete()}
-              </p>
-              <p className="text-sm">{m.library_archive_recovery_destination_private()}</p>
-            </section>
-          ) : null}
-          {primaryAction ? <div className="grid gap-2">{primaryAction}</div> : null}
-        </aside>
+      <div className="grid min-w-0 items-start gap-5">
+        {collection || primaryAction ? (
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-4 border-y py-4">
+            {collection ? (
+              <section
+                className="grid min-w-0 flex-1 basis-72 gap-1"
+                aria-label={m.library_archive_recovery_selected_label()}
+              >
+                <p className="text-xs font-medium text-muted-foreground">
+                  {m.library_archive_recovery_selected_label()}
+                </p>
+                <p className="h-auto break-words font-medium">
+                  {collection.title || m.library_archive_recovery_untitled()}
+                </p>
+                {collection.description ? (
+                  <p className="h-auto whitespace-pre-wrap break-words text-sm">{collection.description}</p>
+                ) : null}
+                <p className="text-sm text-muted-foreground">
+                  {m.library_archive_recovery_collection_members({ count: collection.memberCount })}
+                  {' · '}
+                  {collection.orderComplete
+                    ? m.library_archive_recovery_order_available()
+                    : m.library_archive_recovery_order_incomplete()}
+                </p>
+                <p className="text-sm">{m.library_archive_recovery_destination_private()}</p>
+              </section>
+            ) : null}
+            {primaryAction ? <div className="grid gap-2">{primaryAction}</div> : null}
+          </div>
+        ) : null}
 
         <section className="grid min-w-0 gap-5" aria-label={stepLabel(currentStep)}>
           {children}

@@ -140,11 +140,13 @@ const meta = {
   },
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
-    const main = canvasElement.querySelector<HTMLElement>('[data-slot="companion-page-sample"]')!;
+    const main = await canvas.findByRole('main');
+    await expect(main).toHaveAttribute('data-slot', 'companion-page-sample');
     const header = main.querySelector<HTMLElement>('[data-slot="subject-header"]')!;
     const titleLink = header.querySelector<HTMLAnchorElement>('a')!;
     const library = main.querySelector<HTMLElement>('[data-slot="subject-library"]')!;
-    const libraryLink = await within(library).findByRole('link', { name: m.account_sign_in() });
+    const libraryDisclosure = library.closest('details')!;
+    const libraryToggle = libraryDisclosure.querySelector('summary')!;
     const tabs = main.querySelector<HTMLElement>('[data-slot="view-tabs"]')!;
     const active = tabs.querySelector<HTMLAnchorElement>('[aria-current="page"]')!;
     const locale = getLocale();
@@ -212,40 +214,51 @@ const meta = {
     } else await expect(action).toBeNull();
     await expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth + 1);
     await expect(titleLink.scrollWidth).toBeLessThanOrEqual(titleLink.clientWidth + 1);
-    await expect(libraryLink).toHaveAttribute(
-      'href',
-      `/auth/sign-in?return_to=${encodeURIComponent(contextHref(`${base}/credits`, selectedRealm))}`,
-    );
-    const targets = [
-      titleLink,
-      libraryLink,
-      active,
-      ...(action ? [action] : []),
-      ...(fallback ? [fallback] : groupLinks),
-    ];
-    const more = active.closest('details')!;
-    const toggle = more.querySelector('summary')!;
-    for (const target of targets) {
-      if (target === active) {
-        for (let step = 0; step < 100 && document.activeElement !== toggle; step++) await userEvent.tab();
-        await expect(toggle).toHaveFocus();
-        await userEvent.keyboard('{Enter}');
-        await expect(active).toBeVisible();
+    const destinations: { label: string; width: number; height: number }[] = [];
+    const tabTo = async (target: HTMLElement) => {
+      await expect(target).toBeVisible();
+      for (let step = 0; step < 100 && target.ownerDocument.activeElement !== target; step++) {
+        const before = target.ownerDocument.activeElement;
+        await userEvent.tab();
+        // Simulated Tab can try a link in closed native details. Traverse it by keyboard if focus stalls.
+        if (before === target.ownerDocument.activeElement && before?.matches('details:not([open]) > summary')) {
+          await userEvent.keyboard('{Enter}');
+        }
       }
-      await expect(target.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
-      await expect(target.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
-      for (let step = 0; step < 100 && target.ownerDocument.activeElement !== target; step++) await userEvent.tab();
       await expect(target).toHaveFocus();
       const style = getComputedStyle(target);
       await expect(
         (style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0) || style.boxShadow !== 'none',
       ).toBe(true);
-      if (target === active) {
-        await userEvent.keyboard('{Escape}');
-        await expect(toggle).toHaveFocus();
-        await expect(more).not.toHaveAttribute('open');
-      }
-    }
+    };
+    const visitLink = async (link: HTMLElement) => {
+      await tabTo(link);
+      const { width, height } = link.getBoundingClientRect();
+      destinations.push({ label: link.textContent ?? '', width, height });
+    };
+    await visitLink(titleLink);
+    await expect(libraryDisclosure).not.toHaveAttribute('open');
+    await tabTo(libraryToggle);
+    await userEvent.keyboard('{Enter}');
+    await expect(libraryDisclosure).toHaveAttribute('open');
+    const libraryLink = await within(library).findByRole('link', { name: m.account_sign_in() });
+    await expect(libraryLink).toHaveAttribute(
+      'href',
+      `/auth/sign-in?return_to=${encodeURIComponent(contextHref(`${base}/credits`, selectedRealm))}`,
+    );
+    await visitLink(libraryLink);
+    const more = active.closest('details')!;
+    const toggle = more.querySelector('summary')!;
+    await tabTo(toggle);
+    await userEvent.keyboard('{Enter}');
+    await visitLink(active);
+    await userEvent.keyboard('{Escape}');
+    await expect(toggle).toHaveFocus();
+    await expect(more).not.toHaveAttribute('open');
+    if (action) await visitLink(action);
+    for (const target of fallback ? [fallback] : groupLinks) await visitLink(target);
+    // Measure each destination while visible, including the links inside the two disclosures.
+    await expect(destinations.filter(({ width, height }) => !(width >= 44 && height >= 44))).toEqual([]);
   },
 } satisfies Meta<typeof CompanionPage>;
 export default meta;
