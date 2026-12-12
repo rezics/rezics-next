@@ -1,6 +1,7 @@
 import { needsSessionRead, type SessionReread } from '../shell/session-reread';
 import { CurrentReadingHead, CurrentReadingOutlet } from '../shell/current-reading';
 import { NavigationLoadingFeedback } from '../shell/loading-feedback';
+import { Button } from '@rezics/ui/shadcn/button';
 import { LoadingFeedbackProvider } from '@rezics/ui/loading-feedback';
 import { createRootRouteWithContext, isNotFound, Scripts, useRouter, useRouterState } from '@tanstack/react-router';
 import type { BuyerHistoryVisit } from '../checkout/buyer-history-visit';
@@ -107,9 +108,11 @@ function RootRoutes() {
 // Only an observed module failure exposes recovery; a pending operation has no deadline.
 const clientLoadRecovery = String.raw`(() => {
   const failed = () => {
-    if (!document.documentElement.hasAttribute('data-hydrated'))
-      document.documentElement.dataset.clientLoadFailed = '';
+    if (document.documentElement.hasAttribute('data-hydrated')) return;
+    document.documentElement.dataset.clientLoadFailed = '';
   };
+  // Reload the browser's current address. Its Search fragment is absent on the server.
+  document.querySelector('[data-client-load-recovery] button')?.addEventListener('click', () => location.reload());
   const importFailed = (message) =>
     /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module/i.test(message);
   window.addEventListener('error', (event) => {
@@ -150,7 +153,6 @@ export function Root({ children }: { children: ReactNode }) {
   const { queryClient } = router.options.context;
   useEffect(() => watchDocumentSession(queryClient), [queryClient]);
   const nonce = router.options.ssr?.nonce;
-  const href = useRouterState({ select: (state) => state.location.publicHref });
   const locale = getLocale();
   router.options.context.buyerHistory?.observeLocale(locale);
   const options = { locale };
@@ -214,17 +216,17 @@ export function Root({ children }: { children: ReactNode }) {
         <CurrentReadingHead />
       </head>
       <body>
-        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: clientLoadRecovery }} />
         <div
           data-client-load-recovery
           role="alert"
           className="border-b border-border bg-background p-4 text-foreground"
         >
           <p>{m.shell_client_unavailable({}, options)}</p>
-          <a href={href} className="text-primary underline underline-offset-4">
+          <Button type="button" variant="outline" className="mt-2">
             {m.shell_client_reload({}, options)}
-          </a>
+          </Button>
         </div>
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: clientLoadRecovery }} />
         <ApplicationShell>{platformClosed ? <ClosedPage /> : children}</ApplicationShell>
         <Scripts />
       </body>
