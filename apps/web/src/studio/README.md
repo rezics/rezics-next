@@ -166,8 +166,10 @@ retries that same intent; a new observation is a separate action. Studio reports
 current-post readback agrees with the acknowledged body and operands.
 
 Decision: article publication renders only the frozen `review.articleSnapshot` through the shared structured
-reader. Each review owns its disclosure, reference and wide-content inspector lifetime; replacement or retirement
-removes those views and suppresses late focus. Supplied destination/licence/operand labels may lead presentation,
+reader. The confirmation region names the destination and licence together with the exact revision. Show
+reference groups only for supplied subjects and media. Each review owns its disclosures and wide-content
+inspector. Replacement or retirement removes those views and suppresses late focus. Supplied destination,
+licence and operand labels may lead presentation,
 but exact IDs remain inspectable and an absent destination label stays unnamed. `StudioPublication.articlePresentation`
 is a synchronous, caller-supplied label projection of that exact review; it performs no reads. Media IDs never resolve attachments;
 there are no new reads or mention lookups. Notes use the admitted document's paragraphs/lists and shared spoiler
@@ -1190,6 +1192,11 @@ or public-baseline conversion controls. Ordinary bounded selected-publication pr
 remain explicit author actions; every published selection retains its exact frozen structure and body revisions.
 
 ## Shared release review language
+
+The Book picker shows selected and total chapters while the author is choosing. During review, the frozen
+outline replaces the picker. Each selected placement carries its own exact version and any distinct saved
+title. Cancelling returns to the selection. Withdrawal shows the current release and its consequences,
+and refreshing a withdrawal requests another withdrawal review.
 
 Decision: Book and article release review uses distinct `studio_release_*` messages in all eight launch locales,
 locale-selected plural chapter/article counts and complete messages around exact revisions and expiry timestamps.
