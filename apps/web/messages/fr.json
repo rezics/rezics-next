@@ -613,6 +613,7 @@
   "board_sort_new": "Récentes",
   "board_sort_oldest": "Plus anciennes",
   "board_start_thread": "Créer une discussion",
+  "board_start_unavailable": "Vous ne pouvez pas lancer de discussion ici pour le moment. La communauté ou vos droits d’accès ont peut-être changé.",
   "board_thread_activity_unavailable": "L’activité des réponses est indisponible.",
   "board_thread_last_activity": "Dernière activité {time}",
   "board_thread_replies": "Réponses : {count}",

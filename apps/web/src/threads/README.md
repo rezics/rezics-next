@@ -42,6 +42,12 @@ A session or thread replacement retires the poll visit and any pending result.
 
 ## New-thread destination and community rules
 
+The Global and Realm lists open the new-thread route for their exact publication place, retaining the current
+search window through sign-in. The link never preloads a composer or requires another read to list discussions.
+The signed-in route requires an active Realm and current participation in the same Home response it already
+uses for the destination. Reading, joining and following alone cannot authorize writing. If the check fails,
+the writer can return to the verified list without opening an editor. Content rechecks access on submission.
+
 The signed-in new-thread route projects the posting destination only from the current board response through
 `boardCommunitySource`. It does not request community details again. Global boards have no community source;
 missing or unavailable producers, an explicit no-rules result and an unavailable rules revision remain separate

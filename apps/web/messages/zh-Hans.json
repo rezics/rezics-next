@@ -613,6 +613,7 @@
   "board_sort_new": "最新",
   "board_sort_oldest": "最早",
   "board_start_thread": "创建新讨论串",
+  "board_start_unavailable": "目前无法在这里发起讨论。社区状态或你的权限可能已更改。",
   "board_thread_activity_unavailable": "回复活动暂不可用。",
   "board_thread_last_activity": "最近活动 {time}",
   "board_thread_replies": "回复：{count}",

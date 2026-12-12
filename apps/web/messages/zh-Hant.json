@@ -613,6 +613,7 @@
   "board_sort_new": "最新",
   "board_sort_oldest": "最早",
   "board_start_thread": "建立新討論串",
+  "board_start_unavailable": "目前無法在這裡發起討論。社群狀態或你的權限可能已變更。",
   "board_thread_activity_unavailable": "回覆活動目前無法使用。",
   "board_thread_last_activity": "最近活動 {time}",
   "board_thread_replies": "回覆：{count}",

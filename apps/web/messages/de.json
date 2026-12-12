@@ -613,6 +613,7 @@
   "board_sort_new": "Neu",
   "board_sort_oldest": "Älteste",
   "board_start_thread": "Neuen Thread starten",
+  "board_start_unavailable": "Hier kannst du derzeit keine Diskussion starten. Die Community oder deine Zugriffsrechte haben sich möglicherweise geändert.",
   "board_thread_activity_unavailable": "Antwortaktivität ist nicht verfügbar.",
   "board_thread_last_activity": "Letzte Aktivität {time}",
   "board_thread_replies": "Antworten: {count}",

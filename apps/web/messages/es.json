@@ -613,6 +613,7 @@
   "board_sort_new": "Nuevos",
   "board_sort_oldest": "Más antiguos",
   "board_start_thread": "Crear un hilo",
+  "board_start_unavailable": "Ahora no puedes iniciar un debate aquí. Es posible que hayan cambiado la comunidad o tus permisos.",
   "board_thread_activity_unavailable": "La actividad de respuestas no está disponible.",
   "board_thread_last_activity": "Última actividad {time}",
   "board_thread_replies": "Respuestas: {count}",

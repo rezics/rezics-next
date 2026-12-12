@@ -613,6 +613,7 @@
   "board_sort_new": "최신",
   "board_sort_oldest": "오래된 순",
   "board_start_thread": "새 스레드 시작",
+  "board_start_unavailable": "지금은 여기에서 토론을 시작할 수 없습니다. 커뮤니티 상태나 권한이 변경되었을 수 있습니다.",
   "board_thread_activity_unavailable": "답글 활동을 표시할 수 없습니다.",
   "board_thread_last_activity": "최근 활동 {time}",
   "board_thread_replies": "답글: {count}",
