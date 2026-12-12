@@ -1,4 +1,3 @@
-import { expect } from 'bun:test';
 import { createHash, randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
@@ -8,7 +7,6 @@ import { newId, partitionOf, routeOf } from '../../../src/route/route.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../../src/semantic/definitions.ts';
 import { createSubject } from '../../../src/semantic/subject.ts';
 import { mergeSubjects } from '../../../src/semantic/merges.ts';
-import type { IdentityEpochStore, IdentityEpochStep } from '../../../src/semantic/identity-epoch-contract.ts';
 import { createRealAccess } from '../real-access.ts';
 import { dropTestDatabase } from '../../support/drop-test-database.ts';
 
@@ -32,26 +30,30 @@ export async function epochFixture(url = process.env.DATABASE_URL, options: { po
   async function actor(persona: keyof typeof accounts = 'editor') {
     return access.authenticate(real.bearer(persona), { pool, deadline: Date.now() + 5000 });
   }
-  async function authorization(action: string, persona: keyof typeof accounts = 'editor') {
-    return accessCommandAuthorization(
+  async function authorized(action: string, persona: keyof typeof accounts = 'editor') {
+    const principal = await actor(persona);
+    const authorization = await accessCommandAuthorization(
       access,
-      await actor(persona),
+      principal,
       action,
       globalResource,
       { pool, deadline: Date.now() + 5000 },
       () => new Error(`Denied ${action}`),
     );
+    return { actor: principal, authorization };
+  }
+  async function authorization(action: string, persona: keyof typeof accounts = 'editor') {
+    return (await authorized(action, persona)).authorization;
   }
   async function create(label = 'Duplicate catalogue record', route = 0x5d10) {
     const key = randomUUID();
     const created = await createSubject(pool, {
-      actor: await actor(),
+      ...(await authorized('subject:create')),
       target: { route, id: newId(route) },
       item: { type: 'schema:Person', labels: { en: label } },
       idempotencyKey: key,
       digest: digest(key),
       release,
-      authorization: await authorization('subject:create'),
     });
     return { ...created, id: created.subject.id };
   }
@@ -64,11 +66,10 @@ export async function epochFixture(url = process.env.DATABASE_URL, options: { po
     return mergeSubjects(pool, {
       subjects: [redirected, survivor],
       survivor,
-      actor: await actor(persona),
+      ...(await authorized('subject:merge', persona)),
       idempotencyKey: key,
       digest: digest(key),
       release,
-      authorization: await authorization('subject:merge', persona),
     });
   }
   async function snapshot(ids: string[]) {
@@ -161,17 +162,22 @@ export async function identityEpochDatabase() {
  * Roots are actual createSubject results. All members, revision history and direct redirects exist.
  * The STORE owner must cover this population during its real bootstrap before permitting admission.
  */
-export async function seedLegacyGroup(f: Pick<EpochFixture, 'admin'>, root: string, members: number) {
-  const ids = Array.from({ length: members }, () => newId(routeOf(root)!)).sort();
+export async function seedLegacyGroup(
+  f: Pick<EpochFixture, 'admin'>,
+  root: string,
+  members: number,
+  type: 'schema:Person' | 'schema:Book' = 'schema:Person',
+) {
   const route = routeOf(root)!;
+  const ids = Array.from({ length: members }, () => newId(route)).sort();
   const tx = await f.admin.connect();
   try {
     await tx.query('BEGIN');
     await tx.query(
       `INSERT INTO semantic.subject
       (route,subject_id,type,recorded_transaction_id,current_facts,current_release)
-      SELECT $1,id,'schema:Person',$3,0,$4 FROM unnest($2::uuid[]) id`,
-      [route, ids, randomUUID(), bundledDigest],
+      SELECT $1,id,$5,$3,0,$4 FROM unnest($2::uuid[]) id`,
+      [route, ids, randomUUID(), bundledDigest, type],
     );
     await tx.query(
       `INSERT INTO semantic.revision
@@ -197,28 +203,7 @@ export async function seedLegacyGroup(f: Pick<EpochFixture, 'admin'>, root: stri
   } finally {
     tx.release();
   }
-  expect(ids.length + 1).toBe(members + 1);
   return ids;
 }
 
-/** Load the real future producer only. No fake adapter, default metadata or old identity ABI. */
-export async function nativeEpochStore(): Promise<IdentityEpochStore> {
-  const path = new URL('../../../src/semantic/identity-epoch-store.ts', import.meta.url);
-  expect(await Bun.file(path).exists(), 'MISSING semantic/identity-epoch-store.ts: native epoch STORE producer').toBe(
-    true,
-  );
-  const module = await import(path.href);
-  expect(module.identityEpochStore).toBeDefined();
-  return module.identityEpochStore();
-}
-export async function nativeMappingStep(): Promise<IdentityEpochStep> {
-  const path = new URL('../../../src/semantic/identity-epoch-mapping.ts', import.meta.url);
-  expect(
-    await Bun.file(path).exists(),
-    'MISSING semantic/identity-epoch-mapping.ts: bounded native mapping producer',
-  ).toBe(true);
-  const module = await import(path.href);
-  expect(module.stepIdentityEpochMapping).toBeFunction();
-  return module.stepIdentityEpochMapping as IdentityEpochStep;
-}
 export const home = (id: string) => partitionOf(routeOf(id)!);

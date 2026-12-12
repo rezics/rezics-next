@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
+import { resumeIdentityEpochJob } from '../../src/semantic/identity-epoch-coordinator.ts';
 import pg from 'pg';
 import { currentCommand, noEffect, runCommand, type CommandTransaction } from '../../src/command/command.ts';
 import { NativeCollectionWork } from '../../src/library/collection-source-work.ts';
@@ -36,7 +37,7 @@ import {
   type IdentitySourceConsumerMaintenanceContext,
 } from '../../src/semantic/identity-source-consumer-maintenance.ts';
 import { digest, epochFixture, release, type EpochFixture } from './support/identity-epoch.ts';
-import { libraryCutoverInput, nativeCutoverCoordinator } from './support/identity-epoch-cutover.ts';
+import { libraryCutoverInput } from './support/identity-epoch-cutover.ts';
 import currentSQL from '../../src/semantic/identity-scope-committed-receipt-current.sql';
 import repairSQL from '../../src/semantic/identity-scope-committed-receipt-repair.sql';
 
@@ -201,9 +202,7 @@ test('A committed scope receipt resolves an ordinary completed repair and its ex
     )
   ).rows[0];
   expect(retained, 'ordinary admission must retain the actual source receiving attempt').toBeDefined();
-  await (
-    await nativeCutoverCoordinator()
-  )(f.pool, job);
+  await resumeIdentityEpochJob(f.pool, job);
   let observation: IdentityScopeObservation | null = null;
   for (let page = 0; page < 100; page++) {
     const result = await s.observations.repair({ key: s.key, limit: 8, allowance: allowance(), deadline: deadline() });

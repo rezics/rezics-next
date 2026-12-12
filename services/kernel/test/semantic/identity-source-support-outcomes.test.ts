@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
+import { stepIdentityEpochMapping } from '../../src/semantic/identity-epoch-mapping.ts';
 import { systemClock } from '../../src/clock.ts';
 import { accessCommandAuthorization } from '../../src/request/access.ts';
 import { newId } from '../../src/route/route.ts';
@@ -15,7 +16,7 @@ import {
 import { moderateSubject } from '../../src/semantic/moderation.ts';
 import { nativeProducer, readContext } from './support/public-filter-source.ts';
 import { cutoverFixture, ordinaryAdmission } from './support/identity-epoch-cutover.ts';
-import { digest, globalResource, nativeMappingStep, release, seedLegacyGroup } from './support/identity-epoch.ts';
+import { digest, globalResource, release, seedLegacyGroup } from './support/identity-epoch.ts';
 
 test('an actual admitted identity job yields complete original support and current anonymous native Source projection before publication without bypassing source privacy or certifying engine writer drain', async () => {
   const f = await cutoverFixture();
@@ -84,10 +85,9 @@ test('an actual admitted identity job yields complete original support and curre
       release: release.digest,
     });
     const job = (await admission.execute()).value;
-    const mapping = await nativeMappingStep();
     for (let step = 0; ; step++) {
       expect(step).toBeLessThan(1000);
-      const result = await mapping(f.pool, job);
+      const result = await stepIdentityEpochMapping(f.pool, job);
       if (result.state === 'complete') break;
     }
     expect((await store().readJob(f.pool, job))?.mapping?.state).toBe('complete');
