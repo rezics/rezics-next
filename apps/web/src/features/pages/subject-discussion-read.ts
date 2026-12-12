@@ -39,9 +39,15 @@ export type DiscussionQuotation = {
 export type DiscussionItem = DiscussionThread | DiscussionQuotation;
 export type DiscussionRealm = { id: string; title: string; official: boolean; includeInFeed: boolean };
 
+type RealmFailure = { state: 'denied'; id: string; title: string } | { state: 'unreadable' | 'unavailable' };
+type RealmPublication =
+  | { authoring: Extract<CommunityDisplayContext['place'], { kind: 'realm' }> }
+  | { authoring: null; realmFailure: RealmFailure };
+
 export type SubjectDiscussionRead = {
   feed: Window<DiscussionItem>;
   authoring: CommunityDisplayContext['place'] | null;
+  realmFailure?: RealmFailure;
   realms?: Window<DiscussionRealm>;
   authors: PageAuthors;
   now: string;
@@ -123,27 +129,43 @@ export async function readSubjectDiscussion(
       return { state: 'unavailable' };
     }
   };
-  const publication = async (): Promise<CommunityDisplayContext['place'] | null> => {
-    if (!realm) return null;
+  const publication = async (placeId: string): Promise<RealmPublication> => {
+    const unavailable = { authoring: null, realmFailure: { state: 'unavailable' } } as const;
+    const unreadable = { authoring: null, realmFailure: { state: 'unreadable' } } as const;
     try {
       const response = await endpoint.threads.get({
         ...options,
-        query: { place: realm, kind: 'discussion', limit: '1' },
+        query: { place: placeId, kind: 'discussion', limit: '1' },
       });
       signal?.throwIfAborted();
-      const place = response.data?.context.place;
-      return place?.kind === 'realm' && place.id === realm && subjectFeedCanPublish(response.data?.entry, id, realm)
-        ? place
-        : null;
+      if ([400, 403, 404, 410].includes(response.status)) return unreadable;
+      if (response.status !== 200 || !response.data) return unavailable;
+      const { context, entry } = response.data;
+      const { place } = context;
+      if (
+        context.subject.id !== id ||
+        context.kind !== 'discussion' ||
+        place.kind !== 'realm' ||
+        place.id !== placeId ||
+        entry.request.subjectId !== id ||
+        entry.request.placeId !== placeId ||
+        entry.request.kind !== 'discussion'
+      )
+        return unavailable;
+      if (entry.state === 'concealed') return unreadable;
+      if (entry.state !== 'current' || typeof place.title !== 'string' || !place.title.trim()) return unavailable;
+      if (entry.actions.createThread === 'denied')
+        return { authoring: null, realmFailure: { state: 'denied', id: place.id, title: place.title } };
+      return subjectFeedCanPublish(entry, id, placeId) ? { authoring: place } : unavailable;
     } catch {
       signal?.throwIfAborted();
-      return null;
+      return unavailable;
     }
   };
   const [posts, directory, realmPlace] = await Promise.all([
     feed(),
     view === 'discussion' ? realms() : undefined,
-    realm ? publication() : undefined,
+    realm ? publication(realm) : undefined,
   ]);
   const ids =
     posts.state === 'ready'
@@ -152,14 +174,11 @@ export async function readSubjectDiscussion(
         )
       : [];
   const authors = await readPageAuthors(client, ids, signal);
-  const authoring = realm
-    ? (realmPlace ?? null)
-    : posts.authoring
-      ? { kind: 'global' as const, id: PAGE_GLOBAL_CONTEXT }
-      : null;
   return {
     feed: posts,
-    authoring,
+    ...(realmPlace ?? {
+      authoring: posts.authoring ? { kind: 'global' as const, id: PAGE_GLOBAL_CONTEXT } : null,
+    }),
     ...(directory ? { realms: directory } : {}),
     authors,
     now: new Date().toISOString(),

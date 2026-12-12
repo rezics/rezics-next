@@ -4,6 +4,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { formatConversationReplyCount, type ConversationActivityDisplay } from '../activity';
+import type { LoadedThreadPage } from '../thread-page';
 import { useThreadActivityCurrent } from './current';
 
 /** Presentation only: the existing page reader owns admission, session retirement and refresh. */
@@ -20,7 +21,7 @@ export function ThreadActivity({
   onRetry: () => Promise<unknown>;
   isCurrent: () => boolean;
   queryKey?: QueryKey | undefined;
-  publication?: object;
+  publication?: Partial<Pick<LoadedThreadPage, 'thread' | 'posts'>>;
 }) {
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -29,6 +30,17 @@ export function ThreadActivity({
   const options = { locale };
   const activityCurrent = useThreadActivityCurrent(publication ?? activity, queryKey);
   const visible = current && activityCurrent && !pending && !failed ? activity : undefined;
+
+  // The opening appears on every native page. It cannot establish that a reply is readable.
+  const openingId = publication?.thread?.firstPost.id;
+  const page = publication?.posts;
+  const canRecheckPage =
+    current &&
+    (activityCurrent || pending) &&
+    activity?.state === 'current' &&
+    openingId !== undefined &&
+    page !== undefined &&
+    (!page.next || !page.posts.some((post) => post.id !== openingId && post.availability === 'available'));
 
   async function retry() {
     if (inFlight.current || !current || !isCurrent()) return;
@@ -81,14 +93,21 @@ export function ThreadActivity({
             </time>
           ) : null}
         </>
-      ) : (
-        <>
-          <span role="status">{m.board_thread_activity_unavailable({}, options)}</span>
-          <Button variant="outline" size="sm" disabled={!current || pending} onClick={() => void retry()}>
-            {m.thread_post_refresh({}, options)}
-          </Button>
-        </>
+      ) : pending ? null : (
+        <span role="status">{m.board_thread_activity_unavailable({}, options)}</span>
       )}
+      {visible?.state !== 'current' || canRecheckPage ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="h-auto min-h-9 max-w-full whitespace-normal pointer-coarse:min-h-11"
+          disabled={!current || pending}
+          onClick={() => void retry()}
+        >
+          {canRecheckPage ? m.thread_answer_refresh({}, options) : m.thread_post_refresh({}, options)}
+        </Button>
+      ) : null}
     </div>
   );
 }

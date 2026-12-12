@@ -213,7 +213,7 @@ export function parseBoardPinCommandResult(
   if (
     body.boardId !== command.boardId ||
     body.threadId !== command.threadId ||
-    pinned !== (command.action === 'pin') ||
+    body.pinned !== (command.action === 'pin') ||
     position === undefined
   )
     return { state: 'conflict' };

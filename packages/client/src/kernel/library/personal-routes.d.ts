@@ -12852,7 +12852,7 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                                 } | {
                                     kind: "realm_category";
                                     realmId: string;
-                                    category: "characters";
+                                    category: "characters" | "concepts" | "works";
                                 } | {
                                     kind: "unavailable";
                                 };
@@ -13139,7 +13139,7 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                 }>, import("typebox").TObject<{
                     kind: import("typebox").TLiteral<"realm_category">;
                     realmId: import("typebox").TString;
-                    category: import("typebox").TLiteral<"characters">;
+                    category: import("typebox").TUnion<[import("typebox").TLiteral<"characters">, import("typebox").TLiteral<"works">, import("typebox").TLiteral<"concepts">]>;
                 }>, import("typebox").TObject<{
                     kind: import("typebox").TLiteral<"unavailable">;
                 }>]>>;
@@ -13314,7 +13314,7 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                 } | {
                     kind: "realm_category";
                     realmId: string;
-                    category: "characters";
+                    category: "characters" | "concepts" | "works";
                 } | {
                     kind: "unavailable";
                 };
@@ -13469,7 +13469,7 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                 } | {
                     kind: "realm_category";
                     realmId: string;
-                    category: "characters";
+                    category: "characters" | "concepts" | "works";
                 } | {
                     kind: "unavailable";
                 };
@@ -13653,7 +13653,7 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                     }>, import("typebox").TObject<{
                         kind: import("typebox").TLiteral<"realm_category">;
                         realmId: import("typebox").TString;
-                        category: import("typebox").TLiteral<"characters">;
+                        category: import("typebox").TUnion<[import("typebox").TLiteral<"characters">, import("typebox").TLiteral<"works">, import("typebox").TLiteral<"concepts">]>;
                     }>, import("typebox").TObject<{
                         kind: import("typebox").TLiteral<"unavailable">;
                     }>]>>;
@@ -13912,7 +13912,7 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                 }>, import("typebox").TObject<{
                     kind: import("typebox").TLiteral<"realm_category">;
                     realmId: import("typebox").TString;
-                    category: import("typebox").TLiteral<"characters">;
+                    category: import("typebox").TUnion<[import("typebox").TLiteral<"characters">, import("typebox").TLiteral<"works">, import("typebox").TLiteral<"concepts">]>;
                 }>, import("typebox").TObject<{
                     kind: import("typebox").TLiteral<"unavailable">;
                 }>]>>;

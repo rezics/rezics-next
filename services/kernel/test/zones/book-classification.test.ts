@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { Value } from 'typebox/value';
-import { typeListFilter } from '@rezics/composition';
+import { type BookFilter, typeListFilter } from '@rezics/composition';
 import { admitFilter } from '@rezics/filter';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { newId } from '../../src/route/route.ts';
@@ -56,11 +56,15 @@ function sourceFor(rows: BookClassificationSupport[]): Source {
   };
 }
 
-async function readAll(scope: ZoneMembership, source: Source, afterStep?: () => void) {
-  let position: ZonePagePosition = { reads: {} };
+async function readAll(
+  scope: ZoneMembership,
+  source: Source,
+  { afterStep, filters, initial }: { afterStep?: () => void; filters?: BookFilter[]; initial?: ZonePagePosition } = {},
+) {
+  let position: ZonePagePosition = initial ?? { reads: {} };
   for (let step = 0; step < 16; step++) {
     const before = JSON.stringify(position);
-    const result = await advanceBookClassifications({ node, position }, scope, source, () => 256);
+    const result = await advanceBookClassifications({ node, position, filters }, scope, source, () => 256);
     if (result.status === 200) return result.entries;
     expect(result).toEqual({ status: 202 });
     const encoded = JSON.stringify(position);
@@ -107,19 +111,60 @@ test('the smallest native values can arrive in the last work window and are neve
   expect(entries.map((entry) => entry.concept)).toEqual(terms.slice(0, 8));
 });
 
+test('a restored filter keeps its supported label without promoting namesakes or widening the menu', async () => {
+  const terms = ids.map(() => newId(3)).sort();
+  const rows = ids.map((id, index) => group(id, terms[index]!));
+  const scope = membership(new Set(ids));
+  const source = sourceFor(rows);
+  const selected = { node, property: 'schema:keywords', scheme, concept: terms[11]! } as const;
+  const filters: BookFilter[] = [
+    selected,
+    { ...selected, scheme: newId(4), concept: terms[10]! },
+    { ...selected, node: 'other', concept: terms[9]! },
+    { ...selected, property: 'schema:genre', concept: terms[8]! },
+  ];
+  const entries = await readAll(scope, source, { filters });
+  expect(entries.map((entry) => entry.concept)).toEqual([...terms.slice(0, 7), selected.concept]);
+  expect(entries.at(-1)).toEqual({ ...selected, label: 'Family' });
+  rows.pop();
+  expect((await readAll(scope, source, { filters })).map((entry) => entry.concept)).toEqual(terms.slice(0, 8));
+});
+
+test('a change of selected groups restarts a prepared shortlist and keeps at most eight supported terms', async () => {
+  const terms = ids.map(() => newId(3)).sort();
+  const source = sourceFor(ids.map((id, index) => group(id, terms[11 - index]!)));
+  const scope = membership(new Set(ids));
+  const initial: ZonePagePosition = { reads: {} };
+  const page = source.page;
+  const windows: string[][] = [];
+  source.page = async (keys, after) => {
+    windows.push([...keys]);
+    return page(keys, after);
+  };
+  expect(await advanceBookClassifications({ node, position: initial }, scope, source, () => 256)).toEqual({
+    status: 202,
+  });
+  const filters = terms.slice(3).map((concept) => ({ node, property: 'schema:keywords' as const, scheme, concept }));
+  const entries = await readAll(scope, source, { initial, filters });
+  expect(windows.slice(0, 2)).toEqual([ids.slice(0, 4), ids.slice(0, 4)]);
+  expect(entries.map((entry) => entry.concept)).toEqual(terms.slice(3, 11));
+});
+
 test('a stale retained witness restarts the bounded scan and allows another surviving support', async () => {
   const retained = group(ids[3]!, newId(3));
   const survivor = group(ids[0]!, retained.concept);
   const withdrawn = group(ids[2]!, newId(3));
   const supports = [survivor, withdrawn, retained];
-  const entries = await readAll(membership(new Set(ids)), sourceFor(supports), () => supports.splice(1));
+  const entries = await readAll(membership(new Set(ids)), sourceFor(supports), { afterStep: () => supports.splice(1) });
   expect(entries).toEqual([{ node, property: survivor.property, concept: survivor.concept, scheme, label: 'Family' }]);
 });
 
 test('replay loses a group when its last work is no longer a member, even at an unchanged index generation', async () => {
   const eligible = new Set(ids);
   const support = group(ids[0]!, newId(3));
-  expect(await readAll(membership(eligible), sourceFor([support]), () => eligible.delete(ids[0]!))).toEqual([]);
+  expect(
+    await readAll(membership(eligible), sourceFor([support]), { afterStep: () => eligible.delete(ids[0]!) }),
+  ).toEqual([]);
 });
 
 test('a sparse scheme window resumes inside its work before advancing the union', async () => {

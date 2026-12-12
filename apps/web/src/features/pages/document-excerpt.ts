@@ -1,4 +1,34 @@
-import type { DocumentNode, DocumentSnapshot } from '@rezics/document';
+import { checkDocument, type DocumentNode, type DocumentSnapshot } from '@rezics/document';
+
+function concealed(node: DocumentNode): boolean {
+  return node.attrs?.conceal === true || !!node.marks?.some((mark) => mark.type === 'spoiler');
+}
+
+/** Public discussion text comes from visible writing, never captions, alt text or extension fallbacks. */
+export function publicPostText(post: { availability?: string; body?: unknown }): string {
+  if (post.availability !== 'available' || !checkDocument(post.body)) return '';
+  const parts: string[] = [];
+  function visit(node: DocumentNode): void {
+    if (concealed(node)) {
+      parts.push(' ');
+      return;
+    }
+    if (node.type === 'text') {
+      parts.push(node.text ?? '');
+      return;
+    }
+    // A footnote may belong only to a concealed reference.
+    if (node.type === 'footnoteDefinition') return;
+    if (node.type === 'hardBreak') parts.push('\n');
+    else if (!node.content) parts.push(' ');
+    else {
+      for (const child of node.content) visit(child);
+      if (node.type === 'paragraph' || node.type === 'heading' || node.type === 'codeBlock') parts.push('\n');
+    }
+  }
+  visit(post.body.doc);
+  return parts.join('').trim();
+}
 
 /** A bounded plain excerpt has no clipped links or spoiler text. The complete rich document stays intact. */
 export function documentExcerpt(
@@ -16,7 +46,7 @@ export function documentExcerpt(
       complete = false;
       return;
     }
-    if (node.marks?.some((mark) => mark.type === 'spoiler')) {
+    if (concealed(node)) {
       complete = false;
       return;
     }

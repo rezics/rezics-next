@@ -21,6 +21,10 @@ export const ManuscriptInputSchema = t.Object(
 );
 export const ManuscriptVisibilitySchema = t.Object({ visibility }, closed);
 export const ManuscriptSelectionSchema = t.Object({ revisionId: t.Optional(HostedIdSchema) }, closed);
+export const PublicManuscriptOpeningSchema = t.Object(
+  { ...ManuscriptInputSchema.properties, ...HostedDocumentTargetSchema.properties },
+  closed,
+);
 export const ManuscriptViewSchema = t.Object(
   {
     ...ManuscriptInputSchema.properties,

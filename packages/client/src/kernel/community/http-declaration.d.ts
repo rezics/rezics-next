@@ -9085,7 +9085,7 @@ export declare function createCommunityHttpDeclaration(ambient: CommunityAmbient
                                         next: string | null;
                                         category?: {
                                             id: string;
-                                            key: "characters";
+                                            key: "characters" | "concepts" | "works";
                                         };
                                     };
                                     viewer: {
@@ -11593,7 +11593,7 @@ export declare function createCommunityHttpDeclaration(ambient: CommunityAmbient
                             query: {
                                 cursor?: string;
                                 languages?: string[];
-                                category?: "characters";
+                                category?: "characters" | "concepts" | "works";
                             };
                             headers: unknown;
                             response: {
@@ -11647,7 +11647,7 @@ export declare function createCommunityHttpDeclaration(ambient: CommunityAmbient
                                     next: string | null;
                                     category?: {
                                         id: string;
-                                        key: "characters";
+                                        key: "characters" | "concepts" | "works";
                                     };
                                 };
                                 400: Response | {

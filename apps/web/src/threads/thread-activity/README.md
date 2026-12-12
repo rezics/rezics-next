@@ -11,6 +11,12 @@ post visits use that same native page. Retry and accepted replies refresh the or
 reader owner; the composer keeps uncertain command intent. Page/session retirement hides the whole observation.
 Decision: activity retry admits one in-flight refresh synchronously, including two activations before React commits
 the disabled button. It releases that slot after settlement; only the originating reader may update its pending UI.
+
+When activity is current, offer **Refresh discussion** on a page with no next cursor or no readable reply.
+The opening and unavailable rows do not count as readable replies. This check only controls the refresh button.
+It leaves the native activity facts and any next link intact. A visitor can recheck the same page after replies
+arrive or disappear, preserving the original cursor and selected post without scanning ahead.
+
 Activity uses the reader's exact query key, the shared browser observation/cache subscription and a retiring address
 lease. Fetching, invalidation, replacement and session changes retire displayed advice without retiring readable bodies
 or taking over refresh. Equal session replacement and away/back transitions cannot reactivate a retired observation.

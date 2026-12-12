@@ -42,6 +42,12 @@ A session or thread replacement retires the poll visit and any pending result.
 
 ## New-thread destination and community rules
 
+The Global and Realm lists open the new-thread route for their exact publication place, retaining the current
+search window through sign-in. The link never preloads a composer or requires another read to list discussions.
+The signed-in route requires an active Realm and current participation in the same Home response it already
+uses for the destination. Reading, joining and following alone cannot authorize writing. If the check fails,
+the writer can return to the verified list without opening an editor. Content rechecks access on submission.
+
 The signed-in new-thread route projects the posting destination only from the current board response through
 `boardCommunitySource`. It does not request community details again. Global boards have no community source;
 missing or unavailable producers, an explicit no-rules result and an unavailable rules revision remain separate
@@ -128,6 +134,10 @@ retains the filters. Changing either restarts the native cursor. A sparse page c
 Global keeps the committed rows and selection together while loading. Its anonymous page supplies at most five
 first-page pins and twenty ordinary results with one batched identity read. Ranking time belongs to Active and
 Hot. Reply counts belong to the admitted Thread activity read.
+
+Both lists and the Thread header identify a readable question from the opening's explicit question flag.
+A question can belong to a place without answer selection. Only the configured place's separate status
+observation supplies the answer badge and filter.
 
 Opening a row carries its locale, publication place, order, filters and opaque cursor through the admitted
 return. The breadcrumb focuses the returning thread link or the results if that row disappeared. An expired
@@ -386,9 +396,22 @@ notification state, watches, follows, public activity or Library progress. The r
 account erasure. A single position read or update uses one account/thread key and bounded existing disclosure
 of the selected post and its ancestry.
 
+The Global discussion list and the Thread header offer the same private list of saved places. A signed-in reader
+can open it to resume a discussion or review across publication places. The list is opt-in and uses a current
+account read. A saved place grants no access. A hidden thread supplies no entry. If only the saved post is lost,
+the remaining entry leads back to the opening. A sparse page can still offer a next page. Opening the list
+neither saves a new position nor advances one. There are no unread counts or implied read receipts.
+
 ## Thread watch
 
-A signed-in reader can watch one currently readable thread for preference-governed in-app activity. Watching grants no
+A publication watch covers new discussions in the selected Realm or Global. A thread watch covers later published
+replies in that thread. Each has its own in-app notification preference and still requires readable activity.
+Both controls link to the localized Settings sections for managing watches and choosing notification preferences.
+Stopping one watch leaves the other intact. Publication changes use the original revision and command key for
+exact retries. The acknowledgement describes that operation. Only a current read supplies the displayed state and
+advice for a new action. A failed status read alone says nothing about whether a change was requested.
+
+A signed-in reader can watch one currently readable thread for replies. Watching grants no
 read access and sends no email. The default thread route shows the confirmed state beside its title and offers one
 explicit Watch or Stop action. The mounted control reads private state only for the current thread and viewer/session;
 it uses a no-store read outside SSR/shared caches and retires the result when its target, access or credentials change.
@@ -406,8 +429,10 @@ there is no polling, account inventory, browser watch registry or watch read dur
 Anonymous readers keep the page and receive sign-in guidance without a private watch read. Notification settings remain
 the authority for in-app preferences.
 
-Decision: Current-status recovery is available alongside exact retry, and a failed status read preserves the original
-uncertain action; only a successful current read or command response clears it.
+After an uncertain change, both controls name the requested action and show any freshly observed status separately.
+A status read alone keeps the exact retry and cannot authorize the opposite action. Failed reads drop the previous
+observation. When the thread status differs from the page baseline after a refusal or explicit discard, the reader
+can refresh the existing page guidance before making another change.
 
 The default adapter loads the existing server/client boundary and uses generated `threads({id}).watch.get/put/delete`
 with normal session authentication and CSRF protection. If those generated methods are absent, the unavailable seam

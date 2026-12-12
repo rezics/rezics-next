@@ -38,7 +38,7 @@ export function outlineKindLabel(kind: OutlineKind): string {
 
 export function outlineEntryLabel(entry: InspectionOutlineEntry): string {
   const kind = outlineKindLabel(entry.kind);
-  return entry.label.trim()
+  return /[^\s…]/u.test(entry.label)
     ? m.thread_inspection_named_block({ kind, text: entry.label })
     : m.thread_inspection_unnamed_block({ kind, number: entry.ordinal });
 }
@@ -104,7 +104,7 @@ export function WritingInspectionOutline({
                   variant="ghost"
                   className={inspectionActionClass}
                   aria-label={m.thread_inspection_repair_block({ block: outlineEntryLabel(entry) })}
-                  onClick={() => inspection.repair(entry.id ?? undefined, false, token)}
+                  onClick={() => inspection.repair(entry.id, false, token)}
                 >
                   {m.thread_inspection_repair()}
                 </Button>
@@ -134,7 +134,7 @@ export function WritingInspectionOutline({
                     className={inspectionActionClass}
                     onClick={() =>
                       inspection.repair(
-                        issue.kind === 'attachment' ? (issue.id ?? undefined) : undefined,
+                        issue.kind === 'attachment' || issue.kind === 'images' ? issue.id : undefined,
                         issue.kind.startsWith('title-'),
                         token,
                       )

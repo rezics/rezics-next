@@ -7,7 +7,9 @@ import { loadDiscussionPublicationPage } from '../src/threads/new-thread-read';
 const placeId = '00000000-0000-8000-8000-000000000002';
 const accessToken = 'current-server-session-secret';
 const home = {
-  realm: { realmId: placeId, title: 'Members only' },
+  realm: { realmId: placeId, title: 'Members only', state: 'active' },
+  viewer: { readability: 'allowed', participation: 'allowed', membership: { state: 'member' } },
+  actions: { state: 'current' },
   presentation: {
     realmId: placeId,
     contextId: placeId,

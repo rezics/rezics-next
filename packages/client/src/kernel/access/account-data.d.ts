@@ -22,6 +22,8 @@ export type AccountCommandState = Readonly<{
 export type OrganizationRole = NonNullable<Awaited<ReturnType<typeof organizationRoleRead.run>>>['role'];
 /** Minimal native Account projection for command and private-read authorization. */
 export declare function readAccountCommandState(client: Queryable, route: number, accountId: string, work?: AccessWorkAccounting): Promise<AccountCommandState | null>;
+/** The returned fields stay fixed until the caller's transaction releases the account row. */
+export declare function lockAccountAuthority(client: Queryable, route: number, accountId: string): Promise<AccountCommandState | null>;
 /** Observe the owning home and current private-read authority together on the caller's snapshot. */
 export declare function readAccountHomeAuthority(client: Queryable, accountId: string, authnEpoch: number): Promise<{
     epoch: number;

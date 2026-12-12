@@ -15,6 +15,8 @@ import { Byline } from '../../threads/byline';
 import { discussionFilters } from '../../threads/discussion-filter-values';
 import { DiscussionFilters } from '../../threads/discussion-filters';
 import { DiscussionQuestionEntry } from '../../threads/discussion-question-entry';
+import { ConversationKind } from '../../threads/conversation-presentation';
+import { StartDiscussion } from '../../threads/discussion-start';
 import { QuestionStatus } from '../../threads/question-status';
 import { threadLocation } from '../../threads/thread-href';
 import { realmDiscussionsHref, realmPlace, type RealmDiscussionSearch } from './discussion-address';
@@ -164,7 +166,12 @@ export function RealmDiscussions({ realmId, search }: { realmId: string; search:
             <PageHeading tabIndex={-1} data-history-return-heading data-discovery-heading="discussions">
               {heading}
             </PageHeading>
-            {page.state === 'ready' ? <DiscussionQuestionEntry placeId={realmId} /> : null}
+            {page.state === 'ready' ? (
+              <>
+                <DiscussionQuestionEntry placeId={realmId} />
+                <StartDiscussion placeId={realmId} returnTo={returnHref} current={resultCurrent} />
+              </>
+            ) : null}
           </div>
           {page.state === 'ready' || page.state === 'expired' ? (
             <nav aria-label={m.board_sort_label()} className="flex flex-wrap gap-1">
@@ -259,6 +266,7 @@ export function RealmDiscussions({ realmId, search }: { realmId: string; search:
                           showAuthor
                           size="sm"
                         />
+                        {thread.question ? <ConversationKind kind="discussion" question /> : null}
                         {status ? <QuestionStatus status={status} /> : null}
                       </>
                     }
