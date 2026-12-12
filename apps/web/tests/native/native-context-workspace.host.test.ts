@@ -1,34 +1,25 @@
 import { m } from '../../src/paraglide/messages.js';
 import { chooseBrowserSelect } from '../support/browser-select.ts';
 import { expect as ui } from 'playwright/test';
-import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
+import { expect } from 'bun:test';
+import { nativeSuite } from './native-suite.ts';
 import type { BrowserContext, Page } from 'playwright';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { startAuthStack, type NativeAuthStack } from './auth-stack.ts';
 import { startNativeWebStack, type NativeKernelRequest, type NativeWebStack } from './stack.ts';
 
-setDefaultTimeout(600_000);
-
 let stack: NativeWebStack;
 let auth: NativeAuthStack;
 let alice: BrowserContext;
 
-beforeAll(async () => {
+const test = nativeSuite(import.meta.filename, { setupMs: 600_000, testMs: 600_000 }, async () => {
   stack = await startNativeWebStack();
   auth = await startAuthStack(stack);
   const journey = await auth.signIn('alice');
   alice = journey.context;
   if ((await journey.response()).status() !== 200)
     throw new Error('Native Alice must sign in through the served Auth forms');
-}, 600_000);
-
-afterAll(async () => {
-  try {
-    await auth?.stop();
-  } finally {
-    await stack?.stop();
-  }
-}, 180_000);
+});
 
 type DirectoryPage = {
   contexts: {

@@ -1,8 +1,9 @@
-import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
+import { expect } from 'bun:test';
 import type { Page } from 'playwright';
 import { m } from '../../src/paraglide/messages.js';
 import { chooseBrowserSelect } from '../support/browser-select.ts';
 import {
+  creationJson,
   creationPosts,
   creationReadStatuses,
   expectExactCreationRetry,
@@ -12,34 +13,15 @@ import {
   withCommandRoute,
   withCreationRevoked,
 } from './catalogue-creation-fixture.ts';
-import { startAuthStack } from './auth-stack.ts';
-import { startNativeWebStack } from './stack.ts';
+import { catalogueCreationSuite } from './catalogue-creation-suite.ts';
 
-setDefaultTimeout(900_000);
-let stack: Awaited<ReturnType<typeof startNativeWebStack>>;
-let auth: Awaited<ReturnType<typeof startAuthStack>>;
-
-beforeAll(async () => {
-  stack = await startNativeWebStack();
-  auth = await startAuthStack(stack);
-}, 300_000);
-
-afterAll(async () => {
-  await auth?.stop();
-  await stack?.stop();
-}, 180_000);
-
-async function json<T>(response: Response, action: string): Promise<T> {
-  const text = await response.text();
-  if (!response.ok) throw new Error(`${action} returned ${response.status}: ${text}`);
-  return (text ? JSON.parse(text) : {}) as T;
-}
+const suite = catalogueCreationSuite('catalogue-music-context-create');
 
 async function choosePlace(page: Page) {
   await chooseBrowserSelect(page.getByRole('combobox', { name: 'Type', exact: true }), 'place');
 }
 
-test('a place is created once and independently readable with its initial URL', async () => {
+suite.test('a place is created once and independently readable with its initial URL', async ({ stack, auth }) => {
   const journey = await auth.signIn('alice', { returnTo: '/en/catalogue/music-context' });
   expect(journey.url).toBe(`${stack.web}/en/catalogue/music-context`);
   const page = journey.context.pages().at(-1)!;
@@ -71,7 +53,7 @@ test('a place is created once and independently readable with its initial URL', 
   };
   expect(body.type).toBe('schema:Place');
   expect(body.statements?.['schema:url']?.[0]?.rank).toBe('normal');
-  const native = await json<{
+  const native = await creationJson<{
     subject: { id: string; type: string; statements?: Record<string, { value?: { content?: unknown } }[]> };
   }>(await stack.kernel(`/v1/subjects/${createdId}`), 'read created music context');
   expect(native.subject.id).toBe(createdId);
@@ -81,7 +63,7 @@ test('a place is created once and independently readable with its initial URL', 
   );
 });
 
-test('guest, unavailable observation, revoked grant, and a stale sealed command stay distinct', async () => {
+suite.test('guest, unavailable observation, revoked grant, and a stale sealed command stay distinct', async ({ stack, auth }) => {
   const guest = await (await auth.context('anonymous')).newPage();
   guest.setDefaultTimeout(30_000);
   await guest.goto(`${stack.web}/en/catalogue/music-context`, { waitUntil: 'domcontentloaded' });
@@ -162,7 +144,7 @@ test('guest, unavailable observation, revoked grant, and a stale sealed command 
   });
 });
 
-test('unknown delivery retries the same bytes and key; a known acknowledgment retries only the reader', async () => {
+suite.test('unknown delivery retries the same bytes and key; a known acknowledgment retries only the reader', async ({ stack, auth }) => {
   const journey = await auth.signIn('alice', { returnTo: '/en/catalogue/music-context' });
   const page = journey.context.pages().at(-1)!;
   page.setDefaultTimeout(60_000);

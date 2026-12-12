@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
+import { describe, expect } from 'bun:test';
+import { nativeSuite } from './native-suite.ts';
 import {
   createNativePublishedLogResponseFixture,
   nativePublishedLogResponseHeaderAllowlist,
@@ -9,14 +10,11 @@ import {
   type NativePublishedLogResponseScenario,
 } from './native-published-log-responses-fixture.ts';
 
-setDefaultTimeout(900_000);
 let fixture: NativePublishedLogResponseFixture;
 
-beforeAll(async () => {
+const test = nativeSuite(import.meta.filename, { setupMs: 600_000, testMs: 900_000 }, async () => {
   fixture = await createNativePublishedLogResponseFixture();
-}, 600_000);
-
-afterAll(async () => fixture?.close(), 180_000);
+});
 
 function callFor(scenario: NativePublishedLogResponseScenario): NativePublishedLogCall {
   const result = fixture.manifest.scenarios[scenario];

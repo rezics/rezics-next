@@ -1,8 +1,8 @@
 import { startAuthStack, type NativeAuthStack } from './auth-stack.ts';
-import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle.ts';
+import { nativeSuite } from './native-suite.ts';
 import { startNativeWebStack, type NativeWebStack, type NativeWebStackOptions } from './stack.ts';
 
-type CreationFixture = { stack: NativeWebStack; auth: NativeAuthStack; close?(): Promise<void> };
+type CreationFixture = { stack: NativeWebStack; auth: NativeAuthStack };
 
 export function catalogueCreationSuite(
   name: string,
@@ -21,16 +21,12 @@ export function catalogueFixtureSuite<T extends CreationFixture>(
   start: () => Promise<T>,
   prepare?: () => Promise<void>,
 ) {
-  const lifecycle = new NativeTestLifecycle(name);
   let fixture: T;
 
-  nativeBeforeAll(lifecycle, 300_000, async () => {
+  const registerTest = nativeSuite(name, { setupMs: 300_000, testMs: 900_000 }, async () => {
     fixture = await start();
-    if (fixture.close) lifecycle.register({ label: name, close: fixture.close.bind(fixture) });
     await prepare?.();
   });
-  // Both stacks register their stop and force handlers with the active lifecycle.
-  nativeAfterAll(lifecycle, 180_000);
 
   return {
     get stack() {
@@ -39,8 +35,8 @@ export function catalogueFixtureSuite<T extends CreationFixture>(
     get auth() {
       return fixture.auth;
     },
-    test(title: string, run: (fixture: T) => Promise<void>, timeoutMs = 900_000) {
-      nativeTest(title, timeoutMs, () => run(fixture), lifecycle);
+    test(title: string, run: (fixture: T) => Promise<void>, timeoutMs?: number) {
+      registerTest(title, () => run(fixture), timeoutMs);
     },
   };
 }

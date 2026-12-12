@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
+import { expect } from 'bun:test';
+import { nativeSuite } from './native-suite.ts';
 import {
   NATIVE_LABEL_RESPONSE_HEADERS,
   NATIVE_LABEL_RESPONSE_MANIFEST,
@@ -7,15 +8,11 @@ import {
   type NativeLabelResponsesFixture,
 } from './native-label-responses-fixture.ts';
 
-setDefaultTimeout(300_000);
-
 let fixture: NativeLabelResponsesFixture;
 
-beforeAll(async () => {
+const test = nativeSuite(import.meta.filename, { setupMs: 300_000, testMs: 300_000 }, async () => {
   fixture = await createNativeLabelResponsesFixture();
-}, 300_000);
-
-afterAll(async () => fixture?.close(), 180_000);
+});
 
 function response(scenario: keyof NativeLabelResponsesFixture['responses']): NativeLabelResponseRecord {
   const value = fixture.responses[scenario];
