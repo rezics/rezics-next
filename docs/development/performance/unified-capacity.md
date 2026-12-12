@@ -404,6 +404,87 @@ publisher. Discard a gain limited to moving the error site or reducing client pr
 Keep PostgreSQL's [complete transaction retry](https://www.postgresql.org/docs/19/mvcc-serialization-failure-handling.html)
 and charge every failed attempt.
 
+The [new paired offer](shared-subject-journeys.md#initial-resource-roles-and-competing-searches)
+rejects this change. Grant-stage reports decreased but the other stages and leases did not
+improve consistently. Direct insertion also lost successful births in the reverse pair.
+
+### When two search attempts see a pending copy
+
+A visitor searches for *海風航誌*, turns the page and opens the first returned Book.
+In A `mxjwf7b0-b98fa742`, 457 of 720 first pages were correct. Of those, 109 second pages
+found the index unavailable and 120 required a restart. All 228 remaining visits returned
+the correct Detail, three after cutoff. Even cost-free recovery of all 119 pre-cutoff restarts
+can raise 225 timely visits to at most 344/720 with the other outcomes held fixed.
+The quickest first page in those restart cases already took 109 ms.
+
+[Passive measurements](models/role_births.csv) observed 1,222 Discovery requests that
+started in the four 20-second windows. This includes probes. Of 673 unambiguous requests
+reaching capture, 215 needed a second claim, 122 recovered and 93 were still pending.
+Another 81 lost retention, and 103 had a pending result later, including 80 without a
+scoped cut. Those 277 requests alone used 8,547 SQL submissions, 37.18 database lease
+seconds and 54.09 Normal permit seconds. This is work exposed to the failure, with no
+assurance of an equivalent saving. A successful visit still has to read and check its hits.
+
+**Measure exposure without a distribution assumption.** The publisher logged 416 complete
+attempts ready inside the offer. The 418 user acknowledgements have a different clock.
+Use the positive retention response through settlement submission as the inner interval and
+retention submission through settlement response as the outer interval. Include carry-in
+and clip to the window. The [reducer](models/birth_intervals.py) finds 23.263 and 26.874
+seconds of union over 80 seconds. For a uniform instant, the probability of landing in a
+union is 29.08–33.59%. For two instants 60 ms apart, intersect each union with itself
+translated back by 60 ms and exclude the final 60 ms of each arm. Both instants fall in
+the union for 8.679–11.011 seconds of 79.760, or **10.88–13.81%**. The observed 215/673
+and 93/673 are 31.95% and 13.82%. Rounding to one decimal hides the slight difference.
+The server can wait more than 60 ms and request times can correlate with writes.
+These are comparisons on one recording, not independent validation or bounds on success.
+
+**Vary publication pressure.** As a sensitivity, assume Poisson starts at rate λ/s
+with independent durations T in seconds. For one check the starts that would cover it
+span T. For two checks the forbidden start sets have union length T + min(T, 0.060).
+Using the [Poisson interval coverage formula](https://stoch.math.kit.edu/img/Last/lastpenrose2017.pdf#page=180),
+the probability that the first instant is clear is p = exp(−λ E[T]). At least one is
+clear with probability p × (2 − exp(−λ E[min(T, 0.060)])). This preserves the dependence
+between checks that can land in the same interval.
+
+The [rate model](models/proof_pressure.py) holds the measured inner/outer means
+60.75/71.03 ms and the truncated means 49.02/54.25 ms fixed. All starts in this
+hypothesis affect the proof. The two columns are the fraction with a clear opportunity
+on at least one check, before authorization, retention, serving or continuation.
+
+| Relevant starts/s | Inner duration | Outer duration |
+| ---: | ---: | ---: |
+| 5.2 observed | 89.32% | 86.11% |
+| 10 | 75.58% | 69.73% |
+| 25 | 37.37% | 29.51% |
+| 50 | 9.18% | 5.55% |
+| 100 | 0.46% | 0.16% |
+
+At 100 relevant starts/s even the illustrative 95% first-clear goal requires
+E[T] ≤ 0.513 ms. For either check, E[min(T, 0.060)] ≤ E[T] gives a necessary
+E[T] ≤ 2.531 ms. Equivalently, keeping the observed durations requires far fewer
+independent relevant publications. A group changes both rate and duration.
+Hidden writers, bursts, common refreshes and interference can invalidate these
+numbers. Keep the original single-A floor separate.
+
+**Decline a pacing change.** On 369 eligible singletons, defer intent by the lesser
+of 40 ms or positive residual refresh spacing minus the proposed lead. Budget 2 ms
+jitter and pad each SQL check by 2 ms per side. With an illustrative 20 ms lead,
+83 attempts move, 35 would risk missing the original refresh and only five terminal
+pending claim windows, zero empty retentions and two absent cuts lie wholly in an
+exclusive displaced interval. With 41 ms (the first arm's 37 ms p95 plus 4 ms),
+58 move and four risk missing refresh. The corresponding counts become 4/0/0.
+Even ignoring all misses, displaced union time falls from 1.923 s to 0.929 s
+out of 80. These listener windows cannot be joined one-to-one to issuer visits.
+The earlier pair varied by four successful searches per 180 before changing the
+writer. A timer cannot justify the new visibility risk.
+
+The current births share the facet and word-count filter with the named search but
+their generated labels differ. Price first admission and continuation separately.
+Even an unmatched label can change corpus-level BM25 statistics. Keep fresh scoring
+for each new search. A continuation needs the original score order, exact cursor,
+and a current proof of membership, visibility and withdrawal for every relevant
+change. An unknown copy keeps the existing refusal.
+
 ### Sharing a verified population across name orders
 
 Consider a visitor looking for a Character before a new community exists. The proposed
@@ -542,6 +623,7 @@ Run from the repository root with standard Python 3.11 or later. The tools are o
 cd docs/development/performance/models
 python3 -B shared_demand.py
 python3 -B discovery_scope.py
+python3 -B proof_pressure.py
 python3 -B offer_screen.py
 python3 -B native_screen.py
 python3 -B unified_capacity.py --rate 1000

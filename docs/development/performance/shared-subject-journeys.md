@@ -559,6 +559,53 @@ short offers establish neither a sustained publication rate nor the 750/150/100 
 Use [the next budget](unified-capacity.md#the-remaining-cost-of-a-successful-birth)
 to select the next single change.
 
+### Initial resource roles and competing searches
+
+On A, `mxjwf7b0-b98fa742` repeated the same 20-second arrivals on four fresh copies
+of one seed. The frozen serving source was `32c29d0557f3a` with the combined birth
+closure from `fbd4ba80199e6`, a passive publication observer and a passive rank observer
+in all four arms. Only the inside arms changed the fresh insertion in
+`access.index_current_resource_role` on the private restored database. They returned the
+processed time at version one directly and kept the ordinary strict increment on conflict.
+The test kept one listener, 32 Normal permits, 40 data connections and the same workers.
+The [request ledger](models/role_routes.csv) and [publication ledger](models/role_stages.csv)
+retain separate clocks. Every original was issued. In-window counts below exclude late success.
+
+| Order | Detail / 900 | Search / 180 | Create / 120 | Late D / S / C | Failed D / S / C | Within 100 ms D / S / C |
+| --- | ---: | ---: | ---: | --- | --- | --- |
+| Original | 900 | 45 | 110 | 0 / 0 / 0 | 0 / 135 / 10 | 827 / 0 / 40 |
+| Direct | 899 | 65 | 114 | 1 / 2 / 0 | 0 / 113 / 6 | 851 / 0 / 57 |
+| Direct, reverse | 899 | 61 | 91 | 1 / 1 / 1 | 0 / 118 / 28 | 599 / 0 / 29 |
+| Original, reverse | 899 | 54 | 101 | 1 / 0 / 1 | 0 / 126 / 18 | 654 / 0 / 20 |
+
+The original pair delivered 2,109 on time out of 2,400. Direct insertion delivered
+2,129/2,400. It lost six on-time writes and 31 sub-100 ms Details. Whole-search
+successful arrival p50/p95/p99 went from 374/1,105/1,205 to 423/1,006/1,118 ms
+in the forward order and from 875/1,311/1,497 to 1,165/1,644/1,728 ms in reverse.
+The first page met its separate 200 ms diagnostic 123/720 times. No whole search
+met 100 ms. These successful-only distributions cannot bound the tail of the offer.
+
+[Create listener work](models/role_cost.csv) includes publication probes and replays.
+Each side has 251 HTTP starts. [Resource samples](models/role_resources.csv) include
+other routes, process CPU, peak RSS and cluster-wide WAL.
+
+| Order | 40001 reports, first 6 s + later | At grant / Fact | SQL calls | Create leases s | Normal held / failed s | Listener CPU s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Original | 220 + 107 | 35 / 38 | 13,344 | 46.314 | 49.866 / 17.961 | 19.546 |
+| Direct | 180 + 93 | 15 / 47 | 11,867 | 35.188 | 37.975 / 10.220 | 18.748 |
+| Direct, reverse | 186 + 224 | 15 / 92 | 15,283 | 84.543 | 87.935 / 52.974 | 20.571 |
+| Original, reverse | 204 + 216 | 74 / 69 | 15,200 | 77.425 | 82.073 / 33.842 | 22.133 |
+
+All 418 acknowledged writes including two late ones reached both final checkpoints
+and both indexes. Final queues emptied by the last sample 1.90–2.85 seconds after
+cutoff. All four sampled receipts replayed exactly. Ten of twelve auxiliary writes
+became visible and two failed at creation. Across the original 480 writes, 51 failed
+at deadline and 11 exhausted retries. Preserve the ordinary role function. The change
+failed its decision rule in reverse and neither order cut serialization failures by 20%.
+The grant reports fell 109 → 30 but those at Fact rose 107 → 139. These locations
+cannot assign causality. The [overlap model](unified-capacity.md#when-two-search-attempts-see-a-pending-copy)
+uses the same records to assess a separate timing proposal.
+
 ### Placement rejection
 
 The [mixed placement inventory](../../../scripts/performance/README.md#mixed-record-placement)
