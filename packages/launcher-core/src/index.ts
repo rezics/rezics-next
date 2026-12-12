@@ -1,3 +1,4 @@
+import { portableMinecraftMods } from './portable-mods.ts';
 import {
   isDestinationId,
   overlayPanelLimit,
@@ -113,6 +114,7 @@ type AutomaticBackupResult = { snapshot: Snapshot } | { snapshot: null; priorFai
 
 export type Launcher = LauncherApi & {
   library: GameLibraryStore;
+  portableMinecraftMods(id: string, signal: AbortSignal): ReturnType<typeof portableMinecraftMods>;
   libraryImport: ReturnType<typeof createLibraryImport>;
   minecraftFolders: MinecraftFolders;
   minecraftContent: MinecraftContent;
@@ -1720,6 +1722,13 @@ export function createLauncher(options: LauncherOptions): Launcher {
         return openSource.repair(await instances.find(id), signal);
       });
     },
+    portableMinecraftMods: (id, signal) =>
+      withInstanceMods(
+        id,
+        (store, { loader }) =>
+          portableMinecraftMods(store, instances.gamePath(id), id, loader, () => committedModNames(id, store), signal),
+        signal,
+      ),
     listInstalled(instanceId) {
       return locks.run(instanceId ? instanceLock(instanceId) : 'extensions', async () => {
         if (instanceId) await modTarget(instanceId);

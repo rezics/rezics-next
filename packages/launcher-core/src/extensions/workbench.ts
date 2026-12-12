@@ -19,7 +19,8 @@ import {
   type WorkbenchExtension,
   type WorkbenchState,
 } from '@rezics/launcher-contract';
-import { basename } from 'node:path';
+import { basename, join } from 'node:path';
+import { verifiedDigest } from '../portable-mods.ts';
 import type { StoredInstance } from '../instances.ts';
 import { planModChange, readLoader, type LoaderAccess, type LoaderRequest } from './mods.ts';
 import { ExtensionRegistry } from './registry.ts';
@@ -256,6 +257,19 @@ export class Workbench {
         });
       }),
     );
+  }
+
+  fingerprintMods(selection: LoaderSelection, signal: AbortSignal) {
+    return this.withLoader(selection, async (access) => {
+      const { view, directory, checkSnapshot } = await readLoader(access, selection);
+      const files = [];
+      for (const { name, enabled } of view.mods) {
+        const suffix = access.loader.strategy === 'rename' && !enabled ? '.disabled' : '';
+        files.push({ name, enabled, digest: await verifiedDigest(join(directory, name + suffix), signal) });
+      }
+      await checkSnapshot();
+      return { files, game: access.loader.game, owner: access.owner.manifest.id, revision: view.revision };
+    });
   }
 
   readMods(selection: LoaderSelection) {

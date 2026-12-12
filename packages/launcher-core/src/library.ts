@@ -6,6 +6,7 @@ import {
   type LibraryChange,
   type LibraryPreferences,
   type LibraryProvider,
+  type PlayerCollection,
   type WorkbenchState,
 } from '@rezics/launcher-contract';
 import { randomUUID } from 'node:crypto';
@@ -280,6 +281,32 @@ export class GameLibraryStore {
   edit(change: unknown) {
     if (change === undefined) throw new Error('Choose a library change.');
     return this.lane.run('library', () => this.snapshot(change));
+  }
+
+  // A reviewed transfer replaces one complete collection in a single local revision.
+  importCollection(collection: PlayerCollection, revision: string, signal: AbortSignal) {
+    return this.lane.run(
+      'library',
+      async () => {
+        const data = await this.snapshot();
+        if (data.issue || data.revision !== revision) throw new Error('Review the current library first.');
+        const { collections, favorites, excluded, lastPlayed } = data;
+        const active = new Set(data.instances.map((entry) => entry.id));
+        if (collection.mode === 'manual' && collection.members.some((id) => !active.has(id)))
+          throw new Error('Link every member to an installed game first.');
+        const others = collections.filter((row) => row.id !== collection.id);
+        const names = ['Favorites', ...data.providers.map((p) => p.title), ...others.map((row) => row.title)];
+        if (names.some((name) => name.toLowerCase() === collection.title.trim().toLowerCase()))
+          throw new Error('Choose a different collection name.');
+        const index = collections.findIndex((row) => row.id === collection.id);
+        collections[index === -1 ? collections.length : index] = collection;
+        const next = v.parse(preferences, { collections, favorites, excluded, lastPlayed });
+        checkSize(next);
+        signal.throwIfAborted();
+        await writeJson(this.path, next);
+      },
+      signal,
+    );
   }
 
   recordLaunch(id: string, started: number) {

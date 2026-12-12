@@ -501,3 +501,20 @@ test('a loader cannot traverse a linked folder, treat directories as mods or man
   await mkdir(join(second.game, 'Skins', 'folder.skin'), { recursive: true });
   await expect(second.workbench.readMods(second.skins)).rejects.toThrow('regular mod files');
 });
+
+test('portable review fingerprints installed bytes in enabled order without including unrelated files', async () => {
+  const { workbench, packs, game, config } = await packsFixture();
+  await writeFile(config, 'b.pak\na.pak\n');
+  const read = () => workbench.fingerprintMods(packs, new AbortController().signal);
+  const before = await read();
+  expect(before.files.map(({ name, enabled }) => [name, enabled])).toEqual([
+    ['b.pak', true],
+    ['a.pak', true],
+    ['c.pak', false],
+  ]);
+  await writeFile(join(game, 'Packs', 'b.pak'), 'other');
+  const after = await read();
+  expect(after.files[0]!.digest).not.toBe(before.files[0]!.digest);
+  expect(after.files.slice(1)).toEqual(before.files.slice(1));
+  expect(await text(config)).toBe('b.pak\na.pak\n');
+});

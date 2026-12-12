@@ -159,3 +159,31 @@ test('creating a collection from a game is atomic and a stored reading filter co
     expect(withQueue.collections[1]).toMatchObject({ mode: 'dynamic', filter });
     expect(await readFile(path, 'utf8')).not.toMatch(/notes|routes|workingDirectory|executable/);
   }));
+
+test('portable import uses the reviewed revision, rejects missing members and preserves unrelated groups', () =>
+  fixture(async ({ store }) => {
+    const api = store();
+    const signal = new AbortController().signal;
+    const before = await api.list();
+    const manual = {
+      id: 'collection-018943aa-abcd-4abc-9abc-0123456789ac',
+      title: 'Story',
+      mode: 'manual',
+      members: ['game-b'],
+    } as const;
+    const item = { ...manual, members: [...manual.members] };
+    await api.importCollection(item, before.revision, signal);
+    const local = await api.list();
+    await expect(api.importCollection({ ...item, title: 'Stale' }, before.revision, signal)).rejects.toThrow('Review');
+    await expect(api.importCollection({ ...item, members: ['game-missing'] }, local.revision, signal)).rejects.toThrow(
+      'Link',
+    );
+    const dynamic = {
+      id: 'collection-018943aa-abcd-4abc-9abc-0123456789ad',
+      title: 'Local games',
+      mode: 'dynamic' as const,
+      filter: { linked: false },
+    };
+    await api.importCollection(dynamic, local.revision, signal);
+    expect((await store().list()).collections).toEqual([item, dynamic]);
+  }));
