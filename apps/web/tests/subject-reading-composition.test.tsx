@@ -114,11 +114,22 @@ for (const domain of ['book', 'game', 'anime'] as const) {
       const partial = await renderPage(page, { ...sources, figure: { kind } });
       expect(partial.querySelector(action)?.getAttribute('href')).toBe(signIn);
       expect(partial.querySelector(publicScore)).toBeNull();
-      if (domain !== 'book') {
-        const issue = partial.querySelector('[data-source="figure"]')!;
-        expect(issue.getAttribute('data-state')).toBe(kind);
-        expect(issue.querySelector('button')?.textContent).toBe(m.subject_section_retry());
-      }
+      const issue = partial.querySelector('[data-source="figure"]')!;
+      expect(issue.getAttribute('data-state')).toBe(kind);
+      expect(issue.querySelector('button')?.textContent).toBe(m.subject_section_retry());
+    }
+    if (domain === 'book') {
+      const empty = await renderPage(page, { ...sources, figure: { kind: 'absent' } });
+      expect(
+        empty.querySelector('[data-source="figure"], #work-ratings, [data-slot="work-rating-headline"]'),
+      ).toBeNull();
+      expect(empty.querySelector(action)?.getAttribute('href')).toBe(signIn);
+      const noDistribution = await renderPage(page, { ...sources, global: { kind: 'failed' } });
+      expect(noDistribution.querySelector(publicScore)?.textContent).toContain('8.4');
+      expect(noDistribution.querySelector('[data-source="global"] button')?.textContent).toBe(
+        m.subject_section_retry(),
+      );
+      expect(noDistribution.querySelector('[data-slot="work-rating-distribution"]')).toBeNull();
     }
     const unknown = await renderPage(page, { ...sources, question: { kind: 'unavailable' } });
     expect(unknown.querySelector('[data-source="question"][data-state="unavailable"] button')?.textContent).toBe(
