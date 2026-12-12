@@ -7331,9 +7331,21 @@ export declare function hostedReadingRoutes(app: DefinitionRoutes, dependencies:
                                 publicationRevisionId: string;
                                 occurrenceId: string;
                                 bodyLanguage?: string;
-                                targetPostId: string;
                                 targetRevisionId: string;
                                 targetSha256: string;
+                                targetPostId: string;
+                                documentPosition: {
+                                    blockId: string;
+                                    offset: 0;
+                                };
+                            } | {
+                                catalogueId: string;
+                                publicationRevisionId: string;
+                                occurrenceId: string;
+                                bodyLanguage?: string;
+                                targetRevisionId: string;
+                                targetSha256: string;
+                                targetDocumentId: string;
                                 documentPosition: {
                                     blockId: string;
                                     offset: 0;
@@ -7416,9 +7428,21 @@ export declare function hostedReadingRoutes(app: DefinitionRoutes, dependencies:
                         publicationRevisionId: string;
                         occurrenceId: string;
                         bodyLanguage?: string;
-                        targetPostId: string;
                         targetRevisionId: string;
                         targetSha256: string;
+                        targetPostId: string;
+                        documentPosition: {
+                            blockId: string;
+                            offset: 0;
+                        };
+                    } | {
+                        catalogueId: string;
+                        publicationRevisionId: string;
+                        occurrenceId: string;
+                        bodyLanguage?: string;
+                        targetRevisionId: string;
+                        targetSha256: string;
+                        targetDocumentId: string;
                         documentPosition: {
                             blockId: string;
                             offset: 0;
@@ -7629,9 +7653,21 @@ export declare function hostedReadingRoutes(app: DefinitionRoutes, dependencies:
                                     publicationRevisionId: string;
                                     occurrenceId: string;
                                     bodyLanguage?: string;
-                                    targetPostId: string;
                                     targetRevisionId: string;
                                     targetSha256: string;
+                                    targetPostId: string;
+                                    documentPosition: {
+                                        blockId: string;
+                                        offset: number;
+                                    } | null;
+                                } | {
+                                    catalogueId: string;
+                                    publicationRevisionId: string;
+                                    occurrenceId: string;
+                                    bodyLanguage?: string;
+                                    targetRevisionId: string;
+                                    targetSha256: string;
+                                    targetDocumentId: string;
                                     documentPosition: {
                                         blockId: string;
                                         offset: number;
@@ -7649,6 +7685,11 @@ export declare function hostedReadingRoutes(app: DefinitionRoutes, dependencies:
                                     target: {
                                         threadId: string;
                                         postId: string;
+                                        revisionId: string;
+                                        sha256: string;
+                                    } | {
+                                        catalogueId: string;
+                                        documentId: string;
                                         revisionId: string;
                                         sha256: string;
                                     };
@@ -7759,9 +7800,21 @@ export declare function hostedReadingRoutes(app: DefinitionRoutes, dependencies:
                             publicationRevisionId: string;
                             occurrenceId: string;
                             bodyLanguage?: string;
-                            targetPostId: string;
                             targetRevisionId: string;
                             targetSha256: string;
+                            targetPostId: string;
+                            documentPosition: {
+                                blockId: string;
+                                offset: number;
+                            } | null;
+                        } | {
+                            catalogueId: string;
+                            publicationRevisionId: string;
+                            occurrenceId: string;
+                            bodyLanguage?: string;
+                            targetRevisionId: string;
+                            targetSha256: string;
+                            targetDocumentId: string;
                             documentPosition: {
                                 blockId: string;
                                 offset: number;
@@ -7778,6 +7831,11 @@ export declare function hostedReadingRoutes(app: DefinitionRoutes, dependencies:
                             target: {
                                 threadId: string;
                                 postId: string;
+                                revisionId: string;
+                                sha256: string;
+                            } | {
+                                catalogueId: string;
+                                documentId: string;
                                 revisionId: string;
                                 sha256: string;
                             };
@@ -7882,9 +7940,21 @@ export declare function hostedReadingRoutes(app: DefinitionRoutes, dependencies:
                                 publicationRevisionId: string;
                                 occurrenceId: string;
                                 bodyLanguage?: string;
-                                targetPostId: string;
                                 targetRevisionId: string;
                                 targetSha256: string;
+                                targetPostId: string;
+                                documentPosition: {
+                                    blockId: string;
+                                    offset: number;
+                                } | null;
+                            } | {
+                                catalogueId: string;
+                                publicationRevisionId: string;
+                                occurrenceId: string;
+                                bodyLanguage?: string;
+                                targetRevisionId: string;
+                                targetSha256: string;
+                                targetDocumentId: string;
                                 documentPosition: {
                                     blockId: string;
                                     offset: number;
@@ -7901,6 +7971,11 @@ export declare function hostedReadingRoutes(app: DefinitionRoutes, dependencies:
                                 target: {
                                     threadId: string;
                                     postId: string;
+                                    revisionId: string;
+                                    sha256: string;
+                                } | {
+                                    catalogueId: string;
+                                    documentId: string;
                                     revisionId: string;
                                     sha256: string;
                                 };
@@ -7980,14 +8055,28 @@ export declare function hostedReadingRoutes(app: DefinitionRoutes, dependencies:
         libraryHostedReading: {
             put: {
                 body: {
-                    subjectId: string;
                     catalogueId: string;
                     publicationRevisionId: string;
                     occurrenceId: string;
-                    targetRevisionId: string;
-                    targetPostId: string;
-                    targetSha256: string;
                     bodyLanguage?: string;
+                    targetRevisionId: string;
+                    targetSha256: string;
+                    targetPostId: string;
+                    subjectId: string;
+                    documentPosition?: {
+                        blockId: string;
+                        offset: number;
+                    } | null;
+                    expectedRevision: string | null;
+                } | {
+                    catalogueId: string;
+                    publicationRevisionId: string;
+                    occurrenceId: string;
+                    bodyLanguage?: string;
+                    targetRevisionId: string;
+                    targetSha256: string;
+                    targetDocumentId: string;
+                    subjectId: string;
                     documentPosition?: {
                         blockId: string;
                         offset: number;
@@ -8008,9 +8097,21 @@ export declare function hostedReadingRoutes(app: DefinitionRoutes, dependencies:
                             publicationRevisionId: string;
                             occurrenceId: string;
                             bodyLanguage?: string;
-                            targetPostId: string;
                             targetRevisionId: string;
                             targetSha256: string;
+                            targetPostId: string;
+                            documentPosition: {
+                                blockId: string;
+                                offset: number;
+                            } | null;
+                        } | {
+                            catalogueId: string;
+                            publicationRevisionId: string;
+                            occurrenceId: string;
+                            bodyLanguage?: string;
+                            targetRevisionId: string;
+                            targetSha256: string;
+                            targetDocumentId: string;
                             documentPosition: {
                                 blockId: string;
                                 offset: number;

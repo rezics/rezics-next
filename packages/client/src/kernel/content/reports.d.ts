@@ -1,3 +1,4 @@
+import { type ReportManuscriptSelection } from './manuscript-protection-reports.ts';
 import type { Pool } from 'pg';
 import { type CommandOutcome } from '../command/command.ts';
 import type { Access, AccessClient, Actor } from '../request/access.ts';
@@ -19,6 +20,9 @@ export type ReportTarget = Readonly<{
     kind: 'account';
     id: string;
 }> | Readonly<{
+    kind: 'manuscript';
+    id: string;
+}> | Readonly<{
     kind: 'realm';
     id: string;
 }>;
@@ -35,6 +39,7 @@ export type ReportInput = Readonly<{
     target: ReportTarget;
     revisionId?: RevisionId;
     profileVersion?: string;
+    manuscript?: ReportManuscriptSelection;
     reason: string;
     evidence?: string;
 }>;
@@ -98,6 +103,15 @@ export declare function reporterAccountIsCurrent(client: AccessClient, actor: Ex
 /** Private submitted fields come from the original cases, grouped by native
  * home, only after current recipient authorization on every fill/recheck. */
 export declare function readReporterHistoryCases(dependencies: ReportDependencies, ids: readonly string[], context: ReadContext): Promise<ReadonlyMap<string, ReportView>>;
+/** The exact case and reporter history share the same immutable release selection.
+ * Only public address components leave this reader, never the stored witness. */
+export declare function observeReportedManuscript(dependencies: ReportDependencies, report: Pick<ReportView, 'id' | 'target' | 'revisionId'>, context: ReadContext): Promise<{
+    catalogueId: string;
+    publicationId: string | undefined;
+    occurrenceId: string | undefined;
+    language: string | undefined;
+    verify: (client: AccessClient) => Promise<boolean>;
+} | null>;
 export declare function readReport(dependencies: ReportDependencies, reportId: ReportId, context: ReadContext, ownOnly?: boolean): Promise<Anchored<ReportView | null>>;
 /** Exact moderator selection. Authorization is checked on the report's parent
  * before the private row is retained; a missing current target does not turn a
@@ -136,7 +150,7 @@ export declare function readReporterNoticeOutcome(dependencies: ReportDependenci
     value: {
         id: string;
         target: {
-            kind: "account" | "board" | "post" | "realm" | "subject" | "thread";
+            kind: "account" | "board" | "manuscript" | "post" | "realm" | "subject" | "thread";
             id: string;
         };
         threadId: string | null;

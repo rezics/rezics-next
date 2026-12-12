@@ -34,6 +34,7 @@ export interface ContentAccessPort {
     readonly prepareKnowledgeCollaboratorRecipient: typeof NativeAccess.prepareKnowledgeCollaboratorRecipient;
     readonly purgeKnowledgeCollaborationRoles: typeof NativeAccess.purgeKnowledgeCollaborationRoles;
     readonly readAccount: typeof NativeAccess.readAccount;
+    readonly readAccountCommandState: typeof NativeAccess.readAccountCommandState;
     readonly readAccountDiscoverySummaries: typeof NativeAccess.readAccountDiscoverySummaries;
     readonly readAssignment: typeof NativeAccess.readAssignment;
     readonly readErasureStatus: typeof NativeAccess.readErasureStatus;
@@ -50,6 +51,7 @@ export interface ContentAccessPort {
     readonly resolveRetention: typeof NativeAccess.resolveRetention;
     readonly resourceAuthorization: typeof NativeAccess.resourceAuthorization;
     readonly resourceAuthorizationPage: typeof NativeAccess.resourceAuthorizationPage;
+    readonly shareAdmittedAccount: typeof NativeAccess.shareAdmittedAccount;
     readonly shareAccount: typeof NativeAccess.shareAccount;
     readonly verifiedBearerExpiry: typeof NativeAccess.verifiedBearerExpiry;
     readonly within: typeof NativeAccess.within;
@@ -87,6 +89,7 @@ export declare const permissionEvidenceDeadline: typeof NativeAccess.permissionE
 export declare const prepareKnowledgeCollaboratorRecipient: typeof NativeAccess.prepareKnowledgeCollaboratorRecipient;
 export declare const purgeKnowledgeCollaborationRoles: typeof NativeAccess.purgeKnowledgeCollaborationRoles;
 export declare const readAccount: typeof NativeAccess.readAccount;
+export declare const readAccountCommandState: typeof NativeAccess.readAccountCommandState;
 export declare const readAccountDiscoverySummaries: typeof NativeAccess.readAccountDiscoverySummaries;
 export declare const readAssignment: typeof NativeAccess.readAssignment;
 export declare const readErasureStatus: typeof NativeAccess.readErasureStatus;
@@ -103,6 +106,7 @@ export declare const resolveLateErasureItem: typeof NativeAccess.resolveLateEras
 export declare const resolveRetention: typeof NativeAccess.resolveRetention;
 export declare const resourceAuthorization: typeof NativeAccess.resourceAuthorization;
 export declare const resourceAuthorizationPage: typeof NativeAccess.resourceAuthorizationPage;
+export declare const shareAdmittedAccount: typeof NativeAccess.shareAdmittedAccount;
 export declare const shareAccount: typeof NativeAccess.shareAccount;
 export declare const verifiedBearerExpiry: typeof NativeAccess.verifiedBearerExpiry;
 export declare const within: typeof NativeAccess.within;

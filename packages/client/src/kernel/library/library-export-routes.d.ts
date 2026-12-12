@@ -7670,7 +7670,6 @@ export declare function libraryExportRoutes(app: ReturnType<typeof definitionRou
                                     catalogue_id: string;
                                     publication_revision_id: string;
                                     occurrence_id: string;
-                                    target_post_id: string;
                                     target_revision_id: string;
                                     target_sha256: string;
                                     bodyLanguage?: string | null;
@@ -7678,6 +7677,25 @@ export declare function libraryExportRoutes(app: ReturnType<typeof definitionRou
                                     document_offset: number | null;
                                     revision: string;
                                     changed_at: string;
+                                    target_post_id: string;
+                                } | {
+                                    section: "hostedReading";
+                                    subject_id: string;
+                                    subject_id_reference: {
+                                        id: string;
+                                        href: string;
+                                    };
+                                    catalogue_id: string;
+                                    publication_revision_id: string;
+                                    occurrence_id: string;
+                                    target_revision_id: string;
+                                    target_sha256: string;
+                                    bodyLanguage?: string | null;
+                                    document_block_id: string | null;
+                                    document_offset: number | null;
+                                    revision: string;
+                                    changed_at: string;
+                                    target_document_id: string;
                                 })[];
                                 next: string | null;
                                 manifest: {

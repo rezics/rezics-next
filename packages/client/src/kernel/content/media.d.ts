@@ -7,7 +7,7 @@ import type { MediaId, PostId, ReadContext, RequestContext, RevisionId, ThreadId
 import { type DownloadContext } from './media-download.ts';
 import type { RealmParticipationCheck } from '../community/participation.ts';
 import type { ZoneImageAccess } from './zone-presentation-media.ts';
-type BrowserImagePurpose = 'post-image' | 'knowledge-image' | 'avatar' | 'realm-icon' | 'realm-banner' | ZoneImagePurpose;
+type BrowserImagePurpose = 'post-image' | 'knowledge-image' | 'manuscript-image' | 'avatar' | 'realm-icon' | 'realm-banner' | ZoneImagePurpose;
 export type MediaPurpose = BrowserImagePurpose | 'cover';
 export type MediaState = 'reserved' | 'uploaded' | 'available' | 'rejected';
 export type MediaVariant = Readonly<{
@@ -38,7 +38,7 @@ type MediaMetadataBase = Readonly<{
     decision: string | null;
     variants: readonly MediaVariant[];
 }>;
-/** Browser reservations describe post images and avatars with measured-size inputs. Imported covers
+/** Browser reservations describe images with measured-size inputs. Imported covers
  * remain unmeasured until the trusted fetch and processing path observes the bytes. */
 export type MediaMetadata = (MediaMetadataBase & Readonly<{
     purpose: BrowserImagePurpose;
