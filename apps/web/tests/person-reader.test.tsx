@@ -10,7 +10,7 @@ import type { Reader } from '../src/subject/reader';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
-const { withPageVisitHost } = await import('./helpers/subject-render');
+const { withPageVisitHost, withSubjectRoute } = await import('./helpers/subject-render');
 const person = await import('../src/features/catalogue/person-reader/reader');
 const PersonReader = withPageVisitHost(person.PersonReader);
 const PersonOverview = withPageVisitHost(person.PersonOverview);
@@ -31,7 +31,7 @@ test('ordinary Person overview places the reader; admitted authored text and lab
   fixture.read.subject.labels.ja = '本来の名前';
   fixture.read.subject.aliases.ja = ['別名'];
   const { SubjectPage: SubjectPageContent } = await import('../src/features/pages/subject');
-  const SubjectPage = withPageVisitHost(SubjectPageContent);
+  const SubjectPage = withSubjectRoute(SubjectPageContent);
   const { subjectPageMessages } = await import('../src/features/pages/route-support');
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const document: CompositionDocument = {
