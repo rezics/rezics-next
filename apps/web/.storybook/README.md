@@ -189,12 +189,18 @@ route in the normal sidebar. See the [catalogue research](../../../docs/research
 
 ### UI Library
 
+Open **Design Foundations** after Overview in Web for links to the shared examples and the pages that use them.
+The interactive reference lives at **UI Library → Design Foundations → Overview → Foundations**.
+Its [standalone story](http://127.0.0.1:6007/?path=/story/design-foundations-overview--foundations) and
+[composed story](http://127.0.0.1:6006/?path=/story/ui_design-foundations-overview--foundations) share one source.
+
 Group shadcn and REZICS components by their primary use under `Category/Component`. Related shelf components
 share `Data Display/Shelves`. Keep Editor under `Editor/Writing`, `Editor/Reading` and `Editor/Preferences`, with its
 existing overview as the entry point.
 
 | Folder in UI Library | Use                                               | Examples                                        |
 | -------------------- | ------------------------------------------------- | ----------------------------------------------- |
+| Design Foundations   | Compare shared styles and interaction states      | Overview                                        |
 | Actions              | Invoke a command                                  | Button, Button Group, Content Actions           |
 | Forms                | Enter or select a value                           | Input, Checkbox, Native Checkbox, Entity Picker |
 | Navigation           | Move between destinations or views                | Breadcrumb, Pagination, Tabs                    |

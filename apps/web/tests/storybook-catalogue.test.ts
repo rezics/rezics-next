@@ -174,6 +174,7 @@ describe('Storybook catalogue', () => {
   test('orders product areas and leads each named site with its public destination', async () => {
     const categories = new Set(visibleStories(ui).map((entry) => entry.title.split('/')[0]));
     expect([...categories]).toEqual([
+      'Design Foundations',
       'Actions',
       'Forms',
       'Navigation',
@@ -310,6 +311,26 @@ describe('Storybook catalogue', () => {
       await page.goto(`${server.url}index.html?path=/story/${review}`);
       await page.waitForURL((url) => url.searchParams.get('path') === `/story/launcher_${review}`);
       await launcherFrame.getByRole('list', { name: 'Package changes' }).waitFor();
+    });
+  }, 120_000);
+
+  test('opens the canonical UI foundations from the Web sidebar and combines independent filters', async () => {
+    await withPage(async (page) => {
+      const docs = await overview(page);
+      await page.locator('#storybook-explorer-tree').getByText('Design Foundations', { exact: true }).first().click();
+      await docs.getByRole('link', { name: 'Open Design Foundations' }).click();
+      await page.waitForURL(
+        (url) => url.searchParams.get('path') === '/story/ui_design-foundations-overview--foundations',
+      );
+      const preview = page.frameLocator('#storybook-ref-ui');
+      const unread = preview.getByRole('button', { name: 'Unread', exact: true });
+      await unread.click();
+      await unread.click();
+      await preview.getByRole('button', { name: 'Mention', exact: true }).click();
+      expect(await unread.getAttribute('aria-pressed')).toBe('true');
+      await preview.getByText('1 of 3 notices').waitFor();
+      await preview.getByRole('button', { name: 'All', exact: true }).click();
+      await preview.getByText('2 of 3 notices').waitFor();
     });
   }, 120_000);
 
