@@ -46,7 +46,7 @@ test('readers browse a Character’s linked works in both directions and immedia
   };
   const open = async (actor: Account | null, language: string) => {
     const page = await characterRequest<{
-      reads: Record<string, { status: number; body?: { subject?: { id: string } } }>;
+      reads: Record<string, { status: number; body?: { subject?: { id: string }; links?: Credits['links'] } }>;
     }>(driver, {
       actor,
       method: 'POST',
@@ -57,6 +57,14 @@ test('readers browse a Character’s linked works in both directions and immedia
       Object.values(page.reads).some(({ status, body }) => status === 200 && body?.subject?.id === characterId),
     ).toBeTrue();
     return page;
+  };
+  const compareAppearances = (page: Awaited<ReturnType<typeof open>>, direct: Credits) => {
+    // A missing or withheld descriptor must not satisfy the withdrawal assertions by omission.
+    const appearances = Object.values(page.reads).find(
+      ({ status, body }) => status === 200 && body?.links?.some((link) => link.subject === workId),
+    );
+    const selection = ({ subject, label, assertion }: Credits['links'][number]) => ({ subject, label, assertion });
+    expect(appearances?.body?.links?.map(selection)).toEqual(direct.links.map(selection));
   };
   const visit = async () => {
     await settleJourneyEffects();
@@ -72,11 +80,12 @@ test('readers browse a Character’s linked works in both directions and immedia
           started++;
           const offset = observer.records.length;
           const start = performance.now();
-          await browse(actor, language, ids);
+          const credits = await browse(actor, language, ids);
           const linked = performance.now(),
             pageOffset = observer.records.length;
-          await open(actor, language);
+          const overview = await open(actor, language);
           const end = performance.now();
+          compareAppearances(overview, credits);
           const statements = observer.records.slice(offset, pageOffset);
           samples.push([
             linked - start,
@@ -153,15 +162,17 @@ test('readers browse a Character’s linked works in both directions and immedia
     [null, 'zh-Hant'],
     [outsider, 'en'],
   ] as const) {
-    const wire = JSON.stringify(await open(actor, language));
+    const overview = await open(actor, language);
+    const wire = JSON.stringify(overview);
     expect(wire).not.toContain(withdrawn);
     expect(wire).not.toContain(title(3, language));
-    await browse(
+    const credits = await browse(
       actor,
       language,
       ids.filter((id) => id !== withdrawn),
       withdrawn,
     );
+    compareAppearances(overview, credits);
     await characterRequest(driver, { actor, method: 'GET', path: path(withdrawn) }, 404);
   }
 }, 180_000);

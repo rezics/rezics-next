@@ -432,14 +432,24 @@ export async function layeredRelease(
 }
 
 /** Observe both mutable Global heads together. Previously verified bodies remain immutable. */
+function readGlobalHeads(db: Db) {
+  return globalHeads.run(
+    preparedStatementClient(db, globalHeads['~standard'].query.text, 'semantic_global_release_heads_v1'),
+    { route: 0, context_id: GLOBAL_CONTEXT },
+  );
+}
+
+// Both operands are fixed by the Global owner. Every visit still observes both mutable heads.
+function globalHeadsSql(): string {
+  return memoizedValue(globalHeadsSql, () => {
+    if (globalHeads.params.length !== 2 || globalHeads.params[0] !== 'route' || globalHeads.params[1] !== 'context_id')
+      throw new TypeError('Unexpected Global release head operands');
+    return globalHeads.sql.replace(/\$1\b/g, '0').replace(/\$2\b/g, `'${GLOBAL_CONTEXT}'`);
+  });
+}
+
 async function readGlobalParts(db: Db, loadMissing: boolean, observed?: SubjectGlobalReleaseHeads | null) {
-  const heads =
-    observed === undefined
-      ? await globalHeads.run(
-          preparedStatementClient(db, globalHeads['~standard'].query.text, 'semantic_global_release_heads_v1'),
-          { route: 0, context_id: GLOBAL_CONTEXT },
-        )
-      : observed;
+  const heads = observed === undefined ? await readGlobalHeads(db) : observed;
   if (!heads) return null;
   const body = releases.get(heads.digest) ?? (loadMissing ? await readRelease(db, heads.digest) : undefined);
   if (!body) {
@@ -481,8 +491,21 @@ export function readSubjectRevisionReleases(
 
 /** The base release and its Global interpretation share the same observed pointers. */
 export async function activeGlobalRelease(db: Db, persist = false, deadline?: number) {
-  let parts =
-    db instanceof Pool ? await withReadStatement(db, (client) => readGlobalParts(client, false), deadline) : undefined;
+  let parts: Awaited<ReturnType<typeof readGlobalParts>> = undefined;
+  if (db instanceof Pool) {
+    if (persist) parts = await withReadStatement(db, (client) => readGlobalParts(client, false), deadline);
+    else {
+      const heads = await withStaticReadStatement(
+        db,
+        globalHeadsSql(),
+        (rows) => globalHeads['~standard'].query.decode(rows),
+        readGlobalHeads,
+        deadline,
+      );
+      parts = await readGlobalParts(db, false, heads ?? null);
+    }
+  }
+  // A cache miss rereads both pointers and the missing bodies on one fresh owner snapshot.
   if (parts === undefined) parts = await definitionRead(db, (client) => readGlobalParts(client, true), deadline);
   if (!parts) return null;
   const { active, extension } = parts;

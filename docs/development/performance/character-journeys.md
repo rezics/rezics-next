@@ -102,6 +102,27 @@ same and `p` is the fraction of empty visits, expected savings in this two-case 
 `8p − (1 − p)` for guests and `16p − (1 − p)` for owners. Break-even is 1/9 and 1/17 respectively.
 Partially populated previews and unequal query costs need their own distribution.
 
+### Five incoming properties on one Character
+
+Even a single visible Work requires five distinct incoming ranges on the
+[Character template](../../../packages/composition/profiles/platform.json). Four empty ranges still
+read the two current Global heads and open a fresh page. A permission change between ranges can
+alter their answers. Do not join a coverage poll that predates a new reader.
+
+An independent, unmetered read of the fixed Global route and Context can observe both heads and
+set a local deadline in one implicit transaction. A cold body still needs one snapshot containing
+its heads. Each eligible inverse transaction can also send its BEGIN and local timeout together.
+Caller-owned snapshots, metered checkouts and writes keep their own controls. No new cache stores
+an authorization decision, coverage, row, label, visibility or query result.
+
+For H eligible Global observations and T eligible relation transactions, predict `2H + T` fewer
+driver submissions and H fewer timeout restores. All authorization and data queries remain.
+The archived widths suggest H = 1 and T = 4 on the direct list, H = 5 and T = 8 on the overview.
+With warm bodies that would move 44 / 53 to 38 / 47 and 236 / 319 to 218 / 301. This estimate
+does not price the extra parse on a simple query. Compare both viewer classes and both languages
+at the same visible width. Reject any stale release, visible withdrawn credit, omitted survivor,
+changed provenance or worse whole-page cost. The estimate is unmeasured.
+
 ## What does an approved correction cost?
 
 The [editor race](../../../services/kernel/test/community/character-edit-race-http.test.ts) offers
