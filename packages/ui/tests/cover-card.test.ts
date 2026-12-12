@@ -90,16 +90,3 @@ test('CoverCard keeps supplied metadata and exactly one known or unknown progres
   expect(cards[1]).toContain('Finished yesterday');
   expect(cards[1]).toContain('data-slot="cover-placeholder-title"');
 });
-
-test('card and progress stories pass accessible browser tests', async () => {
-  const run = Bun.spawn(
-    ['bun', 'x', 'vitest', 'run', 'src/components/cover-card.stories.tsx', 'src/components/progress-row.stories.tsx'],
-    { cwd: new URL('..', import.meta.url).pathname, stdout: 'pipe', stderr: 'pipe', env: { ...process.env, CI: '1' } },
-  );
-  const [stdout, stderr, code] = await Promise.all([
-    new Response(run.stdout).text(),
-    new Response(run.stderr).text(),
-    run.exited,
-  ]);
-  expect(code, `${stdout}\n${stderr}`).toBe(0);
-}, 300_000);

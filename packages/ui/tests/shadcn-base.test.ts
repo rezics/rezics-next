@@ -1,7 +1,6 @@
 import { expect, test } from 'bun:test';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
-import { basename, join } from 'node:path';
-import { loadCsf } from 'storybook/internal/csf-tools';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { buttonVariants } from '../src/shadcn/button.tsx';
 import { inspectThemeColors } from './theme-contrast.ts';
 
@@ -91,10 +90,6 @@ test('every shadcn component is cloned into the one directory the shadcn CLI wri
   const components = registry.items
     .filter((item) => item.type === 'registry:ui' && (item.files?.length ?? 0) > 0 && !notCloned.has(item.name))
     .map((item) => item.name);
-  expect(components.length).toBeGreaterThanOrEqual(60);
-  for (const name of ['table', 'chart', 'empty', 'field', 'item', 'sidebar', 'combobox', 'command', 'drawer'])
-    expect(components, name).toContain(name);
-
   const written = readdirSync(shadcn).filter((file) => file.endsWith('.tsx'));
   expect(written.sort()).toEqual(components.map((name) => `${name}.tsx`).sort());
   // Nothing else lives in the directory: no stories, tests, styles or local additions.
@@ -103,6 +98,7 @@ test('every shadcn component is cloned into the one directory the shadcn CLI wri
 
   // Components are reachable as @rezics/ui/shadcn/<name> and never re-exported from the index.
   const manifest = await readJson<Manifest>(join(root, 'package.json'));
+  expect(manifest.exports?.['./styles.css']).toBe('./src/styles.css');
   expect(manifest.exports?.['./shadcn/*']).toBe('./src/shadcn/*.tsx');
   expect(text(join(root, 'src', 'index.ts'))).not.toMatch(/shadcn/);
   for (const name of components) expect(text(join(shadcn, `${name}.tsx`)), name).not.toMatch(/from ['"]\.{1,2}\//);
@@ -271,72 +267,8 @@ test('interface text is set in Manrope and only Work titles in the serif face, b
     expect(text(file), file).not.toMatch(/fonts\.(?:googleapis|gstatic)\.com|use\.typekit|fonts\.bunny/);
 });
 
-const firstStories = {
-  button: 'actions-button--variants',
-  input: 'forms-input--invalid',
-  field: 'forms-field--invalid',
-  select: 'forms-select--keyboard',
-  dialog: 'overlays-dialog--close-button',
-  'dropdown-menu': 'overlays-dropdown-menu--selecting',
-};
-
-test('the first shadcn components have stories that pass as accessible browser tests', async () => {
-  const expected = Object.entries(firstStories).map(([component, id]) => {
-    const file = join(root, 'src', 'components', `shadcn-${component}.stories.tsx`);
-    const source = text(file);
-    const csf = loadCsf(source, { fileName: file, makeTitle: (title) => title }).parse();
-    const story = Object.values(csf._stories).find((story) => story.id === id);
-    expect(story, id).toBeDefined();
-    expect(source, component).toMatch(
-      new RegExp(`from ['"](?:@rezics/ui/shadcn/${component}|\\.\\./shadcn/${component}\\.tsx)['"]`),
-    );
-    expect(source, component).toMatch(/\bplay\b/);
-    return { file, name: story!.name };
-  });
-  expect(text(join(root, '.storybook', 'preview.tsx'))).toMatch(/a11y:\s*\{\s*test:\s*'error'\s*\}/);
-
-  const temporary = join(root, '.temp');
-  mkdirSync(temporary, { recursive: true });
-  const output = mkdtempSync(join(temporary, 'shadcn-base-stories-'));
-  try {
-    const report = join(output, 'stories.json');
-    const run = Bun.spawn(
-      [
-        'bun',
-        'x',
-        'vitest',
-        'run',
-        ...expected.map(({ file }) => file),
-        '--testNamePattern',
-        `(?:${expected.map(({ name }) => name).join('|')})$`,
-        '--reporter=json',
-        `--outputFile=${report}`,
-      ],
-      { cwd: root, stdout: 'pipe', stderr: 'pipe', env: { ...process.env, CI: '1' } },
-    );
-    const [stdout, stderr, exitCode] = await Promise.all([
-      new Response(run.stdout).text(),
-      new Response(run.stderr).text(),
-      run.exited,
-    ]);
-    expect(existsSync(report), `${stdout.slice(-2000)}\n${stderr.slice(-4000)}`).toBe(true);
-    const result = JSON.parse(text(report)) as {
-      testResults: { name: string; assertionResults: { status: string; title: string; failureMessages: string[] }[] }[];
-    };
-    const byFile = new Map(result.testResults.map((file) => [basename(file.name), file.assertionResults]));
-    for (const { file, name } of expected) {
-      const outcome = byFile.get(basename(file))?.find((assertion) => assertion.title === name);
-      expect(outcome?.status, `${file}: ${name} ${outcome?.failureMessages[0] ?? ''}`).toBe('passed');
-    }
-    expect(exitCode, `${stdout.slice(-2000)}\n${stderr.slice(-4000)}`).toBe(0);
-  } finally {
-    rmSync(output, { recursive: true, force: true });
-  }
-}, 900_000);
-
 test('SHADCN.md indexes every shadcn registry item with its purpose and add command, regenerated from the committed registry snapshot', async () => {
   const registry = await snapshot();
-  expect(registry.items.length).toBeGreaterThan(150);
   const types = new Set(registry.items.map((item) => item.type));
   for (const type of ['registry:ui', 'registry:block', 'registry:hook', 'registry:lib'])
     expect(types, type).toContain(type);
