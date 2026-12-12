@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { BatchCommand } from '@rezics/definitions/bulk';
 import { ConversionError } from '../src/index.ts';
+import { expectErrorAt } from './conversion-error.ts';
 import { converter_revision, convertCrossMediaEntity, vndbStaffNameLimit } from '../src/cross-media-entities.ts';
 import { createSourceRegistration } from '../../../services/importer/src/providers/source-registry.ts';
 
@@ -133,13 +134,7 @@ test('malformed, duplicate and oversized aliases are rejected projections', () =
   );
   const accessorAliases: unknown[] = [];
   Object.defineProperty(accessorAliases, '0', { enumerable: true, get: () => ({ ...preferred }) });
-  try {
-    convert({ id: 's4', main: '10', aliases: accessorAliases });
-    throw new Error('expected accessor row to fail');
-  } catch (error) {
-    expect(error).toBeInstanceOf(ConversionError);
-    expect((error as ConversionError).pointer).toBe('/aliases/0');
-  }
+  expectErrorAt(() => convert({ id: 's4', main: '10', aliases: accessorAliases }), '/aliases/0');
   const oversized = {
     id: 's4',
     main: '10',
@@ -150,11 +145,8 @@ test('malformed, duplicate and oversized aliases are rejected projections', () =
     })),
   };
   for (const bound of [false, true]) expect(() => convert(oversized, bound)).toThrow(ConversionError);
-  try {
-    convert({ id: 's4', main: '10', aliases: [{ ...preferred, name: 'x'.repeat(501) }] });
-    throw new Error('expected oversized name to fail');
-  } catch (error) {
-    expect(error).toBeInstanceOf(ConversionError);
-    expect((error as ConversionError).pointer).toBe('/aliases/0/name');
-  }
+  expectErrorAt(
+    () => convert({ id: 's4', main: '10', aliases: [{ ...preferred, name: 'x'.repeat(501) }] }),
+    '/aliases/0/name',
+  );
 });

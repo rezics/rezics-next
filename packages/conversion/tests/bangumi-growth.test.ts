@@ -1,13 +1,8 @@
-import { expect, spyOn, test } from 'bun:test';
-import * as bun from 'bun';
+import { expect, test } from 'bun:test';
+import { withoutIO } from './growth.ts';
 import { checkBatchWrite } from '@rezics/definitions/bulk';
 import { checkMediaImportRequest } from '@rezics/definitions/media-import';
 import { documentText, parseDocument, serializeDocument } from '@rezics/document';
-import * as fs from 'node:fs';
-import * as net from 'node:net';
-import * as http from 'node:http';
-import * as https from 'node:https';
-import * as childProcess from 'node:child_process';
 import { convertBangumi, converter_revision } from '../src/bangumi.ts';
 import { ConversionError } from '../src/index.ts';
 
@@ -52,43 +47,13 @@ test('native field caps preserve valid proposals and distinct digests', () => {
   );
 });
 
-test('fixed source conversion intercepts I/O at every unrelated population scale', () => {
-  const spies: { mockRestore(): void }[] = [];
-  const attempts: string[] = [];
-  function deny<T extends object>(target: T, key: keyof T) {
-    spies.push(
-      spyOn(target, key as never).mockImplementation((() => {
-        attempts.push(String(key));
-        throw new Error('Unexpected source I/O');
-      }) as never),
+test('valid and rejected Bangumi records make no I/O attempts', () => {
+  withoutIO(() => {
+    expect(convertBangumi(seed(8).input, { subjectId }).proposals.length).toBeGreaterThan(0);
+    expect(() => convertBangumi({ external_id: '42', record_revision: null, record: { id: -1 } })).toThrow(
+      ConversionError,
     );
-  }
-  try {
-    deny(globalThis, 'fetch');
-    if (typeof bun.SQL === 'function') deny(bun, 'SQL');
-    if (typeof Bun.SQL === 'function') deny(Bun, 'SQL');
-    for (const key of ['file', 'write', 'spawn', 'spawnSync', 'connect', 'listen'] as const) deny(Bun, key);
-    for (const key of ['readFileSync', 'writeFileSync', 'openSync', 'readdirSync'] as const) deny(fs, key);
-    for (const key of ['connect', 'createConnection'] as const) deny(net, key);
-    for (const boundary of [http, https]) for (const key of ['get', 'request'] as const) deny(boundary, key);
-    for (const key of ['exec', 'execSync', 'execFile', 'execFileSync', 'spawn', 'spawnSync', 'fork'] as const)
-      deny(childProcess, key);
-    let baseline: ReturnType<typeof convertBangumi> | undefined;
-    for (const scale of [1, 8, 64]) {
-      // Unrelated N and U x t are deliberately inaccessible to the converter.
-      const unrelated = { N: Array.from({ length: scale }, (_, id) => id), history: new Uint8Array(scale * scale) };
-      expect(unrelated.history.length).toBe(scale * scale);
-      const output = convertBangumi(seed(8).input, { subjectId });
-      if (baseline === undefined) baseline = output;
-      else expect(output).toEqual(baseline);
-      expect(() => convertBangumi({ external_id: '42', record_revision: null, record: { id: -1 } })).toThrow(
-        ConversionError,
-      );
-    }
-    expect(attempts).toEqual([]);
-  } finally {
-    for (const spy of spies.reverse()) spy.mockRestore();
-  }
+  });
 });
 
 test('source digest excludes target bindings and registration while sanitized data can be rebound', () => {

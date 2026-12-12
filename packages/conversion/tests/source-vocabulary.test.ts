@@ -1,10 +1,10 @@
 import { expect, test } from 'bun:test';
+import { id, native, scheme, concept } from './vocabulary-fixture.ts';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { checkBatchWrite, type BatchCommand } from '@rezics/definitions/bulk';
 import { mapBangumiVocabulary } from '../src/bangumi-vocabulary.ts';
 import { mapVndbVocabulary } from '../src/vndb-vocabulary.ts';
 import type {
-  NativeIdentity,
   ResolvedConcept,
   ResolvedScheme,
   SourceVocabularyInput,
@@ -12,23 +12,6 @@ import type {
 } from '../src/source-vocabulary.ts';
 import { createSourceRegistration } from '../../../services/importer/src/providers/source-registry.ts';
 
-const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-const native = (n: number, type: string): NativeIdentity => ({ id: id(n), type, releaseDigest: bundledDigest });
-const scheme = (taxonomy: string, uri: string, n: number): ResolvedScheme => ({
-  taxonomy,
-  uri,
-  id: id(n),
-  type: 'skos:ConceptScheme',
-  releaseDigest: bundledDigest,
-});
-const concept = (taxonomy: string, code: string, schemeId: string, n: number): ResolvedConcept => ({
-  taxonomy,
-  code,
-  id: id(n),
-  type: 'skos:Concept',
-  schemeId,
-  releaseDigest: bundledDigest,
-});
 function input(
   provider: SourceVocabularyProvider,
   rows: SourceVocabularyInput['rows'],
