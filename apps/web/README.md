@@ -485,13 +485,6 @@ Its returned derivative variants use the existing authorized Worker download rou
 container, ancestry, fence and lifecycle authorization remain independent of edition delivery. The renderer owns
 native media credit and download failure display. Edition permission grants no generic post or image access.
 
-Those original shared media files and Kernel's `content/media-presentation.ts` are absent in this checkout.
-`content-editions/edition-media.tsx` is an isolated consumer boundary using the declared exact DTO/export shapes.
-It resolves only the original shared module when present, using Vite's exact-path module glob and a direct original
-module import for Bun. Until it is present, reads return typed unavailable and the existing localized unavailable
-image remains visible. This boundary adds no native endpoint, permission authority or derivative renderer. Other
-document references retain shared renderer behavior; unresolved mentions reveal no inferred identity.
-
 Cost per visit or manual retry: at most two exact protected edition reads, followed by at most one exact subject point,
 one creator identity point and one shared media batch of at most 32 unique original IDs. Media has no per-image
 requests, retries or refill; derivative bytes separately use the existing current-authorized download route.
