@@ -1,3 +1,4 @@
+import { chooseBrowserSelect } from '../support/browser-select.ts';
 import { createHash } from 'node:crypto';
 import { expect } from 'bun:test';
 import type { Page } from 'playwright';
@@ -222,14 +223,17 @@ nativeTest(
         const exactPage = await (await auth.context(persona)).newPage();
         try {
           for (const index of [1, 2]) {
-            const candidate = current.subject.statements['schema:abstract']!.find(
-              (row) => row.id === synopsisIds[index],
-            )!;
+            const statements = current.subject.statements['schema:abstract']!;
+            const candidate = statements.find((row) => row.id === synopsisIds[index])!;
             const binding = candidate.value.content;
             const response = await exactPage.goto(`${stack.web}${reading.path}`, { waitUntil: 'domcontentloaded' });
             expect(response?.status()).toBe(200);
             await hydrate(exactPage);
-            await exactPage.getByLabel(m.subject_synopsis_choice(), { exact: true }).selectOption(candidate.id);
+            const languageChoices = statements.filter((row) => row.value.content.language === binding.language);
+            const number = languageChoices.indexOf(candidate) + 1;
+            const label = `${m.subject_synopsis_candidate({ number })} · ${m.candidate_rank_preferred()}`;
+            const choice = exactPage.getByLabel(m.subject_synopsis_choice(), { exact: true });
+            await chooseBrowserSelect(choice, label);
             const entry = exactPage
               .locator('#subject-summary-evidence')
               .getByRole('link', { name: m.subject_synopsis_evidence(), exact: true });
@@ -256,9 +260,7 @@ nativeTest(
               .locator('#subject-summary-reading')
               .getByText(`Native synopsis ${index + 1}.`, { exact: true })
               .waitFor({ state: 'visible' });
-            expect(await exactPage.getByLabel(m.subject_synopsis_choice(), { exact: true }).inputValue()).toBe(
-              candidate.id,
-            );
+            expect(await choice.innerText()).toBe(label);
           }
         } finally {
           await exactPage.close();
@@ -383,7 +385,8 @@ nativeTest(
       expect(compareAddress.searchParams.get('sourceStatement')).toBeTruthy();
       await compare.click();
       await contributor.getByRole('button', { name: m.candidate_entry(), exact: true }).click();
-      await contributor.locator('#candidate-review select').first().waitFor({ state: 'visible' });
+      const field = contributor.getByRole('combobox', { name: m.candidate_field(), exact: true });
+      expect(await field.innerText()).toBe('URL');
       await contributor.getByRole('link', { name: m.correction_title(), exact: true }).click();
       await contributor
         .getByLabel(m.correction_url(), { exact: true })

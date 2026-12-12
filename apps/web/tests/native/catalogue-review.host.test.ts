@@ -1,3 +1,5 @@
+import { m } from '../../src/paraglide/messages.js';
+import { chooseBrowserSelect } from '../support/browser-select.ts';
 import { afterAll, expect } from 'bun:test';
 import type { Page, Response as PlaywrightResponse } from 'playwright';
 import { startAuthStack, type NativeAuthStack } from './auth-stack.ts';
@@ -55,7 +57,7 @@ async function openProposals(page: Page, subject: CatalogueReviewSubject): Promi
   await page.getByRole('button', { name: 'Review proposals', exact: true }).click();
   const field = page.locator('#candidate-field');
   await field.waitFor({ state: 'visible' });
-  if ((await field.inputValue()) !== 'schema:inLanguage') await field.selectOption('schema:inLanguage');
+  expect(await field.innerText()).toBe('language');
   await page.locator('[data-candidate-item]').first().waitFor({ state: 'visible' });
 }
 
@@ -73,7 +75,10 @@ async function includeLanguage(page: Page, name: string, candidateId: string, ra
   const box = row.getByRole('checkbox');
   await box.waitFor({ state: 'visible' });
   if (!(await box.isChecked())) await box.click();
-  await row.locator(`#rank-${candidateId}`).selectOption(rank);
+  await chooseBrowserSelect(
+    row.locator(`#rank-${candidateId}`),
+    rank === 'normal' ? m.candidate_rank_normal() : m.candidate_rank_preferred(),
+  );
 }
 
 async function reviewSuggestion(page: Page, name: string): Promise<void> {
@@ -83,7 +88,10 @@ async function reviewSuggestion(page: Page, name: string): Promise<void> {
 
 async function confirmAction(page: Page, action: string): Promise<PlaywrightResponse> {
   await page.getByRole('button', { name: action, exact: true }).last().click();
-  const region = page.locator('section[aria-labelledby]').filter({ hasText: `Confirm: ${action}` });
+  const region = page.getByRole('region', {
+    name: m.candidate_confirm_title({ action }),
+    exact: true,
+  });
   await region.waitFor({ state: 'visible' });
   const receipt = page.waitForResponse(async (response) => {
     if (response.request().method() !== 'POST') return false;
@@ -172,7 +180,7 @@ nativeTest(
     expect(selected.status()).toBe(200);
     expect(selectedBody).toMatchObject({ ok: true, kind: 'selected' });
     expect(typeof selectedBody.session).toBe('string');
-    await page.getByRole('status').filter({ hasText: 'The public reader confirms this selection' }).waitFor({
+    await page.getByRole('status').filter({ hasText: m.candidate_selection_confirmed() }).waitFor({
       state: 'visible',
     });
     expect(await page.getByRole('link', { name: 'View public subject' }).count()).toBe(1);
@@ -227,7 +235,10 @@ nativeTest(
     await openProposals(page, subject);
     await includeLanguage(page, 'Japanese', subject.japanese.id, 'preferred');
     await page.getByRole('button', { name: 'Select for public subject', exact: true }).click();
-    const region = page.locator('section[aria-labelledby]').filter({ hasText: 'Confirm: Select for public subject' });
+    const region = page.getByRole('region', {
+      name: m.candidate_confirm_title({ action: m.candidate_adopt() }),
+      exact: true,
+    });
     await region.waitFor({ state: 'visible' });
 
     await adoptCatalogueReviewSelection(
@@ -256,10 +267,7 @@ nativeTest(
     expect(staleReceipt.status()).toBe(200);
     await page
       .getByRole('alert')
-      .filter({
-        hasText:
-          'The comparison changed. Your selection draft is preserved. Reload, compare again, then explicitly confirm a new request.',
-      })
+      .filter({ hasText: m.candidate_draft_stale() })
       .waitFor({ state: 'visible' });
 
     const afterStale = (await kernelTraffic()).slice(started);
@@ -280,7 +288,7 @@ nativeTest(
     const confirmedBody = (await confirmed.json()) as { ok: boolean; kind?: string };
     expect(confirmed.status()).toBe(200);
     expect(confirmedBody).toMatchObject({ ok: true, kind: 'selected' });
-    await page.getByRole('status').filter({ hasText: 'The public reader confirms this selection' }).waitFor({
+    await page.getByRole('status').filter({ hasText: m.candidate_selection_confirmed() }).waitFor({
       state: 'visible',
     });
 

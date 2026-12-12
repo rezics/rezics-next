@@ -1,3 +1,5 @@
+import { m } from '../../src/paraglide/messages.js';
+import { chooseBrowserSelect } from '../support/browser-select.ts';
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import type { Page, Response as PlaywrightResponse } from 'playwright';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
@@ -91,7 +93,10 @@ async function grantReviewer(): Promise<void> {
 
 async function confirm(page: Page, action: string): Promise<PlaywrightResponse> {
   await page.getByRole('button', { name: action, exact: true }).last().click();
-  const region = page.locator('section[aria-labelledby]').filter({ hasText: `Confirm: ${action}` });
+  const region = page.getByRole('region', {
+    name: m.candidate_confirm_title({ action }),
+    exact: true,
+  });
   await region.waitFor({ state: 'visible' });
   const response = page.waitForResponse(async (item) => {
     if (item.request().method() !== 'POST' || new URL(item.url()).origin !== new URL(fixture.stack.web).origin)
@@ -166,7 +171,7 @@ test('the identifier editor filters the released edition fields and reviews its 
   await isbnField.getByRole('button', { name: 'Edit this field', exact: true }).click();
   await isbnField.getByRole('textbox', { name: 'Value', exact: true }).fill(isbn);
   await isbnField.getByRole('button', { name: 'Add citation', exact: true }).click();
-  await isbnField.getByRole('combobox', { name: 'Add citation part', exact: true }).selectOption('schema:url');
+  await chooseBrowserSelect(isbnField.getByRole('combobox', { name: 'Add citation part', exact: true }), 'URL');
   await isbnField.getByRole('button', { name: 'Add', exact: true }).click();
   await isbnField.getByRole('textbox', { name: 'Citation URL', exact: true }).fill(citation);
 
@@ -233,11 +238,11 @@ test('the identifier editor filters the released edition fields and reviews its 
   const choice = reviewerPage.locator('[data-candidate-choice]').filter({ hasText: isbn });
   await choice.waitFor({ state: 'visible' });
   await choice.getByRole('checkbox').check();
-  await choice.locator(`#rank-${candidate}`).selectOption('normal');
+  await chooseBrowserSelect(choice.locator(`#rank-${candidate}`), m.candidate_rank_normal());
   const selected = await confirm(reviewerPage, 'Select for public subject');
   expect(selected.status()).toBe(200);
   expect(await selected.json()).toMatchObject({ ok: true, kind: 'selected' });
-  await reviewerPage.getByRole('status').filter({ hasText: 'The public reader confirms this selection' }).waitFor({
+  await reviewerPage.getByRole('status').filter({ hasText: m.candidate_selection_confirmed() }).waitFor({
     state: 'visible',
   });
   expect(browserAuthorization).toEqual([]);

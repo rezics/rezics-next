@@ -1,3 +1,4 @@
+import { chooseBrowserSelect } from '../support/browser-select.ts';
 import { expect } from 'bun:test';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import type { Page } from 'playwright';
@@ -341,8 +342,7 @@ async function walkTaggedWorks() {
       elements.map((element) => new URL((element as HTMLAnchorElement).href).pathname.split('/')[3]),
     );
   const selectBook = async (page: Page) => {
-    await page.locator('#concept-work-type').click();
-    await page.getByRole('option', { name: /^Book(?: \(|$)/ }).click();
+    await chooseBrowserSelect(page.locator('#concept-work-type'), /^book(?: \(|$)/i);
     await page.waitForURL((url) => url.searchParams.get('type') === 'schema:Book');
   };
 
