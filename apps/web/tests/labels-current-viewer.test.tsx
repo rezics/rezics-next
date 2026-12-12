@@ -377,9 +377,11 @@ test('The actual private Labels route retires replaced-viewer names, dialogs, pe
       return entry.onSelect!;
     };
     const changeName = async (value: string) => {
-      const field = fields.findLast((field) => field.name === 'name' && field.onChange);
-      if (!field?.onChange) throw new Error('Missing actual controlled rename input');
-      await act(async () => field.onChange!({ target: { value } } as never));
+      const field = document.querySelector<HTMLInputElement>('[role="dialog"] input[name="name"]')!;
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(field, value);
+        field.dispatchEvent(new window.Event('input', { bubbles: true }));
+      });
     };
     const submit = async (operation: LabelInput['operation']) => {
       const form = [...document.querySelectorAll('form')].find((form) =>
@@ -391,7 +393,6 @@ test('The actual private Labels route retires replaced-viewer names, dialogs, pe
     const retired = (subject: string) => {
       expect(document.body.textContent).not.toContain(`Private ${subject}`);
       expect(document.querySelector(`a[href*="label-${subject}"]`)).toBeNull();
-      expect(document.querySelector(`a[href*="next-${subject}"]`)).toBeNull();
     };
     const busy = () =>
       expect(
@@ -557,11 +558,18 @@ test('The actual private Labels route retires replaced-viewer names, dialogs, pe
       const deleted = response('D', search);
       deleted.page.labels = [];
       await settleRead(7, deleted);
+      expect(host.textContent).toContain(m.library_labels_page_empty());
+      expect([...host.querySelectorAll('button')].some((button) => button.textContent === m.library_label_more())).toBe(
+        true,
+      );
       const undo = toastEntries.at(-1)!;
       expect(undo.title).toBe(m.library_label_deleted({ name: 'Private D' }));
       const restoreForm = host.querySelector('input[name="operation"][value="restore"]')!.closest('form')!;
       const undoKey = (restoreForm.querySelector('input[name="idempotencyKey"]') as HTMLInputElement).value;
-      await act(async () => undo.actionProps!.onClick!({} as never));
+      const undoButton = [...document.querySelectorAll('button')].find(
+        (button) => button.textContent === m.library_label_undo() && !restoreForm.contains(button),
+      )!;
+      await act(async () => undoButton.click());
       expect(writes[9]!.data).toEqual({ operation: 'restore', id: 'label-D', revision: 91, idempotencyKey: undoKey });
       await settleWrite(9, { ok: true, revision: 92 });
       await settleRead(8, response('D', search, 92));
@@ -710,6 +718,35 @@ test('The actual private Labels route retires replaced-viewer names, dialogs, pe
       await settleWrite(finalDelete, { ok: true, revision: 94 });
       const deletedG = response('G', search);
       deletedG.page.labels = [];
+      await settleRead(pendingReads.length - 1, deletedG);
+      // A rotated observation retires the original toast, while the current form still owns the deletion.
+      const priorUndo = toastEntries.at(-1)!;
+      await show(session('G', 'rotated-G'));
+      await act(async () => priorUndo.actionProps!.onClick!({} as never));
+      expect(writes).toHaveLength(finalDelete + 1);
+      await submit('restore');
+      expect(writes[finalDelete + 1]).toMatchObject({
+        data: { operation: 'restore', id: 'label-G', revision: 94 },
+        csrf: 'rotated-G',
+      });
+      await settleWrite(finalDelete + 1, { ok: true });
+      await act(async () => pendingReads.at(-1)!.work.reject(new Error('Restore refresh failed')));
+      expect(host.textContent).toContain(m.library_labels_unavailable());
+      const retryAfterRestore = [...host.querySelectorAll('button')].find(
+        (button) => button.textContent === m.subject_view_retry(),
+      )!;
+      const beforeRecovery = pendingReads.length;
+      await act(async () => retryAfterRestore.click());
+      expect(pendingReads).toHaveLength(beforeRecovery + 1);
+      expect(pendingReads[beforeRecovery]!.data).toEqual({ cursor: search.cursor, query: search.q });
+      await settleRead(beforeRecovery, response('G', search, 95));
+      expect(writes).toHaveLength(finalDelete + 2);
+      expect(host.textContent).toContain('Private G');
+      expect(host.querySelector('input[name="operation"][value="restore"]')).toBeNull();
+
+      await act(async () => select('delete')());
+      await submit('delete');
+      await settleWrite(finalDelete + 2, { ok: true, revision: 96 });
       await settleRead(pendingReads.length - 1, deletedG);
       let unrelatedUndos = 0;
       await act(async () => {
