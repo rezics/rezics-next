@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ownDraftNativeReader } from '../threads';
 import type { HistoricalReaderSource } from '../threads/historical-reader-provenance';
@@ -10,6 +10,7 @@ import { HostedDraftPicker } from './hosted-draft-picker';
 import { manuscriptNative } from './manuscript-actions';
 import { createPostDocumentPort } from './post-document-port';
 import { HostedDraftPointVisit, type EditableHostedChapter } from './hosted-draft-points';
+import { HostedPointOccurrence } from './hosted-draft-point-version-view';
 import { HostedDraftPointView } from './hosted-draft-point-view';
 import { HostedPublicationPointVisit } from './hosted-publication-point';
 import { HostedPublicationPointView } from './hosted-publication-point-view';
@@ -184,7 +185,8 @@ function HostedDraftPointWorkspace({
   narrataChoices: Props['narrataChoices'];
 }) {
   const [selection, setSelection] = useState<{ visit: HostedDraftPointVisit; chapter: EditableHostedChapter }>();
-  const chapter = selection?.visit === visit ? selection.chapter : null;
+  const current = useSyncExternalStore(visit.subscribe, visit.isCurrent, visit.isCurrent);
+  const chapter = current && selection?.visit === visit ? selection.chapter : null;
   const draft = useRef<HTMLDivElement>(null);
   const returnFocus = useRef<HTMLButtonElement | null>(null);
   const history = useMemo(
@@ -218,6 +220,11 @@ function HostedDraftPointWorkspace({
           }}
         />
       </div>
+      {chapter && 'documentId' in chapter.item.target ? (
+        <dl className="mx-auto grid w-full max-w-3xl gap-2 break-all text-sm sm:grid-cols-[auto_minmax(0,1fr)]">
+          <HostedPointOccurrence item={chapter.item} locale={locale} />
+        </dl>
+      ) : null}
       {chapter ? (
         <HostedChapterStudio
           chapter={chapter}

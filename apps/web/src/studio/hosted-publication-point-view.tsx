@@ -1,6 +1,6 @@
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useId, useRef, useSyncExternalStore } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
-import { HostedPointPin, HostedPointVersion } from './hosted-draft-point-version-view';
+import { HostedPointOccurrence, HostedPointPin, HostedPointVersion } from './hosted-draft-point-version-view';
 import { m } from '../paraglide/messages.js';
 import { localizeHref, type Locale } from '../paraglide/runtime.js';
 import type { HostedOutlineWindow } from './hosted-outline-window';
@@ -41,6 +41,8 @@ function Window({
   const state = useSyncExternalStore(window.subscribe, window.snapshot, window.snapshot);
   const command = useSyncExternalStore(visit.subscribe, visit.snapshot, visit.snapshot);
   const options = { locale };
+  const outlineId = useId();
+  const positions = new Intl.NumberFormat(locale);
   const title = publicSnapshot ? m.studio_point_public_outline({}, options) : m.studio_draft_point_outline({}, options);
   return (
     <section className="studio-stack" aria-label={title} aria-busy={state.kind === 'loading'}>
@@ -68,7 +70,11 @@ function Window({
                 {item.availability === 'available' && item.kind === 'chapter' ? (
                   <HostedPointPin item={item} locale={locale} />
                 ) : null}
-                <p className="studio-help break-all">{item.occurrenceId}</p>
+                <p className="studio-help break-all" id={`${outlineId}-${item.occurrenceId}`}>
+                  {m.studio_draft_point_position({ position: positions.format(item.position) }, options)}
+                  {' · '}
+                  {item.occurrenceId}
+                </p>
                 <p className="studio-help break-all">
                   {m.studio_draft_point_parent({}, options)}: {item.parentId ?? m.studio_draft_point_root({}, options)}
                 </p>
@@ -79,6 +85,7 @@ function Window({
                         type="button"
                         variant="outline"
                         disabled={locked}
+                        aria-describedby={`${outlineId}-${item.occurrenceId}`}
                         onClick={() => visit.observeDraft(item.occurrenceId)}
                       >
                         {item.kind === 'chapter'
@@ -114,6 +121,7 @@ function Window({
                             type="button"
                             variant="outline"
                             disabled={locked}
+                            aria-describedby={`${outlineId}-${item.occurrenceId}`}
                             onClick={() => visit.observePublic(item.occurrenceId, 'replacement')}
                           >
                             {m.studio_point_replace_selected({ title: item.title }, options)}
@@ -177,6 +185,7 @@ export function HostedPublicationPointView({
   const manuscript = state.chapter?.item.kind === 'chapter' && 'documentId' in state.chapter.item.target;
   const acknowledged = phase === 'acknowledged';
   const review = phase === 'review' || phase === 'uncertain' || phase === 'submitting' || acknowledged;
+  const replacement = state.operation === 'replace' ? state.replacement?.item : null;
   const activeParent =
     state.destination === null
       ? (state.parent?.item.occurrenceId ?? null)
@@ -390,8 +399,22 @@ export function HostedPublicationPointView({
               <dd>{state.intent.request.body.expectedRevisionId}</dd>
               <dt>{m.studio_point_public_outline({}, options)}</dt>
               <dd>{state.intent.request.body.expectedPublicationId}</dd>
-              <dt>{m.studio_draft_point_occurrence({}, options)}</dt>
-              <dd>{state.intent.request.body.occurrenceId}</dd>
+              {replacement?.kind === 'chapter' ? (
+                <>
+                  <HostedPointOccurrence item={replacement} locale={locale} />
+                  <dt>{m.studio_book_history_pinned({}, options)}</dt>
+                  <dd>{replacement.target.revisionId}</dd>
+                </>
+              ) : (
+                <>
+                  <dt>{m.studio_draft_point_occurrence({}, options)}</dt>
+                  <dd>{state.intent.request.body.occurrenceId}</dd>
+                  <dt>{m.studio_draft_point_title({}, options)}</dt>
+                  <dd>{state.chapter?.item.title}</dd>
+                </>
+              )}
+              <dt>{m.studio_book_language_source({}, options)}</dt>
+              <dd>{state.intent.request.body.target.revisionId}</dd>
             </dl>
           ) : null}
           {phase === 'stale' ? <p role="alert">{m.studio_draft_point_stale_help({}, options)}</p> : null}
