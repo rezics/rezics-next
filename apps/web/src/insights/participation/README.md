@@ -20,10 +20,16 @@ Show the last observed question status beside a dated opening only when supplied
 An absent or malformed list leaves the general active link and the comparison intact. Neither the links
 nor the labels count replies, measure response time or describe question status at the end of a period.
 
-The selector above the dated rows offers only question statuses present on this page in the selected
-period. Choosing one narrows the list in place and preserves native order, comparison counts and coverage.
-All discussions restores the full list. Changing page or period clears the filter. Back from a thread
-restores the filter only for the same reader, history entry and UTC period when the fresh read still
+Choose **Discussions without public replies** to find openings that may need a first response. The selector
+uses every dated discussion on this page in the selected period, including ordinary discussions and pins.
+The public reply status reflects the latest observation across all dates. Only an exact public zero qualifies.
+A positive count or lower bound confirms a public reply. Missing, withheld, ambiguous and unconfirmed
+observations stay separate. No status identifies a reader or tells the organizer who has responded.
+
+The same selector offers the existing question statuses present in the period. Choosing a reply filter
+replaces the question filter. The list keeps its native order, comparison counts and page coverage.
+**All discussions** restores the full list. Changing page or period clears the filter. Back from a thread
+restores the filter only for the same reader, history entry, cursor and UTC period when the fresh read still
 shows that thread with the same status. Otherwise the full list lets the organizer find its new status.
 
 ## What counts
@@ -53,8 +59,8 @@ Only a terminal first page with dates for all eligible discussions can show zero
 An undated opening and an incomplete page have separate explanations. Either makes both counts minimums,
 with Unknown for an empty sample. The two bars compare exact counts against the larger count. Omit both
 bars for partial coverage or two empty periods. Continuations replace the page and never add observations together.
-A sparse page can continue. An expired cursor requires starting again. No membership trends, replies,
-private performance, readership or reach are inferred.
+A sparse page can continue. An expired cursor requires starting again. The comparison never estimates
+membership trends, response rates, readership or reach.
 
 **Previous page** rereads the last known cursor using the selected duration, period and validated Realm
 return. **Start from the first page** covers the cursorless predecessor and remains available on direct
@@ -73,8 +79,15 @@ writable Realm. A changed head, identity or refusal withholds the observation. T
 
 One exact [publication place](../../../../../services/kernel/src/content/README.md#publication-pins)
 page seeks by route, discussion policy, descending creation time and thread ID. It uses the existing
-200-candidate bound, up to 20 ordinary discussions and at most five initial pins. There is no refill,
-per-item read, new index, event store or background work. Web projects at most 56 complete days and keeps
+200-candidate bound, up to 20 ordinary discussions and at most five initial pins. This page requests
+`includePublicReplies=1` on that discussion read. The optional projection receives only the visible
+window. One [public activity batch](../../../../../services/kernel/src/content/README.md#installed-conversation-activity-batch)
+selects and confirms its eligible openings. The producer can retain the opening publication time at zero.
+The consumer verifies public disclosure, rechecks the current reader and opening sources and confirms
+the publication policy. It returns only `threadId` and `none`, `present` or `unavailable` for each row.
+Web discards out-of-period IDs, treats a conflict with question evidence as unconfirmed and never uses a
+missing reply status as a count. There is no refill, per-item activity read, new index, event store or
+background work. Web projects at most 56 complete days and keeps
 one applied page during replacement. No author, post body, settings content or report enters the response.
 An origin or scope mismatch, account or session replacement, locale change, departure or failed replacement
 retires the private rows and controls. Retry repeats the selected read.
