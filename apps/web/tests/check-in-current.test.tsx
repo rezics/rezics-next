@@ -6,6 +6,7 @@ import type {
   CheckInRead,
   CheckInScope,
   CheckInRealmRead,
+  CheckInRealms,
   CheckInXpHistory,
 } from '../src/features/check-in/server';
 
@@ -39,12 +40,14 @@ test('the mounted Check-in keeps attendance independent and rechecks exact Realm
   const lateSpaceName = 'Beyond the first page';
   const pending = Promise.withResolvers<CheckInRead>();
   const pendingHistory = Promise.withResolvers<CheckInXpHistory>();
+  const secondPage = Promise.withResolvers<CheckInRealms>();
   const pendingOtherSpace = Promise.withResolvers<CheckInRealmRead>();
   let linkedSpaceResult: CheckInRealmRead = { kind: 'ready', realm: { id: lateSpace, name: lateSpaceName } };
   const spaceReads: { realmId: string; subject: string }[] = [];
   const pickerReads: { subject: string; cursor?: string }[] = [];
   const scopeReads: { scope: CheckInScope; subject: string }[] = [];
   const historyReads: { scope: CheckInScope; subject: string }[] = [];
+  let denyHistory = false;
   const history: CheckInXpHistory = {
     kind: 'ready',
     rows: [
@@ -79,6 +82,7 @@ test('the mounted Check-in keeps attendance independent and rechecks exact Realm
     },
     readCheckInXpHistory({ data }: { data: { scope: CheckInScope; subject: string } }): Promise<CheckInXpHistory> {
       historyReads.push(data);
+      if (denyHistory) return Promise.resolve({ kind: 'denied' });
       return historyReads.length === 2 ? pendingHistory.promise : Promise.resolve(history);
     },
     readCheckInRealm({ data }: { data: { realmId: string; subject: string } }): Promise<CheckInRealmRead> {
@@ -88,9 +92,7 @@ test('the mounted Check-in keeps attendance independent and rechecks exact Realm
     },
     readCheckInRealms({ data }: { data: { subject: string; cursor?: string } }) {
       pickerReads.push(data);
-      if (data.subject === linkedAccount && data.cursor === 'second-page') {
-        return Promise.resolve({ kind: 'ready', realms: [{ id: lateSpace, name: lateSpaceName }], next: null });
-      }
+      if (data.subject === linkedAccount && data.cursor === 'second-page') return secondPage.promise;
       return Promise.resolve({
         kind: 'ready',
         realms: data.subject === account || data.subject === linkedAccount ? [{ id: realm, name: 'Reading club' }] : [],
@@ -184,7 +186,10 @@ test('the mounted Check-in keeps attendance independent and rechecks exact Realm
     expect(historyReads).toEqual([{ scope: { kind: 'global' }, subject: otherAccount }]);
 
     // A response that arrives after the account changes cannot restore private activity.
-    await act(async () => button('Recent XP activity')!.click());
+    await act(async () => button('Back to Global check-in')!.click());
+    expect(window.document.activeElement).toBe(panel('Global check-in')?.querySelector('h2'));
+    expect(button('Recent XP activity')!.getAttribute('aria-expanded')).toBe('false');
+    expect(host.textContent).not.toContain('Source withdrawn');
     await act(async () => button('Recent XP activity')!.click());
     await until(() => historyReads.length === 2);
     await act(async () => setViewer(unadmittedAccount));
@@ -220,12 +225,56 @@ test('the mounted Check-in keeps attendance independent and rechecks exact Realm
     await act(async () => button('Recent XP activity', globalPanel)!.click());
     await until(() => !!globalPanel.textContent?.includes('Source withdrawn'));
     expect(historyReads.at(-1)).toEqual({ scope: { kind: 'global' }, subject: linkedAccount });
+    // Browsing another membership page keeps the exact admitted panel and never steals subsequent focus.
+    const chosen = panel(lateSpaceName)!;
+    const picker = host.querySelector('select')!;
+    const readsBeforePaging = historyReads.length;
+    await act(async () => button('More Realms')!.click());
+    await until(() => picker.disabled);
+    expect(window.document.activeElement).toBe(panel('Realm check-in')?.querySelector('h2'));
+    const globalControl = button('Recent XP activity', globalPanel)!;
+    globalControl.focus();
+    await act(async () => {
+      secondPage.resolve({ kind: 'ready', realms: [{ id: lateSpace, name: lateSpaceName }], next: null });
+    });
+    await until(() => !picker.disabled && !!button('Previous Realms'));
+    expect(window.document.activeElement).toBe(globalControl);
+    expect(picker.value).toBe(lateSpace);
+    expect(picker.querySelectorAll(`option[value="${lateSpace}"]`)).toHaveLength(1);
+    await act(async () => button('Previous Realms')!.click());
+    await until(() => !picker.disabled && !!button('More Realms'));
+    expect(window.document.activeElement).toBe(picker);
+    expect(picker.value).toBe(lateSpace);
+    expect(panel(lateSpaceName)).toBe(chosen);
+    expect(button('Recent XP activity', chosen)).toBeUndefined();
+    expect(globalPanel.textContent).toContain('Source withdrawn');
+    expect(historyReads).toHaveLength(readsBeforePaging);
+    expect(pickerReads.filter(({ subject }) => subject === linkedAccount).map(({ cursor }) => cursor)).toEqual([
+      undefined,
+      'second-page',
+      undefined,
+    ]);
+    expect(writes).toHaveLength(writeCount);
     await act(async () => button('Check in', panel(lateSpaceName))!.click());
     await until(() => !!button('Checked in', panel(lateSpaceName))?.disabled);
     expect(button('Check in', globalPanel)?.disabled).toBe(false);
     expect(writes.slice(writeCount)).toEqual([
       { scope: { kind: 'realm', realmId: lateSpace }, action: { kind: 'check-in' }, subject: linkedAccount, token },
     ]);
+
+    // A failed activity admission withdraws rows without claiming that attendance was denied.
+    await act(async () => globalControl.click());
+    denyHistory = true;
+    await act(async () => globalControl.click());
+    await until(() => !!globalPanel.textContent?.includes('You can’t view XP activity for this scope.'));
+    expect(globalPanel.textContent).not.toContain('Source withdrawn');
+    expect(button('Try again', globalPanel)).toBeUndefined();
+    expect(button('Check in', globalPanel)?.disabled).toBe(false);
+    await act(async () => globalControl.click());
+    denyHistory = false;
+    await act(async () => globalControl.click());
+    await until(() => !!globalPanel.textContent?.includes('Source withdrawn'));
+    expect(writes).toHaveLength(writeCount + 1);
 
     // A replacement viewer cannot use the old hint, label or history while its own admission is unresolved.
     await act(async () => setViewer(unadmittedAccount));

@@ -31,22 +31,27 @@ function ScopePanel({
   scope,
   viewer,
   historyOpen,
-  onToggleHistory,
+  onHistoryChange,
 }: {
   title: string;
   scope: CheckInScope;
   viewer: Viewer;
   historyOpen: boolean;
-  onToggleHistory: () => void;
+  onHistoryChange: (open: boolean) => void;
 }) {
   const queryClient = useQueryClient();
   const heading = useId();
+  const scopeHeading = useRef<HTMLHeadingElement>(null);
+  const claimInput = useRef<HTMLInputElement>(null);
+  const activityButton = useRef<HTMLButtonElement>(null);
+  const keyboardHandoff = useRef(false);
   const subjectInput = useId();
   const subjectHint = useId();
   const mounted = useRef(false);
   const inFlight = useRef(false);
   const [subjectAddress, setSubjectAddress] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [pendingAction, setPendingAction] = useState<CheckInAction['kind'] | null>(null);
+  const busy = pendingAction !== null;
   const [result, setResult] = useState<'ineligible' | 'denied' | 'unavailable' | null>(null);
   useLayoutEffect(() => {
     mounted.current = true;
@@ -65,16 +70,31 @@ function ScopePanel({
     refetchOnReconnect: 'always',
   });
   const current = () => mounted.current && viewer.current();
-  const data = !read.isError && viewer.current() && read.data?.kind === 'ready' ? read.data : null;
+  const readingScope = read.isPending || (!read.isFetchedAfterMount && read.isFetching);
+  const data = !readingScope && !read.isError && viewer.current() && read.data?.kind === 'ready' ? read.data : null;
+  useLayoutEffect(() => {
+    if (historyOpen && !readingScope && !data?.xp) onHistoryChange(false);
+  }, [historyOpen, readingScope, data?.xp, onHistoryChange]);
   const canSubmit = viewer.csrfToken !== null && !busy && !read.isFetching;
   const subjectId = checkInSubjectFromInput(
     subjectAddress,
     typeof window === 'undefined' ? undefined : window.location.origin,
   );
-  async function run(action: CheckInAction) {
+  useLayoutEffect(() => {
+    if (busy || read.isFetching || !keyboardHandoff.current) return;
+    keyboardHandoff.current = false;
+    const anchor = scopeHeading.current;
+    if (!anchor || anchor.ownerDocument.activeElement !== anchor || !viewer.current()) return;
+    if (data?.checkedIn && data.xp) (claimInput.current ?? activityButton.current)?.focus();
+  }, [busy, read.isFetching, data, viewer]);
+
+  async function run(action: CheckInAction, keyboard: boolean) {
     if (!canSubmit || !viewer.csrfToken || inFlight.current || !current()) return;
     inFlight.current = true;
-    setBusy(true);
+    // The submitting control may disappear. A reader who moves elsewhere keeps their new focus.
+    keyboardHandoff.current = keyboard;
+    if (keyboard) scopeHeading.current?.focus({ preventScroll: true });
+    setPendingAction(action.kind);
     setResult(null);
     try {
       const outcome = await submitCheckIn({
@@ -83,11 +103,13 @@ function ScopePanel({
       });
       if (!current()) return;
       if (outcome.kind !== 'complete') setResult(outcome.kind);
-      else if (action.kind === 'claim') {
-        setSubjectAddress('');
-        void queryClient.invalidateQueries({ queryKey: checkInXpHistoryKey(viewer, scope), exact: true });
+      else if (action.kind === 'claim') setSubjectAddress('');
+      const claimed = outcome.kind === 'complete' && action.kind === 'claim';
+      const refreshed = await read.refetch({ cancelRefetch: claimed });
+      if (claimed && current() && !refreshed.isError && refreshed.data?.kind === 'ready' && refreshed.data.xp) {
+        // Only an expanded, still-admitted history can read again. Never synthesize an award from the command.
+        void queryClient.resetQueries({ queryKey: checkInXpHistoryKey(viewer, scope), exact: true });
       }
-      await read.refetch({ cancelRefetch: false });
     } catch {
       if (current()) {
         setResult('unavailable');
@@ -95,14 +117,35 @@ function ScopePanel({
       }
     } finally {
       inFlight.current = false;
-      if (current()) setBusy(false);
+      if (current()) setPendingAction(null);
     }
   }
 
+  const retryScope = (
+    <Button
+      size="sm"
+      type="button"
+      variant="outline"
+      className="min-h-11"
+      disabled={read.isFetching}
+      onClick={() => {
+        if (!current()) return;
+        scopeHeading.current?.focus();
+        void read.refetch();
+      }}
+    >
+      {m.checkin_retry()}
+    </Button>
+  );
   return (
     <section aria-labelledby={heading} aria-busy={read.isFetching || undefined} className="min-w-0 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-x-3">
-        <h2 id={heading} className="min-w-0 text-xl font-semibold wrap-anywhere">
+        <h2
+          id={heading}
+          ref={scopeHeading}
+          tabIndex={-1}
+          className="min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] text-xl font-semibold wrap-anywhere"
+        >
           {title}
         </h2>
         {scope.kind === 'realm' && data && (
@@ -115,7 +158,7 @@ function ScopePanel({
           </a>
         )}
       </div>
-      {read.isPending ? (
+      {readingScope ? (
         <div role="status" className="space-y-3">
           <span className="sr-only">{m.checkin_scope_loading()}</span>
           <Skeleton aria-hidden="true" className="h-11 w-28 rounded-full motion-reduce:animate-none" />
@@ -129,7 +172,7 @@ function ScopePanel({
               className="min-h-11"
               variant={data.checkedIn ? 'secondary' : 'default'}
               disabled={!canSubmit || data.checkedIn}
-              onClick={() => void run({ kind: 'check-in' })}
+              onClick={(event) => void run({ kind: 'check-in' }, event.detail === 0)}
             >
               {data.checkedIn && <Check aria-hidden="true" className="size-4" />}
               {data.checkedIn ? m.checkin_complete() : m.checkin_action()}
@@ -180,7 +223,8 @@ function ScopePanel({
                   className="space-y-2"
                   onSubmit={(event) => {
                     event.preventDefault();
-                    if (subjectId) void run({ kind: 'claim', subjectId });
+                    if (subjectId)
+                      void run({ kind: 'claim', subjectId }, !!event.currentTarget.querySelector(':focus-visible'));
                   }}
                 >
                   <label className="block text-sm font-medium" htmlFor={subjectInput}>
@@ -191,6 +235,7 @@ function ScopePanel({
                   </p>
                   <div className="flex flex-wrap gap-2">
                     <Input
+                      ref={claimInput}
                       id={subjectInput}
                       aria-describedby={subjectHint}
                       aria-invalid={!!subjectAddress.trim() && !subjectId}
@@ -200,7 +245,7 @@ function ScopePanel({
                       autoCapitalize="none"
                       autoCorrect="off"
                       spellCheck={false}
-                      className="min-h-11 min-w-0 flex-1 basis-44"
+                      className="min-h-11 min-w-0 flex-1 basis-44 scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)]"
                       disabled={busy}
                     />
                     <Button type="submit" className="min-h-11" disabled={!canSubmit || !subjectId}>
@@ -211,25 +256,33 @@ function ScopePanel({
               ) : (
                 <p className="text-sm text-muted-foreground">{m.checkin_task_gate()}</p>
               )}
-              <CheckInXpHistory scope={scope} viewer={viewer} open={historyOpen} onToggle={onToggleHistory} />
+              <CheckInXpHistory
+                scope={scope}
+                title={title}
+                heading={heading}
+                triggerRef={activityButton}
+                viewer={viewer}
+                open={historyOpen}
+                refreshing={pendingAction === 'claim'}
+                onOpenChange={onHistoryChange}
+                onReturn={() => {
+                  if (!current()) return;
+                  onHistoryChange(false);
+                  scopeHeading.current?.focus();
+                }}
+              />
             </div>
           ) : data.xpUnavailable ? (
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <p role="status">{m.checkin_xp_unavailable()}</p>
-              <Button size="sm" type="button" variant="outline" onClick={() => void read.refetch()}>
-                {m.checkin_retry()}
-              </Button>
+              {retryScope}
             </div>
           ) : null}
         </>
       ) : (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <p role="status">{read.data?.kind === 'denied' ? m.checkin_denied() : m.checkin_unavailable()}</p>
-          {read.data?.kind !== 'denied' && (
-            <Button size="sm" type="button" variant="outline" onClick={() => void read.refetch()}>
-              {m.checkin_retry()}
-            </Button>
-          )}
+          {read.data?.kind !== 'denied' && retryScope}
         </div>
       )}
       {busy ? (
@@ -252,11 +305,20 @@ function ScopePanel({
 
 type RealmSelection = {
   preselectedRealmId?: string | undefined;
+  changingRealm?: boolean;
   onSelectRealm?: ((realm: string) => void) | undefined;
 };
 
-function CheckInScopes({ viewer, preselectedRealmId, onSelectRealm }: RealmSelection & { viewer: Viewer }) {
+function CheckInScopes({
+  viewer,
+  preselectedRealmId,
+  changingRealm,
+  onSelectRealm,
+}: RealmSelection & { viewer: Viewer }) {
   const heading = useId();
+  const pickerHeading = useRef<HTMLHeadingElement>(null);
+  const picker = useRef<HTMLElement>(null);
+  const pageFocus = useRef(false);
   const selectId = useId();
   const [realmFirst] = useState(!!preselectedRealmId);
   const [localRealm, select] = useState(preselectedRealmId ?? '');
@@ -276,12 +338,17 @@ function CheckInScopes({ viewer, preselectedRealmId, onSelectRealm }: RealmSelec
   });
   useLoadingFeedback(query.isPlaceholderData);
   const page = viewer.current() && !query.isError && query.data?.kind === 'ready' ? query.data : null;
+  // A URL hint always needs an exact membership read. A local choice outside its page does too.
+  const exactRealmId =
+    selected && (selected === preselectedRealmId || !page?.realms.some((realm) => realm.id === selected))
+      ? selected
+      : undefined;
   const preselection = useQuery({
     ...personalRead,
-    queryKey: ['check-in-realm', viewer.observation.subject, viewer.observation.id, preselectedRealmId],
-    queryFn: preselectedRealmId
+    queryKey: ['check-in-realm', viewer.observation.subject, viewer.observation.id, exactRealmId],
+    queryFn: exactRealmId
       ? ({ signal }) =>
-          readCheckInRealm({ data: { subject: viewer.observation.subject, realmId: preselectedRealmId }, signal })
+          readCheckInRealm({ data: { subject: viewer.observation.subject, realmId: exactRealmId }, signal })
       : skipToken,
     gcTime: 0,
     retry: false,
@@ -289,27 +356,48 @@ function CheckInScopes({ viewer, preselectedRealmId, onSelectRealm }: RealmSelec
     refetchOnReconnect: 'always',
   });
   const preselected =
-    preselectedRealmId &&
+    exactRealmId &&
     viewer.current() &&
+    preselection.isFetchedAfterMount &&
     !preselection.isError &&
     preselection.data?.kind === 'ready' &&
-    preselection.data.realm.id === preselectedRealmId
+    preselection.data.realm.id === exactRealmId
       ? preselection.data.realm
       : null;
-  const pageRealms = page?.realms.filter((realm) => realm.id !== preselectedRealmId) ?? [];
+  const pageRealms = page?.realms.filter((realm) => realm.id !== exactRealmId) ?? [];
   const realms = preselected ? [preselected, ...pageRealms] : pageRealms;
   const next = page?.next;
-  const currentRealm = realms.find((realm) => realm.id === selected);
+  const currentRealm = changingRealm ? undefined : realms.find((realm) => realm.id === selected);
+  const resolving = changingRealm || (!!exactRealmId && !preselected && preselection.isFetching);
+  const pageFailed = query.isError || query.data?.kind === 'unavailable';
+  useLayoutEffect(() => {
+    if (historyScope && historyScope !== 'global' && historyScope !== currentRealm?.id) setHistoryScope(null);
+  }, [currentRealm?.id, historyScope]);
+  useLayoutEffect(() => {
+    if (!pageFocus.current || query.isPlaceholderData || query.isPending || query.isFetching) return;
+    pageFocus.current = false;
+    const target = pickerHeading.current;
+    if (target && target.ownerDocument.activeElement === target && page?.realms.length)
+      picker.current?.querySelector('select')?.focus();
+  }, [cursor, page, query.isPlaceholderData, query.isPending, query.isFetching]);
   function selectRealm(realmId: string) {
+    if (!viewer.current() || query.isPlaceholderData) return;
+    if (!realmId && !page?.realms.length) pickerHeading.current?.focus();
     if (onSelectRealm) onSelectRealm(realmId);
     else select(realmId);
     setHistoryScope((active) => (active === 'global' ? active : null));
   }
-  function toggleHistory(scopeId: string) {
-    setHistoryScope((active) => (active === scopeId ? null : scopeId));
+  function changeHistory(scopeId: string, open: boolean) {
+    if (viewer.current()) setHistoryScope((active) => (open ? scopeId : active === scopeId ? null : active));
+  }
+  function anchorPicker() {
+    // A page control can disappear. Only move on to the picker if focus stays at this heading.
+    pickerHeading.current?.focus();
+    pageFocus.current = true;
   }
   function showPage(next: string[]) {
-    selectRealm('');
+    if (!viewer.current() || query.isPlaceholderData) return;
+    anchorPicker();
     setCursors(next);
   }
   const globalPanel = (
@@ -318,32 +406,52 @@ function CheckInScopes({ viewer, preselectedRealmId, onSelectRealm }: RealmSelec
       scope={{ kind: 'global' }}
       viewer={viewer}
       historyOpen={historyScope === 'global'}
-      onToggleHistory={() => toggleHistory('global')}
+      onHistoryChange={(open) => changeHistory('global', open)}
     />
   );
   const realmPanel = (
     <div className="min-w-0 space-y-4">
-      <section aria-labelledby={heading} className="space-y-3">
-        <h2 id={heading} className="text-xl font-semibold">
+      <section
+        ref={picker}
+        aria-labelledby={heading}
+        aria-busy={query.isPlaceholderData || resolving || undefined}
+        className="space-y-3"
+      >
+        <h2
+          ref={pickerHeading}
+          tabIndex={-1}
+          id={heading}
+          className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] text-xl font-semibold"
+        >
           {m.checkin_realm()}
         </h2>
-        {selected === preselectedRealmId && !preselected && (
+        {(changingRealm || (exactRealmId && !preselected)) && (
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <p role="status">
-              {preselection.isPending || preselection.isFetching
+              {changingRealm || preselection.isPending || preselection.isFetching
                 ? m.checkin_scope_loading()
                 : preselection.data?.kind === 'denied'
                   ? m.checkin_denied()
                   : m.checkin_unavailable()}
             </p>
-            {!preselection.isPending && !preselection.isFetching && preselection.data?.kind !== 'denied' && (
-              <Button size="sm" type="button" variant="outline" onClick={() => void preselection.refetch()}>
+            {!resolving && !preselection.isPending && preselection.data?.kind !== 'denied' && (
+              <Button
+                size="sm"
+                type="button"
+                variant="outline"
+                className="min-h-11"
+                onClick={() => {
+                  if (!viewer.current()) return;
+                  pickerHeading.current?.focus();
+                  void preselection.refetch();
+                }}
+              >
                 {m.checkin_retry()}
               </Button>
             )}
           </div>
         )}
-        {realms.length ? (
+        {realms.length || resolving ? (
           <div className="space-y-2">
             <label htmlFor={selectId} className="sr-only">
               {m.checkin_realm_label()}
@@ -353,9 +461,11 @@ function CheckInScopes({ viewer, preselectedRealmId, onSelectRealm }: RealmSelec
               id={selectId}
               value={currentRealm?.id ?? ''}
               onChange={(event) => selectRealm(event.currentTarget.value)}
-              className="w-full min-w-0 max-w-full [&_select]:min-h-11 [&_select]:truncate"
+              className="w-full min-w-0 max-w-full [&_select]:min-h-11 [&_select]:scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] [&_select]:truncate"
             >
-              <NativeSelectOption value="">{m.checkin_realm_choose()}</NativeSelectOption>
+              <NativeSelectOption value="">
+                {resolving ? m.checkin_scope_loading() : m.checkin_realm_choose()}
+              </NativeSelectOption>
               {realms.map((realm) => (
                 <NativeSelectOption key={realm.id} value={realm.id}>
                   {realm.name}
@@ -364,40 +474,62 @@ function CheckInScopes({ viewer, preselectedRealmId, onSelectRealm }: RealmSelec
             </NativeSelect>
           </div>
         ) : null}
-        {(!realms.length || !page) && (
+        {(!page || (!page.realms.length && !resolving)) && (
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <p role="status">
               {query.isPending || query.isFetching
                 ? m.checkin_scope_loading()
-                : query.data?.kind === 'denied'
-                  ? m.checkin_denied()
-                  : page
-                    ? m.checkin_no_realms()
-                    : m.checkin_unavailable()}
+                : !page
+                  ? m.rwchecklogs_list_unavailable()
+                  : next || cursor || selected
+                    ? m.rwchecklogs_empty_page()
+                    : m.checkin_no_realms()}
             </p>
             {!page &&
               !query.isPending &&
               !query.isFetching &&
               query.data?.kind !== 'denied' &&
               (query.data?.kind === 'restart' ? (
-                <Button size="sm" type="button" variant="outline" onClick={() => showPage([])}>
+                <Button
+                  size="sm"
+                  type="button"
+                  variant="outline"
+                  className="h-auto min-h-11 max-w-full whitespace-normal"
+                  onClick={() => showPage([])}
+                >
                   {m.checkin_restart_realms()}
                 </Button>
               ) : (
-                <Button size="sm" type="button" variant="outline" onClick={() => void query.refetch()}>
+                <Button
+                  size="sm"
+                  type="button"
+                  variant="outline"
+                  className="min-h-11"
+                  onClick={() => {
+                    if (!viewer.current()) return;
+                    anchorPicker();
+                    void query.refetch();
+                  }}
+                >
                   {m.checkin_retry()}
                 </Button>
               ))}
           </div>
         )}
-        {page && (cursors.length > 0 || next) && (
-          <div className="flex flex-wrap gap-2">
+        {(page || pageFailed) && (cursors.length > 0 || next) && (
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <span role="status" className="me-auto text-sm tabular-nums text-muted-foreground">
+              {query.isPlaceholderData || (pageFailed && query.isFetching)
+                ? m.checkin_scope_loading()
+                : m.subject_connections_page_status({ page: cursors.length + 1 })}
+            </span>
             {cursors.length > 0 && (
               <Button
                 size="sm"
                 type="button"
                 variant="outline"
-                disabled={query.isPlaceholderData}
+                className="h-auto min-h-11 max-w-full whitespace-normal"
+                disabled={query.isPlaceholderData || (pageFailed && query.isFetching)}
                 onClick={() => showPage(cursors.slice(0, -1))}
               >
                 {m.checkin_previous_realms()}
@@ -408,6 +540,7 @@ function CheckInScopes({ viewer, preselectedRealmId, onSelectRealm }: RealmSelec
                 size="sm"
                 type="button"
                 variant="outline"
+                className="h-auto min-h-11 max-w-full whitespace-normal"
                 disabled={query.isPlaceholderData}
                 onClick={() => showPage([...cursors, next])}
               >
@@ -424,7 +557,7 @@ function CheckInScopes({ viewer, preselectedRealmId, onSelectRealm }: RealmSelec
           scope={{ kind: 'realm', realmId: currentRealm.id }}
           viewer={viewer}
           historyOpen={historyScope === currentRealm.id}
-          onToggleHistory={() => toggleHistory(currentRealm.id)}
+          onHistoryChange={(open) => changeHistory(currentRealm.id, open)}
         />
       )}
     </div>
@@ -439,7 +572,7 @@ function CheckInScopes({ viewer, preselectedRealmId, onSelectRealm }: RealmSelec
   );
 }
 
-export function CheckInCurrent({ preselectedRealmId, onSelectRealm }: RealmSelection) {
+export function CheckInCurrent({ preselectedRealmId, onSelectRealm, changingRealm = false }: RealmSelection) {
   const queryClient = useQueryClient();
   const owner = browserObservation(queryClient);
   const snapshot = useSyncExternalStore(owner.subscribe, owner.getSnapshot, owner.getServerSnapshot);
@@ -456,6 +589,7 @@ export function CheckInCurrent({ preselectedRealmId, onSelectRealm }: RealmSelec
         <CheckInScopes
           key={`${observation.subject}:${observation.id}`}
           onSelectRealm={onSelectRealm}
+          changingRealm={changingRealm}
           preselectedRealmId={preselectedRealmId}
           viewer={{ observation, csrfToken: session.csrfToken, current: () => owner.getSnapshot() === snapshot }}
         />
