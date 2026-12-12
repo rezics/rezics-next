@@ -3,7 +3,11 @@ import { prepareAnonymousEligibility, type ResourceEligibility } from '../../src
 import { ACCESS_WORK_AXES, EMPTY_ACCESS_WORK, AccessWorkAccounting, type AccessWork } from '../../src/access/work.ts';
 import { realmReadEligibility } from '../../src/community/realm-read.ts';
 import { realmParticipationAnchor } from '../../src/community/participation.ts';
-import { participationEligibilityAccessWork } from '../../src/community/eligibility-access-work.ts';
+import {
+  participationEligibilityAccessWork,
+  realmReadBanAccounts,
+  viewerActionEligibilityWork,
+} from '../../src/community/eligibility-access-work.ts';
 import { createPool, withConnection } from '../../src/database/pool.ts';
 import { mintReadTime, authoritativeTimeValue, releaseOperationalTime } from '../../src/command/command.ts';
 import type { Actor, Resource } from '../../src/request/access.ts';
@@ -89,6 +93,41 @@ async function fixture(visibility: 'public' | 'protected' = 'public', headCreate
   });
   return { realm };
 }
+
+test('one Realm viewer batch reserves both temporal ban keys per Realm for a delegated reader', () => {
+  const actor: Actor = {
+    kind: 'account',
+    accountId: newId(route),
+    requestedBy: null,
+    scopes: ['realm:read'],
+    clientId: 'realm-viewer',
+    authnEpoch: 1,
+  };
+  const principal = newId(route);
+  const readers = [anonymous, actor, { ...actor, requestedBy: `urn:rezics:request:${principal}:${newId(route)}` }];
+  const ids = Array.from({ length: 100 }, () => newId(route));
+  const at = new Date().toISOString();
+  const projection = ids.map((id) => ({ id, public: false, configured: false, writable: false }));
+  for (const [count, reader] of readers.entries()) {
+    const accounts = realmReadBanAccounts(reader);
+    expect(accounts).toHaveLength(count);
+    const work = viewerActionEligibilityWork(ids, at, accounts);
+    const parameters = [ids.map(() => route), ids, at, accounts];
+    expect(work).toMatchObject({
+      keys: (2 + count) * ids.length,
+      points: (2 + count) * ids.length + 1,
+      rows: (9 + 4 * count) * ids.length,
+      emptySeeks: 1 + count * ids.length,
+      witnesses: 0,
+    });
+    expect(work.bytes).toBeGreaterThanOrEqual(
+      Buffer.byteLength(JSON.stringify(parameters)) + Buffer.byteLength(JSON.stringify(projection)),
+    );
+  }
+  expect(
+    realmReadBanAccounts({ ...actor, requestedBy: `urn:rezics:request:${actor.accountId}:${newId(route)}` }),
+  ).toEqual([actor.accountId]);
+});
 
 describe('Native Realm and participation eligibility callbacks admit actual bounded work', () => {
   test('public Realm dispatches binding and exact native head work on each verification in the same window', async () => {

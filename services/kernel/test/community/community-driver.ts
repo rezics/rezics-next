@@ -255,6 +255,8 @@ async function buildShared(
       'realm:create',
       'subject:create',
       'account:suspend',
+      'account:manage',
+      'viewer_actions:read',
       ...[...productionActions().keys()].filter((action) =>
         /^(account|access|realm|board|thread|post|subject|context|definitions|statement|document|copy|moderation|exposure|report|rating|follow|reaction|openapi):/.test(
           action,

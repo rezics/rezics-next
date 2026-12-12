@@ -437,6 +437,15 @@ by these resource callbacks; those remain Access's independent producers. Unsupp
 identity/time variants have no bound and are refused before callback IO. Focused
 callback admission coverage lives in `test/community/eligibility-access-work.test.ts`.
 
+The `community.realm` resource in `POST /v1/viewerActions` checks the same protected-read veto.
+A ban covering either the actor or the delegating principal at the batch instant removes the protected
+Realm key before Access projects operations. Its result is the same per-resource `not_found` as a
+missing Realm, even with an independent grant or pending membership removal. Public reads retain their
+ordinary floor. The single batch statement checks up to 100 exact Realm heads and at most two temporal
+ban keys per Realm. Its work envelope includes each negative probe and the two account IDs once per batch.
+Read-only governance suppresses `realm:manage` advice, including settings and address changes, as well
+as `realm:publish`. An independently authorized settings read still reports its read-only snapshot.
+
 `createRealmParticipationCheck({ pool, access })` checks `realm:participate` and the
 independent `realm:read` anchor at one T. The read anchor ensures that the standing
 participation grant cannot expose a protected Realm to a non-member. The
