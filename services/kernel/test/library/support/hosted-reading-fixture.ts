@@ -1,4 +1,7 @@
 import { expect } from 'bun:test';
+import { withQueryAccounting } from '../../../src/database/pool.ts';
+import readChain from '../../../src/content/read-chain.sql';
+import readRevisionBatch from '../../../src/content/read-revision-batch.sql';
 import { anchorRoute, routeOf } from '../../../src/route/route.ts';
 import { hostedChaptersFixture } from '../../content/support/hosted-chapters-fixture.ts';
 import type { PublicationPost } from '../../content/support/post-publication-fixture.ts';
@@ -50,5 +53,43 @@ export async function hostedReadingFixture() {
     return published.value.post;
   }
 
-  return { ...f, subjectOnRoute, publishOpening };
+  async function invalidateReader(authnEpoch: number) {
+    const { accountId } = f.native.system.actors.other.actor;
+    const changed = await f.native.pool.query(
+      `UPDATE access.account SET minimum_authn_epoch=$3::bigint + 1
+       WHERE route=$1 AND account_id=$2 AND minimum_authn_epoch <= $3::bigint`,
+      [routeOf(accountId), accountId, authnEpoch],
+    );
+    expect(changed.rowCount).toBe(1);
+  }
+
+  return { ...f, subjectOnRoute, publishOpening, invalidateReader };
+}
+
+export type ChapterBodyReads = {
+  count(): number;
+  reset(): void;
+};
+
+/** Observe real parameterized reads without wrapping the shared pg checkout or callback paths. */
+export function withChapterBodyReads(run: (reads: ChapterBodyReads) => Promise<void>) {
+  let reads = 0;
+  return withQueryAccounting(
+    {
+      connection: (dispatch) => dispatch(),
+      query(sql, values, dispatch) {
+        for (const statement of [readChain, readRevisionBatch]) {
+          if (sql === statement.sql && values[statement.params.indexOf('include_body')] === true) reads++;
+        }
+        return dispatch();
+      },
+    },
+    () =>
+      run({
+        count: () => reads,
+        reset() {
+          reads = 0;
+        },
+      }),
+  );
 }
