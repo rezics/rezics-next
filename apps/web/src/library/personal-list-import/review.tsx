@@ -1,6 +1,7 @@
 import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { useId } from 'react';
 import { ImportReviewHeader } from './page-navigation';
+import { ImportReviewJump } from './review-jump';
 import { ImportEmpty } from './presentation';
 import { m } from '../../paraglide/messages.js';
 import type { VndbJourneySnapshot } from './controller';
@@ -32,9 +33,18 @@ export function VndbReviewPage({
   onHideSource: () => void;
 }) {
   const sourcePanelId = useId();
+  const reviewListId = useId();
   const current = snap.page?.rows ?? [];
   const scoreNotices = new Map(snap.scoreNotices.map((item) => [item.ordinal, item]));
-  const reviewed = snap.rows.reduce((count, row) => count + Number(!!row.decision) + Number(!!row.scoreDecision), 0);
+  // The header counts independent decisions. Either recorded choice is enough for the page jump.
+  const recorded = new Set<number>();
+  let reviewed = 0;
+  for (const row of snap.rows) {
+    const score = row.scoreDecision;
+    const hasScore = score && 'action' in score && (score.action === 'vote' || score.action === 'clear');
+    if (row.decision || hasScore) recorded.add(row.ordinal);
+    reviewed += Number(!!row.decision) + Number(!!hasScore);
+  }
   return (
     <VndbStage
       stage="review"
@@ -93,7 +103,16 @@ export function VndbReviewPage({
         </details>
       ) : null}
       {current.length === 0 ? <ImportEmpty /> : null}
-      <ul className="min-w-0 space-y-6">
+      <ImportReviewJump
+        key={JSON.stringify([snap.uploadId, snap.offset, current.map((row) => row.ordinal)])}
+        listId={reviewListId}
+        busy={busy || !snap.reviewCurrent || snap.cancelled}
+        rows={current.map((row) => ({
+          title: row.title || m.library_vndb_untitled(),
+          reviewed: recorded.has(row.ordinal),
+        }))}
+      />
+      <ul id={reviewListId} className="min-w-0 space-y-6">
         {current.map((row) => {
           const scoreNotice = scoreNotices.get(row.ordinal);
           return (
