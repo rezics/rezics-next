@@ -1,3 +1,4 @@
+import * as start from '../.storybook/react-start';
 import { expect, mock, test } from 'bun:test';
 
 // Focused server-action dependency injection, not native authorization evidence.
@@ -8,18 +9,7 @@ let subjects: { id: string; type: string; labels: Record<string, string>; summar
 let suggestionFailure: unknown;
 const queries: string[] = [];
 mock.module('cloudflare:workers', () => ({ env: {} }));
-mock.module('@tanstack/react-start', () => ({
-  createServerFn: () => ({
-    validator(validate: (input: unknown) => unknown) {
-      return {
-        handler:
-          (handle: (context: { data: unknown }) => unknown) =>
-          ({ data }: { data: unknown }) =>
-            handle({ data: validate(data) }),
-      };
-    },
-  }),
-}));
+mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => ({ getRequest: () => request, setResponseHeader: () => {} }));
 mock.module('../src/kernel/client', () => ({
   kernelClient: () => ({
@@ -112,7 +102,7 @@ test('native refusal preserves bounded response fields without exposing exceptio
     },
     { 'Retry-After': '60' },
   );
-  Object.defineProperty(native.problem, 'retryable', { value: true });
+  Object.defineProperty(native.problem, 'retryable', { value: true, enumerable: true });
   suggestionFailure = native;
   const result = await searchVerificationSubjects({ data: { query: 'Avery' } });
   suggestionFailure = undefined;
