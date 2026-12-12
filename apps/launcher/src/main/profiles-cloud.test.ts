@@ -1,11 +1,11 @@
 import type { ApplicationDataKey, ApplicationDataRecord, ApplicationDataValues } from '@rezics/client';
 import type { Instance, PlayerCollection, VisualNovelJournalDraft } from '@rezics/launcher-contract';
-import { afterEach, expect, test } from 'bun:test';
+import { afterEach, expect, mock, test } from 'bun:test';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import type { CloudContext } from './cloud-context';
 import { lookupProfile } from './profile-bindings';
-import { compareManifests, reviewMods } from './profile-mods';
+import { reviewMods } from './profile-mods';
 import { createCloud } from './profiles-cloud';
 
 const catalogUrl = 'https://api.example.invalid';
@@ -172,7 +172,7 @@ test('private routes and notes stay independent and stale reviews never replace 
   expect(writes).toHaveLength(2);
 });
 
-test('missing loaders, withdrawn files and digest drift block reconstruction, verified toggles need a separate decision', async () => {
+test('mod toggles require a matching loader, local artifacts and digests before separate approval', async () => {
   const remote: ApplicationDataValues['mods'] = {
     game: 'rezics.minecraft',
     version: '1.21',
@@ -190,9 +190,7 @@ test('missing loaders, withdrawn files and digest drift block reconstruction, ve
       },
     ],
   };
-  expect(compareManifests(null, remote).join(' ')).toMatch(/loader.*Missing modrinth.example/);
-  let applied = false;
-  let digest = 'b'.repeat(64);
+  const artifact = remote.artifacts[0]!;
   const game: Instance = {
     kind: 'minecraft',
     name: 'Test',
@@ -204,25 +202,38 @@ test('missing loaders, withdrawn files and digest drift block reconstruction, ve
       other: [],
       managed: [
         {
-          ...remote.artifacts[0],
+          ...artifact,
           id: 'modrinth:example',
           enabled: false,
-          modDetails: { integrity: { digest }, requires: [] },
+          modDetails: { integrity: { digest: artifact.digest }, requires: [] },
         },
       ],
     }),
-    previewModState: async () => ({ enabled: true, revision: 'verified', changes: [{ id: 'modrinth:example' }] }),
-    applyModState: async () => {
-      applied = true;
-    },
+    previewModState: mock(async () => ({ enabled: true, revision: 'verified', changes: [{ id: 'modrinth:example' }] })),
+    applyModState: mock(async () => {}),
   } as unknown as CloudContext['core'];
-  const compare = () => reviewMods(core, game, 'fabric', remote, new AbortController().signal);
-  expect((await compare()).step).toBeNull();
-  digest = 'a'.repeat(64);
-  const exact = await compare();
-  expect(applied).toBe(false);
+  const compare = (manifest: ApplicationDataValues['mods']) =>
+    reviewMods(core, game, 'fabric', manifest, new AbortController().signal);
+  const blocked = async (manifest: ApplicationDataValues['mods']) => {
+    const { local, warnings, step } = await compare(manifest);
+    expect(local).not.toBeNull();
+    expect(warnings.length).toBeGreaterThan(0);
+    expect(step).toBeNull();
+    return warnings;
+  };
+  await blocked({ ...remote, loader: 'forge', loaderVersion: '51.0.33' });
+  const missing = { ...artifact, id: 'modrinth.extra', releaseId: 'R2', digest: 'c'.repeat(64) };
+  const warnings = await blocked({ ...remote, artifacts: [artifact, missing] });
+  expect(warnings.some((warning) => warning.includes(missing.id))).toBeTrue();
+  await blocked({ ...remote, artifacts: [{ ...artifact, digest: 'b'.repeat(64) }] });
+  expect(core.previewModState).not.toHaveBeenCalled();
+
+  const exact = await compare(remote);
+  expect(exact.warnings).toEqual([]);
+  expect(core.previewModState).toHaveBeenCalledWith(game.id, 'modrinth:example', true);
+  expect(core.applyModState).not.toHaveBeenCalled();
   await exact.step!.apply();
-  expect(applied).toBe(true);
+  expect(core.applyModState).toHaveBeenCalledWith(game.id, 'modrinth:example', true, 'verified');
 });
 
 test('recovering a cleared profile verifies the local game family and surviving backup before linking', async () => {
