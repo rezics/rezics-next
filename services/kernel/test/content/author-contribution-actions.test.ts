@@ -92,7 +92,7 @@ test('publication withdrawal during private assembly retires all advice', async 
     expect(created.response.status, created.text).toBe(201);
     await deliverAuthorItems(created.value.thread.id, f.system.database.pool);
     const page = await f.call('GET', `/v1/accounts/${f.author.accountId}/threads?kind=review`);
-    const gate = observer.hold({ statement: views.sql }, 'after');
+    const gate = observer.hold({ statement: views['~standard'].query.text }, 'after');
     const pending = readAuthorContributionActions(
       {
         clock: () => new Date(),
