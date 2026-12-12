@@ -162,6 +162,7 @@ export const Home: Story = {
     await expect(feed.getByText('Which translation would you read again?')).toBeVisible();
     const about = view.getByRole('complementary', { name: m.realm_view_about() });
     await expect(about).toBeVisible();
+    await expect(within(about).queryByText(m.board_community_rules_none())).toBeNull();
     await expect(within(about).getByRole('link', { name: m.shell_privacy_contact() })).toHaveAttribute(
       'href',
       '/auth/privacy-contact',
@@ -487,7 +488,8 @@ export const About: Story = {
     await expect(
       about.getByText('Read slowly, compare translations, and make room for another interpretation.'),
     ).toBeVisible();
-    await expect(about.getByRole('heading', { name: m.board_community_rules() })).toBeVisible();
+    await expect(about.getByRole('heading', { name: m.board_community_rules() })).toHaveAttribute('id', 'realm-rules');
+    await expect(about.getByText(m.board_community_rules_none())).toBeVisible();
   },
 };
 

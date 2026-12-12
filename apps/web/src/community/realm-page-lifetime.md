@@ -187,7 +187,8 @@ subscription stay in the header. Keep Report in the member's actions and authori
 outside reader navigation. About holds the full artwork, introduction, rules and any admitted schedule.
 End About with one Sources section for the current icon and banner. Label each disclosed credit by
 image, including credits without licence obligations. Omit the section if neither has a credit.
-Keep the Home feed and its rules summary free of image credits at every width. A missing count, avatar
+Home shows a short introduction and a direct link to disclosed rules. Leave the full document, revision and
+licence together in About. Keep Home free of image credits at every width. A missing count, avatar
 or banner leaves no status message. Keep actionable retries for failed images. Show the actual rules,
 their revision and licence or their availability at the rules link target. Other public destinations
 reserve no banner space.

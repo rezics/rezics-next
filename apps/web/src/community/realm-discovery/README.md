@@ -32,8 +32,9 @@ returns to the exact window visited, even when it was sparse. A direct cursor of
 invented predecessor.
 
 Creation explains visibility and membership before saving. Setup for an existing Realm uses its own heading.
-Only a form offering visibility shows that guidance. Keep it alongside the fields on wide layouts and disclose
-the details in place on phones. Changing destination goes through the [setup departure guard](../realm-setup-lifetime.md).
+Each visibility option describes its effect beside the radio button at every width. Receipts and
+address-only forms omit this guidance.
+Changing destination goes through the [setup departure guard](../realm-setup-lifetime.md).
 A successful creation focuses the confirmed identity and offers home and setup links. Creation alone does
 not establish membership.
 

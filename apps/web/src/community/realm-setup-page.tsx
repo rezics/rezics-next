@@ -1,6 +1,5 @@
-import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
-import { Compass, Globe, LockKeyhole, UsersRound } from 'lucide-react';
+import { Compass, UsersRound } from 'lucide-react';
 import { Link, useLocation } from '@tanstack/react-router';
 import { QueryClientContext, useQuery } from '@tanstack/react-query';
 import { useContext, useEffect, useId, useMemo, useRef, useSyncExternalStore } from 'react';
@@ -49,27 +48,6 @@ function sessionMatches(
     cached.state === expected.state &&
     (cached.subject ?? null) === (expected.subject ?? null) &&
     (cached.csrfToken ?? null) === expected.csrfToken
-  );
-}
-
-function VisibilityGuide() {
-  return (
-    <dl className="space-y-4 text-sm leading-relaxed">
-      <div>
-        <dt className="flex items-center gap-2 font-semibold">
-          <Globe aria-hidden="true" className="size-4 shrink-0" />
-          {m.realm_setup_public()}
-        </dt>
-        <dd className="mt-1 text-muted-foreground">{m.realm_setup_public_hint()}</dd>
-      </div>
-      <div>
-        <dt className="flex items-center gap-2 font-semibold">
-          <LockKeyhole aria-hidden="true" className="size-4 shrink-0" />
-          {m.realm_setup_protected()}
-        </dt>
-        <dd className="mt-1 text-muted-foreground">{m.realm_setup_protected_hint()}</dd>
-      </div>
-    </dl>
   );
 }
 
@@ -271,7 +249,7 @@ export function RealmSetupPage({
   else formInitial = targetMismatch ? denied : unavailable;
 
   return (
-    <article className="@container/setup w-full min-w-0 max-w-5xl wrap-anywhere text-foreground">
+    <article className="@container/setup w-full min-w-0 max-w-3xl wrap-anywhere text-foreground">
       <header className="space-y-3 pb-5">
         <div className="flex flex-wrap items-center gap-x-2">
           <Link to="/realms/directory" search={{}} preload={false} className={destinationClass}>
@@ -285,18 +263,7 @@ export function RealmSetupPage({
         </div>
         <PageHeading>{realmId ? m.realm_setup_entry() : m.realm_setup_create_realm()}</PageHeading>
       </header>
-      <div data-slot="realm-setup-workspace" className="grid min-w-0 items-start gap-x-10 border-t border-border pt-5">
-        <div data-slot="realm-setup-guide" className="min-w-0 space-y-3 pb-4">
-          <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-            {realmId ? m.realm_setup_realm_hint() : m.realm_setup_title_hint()}
-          </p>
-          <NativeDisclosure label={m.realm_setup_details_heading()} className="@min-[48rem]/setup:hidden">
-            <VisibilityGuide />
-          </NativeDisclosure>
-          <div className="hidden border-t border-border pt-4 @min-[48rem]/setup:block">
-            <VisibilityGuide />
-          </div>
-        </div>
+      <div data-slot="realm-setup-workspace" className="min-w-0 border-t border-border pt-5">
         <div className="min-w-0 [&_h2]:text-xl [&_h2]:font-semibold [&_[role=alert]]:border-s-2 [&_[role=alert]]:border-destructive [&_[role=alert]]:ps-3">
           <RealmSetupCallerLifetimeContext.Provider value={caller}>
             <RealmSetupForm

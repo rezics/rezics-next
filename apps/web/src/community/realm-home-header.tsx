@@ -81,37 +81,27 @@ export function RealmHomeHeader({
       {showDetails && description ? (
         <p className="max-w-prose leading-relaxed whitespace-pre-wrap text-muted-foreground">{description}</p>
       ) : null}
-      {showDetails ? <RealmHomeDetails realm={realm} headingLevel="h2" /> : null}
+      {showDetails ? <RealmHomeDetails realm={realm} /> : null}
     </section>
   );
 }
 
-export function RealmHomeDetails({
-  realm,
-  summary = false,
-  showBanner = false,
-  rulesTarget = false,
-  headingLevel: RulesHeading = 'h3',
-}: {
-  realm: RealmHome;
-  summary?: boolean;
-  showBanner?: boolean;
-  rulesTarget?: boolean;
-  headingLevel?: 'h2' | 'h3';
-}) {
+export function RealmHomeDetails({ realm, about = false }: { realm: RealmHome; about?: boolean }) {
   const localHeadingId = useId();
-  const rulesHeadingId = rulesTarget ? realmRulesAnchor : localHeadingId;
+  if (realm.presentation?.state === 'hidden') return null;
+  const RulesHeading = about ? 'h3' : 'h2';
+  const rulesHeadingId = about ? realmRulesAnchor : localHeadingId;
   const community = realm.presentation?.state === 'available' ? realm.presentation.value : null;
   const banner = community?.banner.state === 'available' ? community.banner.value : null;
   const description = community ? community.description : realm.summary;
   return (
     <div className="grid min-w-0 gap-5">
-      {showBanner && banner ? (
+      {about && banner ? (
         <div className="overflow-hidden rounded-xl">
           <CommunityBanner banner={banner} realmId={realm.id} />
         </div>
       ) : null}
-      {summary && description ? (
+      {about && description ? (
         <p className="whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">{description}</p>
       ) : null}
       <section
@@ -120,7 +110,7 @@ export function RealmHomeDetails({
       >
         <RulesHeading
           id={rulesHeadingId}
-          tabIndex={rulesTarget ? -1 : undefined}
+          tabIndex={about ? -1 : undefined}
           className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] text-base font-semibold focus-visible:outline-2 focus-visible:outline-ring"
         >
           {m.board_community_rules()}
