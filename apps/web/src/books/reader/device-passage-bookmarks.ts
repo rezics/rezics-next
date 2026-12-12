@@ -47,7 +47,7 @@ function openPassages(): Promise<IDBDatabase> {
   });
 }
 
-function samePosition(a: DevicePassageAddress, b: DevicePassageAddress) {
+export function sameDevicePassage(a: DevicePassageAddress, b: DevicePassageAddress) {
   return (
     samePassageChapter(a, b) &&
     a.documentPosition.blockId === b.documentPosition.blockId &&
@@ -96,7 +96,7 @@ export async function devicePassageBookmarks(
           if (change?.kind === 'save') {
             const { address, name } = change;
             if (address.catalogueId !== catalogueId) return;
-            if (rows.some((saved) => samePosition(saved.address, address))) {
+            if (rows.some((saved) => sameDevicePassage(saved.address, address))) {
               result = { state: 'ready', rows };
               return;
             }

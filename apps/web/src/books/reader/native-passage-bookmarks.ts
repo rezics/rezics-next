@@ -38,7 +38,7 @@ const acknowledgement = v.strictObject({ state: v.picklist(['ready', 'limit']) }
 export type PassageBookmarkCommand = v.InferOutput<typeof command>;
 type Context = v.InferOutput<typeof readInput>;
 type Observation = { state: 'ready'; csrfToken: string } & ReturnType<typeof passageBookmarkList>;
-type Resolution = { state: 'ready'; address: PassageBookmarkAddress } | { state: 'unavailable' };
+type Resolution = { state: 'ready'; address: PassageBookmarkAddress } | { state: 'unavailable' | 'withheld' };
 export type PassageBookmarkRead = Observation | { state: 'unavailable' };
 type Write = { state: 'ready' | 'limit'; observation: Observation } | { state: 'rejected' | 'uncertain' };
 
@@ -123,8 +123,11 @@ async function list(
   if (!bookmarks) return { state: 'unavailable' };
   const { rows, elsewhere } = passageBookmarkList(bookmarks, input.chapter);
   // The browser supplies the active chapter. Check it once before returning any of its positions.
-  if (rows.length && !(await readableChapter(input.chapter, input.locale, options))) return { state: 'unavailable' };
+  const disclose = !rows.length || (await readableChapter(input.chapter, input.locale, options));
   if (!currentReader(request, input, csrfToken, options.headers.authorization)) return { state: 'unavailable' };
+  // A withdrawn chapter hides its positions but the owner can still remove each named bookmark.
+  if (!disclose)
+    return { state: 'ready', rows: [], elsewhere: bookmarks.map(({ id, name }) => ({ id, name })), csrfToken };
   return { state: 'ready', rows, elsewhere, csrfToken };
 }
 
@@ -161,14 +164,10 @@ export const resolveAccountPassageBookmark = createServerFn({ method: 'POST' })
       const options = kernelFetch(authorization, data.locale, request.signal);
       const bookmarks = await editionBookmarks(origin, data.chapter, options);
       const selected = bookmarks?.find(({ id }) => id === data.id);
-      if (
-        !selected ||
-        !currentReader(request, data, csrfToken, authorization) ||
-        !(await readableChapter(selected.address, data.locale, options)) ||
-        !currentReader(request, data, csrfToken, authorization)
-      )
-        return { state: 'unavailable' };
-      return { state: 'ready', address: selected.address };
+      if (!selected || !currentReader(request, data, csrfToken, authorization)) return { state: 'unavailable' };
+      const readable = await readableChapter(selected.address, data.locale, options);
+      if (!currentReader(request, data, csrfToken, authorization)) return { state: 'unavailable' };
+      return readable ? { state: 'ready', address: selected.address } : { state: 'withheld' };
     } catch {
       return { state: 'unavailable' };
     }
