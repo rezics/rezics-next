@@ -25,6 +25,8 @@ export const readHostedBookVisit = createServerFn({ method: 'GET' })
     const request = getRequest();
     setResponseHeader('cache-control', 'private, no-store');
     recordPageReadCacheControl(request, 'private, no-store');
+    // A published opening can precede the first release. Its reader owns session preparation and disclosure.
+    if (data.search.view === 'opening') return { state: 'opening', catalogueId: data.catalogueId };
     if (await prepareSession(request, env as Partial<SessionEnv>)) return { state: 'denied' };
     const authorization = viewerCredential(request);
     const subject = sessionSubject(request);

@@ -276,6 +276,34 @@ test('independent detailed roots own their selected/property headings, localized
         link.focus();
         expect(left.ownerDocument.activeElement).toBe(link);
       }
+      const address = left.ownerDocument.location.href;
+      const chooseCoverage = async (name: string) => {
+        const control = [...left.querySelectorAll<HTMLButtonElement>('details button')].find(
+          (button) => button.getAttribute('aria-label') === name,
+        );
+        if (!control) throw new Error(`Missing citation filter ${name}`);
+        await act(async () => control.click());
+        expect(control.getAttribute('aria-pressed')).toBe('true');
+        return sectionIndex(left);
+      };
+      const partial = await chooseCoverage(m.rwsourcepick_partial({}, o));
+      expect(partial).toHaveLength(1);
+      expect(partial[0]!.getAttribute('href')).toBe(`#${leftIds[3]}`);
+      expect(sectionIndex(right)).toHaveLength(page.fields.length);
+      await act(async () => partial[0]!.click());
+      expect(left.ownerDocument.activeElement?.id).toBe(leftIds[3]!);
+      const back = [...left.querySelectorAll('button')].find(
+        (button) => button.textContent === m.rwsourcepick_return({}, o),
+      );
+      if (!back) throw new Error('Missing return to filtered field list');
+      await act(async () => back.click());
+      expect(left.ownerDocument.activeElement).toBe(partial[0]!);
+      const uncited = await chooseCoverage(m.wikievidence_none({}, o));
+      expect(uncited.map((link) => link.getAttribute('href'))).toEqual([`#${leftIds[4]}`]);
+      const cited = await chooseCoverage(m.rwsourcepick_every({}, o));
+      expect(cited.map((link) => link.getAttribute('href'))).toEqual([`#${leftIds[1]}`, `#${leftIds[2]}`]);
+      expect(left.ownerDocument.location.href).toBe(address);
+      expect(ownHeadings(left, page, m.sources_selected({}, o), m.subject_value_unlabelled({}, o))).toEqual(leftIds);
       expect(rows[3]?.textContent).toContain(m.sources_no_citations({}, o));
       expect(left.querySelector('a[href*="candidateField="],a[href*="returnTo=sources"]')).toBeNull();
       expect(left.querySelector('nav a')?.getAttribute('href')).toBe(page.href);
@@ -298,6 +326,8 @@ test('independent detailed roots own their selected/property headings, localized
       expect(ownHeadings(right, page, m.sources_selected({}, o), m.subject_value_unlabelled({}, o))).toEqual(rightIds);
       await show(0, { kind: 'ready', page });
       expect(ownHeadings(left, page, m.sources_selected({}, o), m.subject_value_unlabelled({}, o))).toEqual(leftIds);
+      expect(sectionIndex(left)).toHaveLength(page.fields.length);
+      expect(left.textContent).not.toContain(m.rwsourcepick_return({}, o));
     }
     Object.assign(fixture.read, {
       viewerActions: {

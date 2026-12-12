@@ -1,6 +1,7 @@
 import type { Locale } from '../paraglide/runtime.js';
 import type { HistoricalReaderSource } from '../threads/historical-reader-provenance';
 import { sameHostedViewer, type HostedOwnedBook } from './hosted-contract';
+import { hostedOwnerBookHref } from './hosted-inventory';
 import { releaseReadiness, type ReleaseProgress } from './hosted-release-preparation-contract';
 import type {
   ActivationFailure,
@@ -255,8 +256,31 @@ export class HostedReleaseActivationVisit {
     }
   };
 
+  get openingBookHref(): string | null {
+    const { owner } = this.options;
+    const state = this.state;
+    if (
+      state.kind !== 'active' ||
+      state.phase !== 'blocked' ||
+      state.error?.kind !== 'stale' ||
+      state.error.reason !== 'catalogue_not_public' ||
+      !state.review.manuscriptOpening ||
+      owner.item.threadId !== null ||
+      owner.item.catalogueId !== state.review.catalogueId ||
+      this.selectionChanged ||
+      !this.isCurrent()
+    )
+      return null;
+    return hostedOwnerBookHref(owner.item, owner.viewer);
+  }
+
   start = async () => {
-    if (this.state.kind === 'active' && this.state.phase === 'review') await this.perform('start');
+    if (this.state.kind !== 'active') return;
+    if (this.state.phase === 'review') return this.perform('start');
+    if (!this.openingBookHref) return;
+    // A refusal settled the previous intent. Recheck one page with a fresh key, never resubmit activation.
+    const pass = this.state.progress?.state;
+    await this.perform(pass === 'checking' || pass === 'restart' ? 'advance' : 'start');
   };
   checkNext = async () => {
     if (this.state.kind === 'active' && this.state.phase === 'checking' && !this.state.paused)
@@ -304,7 +328,7 @@ export class HostedReleaseActivationVisit {
       ...state,
       busy: true,
       pending: command,
-      error: null,
+      error: state.phase === 'blocked' ? state.error : null,
       comparison: command.kind === 'activate' ? null : state.comparison,
     });
     let acknowledged = false;
@@ -331,7 +355,7 @@ export class HostedReleaseActivationVisit {
       acknowledged = progress.state === 'activated';
       if (acknowledged) this.stopComparison();
       const comparison =
-        command.kind === 'activate' && !this.selectionChanged && this.options.native.readComparison
+        !active.comparison && !this.selectionChanged && this.options.native.readComparison
           ? { kind: 'idle' as const }
           : active.comparison;
       this.update({

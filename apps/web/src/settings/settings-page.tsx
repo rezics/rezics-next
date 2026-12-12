@@ -22,6 +22,7 @@ import {
   type MouseEvent,
   type MouseEventHandler,
   type ReactNode,
+  type RefObject,
 } from 'react';
 import { ArrowLeft, CircleUserRound } from 'lucide-react';
 import { Link, useLocation, useRouter } from '@tanstack/react-router';
@@ -57,6 +58,7 @@ import { ContributionProgressSettings } from '../features/engagement/progression
 import { ProposalRecoverySettings } from '../features/catalogue/proposal-recovery-view';
 import {
   SectionsNavigation,
+  SettingsReviewLinks,
   selectedSettingsSection,
   settingsSections,
   type SettingsSection,
@@ -357,6 +359,7 @@ export function SettingsWatchesOwner({
 }
 
 function SettingsSections({
+  header,
   page,
   csrfToken,
   Workspace,
@@ -369,6 +372,7 @@ function SettingsSections({
   ShelfCard = BoundShelfPreferencesCard,
   PrivacySection = BoundCollectionPrivacySection,
 }: {
+  header: RefObject<HTMLElement | null>;
   page: Extract<SettingsPage, { signedIn: true }> & { accountId: string };
   csrfToken: string | null;
   Workspace?: ComponentType<SettingsWorkspaceProps> | undefined;
@@ -382,6 +386,7 @@ function SettingsSections({
   PrivacySection?: typeof BoundCollectionPrivacySection;
 }) {
   const { PageHeading } = useSettingsShell();
+  const drafts = useSettingsNavigationOwner();
   const hydrated = useSettingsHydrated();
   const collectionsAdmission = useSettingsOperationAdmission('account.collections');
   const collectionsAdmitted = collectionsAdmission === 'available';
@@ -627,7 +632,7 @@ function SettingsSections({
   );
   return (
     <SettingsReturnProvider initialProfile={profileReturn} sectionFocus={activeSelection?.input ?? null}>
-      <header className="min-w-0 space-y-2">
+      <header ref={header} tabIndex={-1} className="min-w-0 scroll-mt-20 space-y-2">
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <PageHeading>{m.settings_heading()}</PageHeading>
           {hydrated && Workspace ? <Workspace current={current.label}>{navigation}</Workspace> : null}
@@ -638,6 +643,9 @@ function SettingsSections({
             {m.managed_your_account()} · <bdi className="font-medium text-foreground">{page.accountId}</bdi>
           </span>
         </p>
+        {hydrated && drafts ? (
+          <SettingsReviewLinks drafts={drafts} sections={sections} selected={selected} onSelect={selectSection} />
+        ) : null}
       </header>
       {!hydrated ? (
         <nav aria-label={m.settings_sections_label()} className="flex flex-wrap items-center gap-x-4">
@@ -821,6 +829,7 @@ function OwnedSettingsPage({
 }) {
   const { PageHeading } = useSettingsShell();
   const owner = useSettingsSessionOwner(csrfToken, page.accountId)!;
+  const header = useRef<HTMLElement>(null);
   const [returnEntry] = useState(() =>
     typeof globalThis.window === 'undefined'
       ? { receipt: null, profile: null, present: false }
@@ -840,8 +849,13 @@ function OwnedSettingsPage({
     );
   return (
     <SettingsSessionContext.Provider value={owner}>
-      <SettingsNavigationProvider>
+      <SettingsNavigationProvider
+        fallbackFocus={() =>
+          header.current?.querySelector<HTMLAnchorElement>('[data-settings-review] a') ?? header.current
+        }
+      >
         <SettingsSections
+          header={header}
           page={page}
           csrfToken={csrfToken}
           preferenceIO={preferenceIO}

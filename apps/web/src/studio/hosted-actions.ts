@@ -24,6 +24,7 @@ import {
   hostedPublish,
   hostedRevise,
   hostedBindLanguage,
+  hostedDraftLanguageRequest,
   hostedSelection,
   hostedOutlineWindowRequest,
   hostedRootAppendRequest,
@@ -150,11 +151,7 @@ export const publishHostedBook = createServerFn({ method: 'POST' })
 async function admittedOwner<T>(
   locale: Locale | undefined,
   run: (
-    native: HostedBookNative &
-      HostedOutlineWindowNative &
-      HostedRootAppendNative &
-      HostedDraftPointNative &
-      HostedPublicationPointNative,
+    native: ReturnType<typeof createHostedBookNative>,
     accountId: string,
     signal: AbortSignal,
   ) => Promise<StudioResult<T>>,
@@ -181,6 +178,17 @@ async function admittedOwner<T>(
     );
   }
 }
+
+/** The language page and single-language review both belong to the current private outline. */
+export const readHostedDraftLanguages = createServerFn({ method: 'GET' })
+  .validator((input: unknown) => v.parse(v.strictObject({ ...hostedDraftLanguageRequest.entries, locale: uiLocale }), input))
+  .handler(({ data: { locale, ...input } }) =>
+    admittedOwner(locale, (native, accountId, signal) =>
+      input.expectedViewer.accountId === accountId
+        ? native.readDraftLanguages(input, signal)
+        : Promise.resolve(hostedFailure('denied', m.studio_book_account({}, { locale: locale ?? getLocale() }))),
+    ),
+  );
 
 const ownerInventoryRequest = v.strictObject({
   accountId: v.optional(hostedId),

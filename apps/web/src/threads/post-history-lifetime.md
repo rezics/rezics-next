@@ -39,6 +39,12 @@ inside the selected inspector and returns selection and focus to its trigger wit
 The comparison reads only its explicit immutable destination and remains fenced by both the page lifetime and
 its exact-reader provenance. It cannot read the current head endpoint or create command authority.
 
+After both exact identities are admitted, the comparison counts distinct text link addresses found only in
+each revision's default visible reference list. It uses the existing reading projection without reveals or
+identity enrichment. Repeated addresses count once. Reordering, changing a label or moving a link can leave
+these sets equal, so the reader never declares the documents unchanged. If either list overflows, it reports
+the limit and omits counts. Only the open comparison walks the two snapshots, once each, with no extra reads.
+
 ### Cost
 
 For N returned revisions and K supplied related keys/references, the installed closed-page consumer's validation and projection

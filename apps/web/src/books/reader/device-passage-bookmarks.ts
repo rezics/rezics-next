@@ -1,7 +1,7 @@
 import * as v from 'valibot';
 import { quotationLengthLimit } from '../../knowledge/quotation-location';
-import { readingAddressSchema, sameReadingTarget } from './checkpoint-api';
-import { passageBookmarkPosition, passageBookmarkName } from './passage-bookmarks';
+import { readingAddressSchema } from './checkpoint-api';
+import { passageBookmarkPosition, passageBookmarkName, samePassageChapter } from './passage-bookmarks';
 
 const limit = 32;
 const storeName = 'passages';
@@ -49,10 +49,7 @@ function openPassages(): Promise<IDBDatabase> {
 
 function samePosition(a: DevicePassageAddress, b: DevicePassageAddress) {
   return (
-    a.publicationRevisionId === b.publicationRevisionId &&
-    a.occurrenceId === b.occurrenceId &&
-    a.bodyLanguage === b.bodyLanguage &&
-    sameReadingTarget(a, b) &&
+    samePassageChapter(a, b) &&
     a.documentPosition.blockId === b.documentPosition.blockId &&
     a.quotation?.offset === b.quotation?.offset &&
     a.quotation?.length === b.quotation?.length &&

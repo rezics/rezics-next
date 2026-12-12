@@ -115,12 +115,14 @@ test('A lost Collection visibility save retains the exact attempted revision/inp
     desired: 'private',
     attempt: null,
     phase: 'review',
+    savedThenChanged: true,
   });
   expect(commands).toHaveLength(2);
   // Only an explicit Save can submit the later draft against the newly read revision.
   await editor.submit();
   expect(commands[2]).toMatchObject({ collectionId: initial.id, revision: 10, visibility: 'private' });
   expect(commands[2]!.idempotencyKey).not.toBe(original.idempotencyKey);
+  expect(editor.snapshot().savedThenChanged).toBe(false);
   expect(editor.snapshot().phase).not.toBe('saved'); // The old receipt cannot confirm this new command.
 });
 
@@ -797,6 +799,7 @@ test('a stalled Save stays uncertain, a replay receipt becomes read-only recover
       attempt: null,
       receipt: null,
       phase: 'saved',
+      savedThenChanged: true,
     });
     replayRead.resolve({ ok: true, value: late });
     await flushPromiseJobs();

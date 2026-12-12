@@ -25,6 +25,7 @@ export const Route = createFileRoute('/books_/$id/read')({
   loader: async ({ params, deps, abortController }) => {
     const data = { catalogueId: params.id, locale: getLocale(), search: deps };
     const { signal } = abortController;
+    if (deps.view === 'opening') return readHostedBookVisit({ data, signal });
     return (await loadOfflineBookVisit(data, signal)) ?? readHostedBookVisit({ data, signal });
   },
   head: ({ match }) =>
@@ -40,7 +41,13 @@ function BookReaderPending() {
   return (
     <div aria-busy="true" className="mx-auto grid max-w-3xl gap-4 px-4 py-8">
       <h1 className="text-2xl font-semibold">
-        {catalogues ? m.book_reader_catalogues_heading() : contents ? m.book_reader_contents() : m.book_reader_title()}
+        {search.view === 'opening'
+          ? m.arc_reader_book_opening()
+          : catalogues
+            ? m.book_reader_catalogues_heading()
+            : contents
+              ? m.book_reader_contents()
+              : m.book_reader_title()}
       </h1>
       <p role="status">{m.book_reader_loading()}</p>
       {contents ? <p className="text-sm text-muted-foreground">{m.book_reader_contents_recovery()}</p> : null}
@@ -58,7 +65,7 @@ function BookReaderRoute() {
   const reload = useCallback(() => void router.invalidate(), [router]);
   const navigate = (href: string) => void router.navigate({ href });
   useOfflineBookConnectivity({ catalogueId: id, locale, search }, reload);
-  const downloads = <DownloadedBookChapters locale={locale} navigate={navigate} />;
+  const downloads = visit.state === 'opening' ? null : <DownloadedBookChapters locale={locale} navigate={navigate} />;
   if (visit.state === 'offline-ready' || visit.state === 'offline-unavailable')
     return (
       <>

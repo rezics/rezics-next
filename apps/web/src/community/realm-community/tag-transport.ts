@@ -7,7 +7,7 @@ import { problemCode } from '../../kernel/problem-code';
 import { readWithin } from '../../kernel/read-deadline';
 import type { SessionEnv } from '../../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../../session/request';
-import { matchesTagSelection, tagId, tagPosition } from './tag-address';
+import { isTagId, matchesTagSelection, tagPosition } from './tag-address';
 
 type Input = RealmThreadTagQuery & { realmId: string; subject: string; locale: string };
 type Result =
@@ -17,14 +17,13 @@ type Result =
 
 function inputOf(value: Input): Input {
   if (
-    typeof value?.realmId !== 'string' ||
-    !tagId.test(value.realmId) ||
+    !isTagId(value?.realmId) ||
     typeof value.subject !== 'string' ||
     !value.subject ||
     value.subject.length > 256 ||
     typeof value.locale !== 'string' ||
     value.locale.length > 64 ||
-    (value.tag !== undefined && (typeof value.tag !== 'string' || !tagId.test(value.tag))) ||
+    (value.tag !== undefined && !isTagId(value.tag)) ||
     (value.tagCursor !== undefined && (typeof value.tagCursor !== 'string' || !tagPosition.test(value.tagCursor))) ||
     (value.threadCursor !== undefined &&
       (!value.tag || typeof value.threadCursor !== 'string' || !tagPosition.test(value.threadCursor)))

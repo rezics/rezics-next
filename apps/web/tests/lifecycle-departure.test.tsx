@@ -134,7 +134,9 @@ test('lifecycle departure preserves review on Stay, retires local work on Leave 
     await click(m.thread_authoring_stay());
     expect(commands).toHaveLength(1);
     expect(commands[0]!.reason).toBe('  private reason  ');
-    expect(host.querySelector('section')!.textContent).toContain(commands[0]!.key);
+    const request = host.querySelector('section[aria-labelledby]')!;
+    expect(request.textContent).toContain(m.rwaccountstop_request());
+    expect(request.textContent).toContain(commands[0]!.key);
     await navigate();
     await click(m.thread_authoring_leave());
     expect(signals[0]!.aborted).toBe(true);
@@ -162,6 +164,8 @@ test('lifecycle departure preserves review on Stay, retires local work on Leave 
       }),
     );
     expect(blocked()).toBe(false);
+    expect(host.textContent).not.toContain(m.lifecycle_locked());
+    expect(host.textContent).toContain(m.lifecycle_recorded());
     await navigate();
     await back();
     await draft();

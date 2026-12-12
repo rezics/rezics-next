@@ -294,6 +294,12 @@ not grant a wire field or permission to publish.
 1. **Configuration** validates result kind, fixed predicate, order and maximum rows together.
    Pick at most one scheduled entry per day and reject overlap at save. An empty or withdrawn daily pick disappears. Store no copied titles, cover URLs,
    readership totals, review bodies or calculated membership in the Zone.
+   In the [editor](../apps/web/src/zones/book-editorial-editor.tsx), search for a Work, browse a
+   page of public book Collections or enter an exact ID. The Featured picker can narrow Collections
+   to the chosen Work. A guide also accepts a same-site chapter address. Keep only the catalogue
+   and occurrence from the address. Clear both before replacing a linked Work. The visitor read
+   checks the current published chapter and its association with that Work. A selection in the
+   editor makes no promise about what a visitor can read.
 2. **Reader selection** chooses one declared tab per group and admitted filter values for the
    selected list. Server validation binds them to the current route, section and release. Reject an
    incompatible value or unsupported sort before querying. A client cannot supply a different

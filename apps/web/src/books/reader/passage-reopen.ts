@@ -1,4 +1,4 @@
-import { matchesCheckpointChapter } from './checkpoint-position';
+import { passageBookmarkChapterOf, samePassageChapter } from './passage-bookmarks';
 import type { DevicePassageAddress } from './device-passage-bookmarks';
 import type { BookChapterPage } from './source';
 
@@ -46,7 +46,8 @@ export function createPassageReopen() {
         return;
       }
       // The outgoing chapter can still render while the exact destination is loading.
-      if (!matchesCheckpointChapter(intent.address, page)) return;
+      const chapter = passageBookmarkChapterOf(page);
+      if (!chapter || !samePassageChapter(intent.address, chapter)) return;
       cancel();
       return intent.address;
     },

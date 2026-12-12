@@ -1,7 +1,6 @@
 import { ContentItem } from '@rezics/ui/content-item';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { ChevronRightIcon, RefreshCwIcon } from 'lucide-react';
-import { useLayoutEffect, useRef } from 'react';
 import { m } from '../paraglide/messages.js';
 import { localizeHref } from '../paraglide/runtime.js';
 import { PageHeading } from '../shell/page-heading';
@@ -11,7 +10,8 @@ import { Comparison } from './comparison';
 import type { Inventory, Result, Scope, Version } from './contract';
 import { count, dayLabel, timestamp } from './format';
 import { bookInsightsHref, caseHref, queueHref } from './links';
-import { WorkspaceNavigation } from './navigation';
+import { WorkspaceNavigation, type RecordVisit } from './navigation';
+import { useInsightReadFocus } from './read-focus';
 
 const control = 'h-auto min-h-10 max-w-full whitespace-normal text-start pointer-coarse:min-h-11';
 const link = buttonVariants({ variant: 'outline', className: control });
@@ -124,6 +124,7 @@ function Outline({ page }: { page: Version }) {
 }
 
 type Props = {
+  visit?: RecordVisit;
   days: Days;
   onDays: (days: Days) => void;
   scope: Scope;
@@ -132,23 +133,13 @@ type Props = {
   onRead: (scope: Scope) => void;
 };
 
-export function InsightsView({ scope, result, busy, days, onDays, onRead }: Props) {
-  const titleRef = useRef<HTMLHeadingElement>(null);
-  const readControl = useRef<HTMLElement | null>(null);
+export function InsightsView({ scope, result, busy, days, onDays, onRead, visit }: Props) {
+  const { titleRef, remember } = useInsightReadFocus(busy, result);
   function read(control: HTMLElement, selection: Scope = scope) {
     if (busy) return;
-    readControl.current = control === control.ownerDocument.activeElement ? control : null;
+    remember(control);
     onRead(selection);
   }
-
-  // A denial or a successful retry can remove its own trigger. Keep any newer focus choice.
-  useLayoutEffect(() => {
-    if (busy) return;
-    const control = readControl.current;
-    readControl.current = null;
-    if (control && !control.isConnected && control.ownerDocument.activeElement === control.ownerDocument.body)
-      titleRef.current?.focus();
-  }, [busy, result]);
 
   const realm = scope.kind === 'realm';
   const title = realm
@@ -162,10 +153,14 @@ export function InsightsView({ scope, result, busy, days, onDays, onRead }: Prop
     (scope.kind === 'inventory' && scope.page !== null) || (scope.kind === 'version' && scope.cursor !== null);
   const ready = result !== null && !['denied', 'unavailable', 'stale'].includes(result.kind);
   return (
-    <article aria-busy={busy} className="mx-auto w-full min-w-0 max-w-3xl space-y-6 py-4 text-foreground wrap-anywhere">
+    <article
+      ref={visit?.root}
+      aria-busy={busy}
+      className="mx-auto w-full min-w-0 max-w-3xl space-y-6 py-4 text-foreground wrap-anywhere"
+    >
       <header className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-x-2">
-          <WorkspaceNavigation scope={scope} days={days} ready={ready} />
+          <WorkspaceNavigation scope={scope} days={days} ready={ready} visit={visit} />
           {activity && (
             <Button
               type="button"
@@ -242,7 +237,7 @@ export function InsightsView({ scope, result, busy, days, onDays, onRead }: Prop
         </div>
       )}
       {activity?.kind === 'realm' && <Queue activity={activity} />}
-      {activity && <Comparison activity={activity} days={days} onDays={onDays} />}
+      {activity && <Comparison activity={activity} days={days} onDays={onDays} visit={visit} />}
       {result?.kind === 'inventory' && <Books page={result} days={days} later={later} />}
       {result?.kind === 'version' && <Outline page={result} />}
       {(next || later) && result?.kind !== 'denied' && (

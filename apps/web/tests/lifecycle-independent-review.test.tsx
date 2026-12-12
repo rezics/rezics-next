@@ -85,11 +85,13 @@ test('independent lifecycle reviews retire confirmations and reconcile the exact
     await click(0, m.lifecycle_review());
     await click(1, m.lifecycle_review());
     for (const review of host.querySelectorAll('article')) {
-      const section = review.querySelector('section')!;
+      const section = review.querySelector('section[aria-labelledby]')!;
       expect(section.contains(document.getElementById(section.getAttribute('aria-labelledby')!))).toBe(true);
     }
     const cancelled = retained(button(1, m.lifecycle_confirm()));
     await click(1, m.lifecycle_cancel());
+    expect(document.activeElement).toBe(panel(1).querySelector('textarea'));
+    expect(button(0, m.lifecycle_confirm()).disabled).toBe(false);
     await click(1, m.lifecycle_review());
     await act(async () => cancelled());
     expect(commands).toHaveLength(0);
@@ -116,6 +118,14 @@ test('independent lifecycle reviews retire confirmations and reconcile the exact
     await act(async () => expire());
     expect(panel(1).textContent).toContain(m.lifecycle_uncertain());
     expect(button(1, m.lifecycle_read_current()).disabled).toBe(false);
+    expect(panel(1).textContent).toContain(m.rwaccountstop_request());
+    expect(panel(1).textContent).not.toContain(m.lifecycle_cancel());
+    await click(1, m.rwaccountstop_current());
+    const status = document.getElementById(button(1, m.rwaccountstop_current()).getAttribute('aria-controls')!);
+    expect(panel(1).contains(status)).toBe(true);
+    expect(document.activeElement).toBe(status);
+    expect(reads).toBe(0);
+    expect(commands).toHaveLength(1);
     await act(async () => complete({ status: 'recorded', receiptId: 'late', current: ready('2') }));
     expect(panel(1).textContent).toContain(m.lifecycle_uncertain());
     await act(async () => confirm());

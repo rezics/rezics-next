@@ -74,7 +74,7 @@ Test the [reader feed](../../apps/web/tests/subject-community.test.ts) and the
 ### Studio
 
 Authors enter the creator center in [Studio](../../apps/web/src/studio/README.md#writing-workbench).
-Group Overview, Works, Drafts, Publication history and Insights. Keep device-only work clearly separate from
+Group Overview, Works, Drafts, Publication history, Insights and Replies to my writing. Separate device-only work from
 account drafts. Link `/drafts` and the [Book inventory](../../apps/web/src/studio/README.md#hosted-author-inventory)
 without implying a partial list covers all homes. Offer creation on a confirmed empty list and a local retry on
 failure. A work opens its own outline, editor, revision comparison and preview. After an explicit release, open
@@ -103,8 +103,9 @@ counts as an estimate of pending contributions across the encyclopedia.
 3. **Browse by tag.** Start with the [admitted Concept directory](../../services/kernel/src/content/README.md#realm-discussion-tags).
    A tag opens matching discussions here. A distinct link can open the Concept itself. Retain independent
    directory and result cursors, restart expired selections explicitly and label lower bounds as “at least”.
-   Group labels only with an actual grouping source. Add search, name and count order across the full population
-   when the producer supports them. Never rank a six-tag window as the complete directory.
+   A reader can filter names on this page or look up another Concept. Check the chosen Concept against the
+   current Realm before displaying a tag or matching discussion. Keep group labels and directory-wide sorting
+   for a source that provides them. Never rank a six-tag window as the complete directory.
 
 Keep Global, the Realm directory, [Zone filters](../../docs/zone-sections.md#discovery-sources) and private
 Library labels distinct. Cross-Realm tag rankings, a combined category and tag query, and category-specific
@@ -121,9 +122,10 @@ Keep [private follower counts](../../docs/private-follow-counts.md) separate fro
 | What did people start discussing here? | [Discussion activity](../../apps/web/src/insights/participation/README.md) counts disclosed opening posts by first publication, including a pin only once on the page. Managers can open the conversations. Replies, private drafts, joins and departures are outside this measure. |
 | What needs a moderator? | [Report insights](../../apps/web/src/insights/README.md) separates filings, decisions and the current pending queue. Each depends on permission to read discussion reports in this Realm. A report about the Realm itself has a different queue. |
 | What did I publish? | Studio opens a work's publication history. Compare releases and withdrawals and open the exact version. Device drafts, incomplete imports and private edits stay in the writing workflow. |
+| Which of my posts have replies? | [Replies to my writing](../../apps/web/src/insights/README.md#replies-to-my-writing) filters one page of discussions or reviews by public reply status. Open a conversation to read it. This snapshot has no period filter. |
 | Who read it? | The application has no verified audience measurement for this view. Reading progress, Footprints and author visits remain private. A discussion about the same Subject need not address the work or a particular version. |
 
-Compare 7 or 28 complete UTC days with the preceding equal period. Show the period bounds, observation
+For time comparisons, use 7 or 28 complete UTC days and the preceding equal period. Show the period bounds, observation
 time and coverage. Each source controls its own continuation. A page of events can establish a lower
 bound. An incomplete read with no events leaves the total unknown. A subsequent read can change following
 a correction, removal, disclosure change or index update.

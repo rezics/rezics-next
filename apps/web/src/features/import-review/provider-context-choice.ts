@@ -2,7 +2,9 @@ import { pickText } from '@rezics/composition';
 import type { ContextChoices, ContextChoiceFailure, ContextChoiceRead } from '../contexts/choice-native';
 import { globalReviewContext } from './provider-queue';
 
-export type ProviderContextChoice = { id: string; label: string };
+export type ProviderContextChoice = { id: string; label: string; showReference?: boolean };
+/** Only the query and page addresses survive form edits. Directory entries must be read again. */
+export type ProviderContextLookup = { query: string; pages: (string | undefined)[] };
 export type ProviderContextSource = {
   search(input: { query: string; cursor?: string }): Promise<ContextChoices | ContextChoiceFailure>;
   resolve(id: string): Promise<ContextChoiceRead>;

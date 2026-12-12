@@ -55,6 +55,22 @@ test.each(['rows', 'previews'] as const)(
   },
 );
 
+test('duplicate titles retain their own inspectable identities and never inherit a foreign return address', () => {
+  const html = directory({
+    canEditRules: false,
+    currentHref: 'https://elsewhere.test/en/library/collections?cursor=private',
+    collections: ['first', 'second'].map((id) => ({ ...collection(id), title: 'Weekend reading' })),
+  });
+  expect(html).toContain('<code');
+  for (const id of ['first', 'second']) {
+    expect(html).toContain(`>${id}</code>`);
+    expect(html).toContain(`href="/en/collections/${id}?returnTo=%2Fen%2Flibrary%2Fcollections"`);
+  }
+  expect(html).not.toContain('elsewhere.test');
+  expect(html).not.toContain('cursor%3Dprivate');
+  expect(html).not.toContain(m.library_rule_edit());
+});
+
 test('an empty admitted inventory is empty; unknown, denied and unavailable admission remain distinct', () => {
   expect(directory({ capability: 'available' })).toContain(m.library_saved_queries_empty_page());
   expect(directory({ capability: 'unknown' })).toContain('data-capability="unknown"');
