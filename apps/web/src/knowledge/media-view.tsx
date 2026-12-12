@@ -1,5 +1,6 @@
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { QueryClientContext } from '@tanstack/react-query';
+import { ImageCreditText } from '@rezics/ui/cover';
 import { MediaImage } from '@rezics/ui/media-image';
 import { Button } from '@rezics/ui/shadcn/button';
 import type { DocumentSnapshot } from '@rezics/document';
@@ -200,12 +201,7 @@ export function useKnowledgeImageRenderer(
           return (
             <li key={source}>
               {alt && <bdi>{alt} · </bdi>}
-              <bdi>{credit.rightsHolder}</bdi> · {m.document_image_via({}, options)}{' '}
-              <a href={credit.via.url} rel="noopener noreferrer nofollow ugc" className="underline underline-offset-2">
-                {credit.via.name}
-              </a>
-              {' · '}
-              <bdi>{credit.license}</bdi>
+              <ImageCreditText credit={credit} via={m.document_image_via({}, options)} ugc />
             </li>
           );
         })}

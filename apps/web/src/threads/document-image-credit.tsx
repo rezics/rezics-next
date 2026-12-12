@@ -1,4 +1,5 @@
 import { createContext, useContext, useId, useState, type ReactNode } from 'react';
+import { ImageCreditText } from '@rezics/ui/cover';
 import { createPortal } from 'react-dom';
 import { m } from '../paraglide/messages.js';
 import type { DocumentImagePresentation } from './document-media';
@@ -6,20 +7,7 @@ import type { DocumentImagePresentation } from './document-media';
 type CreditProps = { credit: NonNullable<DocumentImagePresentation['credit']>; locale: string };
 
 export function DocumentImageCredit({ credit, locale }: CreditProps) {
-  return (
-    <>
-      <bdi>{credit.rightsHolder}</bdi> · {m.document_image_via({}, { locale: locale as never })}{' '}
-      <a
-        href={credit.via.url}
-        rel="noopener noreferrer nofollow ugc"
-        className="underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [overflow-wrap:anywhere]"
-      >
-        {credit.via.name}
-      </a>
-      {' · '}
-      <bdi>{credit.license}</bdi>
-    </>
-  );
+  return <ImageCreditText credit={credit} via={m.document_image_via({}, { locale: locale as never })} ugc />;
 }
 
 const PostSources = createContext<HTMLUListElement | null>(null);

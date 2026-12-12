@@ -31,7 +31,7 @@ import { useIncarnationState } from './media-image-sources.ts';
 export { coverRatio, defaultCoverRatio, parseCoverRatio, placeholderColors, sharedRatio } from './cover-model.ts';
 export { coverIncarnation, resolveCoverVariants, usableCoverVariants } from './cover-model.ts';
 export { useIncarnationState } from './media-image-sources.ts';
-export { CoverCreditLine } from './cover-credit.tsx';
+export { CoverCreditLine, ImageCreditText } from './cover-credit.tsx';
 export type { CoverRatio, CoverSize, CoverSubject, CoverSummary } from './cover-model.ts';
 export {
   fallbackListFactProperties,

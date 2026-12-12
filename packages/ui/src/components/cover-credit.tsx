@@ -9,27 +9,23 @@ function sourceHref(url: string) {
   }
 }
 
-/** One image's credit, shared by the open viewer and the destination's source list. */
-export function CoverCreditLine({
+export function ImageCreditText({
   credit,
   via,
-  label,
-  full = false,
+  ugc = false,
 }: {
   credit: NonNullable<CoverSummary['credit']>;
   via: string;
-  label?: string;
-  full?: boolean;
+  ugc?: boolean;
 }) {
   const source = credit.via;
   const href = source && sourceHref(source.url);
   return (
-    <span
-      className="block min-w-0 max-w-full text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]"
-      data-cover-credit
-    >
-      {label && <span className="me-2 font-medium">{label}</span>}
-      <bdi>© {credit.rightsHolder}</bdi>
+    <>
+      <bdi>
+        {!ugc && '© '}
+        {credit.rightsHolder}
+      </bdi>
       {source?.name ? (
         <>
           {' · '}
@@ -37,8 +33,8 @@ export function CoverCreditLine({
           {href ? (
             <a
               href={href}
-              rel="noopener noreferrer nofollow"
-              className="text-foreground underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              rel={ugc ? 'noopener noreferrer nofollow ugc' : 'noopener noreferrer nofollow'}
+              className="underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <bdi>{source.name}</bdi>
             </a>
@@ -53,6 +49,29 @@ export function CoverCreditLine({
           · <bdi>{credit.license}</bdi>
         </>
       ) : null}
+    </>
+  );
+}
+
+/** One image's credit, shared by the open viewer and the destination's source list. */
+export function CoverCreditLine({
+  credit,
+  via,
+  label,
+  full = false,
+}: {
+  credit: NonNullable<CoverSummary['credit']>;
+  via: string;
+  label?: string;
+  full?: boolean;
+}) {
+  return (
+    <span
+      className="block min-w-0 max-w-full text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]"
+      data-cover-credit
+    >
+      {label && <span className="me-2 font-medium">{label}</span>}
+      <ImageCreditText credit={credit} via={via} />
       {full && Array.isArray(credit.obligations)
         ? credit.obligations.map((obligation, index) =>
             typeof obligation === 'string' ? (
