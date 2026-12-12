@@ -6498,6 +6498,22 @@ CREATE TABLE content.thread (
 
 
 --
+-- Name: thread_read_frontier; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.thread_read_frontier (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    thread_id uuid NOT NULL,
+    post_id uuid NOT NULL,
+    include_post boolean NOT NULL,
+    version uuid NOT NULL,
+    CONSTRAINT thread_read_frontier_account_route_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT thread_read_frontier_post_route_check CHECK ((SUBSTRING(uuid_send(thread_id) FROM 11 FOR 2) = SUBSTRING(uuid_send(post_id) FROM 11 FOR 2)))
+);
+
+
+--
 -- Name: thread_reading_position; Type: TABLE; Schema: content; Owner: -
 --
 
@@ -8309,6 +8325,14 @@ ALTER TABLE ONLY content.subject_thread
 
 ALTER TABLE ONLY content.thread
     ADD CONSTRAINT thread_pkey PRIMARY KEY (route, thread_id);
+
+
+--
+-- Name: thread_read_frontier thread_read_frontier_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.thread_read_frontier
+    ADD CONSTRAINT thread_read_frontier_pkey PRIMARY KEY (route, account_id, thread_id);
 
 
 --

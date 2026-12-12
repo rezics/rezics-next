@@ -62,6 +62,7 @@ export const COMMAND_HISTORY_COVERAGE = Object.freeze({
     'content.board.watch',
     'content.watch.remove',
     'content.thread.reading_position.set',
+    'content.thread.read_frontier.set',
     'content.thread.community_poll.ballot',
     'content.favorite.change',
     'library.collection.publication.begin',

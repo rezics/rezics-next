@@ -540,7 +540,17 @@ export async function eraseAccountNoticesPage(
         [route, accountId],
       );
       const positions = result.rowCount ?? 0;
-      const found = positions + (await deleteAccountConversationMutes(client, route, accountId, 50 - positions));
+      const frontiers = await client.query(
+        `WITH page AS MATERIALIZED (
+          SELECT thread_id FROM content.thread_read_frontier
+          WHERE route=$1 AND account_id=$2 ORDER BY thread_id LIMIT $3 FOR UPDATE
+        )
+        DELETE FROM content.thread_read_frontier AS frontier USING page
+        WHERE frontier.route=$1 AND frontier.account_id=$2 AND frontier.thread_id=page.thread_id`,
+        [route, accountId, 50 - positions],
+      );
+      const removed = positions + (frontiers.rowCount ?? 0);
+      const found = removed + (await deleteAccountConversationMutes(client, route, accountId, 50 - removed));
       return { found, pending: found === 50 ? 1 : 0, next: found === 50 ? JSON.stringify(cursor) : null };
     }
     if (cursor.stage === 'board-watches') {

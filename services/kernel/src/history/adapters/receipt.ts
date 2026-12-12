@@ -41,6 +41,11 @@ export const RECEIPT_OWNER_DISPOSITIONS = Object.freeze({
     minimizerVersion: 1,
     barrierCompletesResult: true,
   }),
+  'content.thread.read_frontier.set': Object.freeze({
+    commandKindId: 11,
+    minimizerVersion: 1,
+    barrierCompletesResult: true,
+  }),
   'content.favorite.change': Object.freeze({
     commandKindId: 2002,
     minimizerVersion: 1,

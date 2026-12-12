@@ -11,6 +11,8 @@ import {
 } from './moderation-directory-schemas.ts';
 import { locateThreadPost } from './post-location.ts';
 import { locateReplyTail } from './reply-tail.ts';
+import { readThreadFrontier, setThreadFrontier } from './thread-read-frontier.ts';
+import { ThreadReadFrontierCommandSchema, ThreadReadFrontierSchema } from './thread-read-frontier-schemas.ts';
 import { editionRoutes } from './edition-routes.ts';
 import { listAuthorThreads, listAuthorPosts } from './author-item-reads.ts';
 import { readAuthorContributionActions } from './author-contribution-actions.ts';
@@ -2069,6 +2071,63 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
         );
         for (const anchor of page.anchors) session.record(sessionComponent(anchor));
         return page.value;
+      },
+    )
+    .get(
+      '/v1/threads/:id/read-frontier',
+      {
+        params,
+        response: {
+          ...readFailures(),
+          200: withHeaders(ThreadReadFrontierSchema, sessionHeader()),
+          403: problemSchema('forbidden', 'platform_closed', 'account_suspended'),
+        },
+        detail: {
+          operationId: 'thread.read_frontier',
+          'x-exposure': 'public',
+          'x-private-response': true,
+          'x-action': 'account:read',
+          security: writeSecurity,
+        },
+      },
+      async ({ params: { id }, actor, admission, job, session, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        const result = await contentOperation(() =>
+          admission.run('normal', job, () => readThreadFrontier(dependencies, actor, id, job.deadline)),
+        );
+        for (const anchor of result.anchors) session.record(sessionComponent(anchor));
+        return result.value;
+      },
+    )
+    .put(
+      '/v1/threads/:id/read-frontier',
+      {
+        params,
+        headers: commandHeaders(),
+        body: strictContentSchema(ThreadReadFrontierCommandSchema),
+        response: {
+          ...writeFailures(),
+          204: withHeaders(t.Void(), sessionHeader()),
+          409: problemSchema('conflict'),
+        },
+        detail: {
+          operationId: 'thread.set_read_frontier',
+          'x-exposure': 'public',
+          'x-private-response': true,
+          'x-action': 'account:update',
+          'x-rate-limit': writeRate(),
+          security: writeSecurity,
+        },
+      },
+      async ({ params: { id }, body, actor, request, admission, job, session, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        const result = await contentOperation(() =>
+          admission.run('normal', job, () =>
+            setThreadFrontier(dependencies, actor, id, body, requestContext(request, job.deadline, dependencies)),
+          ),
+        );
+        session.record(result);
+        set.status = 204;
       },
     )
     .get(

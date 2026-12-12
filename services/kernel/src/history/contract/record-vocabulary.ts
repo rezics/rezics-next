@@ -18,6 +18,7 @@ export const COMMAND_HISTORY_KINDS = Object.freeze({
   'content.board.watch': 8,
   'content.watch.remove': 9,
   'content.thread.reading_position.set': 10,
+  'content.thread.read_frontier.set': 11,
   'commerce.offer.create': 1000,
   'commerce.offer.delist': 1001,
   'commerce.offer.revise': 1002,
