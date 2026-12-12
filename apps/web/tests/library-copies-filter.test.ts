@@ -1,164 +1,9 @@
 import { Window } from 'happy-dom';
 import releaseRecording from '../src/kernel/recorded/definitions-release.json';
-import { startDevServer } from './support/dev-server.ts';
+import { libraryBrowserSuite } from './support/library-browser.ts';
 import { afterAll, expect, test as bunTest } from 'bun:test';
-import { cleanupAll, withCleanup } from './support/server-custody.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { exportJWK, generateKeyPair, jwtVerify, SignJWT } from 'jose';
-import { chromium, type Browser, type BrowserContext, type BrowserContextOptions } from 'playwright';
-
-let serverStartupAbort: AbortController | undefined;
-const pendingServerStartups = new Set<Promise<string>>();
-let browser: Browser | undefined;
-let browserLaunch: Promise<Browser> | undefined;
-let browserClosing: Promise<void> | undefined;
-let teardownStarted = false;
-let cleanupPromise: Promise<void> | undefined;
-const ownedContexts = new Set<BrowserContext>();
-const pendingContextSetups = new Set<Promise<unknown>>();
-const contextClosures = new WeakMap<BrowserContext, Promise<void>>();
-const failedContextSetups = new WeakSet<BrowserContext>();
-
-type LifetimeTestOperation = () => unknown | PromiseLike<unknown>;
-
-function test(name: string, operation: LifetimeTestOperation, timeoutMs?: number) {
-  return bunTest(
-    name,
-    async () => {
-      const contextsBefore = new Set(ownedContexts);
-      let primary: unknown;
-      let failed = false;
-      try {
-        await operation();
-      } catch (error) {
-        primary = error;
-        failed = true;
-      }
-      const contexts = [...ownedContexts].filter(
-        (context) => !contextsBefore.has(context) && !failedContextSetups.has(context),
-      );
-      const results = await Promise.allSettled(contexts.map(closeContextAttempt));
-      const cleanupErrors = results.flatMap((result) => (result.status === 'rejected' ? [result.reason] : []));
-      if (failed && cleanupErrors.length > 0)
-        throw new AggregateError([primary, ...cleanupErrors], `${name} and browser context cleanup both failed`, {
-          cause: primary,
-        });
-      if (failed) throw primary;
-      if (cleanupErrors.length > 0) throw new AggregateError(cleanupErrors, `${name} browser context cleanup failed`);
-    },
-    timeoutMs,
-  );
-}
-
-function closeContextAttempt(context: BrowserContext): Promise<void> {
-  let closing = contextClosures.get(context);
-  if (!closing) {
-    closing = cleanupAll([{ label: 'browser context', run: () => context.close(), timeoutMs: 5000 }]);
-    contextClosures.set(context, closing);
-    void closing.catch(() => {});
-  }
-  return closing;
-}
-
-async function closeContext(context: BrowserContext): Promise<void> {
-  // The owning test wrapper reports this cached failure together with its primary assertion failure.
-  await closeContextAttempt(context).catch(() => {});
-}
-
-function closeBrowserHandle(instance: Browser): Promise<void> {
-  browserClosing ??= cleanupAll([{ label: 'Playwright browser', run: () => instance.close(), timeoutMs: 5000 }]);
-  void browserClosing.catch(() => {});
-  return browserClosing;
-}
-
-function launchBrowser(): Promise<Browser> {
-  if (teardownStarted) return Promise.reject(new Error('Browser launch requested after suite teardown began'));
-  browserLaunch ??= chromium.launch().then(async (instance) => {
-    browser = instance;
-    if (teardownStarted) {
-      await closeBrowserHandle(instance);
-      throw new Error('Browser launch completed after suite teardown began');
-    }
-    return instance;
-  });
-  void browserLaunch.catch(() => {});
-  return browserLaunch;
-}
-
-async function withBrowserContext<T>(
-  options: BrowserContextOptions,
-  prepare: (context: BrowserContext) => Promise<T>,
-): Promise<{ context: BrowserContext; value: T }> {
-  let context: BrowserContext | undefined;
-  let complete = false;
-  const operation = withCleanup(async () => {
-    const instance = await launchBrowser();
-    context = await instance.newContext(options);
-    ownedContexts.add(context);
-    if (teardownStarted) throw new Error('Browser context opened after suite teardown began');
-    const value = await prepare(context);
-    if (teardownStarted) throw new Error('Browser context setup completed after suite teardown began');
-    complete = true;
-    return { context, value };
-  }, [
-    {
-      label: 'partial browser context setup',
-      run: () => (complete || !context ? undefined : closeContextAttempt(context)),
-      timeoutMs: 6000,
-    },
-  ]);
-  pendingContextSetups.add(operation);
-  try {
-    return await operation;
-  } catch (error) {
-    if (context) failedContextSetups.add(context);
-    throw error;
-  } finally {
-    pendingContextSetups.delete(operation);
-  }
-}
-
-async function closeBrowser(): Promise<void> {
-  let instance = browser;
-  if (!instance && browserLaunch) {
-    try {
-      instance = await browserLaunch;
-    } catch {
-      instance = browser;
-    }
-  }
-  if (instance) await closeBrowserHandle(instance);
-}
-
-function cleanupSuite(): Promise<void> {
-  return (cleanupPromise ??= (async () => {
-    teardownStarted = true;
-    serverStartupAbort?.abort();
-    const contextActions = [...ownedContexts].map((context, index) => ({
-      label: `browser context ${index + 1}`,
-      run: () => closeContextAttempt(context),
-      timeoutMs: 6000,
-    }));
-    const setupActions = [...pendingContextSetups].map((setup, index) => ({
-      label: `pending browser context setup ${index + 1}`,
-      run: () => setup,
-      timeoutMs: 7000,
-    }));
-    const startupActions = [...pendingServerStartups].map((startup, index) => ({
-      label: `pending Vite startup ${index + 1}`,
-      run: () => startup,
-      timeoutMs: 15_000,
-    }));
-    await withCleanup(
-      () => cleanupAll([...contextActions, ...setupActions, ...startupActions]),
-      [
-        { label: 'Playwright browser', run: closeBrowser, timeoutMs: 7000 },
-        { label: 'fake API listener', run: () => fake.stop(true), timeoutMs: 7000 },
-        { label: 'Vite process group', run: () => server?.stop(), timeoutMs: 8000 },
-      ],
-    );
-  })());
-}
 
 const timeout = 300_000;
 const clientId = 'rezics-website';
@@ -478,31 +323,12 @@ const fake = Bun.serve({
   },
 });
 
-let server: Awaited<ReturnType<typeof startDevServer>> | undefined;
-let started: Promise<string> | undefined;
-
-function site(): Promise<string> {
-  if (teardownStarted) return Promise.reject(new Error('Site startup requested after suite teardown began'));
-  if (started) return started;
-  serverStartupAbort = new AbortController();
-  started = startDevServer({
-    signal: serverStartupAbort.signal,
-    env: {
-      KERNEL_ORIGIN: fake.url.origin,
-      AUTH_ISSUER: `${fake.url.origin}/auth`,
-      WEBSITE_CLIENT_ID: clientId,
-      WEBSITE_CLIENT_KEY: JSON.stringify(clientJwk),
-      API_RESOURCE: resource,
-      WEBSITE_SCOPES: scopes.join(' '),
-    },
-    warmUpPaths: [],
-  }).then((running) => {
-    server = running;
-    return running.origin;
-  });
-  pendingServerStartups.add(started);
-  return started;
-}
+const { test, site, withBrowserContext, closeContext, cleanupSuite } = libraryBrowserSuite(bunTest, fake, {
+  WEBSITE_CLIENT_ID: clientId,
+  WEBSITE_CLIENT_KEY: JSON.stringify(clientJwk),
+  API_RESOURCE: resource,
+  WEBSITE_SCOPES: scopes.join(' '),
+});
 
 const setCookie = (response: Response, name: string) =>
   response.headers.getSetCookie().find((line) => line.startsWith(`${name}=`));
@@ -576,9 +402,7 @@ async function readPage(path: string, cookie: string) {
   return parser.parseFromString(await response.text(), 'text/html');
 }
 
-afterAll(async () => {
-  await cleanupSuite();
-});
+afterAll(cleanupSuite);
 
 function seedPaged() {
   reset();
@@ -693,15 +517,6 @@ test(
         expect(new URLSearchParams(call.search).get('subjectId')).toBe(edition);
       }
     }
-  },
-  timeout,
-);
-
-test(
-  'suite teardown refuses a new Vite startup',
-  async () => {
-    await cleanupSuite();
-    await expect(site()).rejects.toThrow('Site startup requested after suite teardown began');
   },
   timeout,
 );
