@@ -6,6 +6,7 @@ import {
   type BookFeedRead,
   type CompositionNode,
 } from '@rezics/composition';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
@@ -230,6 +231,14 @@ function BookFilters({ context, node, title }: { context: BookContext; node: str
       {atLimit && <BookFilterLimit context={context} node={node} locale={locale} />}
       {(['schema:keywords', 'schema:genre'] as const).map((property) => {
         const group = terms.filter((term) => term.property === property);
+        const displayKey = (value: string) => value.trim().replace(/\s+/g, ' ').normalize();
+        const byLabel = new Map<string, typeof group>();
+        for (const term of group) {
+          const key = displayKey(term.label);
+          const peers = byLabel.get(key);
+          if (peers) peers.push(term);
+          else byLabel.set(key, [term]);
+        }
         // A valid saved selection can fall outside the current shortcut window.
         // Let the reader undo it without inventing a name or reusing an old label.
         const unlisted = selected.filter(
@@ -263,26 +272,46 @@ function BookFilters({ context, node, title }: { context: BookContext; node: str
               ))}
               {group.map((term) => {
                 const active = selected.some((filter) => matchesBookFilter(filter, term));
-                if (!active && atLimit)
-                  return (
-                    <span
-                      key={term.scheme + term.concept}
-                      aria-disabled="true"
-                      className={cn(choiceClass(false), 'opacity-60')}
-                    >
-                      {term.label}
+                const key = term.scheme + term.concept;
+                const peers = byLabel.get(displayKey(term.label));
+                const ambiguous = peers && peers.length > 1;
+                const name = ambiguous
+                  ? m.bd_names_choice({ label: term.label, position: peers.indexOf(term) + 1 }, options)
+                  : term.label;
+                const choice =
+                  !active && atLimit ? (
+                    <span key={key} aria-disabled="true" className={cn(choiceClass(false), 'opacity-60')}>
+                      {name}
                     </span>
+                  ) : (
+                    <a
+                      key={key}
+                      href={bookFilterHref(visit, node, term)}
+                      aria-current={active ? 'true' : undefined}
+                      aria-label={active && ambiguous ? m.bd_names_remove({ name }, options) : undefined}
+                      className={choiceClass(active)}
+                    >
+                      {active && <Check className="size-4 shrink-0" aria-hidden="true" />}
+                      {name}
+                    </a>
                   );
+                if (!ambiguous) return choice;
                 return (
-                  <a
-                    key={term.scheme + term.concept}
-                    href={bookFilterHref(visit, node, term)}
-                    aria-current={active ? 'true' : undefined}
-                    className={choiceClass(active)}
-                  >
-                    {active && <Check className="size-4 shrink-0" aria-hidden="true" />}
-                    {term.label}
-                  </a>
+                  <div key={key} className="min-w-0 max-w-full">
+                    {choice}
+                    <NativeDisclosure
+                      className="px-2 text-muted-foreground wrap-anywhere"
+                      label={
+                        <>
+                          {m.bd_names_ids({}, options)}
+                          <span className="sr-only"> {name}</span>
+                        </>
+                      }
+                    >
+                      <p>{m.bd_names_scheme({ id: term.scheme }, options)}</p>
+                      <p>{m.bd_names_concept({ id: term.concept }, options)}</p>
+                    </NativeDisclosure>
+                  </div>
                 );
               })}
             </div>
@@ -574,21 +603,7 @@ function serialOpening(row: Record<string, unknown>, workId: string, locale: Loc
     chapter.releasedAt !== row.startedAt
   )
     return;
-  const reader = bookChapterReader(chapter, locale);
-  if (!reader) return;
-  return {
-    occurrence: reader.selection.occurrenceId,
-    link: (
-      <a
-        href={reader.href}
-        data-book-target={reader.targetKey}
-        className="mt-1 min-h-11 flex-col justify-center gap-0.5 rounded-sm text-primary underline-offset-4 hover:underline"
-      >
-        <span className="text-xs font-medium">{m.book_reader_open_chapter({}, { locale })}</span>
-        <bdi className="line-clamp-2 max-w-full">{reader.title}</bdi>
-      </a>
-    ),
-  };
+  return bookChapterReader(chapter, locale);
 }
 
 function BookFeedScope({ context, node, read }: { context: BookContext; node: string; read: BookFeedRead }) {
@@ -728,12 +743,12 @@ function BookFeed(props: Record<string, unknown>) {
       const opening = read.order === 'newSerials' ? serialOpening(row, work.workId, locale) : undefined;
       if (read.order === 'newSerials' && !opening) return null;
       return (
-        <li key={work.workId} data-book-row={opening?.occurrence} className="min-w-0">
+        <li key={work.workId} data-book-row={opening?.selection.occurrenceId} className="min-w-0">
           <CoverCard
             secondary={
               <>
                 {evidence}
-                {opening?.link}
+                {opening && <BookChapterTarget onCover reader={opening} workTitle={work.title} />}
               </>
             }
             href={workHref(context, node, work.workId)}

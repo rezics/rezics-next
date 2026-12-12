@@ -48,7 +48,8 @@ mock.module('../src/books/reader/native-read', () => ({
   readNativeHostedBook: ({ data, signal }: { data: { request: BookReadRequest }; signal: AbortSignal }) =>
     body(data.request, signal),
 }));
-const { BookChapterTarget, BookReviewTarget } = await import('../src/zones/book-targets');
+const { takeBookOrigin } = await import('../src/zones/book-origin');
+const { bookChapterReader, BookChapterTarget, BookReviewTarget } = await import('../src/zones/book-targets');
 const { m } = await import('../src/paraglide/messages.js');
 let root: ReturnType<typeof createRoot>;
 let client: QueryClient;
@@ -140,6 +141,43 @@ test('approved review and chapter destinations keep distinct scoped work links, 
     </>,
   );
   expect(host.textContent).toBe('');
+});
+
+test('a serial cover previews its pinned opening and keeps the same return row from the dialog', async () => {
+  const reader = bookChapterReader({ ...target, editionId: null }, common.locale)!;
+  await render(
+    <section data-book-section="serials">
+      <div data-book-row={reader.selection.occurrenceId}>
+        <a href={common.workHref}>{common.workTitle}</a>
+        <BookChapterTarget onCover reader={reader} workTitle={common.workTitle} />
+      </div>
+    </section>,
+  );
+  const opening = host.querySelector<HTMLAnchorElement>('a[data-book-target]')!;
+  const preview = triggers()[0]!;
+  preview.focus();
+  expect(visit).not.toHaveBeenCalled();
+  await activate(preview);
+  await settle();
+  expect(visit.mock.calls[0]![0]).toEqual(reader.input);
+  expect(body.mock.calls[0]![0].address).toEqual(await book.chapter());
+  const full = [...dialog()!.querySelectorAll('a')].find((link) => link.href === opening.href)!;
+  document.addEventListener('click', (event) => event.preventDefault(), { once: true });
+  await act(async () => full.click());
+  expect(takeBookOrigin(host)).toEqual({
+    section: 'serials',
+    row: ids.first,
+    target: opening.dataset.bookTarget,
+  });
+  await activate(dialog()!.querySelector('button')!);
+  await settle();
+  expect(document.activeElement).toBe(preview);
+  visit.mockResolvedValueOnce({ state: 'denied' });
+  await activate(preview);
+  await settle();
+  expect(host.querySelector('a[data-book-target]')).toBeNull();
+  expect(host.querySelector('a')?.getAttribute('href')).toBe(common.workHref);
+  expect(triggers()).toHaveLength(0);
 });
 
 test('a manuscript preview requires admission for the document even when a Post shares its ID and bytes', async () => {

@@ -28,6 +28,8 @@ test('opening private trash permits search, sparse paging and exact document rec
   const documentId = '0192f3a0-6c1e-7b2a-9d4e-000000000021';
   const href = `/knowledge/notebooks/${notebookId}/documents/${documentId}`;
   const calls: KnowledgeNotebookTrashRequest[] = [];
+  let continuation = 0;
+  let denied = false;
   let current = true;
   let retire: (() => void) | undefined;
   const operations: KnowledgeNotebookTrashOperations = {
@@ -40,14 +42,24 @@ test('opening private trash permits search, sparse paging and exact document rec
     },
     async read(request) {
       calls.push(request);
+      if (denied) return { state: 'denied', status: 403 };
       if (!request.q) return { state: 'ready', page: { documents: [], next: null } };
       if (!request.cursor) return { state: 'ready', page: { documents: [], next: 'sparse-next' } };
+      continuation++;
+      if (continuation === 1) return { state: 'unavailable', status: 503 };
+      if (continuation === 2) return { state: 'stale', status: 409 };
       return {
         state: 'ready',
         page: {
           documents: [
             {
               documentId,
+              title: 'Private 100% reading note',
+              trashedAt: '2026-11-30T00:00:00.000Z',
+              restoreUntil: '2026-12-30T00:00:00.000Z',
+            },
+            {
+              documentId: '0192f3a0-6c1e-7b2a-9d4e-000000000022',
               title: 'Private 100% reading note',
               trashedAt: '2026-11-30T00:00:00.000Z',
               restoreUntil: '2026-12-30T00:00:00.000Z',
@@ -110,15 +122,60 @@ test('opening private trash permits search, sparse paging and exact document rec
     expect(calls.at(-1)).toEqual({ q: '100%', cursor: null });
     expect(host.textContent).toContain(english.knowledge_navigation_sparse);
     expect(host.textContent).not.toContain(english.knowledge_notebook_trash_no_matches);
+    expect(document.activeElement?.textContent).toBe(english.knowledge_navigation_more);
 
+    await click(english.knowledge_navigation_more);
+    expect(calls.at(-1)).toEqual({ q: '100%', cursor: 'sparse-next' });
+    expect(document.activeElement?.textContent).toBe(english.knowledge_navigation_retry);
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value')!.set!.call(search, 'new title');
+      search.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+    });
+    expect(host.querySelector('bdi')?.textContent).toBe('100%');
+    await click(english.knowledge_navigation_retry);
+    expect(calls.at(-1)).toEqual({ q: '100%', cursor: 'sparse-next' });
+    expect(document.activeElement?.textContent).toBe(english.knowledge_notebook_trash_restart);
+    await click(english.knowledge_notebook_trash_restart);
+    expect(calls.at(-1)).toEqual({ q: '100%', cursor: null });
+    expect(search.value).toBe('new title');
     await click(english.knowledge_navigation_more);
     expect(calls.at(-1)).toEqual({ q: '100%', cursor: 'sparse-next' });
     expect(host.querySelector('a')?.getAttribute('href')).toBe(href);
     expect(host.querySelector('a')?.textContent).toBe('Private 100% reading note');
     expect(host.querySelector('time[datetime="2026-12-30T00:00:00.000Z"]')).not.toBeNull();
+    expect(document.activeElement).toBe(host.querySelector('a'));
+    expect(host.querySelectorAll('a')).toHaveLength(2);
+    for (const link of host.querySelectorAll('a')) {
+      const details = document.getElementById(link.getAttribute('aria-describedby')!);
+      expect(details?.querySelector('code')?.textContent).toBe(link.getAttribute('href')!.split('/').at(-1));
+      expect(details?.querySelectorAll('time')).toHaveLength(2);
+    }
+
+    denied = true;
+    await click(english.knowledge_notebook_trash_restart);
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe(english.knowledge_navigation_denied);
+    expect(document.activeElement?.textContent).toBe(english.knowledge_notebook_trash_heading);
+    expect(host.querySelector('input, a, code')).toBeNull();
+    expect(host.textContent).not.toContain('100%');
+    await click(english.knowledge_notebook_trash_heading);
+    denied = false;
+    await click(english.knowledge_notebook_trash_heading);
+    const fresh = host.querySelector<HTMLInputElement>('input[type="search"]')!;
+    expect(fresh.value).toBe('');
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value')!.set!.call(fresh, '100%');
+      fresh.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+    });
+    await click(english.search_submit);
+    await click(english.knowledge_navigation_more);
+    const original = host.querySelector('a')!;
+    expect(original.getAttribute('href')).toBe(href);
 
     await act(async () => {
       current = false;
+      const event = new dom.window.MouseEvent('auxclick', { button: 1, bubbles: true, cancelable: true });
+      original.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(true);
       retire?.();
     });
     expect(host.querySelector('a')).toBeNull();

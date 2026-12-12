@@ -1,4 +1,5 @@
 import type { KernelClient } from '@rezics/client';
+import { isCalendarDate } from '@rezics/filter';
 import * as v from 'valibot';
 import { isPlatformClosedError, isPlatformClosedProblem } from '../../kernel/platform-closed';
 import { problemCode } from '../../kernel/problem-code';
@@ -13,6 +14,15 @@ const timestamp = v.pipe(
   v.string(),
   v.isoTimestamp(),
   v.check((at) => Number.isFinite(Date.parse(at))),
+);
+const publicationTime = v.optional(
+  v.pipe(
+    timestamp,
+    // Date.parse can silently roll an impossible day into the following month.
+    v.check((at) =>
+      isCalendarDate({ year: Number(at.slice(0, 4)), month: Number(at.slice(5, 7)), day: Number(at.slice(8, 10)) }),
+    ),
+  ),
 );
 
 // Only author_threads.list's public observation can supply either field. v.object drops extra fields.
@@ -119,12 +129,13 @@ export async function readCreatorConversations(
       )
         return unavailable;
 
+      const publishedAt = v.parse(publicationTime, row.publishedAt);
       const observed = row.conversationActivity;
       const activity: Activity =
         observed === undefined || observed.state === 'withheld'
           ? { state: 'withheld' }
           : v.parse(publicActivity, observed);
-      items.push({ id: row.id, title: row.title, activity });
+      items.push({ id: row.id, title: row.title, ...(publishedAt === undefined ? {} : { publishedAt }), activity });
     }
     return { kind: 'ready', selection: { locale, kind, cursor }, observedAt, items, next };
   } catch (error) {

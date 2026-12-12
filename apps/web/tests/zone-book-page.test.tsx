@@ -86,6 +86,23 @@ test('a localized Zone term refines its own native list, with a current-page and
   expect(document.activeElement?.getAttribute('data-book-section')).toBe('works');
 });
 
+test('homonyms are numbered only within one property and still toggle the exact scheme', () => {
+  const other = { ...tag, scheme: genre.scheme };
+  const document = render({
+    ...page,
+    classifications: [tag, other, genre].map((term) => ({ ...term, label: '家庭' })),
+  });
+  const filters = document.querySelector('[data-zone-filters]')!;
+  const ids = filters.querySelectorAll('details');
+  expect(ids).toHaveLength(2);
+  expect(ids[0]!.textContent).toContain(tag.scheme);
+  expect(ids[1]!.textContent).toContain(other.scheme);
+  const choices = [...filters.querySelectorAll(':scope > [role="group"] a')];
+  expect(choices.map((choice) => choice.textContent)).toEqual(['家庭（選項 1）', '家庭（選項 2）', '家庭']);
+  expect(parseZoneVisit(choices[0]!.getAttribute('href')!)?.selection).toBeUndefined();
+  expect(parseZoneVisit(choices[1]!.getAttribute('href')!)?.selection?.filters).toEqual([tag, other]);
+});
+
 test('More transfers only the exact preview filters to a disclosed full list and starts at its first page', () => {
   const section = {
     type: 'Section',
@@ -503,6 +520,20 @@ test('Book cards keep first listing, main-story start and completion dates disti
   ]);
   const cards = serial.querySelectorAll('[data-slot="cover-card-secondary"]');
   expect(cards).toHaveLength(2);
+  for (const [index, card] of [...cards].entries()) {
+    const row = card.closest('[data-book-row]')!;
+    const occurrence = index === 0 ? concept : work;
+    expect(row.getAttribute('data-book-row')).toBe(occurrence);
+    expect(row.querySelectorAll('a[data-slot="cover-card-title"]')).toHaveLength(1);
+    expect(card.querySelectorAll('a')).toHaveLength(1);
+    expect(card.querySelectorAll('button')).toHaveLength(1);
+    expect(card.querySelector('button')?.textContent).toContain('The crossing');
+    expect(card.querySelector('a button, button a')).toBeNull();
+    const link = card.querySelector('a[data-book-target]')!;
+    const origin = { section: 'chart', row: occurrence, target: link.getAttribute('data-book-target')! };
+    expect(restoreBookFocus(serial.ownerDocument.body as unknown as HTMLElement, visit, origin)).toBe(false);
+    expect(serial.ownerDocument.activeElement).toBe(link);
+  }
   expect(cards[0]!.textContent).toContain('開始連載');
   expect(cards[0]!.querySelector('time')?.getAttribute('datetime')).toBe(startedAt);
   expect(cards[0]!.textContent).toContain('1,234 章');

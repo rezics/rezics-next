@@ -217,7 +217,7 @@ export const Ready: Story = {
     await expect(
       await canvas.findByRole('link', { name: `${m.rw_realm_manage()} · ${m.rw_realm_community()}` }),
     ).toHaveAttribute('href', expect.stringContaining(`/realms/${realmId}/manage?section=community`));
-    await userEvent.click(canvas.getByRole('button', { name: m.realm_members_refresh() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.rm_window_refresh_page() }));
     await inspect(canvasElement);
     await expect(canvas.getByText('account-01', { exact: true })).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.realm_members_back() }));
@@ -244,6 +244,7 @@ export const ThreeWindowReturn: Story = {
     await userEvent.keyboard('{Escape}');
     await expect(canvas.getByRole('button', { name: /account-03/ })).toHaveFocus();
     await userEvent.click(await canvas.findByRole('button', { name: m.realm_members_more() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.rm_window_refresh_page() }));
     await expect(canvas.getByRole('button', { name: m.realm_members_previous() })).toBeVisible();
     await expect(canvas.getByRole('button', { name: m.realm_members_first() })).toBeVisible();
     expect(canvas.queryByRole('button', { name: m.realm_members_more() })).toBeNull();

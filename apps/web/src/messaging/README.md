@@ -32,7 +32,7 @@ Messages and the notification Inbox are independent destinations. A wide workspa
 the reader. The focusable reader group uses the admitted conversation title. Only the scrollable message list
 is a Message history region. Opening or filtering the directory never chooses a reader or advances a read marker.
 
-Search matches only the displayed name or group title in loaded rows. It stays in memory for the mounted visit,
+Directory search matches only the displayed name or group title in loaded rows. It stays in memory for the mounted visit,
 outside the URL, requests and storage. Unread uses positive unread counts on active memberships. To review shows
 incoming message requests and group invitations. Sent requests remain in All. Each filter preserves native row
 order within the existing sections. Load more and retry still use the native cursor, including with no matches.
@@ -49,6 +49,17 @@ The directory uses at most 120 Unicode code points from the latest message alrea
 open conversation. Pending requests show their direction and status. Only the request reader shows its first
 message. A closed conversation with readable history has no composer. Leaving a direct conversation requires
 confirmation.
+
+### Finding text in a conversation
+
+Find in conversation counts literal, case-insensitive occurrences in the loaded message bodies. It skips deleted
+messages, sender labels, pending attempts and drafts. Typing leaves the reader in place. Enter and Shift+Enter
+move forward and backward through matches and wrap at the ends. Return to the latest message moves to the newest
+available body. The existing foreground visibility rule still governs read markers.
+
+Only Load older messages extends the search into earlier pages. A selection follows its message ID and text
+offset through prepends and clears when that occurrence disappears. Closing the finder or replacing the reader,
+membership or session discards the query. The routed Find in Loaded History story covers this interaction.
 
 ### Request decisions
 
