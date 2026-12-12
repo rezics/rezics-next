@@ -52,7 +52,7 @@ export function CONTENT_EVENTS() {
           { additionalProperties: false },
         ),
         'com.rezics.content.watch.removed.v1': Type.Object(
-          { accountId: UUID, kind: Type.Union([Type.Literal('thread'), Type.Literal('board')]), watchId: UUID },
+          { accountId: UUID, kind: Type.Union([Type.Literal('thread'), Type.Literal('publication')]), watchId: UUID },
           { additionalProperties: false },
         ),
         'com.rezics.content.thread.reading-position.changed.v1': Type.Object({}, { additionalProperties: false }),

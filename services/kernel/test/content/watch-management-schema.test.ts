@@ -4,12 +4,19 @@ import { WatchManagementPageSchema } from '../../src/content/schemas.ts';
 
 const identity = {
   id: '00000000-0000-7000-8000-000000000001',
-  kind: 'board',
+  kind: 'publication',
   revision: 1,
   createdAt: '2026-11-04T00:00:00.000Z',
 };
 const command = { watchId: identity.id, kind: identity.kind, expectedRevision: identity.revision };
-const available = { ...identity, state: 'available', resourceId: identity.id, title: null, command };
+const available = {
+  ...identity,
+  state: 'available',
+  resourceId: identity.id,
+  title: null,
+  place: { placeId: identity.id, title: null },
+  command,
+};
 const unavailable = { ...identity, state: 'unavailable', command };
 const page = { viewer: { state: 'current', accountId: identity.id }, actions: { remove: 'available' } };
 

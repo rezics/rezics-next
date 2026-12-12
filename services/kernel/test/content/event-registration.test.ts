@@ -44,7 +44,9 @@ const fixtures = {
     watching: true,
     revision: 1,
   },
-  'com.rezics.content.watch.removed.v1': { accountId: actorId, kind: 'board', watchId: itemId },
+  'com.rezics.content.watch.removed.v1': { accountId: actorId, kind: 'publication', watchId: itemId },
+  'com.rezics.content.discussion-list.changed.v1': {},
+  'com.rezics.content.thread.read-frontier.changed.v1': {},
   'com.rezics.content.own-drafts.repaired.v1': {},
   'com.rezics.content.hosted-catalogue.locator-repaired.v1': {},
   'com.rezics.content.board.slow-mode.changed.v1': { boardId: containerId, intervalSeconds: 60 },
@@ -344,6 +346,13 @@ test.each(unknownTypes)('native registerEffects still refuses %s', (type) => {
 });
 
 const poisons: { event: CommandEvent; reason: 'unknown_type' | 'invalid_data' }[] = [
+  {
+    event: {
+      type: 'com.rezics.content.watch.removed.v1',
+      data: { accountId: actorId, kind: 'board', watchId: itemId },
+    },
+    reason: 'invalid_data',
+  },
   ...unknownTypes.map((type) => ({ event: { type, data: authored }, reason: 'unknown_type' as const })),
   ...entries.map(([type, data]) => ({
     event: { type, data: { ...data, body: 'must not enter an event payload' } },
