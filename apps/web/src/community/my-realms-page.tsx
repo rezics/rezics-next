@@ -136,7 +136,7 @@ export function MyRealmsPageView({
                 preload={false}
                 className={cn(
                   buttonVariants({ variant: kind === 'next' ? 'default' : 'outline' }),
-                  'h-auto min-h-11 min-w-11 max-w-full flex-auto whitespace-normal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:flex-initial',
+                  'h-auto min-h-11 min-w-11 max-w-full flex-auto whitespace-normal transition-colors focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring sm:flex-initial',
                 )}
                 onClick={(event) => {
                   if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
