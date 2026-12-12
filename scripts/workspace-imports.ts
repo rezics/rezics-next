@@ -22,7 +22,7 @@ type Tsconfig = {
   };
 };
 
-const sourceExtensions = new Set(['.ts', '.tsx', '.mts']);
+const sourceExtensions = new Set(['.ts', '.tsx', '.mts', '.cts']);
 const ignoredDirectories = new Set([
   'node_modules',
   'dist',

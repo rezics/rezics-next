@@ -76,9 +76,6 @@
     "tests/pages-layout.test.ts": {
       "wall": 0.7022
     },
-    "tests/workspace-imports.test.ts": {
-      "wall": 0.2786
-    },
     "tests/format.test.ts": {
       "wall": 5.1311
     },
