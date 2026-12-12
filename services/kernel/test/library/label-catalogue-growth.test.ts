@@ -174,10 +174,9 @@ test('native strict inputs, sparse raw pages, replay privacy and current read au
     value: restored.value,
   });
   const inspected = await f.inspect(actor.accountId);
-  for (const { row } of inspected.events.filter(({ row }) => row.type === 'com.rezics.library.label.changed.v1')) {
-    expect(row.type).toBe('com.rezics.library.label.changed.v1');
-    expect(Object.keys(row.data)).toEqual(['labelId']);
-  }
+  const events = inspected.events.filter(({ row }) => row.type === 'com.rezics.library.label.changed.v1');
+  expect(events.length).toBeGreaterThan(0);
+  for (const { row } of events) expect(row.data).toEqual({ labelId: expect.any(String) });
   for (const { row } of inspected.receipts) {
     expect(JSON.stringify(row.response)).not.toMatch(/First|Second|Renamed|Later|deletedAt|purgeAfter/);
   }

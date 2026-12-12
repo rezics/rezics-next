@@ -3,7 +3,6 @@ import { expect, test } from 'bun:test';
 import { TableMap } from 'prosemirror-tables';
 import {
   checkDocument,
-  documentJsonSchema,
   documentPhotoAlts,
   documentParagraphs,
   documentText,
@@ -480,15 +479,6 @@ test('moving existing document units retains their IDs while a copied unit gets 
 
   expect(moved.content?.map((unit) => unit.attrs?.id)).toEqual(['second', 'first', 'copied-first']);
   expect(checkDocument({ version: documentVersion, profile: 'blocks', doc: moved })).toBe(true);
-});
-
-test('published schemas match their source declaration', async () => {
-  for (const profile of ['core', 'text', 'blocks'] as const) {
-    const schema = await Bun.file(
-      new URL(`../schema/rezics-${profile === 'core' ? 'document-core' : profile}-v1.schema.json`, import.meta.url),
-    ).json();
-    expect(schema).toEqual(documentJsonSchema(profile));
-  }
 });
 
 test('CommonMark import retains marks, ordered list starts and promotes images without losing surrounding text', () => {

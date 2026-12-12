@@ -11,27 +11,30 @@ test('published watch pages distinguish available kinds and retain only personal
   expect(schema.properties.items.maxItems).toBe(20);
   expect(schema.properties.next.maxLength).toBe(4096);
   expect(schema.properties.viewer.required.slice().sort()).toEqual(['accountId', 'state']);
+  expect(schema.properties.viewer.properties.state.const).toBe('current');
   expect(schema.properties.actions.required).toEqual(['remove']);
+  expect(schema.properties.actions.properties.remove.enum.slice().sort()).toEqual(['available', 'denied']);
   const variants = schema.properties.items.items.anyOf;
-  expect(
-    variants.map((row: any) => [row.properties.state.const, row.properties.kind.const ?? row.properties.kind.enum]),
-  ).toEqual([
-    ['available', 'thread'],
-    ['available', 'publication'],
-    ['unavailable', ['thread', 'publication']],
-  ]);
-  for (const row of variants) expect(row.additionalProperties).toBe(false);
-  expect(Object.keys(variants[2].properties).sort()).toEqual([
-    'command',
-    'createdAt',
-    'id',
-    'kind',
-    'revision',
-    'state',
-  ]);
-  expect(variants[2].required.slice().sort()).toEqual(['command', 'createdAt', 'id', 'kind', 'revision', 'state']);
-  for (const row of variants.slice(0, 2))
-    expect(row.required).toEqual(expect.arrayContaining(['resourceId', 'title', 'place', 'command']));
+  expect(variants).toHaveLength(3);
+  const available = [];
+  const privateFields = ['command', 'createdAt', 'id', 'kind', 'revision', 'state'];
+  for (const row of variants) {
+    expect(row.additionalProperties).toBe(false);
+    expect(row.properties.revision.minimum).toBe(1);
+    expect(row.properties.createdAt.format).toBe('date-time');
+    expect(row.properties.id.pattern).toBeString();
+    expect(Object.keys(row.properties.command.properties).sort()).toEqual(['expectedRevision', 'kind', 'watchId']);
+    if (row.properties.state.const === 'available') {
+      available.push(row.properties.kind.const);
+      expect(row.required).toEqual(expect.arrayContaining(['resourceId', 'title', 'place', 'command']));
+    } else {
+      expect(row.properties.state.const).toBe('unavailable');
+      expect(row.properties.kind.enum.slice().sort()).toEqual(['publication', 'thread']);
+      expect(Object.keys(row.properties).sort()).toEqual(privateFields);
+      expect(row.required.slice().sort()).toEqual(privateFields);
+    }
+  }
+  expect(available.sort()).toEqual(['publication', 'thread']);
 });
 
 test('published watch selection, removal and publication-place CAS inputs remain explicit', () => {

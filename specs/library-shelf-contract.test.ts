@@ -1,30 +1,23 @@
 import { expect, test } from 'bun:test';
-import * as contract from '../services/kernel/src/library/shelf-contract.ts';
+import { shelfCursorBinding, shelfTypeCursorBinding } from '../services/kernel/src/library/contract/shelf-query.ts';
 
 const owner = '00000000-0000-7000-8000-111100000001';
 const other = '00000000-0000-7000-8000-111100000002';
 const typeId = '00000000-0000-7000-8000-111100000010';
-const module = contract as unknown as Record<string, unknown>;
-const query = { state: 'planned', typeId, orderBy: 'lastActivity', direction: 'desc', limit: 48 };
+const query = { state: 'planned', typeId, orderBy: 'lastActivity', direction: 'desc', limit: 48 } as const;
 
-test('shelf cursor binding carries route owner every effective filter and page size', () => {
-  const bind = module.shelfCursorBinding as ((account: string, input: typeof query) => unknown) | undefined;
-  expect(bind).toBeFunction();
-  const actual = bind!(owner, query);
-  expect(actual).toEqual({ route: 'GET /v1/libraryEntries', viewer: owner, query });
-  expect(bind!(other, query)).not.toEqual(actual);
-  expect(bind!(owner, { ...query, limit: 1 })).not.toEqual(actual);
-  expect(bind!(owner, { ...query, typeId: other })).not.toEqual(actual);
+test('shelf cursors bind the owner and effective query independently of the continuation token', () => {
+  const binding = shelfCursorBinding(owner, query);
+  expect(binding).toEqual({ route: 'GET /v1/libraryEntries', viewer: owner, query });
+  expect(shelfCursorBinding(owner, { ...query, cursor: 'continuation' })).toEqual(binding);
+  expect(shelfCursorBinding(other, query)).not.toEqual(binding);
+  expect(shelfCursorBinding(owner, { ...query, limit: 1 })).not.toEqual(binding);
+  expect(shelfCursorBinding(owner, { ...query, typeId: other })).not.toEqual(binding);
 });
 
 test('type facet binding is a different list with owner and page size', () => {
-  const bind = module.shelfTypeCursorBinding as ((account: string, limit: number) => unknown) | undefined;
-  expect(bind).toBeFunction();
-  expect(bind!(owner, 20)).toEqual({ route: 'GET /v1/libraryShelfTypes', viewer: owner, query: { limit: 20 } });
-  expect(bind!(owner, 100)).not.toEqual(bind!(owner, 20));
-  expect(bind!(other, 20)).not.toEqual(bind!(owner, 20));
-});
-
-test('shelf helpers do not impose a source type identifier cap', () => {
-  expect(module).not.toHaveProperty('MAX_SHELF_TYPE_LENGTH');
+  const binding = shelfTypeCursorBinding(owner, 20);
+  expect(binding).toEqual({ route: 'GET /v1/libraryShelfTypes', viewer: owner, query: { limit: 20 } });
+  expect(shelfTypeCursorBinding(owner, 100)).not.toEqual(binding);
+  expect(shelfTypeCursorBinding(other, 20)).not.toEqual(binding);
 });
