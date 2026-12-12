@@ -1,8 +1,7 @@
-import type { KernelClient } from '@rezics/client';
+import { isPlatformClosedError, type KernelClient } from '@rezics/client';
 import * as v from 'valibot';
-import { MediaProblem } from '../media/kernel';
 import type { SessionEnv } from '../session/client';
-import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
+import { discussionReaderSession } from './discussion-reader-session';
 
 const id = v.pipe(v.string(), v.regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u));
 const cursor = v.pipe(v.string(), v.maxLength(4096), v.regex(/^[!-~]+$/u));
@@ -37,14 +36,9 @@ export async function requestUnread(
   env: Partial<SessionEnv>,
   client: KernelClient,
 ): Promise<FrontierResult> {
-  try {
-    if (await prepareSession(request, env)) return { kind: 'denied' };
-  } catch (error) {
-    if (error instanceof MediaProblem && [401, 403, 404].includes(error.problem.status)) return { kind: 'denied' };
-    return { kind: 'unavailable' };
-  }
-  const authorization = viewerCredential(request);
-  if (!authorization || sessionSubject(request) !== data.viewerId) return { kind: 'denied' };
+  const session = await discussionReaderSession(request, env, data.viewerId);
+  if (session.kind !== 'ready') return { kind: session.kind };
+  const { authorization } = session;
   const endpoint = client.threads({ id: data.threadId })['read-frontier'];
   const fetch = { cache: 'no-store', redirect: 'manual', signal: request.signal } as const;
   try {
@@ -65,7 +59,8 @@ export async function requestUnread(
     if (result.status !== 200 || result.error) return { kind: 'unavailable' };
     const checked = v.safeParse(frontier, result.data);
     return checked.success ? { kind: 'ready', value: checked.output } : { kind: 'unavailable' };
-  } catch {
+  } catch (error) {
+    if (isPlatformClosedError(error)) return { kind: 'denied' };
     return { kind: data.intent ? 'uncertain' : 'unavailable' };
   }
 }

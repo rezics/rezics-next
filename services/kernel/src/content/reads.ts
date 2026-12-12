@@ -4227,22 +4227,22 @@ export async function readThreadPositionTargets(
     references,
     context,
     'position',
-    (value, thread, partition, protectedHead) => ({
-      protectedHead,
+    (value, thread, partition, exactHead) => ({
+      exactHead,
       title: value.threadTitle,
       kind: thread.thread_kind!,
       anchor: { partition, epoch: partition.epoch, position: partition.position },
     }),
   );
-  // Page decisions cannot carry a buyer benefit. Resolve only the exact protected target
-  // with the ordinary point reader, after both snapshots admitted its opening and ancestors.
+  // Only the point reader can apply a buyer benefit or confirm an erased ancestor's
+  // placeholder. Neither exception admits the opening or the saved target by itself.
   const confirmed = new Set<string>();
   for (const [key, candidate] of targets) {
-    if (candidate.protectedHead === null) {
+    if (candidate.exactHead === null) {
       confirmed.add(key);
       continue;
     }
-    const { threadId, postId, revisionId } = candidate.protectedHead;
+    const { threadId, postId, revisionId } = candidate.exactHead;
     const post = await readPostMetadata(dependencies, threadId, postId, context);
     if (post.anchor.epoch !== candidate.anchor.epoch) throw new ProblemError('partition_unavailable');
     if (!post.value) continue;
@@ -4269,7 +4269,7 @@ async function readPostReferenceContexts<T>(
     value: NoticePostContext,
     thread: Row,
     partition: Partition,
-    protectedHead: { threadId: string; postId: string; revisionId: string } | null,
+    exactHead: { threadId: string; postId: string; revisionId: string } | null,
   ) => T,
 ): Promise<ReadonlyMap<string, T>> {
   if (references.length > 200) throw new RangeError('At most 200 post references');
@@ -4377,9 +4377,9 @@ async function readPostReferenceContexts<T>(
               (!opening || opening.thread_id !== thread.id || opening.parent_id !== null || !permitted.has(opening))
             )
               continue;
-            // This exception selects a candidate for a separate exact read. It gives no
-            // authority to the opening, any ancestor, another target or a notification.
-            const protectedHead =
+            // An exception can only nominate this target for an independent metadata read.
+            // Notifications, the opening and all other positions keep their own decisions.
+            let exactHead =
               requireOpening &&
               context.actor.kind === 'account' &&
               post?.visibility === 'protected' &&
@@ -4396,11 +4396,26 @@ async function readPostReferenceContexts<T>(
               let current: Row | undefined = post;
               let complete = false;
               while (current && chain.length < 33 && !seen.has(current.id)) {
-                if (
-                  current.thread_id !== thread.id ||
-                  (!permitted.has(current) && !(protectedHead && current === post))
-                )
-                  break;
+                if (current.thread_id !== thread.id) break;
+                if (!permitted.has(current) && !(exactHead && current === post)) {
+                  // A reader may still reach a reply through a deleted public parent. Require
+                  // an intact published slot in this thread and recheck the entire chain below.
+                  if (
+                    !requireOpening ||
+                    context.actor.kind !== 'account' ||
+                    current === post ||
+                    current.id === thread.first_post_id ||
+                    current.board_id !== thread.board_id ||
+                    current.availability !== 'erased' ||
+                    current.visibility !== 'published' ||
+                    current.revision_restriction !== null ||
+                    post.availability !== 'available' ||
+                    (post.visibility !== 'published' && post.visibility !== 'protected') ||
+                    !post.head_id
+                  )
+                    break;
+                  exactHead = { threadId: thread.id, postId: post.id, revisionId: post.head_id };
+                }
                 seen.add(current.id);
                 chain.push(current);
                 // Ordinary post ancestry ends at a top-level post, which may be the opener.
@@ -4424,13 +4439,13 @@ async function readPostReferenceContexts<T>(
               signature(thread),
               opening && signature(opening),
               ...chain.map(signature),
-              protectedHead,
+              exactHead,
               realm,
               epochs,
             ]);
             const partition = anchors.get(partitionOf(route(thread.id)))!;
             contexts.set(`${reference.threadId}/${reference.postId ?? ''}`, {
-              value: project(value, thread, partition, protectedHead),
+              value: project(value, thread, partition, exactHead),
               witness,
             });
           }

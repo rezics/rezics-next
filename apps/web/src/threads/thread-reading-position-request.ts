@@ -1,6 +1,6 @@
-import type { KernelClient } from '@rezics/client';
+import { isPlatformClosedError, type KernelClient } from '@rezics/client';
 import type { SessionEnv } from '../session/client';
-import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
+import { discussionReaderSession } from './discussion-reader-session';
 
 export type DiscussionPosition = { state: 'none' | 'restart' } | { state: 'saved'; postId: string };
 export type PositionIntent = Readonly<{ postId: string | null; idempotencyKey: string }>;
@@ -39,9 +39,9 @@ export async function requestDiscussionPosition(
   env: Partial<SessionEnv>,
   client: KernelClient,
 ): Promise<PositionResult> {
-  if (await prepareSession(request, env)) return { kind: 'denied' };
-  const authorization = viewerCredential(request);
-  if (!authorization || sessionSubject(request) !== input.viewerId) return { kind: 'denied' };
+  const session = await discussionReaderSession(request, env, input.viewerId);
+  if (session.kind !== 'ready') return { kind: session.kind };
+  const { authorization } = session;
 
   const target = client.threads({ id: input.threadId })['reading-position'];
   const fetch = { cache: 'no-store', redirect: 'manual', signal: request.signal } as const;
@@ -63,7 +63,8 @@ export async function requestDiscussionPosition(
     if (data.state === 'saved' && isId(data.postId))
       return { kind: 'ready', position: { state: 'saved', postId: data.postId } };
     return { kind: 'unavailable' };
-  } catch {
+  } catch (error) {
+    if (isPlatformClosedError(error)) return { kind: 'denied' };
     return { kind: input.intent ? 'uncertain' : 'unavailable' };
   }
 }

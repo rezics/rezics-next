@@ -176,6 +176,11 @@ revision currently displayed, the other opens the reply revision originally acce
 that the question was unchanged at acceptance. A reader may also select visible prose in a single post and
 copy a short quotation with its revision link. Spoilers and interactive content cannot enter that selection.
 
+A writer can instead insert the selection into the reply editor. Up to 1,024 UTF-16 code units of visible
+prose become a plain block quote followed by the exact revision link and a place to continue writing.
+The first quotation can select the source as the reply parent. If the draft already targets another Post,
+the writer keeps that parent and the existing text. Inserting the quotation never sends the reply.
+
 After a confirmed submission, the current writer can open or copy a direct link to their reply even if it
 landed beyond this page. The writer stays in place. Previous follows real visits through up to eight known
 reply windows, including an exact post that led to the next page. End of discussion asks for the last
@@ -439,8 +444,10 @@ notification state, watches, follows, public activity or Library progress. The r
 account erasure. A single position read or update uses one account/thread key and bounded existing disclosure
 of the selected post and its ancestry.
 
-A timed-out save or clear can have reached the server. Retry preserves the same post, action and
-idempotency key, including when a retry encounters a rate limit. Once the write is acknowledged,
+If the reader loses access, the dialog discards both page histories. A session lookup failure before a
+save or clear leaves the server command unsent. A timeout after dispatch can leave delivery uncertain.
+Retry preserves the same post, action and idempotency key, including when a retry encounters a rate limit
+or a temporary session lookup failure. Once the write is acknowledged,
 a failed refresh needs only a new read. Changing the viewer or leaving the page retires the request.
 
 The Global discussion list and the Thread header offer the same private list of saved places. A signed-in reader
