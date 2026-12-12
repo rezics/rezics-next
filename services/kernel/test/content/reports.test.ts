@@ -103,7 +103,7 @@ beforeAll(async () => {
   const governance = await system.auth.issue({
     accountId: rows[0]!.account_id,
     clientId: system.auth.ordinaryClient.id,
-    scopes: ['access:grant', 'moderation:read_reports'],
+    scopes: ['access:grant', 'moderation:read_reports', 'thread:create'],
   });
   governanceBearer = governance.bearer;
   if (!governance.actor.scopes.includes('moderation:read_reports'))
