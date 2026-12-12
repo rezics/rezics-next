@@ -3,7 +3,7 @@
 ## Catalogue and ownership
 
 See [sidebar organization](../../apps/web/.storybook/README.md#sidebar-organization) for browsing and display titles
-and [source layout](../../apps/web/.storybook/README.md#source-layout) for story placement across Web, Auth, UI and Editor.
+and [source layout](../../apps/web/.storybook/README.md#source-layout) for story placement across Web, Auth, UI, Editor and Launcher.
 
 Lead with a populated, ordinary visit in the real shell. Reuse recordings and contract-shaped fakes across the
 journey. Vary records, images and relationships, including meaningful personal facts for signed-in readers.
@@ -31,7 +31,7 @@ Publish one URL per distinct outcome. Keep the recovered comparison at
 `patterns-shell-navigation`; product phone navigation and credential-device labels retain their semantic meaning.
 An explicit sheet presentation is a component behavior fixture, independent of preview width. Shared `PageStory`
 and `PatternStory` remain the production composition owners; story wrappers must inherit theme and available width.
-Source identity coverage is in `apps/web/tests/storybook-identities.test.ts`; publication coverage checks both built
+Source identity coverage is in `apps/web/tests/storybook-identities.test.ts`; publication coverage checks all three built
 indexes in `apps/web/tests/storybook-catalogue.test.ts`. A source delivery does not establish built-index, browser,
 smoke-scenario or physical-image acceptance; the combined catalogue verifier owns those checks.
 
@@ -84,15 +84,29 @@ changes and version diagnostics. Review codemod output and check IDs before land
 Use the repository's [verification workflow](verification.md) to select and record browser, visual and native checks.
 Add an external addon or service when a proven review or test requirement needs it.
 
+## Scenario ownership
+
+Start with the decision a reader can make, the interaction that changes the result and the owner that can
+demonstrate it. Link the existing story from Overview when several journeys need the same destination.
+A discovery Zone curates a field. A work encyclopedia has its own navigation and organizes a particular
+fictional world. Both can refer to the same Subjects. Subject pages own shared facts and credits, a Realm
+owns its discussions and Library owns personal progress. Preserve the issuing selection and return point
+across these boundaries. A demo may combine these visits without copying the destination into every feature.
+
 ## Collection size and layout
 
-In the default browsing story, populate the ordinary visible shelves, grids and lists with distinct records.
-Give each overflowing shelf enough items to reach its continuation at the supported desktop width. Show empty
-and sparse collections as separate states. For a collection that grows with account activity, membership or
-catalogue size, publish a sparse scenario and a large scenario in the same story family. Choose hundreds of distinct records for the large scenario and exercise
-several real page boundaries. Use the normal route or component and a contract-shaped producer fixture. The
-producer returns the requested window and a working continuation. Include varied row text, long identifiers,
-optional fields and the partial final page when those states affect the layout.
+Use a small cast of consistent records across the catalogue, details, search and signed-in views. Keep identity
+and relationships in the shared fixture or recording. Derive each response at its existing contract boundary.
+Choose enough distinct records for the visible layout, meaningful sort differences and reachable continuations.
+For a page of N rows, N + 1 exercises overflow and a short last page. Use 2N + 1 when a full intermediate
+page matters. A sparse page with a cursor and an exhausted page answer different questions. Exercise the
+actual continuation and return control. Keep hundreds of rows for a specific scale requirement such as
+virtualization, a distant cursor or compressed pagination. Generate those windows on demand in that scenario.
+
+Reuse existing media or deterministic placeholders for ordinary rows. Reserve new assets for an observable
+difference such as cropping, contrast or artwork inspection. Keep missing, unavailable and restricted media
+distinct where the product responds differently. Review and regression stories must work with repeatable
+inputs without depending on a random image service.
 
 Use pagination or virtualization to bound rendered rows. Check the amount of data fetched and retained separately
 from the number of mounted rows. A server cursor bounds a response. The consumer still decides whether each
@@ -240,17 +254,19 @@ the parser's call stack, the builder logs the module and Vite continues compilin
 When changing a prebundle dependency, verify a cold preview alongside the index and check the server log for
 dependency-triggered reloads.
 
-Start each catalogue from the worktree root on its own unused exact loopback port. Both launchers default to
-`127.0.0.1` without a tunnel. When running both catalogues, set Web's `STORYBOOK_UI_URL` to the same worktree's UI
-origin before starting Web. Web remains usable when the ref is unavailable.
+Start each catalogue from the worktree root on its own unused exact loopback port. The servers default to
+`127.0.0.1` without a tunnel. When composing custom ports, set Web's `STORYBOOK_UI_URL` and
+`STORYBOOK_LAUNCHER_URL` to the corresponding origins in the same worktree. Web also works on its own.
 
 ```sh
 CACHE_DIR="$PWD/.temp/storybook-cache/web" bun run --cwd apps/web storybook --host 127.0.0.1 --port 16497 --exact-port --ci
 # Or inspect the shared UI catalogue, using its own unused port:
 CACHE_DIR="$PWD/.temp/storybook-cache/ui" bun run --cwd packages/ui storybook --host 127.0.0.1 --port 16498 --exact-port --ci
+# Or open the standalone Launcher renderer:
+CACHE_DIR="$PWD/.temp/storybook-cache/launcher" bun run --cwd apps/launcher storybook --host 127.0.0.1 --port 16499 --exact-port --ci
 ```
 
-Both catalogues configure `@storybook/addon-mcp`. Connect using Streamable HTTP to the same worktree catalogue's
+Web, UI and Launcher configure `@storybook/addon-mcp`. Connect using Streamable HTTP to the same worktree catalogue's
 `/mcp`, for example `http://127.0.0.1:16497/mcp`. Initialize, list tools and read their installed descriptions.
 Check each readiness boundary on that server. CLI startup establishes listening, `/index.json` establishes index
 readiness, and a JSON manifest with local components, props and canonical stories establishes metadata readiness.
@@ -263,7 +279,7 @@ The canonical story index is at `http://127.0.0.1:16497/index.json`. For metadat
 `withStoryIds: true`. Pass returned IDs to `docs-show` or `docs-show-story`. If supported, use
 `storybookId: "local"` for local component and story reads.
 
-Web and UI enable `componentsManifest` and use `docgenServer: false` with an explicit `react-docgen` dependency.
+Web, UI and Launcher enable `componentsManifest` and use `docgenServer: false` with an explicit `react-docgen` dependency.
 Storybook 11 no longer installs builder docgen by default. The pinned renderer is patched to resolve JSX imports first,
 then extract props only for the selected component and declared subcomponents. Other JSX imports remain available
 for source examples without generating unused API payloads. This retains the complete catalogue, source imports,

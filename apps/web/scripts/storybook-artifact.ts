@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { hostname } from 'node:os';
 import { dirname, join, relative, sep } from 'node:path';
 import { lstat, mkdir, mkdtemp, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { childCatalogues, staticCatalogueUrls } from '../.storybook/catalogues.ts';
 
 const artifactSchema = 1;
 const artifactLimit = 2;
@@ -12,8 +13,8 @@ const remoteOwnerExpiryMs = 6 * 60 * 60_000;
 const modes = {
   'screenshot-test': ['storybook build --test --disable-telemetry --quiet; one Web site'],
   full: [
-    'web Storybook build --config-dir .storybook --quiet; STORYBOOK_UI_URL=./ui/',
-    'UI Storybook build --config-dir .storybook --quiet; accessibility probe removed',
+    'web Storybook build --config-dir .storybook --quiet',
+    ...childCatalogues.map(({ id }) => `${id} Storybook build --config-dir .storybook --quiet`),
   ],
 } as const;
 
@@ -205,6 +206,7 @@ export async function readStorybookArtifactIdentity(
     'apps/web/public',
     'fixtures/literature',
     'apps/auth/src',
+    ...(mode === 'full' ? ['apps/launcher/src', 'apps/launcher/.storybook', 'apps/launcher/assets'] : []),
   ]) {
     const absolute = join(root, path);
     if (path.includes('/')) await collectTree(root, absolute, files);
@@ -220,15 +222,14 @@ export async function readStorybookArtifactIdentity(
   await collectRootConfig(root, join(root, 'apps/web'), files);
   await collectRootConfig(root, join(root, 'apps/auth'), files);
   const manifests = ['apps/web/package.json', 'apps/auth/package.json'];
+  if (mode === 'full') {
+    await collectRootConfig(root, join(root, 'apps/launcher'), files);
+    manifests.push('apps/launcher/package.json');
+  }
   const seen = new Set<string>();
   while (manifests.length) {
     const manifestPath = manifests.shift()!;
-    const packageName =
-      manifestPath === 'apps/web/package.json'
-        ? undefined
-        : manifestPath === 'apps/auth/package.json'
-          ? undefined
-          : manifestPath.split('/').at(-2);
+    const packageName = manifestPath.startsWith('packages/') ? manifestPath.split('/').at(-2) : undefined;
     if (packageName && seen.has(packageName)) continue;
     if (packageName) seen.add(packageName);
     let manifest: unknown;
@@ -277,11 +278,13 @@ export async function readStorybookArtifactIdentity(
     mode,
     files: [...files].map(([path, contents]) => ({ path, contents })),
     configuration: {
-      STORYBOOK_DISABLE_COMPONENT_REF: env.STORYBOOK_DISABLE_COMPONENT_REF ?? '',
+      STORYBOOK_DISABLE_COMPONENT_REF: mode === 'full' ? '0' : (env.STORYBOOK_DISABLE_COMPONENT_REF ?? ''),
       ...(mode === 'full' && env.STORYBOOK_SOURCE_ONLY_PUBLICATION === '1'
         ? { STORYBOOK_SOURCE_ONLY_PUBLICATION: '1' }
         : {}),
-      STORYBOOK_UI_URL: mode === 'full' ? './ui/' : (env.STORYBOOK_UI_URL ?? ''),
+      ...(mode === 'full'
+        ? staticCatalogueUrls
+        : Object.fromEntries(childCatalogues.map(({ origin }) => [origin, env[origin] ?? '']))),
       STORYBOOK_DISABLE_TELEMETRY: mode === 'screenshot-test' ? '1' : (env.STORYBOOK_DISABLE_TELEMETRY ?? ''),
       REZICS_UI_ACCESSIBILITY_PROBE: '',
       CI: mode === 'screenshot-test' ? '1' : (env.CI ?? ''),
@@ -416,7 +419,11 @@ async function artifactMetadata(
   try {
     const index = await stat(join(directory, 'site', 'index.json'));
     if (!index.isFile()) return undefined;
-    if (mode === 'full' && !(await stat(join(directory, 'site', 'ui', 'index.json'))).isFile()) return undefined;
+    if (mode === 'full') {
+      for (const { id } of childCatalogues) {
+        if (!(await stat(join(directory, 'site', id, 'index.json'))).isFile()) return undefined;
+      }
+    }
   } catch (error) {
     if (errorCode(error) === 'ENOENT') return undefined;
     throw error;

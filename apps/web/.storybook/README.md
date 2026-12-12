@@ -1,24 +1,30 @@
 # Storybook review builds
 
-The published review site combines two Storybooks into one entry point. The web Storybook is at `/`; it lists the
-product stories by area. The UI Storybook is built once into `/ui/` and composed into the same sidebar through a relative ref.
-During development, the ref uses the UI dev server at `http://127.0.0.1:6007`.
-Set `STORYBOOK_UI_URL` to the own-worktree UI origin when using isolated ports; Web's local source remains available
-when the composed catalogue is offline.
+The published site combines three independent catalogues. Start each local server in its own terminal.
+Web can run alone. Set the matching URL on Web when using a different loopback port for a child catalogue.
+
+| Catalogue | Local command | Default port | Published path | Web override |
+| --- | --- | --- | --- | --- |
+| Web and Auth | `task storybook` | 6006 | `/` | |
+| UI Library and Editor | `task storybook:ui` | 6007 | `/ui/` | `STORYBOOK_UI_URL` |
+| Launcher | `task storybook:launcher` | 6008 | `/launcher/` | `STORYBOOK_LAUNCHER_URL` |
+
+The full build uses relative refs and includes each index once. Each standalone server has its own preview,
+styles, component manifest and local story IDs.
 Privacy contact appears at the bottom of the information sidebar on Home and Realm Home. In the catalogue,
 the link opens the standalone Auth preview in a new tab. The exact asset redirect serves `/auth/privacy-contact`,
 and the preview uses Auth's unavailable state for an unconfigured contact address.
 
 Page-only acceptance sets `STORYBOOK_DISABLE_COMPONENT_REF=1`; it exercises the Web page catalogue without requiring
-the separately served UI Library. Ordinary local review keeps the composed reference enabled.
+either child catalogue. Ordinary local review keeps the composed reference enabled.
 
 For an isolated worktree dev server, its local `/mcp` connection and component manifest, follow
 [Agent access](../../../docs/development/storybook.md#agent-access). The web preview supplies missing connected-story
-query context while preserving page and per-story providers. Both catalogues use the React docgen manifest
+query context while preserving page and per-story providers. The catalogues use the React docgen manifest
 generator with deferred prop extraction for selected components. Server startup, index readiness and manifest readiness are
 separate stages; select canonical component/story IDs through the installed MCP documentation tools.
 
-Both previews leave the initial viewport unset so Storybook opens at its responsive default. Viewport options are
+The previews leave the initial viewport unset so Storybook opens at its responsive default. Viewport options are
 manual choices; do not initialize an unregistered `responsive` option, which the installed Storybook resolves through
 its first available device before clearing it. Normal story opening must not traverse phone sizes.
 
@@ -64,10 +70,10 @@ Check the named consumer stories against the index when a graph lookup leaves ga
 For MCP, initialize the same dev server's `/mcp` endpoint and run `tools/list`. The pinned addon advertises
 `docs-list`, `docs-show`, `docs-show-story`, `stories-preview`, `stories-changed`,
 `stories-find-by-component`, `review-create` and `test-run`. Tool discovery is separate from tool readiness.
-Start UI first and check that `/iframe.html` and `/index.json` respond before starting Web. Check UI's
+Start the target child first and check that `/iframe.html` and `/index.json` respond before starting Web. Check UI's
 `/manifests/components.json` before asking Web for composed docs. In a composed MCP response,
-use the source ID returned by `docs-list` in the `storybookId` field for a follow-up read. The Web manager's
-`ui_` prefix is for composed browser URLs. UI's own CLI, MCP and index use the original story ID.
+use the source ID returned by `docs-list` in the `storybookId` field for a follow-up read. The Web manager adds `ui_` or `launcher_` to composed browser URLs.
+Use the original story ID with the child CLI, MCP server and index.
 If a composed read times out while extracting Web metadata, read `/manifests/components.json` directly to
 verify local metadata readiness. For Web-only MCP reads, start Web with `STORYBOOK_DISABLE_COMPONENT_REF=1`.
 
@@ -116,7 +122,8 @@ rendering and interaction contract apply, with the toolbar for viewport, theme a
 Give a host-owned interface a story named for its task, such as choosing a local file or recovering an
 installation. Its story can render the UI with fixtures for the host API. Use the host's own checks for the
 actual filesystem, window and system integration.
-Find the Launcher installation review under `Hosts/Launcher/Package Install Review`.
+Find the Launcher installation review under `Launcher → Packages → Install Review`.
+Launcher owns its renderer stories and in-memory host responses. Keep Electron integration checks in the host.
 [Storybook toolbars and globals](https://storybook.js.org/docs/11/essentials/toolbars-and-globals),
 [Storybook page stories](https://storybook.js.org/docs/11/writing-stories/build-pages-with-storybook).
 
@@ -200,7 +207,8 @@ Give each component one location and use its recognizable name in the leaf label
 ### Sidebar changes
 
 Set literal CSF `title` values and keep the sidebar order in `storySorts` in the [Web config](main.ts) and
-[UI config](../../../packages/ui/.storybook/main.ts). Both catalogues alphabetize titles within their ordered
+[UI config](../../../packages/ui/.storybook/main.ts) and [Launcher config](../../launcher/.storybook/main.ts).
+All three catalogues alphabetize titles within their ordered
 sections. The Web catalogue uses export order within a title. Set the explicit CSF `id` when a continuing
 story moves to a different title. [Storybook 11 sorting](https://storybook.js.org/docs/11/api/main-config/main-config-story-sorts),
 [Storybook permalinks](https://storybook.js.org/docs/11/configure/user-interface/sidebar-and-urls#permalinks).
@@ -214,7 +222,8 @@ browse from Overview, search by a public name and open the representative canvas
 Find an isolated component story beside its implementation, using the same basename (`cover.tsx` and
 `cover.stories.tsx`). This applies to app-local components, shared UI and shadcn primitives, and Editor components.
 For a story that mounts a route or exercises several connected components, start from the owning product feature:
-`apps/web/src/stories/<area>/<feature>/` for Web or `apps/auth/src/stories/account/<feature>/` for Auth. Shared
+`apps/web/src/stories/<area>/<feature>/` for Web, `apps/auth/src/stories/account/<feature>/` for Auth
+or `apps/launcher/src/renderer/stories/<feature>/` for Launcher. Shared
 package workflows live in their owning package under `src/stories/<feature>/`. Keep page and connected examples
 for the same feature together, including attached MDX and feature-only fixtures. Cross-feature preview helpers
 belong in the owning catalogue's `src/stories/support/`. Share fixture data through plain modules such as
@@ -234,9 +243,9 @@ as named exports in the same file. See the [sidebar organization](#sidebar-organ
 | Button            | `packages/ui/src/shadcn/button.stories.tsx`                              |
 | Rich-text editor  | `packages/editor/src/components/rich-text-editor.stories.tsx`            |
 
-From the sidebar back to source, look up the entry's `importPath` in that catalogue's `/index.json` (Web) or
-`/ui/index.json` (composed UI on the published site). For a new or relocated file, check its `stories` glob in the
-[Web config](main.ts) or [UI config](../../../packages/ui/.storybook/main.ts) and confirm it appears in the index.
+Find a story's `importPath` in `/index.json` (Web), `/ui/index.json` or `/launcher/index.json`. For a new or relocated file, check its `stories` glob in the
+[Web config](main.ts), [UI config](../../../packages/ui/.storybook/main.ts) or
+[Launcher config](../../launcher/.storybook/main.ts) and confirm it appears in the index.
 Storybook documents co-location and glob matching in its [story loading reference](https://storybook.js.org/docs/11/api/main-config/main-config-stories).
 
 Keep a feature's stories and attached MDX together when moving them. Update the affected imports, review links
@@ -255,7 +264,7 @@ From the repository root, run:
 bun run --cwd apps/web storybook:build
 ```
 
-The build generates web fixtures and route output, then builds both catalogues with the real CSS and generated
+The build generates web fixtures and route output, then builds all three catalogues with the real CSS and generated
 Paraglide output. It uses recorded or fake responses only. The accessibility probe remains excluded. The output is
 `apps/web/storybook-static/`; `build.json` records the full commit SHA, Storybook version and UTC build time. The
 manager title displays the short commit and build time. The build reports its total bytes and elapsed time.

@@ -1,8 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState, type ComponentProps } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
-import { CatalogInstallReview } from '../../../../../launcher/src/renderer/package-install-review';
-import launcherStyles from '../../../../../launcher/src/renderer/styles.css?inline';
+import { CatalogInstallReview } from './package-install-review';
 
 type ReviewApi = ComponentProps<typeof CatalogInstallReview>['api'];
 type Outcome = 'ready' | 'unavailable' | 'downloading';
@@ -82,7 +81,6 @@ function InstallReviewFixture({ outcome }: { outcome: Outcome }) {
   const [result, setResult] = useState<'installed' | 'closed'>();
   return (
     <main className="content">
-      <style>{launcherStyles}</style>
       <h1>Extensions</h1>
       <section className="section">
         <h2>Reading companion</h2>
@@ -107,7 +105,8 @@ function InstallReviewFixture({ outcome }: { outcome: Outcome }) {
 }
 
 const meta = {
-  title: 'Hosts/Launcher/Package Install Review',
+  title: 'Packages/Install Review',
+  id: 'hosts-launcher-package-install-review',
   component: InstallReviewFixture,
   args: { outcome: 'ready' },
   render: ({ outcome }) => <InstallReviewFixture key={outcome} outcome={outcome} />,

@@ -10,6 +10,7 @@ import { clientModuleSelectorEsm } from '../scripts/client-module-esm.ts';
 import { messageImports } from '../scripts/message-imports.ts';
 import { appMessagePlugin } from '../scripts/paraglide-vite.ts';
 import { webViteWalkClientOptimizeDeps } from '../tests/support/vite-dep-cache.ts';
+import { childCatalogues } from './catalogues.ts';
 import { browserRoutes } from './browser-routes.ts';
 import { staticDocgen } from './static-docgen.ts';
 import { storyKernelOrigin } from './kernel-origin.ts';
@@ -27,7 +28,12 @@ const preserveStoryLinks = (head = '') => `<script>${storyLinkScript}</script>${
 const componentRefs =
   process.env.STORYBOOK_DISABLE_COMPONENT_REF === '1'
     ? {}
-    : { ui: { title: 'UI Library', url: process.env.STORYBOOK_UI_URL ?? 'http://127.0.0.1:6007' } };
+    : Object.fromEntries(
+        childCatalogues.map(({ id, title, origin, port }) => [
+          id,
+          { title, url: process.env[origin] ?? `http://127.0.0.1:${port}` },
+        ]),
+      );
 
 // A fresh pass also catches deletions/renames and never trusts ignored output after a failed generation.
 const result = spawnSync('node', ['.storybook/generate-routes.ts'], { cwd: app, stdio: 'inherit' });
@@ -97,7 +103,6 @@ const config: StorybookConfig = {
         'Content',
         'Moderation',
         'Site Shell',
-        'Hosts',
         '*',
       ],
     },
