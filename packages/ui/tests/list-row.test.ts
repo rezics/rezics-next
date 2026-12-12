@@ -91,6 +91,15 @@ test('shelf selection, reading links and actions retain their own targets on des
 
       const card = page.getByRole('article');
       expect((await card.boundingBox())!.width).toBeLessThanOrEqual(120);
+      const surface = await card.evaluate((el) => {
+        const style = getComputedStyle(el);
+        return [style.backgroundColor, style.borderWidth, style.boxShadow];
+      });
+      expect(surface).toEqual(['rgba(0, 0, 0, 0)', '0px', 'none']);
+      const placeholder = card.locator('[data-slot="cover-placeholder-title"]');
+      const colour = await placeholder.evaluate((el) => getComputedStyle(el).color);
+      await page.evaluate(() => document.documentElement.classList.add('dark'));
+      expect(await placeholder.evaluate((el) => getComputedStyle(el).color)).toBe(colour);
       await activate(card.getByRole('link', { name: 'Series' }));
       await activate(card.getByRole('button', { name: 'Restart' }));
       expect(new URL(page.url()).hash).toBe('#series');
