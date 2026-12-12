@@ -88,7 +88,15 @@ function posts(
   };
 }
 
-test('one Character, one visible Realm and one linked work retain fixed read cost under independent growth', async () => {
+// Use a fresh check database per selected axis. With no selection the original
+// cumulative series stays available to expose interactions between populations.
+const axes = ['realms', 'inbound', 'revisions', 'posts', 'reactions'] as const;
+const selected = process.env.REZICS_CHARACTER_GROWTH_AXIS;
+if (selected !== undefined && !axes.some((axis) => axis === selected)) {
+  throw new TypeError('REZICS_CHARACTER_GROWTH_AXIS must specify exactly one of ' + axes.join(', '));
+}
+
+test('one Character, one visible Realm and one linked work retain fixed read cost as populations grow', async () => {
   const driver = await createCommunityDriver();
   const { owner, subjectOwner } = await driver.provision();
   const { system } = communityFixtureRuntime();
@@ -142,23 +150,27 @@ test('one Character, one visible Realm and one linked work retain fixed read cos
       (await db.admin.query<{ n: number }>(`SELECT count(*)::int AS n FROM ${from}`, [id])).rows[0]!.n;
     const initialRevision = await count('semantic.revision WHERE subject_id=$1', characterId);
     const series: ({
+      axis: (typeof axes)[number];
       name: string;
       key: string;
       from: string;
     } & ({ rows: NonNullable<Population['rows']> } | { works: true }))[] = [
       {
+        axis: 'realms',
         name: 'adopting Realms',
         key: characterId,
         from: 'community.publication_subject_candidate WHERE subject_id=$1',
         rows: ({ route: r }) => communities(route, characterId, r, owner.id),
       },
       {
+        axis: 'inbound',
         name: 'incoming work references',
         key: characterId,
         from: 'semantic.inbound_link WHERE subject_id=$1 AND present',
         works: true,
       },
       {
+        axis: 'revisions',
         name: 'revision history',
         key: characterId,
         from: 'semantic.revision WHERE subject_id=$1',
@@ -176,12 +188,14 @@ test('one Character, one visible Realm and one linked work retain fixed read cos
         }),
       },
       {
+        axis: 'posts',
         name: 'discussion openings',
         key: characterId,
         from: 'content.subject_thread WHERE subject_id=$1',
         rows: () => posts(route, characterId, targetRoute, owner.id, discussion.boardId, first.realm.realmId),
       },
       {
+        axis: 'reactions',
         name: 'votes on one discussion',
         key: discussion.id,
         from: 'content.reaction WHERE target_id=$1',
@@ -205,8 +219,12 @@ test('one Character, one visible Realm and one linked work retain fixed read cos
       },
     ];
     const errors: unknown[] = [];
+    expect(series.map((item) => item.axis)).toEqual([...axes]);
+    const populations = () => Promise.all(series.map((item) => count(item.from, item.key)));
     for (const axis of series) {
-      const initial = await count(axis.from, axis.key);
+      if (selected !== undefined && selected !== axis.axis) continue;
+      const original = await populations();
+      const initial = original[series.indexOf(axis)]!;
       try {
         const report = await checkGrowth(db, {
           name: `Character reuse with ${axis.name}`,
@@ -223,7 +241,9 @@ test('one Character, one visible Realm and one linked work retain fixed read cos
                 { name: `character ${axis.name}`, hotPartition: partitionOf(route), hotShare: 1, rows: axis.rows },
                 range,
               );
-            expect(await count(axis.from, axis.key)).toBe(initial + scale);
+            expect(await populations()).toEqual(
+              original.map((base, index) => base + (series[index] === axis ? scale : 0)),
+            );
           },
           operation,
         });
@@ -231,6 +251,8 @@ test('one Character, one visible Realm and one linked work retain fixed read cos
           'character-growth',
           JSON.stringify({
             axis: axis.name,
+            mode: selected === undefined ? 'cumulative' : 'isolated',
+            original,
             initial,
             samples: report.samples.map(({ scale, cost, seeding, statementRepetitions }) => ({
               scale,
