@@ -56,6 +56,7 @@ export function BookRatingStars({
   scale,
   state,
   locked = false,
+  uncertain = false,
   locale,
   returnTo,
   onSet,
@@ -65,6 +66,7 @@ export function BookRatingStars({
   scale?: RatingQuestion['scale'];
   state: RatingControlState;
   locked?: boolean;
+  uncertain?: boolean;
   locale: string;
   returnTo: string;
   onSet?: (units: number) => void;
@@ -91,7 +93,7 @@ export function BookRatingStars({
         <span
           key={star}
           data-slot="book-rating-star"
-          className="flex size-11 items-center justify-center"
+          className="flex aspect-square w-11 min-w-0 shrink items-center justify-center"
           aria-hidden="true"
         >
           {mark}
@@ -109,7 +111,7 @@ export function BookRatingStars({
         aria-pressed={units === choice}
         aria-label={m.subject_book_rate_stars({ stars: number.format(star) }, options)}
         className={cn(
-          'size-11 p-0 text-muted-foreground hover:bg-transparent sm:w-12',
+          'h-11 w-11 min-w-0 shrink p-0 text-muted-foreground hover:bg-transparent sm:w-12',
           portion > 0 && 'text-primary hover:text-primary',
         )}
         onPointerEnter={(event) => {
@@ -134,11 +136,11 @@ export function BookRatingStars({
     >
       {state.kind === 'signed-out' ? (
         <a
-          className="flex max-w-full flex-col items-center gap-1.5 rounded-md text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+          className="flex w-full max-w-full flex-col items-center gap-1.5 rounded-md text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
           href={websiteSignInHref(returnTo)}
           aria-label={m.subject_rating_control_signed_out({}, options)}
         >
-          <span className="flex max-w-full flex-wrap justify-center">{marks}</span>
+          <span className="flex w-full max-w-full justify-center">{marks}</span>
           <span className="text-sm">{label}</span>
         </a>
       ) : (
@@ -147,7 +149,7 @@ export function BookRatingStars({
             role="group"
             aria-label={label}
             onPointerLeave={() => setPreview(null)}
-            className="flex max-w-full flex-wrap justify-center text-muted-foreground"
+            className="flex w-full max-w-full justify-center text-muted-foreground"
           >
             {marks}
           </div>
@@ -156,7 +158,7 @@ export function BookRatingStars({
               ? m.subject_rating_control_preparing({}, options)
               : state.kind === 'unavailable'
                 ? m.subject_rating_control_unavailable({}, options)
-                : score === null
+                : uncertain || score === null
                   ? label
                   : bookRatingText(score, locale)}
           </p>

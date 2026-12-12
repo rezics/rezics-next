@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import type { View } from '@rezics/composition';
-import { expect, waitFor, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { BookAudienceProvider } from '../../features/pages/book-audience';
 import { book, bookEditions, bookId, bookRealm, bookSeries, bookSummary } from '../../kernel/fixtures/book-showcase';
 import { bookStorySubject, prepareBookShowcase, type BookScenario } from '../../kernel/fake/book-showcase';
@@ -20,12 +20,14 @@ export function BookStory({
   member = true,
   subject = 'book',
   realm = false,
+  reviewQuery,
 }: {
   state?: BookScenario;
   view?: View;
   member?: boolean;
   subject?: 'book' | 'edition' | 'series';
   realm?: boolean;
+  reviewQuery?: string;
 }) {
   const locale = getLocale();
   const prepareFixture = useCallback(() => prepareBookShowcase(state), [state]);
@@ -44,6 +46,9 @@ export function BookStory({
           recommendationHref: subjectViewHref(localized, locale, 'overview'),
         })
       : undefined;
+  const search = new URLSearchParams();
+  if (realm) search.set('realm', bookRealm);
+  if (view === 'reviews' && reviewQuery) search.set('q', reviewQuery);
   const page = (
     <BookAudienceProvider value={audience}>
       <PageStory
@@ -52,7 +57,7 @@ export function BookStory({
         visitor={member ? 'Signed In' : 'Signed Out'}
         accountId={member ? accounts.accounts[0]!.id : undefined}
         credentialMode={member ? 'session' : 'anonymous'}
-        path={`${subjectViewHref(localized, locale, view)}${realm ? `?realm=${bookRealm}` : ''}`}
+        path={`${subjectViewHref(localized, locale, view)}${search.size ? `?${search}` : ''}`}
         ratingsFixture={state === 'sparse' || state === 'short' ? 'subject-ratings-empty' : 'book-showcase-ratings'}
       />
     </BookAudienceProvider>
@@ -107,4 +112,16 @@ export async function bookReady(context: Context) {
   await expect(details?.querySelector('[data-slot="subject-facts"]')).not.toBeVisible();
   await expect(details?.querySelector('a[href*="/details"]')).toBeInTheDocument();
   await expect(context.canvasElement).not.toHaveTextContent(/unlabelled/i);
+}
+
+export async function visit(context: Context, view: View) {
+  const link = tabs(context.canvasElement).querySelector<HTMLAnchorElement>(`a[data-view="${view}"]`)!;
+  const overflow = link.closest('details');
+  if (overflow && !overflow.open) await userEvent.click(overflow.querySelector('summary')!);
+  await userEvent.click(link);
+  await atView(context, view);
+}
+export async function historyTo(context: Context, direction: 'back' | 'forward', view: View) {
+  window.history[direction]();
+  await atView(context, view);
 }

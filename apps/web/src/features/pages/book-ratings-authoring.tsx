@@ -1,4 +1,4 @@
-import { useContext, useId, type ContextType } from 'react';
+import { createContext, useContext, useId, type ContextType, type ReactNode } from 'react';
 import { Avatar, AvatarImage } from '@rezics/ui/shadcn/avatar';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
@@ -104,17 +104,78 @@ function BookReviewAuthoringAction({
   );
 }
 
-/** Present the current rating owner and review entry together on the literary Overview. */
-export function BookRatingsAuthoring(props: BookRatingsAuthoringProps) {
-  const { subjectId, locale, returnTo, avatarUrl } = props;
+const BookRatingContext = createContext<ReactNode>(null);
+
+/** The cover and the reviews share one command lifetime, including retries and reader changes. */
+export function BookRatingProvider({
+  subjectId,
+  locale,
+  returnTo,
+  children,
+}: Pick<BookRatingsAuthoringProps, 'subjectId' | 'locale' | 'returnTo'> & { children: ReactNode }) {
   const native = useContext(RatingsContext);
   const preview = useContext(RatingsPreviewContext);
   const control = useContext(RatingControlContext);
   const recover = useContext(RatingsRecoveryContext);
-  const headingId = useId();
   const personal = control?.subjectId === subjectId && control.locale === locale ? control : undefined;
   const data = preview === undefined ? native : preview;
   const question = data ? ('figures' in data ? suppliedRatingSources(data) : data).question : undefined;
+  const render = (rating: ReactNode) => {
+    const stars = rating ?? (
+      <BookRatingStars
+        state={{ kind: !question || question.kind === 'idle' ? 'unknown' : 'unavailable' }}
+        locale={locale}
+        returnTo={returnTo}
+      />
+    );
+    const content =
+      question && question.kind !== 'idle' ? (
+        <RatingSourceStatus
+          showLabel={false}
+          source="question"
+          locale={locale}
+          outcome={question}
+          owner={{ subject: subjectId }}
+          retry={recover ? () => recover('question') : undefined}
+        >
+          {stars}
+        </RatingSourceStatus>
+      ) : (
+        stars
+      );
+    return <BookRatingContext.Provider value={content}>{children}</BookRatingContext.Provider>;
+  };
+  if (!personal) return render(null);
+  return (
+    <SubjectRatingControl
+      bookStars
+      hideQuestionLabel
+      question={question?.kind === 'ready' ? question.value : undefined}
+      locale={locale}
+      own={personal.own}
+      returnTo={personal.returnTo}
+      session={personal.session}
+      subjectId={subjectId}
+      render={render}
+      {...(personal.binding ? { binding: personal.binding } : {})}
+      {...(personal.result !== undefined
+        ? { initialResult: personal.result }
+        : personal.failure
+          ? { initialFailure: true }
+          : {})}
+    />
+  );
+}
+
+export function BookPersonalRating() {
+  return useContext(BookRatingContext);
+}
+
+export function BookRatingsAuthoring(props: BookRatingsAuthoringProps) {
+  const { subjectId, locale, avatarUrl } = props;
+  const control = useContext(RatingControlContext);
+  const headingId = useId();
+  const personal = control?.subjectId === subjectId && control.locale === locale ? control : undefined;
   const options = { locale: locale as never };
   return (
     <OverviewSection
@@ -133,40 +194,8 @@ export function BookRatingsAuthoring(props: BookRatingsAuthoringProps) {
           </Avatar>
         ) : null}
         <div data-slot="book-ratings-actions" className="flex w-full min-w-0 flex-wrap items-start gap-x-7 gap-y-3">
-          <div className="min-w-0 max-w-sm">
-            {question?.kind === 'ready' && personal ? (
-              <SubjectRatingControl
-                bookStars
-                hideQuestionLabel
-                question={question.value}
-                locale={locale}
-                own={personal.own}
-                returnTo={personal.returnTo}
-                session={personal.session}
-                subjectId={subjectId}
-                {...(personal.binding ? { binding: personal.binding } : {})}
-                {...(personal.result !== undefined
-                  ? { initialResult: personal.result }
-                  : personal.failure
-                    ? { initialFailure: true }
-                    : {})}
-              />
-            ) : question && question.kind !== 'ready' && question.kind !== 'idle' ? (
-              <RatingSourceStatus
-                showLabel={false}
-                source="question"
-                locale={locale}
-                outcome={question}
-                owner={{ subject: subjectId }}
-                retry={recover ? () => recover('question') : undefined}
-              />
-            ) : (
-              <BookRatingStars
-                state={{ kind: question?.kind === 'idle' || question === undefined ? 'unknown' : 'unavailable' }}
-                locale={locale}
-                returnTo={returnTo}
-              />
-            )}
+          <div className="min-w-0 max-w-sm empty:hidden">
+            <BookPersonalRating />
           </div>
           <div className="min-w-0 max-w-sm">
             <BookReviewAuthoringAction {...props} session={personal?.session} />

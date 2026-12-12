@@ -1,5 +1,6 @@
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import type { CatalogueStressSeries } from '../../kernel/fixtures/book-catalogue-stress';
+import accounts from '../../kernel/recorded/accounts.json';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { subjectViewHref } from '../../subject/subject-href';
@@ -15,7 +16,9 @@ export function CatalogueStory({
 }) {
   return (
     <PageStory
-      visitor="Signed Out"
+      visitor="Signed In"
+      credentialMode="session"
+      accountId={accounts.accounts[0]!.id}
       previewNewTabs
       path={subjectViewHref(series, getLocale(), view)}
       ratingsFixture="subject-ratings-empty"

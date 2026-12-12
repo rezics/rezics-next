@@ -1,9 +1,11 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { ChevronDown } from 'lucide-react';
 import { ReadingDomainContext } from './reading-overview';
 import { FactRow, FactRows, FactValue } from './fact-rows';
 import { BookOverviewLead, bookCreditProperties } from './book-overview';
 import { cn } from '@rezics/ui/utils';
-import { BookRatingLink, WorkRatingHeadline } from './work-rating-headline';
+import { WorkRatingHeadline } from './work-rating-headline';
+import { BookPersonalRating } from './book-ratings-authoring';
 import { ReadingDate } from './reading-date';
 import { Members } from './member-list';
 import { ReactionSummary } from './reaction-summary';
@@ -149,7 +151,7 @@ type Options = {
   literaryOverview?: boolean;
   software?: SoftwareOverviewReading | undefined;
   gameLead?: ReturnType<typeof pageText> | undefined;
-  bookLead?: { body: ReactNode; edition: boolean } | undefined;
+  bookLead?: { body: ReactNode; edition: boolean; reader: ReactNode; menu: ReactNode } | undefined;
   propertyLabels?: Record<string, { labels?: Record<string, string> }> | undefined;
   headerActions?: ReactNode;
   editionTranslator?: EditionTranslatorScope;
@@ -496,6 +498,7 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
   if (literary && options.bookLead) {
     return (
       <BookOverviewLead
+        menu={options.bookLead.menu}
         identity={
           <>
             <h1
@@ -527,15 +530,22 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
         actions={
           <>
             {headerActions}
-            <BookRatingLink subjectId={subject.id} locale={options.locale} />
+            {options.bookLead.reader}
+            <details className="group hidden min-w-0 has-[[data-slot=subject-purchase]:not(:empty)]:block">
+              <NativeDisclosureSummary className="flex min-h-11 w-full cursor-pointer list-none items-center justify-center gap-2 rounded-md border px-3 py-2 text-center text-sm font-medium wrap-anywhere marker:content-none focus-visible:outline-2 focus-visible:outline-ring">
+                {m.subject_purchase_heading({}, { locale: options.locale as never })}
+                <ChevronDown aria-hidden="true" className="size-4 shrink-0 group-open:rotate-180" />
+              </NativeDisclosureSummary>
+              <SubjectPurchaseSlot
+                context={{ subjectId: subject.id, subjectType: subject.type, locale: options.locale }}
+                region="public"
+              />
+            </details>
+            <BookPersonalRating />
           </>
         }
       >
         {options.bookLead.body}
-        <SubjectPurchaseSlot
-          context={{ subjectId: subject.id, subjectType: subject.type, locale: options.locale }}
-          region="public"
-        />
         <CharacterRelationshipsSlot
           context={{ subjectId: subject.id, subjectType: subject.type, locale: options.locale, label: title }}
         />

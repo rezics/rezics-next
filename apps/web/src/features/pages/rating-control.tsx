@@ -2,7 +2,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Slider } from '@base-ui/react/slider';
 import { Field } from '@base-ui/react/field';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { voteDisplayNumber } from '../../ratings/question-contract';
 import type { QuestionBoundRatingInput, SubjectRatingFormHint } from './rating-actions';
@@ -181,6 +181,7 @@ export function RatingControlView({
           scale={question.scale}
           state={state}
           locked={pending || recovering}
+          uncertain={recovering}
           locale={locale}
           returnTo={returnTo}
           onSet={onSet}
@@ -578,7 +579,6 @@ type SubjectRatingControlProps = {
   subjectId: string;
   locale: string;
   returnTo: string;
-  question: RatingQuestion;
   session: 'unknown' | 'unavailable' | 'signed-out' | 'signed-in';
   own: SubjectOwnRating | undefined;
   binding?: SubjectPersonalLease;
@@ -587,7 +587,11 @@ type SubjectRatingControlProps = {
   hideQuestionLabel?: boolean;
   bookStars?: boolean;
   write?: RatingWrite;
-};
+} & (
+  | { question: RatingQuestion; render?: never }
+  // Keep the surrounding page mounted while a shared question is loading or retrying.
+  | { question: RatingQuestion | undefined; render: (control: ReactNode) => ReactNode }
+);
 
 export function SubjectRatingControl(props: SubjectRatingControlProps) {
   // Question and answer observations can change within a reader's lifetime. Only that lifetime owns private intent.
@@ -617,6 +621,7 @@ function MountedSubjectRatingControl({
   hideQuestionLabel = false,
   bookStars = false,
   write,
+  render,
 }: SubjectRatingControlProps) {
   const queryClient = useQueryClient();
   const mounted = useRef(true);
@@ -637,6 +642,7 @@ function MountedSubjectRatingControl({
   }, [initialFailure, initialResult, locale]);
   const [retryable, setRetryable] = useState(false);
   const [reading, setReading] = useState<RatingAnswerRecovery>({ kind: 'idle' });
+  if (!question) return render?.(null) ?? null;
   const state: RatingControlState =
     session === 'unknown'
       ? { kind: 'unknown' }
@@ -644,7 +650,12 @@ function MountedSubjectRatingControl({
         ? { kind: 'unavailable' }
         : session === 'signed-out'
           ? { kind: 'signed-out' }
-          : !binding || !binding.isCurrent() || own === undefined || own.reader !== binding.reader
+          : !binding ||
+              !binding.isCurrent() ||
+              binding.subjectId !== subjectId ||
+              binding.locale !== locale ||
+              own === undefined ||
+              own.reader !== binding.reader
             ? { kind: 'unknown' }
             : own.kind === 'unavailable'
               ? { kind: 'unavailable' }
@@ -752,7 +763,7 @@ function MountedSubjectRatingControl({
   };
 
   const original = retryable ? pendingCommand.current : null;
-  return (
+  const control = (
     <div className="min-w-0 space-y-3">
       <RatingControlView
         question={question}
@@ -782,4 +793,5 @@ function MountedSubjectRatingControl({
       )}
     </div>
   );
+  return render ? render(control) : control;
 }

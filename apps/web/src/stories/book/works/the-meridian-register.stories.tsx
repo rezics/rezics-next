@@ -19,7 +19,7 @@ import {
 import { atView, tabs } from '../../support/book-showcase-story';
 
 const meta = {
-  title: 'Book/Works/The Meridian Register',
+  title: 'Book/Works/Published and Web Novels',
   id: 'pages-book-catalogue-stress',
   parameters: {
     layout: 'fullscreen',
@@ -72,7 +72,7 @@ export const WebLightNovel = {
 
 export const WebChapterOneThousand: Story = {
   name: 'Interaction · nested windows and chapter 1,000',
-  tags: ['interaction'],
+  tags: ['!dev', 'interaction'],
   render: () => <CatalogueStory series={novelCatalogueStress} />,
   play: async (context) => {
     await WebLightNovel.play(context);
@@ -122,7 +122,7 @@ function chapterReturn(chapter: HTMLElement) {
 
 export const SharedChapterAndStandaloneVolume: Story = {
   name: 'Interaction · shared chapter and standalone volume',
-  tags: ['interaction'],
+  tags: ['!dev', 'interaction'],
   render: () => <CatalogueStory series={novelCatalogueStress} />,
   play: async (context) => {
     await atView(context, 'contents');
@@ -192,7 +192,7 @@ function volumeOrder(canvas: HTMLElement) {
 
 export const InlineChapterReturnsToPublishedWindow: Story = {
   name: 'Interaction · inline chapter returns to its published window',
-  tags: ['interaction'],
+  tags: ['!dev', 'interaction'],
   render: () => <CatalogueStory series={novelCatalogueStress} />,
   play: async (context) => {
     await atView(context, 'contents');

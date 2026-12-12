@@ -6,7 +6,7 @@ import { m } from '../../../paraglide/messages.js';
 import { BookStory, atView, tabs } from '../../support/book-showcase-story';
 
 const meta = {
-  title: 'Book/Works/Letters from the City Beyond the Last Tide',
+  title: 'Book/Works/Long Multilingual Titles',
   parameters: { layout: 'fullscreen' },
 } satisfies Meta;
 export default meta;
@@ -14,6 +14,17 @@ type Story = StoryObj<typeof meta>;
 
 export const Home: Story = {
   parameters: { __id: 'pages-library-books--long-multilingual-text' },
+  render: () => <BookStory state="long" />,
+  play: async (context) => {
+    await atView(context, 'overview');
+    const title = await within(context.canvasElement).findByRole('heading', { level: 1 });
+    await expect(title).toHaveTextContent(bookSummary(bookLong.id, getLocale()).label.value);
+  },
+};
+
+export const ExpandLongSynopsis: Story = {
+  name: 'Interaction · read the long synopsis alongside the cover controls',
+  tags: ['!dev', 'interaction'],
   render: () => <BookStory state="long" />,
   play: async (context) => {
     await atView(context, 'overview');

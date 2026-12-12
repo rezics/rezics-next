@@ -7,7 +7,8 @@ import type { CommunityEntry, SubjectCommunity } from '../src/features/pages/sub
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
-const { BookRatingsAuthoring } = await import('../src/features/pages/book-ratings-authoring');
+const { BookRatingProvider, BookRatingsAuthoring, BookPersonalRating } =
+  await import('../src/features/pages/book-ratings-authoring');
 const { bookStarUnits } = await import('../src/features/pages/book-rating-stars');
 const { RatingControlView } = await import('../src/features/pages/rating-control');
 const { GLOBAL, QUESTION } = await import('../src/features/pages/subject-ratings');
@@ -70,12 +71,15 @@ function renderAuthoring(session: 'signed-in' | 'signed-out', entry?: CommunityE
             }}
           >
             <SubjectCommunityContext.Provider value={community}>
-              <BookRatingsAuthoring
-                subjectId={subjectId}
-                subjectTitle="The Atlas of Borrowed Days"
-                locale="en"
-                returnTo={returnTo}
-              />
+              <BookRatingProvider subjectId={subjectId} locale="en" returnTo={returnTo}>
+                <BookPersonalRating />
+                <BookRatingsAuthoring
+                  subjectId={subjectId}
+                  subjectTitle="The Atlas of Borrowed Days"
+                  locale="en"
+                  returnTo={returnTo}
+                />
+              </BookRatingProvider>
             </SubjectCommunityContext.Provider>
           </RatingsContext.Provider>
         </RatingControlContext.Provider>
@@ -94,8 +98,13 @@ test('guests can sign in to rate or review the displayed Book', () => {
   });
   const document = renderedDocument(html);
   const links = Array.from(document.querySelectorAll('a[href^="/auth/sign-in?"]'));
-  expect(links).toHaveLength(2);
-  expect(links.some((link) => link.getAttribute('href')?.includes(encodeURIComponent(returnTo)))).toBe(true);
+  expect(links).toHaveLength(3);
+  const ratings = links.filter((link) => link.textContent?.includes('Rate this book'));
+  expect(ratings).toHaveLength(2);
+  for (const rating of ratings) {
+    expect(rating.getAttribute('href')).toContain(encodeURIComponent(returnTo));
+    expect(rating.querySelectorAll('[data-slot=book-rating-star]')).toHaveLength(5);
+  }
   expect(links.some((link) => link.textContent?.includes('Write a review'))).toBe(true);
 });
 

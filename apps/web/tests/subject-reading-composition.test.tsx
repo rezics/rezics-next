@@ -90,6 +90,18 @@ test('screen overview uses its released reader label and description instead of 
   expect(profile.textContent).not.toContain('schema:TVSeries');
 });
 
+test('a Realm-only Book does not show a site-wide rating under the cover or in reviews', async () => {
+  const { page } = readingOverviewExample('book');
+  const id = '0192f3a0-6c1e-7b2a-9d4e-000000000804';
+  const read = await renderPage(
+    { ...page, context: { id, population: { kind: 'realm', id, title: 'Literary Realm' } } },
+    sources,
+  );
+  expect(read.querySelector('[data-slot=book-cover-rail]')).not.toBeNull();
+  expect(read.getElementById('book-ratings-and-reviews')).not.toBeNull();
+  expect(read.querySelector('[data-slot=work-rating-headline], [data-slot=book-rating-stars]')).toBeNull();
+});
+
 for (const domain of ['book', 'game', 'anime'] as const) {
   test(`${domain} keeps public ratings and the signed-out rating action independent when a source fails`, async () => {
     const { page } = readingOverviewExample(domain);
@@ -104,6 +116,9 @@ for (const domain of ['book', 'game', 'anime'] as const) {
     const action = '[data-slot="rating-control-reserved"] a[href^="/auth/sign-in?"]';
     const signIn = `/auth/sign-in?return_to=${encodeURIComponent(overviewHref(page))}`;
     expect(ratings.querySelector(action)?.getAttribute('href')).toBe(signIn);
+    if (domain === 'book') {
+      expect(read.querySelector(`[data-slot="subject-primary-actions"] ${action}`)?.getAttribute('href')).toBe(signIn);
+    }
     const publicScore =
       domain === 'book'
         ? '[data-slot="review-list"] #work-ratings'
