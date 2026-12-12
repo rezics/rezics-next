@@ -775,7 +775,13 @@ renamed discussion keeps its redirect even if the former page has expired.
 The opening identity, bounded native reply order and opaque continuation stay intact. The composed author map contains
 only identities disclosed by available posts; unavailable authors remain unknown without a second account batch.
 Erased and withheld rows gain no author, date or document fields. Board/Realm context and unrelated editor adapters
-keep their existing readers; images, mentions, review context and activity come from this page response.
+keep their existing readers. Images, mentions, review context and activity come from this page response.
+
+The personal read still authenticates the current visitor on every request. A composed non-review page
+does not need a second thread read to discover that it has no author revision votes. Review pages and
+uncomposed readings request the existing proof. The server rechecks the thread ID, kind, author and available opening post
+before reading a single vote. Both read flags partition the personal query, along with the exact cursor
+and visible post IDs. A change of account or admission still retires the previous private result.
 
 Decision: the thread reader consumes installed root `ReadingPageResponse` projections `documentMedia`, `mentions`,
 `reviewContext` and `conversationActivity` directly. `receiveThreadDocumentMedia` binds only exact current-document

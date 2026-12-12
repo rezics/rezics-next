@@ -214,7 +214,7 @@ const pageReads: {
 const slugReads: { data: ReadData; work: ReturnType<typeof deferred<{ id: string; title: string | null }>> }[] = [];
 const readModule = await import('../src/threads/reads');
 const personalReads: {
-  data: { id: string; postIds: string[]; readReactions: boolean };
+  data: { id: string; postIds: string[]; readReactions: boolean; readReviewVotes: boolean };
   signal?: AbortSignal;
   work: ReturnType<typeof deferred<Awaited<ReturnType<(typeof readModule)['readThreadPersonal']>>>>;
 }[] = [];
@@ -232,7 +232,12 @@ const slugReader = spyOn(readModule, 'readThreadSlug').mockImplementation(({ dat
 const personalReader = spyOn(readModule, 'readThreadPersonal').mockImplementation(({ data, signal }) => {
   const work = deferred<Awaited<ReturnType<(typeof readModule)['readThreadPersonal']>>>();
   personalReads.push({
-    data: { id: data.id, postIds: [...data.postIds], readReactions: data.readReactions },
+    data: {
+      id: data.id,
+      postIds: [...data.postIds],
+      readReactions: data.readReactions,
+      readReviewVotes: data.readReviewVotes,
+    },
     signal,
     work,
   });
@@ -255,7 +260,7 @@ function setTestLocale(next: string, options: { reload?: boolean } = { reload: f
 const { sessionQuery } = await import('../src/session/query');
 const { Route } = await import('../src/routes/threads/$id_.$slug');
 const { Route: SlugRoute } = await import('../src/routes/threads/$id');
-const { threadPageQuery } = await import('../src/threads/thread-queries');
+const { needsThreadReviewVotes, threadPageQuery } = await import('../src/threads/thread-queries');
 const { rememberThreadSlug, rememberedThreadSlug } = await import('../src/threads/thread-href');
 const { m } = await import('../src/paraglide/messages.js');
 const actions = await import('../src/threads/actions');
@@ -668,7 +673,9 @@ test('a ready private page and pending personal result retire on readiness loss,
       expectPrivatePageHidden(page.host);
       await page.settlePersonal(0, personalFor(threadId, id(41)));
       expect(
-        page.client.getQueryCache().find({ queryKey: ['thread-personal', threadId, null, false, id(41)], exact: true }),
+        page.client
+          .getQueryCache()
+          .find({ queryKey: ['thread-personal', threadId, null, false, true, id(41)], exact: true }),
       ).toBeUndefined();
       expectPrivatePageHidden(page.host);
     } finally {
@@ -684,7 +691,7 @@ test('signed-in page and bounded personal data compose, including a null-CSRF re
     await page.settlePage(0, pageFor(threadId, { privateRead: true }));
     expect(page.host.textContent).toContain('Private page body disclosure');
     expect(personalReads).toHaveLength(1);
-    expect(personalReads[0]!.data).toEqual({ id: threadId, postIds: [], readReactions: false });
+    expect(personalReads[0]!.data).toEqual({ id: threadId, postIds: [], readReactions: false, readReviewVotes: true });
     await page.settlePersonal(0, personalFor(threadId, id(41)));
     expect(page.host.querySelector('input[name="idempotency_key"]')).not.toBeNull();
     expect(page.host.querySelector('[data-slot="document-body"]')).not.toBeNull();
@@ -846,7 +853,7 @@ test('removing and restoring an equal private cache value does not revive its re
 test('a removed personal result with equal values requires a new admitted bounded personal read', async () => {
   const threadId = id(128);
   const page = await mountRoute({ threadId, mode: 'session', session: signedIn() });
-  const queryKey = ['thread-personal', threadId, null, false, id(41)] as const;
+  const queryKey = ['thread-personal', threadId, null, false, true, id(41)] as const;
   try {
     await page.settlePage(0, pageFor(threadId, { privateRead: true }));
     await page.settlePersonal(0, personalFor(threadId, id(41)));
@@ -936,7 +943,7 @@ test('cache retirement hides obsolete page disclosure but keeps the dirty reply 
     expect(replyRegion!.hidden).toBe(true);
     expect(replyRegion!.querySelector('.ProseMirror')?.textContent).toContain('A retained reply draft');
     expect(replyRegion!.querySelector<HTMLInputElement>('input[name="idempotency_key"]')?.value).toBe(exactKey);
-    expect(page.client.getQueryData(['thread-personal', threadId, null, false, id(41)])).toBeUndefined();
+    expect(page.client.getQueryData(['thread-personal', threadId, null, false, true, id(41)])).toBeUndefined();
 
     const editorAfterRetirement = replyRegion!.querySelector('.ProseMirror');
     const refresh = threadRefreshButton(page.host);
@@ -1904,7 +1911,7 @@ test('cursor and locale changes retire the original mounted route before its old
     expect(page.host.textContent).toContain('Private page body disclosure');
     expect(personalReads).toHaveLength(1);
     const oldPersonalSignal = personalReads[0]!.signal;
-    const oldPersonalKey = ['thread-personal', threadId, 'first-cursor', false, id(41)] as const;
+    const oldPersonalKey = ['thread-personal', threadId, 'first-cursor', false, true, id(41)] as const;
     const nextCursorNavigation = page.router.navigate({ href: `/threads/${threadId}/${slug}?cursor=next-cursor` });
     page.setOperation(nextCursorNavigation);
     await until(() => pageReads.length >= 2, 'the next-cursor page read');
@@ -2188,6 +2195,16 @@ test('an old expected-slug redirect is not remembered or navigated after the rou
   }
 });
 
+test('only the current composed discussion can omit the private review lookup', async () => {
+  const { authoredReadingPage } = await import('../src/kernel/fake/thread-reading-page');
+  const page = pageFor(id(809), { privateRead: true });
+  expect(needsThreadReviewVotes(undefined)).toBe(true);
+  expect(needsThreadReviewVotes(page)).toBe(true);
+  const composed = authoredReadingPage(page.thread);
+  expect(needsThreadReviewVotes({ thread: { ...page.thread, kind: 'discussion' }, composed })).toBe(false);
+  expect(needsThreadReviewVotes({ thread: { ...page.thread, kind: 'review' }, composed })).toBe(true);
+});
+
 test('mounted composed advice keeps denied actions inert, seeds watch and slow mode, and retires with its viewer', async () => {
   const { authoredReadingPage } = await import('../src/kernel/fake/thread-reading-page');
   for (const [index, actionState] of (['unavailable', 'denied', 'available'] as const).entries()) {
@@ -2244,9 +2261,15 @@ test('mounted composed advice keeps denied actions inert, seeds watch and slow m
         threadId,
         cursor,
         false,
+        false,
         id(41),
       ]);
-      expect(personalReads[0]!.data).toEqual({ id: threadId, postIds: [], readReactions: false });
+      expect(personalReads[0]!.data).toEqual({
+        id: threadId,
+        postIds: [],
+        readReactions: false,
+        readReviewVotes: false,
+      });
       await route.settlePersonal(0, personalFor(threadId, id(41)));
       expect(route.host.textContent).toContain('Composed private author');
       expect(route.host.textContent).toContain(m.thread_watch_watching());

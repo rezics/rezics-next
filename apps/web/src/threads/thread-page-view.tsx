@@ -52,7 +52,7 @@ import {
 import { QueryClientContext, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { m } from '../paraglide/messages.js';
 import { deLocalizeUrl, extractLocaleFromUrl, getLocale } from '../paraglide/runtime.js';
-import { threadPageQuery, threadPersonalQuery } from './thread-queries';
+import { needsThreadReviewVotes, threadPageQuery, threadPersonalQuery } from './thread-queries';
 import {
   rememberThreadSlug,
   threadCommentsHref,
@@ -330,7 +330,11 @@ export function ThreadPage() {
     void router.invalidate({ filter: (match) => match.routeId === Route.id });
   }, [activeAdmission.id, rereadForSession, routeLoading, router]);
   const page = activePage;
-  const personalOptions = useMemo(() => threadPersonalQuery(id, cursor, postIds), [id, cursor, postIds]);
+  const readReviewVotes = needsThreadReviewVotes(page);
+  const personalOptions = useMemo(
+    () => threadPersonalQuery(id, cursor, postIds, { readReviewVotes }),
+    [id, cursor, postIds, readReviewVotes],
+  );
   const personalAttempt = useMemo(() => {
     if (!caller || caller.isRetired()) return undefined;
     try {
