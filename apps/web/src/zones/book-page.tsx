@@ -574,21 +574,7 @@ function serialOpening(row: Record<string, unknown>, workId: string, locale: Loc
     chapter.releasedAt !== row.startedAt
   )
     return;
-  const reader = bookChapterReader(chapter, locale);
-  if (!reader) return;
-  return {
-    occurrence: reader.selection.occurrenceId,
-    link: (
-      <a
-        href={reader.href}
-        data-book-target={reader.targetKey}
-        className="mt-1 min-h-11 flex-col justify-center gap-0.5 rounded-sm text-primary underline-offset-4 hover:underline"
-      >
-        <span className="text-xs font-medium">{m.book_reader_open_chapter({}, { locale })}</span>
-        <bdi className="line-clamp-2 max-w-full">{reader.title}</bdi>
-      </a>
-    ),
-  };
+  return bookChapterReader(chapter, locale);
 }
 
 function BookFeedScope({ context, node, read }: { context: BookContext; node: string; read: BookFeedRead }) {
@@ -728,12 +714,12 @@ function BookFeed(props: Record<string, unknown>) {
       const opening = read.order === 'newSerials' ? serialOpening(row, work.workId, locale) : undefined;
       if (read.order === 'newSerials' && !opening) return null;
       return (
-        <li key={work.workId} data-book-row={opening?.occurrence} className="min-w-0">
+        <li key={work.workId} data-book-row={opening?.selection.occurrenceId} className="min-w-0">
           <CoverCard
             secondary={
               <>
                 {evidence}
-                {opening?.link}
+                {opening && <BookChapterTarget onCover reader={opening} workTitle={work.title} />}
               </>
             }
             href={workHref(context, node, work.workId)}

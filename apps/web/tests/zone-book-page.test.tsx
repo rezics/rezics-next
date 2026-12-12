@@ -503,6 +503,20 @@ test('Book cards keep first listing, main-story start and completion dates disti
   ]);
   const cards = serial.querySelectorAll('[data-slot="cover-card-secondary"]');
   expect(cards).toHaveLength(2);
+  for (const [index, card] of [...cards].entries()) {
+    const row = card.closest('[data-book-row]')!;
+    const occurrence = index === 0 ? concept : work;
+    expect(row.getAttribute('data-book-row')).toBe(occurrence);
+    expect(row.querySelectorAll('a[data-slot="cover-card-title"]')).toHaveLength(1);
+    expect(card.querySelectorAll('a')).toHaveLength(1);
+    expect(card.querySelectorAll('button')).toHaveLength(1);
+    expect(card.querySelector('button')?.textContent).toContain('The crossing');
+    expect(card.querySelector('a button, button a')).toBeNull();
+    const link = card.querySelector('a[data-book-target]')!;
+    const origin = { section: 'chart', row: occurrence, target: link.getAttribute('data-book-target')! };
+    expect(restoreBookFocus(serial.ownerDocument.body as unknown as HTMLElement, visit, origin)).toBe(false);
+    expect(serial.ownerDocument.activeElement).toBe(link);
+  }
   expect(cards[0]!.textContent).toContain('開始連載');
   expect(cards[0]!.querySelector('time')?.getAttribute('datetime')).toBe(startedAt);
   expect(cards[0]!.textContent).toContain('1,234 章');
