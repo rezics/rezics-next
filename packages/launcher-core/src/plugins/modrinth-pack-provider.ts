@@ -11,6 +11,18 @@ import type { ModrinthPacks, ModrinthPackUpdateTarget } from './modrinth-pack.ts
 
 const archiveHost = 'cdn.modrinth.com';
 const pageSize = 25;
+const maxVersions = 4096;
+const maxCachedProjects = 4;
+const maxCachedBytes = 2 * 1024 * 1024;
+const browseLifetime = 30_000;
+const oversizedCatalog =
+  'This Modrinth pack exceeds the browsing limit of 5 MiB or 4,096 releases. Download its .mrpack file from Modrinth and import it locally.';
+
+type BrowseEntry = {
+  releases: Promise<ModrinthPackRelease[]>;
+  expires: number;
+  bytes: number;
+};
 const maxOffset = 10_000;
 const stagedName = /^pack-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u;
 const id = v.pipe(v.string(), v.regex(/^[a-zA-Z0-9]{1,32}$/u));
@@ -141,12 +153,14 @@ function stageError(error: unknown, message: string) {
 
 export class ModrinthPackProvider {
   private readonly downloadRoot: string;
+  private readonly browsing = new Map<string, BrowseEntry>();
   private startup: Promise<void> | undefined;
 
   constructor(
     dataDir: string,
     private readonly requests: ModrinthRequests,
     private readonly packs: Pick<ModrinthPacks, 'inspect'>,
+    private readonly now: () => number = () => performance.now(),
   ) {
     this.downloadRoot = join(dataDir, 'modrinth-pack-downloads');
   }
@@ -170,19 +184,79 @@ export class ModrinthPackProvider {
     return { items, nextCursor: nextCursor(start, items.length, page.total_hits) };
   }
 
-  async list(projectId: string, cursor?: string): Promise<Page<ModrinthPackRelease>> {
+  async list(projectId: string, cursor?: string, signal?: AbortSignal): Promise<Page<ModrinthPackRelease>> {
+    signal?.throwIfAborted();
     const start = offset(cursor);
     const canonicalId = checked(id, projectId);
-    await this.requireProject(canonicalId);
-    const url = new URL(`${modrinthApi}/project/${canonicalId}/version`);
-    url.searchParams.set('include_changelog', 'false');
-    const versions = checked(v.pipe(v.array(version), v.maxLength(4096)), await this.requests.metadata(url));
-    if (versions.some((item) => item.project_id !== canonicalId)) {
-      throw new Error('Modrinth returned releases for a different project.');
-    }
-    const releases = versions.filter((item) => item.status === 'listed' && preferredArchive(item));
-    const items = releases.slice(start, start + pageSize).map(releaseView);
+    const releases = await this.browse(canonicalId, signal);
+    signal?.throwIfAborted();
+    // The page and its nested arrays belong to the caller.
+    const items = structuredClone(releases.slice(start, start + pageSize));
     return { items, nextCursor: nextCursor(start, items.length, releases.length) };
+  }
+
+  private async browse(projectId: string, signal?: AbortSignal) {
+    // Cancellable reads own their request. They must not cancel or wait on another caller's transfer.
+    if (signal) return this.fetchReleases(projectId, signal);
+    const now = this.now();
+    for (const [key, entry] of this.browsing) {
+      if (entry.expires <= now) this.browsing.delete(key);
+    }
+    const cached = this.browsing.get(projectId);
+    if (cached) {
+      this.browsing.delete(projectId);
+      this.browsing.set(projectId, cached);
+      return cached.releases;
+    }
+    const current: BrowseEntry = { releases: this.fetchReleases(projectId), expires: now + browseLifetime, bytes: 0 };
+    this.browsing.set(projectId, current);
+    this.trimBrowsing();
+    try {
+      const releases = await current.releases;
+      if (this.browsing.get(projectId) === current) {
+        current.bytes = Buffer.byteLength(JSON.stringify(releases));
+        if (current.bytes > maxCachedBytes) this.browsing.delete(projectId);
+        else this.trimBrowsing();
+      }
+      return releases;
+    } catch (error) {
+      if (this.browsing.get(projectId) === current) this.browsing.delete(projectId);
+      throw error;
+    }
+  }
+
+  private trimBrowsing() {
+    let bytes = 0;
+    for (const entry of this.browsing.values()) bytes += entry.bytes;
+    for (const [key, entry] of this.browsing) {
+      if (this.browsing.size <= maxCachedProjects && bytes <= maxCachedBytes) break;
+      bytes -= entry.bytes;
+      this.browsing.delete(key);
+    }
+  }
+
+  private async fetchReleases(projectId: string, signal?: AbortSignal) {
+    const url = new URL(`${modrinthApi}/project/${projectId}/version`);
+    url.searchParams.set('include_changelog', 'false');
+    let data: unknown;
+    try {
+      await this.requireProject(projectId, signal);
+      signal?.throwIfAborted();
+      data = await this.requests.metadata(url, signal);
+    } catch (error) {
+      signal?.throwIfAborted();
+      // getJson stops the decoded stream at 5 MiB before parsing.
+      if (error instanceof Error && error.message === 'The catalog response is too large.')
+        throw new Error(oversizedCatalog);
+      throw error;
+    }
+    signal?.throwIfAborted();
+    if (Array.isArray(data) && data.length > maxVersions) throw new Error(oversizedCatalog);
+    const versions = checked(v.array(version), data);
+    if (versions.some((item) => item.project_id !== projectId))
+      throw new Error('Modrinth returned releases for a different project.');
+    // Retain only public display fields. Staging always rechecks the project and exact version separately.
+    return versions.filter((item) => item.status === 'listed' && preferredArchive(item)).map(releaseView);
   }
 
   recover(): Promise<void> {

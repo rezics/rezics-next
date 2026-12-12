@@ -34,14 +34,20 @@ export function HostedReleaseActivationView({
   const { review, progress, receipt } = state;
   const openingBookHref = visit.openingBookHref;
   const reason = state.error?.reason;
-  const blocked = reason === 'catalogue_not_public' && review.manuscriptOpening ? undefined : reason;
+  let blocked = copy.blocked;
+  if (reason === 'chapter_not_eligible')
+    blocked = openingBookHref ? m.studio_point_manuscript_unavailable({}, { locale }) : copy.chapter_not_eligible;
+  if (reason === 'catalogue_not_public') {
+    if (!review.manuscriptOpening) blocked = copy.catalogue_not_public;
+    else if (openingBookHref) blocked = copy.privateOpening;
+  }
   const status = {
     review: copy.review,
     checking: state.paused ? copy.paused : copy.checking,
     ready: copy.ready,
     restart: copy.restart,
     unknown: copy.unknown,
-    blocked: openingBookHref ? copy.privateOpening : blocked ? copy[blocked] : copy.blocked,
+    blocked,
     activated: copy.activated,
   }[state.phase];
   const readback = {
@@ -108,7 +114,7 @@ export function HostedReleaseActivationView({
           tabIndex={-1}
           className="max-w-prose rounded-sm outline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
         >
-          {openingBookHref ? manuscriptCopy[locale].opening : status}
+          {openingBookHref ? manuscriptCopy[locale].visibility : status}
         </h3>
         <p
           role={['unknown', 'blocked', 'restart'].includes(state.phase) ? 'alert' : 'status'}

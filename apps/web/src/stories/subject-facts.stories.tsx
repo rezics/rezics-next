@@ -186,6 +186,32 @@ export const Conflict: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await submitFields(canvasElement);
     await waitFor(() => expect(canvas.getAllByText(m.correction_stale())).toHaveLength(2));
+    const date = pickText(definitions.release.properties['schema:datePublished'].labels, getLocale()).text;
+    const language = pickText(definitions.release.properties['schema:inLanguage'].labels, getLocale()).text;
+    const board = within(canvas.getByRole('region', { name: m.facts_result_board() }));
+    const open = board.getByRole('button', { name: m.rwfactboard_open({ field: date }) });
+    open.focus();
+    await userEvent.keyboard('{Enter}');
+    const dateField = within(canvas.getByRole('region', { name: date }));
+    await expect(dateField.getByText(m.facts_private(), { exact: false, selector: '[data-fact-holder]' })).toHaveFocus();
+    const year = dateField.getByRole('textbox', { name: m.correction_year() });
+    await userEvent.clear(year);
+    await userEvent.type(year, '1947');
+    const next = dateField.getByRole('button', {
+      name: m.rwfactboard_next({ field: `${language} · ${m.facts_selected_value({ number: 1 })}` }),
+    });
+    next.focus();
+    await userEvent.keyboard('{Enter}');
+    const other = within(canvas.getByRole('region', { name: language }));
+    await expect(other.getByText(m.facts_private(), { exact: false, selector: '[data-fact-holder]' })).toHaveFocus();
+    await expect(other.getAllByRole('textbox', { name: m.correction_value() })[0]!).toHaveValue('de');
+    const back = other.getByRole('button', { name: m.rwfactboard_return() });
+    back.focus();
+    await userEvent.keyboard('{Enter}');
+    const review = within(canvas.getByRole('region', { name: m.facts_review_title() }));
+    await expect(review.getByRole('heading', { name: language, level: 3 })).toHaveFocus();
+    await expect(year).toHaveValue('1947');
+    await expect(canvas.getByRole('button', { name: m.facts_submit() })).toBeDisabled();
   },
 };
 export const Invalid: Story = {

@@ -4,6 +4,7 @@
   "version": "1.0.0",
   "name": "Starlight Loader",
   "description": "Adds ordered .pak management for the Starlight extension. Reads and updates the enabled list in Mods/loader.json.",
+  "dependencies": [{ "id": "example.starlight", "version": "^1.0.0" }],
   "contributes": {
     "loaders": [
       {

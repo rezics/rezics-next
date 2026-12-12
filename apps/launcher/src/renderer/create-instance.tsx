@@ -7,6 +7,8 @@ import { useCallback, useId, useState } from 'react';
 import { bundledLocalImports, type LocalImportOptions, type LocalImportPaths } from '../plugins/builtin-plugins';
 import type { DesktopApi, Picker } from '../shared/desktop';
 import { Failure, Pending, useAction } from './actions';
+import { LibraryImport } from './library-import';
+import { useImportCollection, type ImportLibrary } from './import-collection';
 import { InstanceNameField, InstanceSubjectField, PathField } from './instance-fields';
 
 const gameKinds = [
@@ -18,18 +20,28 @@ export function ImportGame({
   api,
   done,
   cancel,
+  initialKind,
+  batchMode,
+  library,
+  destination,
 }: {
   api: DesktopApi;
+  library: ImportLibrary;
+  destination: string | undefined;
   done: (instance: Instance) => void;
   cancel: () => void;
+  initialKind?: LocalInstanceInput['kind'] | undefined;
+  batchMode?: boolean | undefined;
 }) {
   const fields = useId();
+  const collection = useImportCollection(destination, library);
   const [name, setName] = useState('');
-  const [kindOfGame, setKindOfGame] = useState<LocalInstanceInput['kind']>(gameKinds[0]?.value ?? 'local');
+  const [kindOfGame, setKindOfGame] = useState<LocalInstanceInput['kind']>(initialKind ?? 'local');
+  const [showScan, setShowScan] = useState(false);
   const [paths, setPaths] = useState<LocalImportPaths>({});
   const [options, setOptions] = useState<LocalImportOptions>({});
   const [subjectId, setSubjectId] = useState('');
-  const [showBatch, setShowBatch] = useState(false);
+  const [showBatch, setShowBatch] = useState(batchMode ?? false);
   const action = useAction();
   const { executable } = paths;
   const localImport = bundledLocalImports.find(({ kind }) => kind === kindOfGame);
@@ -70,52 +82,73 @@ export function ImportGame({
     });
   }
 
+  const finish = collection?.finish ?? cancel;
+  if (showScan)
+    return <LibraryImport api={api} collection={collection} back={() => setShowScan(false)} done={finish} />;
   const batch = localImport?.batch;
   if (showBatch && batch) {
-    return <batch.Component api={api} back={() => setShowBatch(false)} done={cancel} />;
+    return (
+      <batch.Component
+        api={api}
+        collection={collection}
+        back={batchMode ? cancel : () => setShowBatch(false)}
+        done={finish}
+      />
+    );
   }
 
   return (
     <section className="form-panel" aria-labelledby="create-heading">
       <header className="section-heading">
-        <h1 id="create-heading">Import a game</h1>
-        {batch && (
-          <Button variant="outline" disabled={action.pending} onClick={() => setShowBatch(true)}>
-            {batch.label}
-          </Button>
-        )}
+        <h1 id="create-heading">
+          {initialKind && localImport ? 'Import a ' + localImport.label.toLowerCase() : 'Import a game'}
+        </h1>
+        <div className="actions">
+          {!initialKind && (
+            <Button variant="outline" disabled={action.pending} onClick={() => setShowScan(true)}>
+              Scan a folder
+            </Button>
+          )}
+          {batch && (
+            <Button variant="outline" disabled={action.pending} onClick={() => setShowBatch(true)}>
+              {batch.label}
+            </Button>
+          )}
+        </div>
       </header>
       <form className="form" onSubmit={submit}>
         <FieldGroup>
           <InstanceNameField id={fields + '-name'} value={name} change={setName} disabled={action.pending} />
-          <Field data-disabled={action.pending || undefined}>
-            <FieldLabel htmlFor={`${fields}-kind`}>Game type</FieldLabel>
-            <Select
-              items={gameKinds}
-              name="kind"
-              value={kindOfGame}
-              disabled={action.pending}
-              onValueChange={(value) => {
-                if (!value || value === kindOfGame) return;
-                setKindOfGame(value);
-                setSubjectId('');
-                if (value === 'local' && executable) setName((previous) => previous || executableName(executable));
-              }}
-            >
-              <SelectTrigger id={`${fields}-kind`}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent alignItemWithTrigger={false}>
-                <SelectGroup>
-                  {gameKinds.map((item) => (
-                    <SelectItem key={item.value} value={item.value}>
-                      {item.label}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-          </Field>
+          {!initialKind && (
+            <Field data-disabled={action.pending || undefined}>
+              <FieldLabel htmlFor={`${fields}-kind`}>Game type</FieldLabel>
+              <Select
+                items={gameKinds}
+                name="kind"
+                value={kindOfGame}
+                disabled={action.pending}
+                onValueChange={(value) => {
+                  if (!value || value === kindOfGame) return;
+                  setKindOfGame(value);
+                  setSubjectId('');
+                  if (value === 'local' && executable) setName((previous) => previous || executableName(executable));
+                }}
+              >
+                <SelectTrigger id={`${fields}-kind`}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent alignItemWithTrigger={false}>
+                  <SelectGroup>
+                    {gameKinds.map((item) => (
+                      <SelectItem key={item.value} value={item.value}>
+                        {item.label}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </Field>
+          )}
           <PathField
             name="Game executable"
             path={paths.executable}

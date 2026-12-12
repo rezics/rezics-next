@@ -7,6 +7,7 @@ import { StatementSummary } from './statement-summary';
 import { statementInput } from './statement-editor';
 import {
   changedSetFingerprint,
+  factHolder,
   factOutcome,
   factLimit,
   includedChanges,
@@ -119,12 +120,14 @@ export function FactsChangedReview({
   locale,
   stale,
   onJump,
+  returnTargets = false,
 }: {
   items: ChangedFactView[];
   read: FactsCurrent;
   locale: string;
   stale: boolean;
   onJump: (holder: string) => void;
+  returnTargets?: boolean;
 }) {
   const o = { locale: locale as never };
   return (
@@ -157,7 +160,9 @@ export function FactsChangedReview({
               <ContentItemFrame as="div" className="min-w-0 space-y-3 border-t border-border py-4">
                 <ContentItemHeading
                   level={3}
-                  className="text-base font-semibold"
+                  data-fact-comparison={returnTargets ? item.holder : undefined}
+                  tabIndex={returnTargets ? -1 : undefined}
+                  className="scroll-mt-24 text-base font-semibold focus-visible:outline-2 focus-visible:outline-ring"
                   lang={pageText(definition?.labels, locale).lang}
                 >
                   {label}
@@ -199,14 +204,76 @@ const outcomeMessage: Record<FactOutcomeKind, (locale: string) => string> = {
   editable: (locale) => m.facts_result_editable({}, { locale: locale as never }),
 };
 
+function draftLabel(draft: FactDraft, read: FactsCurrent, locale: string) {
+  const label = pageText(read.release.properties[draft.property]?.labels, locale).text || draft.property;
+  const values = read.public.subject.statements[draft.property] ?? [];
+  const index = values.findIndex((value) => value.id === draft.source);
+  return values.length > 1 && index >= 0
+    ? `${label} · ${m.facts_selected_value({ number: index + 1 }, { locale: locale as never })}`
+    : label;
+}
+
+export function FactReviewPath({
+  draft,
+  drafts,
+  read,
+  locale,
+  busy,
+  onJump,
+  onReturn,
+}: {
+  draft: FactDraft;
+  drafts: FactDraft[];
+  read: FactsCurrent;
+  locale: string;
+  busy: boolean;
+  onJump: (draft: FactDraft) => void;
+  onReturn: (draft: FactDraft) => void;
+}) {
+  const o = { locale: locale as never };
+  const index = drafts.indexOf(draft);
+  // Editing clears the current outcome. Keep its place in draft order and skip completed or excluded siblings.
+  const next = [...drafts.slice(index + 1), ...drafts.slice(0, index)].find(
+    (item) => item.included && item.result && !item.result.ok,
+  );
+  return (
+    <div className="flex min-w-0 flex-wrap gap-2">
+      <Button
+        type="button"
+        variant="outline"
+        className={batchAction}
+        disabled={busy}
+        onClick={() => onReturn(draft)}
+      >
+        {m.rwfactboard_return({}, o)}
+      </Button>
+      {next && (
+        <Button
+          type="button"
+          variant="outline"
+          className={batchAction}
+          disabled={busy}
+          onClick={() => onJump(next)}
+        >
+          {m.rwfactboard_next({ field: draftLabel(next, read, locale) }, o)}
+        </Button>
+      )}
+    </div>
+  );
+}
+
 export function FactsResultBoard({
   drafts,
   read,
   locale,
+  onJump,
+  busy = false,
 }: {
   drafts: FactDraft[];
   read: FactsCurrent;
   locale: string;
+  onJump?: ((draft: FactDraft) => void) | undefined;
+  busy?: boolean;
 }) {
   const o = { locale: locale as never };
   const groups: Record<FactOutcomeKind, FactDraft[]> = {
@@ -234,8 +301,20 @@ export function FactsResultBoard({
           {groups[kind].length ? (
             <ul className="list-disc space-y-1 ps-5 text-sm">
               {groups[kind].map((draft) => (
-                <li key={`${kind}:${draft.holder ?? draft.property}`}>
-                  {pageText(read.release.properties[draft.property]?.labels, locale).text || draft.property}
+                <li key={`${kind}:${factHolder(draft)}`} className="wrap-anywhere">
+                  {onJump && !draft.result?.ok && !(kind === 'editable' && draft.result) ? (
+                    <Button
+                      type="button"
+                      variant="link"
+                      className={`${wrap} justify-start px-0 text-start underline underline-offset-4 [overflow-wrap:anywhere]`}
+                      disabled={busy}
+                      onClick={() => onJump(draft)}
+                    >
+                      {m.rwfactboard_open({ field: draftLabel(draft, read, locale) }, o)}
+                    </Button>
+                  ) : (
+                    pageText(read.release.properties[draft.property]?.labels, locale).text || draft.property
+                  )}
                 </li>
               ))}
             </ul>

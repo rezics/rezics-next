@@ -19,6 +19,7 @@ export function MinecraftModFolderPanel({
   rescan,
   open,
   setEnabled,
+  visibleFiles,
 }: {
   folder: MinecraftModFolder | null | undefined;
   error: string | undefined;
@@ -27,15 +28,16 @@ export function MinecraftModFolderPanel({
   rescan: () => void;
   open: () => Promise<void>;
   setEnabled: (name: string, enabled: boolean, revision: string) => Promise<{ name: string; enabled: boolean }>;
+  visibleFiles?: MinecraftModFolderFile[] | undefined;
 }) {
   const action = useAction();
   const rescanButton = useRef<HTMLButtonElement>(null);
   const [message, setMessage] = useState('');
-  const files = folder?.files.filter(({ owner }) => owner !== 'launcher') ?? [];
+  const files = visibleFiles ?? folder?.files.filter(({ owner }) => owner !== 'launcher') ?? [];
   const byName = new Map(folder?.files.map((file) => [file.name, file]));
 
   function toggle(file: MinecraftModFolderFile | undefined) {
-    if (!file?.revision) return null;
+    if (file?.owner !== 'manual' || file.status === 'linked' || file.state === 'ignored' || !file.revision) return null;
     const { name, revision } = file;
     const enabled = file.state === 'disabled';
     const label = enabled ? 'Enable' : 'Disable';
@@ -122,7 +124,23 @@ export function MinecraftModFolderPanel({
         </Alert>
       )}
       {!pending && !error && folder?.files.length === 0 && <p className="muted">No mod JARs found.</p>}
-      {!error && files.length > 0 && (
+      {!error && files.length > 0 && visibleFiles && (
+        <section className="grid min-w-0 gap-2">
+          <h3 className="font-semibold">Pack and manual files ({files.length})</h3>
+          {files.some(({ owner }) => owner === 'manual') && (
+            <p className="muted">Manual JARs can run code. Only enable files you trust.</p>
+          )}
+          {files.some(({ owner }) => owner === 'pack') && (
+            <p className="muted">Manage modpack files together from Packs.</p>
+          )}
+          <ul className="rows" aria-label="Pack and manual mod files">
+            {files.map((file) => (
+              <ModFolderRow key={file.name} file={file} action={toggle(file)} />
+            ))}
+          </ul>
+        </section>
+      )}
+      {!error && files.length > 0 && !visibleFiles && (
         <div>
           <p>Pack and manual files ({files.length})</p>
           <details>
@@ -155,7 +173,11 @@ function ModFolderRow({ file, action }: { file: MinecraftModFolderFile; action: 
             <Badge variant="outline">{ownerLabel[file.owner]}</Badge>
             <Badge variant="outline">{stateLabel[file.state]}</Badge>
             {file.status !== 'identified' && (
-              <span className="muted">{file.status === 'linked' ? 'Linked file' : 'Mod metadata unavailable'}</span>
+              <span className="muted">
+                {file.status === 'linked'
+                  ? 'Linked file · replace the link with a regular JAR, then rescan.'
+                  : 'Mod metadata unavailable'}
+              </span>
             )}
           </div>
         </div>

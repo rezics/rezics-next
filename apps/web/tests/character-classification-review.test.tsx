@@ -203,17 +203,21 @@ test('Character classifications review the changed set, copy evidence, repair a 
         .click(),
     );
     const reusePanel = root.querySelector('[data-fact-reuse]')!;
+    expect(root.ownerDocument.activeElement).toBe(reusePanel.closest('[data-classification-reuse]'));
     const check = reusePanel.querySelector<HTMLElement>('[role="checkbox"]')!;
     await act(async () => check.click());
     expect(check.getAttribute('aria-checked')).toBe('true');
     await act(async () => button(root, m.facts_reuse_apply()).click());
     expect(field(root, gender).querySelectorAll('input[type="url"]').length).toBeGreaterThan(0);
     expect(root.textContent).toContain(m.classification_siblings_retained());
-    await act(async () => button(root, m.facts_review_open_field()).click());
+    const keywordsReview = root.querySelector(`[data-classification-change="${keywords}"]`)!;
+    await act(async () => button(keywordsReview, m.facts_review_open_field()).click());
+    expect(root.ownerDocument.activeElement).toBe(field(root, keywords).querySelector('[data-fact-holder]'));
     expect(root.textContent).toContain(m.facts_review_stale());
     const nested = field(root, keywords).querySelector<HTMLInputElement>('input[type="url"]')!;
     await enter(nested, `${evidence}/repaired`);
     await act(async () => button(root, m.facts_review()).click());
+    expect(root.ownerDocument.activeElement).toBe(root.querySelector('[data-classification-review]'));
     expect(root.textContent).toContain(`${evidence}/repaired`);
     expect(button(root, m.facts_submit()).disabled).toBe(true);
     expect(root.textContent).toContain(m.correction_actions_unavailable());
@@ -257,7 +261,7 @@ test('Character classifications review the changed set, copy evidence, repair a 
   });
 });
 
-test('failed current read, stale copy review and a removed holder diagnostic stay on that holder', async () => {
+test('changed selections, failed reads, stale copy review and removed holders stay on the exact draft', async () => {
   await mounted(async ({ host, render, enter }) => {
     const { CharacterClassifications } = await import('../src/features/catalogue/character-profile-classification');
     const { CatalogueCurrentReading } = await import('../src/features/catalogue/editor-lifetime');
@@ -273,6 +277,7 @@ test('failed current read, stale copy review and a removed holder diagnostic sta
     };
     const seed = read.public.subject.statements['schema:height']![0]!;
     for (const field of [keywords, gender]) {
+      read.release.properties[field]!.labels = { en: 'Classification' };
       read.public.subject.statements[field] = [
         {
           ...structuredClone(seed),
@@ -291,6 +296,8 @@ test('failed current read, stale copy review and a removed holder diagnostic sta
       ];
     }
     read.public.related[concept] = { type: 'skos:Concept', labels: { en: 'Concept' } };
+    read.public.related[replacement] = { type: 'skos:Concept', labels: { en: 'Concept' } };
+    let available = true;
     const transport = {
       ...fixture.props.facts(characterProfileId),
       propose: async () => ({
@@ -298,7 +305,16 @@ test('failed current read, stale copy review and a removed holder diagnostic sta
         reason: 'invalid' as const,
         errors: [{ pointer: '/statement/value', code: 'required' }],
       }),
-      read: async () => ({ ok: false as const, reason: 'unavailable' as const }),
+      read: async () => {
+        if (!available) return { ok: false as const, reason: 'unavailable' as const };
+        const next = structuredClone(read);
+        for (const property of [keywords, gender]) {
+          const selected = next.public.subject.statements[property]![0]!;
+          if (property === keywords) selected.id = '00000000-0000-4000-8000-000000008003';
+          selected.value = { type: 'value', content: replacement };
+        }
+        return next;
+      },
     };
     await render(
       h(
@@ -319,11 +335,33 @@ test('failed current read, stale copy review and a removed holder diagnostic sta
     await enter(field(host, keywords).querySelector<HTMLInputElement>('input[type="url"]')!, `${evidence}/keywords`);
     await act(async () => button(field(host, gender), m.facts_edit_field()).click());
     await enter(field(host, gender).querySelector<HTMLInputElement>('input[type="url"]')!, `${evidence}/gender`);
+    await act(async () => button(host, m.classification_read_current()).click());
+    available = false;
+    const row = (property: string) => host.querySelector<HTMLElement>(`[data-classification-change="${property}"]`)!;
+    for (const property of [keywords, gender]) {
+      const item = row(property);
+      expect(item.querySelector('h3')!.textContent).toContain(`Classification · ${property}`);
+      expect(item.textContent).toContain(m.rwclassfocus_changed());
+      expect(item.textContent!.includes(m.classification_baseline_withdrawn())).toBe(property === keywords);
+      expect(item.querySelector('details')!.textContent).toContain(concept);
+      const current = item.querySelector(`section[aria-label="${m.facts_review_current()}"]`)!;
+      expect(current.textContent).toContain(replacement);
+      expect(current.textContent).not.toContain(concept);
+      const proposed = item.querySelector(`section[aria-label="${m.facts_review_proposed()}"]`)!;
+      expect(proposed.textContent).toContain(concept);
+      expect(proposed.textContent).toContain(property === keywords ? `${evidence}/keywords` : `${evidence}/gender`);
+    }
     await act(async () =>
       [...field(host, keywords).querySelectorAll('button')]
         .find((node) => node.textContent === m.facts_reuse_reference())!
         .click(),
     );
+    const choice = host.querySelector<HTMLElement>('[data-fact-reuse] [role="checkbox"]')!;
+    expect(row(keywords).textContent).not.toContain(m.rwclassfocus_choice());
+    await act(async () => button(row(gender), m.rwclassfocus_choice()).click());
+    expect(host.ownerDocument.activeElement).toBe(choice);
+    expect(choice.getAttribute('aria-checked')).toBe('false');
+    expect(field(host, gender).querySelectorAll('input[type="url"]')).toHaveLength(1);
     await enter(field(host, keywords).querySelector<HTMLInputElement>('input[type="url"]')!, `${evidence}/stale`);
     expect(host.textContent).toContain(m.facts_reuse_stale());
     await act(async () => button(host, m.candidate_cancel()).click());
@@ -334,6 +372,8 @@ test('failed current read, stale copy review and a removed holder diagnostic sta
     await enter(field(host, gender).querySelector<HTMLInputElement>('input[type="url"]')!, `${evidence}/after-read`);
     await act(async () => button(host, m.classification_read_current()).click());
     expect(host.textContent).toContain(m.classification_read_failed());
+    expect(row(gender).textContent).not.toContain(m.facts_review_current());
+    expect(row(gender).textContent).toContain(`${evidence}/after-read`);
     expect(button(host, m.facts_submit()).disabled).toBe(true);
   });
 });

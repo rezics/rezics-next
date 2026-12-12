@@ -1,0 +1,113 @@
+# Mod providers for local games
+
+A game extension identifies a local game by executable. A separate extension can contribute a loader
+for that game. Launcher owns the picker, directory checks, review and file changes. A loader never
+receives a path to the chosen file or an archive stream.
+
+## Manage mods offline
+
+1. Close the game. Open **Game extensions** on its local installation and choose **Manage mods**
+   for the loader you want. Check the provider, folder and file types. If the loader is missing,
+   check that both it and its target game extension are enabled and that safe mode is off.
+2. Choose **Import mod** and select a file or a ZIP. Check the destination, file names, sizes,
+   starting states and resulting load order. Expand **SHA-256 checksums** to compare the bytes
+   with the publisher's checksums. Use trusted sources because a game may execute mod code.
+3. Choose **Apply changes** to import or **Cancel** to leave the game untouched. To activate a
+   disabled file, choose **Enable**, check the proposed change and apply it. **Disable** keeps the file.
+4. For an ordered loader, use the arrows to move an enabled mod one position. Filtering by file name
+   keeps the original numbers. The arrows still use the full list, so check the resulting order.
+5. **Restore configuration** previews the previous configuration after a successful edit. Restoring
+   the first edit can remove a configuration that was originally absent. Installed files stay in place.
+   A changed configuration blocks restore. Check the external edits, then **Rescan mods**.
+
+## Choose a strategy
+
+Each entry in `contributes.loaders` has a local ID, title, target game ID, relative directory and
+allowed suffixes. The game must be a manually imported local installation. Built-in game targets
+and managed releases do not grant this access. For example, the
+[Starlight folders provider](../../examples/launcher/extensions/starlight-folders/manifest.json)
+uses this entry alongside a separate skins folder.
+
+```json
+{
+  "id": "packs",
+  "title": "Ordered packs",
+  "game": "example.starlight/game",
+  "directory": "Packs",
+  "extensions": [".pak"],
+  "strategy": "list",
+  "stateFile": "enabled.txt"
+}
+```
+
+| Strategy | What Launcher changes                                                                                                                         | Initial state on import                                        |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `rename` | Appends or removes the exact `.disabled` suffix. The game must ignore disabled files.                                                         | Enabled                                                        |
+| `list`   | Writes enabled file names in order, one per line, preserving the existing UTF-8 BOM and line ending style.                                    | Disabled                                                       |
+| `script` | Asks a sandboxed function to read or generate one UTF-8 state file. Launcher reads back generated text to verify the requested enabled order. | Determined by the provider reading the unchanged configuration |
+
+For `list` and `script`, declare a `stateFile` ending in `.txt`, `.cfg`, `.ini` or `.json` within the
+mod folder. It must use a different suffix from the mods. The limit is 128 KiB. The
+[script example](../../examples/launcher/extensions/starlight-loader/manifest.json) keeps unrelated
+settings when changing an ordered JSON list. See the [script input contract](extension-sdk.md)
+for the types. Reject malformed input and return each installed file exactly once.
+
+## What the host checks
+
+- Only the declared folder under the executable's directory is eligible. The Launcher profile and
+  save folder are excluded. Linked directories, linked mod or state files and ambiguous names
+  block management. The limit is 1,024 matching files per folder.
+- Two active loaders can share a folder if their file suffixes and configuration paths are disjoint.
+  A loader cannot claim another loader's state as content. A conflict names both providers. Disable
+  one in **Extensions**, or give the loaders distinct paths before reinstalling.
+- A single mod may be up to 1 GiB. A ZIP may contain 1 to 256 regular files directly at its root.
+  The archive and the total expanded data are each limited to 1 GiB. Use stored or deflated entries
+  without encryption. Every entry must be a supported mod. Nested paths, links, duplicate names,
+  existing destinations, checksum failures and extra files such as readmes reject the batch.
+  When a loader declares `.zip` as a mod type, Launcher copies the ZIP intact.
+- Preview does not install files. Applying repeats the review, verifies the digests and stages the
+  complete batch before publishing any mod. The game and profile filesystems must each support
+  hard links. They may be on different drives. Configuration restore does not undo imports.
+
+## Recover an interrupted import
+
+Keep the game closed. Reopen **Manage mods** for the same loader and installation. Launcher checks
+for unfinished work before reading the folder, including when a preview or apply request reads it.
+The original ZIP is unnecessary. This check runs on the next loader access, so open the loader
+before starting the game if Launcher stopped during an import.
+
+The profile's `workbench` folder holds a flushed `mod-import-*.before.json` receipt before the first
+file is published. The receipt binds the loader and directory to the staged file identities, names,
+sizes and SHA-256 digests. Launcher creates an exclusive `.after.json` link to that receipt when all
+files have been published.
+
+- With only a before receipt, Launcher rolls back the uncommitted batch. Each published file must
+  still share its recorded identity and content with its temporary link.
+- With an after receipt, Launcher keeps the published mods and finishes removing temporary links.
+  It removes the after receipt last. Cleanup can resume if interrupted again.
+- If the receipt, scope, link count, identity or file contents no longer match, recovery stops. The
+  diagnostic identifies the affected file when possible. Preserve the folder and both receipt names
+  if present. Check for external edits, moved installations or a changed loader. Resolve the discrepancy
+  from a trusted backup before rescanning. Files outside the receipt stay untouched, including unknown
+  temporary files left by a stop before staging finished.
+
+## Test through the host
+
+Use a disposable profile with the [game and loader walkthrough](extension-sdk.md#try-a-game-and-a-separately-maintained-loader).
+Install the folders provider above, then use `extension-context` to find the instance's loader IDs.
+Pass this JSON to `preview-extension-mod` beside a test ZIP containing `alpha.pak` and `beta.pak`.
+
+```json
+{
+  "instanceId": "your-local-instance-id",
+  "loader": "example.starlight-folders/packs",
+  "action": "import",
+  "file": "packs.zip"
+}
+```
+
+Check `imports` for both SHA-256 digests and `mods` for two disabled files. Pass the same request
+with the returned `revision` to `apply-extension-mod`. Use `extension-mods` with just `instanceId` and
+`loader` to inspect the result. Repeat the preview and apply steps for `toggle` with `name` and
+`enabled`, `move` with `name` and `direction` (`up` or `down`), or `restore` by itself.
+Change a file between preview and apply to verify that a stale review cannot be reused.

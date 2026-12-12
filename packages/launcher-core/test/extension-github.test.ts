@@ -357,6 +357,45 @@ test('the same repository can ship a new tag, while replacement releases and nam
   }
 });
 
+test('GitHub quota errors stop at the failed release, repository, asset or storage request', async () => {
+  const latest = `${api}/releases/latest`;
+  const reset = Math.floor(Date.now() / 1000) + 900;
+  const utc = new Date(reset * 1000).toISOString().replace('T', ' ').replace('.000Z', ' UTC');
+  const routes = [latest, api, assetApi, cdn];
+  for (const [index, route] of routes.entries()) {
+    const client = fixture({
+      [assetApi]: () => Response.redirect(cdn),
+      [route]: () =>
+        new Response('private', {
+          status: index % 2 === 0 ? 403 : 429,
+          headers: { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': String(reset), 'retry-after': '1' },
+        }),
+    });
+    const result = fetchGitHubExtension(page, client);
+    await expect(result).rejects.toThrow(
+      `GitHub is rate limiting release requests. Try again after ${utc} or open a local .rezext file.`,
+    );
+    await expect(result).rejects.not.toThrow('private');
+    await expect(result).rejects.not.toThrow('sig=');
+    expect(client.calls.map(({ url }) => url)).toEqual(routes.slice(0, index + 1));
+  }
+});
+
+test('a GitHub denial, missing release or missing package stays distinct from a quota error', async () => {
+  const endpoint = `${api}/releases/latest`;
+  for (const [response, message] of [
+    [new Response(null, { status: 403 }), 'denied access'],
+    [new Response(null, { status: 403, headers: { 'x-ratelimit-remaining': '10' } }), 'denied access'],
+    [new Response(null, { status: 404, headers: { 'x-ratelimit-remaining': '0' } }), 'HTTP 404'],
+    [Response.json({ ...release, assets: [] }), 'one .rezext asset'],
+    [new Response(null, { status: 429 }), 'rate limiting release requests. Try again later'],
+  ] as const) {
+    const client = fixture({ [endpoint]: () => response });
+    await expect(fetchGitHubExtension(page, client)).rejects.toThrow(message);
+    expect(client.calls).toHaveLength(1);
+  }
+});
+
 test('rate limits, metadata bounds and cancellation stop the request before it reads another resource', async () => {
   const endpoint = `${api}/releases/latest`;
   const limited = fixture({

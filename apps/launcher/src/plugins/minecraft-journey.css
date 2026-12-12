@@ -1,0 +1,134 @@
+.form-panel.mc-journey {
+  max-width: 46rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.form-panel.mc-journey h1 {
+  font-size: clamp(1.3rem, 2.3vw, 1.7rem);
+  letter-spacing: -0.025em;
+}
+
+.mc-journey .mc-form {
+  gap: 0.85rem;
+}
+
+.mc-journey [data-slot='field'],
+.mc-picker [data-slot='field'] {
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.mc-picker {
+  display: grid;
+  min-width: 0;
+  gap: 0.65rem;
+}
+
+.mc-versions,
+.mc-preferences {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 0.8rem;
+  align-items: start;
+}
+
+.mc-preferences {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+}
+
+.mc-versions .mc-version-trigger,
+.mc-versions [data-slot='select-trigger'],
+.mc-preferences [data-slot='select-trigger'] {
+  width: 100%;
+  justify-content: space-between;
+  height: 2.25rem;
+  min-width: 0;
+}
+
+.mc-version-trigger > span {
+  text-overflow: ellipsis;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+
+.mc-versions .mc-version-trigger:disabled {
+  opacity: 0.85;
+}
+
+.mc-version-menu {
+  min-width: min(16rem, var(--available-width));
+  font-variant-numeric: tabular-nums;
+}
+
+.mc-versions .mc-latest {
+  width: fit-content;
+  height: auto;
+  padding: 0;
+  white-space: normal;
+  text-align: start;
+}
+
+.mc-catalogue,
+.mc-review {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  background: var(--muted);
+  padding: 0.6rem 0.8rem;
+  border-radius: 0.55rem;
+  font-size: 0.875rem;
+}
+
+.mc-catalogue > svg,
+.mc-review > svg {
+  width: 1.05rem;
+  height: 1.05rem;
+  color: var(--muted-foreground);
+}
+
+.mc-catalogue p,
+.mc-review > div {
+  min-width: 0;
+  flex: 1 1 13rem;
+}
+
+.mc-review {
+  align-items: start;
+  background: color-mix(in oklab, var(--primary) 7%, var(--background));
+  padding-block: 0.8rem;
+}
+
+.mc-review > svg {
+  color: var(--primary);
+  margin-top: 0.15rem;
+}
+
+.mc-review p {
+  margin-top: 0.15rem;
+}
+
+.mc-pack-sources > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.8rem;
+  border-bottom: 1px solid var(--border);
+  padding-block: 1rem;
+}
+
+.mc-pack-sources > div > div {
+  min-width: 0;
+  flex: 1 1 15rem;
+}
+
+.mc-pack-sources > div > svg {
+  color: var(--primary);
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.mc-pack-sources button {
+  min-width: 11rem;
+}

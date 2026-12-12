@@ -1,0 +1,198 @@
+import { localGamePlugin, type Instance, type LocalGameSettings } from '@rezics/launcher-contract';
+import { Button } from '@rezics/ui/shadcn/button';
+import { CircleAlert, CircleCheck, FolderOpen, Gamepad2, RefreshCw } from 'lucide-react';
+import { useCallback, useEffect, useId } from 'react';
+import { Failure, Pending, useAction, useRemote } from '../renderer/actions';
+import type { DesktopApi } from '../shared/desktop';
+import { LocalGameForm } from './local-game-settings';
+
+type PanelProps = {
+  api: Pick<
+    DesktopApi,
+    'readLocalGameSettings' | 'updateLocalGameSettings' | 'onInstalledChanged' | 'pickPath' | 'openInstanceFolder'
+  >;
+  instance: Instance;
+  running: boolean;
+};
+
+function useSettings(api: PanelProps['api'], id: string) {
+  const remote = useRemote(useCallback(() => api.readLocalGameSettings(id), [api, id]));
+  const reload = remote.reload;
+  useEffect(() => api.onInstalledChanged(reload), [api, reload]);
+  return remote;
+}
+
+function Detail({ label, value, note }: { label: string; value: string; note?: string | undefined }) {
+  return (
+    <div className="grid min-w-0 gap-1 py-3 sm:grid-cols-[10rem_minmax(0,1fr)]">
+      <dt className="muted">{label}</dt>
+      <dd className="grid min-w-0 gap-1 text-sm [overflow-wrap:anywhere]">
+        <span className="select-text">{value}</span>
+        {note && <span className="muted">{note}</span>}
+      </dd>
+    </div>
+  );
+}
+
+function Installation({ data, running }: { data: LocalGameSettings; running: boolean }) {
+  const { issues, openSource, launchArguments } = data;
+  const blocked = issues.executable || issues.workingDirectory || issues.launchArguments;
+  const status = running
+    ? 'Running'
+    : blocked
+      ? openSource
+        ? 'Repair needed'
+        : 'Check launch settings'
+      : 'Launch files available';
+  const StatusIcon = blocked && !running ? CircleAlert : CircleCheck;
+  return (
+    <div className="grid min-w-0 gap-2">
+      <div role="status" className="actions text-sm font-medium">
+        <StatusIcon aria-hidden="true" className="size-4" />
+        {status}
+      </div>
+      {openSource && (
+        <p className="muted">
+          {blocked
+            ? 'Use Repair game to recover the installed release.'
+            : 'Launcher verifies this release before each launch.'}{' '}
+          Launcher manages its files and launch settings.
+        </p>
+      )}
+      <dl className="min-w-0 divide-y">
+        {openSource && (
+          <>
+            <Detail label="Version" value={openSource.version} />
+            <Detail label="Package" value={openSource.packageId} />
+            <Detail label="Release" value={openSource.releaseId} />
+          </>
+        )}
+        <Detail
+          label="Game executable"
+          value={data.executable}
+          note={issues.executable && (openSource ? 'Executable unavailable.' : issues.executable)}
+        />
+        <Detail
+          label="Working folder"
+          value={data.workingDirectory}
+          note={issues.workingDirectory && (openSource ? 'Folder unavailable.' : issues.workingDirectory)}
+        />
+        <Detail
+          label="Save folder"
+          value={data.saveDirectory}
+          note={
+            issues.saveDirectory
+              ? data.defaultSaveDirectory
+                ? 'No accessible save folder yet. Check again after saving in the game.'
+                : issues.saveDirectory
+              : data.defaultSaveDirectory
+                ? 'Default location'
+                : 'Custom location'
+          }
+        />
+        {!openSource && (
+          <Detail
+            label="Launch arguments"
+            value={launchArguments.length ? `${launchArguments.length} configured` : 'None'}
+            note={issues.launchArguments}
+          />
+        )}
+      </dl>
+    </div>
+  );
+}
+
+function LocalGameOverview({
+  api,
+  instance,
+  running,
+  selectPanel,
+}: PanelProps & { selectPanel: (panel: string, focus: string) => void }) {
+  const heading = useId();
+  const remote = useSettings(api, instance.id);
+  const folder = useAction();
+  const data = remote.data;
+  const managed = instance.openSource ?? data?.openSource;
+  return (
+    <section className="stack min-w-0" aria-labelledby={heading}>
+      <div className="section-heading">
+        <h2 id={heading}>{managed ? 'Open-source installation' : 'Local installation'}</h2>
+        <div className="actions">
+          <Button size="sm" variant="ghost" disabled={remote.pending} onClick={remote.reload}>
+            <RefreshCw aria-hidden="true" data-icon="inline-start" /> Check again
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={!data || !!data.issues.workingDirectory || folder.pending}
+            onClick={() => void folder.run(() => api.openInstanceFolder(instance.id))}
+          >
+            <FolderOpen aria-hidden="true" data-icon="inline-start" /> Open working folder
+          </Button>
+          {!managed && (
+            <Button size="sm" variant="outline" onClick={() => selectPanel('settings', 'game-panel-settings')}>
+              {data?.issues.executable || data?.issues.workingDirectory ? 'Fix launch settings' : 'Edit settings'}
+            </Button>
+          )}
+        </div>
+      </div>
+      {remote.pending && !data && <Pending>Checking game files…</Pending>}
+      <Failure error={remote.error} retry={remote.reload} />
+      <Failure error={folder.error} />
+      {data && <Installation data={data} running={running} />}
+    </section>
+  );
+}
+
+function LocalGameSettingsPanel({
+  api,
+  instance,
+  running,
+  refresh,
+  resolveLaunchIssue,
+}: PanelProps & {
+  refresh: () => void;
+  resolveLaunchIssue?: (kind: 'executable') => Promise<void>;
+}) {
+  const heading = useId();
+  const remote = useSettings(api, instance.id);
+  const data = remote.data;
+  return (
+    <section className="stack min-w-0" aria-labelledby={heading}>
+      <h2 id={heading}>Local game settings</h2>
+      {remote.pending && !data && <Pending>Loading game settings…</Pending>}
+      <Failure error={remote.error} retry={remote.reload} />
+      {data &&
+        (instance.openSource || data.openSource ? (
+          <Installation data={data} running={running} />
+        ) : (
+          <LocalGameForm
+            key={instance.id}
+            api={api}
+            instanceId={instance.id}
+            settings={data}
+            running={running}
+            loading={remote.pending}
+            reload={remote.reload}
+            refresh={(launchChanged) => {
+              if (launchChanged) void resolveLaunchIssue?.('executable');
+              refresh();
+            }}
+          />
+        ))}
+    </section>
+  );
+}
+
+export const localGameFrontend = {
+  manifest: localGamePlugin,
+  panels: {
+    overview: { label: 'Overview', Component: LocalGameOverview },
+    settings: { label: 'Settings', Component: LocalGameSettingsPanel },
+  },
+  instance: {
+    Icon: Gamepad2,
+    canLaunch: () => true,
+    metadata: () => ['Local game'],
+  },
+};

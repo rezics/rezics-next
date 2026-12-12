@@ -8,16 +8,18 @@ import { getLocale, localizeHref, type Locale } from '../../paraglide/runtime.js
 import { readerSessionSource, useReaderVisit } from '../../reader/lifetime';
 import { AnonymousSessionContext, sessionQuery, useSession } from '../../session/query';
 import { NativeDocumentImage } from '../../threads/document-media-image';
+import { hostedBookHref } from './address';
 import type { HostedBookViewer } from './native-read';
 import { OpeningContents } from './opening-contents';
-import { OpeningReport } from './opening-report';
+import { OpeningActions } from './reading-actions';
 import { OpeningSubjects } from './opening-subjects';
 import { readPublicBookOpening, type PublicBookOpeningResult } from './public-opening-read';
 
-type OpeningProps = { catalogueId: string; locale: Locale };
+type OpeningProps = { catalogueId: string; expectedRevisionId?: string | undefined; locale: Locale };
 
 function OpeningRead({
   catalogueId,
+  expectedRevisionId,
   locale,
   viewer,
   isCurrent,
@@ -30,7 +32,7 @@ function OpeningRead({
     async function read() {
       if (!isCurrent()) return;
       const response = await readPublicBookOpening({
-        data: { catalogueId, locale, viewer },
+        data: { catalogueId, locale, viewer, ...(expectedRevisionId ? { expectedRevisionId } : {}) },
         signal: request.signal,
       });
       if (!request.signal.aborted && isCurrent()) setResult(response);
@@ -39,31 +41,43 @@ function OpeningRead({
       if (!request.signal.aborted && isCurrent()) setResult({ state: 'unavailable' });
     });
     return () => request.abort();
-  }, [catalogueId, locale, viewer, isCurrent, attempt]);
+  }, [catalogueId, expectedRevisionId, locale, viewer, isCurrent, attempt]);
 
   if (!isCurrent()) return null;
   if (!result) return <p role="status">{m.book_reader_loading({}, options)}</p>;
   if (result.state !== 'ready') {
+    const replaced = expectedRevisionId && result.state === 'changed';
     return (
       <div className="grid justify-items-start gap-3">
         <h1 className="text-2xl font-semibold">{m.arc_reader_book_opening({}, options)}</h1>
         <p role="alert">
-          {result.state === 'unavailable'
-            ? m.book_reader_unavailable({}, options)
-            : result.state === 'changed'
-              ? m.book_reader_changed({}, options)
-              : m.book_reader_denied({}, options)}
+          {replaced
+            ? m.arc_opening_changed({}, options)
+            : result.state === 'unavailable'
+              ? m.book_reader_unavailable({}, options)
+              : result.state === 'changed'
+                ? m.book_reader_changed({}, options)
+                : m.book_reader_denied({}, options)}
         </p>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => {
-            setResult(undefined);
-            setAttempt((previous) => previous + 1);
-          }}
-        >
-          {m.book_reader_retry({}, options)}
-        </Button>
+        {replaced ? (
+          <a
+            className="inline-flex min-h-11 items-center underline"
+            href={hostedBookHref(catalogueId, locale, { view: 'opening' })}
+          >
+            {m.arc_opening_latest({}, options)}
+          </a>
+        ) : (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              setResult(undefined);
+              setAttempt((previous) => previous + 1);
+            }}
+          >
+            {m.book_reader_retry({}, options)}
+          </Button>
+        )}
       </div>
     );
   }
@@ -75,7 +89,7 @@ function OpeningRead({
       <header className="grid gap-2 border-b pb-5">
         <div className="flex items-center justify-between gap-3 text-sm text-muted-foreground">
           <span>{m.arc_reader_book_opening({}, options)}</span>
-          <OpeningReport
+          <OpeningActions
             catalogueId={catalogueId}
             revisionId={opening.revisionId}
             sha256={opening.sha256}
@@ -123,7 +137,7 @@ function OpeningRead({
 }
 
 /** The published opening can precede every chapter. Keep its body out of the route loader and its cache. */
-export function PublicBookOpening({ catalogueId, locale }: OpeningProps) {
+export function PublicBookOpening({ catalogueId, expectedRevisionId, locale }: OpeningProps) {
   const client = useQueryClient();
   const session = readerSessionSource(client);
   const anonymous = useContext(AnonymousSessionContext);
@@ -143,7 +157,7 @@ export function PublicBookOpening({ catalogueId, locale }: OpeningProps) {
     window.addEventListener('pageshow', show);
     return () => window.removeEventListener('pageshow', show);
   }, []);
-  const scope = JSON.stringify([catalogueId, locale, viewer, generation, restore]);
+  const scope = JSON.stringify([catalogueId, expectedRevisionId, locale, viewer, generation, restore]);
   const visit = useReaderVisit(scope, locale, getLocale);
   const isCurrent = useCallback(
     () => visit.isCurrent() && session.snapshot() === generation,
@@ -179,7 +193,14 @@ export function PublicBookOpening({ catalogueId, locale }: OpeningProps) {
           </Button>
         </div>
       ) : ready ? (
-        <OpeningRead key={scope} catalogueId={catalogueId} locale={locale} viewer={viewer} isCurrent={isCurrent} />
+        <OpeningRead
+          key={scope}
+          catalogueId={catalogueId}
+          expectedRevisionId={expectedRevisionId}
+          locale={locale}
+          viewer={viewer}
+          isCurrent={isCurrent}
+        />
       ) : (
         <p role="status">{m.book_reader_loading({}, { locale })}</p>
       )}

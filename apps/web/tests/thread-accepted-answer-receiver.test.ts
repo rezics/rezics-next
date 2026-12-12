@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { createKernelClient } from '@rezics/client';
 import { authoredReadingPage } from '../src/kernel/fake/thread-reading-page';
 import recording from '../src/kernel/recorded/thread.json';
@@ -79,7 +80,6 @@ function fixture({
   }
 
   const paths: string[] = [];
-  const adviceRequests: Array<{ type: string; id: string }[]> = [];
   const client = createKernelClient('https://kernel.test', {
     fetch: async (input, init) => {
       const request = new Request(input, init);
@@ -87,28 +87,18 @@ function fixture({
       paths.push(path);
       expect(request.headers.get('authorization')).toBe(viewerId ? 'Bearer fixture-bearer' : null);
       if (path === `/v1/threads/${thread.id}/reading-page`)
-        return Response.json({ ...page, acceptedAnswer: displayedAnswer });
-      if (path === `/v1/audiences/${thread.boardId}`)
-        return Response.json({ board: { id: thread.boardId, realmId: boardRealmId } });
-      if (path === `/v1/realms/${realmId}`) return Response.json({});
-      if (path === acceptedAnswerPath)
-        return selection === 'disabled' ? Response.json({}, { status: 404 }) : Response.json(selection);
-      if (path === '/v1/viewerActions') {
-        const { resources } = (await request.json()) as { resources: Array<{ type: string; id: string }> };
-        adviceRequests.push(resources);
         return Response.json({
-          resources: resources.map((resource) => ({
-            ...resource,
-            viewerActions: moderator
-              ? [
-                  {
-                    action: 'moderation:takedown',
-                    operations: [resource.type === 'community.realm' ? 'realm.remove' : 'board.takedown'],
-                  },
-                ]
-              : [],
-          })),
+          ...page,
+          thread: { ...page.thread, placeId: boardRealmId ?? PAGE_GLOBAL_CONTEXT },
+          ...(viewerId && selection !== 'disabled' ? { answerSelectionEnabled: true } : {}),
+          ...(displayedAnswer ? { acceptedAnswer: displayedAnswer } : {}),
         });
+      if (path === `/v1/realms/${realmId}`) return Response.json({});
+      if (path === acceptedAnswerPath) {
+        if (selection === 'disabled') return Response.json({}, { status: 404 });
+        const writer = moderator || viewerId === authorId;
+        const writerOpening = { revisionId: authorAdviceRevision, securityRevision: opening.securityRevision };
+        return Response.json({ ...selection, ...(writer ? { canChange: true, writerOpening } : {}) });
       }
       throw new Error(`Unexpected Kernel read: ${path}`);
     },
@@ -118,7 +108,6 @@ function fixture({
   });
   return {
     paths,
-    adviceRequests,
     read: () => loadThreadPage(client, request, viewerId ? sessionEnv(viewerId) : {}, { id: thread.id }, verification),
   };
 }
@@ -130,7 +119,7 @@ test('the exact opening author receives the native selection witness with the vi
   expect(page.acceptedAnswer).toEqual(preview);
   expect(page.acceptedAnswerSelection).toEqual(selected);
   expect(reader.paths.filter((path) => path === acceptedAnswerPath)).toHaveLength(1);
-  expect(reader.adviceRequests).toEqual([]);
+  expect(reader.paths).not.toContain('/v1/viewerActions');
 
   const priorOpening = fixture({ viewerId: authorId, authorAdviceRevision: selected.answer.revisionId });
   expect((await priorOpening.read()).acceptedAnswerSelection).toBeUndefined();
@@ -142,7 +131,7 @@ test('the exact opening author receives the hidden selection capability without 
   const page = await reader.read();
   expect(page.acceptedAnswer).toBeUndefined();
   expect(page.acceptedAnswerSelection).toEqual(hidden);
-  expect(reader.adviceRequests).toEqual([]);
+  expect(reader.paths).not.toContain('/v1/viewerActions');
 
   const member = fixture({ viewerId: memberId, selection: hidden, displayedAnswer: null });
   expect((await member.read()).acceptedAnswerSelection).toBeUndefined();
@@ -156,12 +145,11 @@ test('Realm and Global Board moderators use only the current configured authorit
     moderator: true,
   });
   expect((await realm.read()).acceptedAnswerSelection).toEqual({ selectionId: selected.selectionId, answer: null });
-  expect(realm.adviceRequests).toEqual([[{ type: 'community.realm', id: realmId }]]);
-  expect(realm.paths.indexOf(acceptedAnswerPath)).toBeLessThan(realm.paths.indexOf('/v1/viewerActions'));
+  expect(realm.paths).not.toContain('/v1/viewerActions');
 
   const global = fixture({ viewerId: memberId, boardRealmId: null, moderator: true });
   expect((await global.read()).acceptedAnswerSelection).toEqual(selected);
-  expect(global.adviceRequests).toEqual([[{ type: 'content.board', id: thread.boardId }]]);
+  expect(global.paths).not.toContain('/v1/viewerActions');
 });
 
 test('the receiver withholds the witness from ordinary readers and on disabled or mismatched selections', async () => {
@@ -177,7 +165,7 @@ test('the receiver withholds the witness from ordinary readers and on disabled o
 
   const disabled = fixture({ viewerId: memberId, selection: 'disabled', displayedAnswer: null, moderator: true });
   expect((await disabled.read()).acceptedAnswerSelection).toBeUndefined();
-  expect(disabled.adviceRequests).toEqual([]);
+  expect(disabled.paths).not.toContain(acceptedAnswerPath);
 
   const changed = fixture({
     viewerId: authorId,

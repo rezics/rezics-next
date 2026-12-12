@@ -219,6 +219,14 @@ test('production route replaces three windows, retries exact reads independently
     });
     expect(host.querySelectorAll('ol li')).toHaveLength(20);
     await click(m.library_bulk_recovery_cancel());
+    const beforeJumps = reads.length;
+    await click(m.rwmultiresult_controls());
+    expect(window.document.activeElement?.textContent).toBe(m.library_bulk_recovery_heading());
+    await click(m.rwmultiresult_window());
+    expect(window.document.activeElement?.textContent).toBe(m.bulk_operation_results());
+    expect(reads).toHaveLength(beforeJumps);
+    expect(commands).toHaveLength(1);
+    expect(host.textContent).toContain(m.rwmultiresult_shown({ shown: 20, total: 20 }));
     await click(m.library_bulk_recovery_read_more());
     expect(reads.at(-1)?.cursor).toBe('b');
     expect(host.querySelectorAll('ol li')).toHaveLength(20);
@@ -231,9 +239,13 @@ test('production route replaces three windows, retries exact reads independently
     await click(m.library_bulk_recovery_read_again());
     expect(reads.slice(-2).map((r) => r.cursor)).toEqual(['c', 'c']);
     expect(host.querySelectorAll('ol li')).toHaveLength(0);
+    expect(host.textContent).toContain(m.public_read_sparse());
+    expect(host.textContent).not.toContain(m.rwmultiresult_filter());
     await click(m.library_bulk_recovery_read_more());
     expect(reads.at(-1)?.cursor).toBe('d');
     expect(host.querySelectorAll('ol li')).toHaveLength(0);
+    expect(host.textContent).not.toContain(m.public_read_sparse());
+    expect(host.textContent).toContain(m.bulk_operation_empty_page());
     await click(m.library_window_previous());
     expect(reads.at(-1)?.cursor).toBe('c');
     await click(m.library_window_previous());

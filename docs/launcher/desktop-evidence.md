@@ -1,5 +1,26 @@
 # Desktop and Overlay evidence
 
+## Windows x64 workbench
+
+On 2026-12-12 the unpacked application ran twice against an isolated profile. The production
+renderer offered two first-run choices, kept the offline choice across a process restart and
+opened the provider's add menu. The [native checks](native-checks.md) also exercised the development
+mock, local play after restart, 937 registered games, opt-in views, keyboard navigation, release
+review and both game families. A blocked loader became available when its game provider was enabled.
+The separate author exercise used only the public kit and two local profiles. Required ranges,
+an absent optional integration, rollback and a reviewed add-on list change survived reopening.
+The library check reproduced two editing failures. A second writer could invalidate a collection
+draft before confirmation, and a folder import could lose the selected collection. After correction,
+retrying the old draft could not overwrite the new name. A single selection from a two-game scan
+appeared in the chosen collection after restart. Restoring a novel while browsing Minecraft led back
+to its focused card in All games. The test did not install Windows shortcuts, publish a release or
+exchange files between physical PCs.
+
+GitHub topic search returned an empty public result. A live unrelated release was rejected before
+any asset download. Successful public package installation still requires a published extension.
+
+## Overlay catalogue
+
 The packaged Electron application used an HTTPS catalogue fixture to install and update a declarative panel.
 A changed artifact with the published size and a different digest was rejected. The running session kept its
 existing panel until retry succeeded. Disabling, re-enabling and uninstalling then updated the same session.

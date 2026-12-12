@@ -68,7 +68,11 @@ import {
   retainOrphanedClassificationDiagnostic,
   type RemovedHolderDiagnostic,
 } from './character-classification-review';
-import { ClassificationReviewWorkspace, ClassificationSelectedValues } from './character-classification-review-view';
+import {
+  classificationFieldLabels,
+  ClassificationReviewWorkspace,
+  ClassificationSelectedValues,
+} from './character-classification-review-view';
 
 /** Native definition grouping owns admission; callers only choose which emitted fields to present. */
 export function classificationFields(
@@ -99,6 +103,7 @@ export type CharacterClassificationProps = {
   onDraft?: (draft: FactDraft | undefined) => void;
   parentBusy?: boolean;
   reviewChangedSet?: boolean;
+  distinguishProperty?: boolean;
   requireProfileAdvice?: boolean;
   onReuse?: (index: number) => void;
   focusReference?: { index: number; nonce: number } | undefined;
@@ -164,7 +169,8 @@ function CharacterClassificationSetLive({
   properties: string[];
 }) {
   const [drafts, setDrafts] = useState<FactDraft[]>([]);
-  const [busy, setBusy] = useState(false);
+  const [operation, setOperation] = useState<'read' | 'submit' | null>(null);
+  const busy = operation !== null;
   const [changedReview, setChangedReview] = useState<ChangedSetReview>({ status: 'closed' });
   const [reuse, setReuse] = useState<{
     source: ReuseSource;
@@ -175,6 +181,8 @@ function CharacterClassificationSetLive({
     trigger: HTMLButtonElement | null;
   } | null>(null);
   const [focusCopy, setFocusCopy] = useState<{ holder: string; index: number; nonce: number } | null>(null);
+  const surface = useRef<HTMLDivElement>(null);
+  const pendingFocus = useRef<'review' | 'reuse' | null>(null);
   const [orphans, setOrphans] = useState<RemovedHolderDiagnostic[]>([]);
   const [overlay, setOverlay] = useState<EditorRead | null>(null);
   const running = useRef(false);
@@ -192,12 +200,13 @@ function CharacterClassificationSetLive({
   const subjectRef = useRef(subjectId);
   if (subjectRef.current !== subjectId) {
     subjectRef.current = subjectId;
+    pendingFocus.current = null;
     setDrafts([]);
     setChangedReview({ status: 'closed' });
     setReuse(null);
     setOrphans([]);
     setOverlay(null);
-    setBusy(false);
+    setOperation(null);
     running.current = false;
     setOffered(undefined);
     setOfferedHolder(undefined);
@@ -247,11 +256,21 @@ function CharacterClassificationSetLive({
     .map((draft) => draft.property);
   const fields = [...new Set([...properties, ...held])];
   const visible = useCurrentReadingVisible();
+  useLayoutEffect(() => {
+    const target = pendingFocus.current;
+    pendingFocus.current = null;
+    if (!visible || !target || !lifetime.active()) return;
+    const region = surface.current?.querySelector<HTMLElement>(
+      target === 'review' ? '[data-classification-review]' : '[data-classification-reuse]',
+    );
+    region?.focus();
+    region?.scrollIntoView?.({ block: 'start' });
+  }, [changedReview, reuse, visible, lifetime]);
   const wasVisible = useRef(visible);
   if (wasVisible.current !== visible) {
     wasVisible.current = visible;
     running.current = false;
-    setBusy(false);
+    setOperation(null);
     if (!visible && requireProfileAdvice) setOverlay(null);
     if (!visible)
       setDrafts((previous) =>
@@ -271,14 +290,14 @@ function CharacterClassificationSetLive({
     );
   }
   function openHolder(holder: string, index?: number) {
-    if (index != null) setFocusCopy({ holder, index, nonce: Date.now() });
-    const escaped =
-      typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
-        ? CSS.escape(holder)
-        : holder.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
-    const heading = document.querySelector<HTMLElement>(`[data-fact-holder="${escaped}"]`);
-    heading?.focus();
-    heading?.scrollIntoView?.({ block: 'center' });
+    if (!lifetime.active() || !draftsLive.current.some((draft) => factHolder(draft) === holder)) return;
+    const heading = [...(surface.current?.querySelectorAll<HTMLElement>('[data-fact-holder]') ?? [])].find(
+      (node) => node.dataset.factHolder === holder,
+    );
+    if (!heading?.isConnected || heading.closest('[hidden], [inert]')) return;
+    if (index != null) setFocusCopy((previous) => ({ holder, index, nonce: (previous?.nonce ?? 0) + 1 }));
+    heading.focus();
+    heading.scrollIntoView?.({ block: 'center' });
   }
   function jumpTo(holder: string) {
     if (!lifetime.active()) return;
@@ -300,7 +319,7 @@ function CharacterClassificationSetLive({
     running.current = true;
     const sealed = sealFacts(current.public.subject.id, current.release, drafts);
     setDrafts(sealed);
-    setBusy(true);
+    setOperation('submit');
     try {
       await sendFacts(
         sealed,
@@ -317,13 +336,13 @@ function CharacterClassificationSetLive({
     } finally {
       if (!lifetime.active()) return;
       running.current = false;
-      setBusy(false);
+      setOperation(null);
     }
   }
   async function readCurrent() {
     if (!lifetime.active() || running.current) return;
     running.current = true;
-    setBusy(true);
+    setOperation('read');
     try {
       const next = await transport.read();
       if (!lifetime.active()) return;
@@ -334,7 +353,7 @@ function CharacterClassificationSetLive({
     } finally {
       if (!lifetime.active()) return;
       running.current = false;
-      setBusy(false);
+      setOperation(null);
     }
   }
   const readCurrentLive = useRef(readCurrent);
@@ -406,8 +425,9 @@ function CharacterClassificationSetLive({
     if (handoffToken) discardClassificationCreateHandoff(handoffToken);
   }
   if (!visible) return null;
+  const labels = classificationFieldLabels(current, fields, locale);
   return (
-    <div className="min-w-0 space-y-4">
+    <div ref={surface} className="min-w-0 space-y-4">
       {fields.map((property) => {
         const draft = drafts.find((item) => item.property === property);
         return (
@@ -423,6 +443,7 @@ function CharacterClassificationSetLive({
             onDraft={(next) => assign(property, next)}
             parentBusy={busy}
             reviewChangedSet
+            distinguishProperty={labels.has(property)}
             onReuse={(index) => {
               if (!lifetime.active() || !draft) return;
               const group = draft.statement.references[index];
@@ -433,13 +454,15 @@ function CharacterClassificationSetLive({
                 groupIndex: index,
                 snapshot: cloneReferenceGroup(group),
               };
+              pendingFocus.current = 'reuse';
+              const opener = surface.current?.ownerDocument.activeElement;
               setReuse({
                 source,
                 selected: [],
                 capture: captureReuse(source, drafts),
                 applied: [],
                 refused: [],
-                trigger: document.activeElement instanceof HTMLButtonElement ? document.activeElement : null,
+                trigger: opener instanceof HTMLButtonElement && surface.current?.contains(opener) ? opener : null,
               });
             }}
             focusReference={
@@ -486,16 +509,22 @@ function CharacterClassificationSetLive({
       })}
       <ClassificationReviewWorkspace
         drafts={drafts}
+        labels={labels}
         proposalBlocked={blocked ? proposal : undefined}
         read={current}
         locale={locale}
         changedReview={changedReview}
         busy={busy}
+        reading={operation === 'read'}
         success={success}
         readFailed={readFailed}
         reuse={reuse}
         orphans={orphans}
-        onReview={() => lifetime.active() && setChangedReview({ status: 'current', fingerprint })}
+        onReview={() => {
+          if (!lifetime.active()) return;
+          pendingFocus.current = 'review';
+          setChangedReview({ status: 'current', fingerprint });
+        }}
         onConfirm={() => void confirm()}
         onJump={jumpTo}
         onReadCurrent={() => void readCurrent()}
@@ -524,9 +553,10 @@ function CharacterClassificationSetLive({
           if (first) openHolder(first.holder, first.index);
         }}
         onReuseCancel={() => {
+          if (!lifetime.active()) return;
           const trigger = reuse?.trigger;
           setReuse(null);
-          if (lifetime.active() && trigger?.isConnected) trigger.focus();
+          if (trigger?.isConnected && surface.current?.contains(trigger)) trigger.focus();
         }}
         onReuseOpen={(holder, index) => lifetime.active() && openHolder(holder, index)}
       />
@@ -549,6 +579,7 @@ function CharacterClassificationLive({
   onDraft,
   parentBusy = false,
   reviewChangedSet = false,
+  distinguishProperty = false,
   onReuse,
   focusReference,
   onReadCurrent,
@@ -851,11 +882,17 @@ function CharacterClassificationLive({
       <ContentItemFrame as="div" className="min-w-0 space-y-4 rounded-xl bg-card p-4 [overflow-wrap:anywhere] sm:p-6">
         <ContentItemHeading
           level={3}
+          id={`${feedbackId}-property`}
           className="min-w-0 text-lg font-semibold leading-snug"
           lang={label.lang}
           dir="auto"
         >
-          {label.text}
+          {label.text || property}
+          {distinguishProperty && label.text && label.text !== property ? (
+            <code dir="ltr" className="ms-2 inline-block max-w-full break-all text-xs font-normal text-muted-foreground">
+              {property}
+            </code>
+          ) : null}
         </ContentItemHeading>
         {!draft && admitted ? (
           <div ref={chooser} className="flex flex-wrap items-end gap-3">
@@ -912,9 +949,10 @@ function CharacterClassificationLive({
           <>
             <ContentItemHeading
               data-fact-holder={factHolder(draft)}
+              aria-describedby={`${feedbackId}-property`}
               tabIndex={-1}
               level={4}
-              className="text-base font-semibold"
+              className="scroll-mt-24 text-base font-semibold focus-visible:outline-2 focus-visible:outline-ring"
             >
               {m.facts_private({}, o)}
             </ContentItemHeading>

@@ -1,6 +1,19 @@
-import type { MinecraftAccount, MinecraftAccounts, MinecraftSignInStatus } from '@rezics/launcher-contract';
+import {
+  minecraftOfflineId,
+  minecraftOfflineInput,
+  type MinecraftAccount,
+  type MinecraftAccounts,
+  type MinecraftMicrosoftAccount,
+  type MinecraftOfflineInput,
+  type MinecraftOfflinePatch,
+  type MinecraftPlayingAccount,
+  type MinecraftSignInStatus,
+} from '@rezics/launcher-contract';
+import type { ChildProcess } from 'node:child_process';
 import { rm } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import * as v from 'valibot';
+import { MinecraftOfflineProfiles, type MinecraftLaunchIdentity as LaunchIdentity } from './minecraft-accounts.ts';
 import {
   type AuthorizedProfile,
   AuthFailure,
@@ -8,7 +21,7 @@ import {
   minecraftIdentity,
   privateToken,
 } from './minecraft-auth-provider.ts';
-import { Locks, readJson, writeJson } from './storage.ts';
+import { fileInfo, Locks, readJson, writeJson } from './storage.ts';
 
 const expiry = v.pipe(v.number(), v.safeInteger(), v.minValue(0));
 const savedProfile = v.object({
@@ -29,12 +42,15 @@ const legacyVault = v.object({
   token: privateToken,
   expiresAt: expiry,
 });
-const envelope = v.object({ encrypted: v.string() });
+const envelope = v.strictObject({ encrypted: v.pipe(v.string(), v.nonEmpty()) });
 
-export type SecretStorage = { encrypt(plain: string): string; decrypt(encrypted: string): string };
+export type SecretStorage = {
+  isAvailable?(): boolean | Promise<boolean>;
+  encrypt(plain: string): string | Promise<string>;
+  decrypt(encrypted: string): string | Promise<string>;
+};
 type Entry = v.InferOutput<typeof savedProfile>;
 type Vault = { activeId: string | null; profiles: Map<string, Entry> };
-type LaunchIdentity = { profile: MinecraftAccount; token: string };
 type Flow = {
   cancel: AbortController;
   accountId: string | undefined;
@@ -48,10 +64,13 @@ function launchIdentity(entry: Entry): LaunchIdentity | undefined {
 }
 
 export class MinecraftAuth {
+  private readonly offline: MinecraftOfflineProfiles;
+  private playing: MinecraftPlayingAccount | undefined;
   private flow: Flow | undefined;
   private signIn: MinecraftSignInStatus = { state: 'idle' };
   private readonly signInObservers = new Set<() => void>();
   private vault: Vault | undefined;
+  private protectedFile: { storage: SecretStorage; encrypted: string | undefined } | undefined;
   private readonly locks = new Locks();
   private readonly refreshing = new Map<string, Refresh>();
   private readonly provider: MinecraftAuthProvider;
@@ -63,24 +82,34 @@ export class MinecraftAuth {
     fetcher = fetch,
   ) {
     this.provider = new MinecraftAuthProvider(clientId, fetcher);
+    this.offline = new MinecraftOfflineProfiles(join(dirname(file), 'minecraft-offline-profiles.json'));
+  }
+
+  private async readEnvelope() {
+    const info = await fileInfo(this.file);
+    if (!info) return;
+    if (!info.isFile() || info.nlink !== 1) throw new Error('Invalid protected profile file.');
+    return v.parse(envelope, await readJson<unknown>(this.file)).encrypted;
   }
 
   private async load(): Promise<Vault> {
     if (this.vault) return this.vault;
     const empty = { activeId: null, profiles: new Map<string, Entry>() };
-    if (!this.secretStorage) return (this.vault = empty);
-    const saved = await readJson<unknown>(this.file).catch((error: unknown) => {
-      if (!(error instanceof SyntaxError)) throw new Error('Minecraft could not read the protected profiles.');
-    });
-    const wrapped = v.safeParse(envelope, saved);
-    if (!wrapped.success) return (this.vault = empty);
-
+    const storage = this.secretStorage;
+    if (!storage) return (this.vault = empty);
+    let encrypted: string | undefined;
     let plain: unknown;
     try {
-      plain = JSON.parse(this.secretStorage.decrypt(wrapped.output.encrypted));
+      if (storage.isAvailable && !(await storage.isAvailable())) return empty;
+      encrypted = await this.readEnvelope();
+      if (encrypted === undefined) {
+        this.protectedFile = { storage, encrypted };
+        return (this.vault = empty);
+      }
+      plain = JSON.parse(await storage.decrypt(encrypted));
     } catch {
-      // A different OS user or protected storage key can make the encrypted file unreadable.
-      return (this.vault = empty);
+      // Retry on the next access. A new sign-in during an outage stays in memory for this session.
+      return empty;
     }
 
     const current = v.safeParse(currentVault, plain);
@@ -89,35 +118,44 @@ export class MinecraftAuth {
       const entries = new Map(
         profiles.map((entry) => [entry.profile.id, clientId === this.clientId ? entry : { profile: entry.profile }]),
       );
+      this.protectedFile = { storage, encrypted };
       return (this.vault = { activeId: activeId && entries.has(activeId) ? activeId : null, profiles: entries });
     }
 
     const legacy = v.safeParse(legacyVault, plain);
-    if (!legacy.success) return (this.vault = empty);
+    if (!legacy.success) return empty;
     const { clientId, ...entry } = legacy.output;
     const compatible = clientId === this.clientId;
     const migrated = {
       activeId: entry.profile.id,
       profiles: new Map([[entry.profile.id, compatible ? entry : { profile: entry.profile }]]),
     };
+    this.protectedFile = { storage, encrypted };
     this.vault = migrated;
     if (compatible) await this.store(migrated).catch(() => {});
     return migrated;
   }
 
   private async store(vault: Vault) {
-    if (this.secretStorage) {
+    const file = this.protectedFile;
+    if (file) {
       try {
-        if (vault.profiles.size === 0) await rm(this.file, { force: true });
-        else {
+        let encrypted: string | undefined;
+        if (vault.profiles.size) {
           const state = {
             version: 2,
             clientId: this.clientId ?? null,
             activeId: vault.activeId,
             profiles: [...vault.profiles.values()],
           };
-          await writeJson(this.file, { encrypted: this.secretStorage.encrypt(JSON.stringify(state)) });
+          encrypted = await file.storage.encrypt(JSON.stringify(state));
+          if (typeof encrypted !== 'string' || !encrypted) throw new Error('Invalid ciphertext.');
         }
+        // OS access may have waited for a keychain prompt. Recheck before replacing or removing the file.
+        if ((await this.readEnvelope()) !== file.encrypted) throw new Error('Changed protected profile file.');
+        if (encrypted === undefined) await rm(this.file, { force: true });
+        else await writeJson(this.file, { encrypted });
+        file.encrypted = encrypted;
       } catch {
         throw new Error('Minecraft could not update the protected profile store.');
       }
@@ -125,14 +163,32 @@ export class MinecraftAuth {
     this.vault = vault;
   }
 
-  private view(vault: Vault): MinecraftAccounts {
+  private microsoftProfiles(vault: Vault): MinecraftMicrosoftAccount[] {
+    return [...vault.profiles.values()].map(({ profile, token, expiresAt, refresh }) => {
+      const verified = token && expiresAt && expiresAt > Date.now();
+      return {
+        ...profile,
+        kind: 'microsoft',
+        state: verified ? 'ready' : refresh ? 'renew-online' : 'needs-sign-in',
+        ...(verified && { validUntil: expiresAt }),
+      };
+    });
+  }
+
+  private async defaultId(vault: Vault) {
+    const { selected } = await this.offline.load();
+    return selected === undefined ? vault.activeId : selected;
+  }
+
+  private async view(vault: Vault): Promise<MinecraftAccounts> {
+    const owners = this.microsoftProfiles(vault);
+    const offline = await this.offline.overview(owners);
     return {
-      activeId: vault.activeId,
-      persistent: this.secretStorage !== undefined,
-      profiles: [...vault.profiles.values()].map((entry) => ({
-        ...entry.profile,
-        state: launchIdentity(entry) || entry.refresh ? 'ready' : 'needs-sign-in',
-      })),
+      activeId: offline.selected === undefined ? vault.activeId : offline.selected,
+      persistent: this.protectedFile !== undefined,
+      profiles: [...owners, ...offline.profiles],
+      ...(offline.error && { offlineError: offline.error }),
+      ...(this.playing && { playing: { ...this.playing } }),
     };
   }
 
@@ -140,22 +196,73 @@ export class MinecraftAuth {
     return this.locks.run('credentials', async () => this.view(await this.load()));
   }
 
-  account(): Promise<MinecraftAccount | null> {
+  async account(): Promise<MinecraftAccount | null> {
+    const { profiles, activeId } = await this.accounts();
+    const active = profiles.find((row) => row.id === activeId);
+    return active ? { id: active.id, name: active.name } : null;
+  }
+
+  createOffline(input: MinecraftOfflineInput) {
     return this.locks.run('credentials', async () => {
       const vault = await this.load();
-      const entry = vault.activeId && vault.profiles.get(vault.activeId);
-      return entry ? { ...entry.profile } : null;
+      const saved = await this.offline.update(
+        undefined,
+        minecraftOfflineInput(input, true),
+        this.microsoftProfiles(vault),
+        (await this.defaultId(vault)) === null,
+      );
+      this.notify();
+      return saved;
+    });
+  }
+
+  editOffline(id: string, input: MinecraftOfflinePatch) {
+    return this.locks.run('credentials', async () => {
+      if (typeof id !== 'string' || !minecraftOfflineId.test(id)) throw new Error('Select a saved offline profile.');
+      const saved = await this.offline.update(
+        id,
+        minecraftOfflineInput(input, false),
+        this.microsoftProfiles(await this.load()),
+        false,
+      );
+      this.notify();
+      return saved;
     });
   }
 
   select(id: string): Promise<MinecraftAccounts> {
     return this.locks.run('credentials', async () => {
       const vault = await this.load();
-      if (!vault.profiles.has(id)) throw new Error('Select a saved Minecraft profile.');
-      const next = { ...vault, activeId: id };
-      if (vault.activeId !== id) await this.store(next);
-      return this.view(next);
+      if (minecraftOfflineId.test(id)) {
+        await this.offline.select(id);
+        // Losing the local file must not silently switch offline play to an online sign-in.
+        if (vault.activeId) await this.store({ ...vault, activeId: null });
+      } else {
+        if (!vault.profiles.has(id)) throw new Error('Select a saved Minecraft profile.');
+        // A default change needs both stores. Validate the offline selection before changing either.
+        await this.offline.load();
+        if (vault.activeId !== id) await this.store({ ...vault, activeId: id });
+        await this.offline.select(undefined);
+      }
+      this.notify();
+      return this.view(await this.load());
     });
+  }
+
+  trackSession(identity: LaunchIdentity, child: ChildProcess) {
+    if (child.exitCode !== null || child.signalCode !== null) return;
+    const playing: MinecraftPlayingAccount = { ...identity.profile, kind: identity.offline ? 'offline' : 'microsoft' };
+    this.playing = playing;
+    const ended = () => {
+      child.removeListener('exit', ended);
+      child.removeListener('close', ended);
+      if (this.playing !== playing) return;
+      this.playing = undefined;
+      this.notify();
+    };
+    child.once('exit', ended);
+    child.once('close', ended);
+    this.notify();
   }
 
   private async forgetFrom(vault: Vault, id: string) {
@@ -170,9 +277,15 @@ export class MinecraftAuth {
   forget(id: string): Promise<MinecraftAccounts> {
     return this.locks.run('credentials', async () => {
       if (this.flow?.accountId === id) this.cancelFlow();
-      const vault = await this.forgetFrom(await this.load(), id);
-      if (this.signIn.state === 'signed-in') this.setSignIn({ state: 'idle' });
-      return this.view(vault);
+      if (minecraftOfflineId.test(id)) {
+        await this.offline.forget(id);
+        this.notify();
+      } else {
+        await this.forgetFrom(await this.load(), id);
+        if (this.signIn.state === 'signed-in') this.setSignIn({ state: 'idle' });
+        else this.notify();
+      }
+      return this.view(await this.load());
     });
   }
 
@@ -189,6 +302,10 @@ export class MinecraftAuth {
 
   private setSignIn(status: MinecraftSignInStatus) {
     this.signIn = status;
+    this.notify();
+  }
+
+  private notify() {
     for (const listener of this.signInObservers) {
       try {
         listener();
@@ -254,9 +371,16 @@ export class MinecraftAuth {
       if (flow.accountId !== undefined && (id !== flow.accountId || !stored.profiles.has(flow.accountId))) {
         throw new Error('Sign in with the same Minecraft profile to reconnect this account.');
       }
-      const activeId = flow.accountId === undefined ? id : stored.activeId;
+      const offline = await this.offline.overview(this.microsoftProfiles(stored));
+      flow.cancel.signal.throwIfAborted();
+      // Keep an approved identity available for explicit use without guessing the default player.
+      const activate = flow.accountId === undefined && !offline.error && !offline.selected;
+      const activeId = offline.error ? null : activate ? id : stored.activeId;
       this.setSignIn({ state: 'saving' });
       await this.store({ activeId, profiles: new Map(stored.profiles).set(id, entry) });
+      if (activate && offline.selected === null) {
+        await this.offline.followAfterSignIn();
+      }
       this.refreshing.get(id)?.cancel.abort();
       this.endFlow(flow, { state: 'signed-in' });
     });
@@ -265,7 +389,10 @@ export class MinecraftAuth {
   async launchCredentials(id?: string): Promise<LaunchIdentity> {
     const selection = await this.locks.run('credentials', async () => {
       const vault = await this.load();
-      const selected = id ?? vault.activeId;
+      const selected = id ?? (await this.defaultId(vault));
+      if (selected && minecraftOfflineId.test(selected)) {
+        return { credentials: await this.offline.launch(selected, this.microsoftProfiles(vault)) };
+      }
       const entry = selected && vault.profiles.get(selected);
       if (!entry)
         throw new Error(
@@ -306,6 +433,7 @@ export class MinecraftAuth {
           const vault = await this.load();
           if (vault.profiles.get(id) === entry) {
             await this.store({ ...vault, profiles: new Map(vault.profiles).set(id, { profile: entry.profile }) });
+            this.notify();
           }
         });
       }
@@ -320,6 +448,7 @@ export class MinecraftAuth {
       const credentials = launchIdentity(next);
       if (!credentials) throw new AuthFailure('expired');
       await this.store({ ...vault, profiles: new Map(vault.profiles).set(id, next) });
+      this.notify();
       return credentials;
     });
   }
@@ -328,8 +457,11 @@ export class MinecraftAuth {
     this.cancelFlow();
     return this.locks.run('credentials', async () => {
       const vault = await this.load();
-      if (vault.activeId) await this.forgetFrom(vault, vault.activeId);
+      const current = await this.defaultId(vault);
+      if (current && minecraftOfflineId.test(current)) await this.offline.select(null);
+      else if (current) await this.forgetFrom(vault, current);
       if (this.signIn.state === 'signed-in') this.setSignIn({ state: 'idle' });
+      else this.notify();
     });
   }
 }

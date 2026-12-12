@@ -20,7 +20,6 @@ import {
   type ThreadDocumentMentions,
 } from './thread-page-context';
 import { readingConversationActivity, type ConversationActivityDisplay } from './activity';
-import { threadPageOperation } from './thread-page-advice';
 
 type ThreadResource = ReturnType<KernelClient['threads']>;
 type Thread = NonNullable<Awaited<ReturnType<ThreadResource['get']>>['data']>;
@@ -122,7 +121,6 @@ function receiveAcceptedAnswer(page: ReadingPage): AcceptedAnswerPreview | null 
 async function readAcceptedAnswerSelection(
   client: KernelClient,
   page: ReadingPage,
-  realm: BoardRealm | undefined,
   preview: AcceptedAnswerPreview | null,
   session: { authorization: string | null; viewerId: string | undefined; signal: AbortSignal },
 ): Promise<AcceptedAnswerSelection | undefined> {
@@ -134,18 +132,14 @@ async function readAcceptedAnswerSelection(
     !viewerId ||
     viewer.kind !== 'account' ||
     viewer.id !== viewerId ||
+    page.answerSelectionEnabled !== true ||
+    ('acceptedAnswer' in page && preview === null) ||
     thread.kind !== 'discussion' ||
     opening.availability !== 'available'
   )
     return;
 
-  const canReviseOpening =
-    thread.authorId === viewerId &&
-    opening.authorId === viewerId &&
-    threadPageOperation(page, { kind: 'post', id: opening.id }, 'post.revise', opening) === 'available';
-  const moderationTarget = realm ? { type: 'community.realm', id: realm.id } : undefined;
-  if (!canReviseOpening && !moderationTarget) return;
-
+  // The place supports selection. Only the private point read can identify the current writer.
   try {
     return await readWithin(
       async (readSignal) => {
@@ -153,8 +147,15 @@ async function readAcceptedAnswerSelection(
         const result = await client.threads({ id: thread.id })['accepted-answer'].get(options);
         readSignal.throwIfAborted();
         if (result.status !== 200 || !result.response || result.error || !result.data) return;
-        const { selectionId, answer } = result.data;
-        const canClear = 'canClear' in result.data && result.data.canClear === true && selectionId !== null;
+        const { selectionId, answer, writerOpening, canChange, canClear } = result.data;
+        if (
+          canChange !== true ||
+          !writerOpening ||
+          writerOpening.revisionId !== opening.revisionId ||
+          writerOpening.securityRevision !== opening.securityRevision ||
+          ('canClear' in result.data && (canClear !== true || selectionId === null || answer !== null))
+        )
+          return;
         if (selectionId !== null && (typeof selectionId !== 'string' || !uuid.test(selectionId))) return;
         if (
           answer === null
@@ -167,33 +168,6 @@ async function readAcceptedAnswerSelection(
         )
           return;
 
-        if (!canReviseOpening && moderationTarget) {
-          const advice = await client.viewerActions.post({ resources: [moderationTarget] }, options);
-          const resources = advice.data?.resources;
-          if (
-            advice.status !== 200 ||
-            !advice.response ||
-            advice.error ||
-            !Array.isArray(resources) ||
-            resources.length !== 1
-          )
-            return;
-          const resource = resources[0];
-          const operation = 'realm.remove';
-          if (
-            resource?.id !== moderationTarget.id ||
-            resource.type !== moderationTarget.type ||
-            !('viewerActions' in resource) ||
-            !Array.isArray(resource.viewerActions) ||
-            !resource.viewerActions.some(
-              (entry) =>
-                entry?.action === 'moderation:takedown' &&
-                Array.isArray(entry.operations) &&
-                entry.operations.includes(operation),
-            )
-          )
-            return;
-        }
         return {
           selectionId,
           answer: preview && { postId: preview.postId, revisionId: preview.revisionId },
@@ -339,17 +313,11 @@ export async function loadThreadPage(
         )
       : null;
   const acceptedAnswer = receiveAcceptedAnswer(readingPage);
-  const acceptedAnswerSelection = await readAcceptedAnswerSelection(
-    client,
-    readingPage,
-    context.realm,
-    acceptedAnswer,
-    {
-      authorization,
-      viewerId,
-      signal,
-    },
-  );
+  const acceptedAnswerSelection = await readAcceptedAnswerSelection(client, readingPage, acceptedAnswer, {
+    authorization,
+    viewerId,
+    signal,
+  });
   signal.throwIfAborted();
   const { target, viewer, query, actions, watch, slowMode, currentness, reactionsAsOf } = readingPage;
   return {

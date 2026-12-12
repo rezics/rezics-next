@@ -1,0 +1,91 @@
+# Minecraft Mods
+
+Open **Mods** for a [Minecraft Java instance](minecraft.md). The heading identifies the destination by
+instance name, Minecraft version, loader and build. Use **Switch instance** to change destination
+when the host offers other Minecraft instances. Identically named choices with the same build include
+their full instance IDs in the picker and the review. Vanilla offers a link to change the loader.
+
+The installed list and folder scan are local. Configured modded instances can receive mods before game
+installation. Install the game before playing. While the game is running or Launcher is preparing it,
+you can inspect the list but cannot change mods.
+
+## Find and install a release
+
+1. Choose **Find mods**. In offline mode, **Browse mods online** allows online lookups for this panel
+   when a connection is available. Opening Mods alone does not request provider data.
+2. Search Modrinth by name or try one of the suggested searches. The host requests projects and releases
+   for the instance's exact Minecraft version and loader. It returns up to 25 projects and up to 25
+   compatible releases per project. The stable filter applies to those releases. Fabric also offers
+   the REZICS catalogue. Check each release's Minecraft version. Incompatible releases cannot be selected.
+3. Pick an exact release. Review the destination, provider, requested mod, required changes, release IDs
+   and any re-enabled mods. Inspect sizes and digests where supplied. Mods run code when you play.
+4. Confirm the installation. **View installed mods** returns to the local list. **Versions** on an
+   installed provider mod opens other available builds, including older ones.
+
+Changing instance, Minecraft version or loader build discards search results and outstanding reviews.
+Leaving a review during installation requests cancellation of that attempt. The host can finish publication
+once the transaction has started. A changed plan requires a fresh review. The
+[distribution owner](distribution.md#mods-and-overlay-panels) describes revalidation, transfers, recovery
+and corresponding CLI operations.
+
+## Check for updates
+
+**Check for updates** queries up to 20 visible provider mods per request, one at a time. Use the installed
+filters to narrow the selection. **Continue checking** advances to the next batch. **Stop checking**
+prevents further requests after the current one. The check downloads no JARs.
+
+Suggestions use only the first returned page of compatible versions. Modrinth suggestions require the
+release channel. REZICS suggestions require an exact Fabric game match. Launcher compares one to five
+numeric components with up to nine digits each, treating missing trailing components as zeros. It suggests
+a different release only when its version compares higher than the installed version. For qualifiers,
+custom labels or other builds, inspect **Versions** directly. An empty suggestion list does not guarantee
+that every mod is current. Each suggestion needs its own review and confirmation.
+
+## Manage local files and dependencies
+
+Filter by name, version, mod ID, file, source or state. **Needs attention** includes managed file issues,
+unidentified or ignored files and repeated active mod IDs. Duplicate warnings retain all involved filenames
+even when a filter hides a row. **Refresh** reloads the installed records and folder scan.
+
+- **Modrinth and REZICS** manage exact provider releases. Expand **Files and dependencies** for the
+  recorded file, IDs, requirements, conflicts, reverse dependencies and expected digest when available.
+  Enabling or disabling one mod may affect others. Review grouped changes before applying them. Repair
+  retrieves the installed release again and requires online access.
+- **Import JAR** opens a local review before installation. Keep the original file for offline repair.
+- **Manual files** already in the instance's mods folder can be inspected and toggled when eligible.
+  The host checks the scanned revision. Rescan if a file has changed. Linked or ignored files cannot
+  be toggled here.
+- **Modpack files** appear in the inventory under their pack owner. The manual toggle cannot change them.
+
+## Review a local JAR
+
+1. Choose **Import JAR** and **Choose JAR**. The native picker selects one local file. The host
+   reads the loader manifest, checks the file size and calculates SHA-256. This inspection uses the
+   committed installation records without running recovery, extracting the archive or writing files.
+2. Check the instance name and ID, Minecraft version, loader build, mod IDs, release, size, digest and
+   managed filename. A matching local ID replaces its previous version. The review shows the previous
+   enabled state, IDs, filename, size and SHA-256, or marks the old file missing. The new copy is enabled
+   even when its predecessor was disabled.
+3. Resolve any reported conflicts and choose the JAR again. Launcher checks known managed requirements,
+   recorded conflicts, occupied destinations and repeated IDs in identified active JARs. It lists active
+   files it could not identify separately. This check cannot establish the safety of the code, infer
+   every dependency or guarantee compatibility with the game. Check those details with the publisher.
+4. If you trust the file, grant permission for it to run code when you play. Choose **Install and enable**.
+   Choosing another JAR clears permission. **Cancel** discards the choice or requests cancellation before
+   journal publication. Once publication starts, Launcher finishes or recovers the transaction.
+
+The desktop keeps the selected path in the host. A single-use token binds the confirmation to the
+instance and the reviewed selection. The host checks the source identity, the SHA-256 and manifest of
+the staged copy, instance metadata, installed records and destination files before publishing. If these
+change, choose the file again. The [Host CLI](../../apps/launcher/README.md#minecraft-mods-without-a-window)
+retains its explicit single-import command.
+
+## Checks
+
+The [focused tests](../../apps/launcher/src/renderer/minecraft-mods.test.tsx) use synthetic instances and
+a test desktop API. They exercise destination changes, delayed responses, provider review identity,
+update suggestions, local file revisions, permission, dependency changes and offline access.
+[Desktop RPC tests](../../apps/launcher/src/main/plugins/minecraft-jar-review.test.ts) cover native picker
+results, one-use tokens and cancellation. [Core tests](../../packages/launcher-core/test/minecraft-jar-review.test.ts)
+use synthetic archives and real local transactions. These tests do not launch Minecraft, query live providers
+or operate the native picker.

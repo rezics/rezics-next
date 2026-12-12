@@ -79,6 +79,7 @@ export class Modrinth {
       projectId: candidate.project_id,
       version: candidate.version_number,
       title: candidate.name,
+      channel: candidate.version_type,
     }));
   }
 

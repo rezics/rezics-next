@@ -15110,6 +15110,7 @@ export declare function hostedPublicationPreparationRoutes(app: ReturnType<typeo
                                     position: string;
                                 } | null;
                                 hasPoll?: true;
+                                answerSelectionEnabled?: true;
                                 reviewContext?: {
                                     source: {
                                         threadId: string;
@@ -18624,6 +18625,11 @@ export declare function hostedPublicationPreparationRoutes(app: ReturnType<typeo
                                     postId: string;
                                     revisionId: string;
                                 } | null;
+                                canChange?: true;
+                                writerOpening?: {
+                                    revisionId: string;
+                                    securityRevision: string;
+                                };
                                 canClear?: true;
                             };
                             400: Response | {
@@ -37487,6 +37493,7 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
                                     position: string;
                                 } | null;
                                 hasPoll?: true;
+                                answerSelectionEnabled?: true;
                                 reviewContext?: {
                                     source: {
                                         threadId: string;
@@ -41001,6 +41008,11 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
                                     postId: string;
                                     revisionId: string;
                                 } | null;
+                                canChange?: true;
+                                writerOpening?: {
+                                    revisionId: string;
+                                    securityRevision: string;
+                                };
                                 canClear?: true;
                             };
                             400: Response | {

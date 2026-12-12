@@ -1,5 +1,7 @@
 import type { HostCommandDeclaration, Instance } from '@rezics/launcher-contract';
 import { createRezicsLibraryReader, syncPreferences } from '@rezics/launcher-core';
+import { initExtension, prepareExtension, testExtension } from './extension-author';
+import { serveExtensionMcp } from './mcp';
 import { developExtension } from './extension-dev';
 import { readFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
@@ -29,6 +31,30 @@ const catalogUrl = process.env.REZICS_CATALOG_URL ?? 'https://api.rezics.com';
 const locale = Intl.DateTimeFormat().resolvedOptions().locale;
 
 const localCommands = {
+  'extension-init': {
+    input: 'json-with-base',
+    description:
+      'Create a new command, library, game, resource or loader project. Supply directory, id and optional name and template.',
+  },
+  'extension-test': {
+    input: 'json-with-base',
+    argument: 'fixture',
+    description: 'Check activation and expected guest output in a new offline profile.',
+  },
+  'extension-debug': {
+    input: 'json-with-base',
+    argument: 'fixture',
+    description: 'Trace fixture context and expected and actual guest output.',
+  },
+  'extension-prepare': {
+    input: 'json-with-base',
+    description:
+      'Test a packed extension and prepare a GitHub asset locally. Supply fixture, repository and directory.',
+  },
+  'extension-mcp': {
+    input: 'none',
+    description: 'Serve schema, validation and offline fixture tools over local MCP stdio.',
+  },
   'dev-extension': {
     input: 'path',
     argument: 'manifest',
@@ -116,6 +142,25 @@ if (flag === '--help') {
 }
 
 async function invoke(dataDir: string, command: string, input: string, revokeDevice: boolean) {
+  if (command === 'extension-mcp') return serveExtensionMcp(dataDir);
+  if (
+    command === 'extension-init' ||
+    command === 'extension-test' ||
+    command === 'extension-debug' ||
+    command === 'extension-prepare'
+  ) {
+    const base = input === '-' ? process.cwd() : dirname(resolve(input));
+    const request = input === '-' ? await readStdinJson(new AbortController().signal) : await readJson(resolve(input));
+    const result =
+      command === 'extension-init'
+        ? await initExtension(base, request)
+        : command === 'extension-prepare'
+          ? await prepareExtension(dataDir, base, request)
+          : await testExtension(dataDir, base, request, command === 'extension-debug');
+    console.log(JSON.stringify(result));
+    if ('passed' in result && !result.passed) process.exitCode = 1;
+    return;
+  }
   if (command === 'dev-extension') {
     const controller = new AbortController();
     const stop = () => controller.abort();

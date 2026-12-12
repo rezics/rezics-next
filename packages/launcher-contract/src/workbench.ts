@@ -1,3 +1,19 @@
+import {
+  dependencyGitHubPattern,
+  dependencyVersionPattern,
+  maxExtensionDependencies,
+  type ExtensionDependency,
+  type ExtensionDependencyPlan,
+} from './extension-dependencies.ts';
+export {
+  satisfiesExtensionVersion,
+  type ExtensionDependency,
+  type ExtensionDependencyPlan,
+  type ResolvedDependency,
+} from './extension-dependencies.ts';
+import type { ExtensionPermissionReview, ExtensionRollback } from './extension-trust.ts';
+import { isMinecraftModelScope } from './minecraft-models.ts';
+
 /** A .rezext is one UTF-8 manifest. No package files, paths or imports are resolved implicitly. */
 export const maxExtensionBytes = 256 * 1024;
 export const extensionIdPattern = /^[a-z][a-z0-9-]{0,47}\.[a-z][a-z0-9-]{0,47}$/u;
@@ -18,7 +34,53 @@ export type ExtensionSource =
   | { kind: 'github'; url: string; sha256?: string; updateId?: string };
 export type ExtensionOrigin = GitHubExtensionSource | { kind: 'file'; sha256: string };
 type Contribution = { id: string; title: string };
-export type ExtensionGame = Contribution & { executable: string };
+export type ExtensionGame = Contribution & { executable: string; collection?: boolean };
+export type ExtensionResource = Contribution & {
+  game: 'rezics.minecraft';
+  modId: string;
+  folder: string;
+  format: 'zip';
+};
+
+export const gameSurfaceSlots = [
+  'overview',
+  'mods',
+  'models',
+  'packs',
+  'content',
+  'journal',
+  'catalog',
+  'presets',
+  'settings',
+  'saves',
+  'logs',
+] as const;
+export type GameSurfaceSlot = (typeof gameSurfaceSlots)[number];
+export const globalSurfaceSlots = ['downloads', 'online'] as const;
+export type GlobalSurfaceSlot = (typeof globalSurfaceSlots)[number];
+export type SurfaceSlot = GameSurfaceSlot | GlobalSurfaceSlot;
+/** Widgets are host-owned controls. Only a replacement for the indicated slot may mount one. */
+export const surfaceWidgets = {
+  'minecraft.installation': { slot: 'overview', game: 'rezics.minecraft' },
+  'minecraft.accounts': { slot: 'overview', game: 'rezics.minecraft' },
+  'minecraft.mod-files': { slot: 'mods', game: 'rezics.minecraft' },
+  'visual-novel.installation': { slot: 'overview', game: 'rezics.visual-novel' },
+  'saves.history': { slot: 'saves' },
+} as const;
+export type SurfaceWidget = keyof typeof surfaceWidgets;
+export type SurfaceBlock =
+  | { kind: 'text'; text: string }
+  | { kind: 'open'; slot: GameSurfaceSlot }
+  | { kind: 'command'; command: string }
+  | { kind: 'default' }
+  | { kind: 'widget'; id: SurfaceWidget };
+export type ExtensionSurface = Contribution & {
+  slot: SurfaceSlot;
+  game?: string;
+  mode: 'extend' | 'replace';
+  blocks: SurfaceBlock[];
+};
+export type WorkbenchSurface = ExtensionSurface & { extension: string; builtin?: true };
 export type ExtensionView = Contribution & { location: 'library' | 'game' | 'overlay'; game?: string; text: string };
 export type ExtensionCommand = Contribution & { game?: string; script: string };
 export type ExtensionSetting = Contribution & { default: boolean };
@@ -43,8 +105,11 @@ export type ExtensionManifest = {
   name: string;
   version: string;
   description?: string;
+  dependencies?: ExtensionDependency[];
   contributes: {
     games?: ExtensionGame[];
+    resources?: ExtensionResource[];
+    surfaces?: ExtensionSurface[];
     libraries?: ExtensionLibrary[];
     views?: ExtensionView[];
     commands?: ExtensionCommand[];
@@ -53,12 +118,18 @@ export type ExtensionManifest = {
   };
 };
 export type ExtensionReview = {
+  dependencyPlan?: ExtensionDependencyPlan;
+  permissions?: ExtensionPermissionReview;
   manifest: ExtensionManifest;
   source: ExtensionOrigin;
   revision: string;
+  /** Installed record observed by a preview or list, or committed by a successful install. */
+  installationRevision?: string;
   replaces?: string;
 };
 export type WorkbenchExtension = Omit<ExtensionReview, 'replaces'> & {
+  rollback?: ExtensionRollback;
+  activationRevision?: string;
   enabled: boolean;
   settings: Record<string, boolean>;
 };
@@ -70,15 +141,19 @@ export type WorkbenchState = {
   repairs?: { id: string; revision: string }[];
 };
 export type ExtensionEdit =
-  | { action: 'enable' | 'disable' | 'remove' | 'quarantine'; id: string; revision: string }
+  | { action: 'enable' | 'disable' | 'remove' | 'quarantine' | 'rollback'; id: string; revision: string }
   | { action: 'configure'; id: string; revision: string; key: string; value: boolean }
   | { action: 'safe-mode'; enabled: boolean }
   | { action: 'favorites'; ids: string[] };
 export type WorkbenchView = Pick<ExtensionView, 'id' | 'title' | 'text' | 'location'> & { extension: string };
 export type WorkbenchContribution = Contribution & { extension: string };
 export type WorkbenchContext = {
+  surfaceSlots?: SurfaceSlot[];
+  surfaceWidgets?: SurfaceWidget[];
+  surfaces?: WorkbenchSurface[];
   libraries: (ExtensionLibrary & { extension: string })[];
   games: WorkbenchContribution[];
+  resources?: (ExtensionResource & { extension: string })[];
   views: WorkbenchView[];
   commands: WorkbenchContribution[];
   loaders: (WorkbenchContribution & { directory: string; strategy: ExtensionLoader['strategy']; stateFile?: string })[];
@@ -87,6 +162,8 @@ export type CommandInvocation = { command: string; instanceId?: string; argument
 export type LoaderSelection = { instanceId: string; loader: string };
 export type ModFile = { name: string; enabled: boolean };
 export type LoaderState = LoaderSelection & {
+  extensions?: string[];
+  restore?: 'available' | 'changed' | 'missing';
   mods: ModFile[];
   revision: string;
   orderable: boolean;
@@ -96,7 +173,12 @@ export type ModAction =
   | { action: 'move'; name: string; direction: 'up' | 'down' }
   | { action: 'restore' };
 export type ModRequest = LoaderSelection & ModAction;
-export type ModReview = LoaderState & { change: string; before?: string; after?: string };
+export type ModReview = LoaderState & {
+  change: string;
+  before?: string;
+  after?: string;
+  imports?: { name: string; bytes: number; sha256: string }[];
+};
 
 export interface WorkbenchDesktopApi {
   listWorkbenchExtensions(): Promise<WorkbenchState>;
@@ -196,16 +278,96 @@ function validateLoader(item: Record<string, unknown>) {
   } else if (item.strategy !== 'rename' || 'stateFile' in item || 'script' in item) invalid('strategy');
 }
 
+function validateSurface(item: Record<string, unknown>) {
+  if (globalSurfaceSlots.some((slot) => slot === item.slot)) {
+    if ('game' in item) invalid('surfaces.game');
+  } else {
+    if (!gameSurfaceSlots.some((slot) => slot === item.slot)) invalid('surfaces.slot');
+    target(item.game);
+  }
+  if (item.mode !== 'extend' && item.mode !== 'replace') invalid('surfaces.mode');
+  if (!Array.isArray(item.blocks) || !item.blocks.length || item.blocks.length > 12) invalid('surfaces.blocks');
+  const seen = new Set<string>();
+  for (const value of item.blocks) {
+    const path = 'surfaces.blocks';
+    const block = fields(value, ['kind', 'text', 'slot', 'command', 'id'], path);
+    let key: string;
+    switch (block.kind) {
+      case 'text':
+        fields(block, ['kind', 'text'], path);
+        label(block.text, path + '.text', 2048, true);
+        continue;
+      case 'open':
+        fields(block, ['kind', 'slot'], path);
+        if (!item.game || block.slot === item.slot || !gameSurfaceSlots.some((slot) => slot === block.slot))
+          invalid(path + '.slot');
+        key = 'open:' + block.slot;
+        break;
+      case 'command':
+        fields(block, ['kind', 'command'], path);
+        key = 'command:' + identifier(block.command, localId, path + '.command');
+        break;
+      case 'default':
+        fields(block, ['kind'], path);
+        if (item.mode !== 'replace' || seen.has('widgets')) invalid(path + '.default');
+        key = 'default';
+        break;
+      case 'widget': {
+        fields(block, ['kind', 'id'], path);
+        if (
+          item.mode !== 'replace' ||
+          seen.has('default') ||
+          typeof block.id !== 'string' ||
+          !Object.hasOwn(surfaceWidgets, block.id)
+        )
+          invalid(path + '.id');
+        const widget = surfaceWidgets[block.id as SurfaceWidget];
+        if (item.slot !== widget.slot || ('game' in widget && item.game !== widget.game)) invalid(path + '.id');
+        seen.add('widgets');
+        key = 'widget:' + block.id;
+        break;
+      }
+      default:
+        invalid(path + '.kind');
+    }
+    if (seen.has(key)) invalid(path + ' duplicate ' + key);
+    seen.add(key);
+  }
+  // Device authorization and the player's shelf always stay in the host's own controls.
+  if (item.slot === 'online' && item.mode === 'replace' && !seen.has('default')) invalid('surfaces.blocks.default');
+}
+
 export function validateExtensionManifest(input: unknown): ExtensionManifest {
-  const manifest = fields(input, ['schemaVersion', 'id', 'name', 'version', 'description', 'contributes'], 'manifest');
+  const manifest = fields(
+    input,
+    ['schemaVersion', 'id', 'name', 'version', 'description', 'dependencies', 'contributes'],
+    'manifest',
+  );
   if (manifest.schemaVersion !== 1) invalid('schemaVersion');
   identifier(manifest.id, extensionIdPattern, 'id');
   label(manifest.name, 'name');
   identifier(manifest.version, versionPattern, 'version');
   if ('description' in manifest) label(manifest.description, 'description', 512, true);
+  if ('dependencies' in manifest) {
+    const dependencies = manifest.dependencies;
+    if (!Array.isArray(dependencies) || !dependencies.length || dependencies.length > maxExtensionDependencies)
+      invalid('dependencies');
+    const declared = new Set<string>();
+    for (const value of dependencies) {
+      const entry = fields(value, ['id', 'version', 'optional', 'github'], 'dependencies');
+      const id = identifier(entry.id, extensionIdPattern, 'dependencies.id');
+      if (id === manifest.id || declared.has(id)) invalid('dependencies.id');
+      declared.add(id);
+      identifier(entry.version, dependencyVersionPattern, 'dependencies.version');
+      if ('optional' in entry && typeof entry.optional !== 'boolean') invalid('dependencies.optional');
+      if ('github' in entry) identifier(entry.github, dependencyGitHubPattern, 'dependencies.github');
+    }
+  }
   const keys = {
     libraries: ['layout', 'sort', 'groupBy', 'descending'],
-    games: ['executable'],
+    games: ['executable', 'collection'],
+    resources: ['game', 'modId', 'folder', 'format'],
+    surfaces: ['slot', 'game', 'mode', 'blocks'],
     views: ['location', 'game', 'text'],
     commands: ['game', 'script'],
     loaders: ['game', 'directory', 'strategy', 'extensions', 'stateFile', 'script'],
@@ -228,7 +390,11 @@ export function validateExtensionManifest(input: unknown): ExtensionManifest {
           if ('groupBy' in item && item.groupBy !== 'kind') invalid('groupBy');
           if ('descending' in item && typeof item.descending !== 'boolean') invalid('descending');
           break;
+        case 'surfaces':
+          validateSurface(item);
+          break;
         case 'games':
+          if ('collection' in item && typeof item.collection !== 'boolean') invalid('collection');
           if (!isPortableFilename(label(item.executable, 'executable', 200))) invalid('executable');
           break;
         case 'views':
@@ -247,6 +413,16 @@ export function validateExtensionManifest(input: unknown): ExtensionManifest {
         case 'loaders':
           validateLoader(item);
           break;
+        case 'resources':
+          if (
+            item.game !== 'rezics.minecraft' ||
+            item.format !== 'zip' ||
+            typeof item.modId !== 'string' ||
+            typeof item.folder !== 'string' ||
+            !isMinecraftModelScope(item.modId, item.folder)
+          )
+            invalid('resources');
+          break;
         case 'settings':
           if (typeof item.default !== 'boolean') invalid('default');
           break;
@@ -255,5 +431,54 @@ export function validateExtensionManifest(input: unknown): ExtensionManifest {
   }
   if (!names.size) invalid('contributes');
   if (new TextEncoder().encode(JSON.stringify(input)).length > maxExtensionBytes) invalid('size');
-  return input as ExtensionManifest;
+  const result = input as ExtensionManifest;
+  const folders = result.contributes.resources?.map((item) => item.folder) ?? [];
+  if (
+    folders.some((folder, index) =>
+      folders.some((peer, i) => i !== index && (folder === peer || folder.startsWith(peer + '/'))),
+    )
+  )
+    invalid('resources.folder');
+  for (const surface of result.contributes.surfaces ?? []) {
+    for (const block of surface.blocks) {
+      if (
+        block.kind === 'command' &&
+        !result.contributes.commands?.some((command) => command.id === block.command && command.game === surface.game)
+      )
+        invalid('surfaces.blocks.command');
+    }
+  }
+  return result;
 }
+
+/** Both built-in overviews go through the same data-only contract as a downloaded replacement. */
+export const bundledSurfaces: WorkbenchSurface[] = [
+  {
+    id: 'rezics.minecraft',
+    name: 'Minecraft Java',
+    blocks: [
+      { kind: 'widget', id: 'minecraft.installation' },
+      { kind: 'widget', id: 'minecraft.accounts' },
+    ],
+  },
+  {
+    id: 'rezics.visual-novel',
+    name: 'Visual novels',
+    blocks: [
+      { kind: 'widget', id: 'visual-novel.installation' },
+      { kind: 'open', slot: 'settings' },
+    ],
+  },
+].map(({ id, name, blocks }) => {
+  const manifest = validateExtensionManifest({
+    schemaVersion: 1,
+    id,
+    name,
+    version: '1.0.0',
+    contributes: { surfaces: [{ id: 'overview', title: name, slot: 'overview', game: id, mode: 'replace', blocks }] },
+  });
+  // A colon cannot occur in a publisher ID, so a package cannot shadow a preinstalled provider.
+  const extension = 'builtin:' + manifest.id;
+  const surface = manifest.contributes.surfaces![0]!;
+  return { ...surface, id: extension + '/' + surface.id, extension, builtin: true };
+});

@@ -1,0 +1,197 @@
+import { expect, mock, test } from 'bun:test';
+import type { Instance, LocalGameSettings, LocalGameSettingsPatch } from '@rezics/launcher-contract';
+import { act } from 'react';
+import { withDesktop } from '../renderer/desktop-test';
+
+const game: Instance = { id: 'game-local', kind: 'local', name: 'Orbit' };
+const settings: LocalGameSettings = {
+  name: game.name,
+  executable: '/Orbit/play.exe',
+  workingDirectory: '/Orbit',
+  defaultWorkingDirectory: true,
+  saveDirectory: '/Orbit/saves',
+  defaultSaveDirectory: true,
+  launchArguments: [],
+  issues: {},
+  revision: 'b'.repeat(64),
+};
+
+function desktop() {
+  let current = settings;
+  let notify = () => {};
+  const api = {
+    readLocalGameSettings: mock(async () => current),
+    updateLocalGameSettings: mock(async (_id: string, patch: LocalGameSettingsPatch, _revision: string) => {
+      current = {
+        ...current,
+        ...patch,
+        workingDirectory: current.workingDirectory,
+        saveDirectory: current.saveDirectory,
+        revision: 'c'.repeat(64),
+      };
+      return game;
+    }),
+    onInstalledChanged: (listener: () => void) => {
+      notify = listener;
+      return () => {
+        notify = () => {};
+      };
+    },
+    pickPath: mock(async () => '/Moved/play.exe'),
+    openInstanceFolder: mock(async () => {}),
+  };
+  return {
+    api,
+    instance: game,
+    running: false,
+    selectPanel: mock(() => {}),
+    refresh: mock(() => {}),
+    resolveLaunchIssue: mock(async () => {}),
+    change: (next: LocalGameSettings) => {
+      current = next;
+      notify();
+    },
+  };
+}
+
+test('Overview checks the game again, opens the saved folder by ID and leads to repair', () =>
+  withDesktop(async ({ root, click, button, text }) => {
+    const { localGameFrontend } = await import('./local-game');
+    const Overview = localGameFrontend.panels.overview.Component;
+    const props = desktop();
+    await act(async () => root.render(<Overview {...props} />));
+    expect(text()).toContain('Launch files available');
+    expect(text()).toContain(settings.saveDirectory);
+    await click('Open working folder');
+    expect(props.api.openInstanceFolder).toHaveBeenCalledWith(game.id);
+    props.api.readLocalGameSettings.mockResolvedValueOnce({
+      ...settings,
+      issues: { executable: 'Game missing', workingDirectory: 'Folder missing' },
+    });
+    await click('Check again');
+    expect(text()).toContain('Game missing');
+    expect(button('Open working folder')?.disabled).toBe(true);
+    await click('Fix launch settings');
+    expect(props.selectPanel).toHaveBeenCalledWith('settings', 'game-panel-settings');
+  }));
+
+test('a running game locks the form, and external edits leave the draft visible until discarded', () =>
+  withDesktop(async ({ root, click, button, input, text, window }) => {
+    const { localGameFrontend } = await import('./local-game');
+    const Panel = localGameFrontend.panels.settings.Component;
+    const props = desktop();
+    await act(async () => root.render(<Panel {...props} running />));
+    expect(button('Choose game executable')?.disabled).toBe(true);
+    expect(button('Save settings')?.disabled).toBe(true);
+    await act(async () => root.render(<Panel {...props} />));
+    await input('name', 'Draft title');
+    expect(button('Save settings')?.disabled).toBe(false);
+    await act(async () => props.change({ ...settings, name: 'Changed elsewhere', revision: 'd'.repeat(64) }));
+    expect(text()).toContain('Settings changed while you were editing');
+    const title = () => window.document.querySelector('input[name="name"]')?.getAttribute('value');
+    expect(title()).toBe('Draft title');
+    expect(button('Save settings')?.disabled).toBe(true);
+    await click('Discard draft');
+    expect(title()).toBe('Changed elsewhere');
+    expect(props.api.updateLocalGameSettings).not.toHaveBeenCalled();
+  }));
+
+test('Settings selects a replacement file and preserves spaces in individual arguments', () =>
+  withDesktop(async ({ root, click, button, input, window, text }) => {
+    const { localGameFrontend } = await import('./local-game');
+    const Panel = localGameFrontend.panels.settings.Component;
+    const props = desktop();
+    await act(async () => root.render(<Panel {...props} />));
+    await input('name', 'Updated name');
+    await click('Choose game executable');
+    expect(props.api.pickPath).toHaveBeenCalledWith('executable');
+    const field = window.document.querySelector('textarea');
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')!.set!;
+    const type = (value: string) =>
+      act(async () => {
+        setter.call(field, value);
+        field!.dispatchEvent(new window.Event('input', { bubbles: true }));
+      });
+    await type('a'.repeat(1025));
+    expect(button('Save settings')?.disabled).toBe(true);
+    expect(text()).toContain('1024 characters');
+    await type('--profile\nPlayer One\n');
+    await click('Save settings');
+    expect(props.api.updateLocalGameSettings).toHaveBeenCalledWith(
+      game.id,
+      {
+        name: 'Updated name',
+        executable: '/Moved/play.exe',
+        launchArguments: ['--profile', 'Player One'],
+      },
+      settings.revision,
+    );
+    expect(props.refresh).toHaveBeenCalledTimes(1);
+    expect(props.resolveLaunchIssue).toHaveBeenCalledWith('executable');
+    expect(text()).toContain('Settings saved.');
+    await click('Clear arguments');
+    await click('Save settings');
+    expect(props.api.updateLocalGameSettings).toHaveBeenLastCalledWith(
+      game.id,
+      { launchArguments: [] },
+      'c'.repeat(64),
+    );
+  }));
+
+test('the managed release overview and a direct settings mount never offer edits', () =>
+  withDesktop(async ({ root, text, button, window }) => {
+    const { localGameFrontend } = await import('./local-game');
+    const props = desktop();
+    const openSource = { packageId: 'sample', releaseId: 'stable', version: '1.2.3' };
+    props.change({ ...settings, openSource });
+    const instance = { ...game, openSource };
+    for (const { Component } of Object.values(localGameFrontend.panels)) {
+      await act(async () => root.render(<Component {...props} instance={instance} />));
+      expect(text()).toContain('1.2.3');
+      expect(text()).toContain('stable');
+      expect(button('Edit settings')).toBeUndefined();
+      expect(button('Save settings')).toBeUndefined();
+      expect(window.document.querySelector('form')).toBeNull();
+    }
+  }));
+
+test('a failed edit keeps the name and selected folders for correction and retry', () =>
+  withDesktop(async ({ root, click, input, text }) => {
+    const { localGameFrontend } = await import('./local-game');
+    const Panel = localGameFrontend.panels.settings.Component;
+    const props = desktop();
+    props.api.updateLocalGameSettings.mockRejectedValueOnce(new Error('Choose a dedicated save folder.'));
+    await act(async () => root.render(<Panel {...props} />));
+    await input('name', 'Renamed');
+    props.api.pickPath.mockResolvedValueOnce('/Moved');
+    await click('Choose working folder');
+    props.api.pickPath.mockResolvedValueOnce('/Moved');
+    await click('Choose save folder');
+    await click('Save settings');
+    expect(text()).toContain('Choose a dedicated save folder.');
+    expect(props.refresh).not.toHaveBeenCalled();
+    expect(text()).toContain('/Moved');
+    await click('Clear save folder');
+    await click('Save settings');
+    expect(props.api.updateLocalGameSettings).toHaveBeenLastCalledWith(
+      game.id,
+      {
+        name: 'Renamed',
+        workingDirectory: '/Moved',
+        saveDirectory: null,
+      },
+      settings.revision,
+    );
+    expect(text()).toContain('Settings saved.');
+  }));
+
+test('only imported games register editable local settings, and managed games retain Overview and Logs', async () => {
+  const { bundledGamePanels } = await import('./builtin-plugins');
+  const managed: Instance = { ...game, openSource: { packageId: 'sample', releaseId: 'stable', version: '1.0' } };
+  const ids = (instance: Instance) => bundledGamePanels(instance).map((panel) => panel.id);
+  expect(ids(game)).toContain('overview');
+  expect(ids(game)).toContain('settings');
+  expect(ids(managed)).toContain('overview');
+  expect(ids(managed)).toContain('logs');
+  expect(ids(managed)).not.toContain('settings');
+});

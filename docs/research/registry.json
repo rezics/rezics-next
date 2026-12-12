@@ -2204,6 +2204,34 @@
       "decision": "docs/launcher.md"
     },
     {
+      "path": "docs/research/launcher-library-collections.md",
+      "topic": "launcher-library-collections",
+      "researcher": "codex",
+      "state": "adopted",
+      "decision": "docs/launcher/library.md#navigation"
+    },
+    {
+      "path": "docs/research/launcher-minecraft-journey.md",
+      "topic": "launcher-minecraft-journey",
+      "researcher": "codex",
+      "state": "adopted",
+      "decision": "docs/launcher/minecraft.md"
+    },
+    {
+      "path": "docs/research/launcher-minecraft-capabilities.md",
+      "topic": "launcher-minecraft-capabilities",
+      "researcher": "codex",
+      "state": "adopted",
+      "decision": "docs/launcher.md#minecraft-maturity"
+    },
+    {
+      "path": "docs/research/launcher-visual-novels.md",
+      "topic": "launcher-visual-novels",
+      "researcher": "codex",
+      "state": "adopted",
+      "decision": "docs/launcher.md#visual-novels"
+    },
+    {
       "path": "docs/research/minecraft-launcher-maturity-codex.md",
       "topic": "minecraft-launcher-maturity",
       "researcher": "codex",

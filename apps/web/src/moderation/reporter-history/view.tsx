@@ -485,12 +485,12 @@ function historyTargetLabel({ target, targetSummary }: ReporterHistoryEntry): st
   return targetSummary.label || (target.kind === 'account' ? m.public_account_heading() : m.reporter_status_target());
 }
 
-function historyTargetHref({ target, targetSummary }: ReporterHistoryEntry) {
+function historyTargetHref({ target, targetSummary, revisionId }: ReporterHistoryEntry) {
   if (targetSummary.state !== 'available') return null;
   if (target.kind === 'account') return localizeHref(targetSummary.href);
   if (target.kind === 'manuscript')
-    return isManuscriptOpeningHref(target.id, targetSummary.href)
-      ? localizeHref(`/books/${target.id}/read?view=opening`)
+    return revisionId && isManuscriptOpeningHref(target.id, targetSummary.href)
+      ? localizeHref(`/books/${target.id}/read?view=opening&openingRevision=${revisionId}`)
       : null;
   return targetSummary.href;
 }

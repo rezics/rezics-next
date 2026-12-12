@@ -106,6 +106,14 @@ test('dev-extension uses the running host, keeps the last valid script and follo
       expect(await host.core.workbench.invoke({ command })).toBe('new text');
       expect((await host.core.workbench.context()).libraries[0]?.layout).toBe('compact');
 
+      // Each successful reload becomes the baseline, including for subsequent byte-identical saves.
+      await writeFile(sibling, JSON.stringify(edit));
+      await rename(sibling, file);
+      await next('unchanged');
+      edit.version = '1.0.2';
+      await writeFile(file, JSON.stringify(edit));
+      expect((await next('reloaded')).version).toBe('1.0.2');
+
       // Expanding the managed directory requires a new intentional invocation.
       await writeFile(
         file,
@@ -173,6 +181,62 @@ test('a watcher cannot switch identity, reuse a different section, expand suffix
     }
   });
 }, 16_000);
+
+for (const change of ['reinstall', 'reinstall before unchanged save', 'rollback', 'competing install during apply']) {
+  test('a watcher stops for review after ' + change, async () => {
+    await fixture(async (host, file) => {
+      const { workbench } = host.core;
+      const current = async () => (await workbench.list()).extensions[0]!;
+      const competitor = { kind: 'file' as const, file: file + '.other' };
+      const reinstall = change.startsWith('reinstall');
+      await writeFile(competitor.file, JSON.stringify(reinstall ? manifest : { ...manifest, version: '1.0.2' }));
+      const replace = async () => {
+        const original = await current();
+        if (reinstall) await workbench.edit({ action: 'remove', id, revision: original.revision });
+        await workbench.install(competitor, (await workbench.preview(competitor)).revision);
+        if (change === 'rollback')
+          await workbench.edit({ action: 'rollback', id, revision: (await current()).revision });
+        const replacement = await current();
+        expect(replacement.revision).not.toBe(original.revision);
+        if (change !== 'competing install during apply') expect(replacement.source).toEqual(original.source);
+        return replacement.revision;
+      };
+      const controller = new AbortController();
+      const events: string[] = [];
+      const log = spyOn(console, 'log').mockImplementation((line) => {
+        events.push(line);
+        if (events.length === 2) controller.abort();
+      });
+      try {
+        let installs = 0;
+        let expected = '';
+        await developExtension(
+          file,
+          async (request, signal) => {
+            if (request.command !== 'install-extension') return host.automate(request, signal);
+            if (++installs === 2 && change === 'competing install during apply') expected = await replace();
+            const reply = await host.automate(request, signal);
+            if (installs === 1) {
+              // Replace the installation before the watcher can take another snapshot.
+              if (change !== 'competing install during apply') expected = await replace();
+              const edit = change === 'reinstall before unchanged save' ? manifest : { ...manifest, version: '1.0.1' };
+              await writeFile(file + '.next', JSON.stringify(edit));
+              await rename(file + '.next', file);
+            }
+            return reply;
+          },
+          AbortSignal.any([controller.signal, AbortSignal.timeout(3000)]),
+        );
+        expect(events.map((line) => JSON.parse(line).status)).toEqual(['watching', 'review-required']);
+        expect(JSON.parse(events[1]!).reason).toBe('installation');
+        expect(installs).toBe(change === 'competing install during apply' ? 2 : 1);
+        expect((await current()).revision).toBe(expected);
+      } finally {
+        log.mockRestore();
+      }
+    });
+  });
+}
 
 test('cancellation between preview and install leaves no extension, and startup errors omit paths and source', async () => {
   await fixture(async (host, file) => {

@@ -250,7 +250,9 @@ inspectable references as plain sections. Times use UTC. A missing review time o
 unavailable. The receipt retains the submitted target reference even when that exact response marks the target
 unavailable. History offers a separate target action only for a supplied public destination.
 
-An opening links to the localized opening Reader. For chapters, history supplies a publication release, occurrence
+An opening links to the localized opening Reader with the reported revision. A changed public introduction
+requires a separate action to open the new version. The link cannot retrieve a historical draft.
+For chapters, history supplies a publication release, occurrence
 and optional language but no body digest. Only activating Read chapter asks the Reader server function for current
 publication metadata, the frozen release when different and one occurrence. It reads no chapter body. The same
 signed-in reader and history page must still be current. The admitted release, occurrence, served language,
