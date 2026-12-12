@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, expect, setDefaultTimeout, test } from 'bun:test';
+import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { fromPlainText } from '@rezics/document';
 import { readErasureStatus, recordLateErasureItem, resolveRetention } from '../../src/access/erasure.ts';
@@ -32,7 +32,6 @@ type OutboxRow = {
 
 let system: NativeContentSystem;
 let f: Awaited<ReturnType<typeof erasureFixture>>;
-let subjectId: string;
 
 async function grant(person: Person, resourceId: string, actions: string[]) {
   const route = routeOf(resourceId)!;
@@ -97,21 +96,12 @@ async function resumeParticipant(person: Person) {
   }
 }
 
-beforeEach(async () => {
-  await system.clock.setCommandTime(new Date().toISOString());
-});
-
 beforeAll(async () => {
   system = await createNativeContentSystemWithWriteRateOverrides(
     { databaseUrl: process.env.DATABASE_URL!, includeRetainedReactionSets: true },
     HIGH_RATE_OVERRIDES,
   );
   f = await erasureFixture(system, { label: 'Account', grant });
-  const { subject } = await f.call<{ subject: { id: string } }>(f.staff(), 'POST', '/v1/subjects', {
-    type: 'skos:Concept',
-    labels: { en: 'Account erasure subject' },
-  });
-  subjectId = subject.id;
 });
 
 afterAll(async () => {
@@ -156,7 +146,7 @@ test('deleting an account with content in every role leaves only its retained pu
     reason: 'other',
     evidence: `Private report evidence ${person.accountId}`,
   });
-  await f.call(person, 'PUT', `/v1/subjects/${subjectId}/reaction`, { kind: 'like' });
+  await f.call(person, 'PUT', `/v1/subjects/${f.subjectId}/reaction`, { kind: 'like' });
 
   const field = await f.call<{ subject: { id: string; statements: Record<string, { id: string }[]> } }>(
     person,
@@ -208,7 +198,7 @@ test('deleting an account with content in every role leaves only its retained pu
     'reaction:set',
   ]);
   const otherVersion = await readLikedVersion(system.database.pool, { actorAccountId: f.staff().accountId });
-  await f.call(f.staff(), 'PUT', `/v1/subjects/${subjectId}/reaction`, { kind: 'love' });
+  await f.call(f.staff(), 'PUT', `/v1/subjects/${f.subjectId}/reaction`, { kind: 'love' });
   const otherVersionAfterLike = await readLikedVersion(system.database.pool, { actorAccountId: f.staff().accountId });
   expect(otherVersionAfterLike).toBeGreaterThan(otherVersion);
   const version = await readLikedVersion(system.database.pool, { actorAccountId: person.accountId });
@@ -229,12 +219,15 @@ test('deleting an account with content in every role leaves only its retained pu
   }
   await f.drainRelays();
 
-  const retainedRead = await f.call<{ post: { authorId: string; revisionId: string } }>(
+  const retainedRead = await f.call<{ post: { attribution: { displayName: string }; revisionId: string } }>(
     f.staff(),
     'GET',
     `/v1/posts/${published.firstPost.id}`,
   );
-  expect(retainedRead.post).toMatchObject({ authorId: person.accountId, revisionId: published.firstPost.revisionId });
+  expect(retainedRead.post.revisionId).toBe(published.firstPost.revisionId);
+  expect(retainedRead.post.attribution).toEqual({ displayName: 'Deleted account' });
+  expect(retainedRead.post).not.toHaveProperty('authorId');
+  expect(JSON.stringify(retainedRead)).not.toContain(person.accountId);
   expect(
     (
       await system.database.pool.query('SELECT availability,author_erased FROM content.post WHERE post_id=$1', [
@@ -352,7 +345,7 @@ test('Content erasure waits for held Knowledge and leaves unrelated late work pe
     person,
     'POST',
     '/v1/knowledge/notebooks',
-    { subjectId, title: 'Held private notebook' },
+    { subjectId: f.subjectId, title: 'Held private notebook' },
   );
   const document = await f.call<{ documentId: string }>(
     person,
@@ -607,9 +600,15 @@ test('a replayed tombstone event neither repeats work nor acknowledges twice, an
 
 test("a moderator's recent statements are acknowledged as one retention exception and resolved after the expiry purge", async () => {
   const person = await f.createPerson();
+  const staff = await system.auth.issue({
+    accountId: f.staff().accountId,
+    clientId: system.auth.ordinaryClient.id,
+    scopes: system.actors.other.actor.scopes,
+  });
+  const author = { accountId: staff.actor.accountId, bearer: staff.bearer };
   const targets = [
-    await f.createThread(f.staff(), 'First moderated public contribution'),
-    await f.createThread(f.staff(), 'Second moderated public contribution'),
+    await f.createThread(author, 'First moderated public contribution'),
+    await f.createThread(author, 'Second moderated public contribution'),
   ];
   for (const target of targets) await grant(person, target.firstPost.id, ['moderation:takedown']);
   const now = Date.now();
@@ -641,7 +640,13 @@ test("a moderator's recent statements are acknowledged as one retention exceptio
     purpose: 'Statements of reasons kept for complaints by the affected person, open six months after each decision',
     resolvedAt: null,
   });
-  expect(status?.state).toBe('retention-outstanding');
+  // This Content worker does not run the independent Search participant.
+  // Resolving a Content exception must not mark the whole erasure complete.
+  expect(status).toMatchObject({
+    state: 'pending',
+    completedAt: null,
+    participants: { search: { outcome: 'pending' } },
+  });
   const dueAt = decisions
     .map(({ decidedAt }) => new Date(decidedAt.getTime() + 183 * 86400000))
     .sort((a, b) => a.getTime() - b.getTime());
@@ -661,7 +666,9 @@ test("a moderator's recent statements are acknowledged as one retention exceptio
       )
     ).rows.map((row) => row.statement),
   ).toEqual(['', 'Complaint statement retained']);
-  expect((await readErasureStatus(system.database.pool, person.accountId))?.state).toBe('retention-outstanding');
+  const half = await readErasureStatus(system.database.pool, person.accountId);
+  expect(half?.participants.content?.retained).toEqual(retained);
+  expect(half?.state).toBe('pending');
 
   const secondPurge = await purgeAccountStatementsPage({ pool: system.database.pool }, person.accountId, {
     asOf: new Date(dueAt[1]!.getTime() + 1),
@@ -670,14 +677,21 @@ test("a moderator's recent statements are acknowledged as one retention exceptio
   expect(secondPurge.found).toBe(1);
   expect(secondPurge.nextDueAt).toBeNull();
   await resolveRetention(
-    { pool: system.database.pool },
+    { pool: system.database.pool, clock: () => new Date(dueAt[1]!.getTime() + 1) },
     {
       accountId: person.accountId,
       participant: 'content',
       store: 'content.moderation_decision',
     },
   );
-  expect((await readErasureStatus(system.database.pool, person.accountId))?.state).toBe('complete');
+  const purged = await readErasureStatus(system.database.pool, person.accountId);
+  expect(purged).toMatchObject({
+    state: 'pending',
+    completedAt: null,
+    participants: { search: { outcome: 'pending' } },
+  });
+  expect(purged?.participants.content?.retained).toHaveLength(1);
+  expect(purged?.participants.content?.retained[0]).toEqual({ ...retained[0]!, resolvedAt: expect.any(String) });
   expect(
     (
       await system.database.pool.query(

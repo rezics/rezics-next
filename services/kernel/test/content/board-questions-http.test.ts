@@ -1,3 +1,5 @@
+import { readPublicationPolicy } from '../../src/content/publication-policy.ts';
+import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { expect, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
@@ -11,7 +13,7 @@ import { postPublicationFixture, type PublicationPost } from './support/post-pub
 
 const answerOf = ({ id, revisionId }: PublicationPost) => ({ postId: id, revisionId });
 type QuestionStatus = 'no-public-replies' | 'unaccepted' | 'answered';
-type BoardRoute = 'page' | 'threads';
+type BoardRoute = 'with-replies' | 'threads';
 type BoardItem = { id: string } | { thread: { id: string } };
 type BoardRead = {
   questions?: { threadId: string; status: QuestionStatus }[];
@@ -43,10 +45,12 @@ async function request<T>(kernel: Kernel, path: string, status: number, bearer?:
   return (text ? JSON.parse(text) : undefined) as T;
 }
 
-test('the configured Board lists and searches public question states through reply and selection changes', async () => {
+test('the configured publication place lists and searches public question states through reply and selection changes', async () => {
   const fixture = await postPublicationFixture();
   try {
-    const boardId = fixture.board.id as string;
+    const placeId = fixture.realm.realmId;
+    const boardId = await readPublicationPolicy(fixture.pool, { placeId, kind: 'discussion' }, Date.now() + 10000);
+    if (!boardId) throw new Error('Missing Realm policy');
     const disabled = fixture.system.kernel;
     let beforeFinalBoard: (() => Promise<void>) | undefined;
     const active = createKernel({
@@ -57,7 +61,7 @@ test('the configured Board lists and searches public question states through rep
       receiptKeys: testReceiptKeys(),
       requestDeadlineMs: TEST_REQUEST_DEADLINE_MS,
       content: {
-        ...readContentConfig({ CONTENT_ACCEPTED_ANSWER_BOARD_ID: boardId }),
+        ...readContentConfig({ CONTENT_ACCEPTED_ANSWER_PLACE_ID: placeId }),
         async pageDisclosureBarrier({ boardId: currentBoard, threadId }) {
           if (currentBoard !== boardId || threadId !== undefined) return;
           const pending = beforeFinalBoard;
@@ -98,9 +102,9 @@ test('the configured Board lists and searches public question states through rep
     const unrelated = await fixture.thread('published', fromPlainText('Where is the music archive?'));
     await fixture.reply(unrelated.id);
 
-    const endpoints = ['page', 'threads'] as const;
-    const path = (endpoint: BoardRoute, query: Record<string, string> = {}, id = boardId) =>
-      `/v1/audiences/${id}/${endpoint}?${new URLSearchParams({ sort: endpoint === 'page' ? 'new' : 'newest', ...query })}`;
+    const endpoints = ['with-replies', 'threads'] as const;
+    const path = (endpoint: BoardRoute, query: Record<string, string> = {}, id = placeId) =>
+      `/v1/publication-places/${id}/threads?${new URLSearchParams({ kind: 'discussion', sort: 'newest', ...(endpoint === 'with-replies' ? { includePublicReplies: '1' } : {}), ...query })}`;
     const read = (endpoint: BoardRoute, query?: Record<string, string>, bearer?: string) =>
       request<BoardRead>(active, path(endpoint, query), 200, bearer);
     const statusOnBoth = async (threadId: string, status: QuestionStatus) => {
@@ -162,30 +166,15 @@ test('the configured Board lists and searches public question states through rep
     expect(currentReply.post.revisionId).toBe(head.revisionId);
     await statusOnBoth(question.id, 'unaccepted');
 
-    // The configuration binds one exact Board. An admitted second Board remains an ordinary Board.
-    const { realm } = await request<{ realm: { boardSchemeId: string | null } }>(
-      active,
-      `/v1/realms/${fixture.realm.realmId}`,
-      200,
-      author,
-    );
-    expect(realm.boardSchemeId).toBeString();
-    const { subject } = await fixture.command('/v1/subjects', {
-      type: 'skos:Concept',
-      labels: { en: 'Ordinary discussion board' },
-      statements: {
-        'skos:inScheme': [
-          { property: { id: 'skos:inScheme' }, value: { type: 'value', content: realm.boardSchemeId } },
-        ],
-      },
-    });
-    const { board: ordinary } = await fixture.command(`/v1/realms/${fixture.realm.realmId}/audiences`, {
-      conceptId: subject.id,
-      title: 'Ordinary discussion board',
-      visibility: 'published',
+    // The configuration binds one exact place. A second Realm remains ordinary.
+    const { realm: ordinary } = await fixture.command('/v1/realms', {
+      title: 'Ordinary discussion',
+      visibility: 'public',
+      contextId: GLOBAL_CONTEXT,
     });
     const { thread: ordinaryThread } = await fixture.command('/v1/threads', {
-      boardId: ordinary.id,
+      placeId: ordinary.realmId,
+      kind: 'discussion',
       title: 'Ordinary discussion',
       body: fromPlainText('This Board uses ordinary discussions.'),
       licence: 'MIT',
@@ -194,8 +183,8 @@ test('the configured Board lists and searches public question states through rep
     });
     for (const endpoint of endpoints) {
       for (const [kernel, id, threadId] of [
-        [disabled, boardId, question.id],
-        [active, ordinary.id as string, ordinaryThread.id as string],
+        [disabled, placeId, question.id],
+        [active, ordinary.realmId, ordinaryThread.id as string],
       ] as const) {
         const page = await request<BoardRead>(kernel, path(endpoint, {}, id), 200);
         expect(page).not.toHaveProperty('questions');
@@ -206,24 +195,31 @@ test('the configured Board lists and searches public question states through rep
 
     // A sparse page must advance its raw frontier before a match can appear on the continuation.
     await setAnswer(answerOf(head));
-    for (let index = 0; index < 20; index++) {
+    const sparseIds = Array.from({ length: 43 }, () => newId(routeOf(question.id)!));
+    for (const id of sparseIds) {
       await applyBoardCandidate(fixture.pool, {
-        id: newId(routeOf(question.id)!),
+        id,
         boardId,
         createdAt: '2199-01-01T00:00:00.000Z',
         epoch: 1,
         position: 1n,
       });
     }
-    const sparse = await read('page', { questionStatus: 'answered' });
+    const sparse = await read('with-replies', { questionStatus: 'answered' });
     expect(sparse.threads).toEqual([]);
     expect(sparse.questions).toEqual([]);
-    if (!sparse.next) throw new Error('The sparse Board page omitted its continuation');
-    const continued = await read('page', { questionStatus: 'answered', cursor: sparse.next });
+    if (!sparse.next) throw new Error('The sparse thread page omitted its continuation');
+    const continued = await read('with-replies', { questionStatus: 'answered', cursor: sparse.next });
     expect(ids(continued.threads)).toEqual([question.id]);
     expect(continued.questions).toEqual([{ threadId: question.id, status: 'answered' }]);
     expect(continued.next).toBeNull();
-    await request(active, path('page', { questionStatus: 'unaccepted', cursor: sparse.next }), 400);
+    await request(active, path('with-replies', { questionStatus: 'unaccepted', cursor: sparse.next }), 400);
+
+    const removed = await fixture.pool.query(
+      'DELETE FROM content.publication_policy_thread WHERE route=$1 AND board_id=$2 AND thread_id=ANY($3::uuid[])',
+      [routeOf(boardId), boardId, sparseIds],
+    );
+    expect(removed.rowCount).toBe(sparseIds.length);
 
     // Restrict the still-selected revision after the search observes an answered match.
     const nextHead = await fixture.revise(head, {
@@ -235,7 +231,7 @@ test('the configured Board lists and searches public question states through rep
     beforeFinalBoard = async () => {
       await fixture.command(
         `/v1/posts/${reply.id}:restrictRevision`,
-        { revisionId: head.revisionId, mode: 'public', reason: 'Withdraw during the public Board search' },
+        { revisionId: head.revisionId, mode: 'public', reason: 'Withdraw during the public thread search' },
         200,
       );
     };
