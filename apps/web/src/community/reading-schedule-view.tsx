@@ -16,6 +16,7 @@ import {
   realmReadingScheduleHeading,
 } from './realm-reading-return';
 import { ReadingAgendaPreview } from './reading-schedule-copy-preview';
+import { RepeatMeetings } from './reading-schedule-repeat';
 import { saveRealmReadingSchedule } from './reading-schedule-action';
 import {
   maxReadingMeetings,
@@ -343,6 +344,15 @@ function ScheduleForm({ application, realmId, head, schedule }: ScheduleEditorPr
     announce(`${heading}-date-${id}`, m.rm_edit_added());
   }
 
+  function repeat(edition: EntityPickerSubject, dates: string[]) {
+    if (!editable() || !dates.length || draft.length + dates.length > maxReadingMeetings) return;
+    const additions = dates.map((date) => ({ id: crypto.randomUUID(), date, edition, reading: '' }));
+    const next = [...rows, ...additions];
+    if (new Set(next.map((row) => row.id)).size !== next.length) return;
+    setRows(next);
+    announce(`${heading}-reading-${additions[0]!.id}`, m.rm_edit_repeat_added({ count: additions.length }));
+  }
+
   function remove(id: string) {
     if (!editable() || !draft.some((row) => row.id === id)) return;
     // Bound recovery even when the same slot is repeatedly filled and cleared.
@@ -477,12 +487,24 @@ function ScheduleForm({ application, realmId, head, schedule }: ScheduleEditorPr
             <label className="grid gap-1.5 text-sm sm:col-span-2">
               {m.realm_reading_schedule_reading()}
               <textarea
+                id={`${heading}-reading-${id}`}
                 className="min-h-16 w-full rounded-md border bg-background p-2"
                 maxLength={300}
                 value={reading}
                 onChange={(event) => change(id, { reading: event.target.value })}
               />
             </label>
+            {!locked && !full && date && edition && (
+              <RepeatMeetings
+                key={date + edition.id}
+                locale={locale}
+                date={date}
+                editionId={edition.id}
+                rows={rows}
+                remaining={maxReadingMeetings - draft.length}
+                onAdd={(dates) => repeat(edition, dates)}
+              />
+            )}
             <Button
               type="button"
               size="sm"
