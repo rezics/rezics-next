@@ -605,7 +605,8 @@ test('Selected evidence keeps special assertions, ordered qualifiers and every r
 });
 
 test('Mounted field outcomes preserve separate partial results and the exact original uncertain command and native request bounds', async () => {
-  await mounted(async ({ host, render, choose, enter }) => {
+  await mounted(async ({ host, render, enter }) => {
+    const { chooseSelect, selectValue } = await import('./support/select');
     const { SubjectFacts } = await import('../src/features/catalogue/subject-facts-view');
     const { subjectFactsFixture } = await import('../src/kernel/fake/subject-facts');
     const { m } = await import('../src/paraglide/messages.js');
@@ -635,7 +636,9 @@ test('Mounted field outcomes preserve separate partial results and the exact ori
       const language = field('schema:inLanguage');
       await act(async () => button(date, m.facts_edit_field()).click());
       await enter(date.querySelector<HTMLInputElement>(`input[aria-label="${m.correction_year()}"]`)!, '1946');
-      await choose(language.querySelector('select')!, read.public.subject.statements['schema:inLanguage']![0]!.id);
+      const source = within(language).getByRole('combobox', { name: m.facts_choose_value() });
+      await chooseSelect(source, m.facts_selected_value({ number: 1 }));
+      expect(selectValue(source)).toBe(read.public.subject.statements['schema:inLanguage']![0]!.id);
       await act(async () => button(language, m.facts_edit_field()).click());
       await enter(language.querySelector<HTMLInputElement>(`input[aria-label="${m.correction_value()}"]`)!, 'de');
       expect(commands).toEqual([]);
@@ -658,6 +661,24 @@ test('Mounted field outcomes preserve separate partial results and the exact ori
         }
         expect(host.querySelector('a[href*="candidate="]')).toBeNull();
       }
+      const board = within(host).getByRole('region', { name: m.facts_result_board() });
+      const label = language.getAttribute('aria-label')!;
+      const target = `${label} · ${m.facts_selected_value({ number: 1 })}`;
+      expect(within(board).getAllByRole('button')).toHaveLength(scenario === 'partial' ? 1 : 2);
+      await act(async () => button(board, m.rwfactboard_open({ field: target })).click());
+      expect(host.ownerDocument.activeElement).toBe(language.querySelector('[data-fact-holder]'));
+      const next = m.rwfactboard_next({ field: date.getAttribute('aria-label')! });
+      if (scenario === 'partial') expect(language.textContent).not.toContain(next);
+      else {
+        await act(async () => button(language, next).click());
+        expect(host.ownerDocument.activeElement).toBe(date.querySelector('[data-fact-holder]'));
+        await act(async () => button(date, m.rwfactboard_next({ field: target })).click());
+        expect(host.ownerDocument.activeElement).toBe(language.querySelector('[data-fact-holder]'));
+      }
+      await act(async () => button(language, m.rwfactboard_return()).click());
+      const review = within(host).getByRole('region', { name: m.facts_review_title() });
+      expect(host.ownerDocument.activeElement).toBe(within(review).getByRole('heading', { name: label, level: 3 }));
+      expect(commands).toEqual(submitted);
       await act(async () => button(host, m.facts_submit()).click());
       expect(commands).toHaveLength(scenario === 'partial' ? 3 : 4);
       expect(commands.slice(0, 2)).toEqual(submitted);

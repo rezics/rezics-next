@@ -39,29 +39,30 @@ export async function readThreadReadingPosition(
 ) {
   if (routeOf(threadId) === null) throw new ProblemError('not_found');
   const owner = await requireWatchOwner(deps, actor, deadline);
-  const postId = await withBoundedReadConnection(
-    deps.pool,
-    deadline,
-    async (client) => {
-      const result = await client.query<{ post_id: string }>(
-        'SELECT post_id::text FROM content.thread_reading_position WHERE route=$1 AND account_id=$2 AND thread_id=$3',
-        [owner.route, owner.id, threadId],
-      );
-      return result.rows[0]?.post_id;
-    },
-    watchReadOptions,
-  );
+  const readPostId = () =>
+    withBoundedReadConnection(
+      deps.pool,
+      deadline,
+      async (client) => {
+        const result = await client.query<{ post_id: string }>(
+          'SELECT post_id::text FROM content.thread_reading_position WHERE route=$1 AND account_id=$2 AND thread_id=$3',
+          [owner.route, owner.id, threadId],
+        );
+        return result.rows[0]?.post_id;
+      },
+      watchReadOptions,
+    );
+  const postId = await readPostId();
   // Metadata uses native thread, board and ancestor disclosure without fetching the post body.
-  if (postId) {
-    const post = await readPostMetadata(deps, threadId, postId, { actor, deadline });
-    if (post.value) {
-      const value: ThreadReadingPosition = { state: 'saved', postId };
-      return { value, anchor: post.anchor };
-    }
-  }
-  const thread = await readableThread(deps, actor, threadId, deadline);
-  const value: ThreadReadingPosition = { state: postId ? 'restart' : 'none' };
-  return { value, anchor: thread.anchor };
+  const post = postId ? await readPostMetadata(deps, threadId, postId, { actor, deadline }) : null;
+  const admitted = post?.value ? post : await readableThread(deps, actor, threadId, deadline);
+  // A save in a different tab may have replaced the target while we checked access.
+  if ((await readPostId()) !== postId) throw new ProblemError('dependency_unavailable');
+  await requireWatchOwner(deps, actor, deadline, owner.id);
+  await requireCurrentWatchSession(deps, actor, owner.route, owner.id, deadline);
+  const value: ThreadReadingPosition =
+    postId && post?.value ? { state: 'saved', postId } : { state: postId ? 'restart' : 'none' };
+  return { value, anchor: admitted.anchor };
 }
 
 export const THREAD_POSITION_PAGE_SIZE = 8;
@@ -100,35 +101,34 @@ export async function listThreadReadingPositions(
     epoch = decoded.epoch;
   }
 
-  const select = () =>
+  const select = (limit: number) =>
     snapshot(deps, owner.id, { deadline }, async (client) => {
       const result = await client.query<{ threadId: string; postId: string }>(
         `SELECT thread_id AS "threadId", post_id AS "postId"
          FROM content.thread_reading_position
          WHERE route=$1 AND account_id=$2 AND thread_id>$3::uuid
          ORDER BY thread_id LIMIT $4`,
-        [owner.route, owner.id, after, THREAD_POSITION_PAGE_SIZE + 1],
+        [owner.route, owner.id, after, limit],
       );
       return result.rows;
     });
-  const selected = await select();
+  const selected = await select(THREAD_POSITION_PAGE_SIZE);
   if (epoch !== undefined && epoch !== selected.anchor.epoch) throw new ProblemError('invalid_cursor');
-  const rows = selected.value.slice(0, THREAD_POSITION_PAGE_SIZE);
+  const rows = selected.value;
   const targets = await readThreadPositionTargets(deps, rows, { actor, deadline });
-  // A cleared or replaced position must not survive the asynchronous disclosure rounds.
-  const current = await select();
+  // Confirm every examined position. A concurrent save beyond this page affects only continuation.
+  const current = await select(THREAD_POSITION_PAGE_SIZE + 1);
   if (current.anchor.epoch !== selected.anchor.epoch) throw new ProblemError('partition_unavailable');
+  const confirmed = current.value.slice(0, THREAD_POSITION_PAGE_SIZE);
   if (
-    current.value.length !== selected.value.length ||
-    current.value.some(
-      (row, i) => row.threadId !== selected.value[i]!.threadId || row.postId !== selected.value[i]!.postId,
-    )
+    confirmed.length !== rows.length ||
+    confirmed.some((row, i) => row.threadId !== rows[i]!.threadId || row.postId !== rows[i]!.postId)
   )
     throw new ProblemError('dependency_unavailable');
 
   // The last examined thread may be concealed. Only the encrypted list token carries that boundary.
   const next =
-    selected.value.length > rows.length
+    current.value.length > rows.length
       ? await encodeListCursor(
           deps.tokens,
           binding,

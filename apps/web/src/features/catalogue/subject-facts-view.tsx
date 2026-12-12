@@ -53,7 +53,7 @@ import {
   type ReuseSource,
 } from './reference-reuse';
 import { ReferenceReusePanel } from './reference-reuse-view';
-import { FactsChangedReview, FactsResultBoard } from './subject-facts-review';
+import { FactReviewPath, FactsChangedReview, FactsResultBoard } from './subject-facts-review';
 import {
   advanceChangedSetReview,
   changedSetFingerprint,
@@ -348,6 +348,7 @@ function FactDiscard({
 function FactField({
   fieldId,
   summaryId,
+  reviewPath,
   property,
   read,
   locale,
@@ -367,6 +368,7 @@ function FactField({
 }: {
   fieldId?: string | undefined;
   summaryId?: string | undefined;
+  reviewPath?: ((draft: FactDraft) => ReactNode) | undefined;
   property: string;
   read: FactsCurrent;
   locale: string;
@@ -640,7 +642,7 @@ function FactField({
                 onDiscard={onDiscard}
               />
             )}
-            {summaryId && !draft.result?.ok && factChanged(draft) && (
+            {summaryId && !reviewPath && !draft.result?.ok && factChanged(draft) && (
               <a
                 href={`#${summaryId}`}
                 className="inline-flex min-h-11 items-center text-sm text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
@@ -707,6 +709,7 @@ function FactField({
                 )}
               </ContentItemFrame>
             )}
+            {!draft.result?.ok && reviewPath?.(draft)}
           </div>
         )}
       </ContentItemFrame>
@@ -868,8 +871,8 @@ function SubjectFactsLive({
   const excluded = drafts.filter((draft) => !admitted.has(draft.property));
   const staleDraft = !!excluded.length;
   const draftLabels = useRef(new Map<string, ReturnType<typeof pageText>>());
-  const discardState = useRef({ current, busy, admitted });
-  discardState.current = { current, busy, admitted };
+  const discardState = useRef({ current, busy, admitted, drafts });
+  discardState.current = { current, busy, admitted, drafts };
   function editable() {
     const now = discardState.current;
     return lifetime.active() && !!now.current && now.current === current && !now.busy && !running.current;
@@ -943,6 +946,37 @@ function SubjectFactsLive({
     if (!lifetime.active()) return;
     setChangedReview(advanceChangedSetReview(changedReview, fingerprint, true));
     openHolder(holder);
+  }
+  function openResult(draft: FactDraft) {
+    if (!editable() || staleDraft || discardState.current.drafts !== drafts) return;
+    if (factLocked(draft)) openHolder(factHolder(draft));
+    else jumpTo(factHolder(draft));
+  }
+  function returnToReview(draft: FactDraft) {
+    if (!editable() || !form.current || discardState.current.drafts !== drafts) return;
+    const holder = factHolder(draft);
+    const comparisons = form.current.querySelectorAll<HTMLElement>('[data-fact-comparison]');
+    // A reverted or excluded draft no longer has a comparison. Return to the remaining batch.
+    const target =
+      Array.from(comparisons).find((item) => item.dataset.factComparison === holder) ??
+      form.current.querySelector<HTMLElement>('[data-fact-review]') ??
+      form.current.querySelector<HTMLElement>('[data-fact-summary]');
+    target?.focus();
+    target?.scrollIntoView?.({ block: 'start' });
+  }
+  function reviewPath(draft: FactDraft) {
+    if (!current || (!changed.length && !factChanged(draft) && !draft.result)) return null;
+    return (
+      <FactReviewPath
+        draft={draft}
+        drafts={drafts}
+        read={current}
+        locale={locale}
+        busy={busy}
+        onJump={openResult}
+        onReturn={returnToReview}
+      />
+    );
   }
   const repair: CandidateRepair = async (original, work, session, trigger) => {
     const property = original.statement.property.id;
@@ -1274,6 +1308,7 @@ function SubjectFactsLive({
                       key={property}
                       fieldId={ownsDrafts ? `${sectionId}-${group}-${index}` : undefined}
                       summaryId={ownsDrafts ? `${sectionId}-summary` : undefined}
+                      reviewPath={!profile && !staleDraft ? reviewPath : undefined}
                       property={property}
                       read={current}
                       locale={locale}
@@ -1339,6 +1374,7 @@ function SubjectFactsLive({
               ))}
               <div
                 id={`${sectionId}-summary`}
+                data-fact-summary
                 tabIndex={-1}
                 className="min-w-0 scroll-mt-24 space-y-5 focus-visible:outline-2 focus-visible:outline-ring"
               >
@@ -1349,9 +1385,16 @@ function SubjectFactsLive({
                     locale={locale}
                     stale={changedReview.status === 'stale'}
                     onJump={jumpTo}
+                    returnTargets={!profile}
                   />
                 )}
-                <FactsResultBoard drafts={drafts} read={current} locale={locale} />
+                <FactsResultBoard
+                  drafts={drafts}
+                  read={current}
+                  locale={locale}
+                  busy={busy}
+                  onJump={!profile && !staleDraft ? openResult : undefined}
+                />
                 <ContentItemFrame as="div" className="min-w-0 space-y-3 border-t border-border pt-5">
                   <ContentItemHeading level={2} className="text-lg font-semibold">
                     {m.facts_selection({ count: changed.length, limit: factLimit }, o)}

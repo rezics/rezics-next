@@ -103,6 +103,86 @@ those boundaries, the last four positions, exhaustion and a real missing entry. 
 rows, 11 statements and 30, 33 and 33 blocks at 256, 1,024 and 4,096 reductions respectively. A real
 gap still withholds the projection.
 
+## Equal-rate interference around a shared Subject
+
+The [mounted schedule](../../../services/kernel/test/performance/shared-subject-http.test.ts)
+measures the time from each original arrival through the answer and its correctness checks.
+Each lane offers four actions/s for three seconds. Run two orders. Keep the same two member
+accounts for voting. A vote is a private action and readback on the ordinary post page. Use
+either the current discussion or an unrelated target. For the last two phases also schedule
+one chapter release, reply and cited correction at 750 ms. These are synthetic interference
+observations on B with workers, elevated write limits and no OpenSearch. The provisional
+late thresholds are 250 ms for ordinary arrivals and 1,000 ms for those extra writes.
+
+All three complete pairs returned correct answers for all 588 original actions with no missing
+arrivals. The [model inputs](models/shared_demand.csv) retain the two orders and worker drain
+separately. Times in the last column are p50 / p95 / p99 in ms at `54f427599a6ee`.
+The other two revisions are `364faf842524a` and `432d1de63f177`, in that order.
+
+| Action | Originals per pair | Late, first / second / third | Third pair ms |
+| --- | ---: | ---: | ---: |
+| Following | 84 | 10 / 5 / 3 | 109.1 / 212.9 / 329.3 |
+| Post page | 84 | 4 / 6 / 4 | 112.7 / 179.6 / 493.7 |
+| Character | 60 | 0 / 1 / 0 | 28.9 / 74.5 / 138.2 |
+| Related work | 60 | 5 / 4 / 4 | 47.3 / 363.9 / 642.5 |
+| Chapter | 60 | 33 / 41 / 5 | 174.7 / 325.1 / 601.2 |
+| Resume | 60 | 21 / 9 / 5 | 174.5 / 529.4 / 792.2 |
+| Vote and private readback | 168 | 55 / 52 / 52 | 226.2 / 460.6 / 731.9 |
+| Cited correction | 4 | 4 / 4 / 2 | 567.2 / 1601.2 / 1601.2 |
+| Chapter release | 4 | 4 / 2 / 2 | 642.0 / 1436.8 / 1436.8 |
+| Reply | 4 | 2 / 2 / 2 | 548.8 / 1169.2 / 1169.2 |
+
+| Active lanes in third pair | Offered | Late | p50 / p95 / p99 ms |
+| --- | ---: | ---: | ---: |
+| Forum only | 24 | 0 | 96.3 / 129.6 / 130.5 |
+| Encyclopedia only | 24 | 0 | 37.6 / 62.5 / 62.7 |
+| Reading only | 24 | 0 | 146.1 / 206.2 / 211.0 |
+| Votes only | 24 | 4 | 211.6 / 315.5 / 357.1 |
+| Forum and votes on the same thread | 48 | 5 | 146.8 / 286.2 / 345.9 |
+| Forum and votes elsewhere | 48 | 4 | 121.7 / 288.6 / 339.0 |
+| Four lanes, same Subject | 96 | 10 | 134.3 / 308.9 / 435.2 |
+| Four lanes, separate Subjects | 96 | 8 | 132.0 / 297.7 / 462.8 |
+| Same Subject plus simultaneous writes | 102 | 24 | 176.4 / 731.9 / 1436.8 |
+| Separate Subjects plus simultaneous writes | 102 | 24 | 166.1 / 642.0 / 1380.2 |
+
+For each release phase below, the first pair of numbers covers the same Subject and the second
+covers distinct Subjects. Show both orders in ms. Readback is the additional time from the
+acknowledgement through the first eligible read, including the read itself.
+
+| Action | Same, ACK | Same, readback | Separate, ACK | Separate, readback |
+| --- | ---: | ---: | ---: | ---: |
+| Reply | 772 / 335 | 288 / 212 | 230 / 839 | 263 / 327 |
+| Publication | 1159 / 440 | 276 / 190 | 470 / 1086 | 171 / 292 |
+| Correction | 1545 / 416 | 52 / 17 | 548 / 1471 | 17 / 16 |
+
+On the latest pair, vote queue time was 0.1 / 3.2 / 204.7 ms, request to ACK was
+58.5 / 151.0 / 326.5 ms, and personal readback took 156.9 / 248.2 / 552.7 ms.
+Do not sum percentiles. Votes account for 52 of the remaining 79 late actions.
+[The dedicated reaction trial](posts-and-reactions.md) owns local feedback, deliberate lag,
+lost responses and convergence. Both release placements had 24 late actions out of 102.
+Worker drain took 1,047 / 1,142 ms for shared and 1,040 / 839 ms for separate placement
+in the two orders. Delayed and maintenance queues have separate custody. These timings do
+not establish peak capacity, a process speedup or equivalence at other rates.
+
+### Incomplete comparisons
+
+The earlier `mxjos70r-2efc937a` lost both orders in host preparation, leaving all 588 unissued.
+B `mxjpsaph-92fd6453` used the parent `dcdaea7267871` under high pressure. An unissued
+clear can leave a real vote. The prior check still required zero after drain and stopped
+the forward schedule twice. Preserve the retry separately. No unobserved phase earns credit.
+
+| Attempt | Planned | Unreached | Unissued in reached phases | Failed | Late | Timely |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Forward | 294 | 51 | 17 | 4 | 160 | 62 |
+| Forward retry | 294 | 150 | 2 | 0 | 99 | 43 |
+| Reverse | 294 | 0 | 2 | 0 | 169 | 123 |
+
+Do not attribute the difference to one source change. The revised driver retains skipped
+ordinals, reads each account privately after drain, and checks the public count against their
+actual choices. A lost reply stays failed even if the private read resolves the outcome.
+Charge the additional two private and one public observation separately. A disagreement
+still fails the run after the remaining phases are recorded. This revision is unmeasured.
+
 ## Capacity controls
 
 Single-A pre-change run `mxjia7lw-e65d76f2` at `32c29d0557f3a` used PostgreSQL 19.0,
@@ -245,6 +325,94 @@ text and pagination completed 120, 117, 115 and 105 correct visits respectively 
 each. Count all 121 Home and 120 Kind attempts. All 221 observed point-in-time opens and
 107 closes succeeded in this different state. Treat initial readiness and sustained pressure
 as distinct failure modes.
+
+### When the public feed never becomes available
+
+Single-A `mxjryzbb-e858b381` at `32c29d0557f3a` restored a fresh database and both
+index generations for each arm. The writer fixture enrolled 100 accounts, 24 Books
+and two Concepts. The [public sample](../../../scripts/performance/public-read-fixture.sql)
+contained 60 Persons, 11 Books and one Concept. At 12 visits/s for 120 seconds,
+1,440/1,440 visits were issued, 939 were correct and 238 met both correctness and time.
+The [public ledger](models/public_visits.csv) counts 100 ms for a single visit and
+200 ms for pagination, both strict. Times are nearest-rank p50 / p95 / p99 in ms
+for correct visits. Report HTTP latency independently of usable results.
+
+| Action | Correct / 240 | Correct but late | Correct ms | HTTP requests | All HTTP ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Home | 0 | 0 | unavailable | 240 | 38 / 71 / 224 |
+| Detail | 240 | 4 | 14 / 31 / 144 | 240 | 13 / 31 / 142 |
+| Composed page | 240 | 240 | 194 / 279 / 1,587 | 441 | 121 / 211 / 801 |
+| Kind | 0 | 0 | unavailable | 240 | 60 / 105 / 578 |
+| Text | 235 | 233 | 269 / 507 / 1,344 | 240 | 265 / 504 / 1,816 |
+| Pagination | 224 | 224 | 437 / 664 / 2,182 | 468 | 215 / 389 / 1,170 |
+
+All Home responses were HTTP 200 without the required ready page. All Kind responses
+were 503. Text lost four visits to 409 and one to 503. Pagination lost fifteen to 409
+and one to 503. Composed pages include 201 HTTP 308 responses. The [page owner](../../../services/kernel/src/presentation/page-application.ts)
+directs active account Subjects to the current handle after the Subject proof. Preserve
+the public address, permissions, identity, target and automatic redirect cost.
+
+The node reported the default limit of 300 PIT contexts. Its inventory rose from 3 to 231
+with 445 successful opens and 218 successful closes and was still 231 at the final sample
+30 seconds after traffic stopped. The sampled inventory and listener deltas differ by one.
+Retain both observations. Exhaustion cannot explain the initial Home and Kind failures in this
+arm. Look for an attachable name-ordered parent and its verified source and acknowledgement
+positions before changing any engine limit. Other arms lost availability later.
+
+### A fixed mix below the target
+
+The other three offers in `mxjryzbb-e858b381` used 400 VUs and 20 seconds each, one listener,
+the same actor and seed digests, the normal 32 permits and 40 data connections. The schedule
+kept 15/3/2 originals per 20 arrivals. All 4,000 were issued. Of these 3,151 were correct
+before cutoff, 53 correct after cutoff and 796 failed. The columns below use k6's interpolated
+successful p50 / p95 / p99 in ms including late responses. The [issuer reduction](models/offer_stages.csv)
+also retains nearest ranks from integer step timestamps for reproducibility. Cutoff and latency
+are different tests.
+
+| Offered/s | Action | Originals | Failed | Late | Timely | Successful ms |
+| ---: | --- | ---: | ---: | ---: | ---: | --- |
+| 20 | Detail | 300 | 0 | 0 | 300 | 27.5 / 81 / 119.1 |
+| 20 | Search | 60 | 11 | 1 | 48 | 323 / 655.6 / 812.4 |
+| 20 | Create | 40 | 0 | 0 | 40 | 127.5 / 415.1 / 464.4 |
+| 60 | Detail | 900 | 0 | 1 | 899 | 42 / 121.1 / 172.0 |
+| 60 | Search | 180 | 131 | 0 | 49 | 693 / 997 / 1,113.6 |
+| 60 | Create | 120 | 15 | 1 | 104 | 270 / 1,517.6 / 1,736.4 |
+| 120 | Detail | 1,800 | 239 | 31 | 1,530 | 379 / 583 / 669.4 |
+| 120 | Search | 360 | 210 | 12 | 138 | 1,838.5 / 2,296.6 / 2,345.6 |
+| 120 | Create | 240 | 190 | 7 | 43 | 1,177 / 1,885.5 / 1,950.4 |
+
+| Offered/s | Exact first / second / Detail | First within 200 ms | First / second index unavailable | Restart at second | Overloaded first / second / Detail | Create deadline / contention / overload |
+| ---: | --- | ---: | --- | ---: | --- | --- |
+| 20 | 54 / 49 / 49 | 31 / 60 | 6 / 1 | 4 | 0 / 0 / 0 | 0 / 0 / 0 |
+| 60 | 114 / 49 / 49 | 19 / 180 | 66 / 30 | 35 | 0 / 0 / 0 | 12 / 3 / 0 |
+| 120 | 260 / 151 / 150 | 0 / 360 | 38 / 17 | 74 | 62 / 18 / 1 | 93 / 57 / 40 |
+
+All 113 second-page restarts matched the refusal at the [final stock rank check](../../../services/kernel/src/search/book-rank-window-reader.ts).
+This signal combines the current retained window, bound parent and keyword. It cannot
+identify which proof was missing. Preserve the earlier [settled-cut rejection](neon-qualification.md#matched-a-decision-on-late-cut-recovery)
+when considering any retry. At 60/s the listener recorded 9–14 contention retries on the
+twelve deadline errors. The observed 105 successful creations happened on distinct homes.
+Do not infer absence of transaction conflicts from different homes.
+
+The following backlog counts are pending positions for the **Subject / Discovery** families,
+sampled once per second in each offer. The final sample time is relative to the end of the
+offer, including issuer drain and inspection. Each family ended with zero pending positions
+and all acknowledged births in the checkpoint and physical evidence. One sampled scored
+receipt per arm replayed exactly. None establishes sustained capacity at 100 durable creates/s.
+
+| Offered/s | Durable by cutoff / through drain | Peak positions | Oldest sampled ms | At client drain | Final sample ms | Listener cores / peak MiB | Global WAL delta MiB |
+| ---: | --- | --- | --- | --- | ---: | --- | ---: |
+| 20 | 40 / 40 | 8 / 8 | 203 / 203 | 2 / 2 | 1,350 | 0.60 / 642 | 36.86 |
+| 60 | 104 / 105 | 53 / 59 | 942 / 942 | 0 / 0 | 5,078 | 1.09 / 710 | 81.11 |
+| 120 | 43 / 50 | 15 / 20 | 639 / 639 | 11 / 10 | 8,567 | 1.24 / 776 | 55.93 |
+
+The physical WAL span includes concurrent cluster activity from the pre-offer sample through
+the last observation. No database deadlocks were recorded. The separate three publication
+probes per arm used 13, 17 and 3 searches. At 20/s all three became visible, with maximum
+ACK-to-visibility of 1,551 / 2,251 ms. At 60/s all three became visible within 2,709 / 5,084 ms.
+At 120/s two probe commands failed. One became visible after 3,992 / 1,216 ms. Every successful
+probe replayed exactly. Exclude these probes from scored throughput and charge their HTTP
+work to the [observed demand](unified-capacity.md#which-prices-survive-higher-traffic).
 
 ### Placement rejection
 

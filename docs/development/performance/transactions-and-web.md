@@ -571,3 +571,22 @@ The separate historical migration `b3ce641136f1` called a SQL function with a fu
 A Book creates two durable History artifacts, the receipt and the created event. The owner guards each scoped account's seal at the Book home and collects the accounts attached to each artifact. The account-erasure gate is wider than the home-local seal. Four native postimages establish exact single-account membership on both artifacts for each chosen Book, including two pairs of different-home Books with the same owner. Their open seals and absent erasure rows identify the archived state. The earlier overlapping p6 component omitted this History owner, and its transactions do not occur in this donor. The installed entry must still obtain fresh authority. [Native source and postimages](../../../.temp/handoffs/serving-acceptance-2026-11-30/create-entry/joint-installed-owner/README.md)
 
 The mixed driver and native key functions assign 2,000 distinct (account, home) seal keys to the 2,000 main Creates in the fresh 20-second target cell. Across 6,300 overdrive Creates, 16 repeat a key and the shortest repeat exceeds two seconds on the nominal schedule. Two writers in a same-account investigation can still share an account-wide erasure predicate or an index page. Lease extensions and retries change actual overlap. A home-local seal contention explanation for the short cell requires a competing operation or a wider dependency with a real writer. [Input footprint and scope](../../../.temp/handoffs/serving-acceptance-2026-11-30/create-entry/history-key-traffic/README.md)
+
+
+### Hold the account seal when inserting a new key
+
+The [early command guard](../../../services/kernel/src/history/adapters/gates.ts) uses the
+[PostgreSQL 19 conflict action](https://www.postgresql.org/docs/19/sql-insert.html) of the
+[locator trigger](../../../services/kernel/db/migrations/20261208134732_compose_history_locator_seal_guard.sql).
+Insert the exact account key or lock the conflicting row for share. Require the returned phase
+to be open. Keep the stable order of keys before the first business write. The locator trigger
+still covers the actual stored key, including producers outside this path. A serialization
+failure still restarts the whole authorized command.
+
+This removes an explicit absence probe per fresh seal and the separate conflict lookup when
+the competing insert wins. The usual case already used one submission. A unique index probe
+and all native locking still cost work. The [concurrency case](../../../services/kernel/test/history/command-custody.test.ts)
+holds the first insertion open, admits a second producer under SHARE and then checks refusal
+behind a committed seal. The existing serializable command covers producer-before-erasure
+and empty-prefix refusal. Measure retry incidence and complete durable cost on the
+[matched workload](shared-subject-journeys.md#a-fixed-mix-below-the-target) before attributing a saving.

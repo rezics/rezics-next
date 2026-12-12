@@ -253,7 +253,7 @@ export function ThreadReading({
   authorErasure?: Omit<ComponentProps<typeof AuthorErasureEntry>, 'threadId'>;
 }) {
   const location = useLocation();
-  const { cursor, placeReturn, pollReturn, subjectReturn } = threadSearch(location.search);
+  const { cursor, post: linkedPost, placeReturn, pollReturn, subjectReturn } = threadSearch(location.search);
   const [reading, setReading] = useState({ source: sourcePage, page: sourcePage, redacted: false });
   // Replace the complete disclosure together, including bylines, media, placement and title.
   let page: ThreadReadingPage;
@@ -690,6 +690,7 @@ export function ThreadReading({
                 pollReturn={pollReturn}
                 subjectReturn={subjectReturn}
                 scope={branchScope}
+                findKey={JSON.stringify([thread.id, cursor, linkedPost, getLocale(), session, readerSubject, sessionRevision])}
                 current={pageCurrent}
                 placeReturn={placeReturn}
                 isCurrent={() => isPageCallbackCurrent() && (parentReader?.current() ?? true)}

@@ -85,13 +85,18 @@ function Fixture({ children }: { children: ReactNode }) {
   );
 }
 
-function MemberFixture({ empty = false }: { empty?: boolean }) {
+function MemberFixture({ empty = false, retry = false }: { empty?: boolean; retry?: boolean }) {
   const [rows, setRows] = useState(empty ? [] : memberRows);
+  const failNext = useRef(retry);
   return (
     <Fixture>
       <AchievementsPage
         rows={rows}
         onSetVisibility={async (visibility) => {
+          if (failNext.current) {
+            failNext.current = false;
+            throw new Error('Fixture interrupted the first save');
+          }
           setRows((current) => current.map((row) => (row.key === visibility.key ? { ...row, ...visibility } : row)));
         }}
       />
@@ -167,20 +172,60 @@ export const MemberPhone: Story = {
   globals: { viewport: { value: 'phone390' } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByText('Display settings'));
-    await userEvent.click(canvas.getByRole('checkbox', { name: 'Show on my profile' }));
+    await userEvent.click(canvas.getByText(m.rwearned_settings()));
+    await userEvent.click(canvas.getByRole('checkbox', { name: m.rwearned_profile() }));
     await userEvent.click(canvas.getByRole('button', { name: m.rw_personal_undo() }));
-    await expect(canvas.getByRole('checkbox', { name: 'Show on my profile' })).not.toBeChecked();
-    await userEvent.click(canvas.getAllByText('Evidence and history')[0]!);
+    await expect(canvas.getByRole('checkbox', { name: m.rwearned_profile() })).not.toBeChecked();
+    await userEvent.click(canvas.getAllByText(m.rwearned_history())[0]!);
     await expect(canvas.getByText('example-post-1')).toBeVisible();
-    await userEvent.click(canvas.getByRole('checkbox', { name: 'Show on my profile' }));
-    await userEvent.click(canvas.getByRole('checkbox', { name: 'Show in my inbox' }));
-    await userEvent.click(canvas.getByRole('button', { name: 'Save display settings' }));
-    await expect(await canvas.findByRole('status')).toHaveTextContent('Display settings saved.');
-    await userEvent.click(canvas.getAllByText('Evidence and history')[1]!);
+    await userEvent.click(canvas.getByRole('checkbox', { name: m.rwearned_profile() }));
+    await userEvent.click(canvas.getByRole('checkbox', { name: m.rwearned_inbox() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.rwearned_save() }));
+    await expect(await canvas.findByRole('status')).toHaveTextContent(m.rwearned_saved());
+    await userEvent.click(canvas.getAllByText(m.rwearned_history())[1]!);
     await expect(
       canvas.getByText('The catalogue correction was reassigned to its original contributor.'),
     ).toBeVisible();
+  },
+};
+
+export const MemberRecovery: Story = {
+  render: () => <MemberFixture retry />,
+  globals: { viewport: { value: 'phone390' } },
+  play: async ({ canvas, canvasElement }) => {
+    const title = memberRows[0]!.title;
+    const award = canvas.getByRole('listitem', { name: title });
+    const entry = within(award);
+    const settings = entry.getByText(m.rwearned_settings()).closest('summary')!;
+    settings.focus();
+    await userEvent.keyboard('{Enter}');
+    await userEvent.click(entry.getByRole('checkbox', { name: m.rwearned_inbox() }));
+    await userEvent.click(entry.getByRole('button', { name: m.rwearned_save() }));
+    await expect(await entry.findByRole('alert')).toHaveTextContent(m.rwearned_failed());
+    await userEvent.click(settings);
+    await expect(entry.getByText(m.rwearned_current({ audience: m.settings_privacy_private() }))).toBeVisible();
+    await expect(entry.getByText(m.rwearned_draft({ audience: m.nav_inbox() }))).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: m.rwearned_corrections() }));
+    await expect(award).not.toBeVisible();
+    const corrected = within(canvas.getByRole('listitem', { name: memberRows[2]!.title }));
+    await expect(corrected.queryByText(m.rwearned_settings())).toBeNull();
+    await userEvent.click(corrected.getByText(m.rwearned_history()));
+    await expect(corrected.getByRole('heading', { name: m.rwearned_corrections() })).toBeVisible();
+    await userEvent.click(corrected.getByRole('button', { name: m.rwearned_back() }));
+    await expect(canvas.getByRole('searchbox')).toHaveFocus();
+    const resume = canvas.getByRole('button', { name: m.rwearned_resume({ title }) });
+    resume.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(settings).toHaveFocus();
+    await expect(award).toBe(canvas.getByRole('listitem', { name: title }));
+    await expect(entry.getByRole('checkbox', { name: m.rwearned_inbox() })).toBeChecked();
+    await expect(entry.getByRole('checkbox', { name: m.rwearned_profile() })).not.toBeChecked();
+    await expect(entry.getByRole('alert')).toHaveTextContent(m.rwearned_failed());
+    await userEvent.click(entry.getByRole('button', { name: m.rwearned_save() }));
+    await expect(await entry.findByText(m.rwearned_saved())).toBeVisible();
+    await expect(entry.getByText(m.rwearned_current({ audience: m.nav_inbox() }))).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: m.rwearned_resume({ title }) })).toBeNull();
+    await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth + 1);
   },
 };
 
@@ -255,10 +300,24 @@ export const MemberLarge: Story = {
   globals: { viewport: { value: 'phone390' } },
   play: async ({ canvas }) => {
     await expect(await canvas.findByRole('heading', { name: /Community contributor 001 across/ })).toBeVisible();
-    await expect(canvas.queryByText('Display settings')).toBeNull();
-    await userEvent.click(canvas.getAllByText('Evidence and history')[0]!);
+    await expect(canvas.queryByText(m.rwearned_settings())).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: m.rwearned_earned() }));
+    const search = canvas.getByRole('searchbox', { name: m.rwearned_search() });
+    await userEvent.type(search, '009');
+    const title = 'Community contributor 009 across several writing and catalogue projects';
+    const row = canvas.getByRole('listitem', { name: title });
+    const history = within(row).getByText(m.rwearned_history()).closest('summary')!;
+    await userEvent.click(history);
     await expect(canvas.getByText('fixture-post-8')).toBeVisible();
     await expect(canvas.queryByRole('checkbox')).toBeNull();
+    await userEvent.click(within(row).getByRole('button', { name: m.rwearned_back() }));
+    await expect(search).toHaveFocus();
+    await userEvent.clear(search);
+    await userEvent.type(search, 'fixture-post-8');
+    await expect(canvas.getByText(m.rwearned_no_match())).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: m.rwearned_return({ title }) }));
+    await expect(history).toHaveFocus();
+    await expect(canvas.getByText('fixture-post-8')).toBeVisible();
   },
   render: () => <PageStory visitor="Signed In" path="/achievements" prepareFixture={prepareLargeAchievements} />,
 };

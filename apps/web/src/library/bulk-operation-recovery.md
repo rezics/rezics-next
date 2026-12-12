@@ -12,6 +12,12 @@ inferred source. The link opens the current Collection without replaying a histo
 Return links follow the existing pending command guard. A requested cancellation can still have pending
 work. A failed page read labels the retained results and keeps page retry separate from command retry.
 
+The status filter counts only the currently admitted rows, keeping native states such as denied and failed
+distinct. It survives a failed read and resets on page replacement or a change of owner. An empty page can
+still have a next cursor. Operation totals remain independent of the visible rows. A missing component of
+a grouped total leaves that total unknown. The first issue shortcut focuses the first conflict, denial or
+failure in native order. Filtering, clearing and moving focus never load a page or issue a command.
+
 Cancellation captures a separate request key, exact operation, original viewer, CSRF token and sender. An uncertain
 result permits only explicit retry of that captured command. The server prepares a fresh request, matches the
 original viewer and CSRF, and sends complete native authorization and idempotency headers. Native admission owns

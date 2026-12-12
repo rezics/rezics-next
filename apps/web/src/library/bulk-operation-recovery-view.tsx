@@ -1,18 +1,14 @@
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { ResultEmptyState } from '../search/result-empty-state';
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { PageHeading } from '../shell/page-heading';
 import { bulkOperationUndoHref } from './bulk-operation-undo';
 import { operationAction, OperationDates, operationLayout, OperationReturn } from './bulk-operation-presentation';
 import { OperationSummary } from './bulk-operation-recovery-summary';
 import { searchWindowFocus } from '../search/search-window/focus';
-import {
-  bulkRecoveryStatus,
-  canCancelBulkOperation,
-  type LibraryBulkRecoveryRead,
-  type LibraryBulkOutcome,
-} from './bulk-operation-recovery';
+import { canCancelBulkOperation, type LibraryBulkRecoveryRead, type LibraryBulkOutcome } from './bulk-operation-recovery';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { LibraryPageStatus } from './page-status';
@@ -35,19 +31,131 @@ type Props = {
   readFailed?: boolean;
 };
 
-function outcomeLabel(outcome: LibraryBulkOutcome): string {
-  switch (bulkRecoveryStatus(outcome)) {
-    case 'unattempted':
-      return m.library_bulk_recovery_outcome_unattempted();
-    case 'running':
-      return m.library_bulk_recovery_outcome_running();
-    case 'skipped':
-      return m.library_bulk_recovery_outcome_skipped();
-    case 'failed':
-      return m.library_bulk_recovery_outcome_failed();
-    case 'success':
-      return m.library_bulk_recovery_outcome_success();
+type OutcomeState = LibraryBulkOutcome['state'];
+
+const stateLabels: Record<OutcomeState, () => string> = {
+  failed: m.library_bulk_recovery_outcome_failed,
+  denied: m.library_bulk_status_denied,
+  conflict: m.library_bulk_status_conflict,
+  pending: m.library_bulk_recovery_outcome_unattempted,
+  reconciling: m.library_bulk_recovery_outcome_running,
+  cancelled: m.library_bulk_status_cancelled,
+  no_effect: m.library_bulk_status_no_change,
+  applied: m.library_bulk_recovery_outcome_success,
+};
+
+function isIssue({ state }: LibraryBulkOutcome) {
+  return state === 'failed' || state === 'denied' || state === 'conflict';
+}
+
+function recordedCount(...parts: Array<number | null | undefined>) {
+  let total = 0;
+  for (const part of parts) {
+    if (part == null || !Number.isSafeInteger(part) || part < 0) return m.rwmultiresult_unknown();
+    total += part;
   }
+  return total;
+}
+
+function OutcomePage({ outcomes, focusOwner }: { outcomes: LibraryBulkOutcome[]; focusOwner: string }) {
+  const [status, setStatus] = useState<OutcomeState | 'all'>('all');
+  const trigger = useRef<HTMLButtonElement>(null);
+  const issue = useRef<HTMLLIElement>(null);
+  // Replacing a page clears the local filter. A failed read retains the same admitted rows.
+  useLayoutEffect(() => setStatus('all'), [focusOwner, outcomes]);
+  const counts = new Map<OutcomeState, number>();
+  for (const { state } of outcomes) counts.set(state, (counts.get(state) ?? 0) + 1);
+  const states = [...counts].map(([value, count]) => ({
+    value,
+    label: m.library_bulk_status_result_count({ status: stateLabels[value](), count }),
+  }));
+  const items = [{ value: 'all', label: m.rwmultiresult_all() }, ...states];
+  const visible = status === 'all' ? outcomes : outcomes.filter((outcome) => outcome.state === status);
+  const firstIssue = visible.find(isIssue);
+  return (
+    <>
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+        <p role="status" className="text-muted-foreground tabular-nums">
+          {m.rwmultiresult_shown({ shown: visible.length, total: outcomes.length })}
+        </p>
+        {states.length > 1 ? (
+          <Select
+            items={items}
+            value={status}
+            onValueChange={(value) => setStatus(states.find((choice) => choice.value === value)?.value ?? 'all')}
+          >
+            <SelectTrigger
+              ref={trigger}
+              aria-label={m.rwmultiresult_filter()}
+              className="min-w-0 max-w-full whitespace-normal data-[size=default]:h-auto data-[size=default]:min-h-11"
+            >
+              <SelectValue className="min-w-0 wrap-anywhere" />
+            </SelectTrigger>
+            <SelectContent align="start" alignItemWithTrigger={false} className="w-max max-w-[min(22rem,85vw)]">
+              <SelectGroup>
+                {items.map(({ value, label }) => (
+                  <SelectItem
+                    key={value}
+                    value={value}
+                    className="min-h-11 [&>span]:min-w-0 [&>span]:whitespace-normal"
+                  >
+                    {label}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+        ) : null}
+        {status !== 'all' ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className={operationAction}
+            onClick={() => {
+              setStatus('all');
+              trigger.current?.focus();
+            }}
+          >
+            {m.rwmultiresult_reset()}
+          </Button>
+        ) : firstIssue && firstIssue !== visible[0] ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className={operationAction}
+            onClick={() => issue.current?.focus()}
+          >
+            {m.rwmultiresult_first_issue()}
+          </Button>
+        ) : null}
+      </div>
+      <ol className="divide-y border-y">
+        {visible.map((outcome) => (
+          <li
+            key={outcome.ordinal}
+            ref={outcome === firstIssue ? issue : null}
+            tabIndex={outcome === firstIssue ? -1 : undefined}
+            className="grid min-w-0 scroll-mt-24 grid-cols-[2.5rem_minmax(0,1fr)] gap-x-3 gap-y-1 py-3 focus-visible:outline-2 sm:grid-cols-[3rem_minmax(0,1fr)_minmax(0,0.55fr)]"
+          >
+            <span className="text-sm text-muted-foreground tabular-nums">{outcome.ordinal}</span>
+            <code className="text-sm">{outcome.subjectId}</code>
+            <div className="col-start-2 min-w-0 text-sm sm:col-start-3">
+              <span className="font-medium">{stateLabels[outcome.state]()}</span>
+              <code className="ml-2 text-xs text-muted-foreground">{outcome.state}</code>
+              {outcome.memberId ? (
+                <p className="text-muted-foreground">{m.bulk_operation_member({ id: outcome.memberId })}</p>
+              ) : null}
+              {outcome.reason || isIssue(outcome) ? (
+                <p className="text-muted-foreground">{outcome.reason || m.rwmultiresult_no_reason()}</p>
+              ) : null}
+            </div>
+          </li>
+        ))}
+      </ol>
+    </>
+  );
 }
 
 function unavailableLabel(state: 'expired' | 'forbidden' | 'invalid' | 'unavailable'): string {
@@ -80,6 +188,7 @@ export function LibraryBulkOperationRecoveryView({
   readRetry,
   readFailed = false,
 }: Props) {
+  const report = useRef<HTMLHeadingElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   useLoadingFeedback(busy);
   const focus = useRef(searchWindowFocus());
@@ -133,18 +242,23 @@ export function LibraryBulkOperationRecoveryView({
     cancelAvailable && canCancelBulkOperation(operation) && cancelState !== 'refused' && cancelState !== 'accepted';
   const { counts } = operation;
   const totals = [
-    { label: m.library_bulk_recovery_target_count(), value: counts.targets },
-    { label: m.library_bulk_recovery_count_success(), value: counts.applied },
-    { label: m.library_bulk_recovery_count_running(), value: counts.reconciling },
-    { label: m.library_bulk_recovery_count_unattempted(), value: counts.pending },
-    { label: m.library_bulk_recovery_count_skipped(), value: counts.no_effect + counts.conflict + counts.cancelled },
-    { label: m.library_bulk_recovery_count_failed(), value: counts.denied + counts.failed },
+    { label: m.library_bulk_recovery_target_count(), value: recordedCount(counts?.targets) },
+    { label: m.library_bulk_recovery_count_success(), value: recordedCount(counts?.applied) },
+    { label: m.library_bulk_recovery_count_running(), value: recordedCount(counts?.reconciling) },
+    { label: m.library_bulk_recovery_count_unattempted(), value: recordedCount(counts?.pending) },
+    {
+      label: m.library_bulk_recovery_count_skipped(),
+      value: recordedCount(counts?.no_effect, counts?.conflict, counts?.cancelled),
+    },
+    { label: m.library_bulk_recovery_count_failed(), value: recordedCount(counts?.denied, counts?.failed) },
   ];
   return (
     <main className={operationLayout}>
       <header className="space-y-2">
         {!cancellationOpen ? <OperationReturn /> : null}
-        <PageHeading>{m.library_bulk_recovery_heading()}</PageHeading>
+        <PageHeading ref={report} tabIndex={-1}>
+          {m.library_bulk_recovery_heading()}
+        </PageHeading>
         <OperationSummary operation={operation} canLeave={!cancellationOpen} />
       </header>
       <dl
@@ -154,7 +268,11 @@ export function LibraryBulkOperationRecoveryView({
         {totals.map(({ label, value }) => (
           <div key={label} className="min-w-0">
             <dt className="text-sm text-muted-foreground">{label}</dt>
-            <dd className="text-2xl font-semibold tracking-tight tabular-nums">{value}</dd>
+            <dd
+              className={typeof value === 'number' ? 'text-2xl font-semibold tracking-tight tabular-nums' : 'text-sm'}
+            >
+              {value}
+            </dd>
           </div>
         ))}
       </dl>
@@ -167,7 +285,7 @@ export function LibraryBulkOperationRecoveryView({
           <p role="status">{m.library_bulk_recovery_cancel_refused()}</p>
         ) : cancelState === 'accepted' || (operation.cancelRequested && operation.phase !== 'cancelled') ? (
           <p role="status">
-            {operation.phase === 'cancelled' && counts.pending === 0 && counts.reconciling === 0
+            {operation.phase === 'cancelled' && counts?.pending === 0 && counts?.reconciling === 0
               ? m.library_bulk_recovery_cancel_accepted()
               : m.bulk_operation_cancelled()}
           </p>
@@ -274,25 +392,9 @@ export function LibraryBulkOperationRecoveryView({
           </div>
         ) : null}
         {read.outcomes.length > 0 ? (
-          <ol className="divide-y border-y">
-            {read.outcomes.map((outcome) => (
-              <li
-                key={outcome.ordinal}
-                className="grid min-w-0 grid-cols-[2.5rem_minmax(0,1fr)] gap-x-3 gap-y-1 py-3 sm:grid-cols-[3rem_minmax(0,1fr)_minmax(0,0.55fr)]"
-              >
-                <span className="text-sm text-muted-foreground tabular-nums">{outcome.ordinal}</span>
-                <code className="text-sm">{outcome.subjectId}</code>
-                <div className="col-start-2 min-w-0 text-sm sm:col-start-3">
-                  <span className="font-medium">{outcomeLabel(outcome)}</span>
-                  <code className="ml-2 text-xs text-muted-foreground">{outcome.state}</code>
-                  {outcome.memberId ? (
-                    <p className="text-muted-foreground">{m.bulk_operation_member({ id: outcome.memberId })}</p>
-                  ) : null}
-                  {outcome.reason ? <p className="text-muted-foreground">{outcome.reason}</p> : null}
-                </div>
-              </li>
-            ))}
-          </ol>
+          <OutcomePage key={operation.id} outcomes={read.outcomes} focusOwner={focusOwner} />
+        ) : read.next ? (
+          <ResultEmptyState locale={getLocale()} headingLevel={3} continuation />
         ) : (
           <ResultEmptyState
             locale={getLocale()}
@@ -304,6 +406,28 @@ export function LibraryBulkOperationRecoveryView({
             }
           />
         )}
+        <div className="flex flex-wrap gap-2">
+          {read.outcomes.length > 1 ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className={operationAction}
+              onClick={() => heading.current?.focus()}
+            >
+              {m.rwmultiresult_window()}
+            </Button>
+          ) : null}
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className={operationAction}
+            onClick={() => report.current?.focus()}
+          >
+            {m.rwmultiresult_controls()}
+          </Button>
+        </div>
       </section>
     </main>
   );

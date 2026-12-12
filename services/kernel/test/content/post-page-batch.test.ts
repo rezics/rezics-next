@@ -12,8 +12,95 @@ import {
 import chain from '../../src/content/read-chain.sql';
 import posts from '../../src/content/read-post-batch.sql';
 import revisions from '../../src/content/read-revision-batch.sql';
-import { createReactionRelayBase } from './reaction-relay-convergence-fixture.ts';
+import { createReactionRelayBase, type ReactionRelayBase } from './reaction-relay-convergence-fixture.ts';
 import { observeSql } from './support/sql-observer.ts';
+
+async function checkOpeningVoteReadback(world: ReactionRelayBase) {
+  const { threadId, postId } = await world.createThread(world.mainBoardId, 'Single opening');
+  const path = '/v1/threads/' + threadId + '/posts?limit=20';
+  const member = { bearer: world.other.bearer };
+  const read = () => world.call('GET', path, member);
+  const vote = async (kind: 'upvote' | 'downvote' | null) => {
+    const response = await world.call(kind ? 'PUT' : 'DELETE', '/v1/posts/' + postId + '/reaction', {
+      ...member,
+      key: crypto.randomUUID(),
+      ...(kind ? { body: { kind } } : {}),
+    });
+    expect(response.response.status, response.text).toBe(kind ? 200 : 204);
+  };
+  await vote('upvote');
+  const trace = observeSql(world.system.database.pool);
+  try {
+    const confirmed = await read();
+    expect(confirmed.response.status, confirmed.text).toBe(200);
+    expect(confirmed.value?.next).toBeNull();
+    expect(confirmed.value?.posts).toMatchObject([{ id: postId, threadId, viewerReaction: 'upvote' }]);
+    const buyers = trace.records.filter(({ statement }) => statement.includes("content_post->'benefit'"));
+    expect(buyers).toHaveLength(2);
+    for (const { parameters } of buyers) expect(parameters).toContain(postId);
+    // One initial Thread baseline, then the admitted root and both selected
+    // observations. The last observation must still follow private hydration.
+    const reads = trace.records.filter(({ statement }) => statement === chain.sql);
+    const kinds = reads.map(({ parameters }) => parameters[chain.params.indexOf('kind')]);
+    expect(kinds.filter((kind) => kind === 'opening')).toHaveLength(1);
+    expect(kinds.filter((kind) => kind === 'thread_post')).toHaveLength(3);
+    const bodies = reads.filter(({ parameters }) => parameters[chain.params.indexOf('include_body')] === true);
+    expect(bodies).toHaveLength(3);
+
+    const other = await world.call('GET', path, { bearer: world.author.bearer });
+    expect(other.response.status, other.text).toBe(200);
+    expect(other.value?.posts).toMatchObject([{ id: postId, viewerReaction: null }]);
+    const guest = await world.call('GET', path);
+    expect(guest.response.status, guest.text).toBe(200);
+    expect(guest.value?.posts[0].id).toBe(postId);
+    expect(confirmed.value?.posts[0].revisionId).toBe(guest.value?.posts[0].revisionId);
+    expect(confirmed.value?.posts[0].body).toEqual(guest.value?.posts[0].body);
+    expect(guest.text).not.toContain('viewerReaction');
+
+    for (const occurrence of [1, 2]) {
+      trace.armFault({
+        match: { statement: buyers[0]!.statement, occurrence },
+        boundary: 'before',
+        error: new AccessUnavailableError('overloaded'),
+      });
+      const failed = await read();
+      expect(failed.response.status, failed.text).toBe(503);
+      expect(failed.value).not.toHaveProperty('posts');
+      expect(failed.text).not.toContain('viewerReaction');
+    }
+    for (const kind of ['downvote', null, 'upvote'] as const) {
+      await vote(kind);
+      expect((await read()).value?.posts).toMatchObject([{ id: postId, viewerReaction: kind }]);
+    }
+
+    const hold = trace.hold({ statement: counts.sql }, 'after');
+    const waiting = read();
+    try {
+      await Promise.race([
+        hold.entered,
+        waiting.then(() => {
+          throw new Error('Opening page returned before reading the totals');
+        }),
+      ]);
+      await world.command(
+        'POST',
+        '/v1/threads/' + threadId + ':takeDown',
+        { reason: 'Withdraw the opening during vote readback' },
+        { bearer: world.governance.bearer, expectedStatus: 200 },
+      );
+    } finally {
+      hold.release();
+      await waiting.catch(() => {});
+    }
+    const hidden = await waiting;
+    expect(hidden.response.status, hidden.text).toBe(404);
+    expect(hidden.value).not.toHaveProperty('posts');
+    expect(hidden.text).not.toContain('Single opening');
+    expect(hidden.text).not.toContain('viewerReaction');
+  } finally {
+    await trace.close();
+  }
+}
 
 test('a reply page rechecks its off-page ancestors and exact buyer evidence before exposing bodies', async () => {
   const world = await createReactionRelayBase(undefined, { includeRetainedReactionSets: false });
@@ -31,6 +118,7 @@ test('a reply page rechecks its off-page ancestors and exact buyer evidence befo
     return { id: post.id, parentId: parentId ?? null, body };
   };
   try {
+    await checkOpeningVoteReadback(world);
     const top = await create('Root reply');
     // The catalogue and chapter metadata readers require the exact opening
     // revision at both observations, without selecting the document body.

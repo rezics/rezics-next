@@ -1,7 +1,9 @@
 import { LibraryDisclosureSummary } from './disclosure-summary';
-import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
+import { EntityPicker, type EntityPickerSearch, type EntityPickerSubject } from '@rezics/ui/entity-picker';
+import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Button } from '@rezics/ui/shadcn/button';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -160,110 +162,268 @@ export function SubjectApplicationsEditor({
   );
 }
 
-export function CollectionApplicationFilter({
-  collectionId,
-  titles,
-}: {
+type AppliedPage = Awaited<ReturnType<typeof readCollectionAppliedMembers>>;
+type MemberVisit = { controls: HTMLElement; opener: HTMLButtonElement };
+type ReadMatches = (
+  data: { collectionId: string; appliedSubjectId: string; cursor?: string },
+  signal: AbortSignal,
+) => Promise<AppliedPage>;
+const readMatches: ReadMatches = (data, signal) => readCollectionAppliedMembers({ data, signal });
+const actionClass = 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere sm:min-h-9';
+
+type FilterProps = {
   collectionId: string;
   titles: ReadonlyMap<string, string>;
-}) {
+  search?: EntityPickerSearch;
+  readPage?: ReadMatches;
+};
+
+export function CollectionApplicationFilter(props: FilterProps) {
+  return <ApplicationFilter key={props.collectionId} {...props} />;
+}
+
+function ApplicationFilter({ collectionId, titles, search = searchContentSubjects, readPage = readMatches }: FilterProps) {
+  const filter = useRef<HTMLDetailsElement>(null);
   const [value, setValue] = useState<EntityPickerSubject[]>([]);
+  const [visit, setVisit] = useState<MemberVisit>();
   const selected = value[0];
+  function focusFilter() {
+    filter.current?.querySelector<HTMLInputElement>('input[role="combobox"]')?.focus();
+  }
   return (
-    <details className="grid min-w-0 space-y-3 border-t border-border pt-3">
+    <details
+      ref={filter}
+      className="grid min-w-0 space-y-3 border-t border-border pt-3"
+      onToggle={(event) => {
+        if (!event.currentTarget.open) setVisit(undefined);
+      }}
+    >
       <LibraryDisclosureSummary>{m.collection_application_filter()}</LibraryDisclosureSummary>
       <EntityPicker
         label={m.library_collection_find_subject()}
-        search={searchContentSubjects}
+        search={search}
+        preserveSelectionOnSearch
         value={value}
-        onValueChange={setValue}
+        onValueChange={(next) => {
+          setVisit(undefined);
+          setValue(next);
+        }}
         src={coverSrc}
       />
       {selected ? (
         <CollectionApplicationResults
           key={selected.id}
           collectionId={collectionId}
-          appliedSubjectId={selected.id}
+          selected={selected}
           titles={titles}
+          readPage={readPage}
+          onVisit={setVisit}
+          focusFilter={focusFilter}
+          clear={() => {
+            setVisit(undefined);
+            setValue([]);
+            focusFilter();
+          }}
         />
       ) : null}
+      {visit
+        ? createPortal(
+            <Button
+              type="button"
+              variant="outline"
+              className={actionClass}
+              onClick={() => {
+                setVisit(undefined);
+                if (visit.opener.isConnected) {
+                  visit.opener.focus({ preventScroll: true });
+                  visit.opener.scrollIntoView?.({ block: 'center' });
+                } else focusFilter();
+              }}
+            >
+              {m.rwappdetails_back()}
+            </Button>,
+            visit.controls,
+          )
+        : null}
     </details>
   );
 }
 
 function CollectionApplicationResults({
   collectionId,
-  appliedSubjectId,
+  selected,
   titles,
+  readPage,
+  onVisit,
+  focusFilter,
+  clear,
 }: {
   collectionId: string;
-  appliedSubjectId: string;
+  selected: EntityPickerSubject;
   titles: ReadonlyMap<string, string>;
+  readPage: ReadMatches;
+  onVisit: (visit: MemberVisit | undefined) => void;
+  focusFilter: () => void;
+  clear: () => void;
 }) {
-  const [cursor, setCursor] = useState<string>();
-  const [result, setResult] = useState<Awaited<ReturnType<typeof readCollectionAppliedMembers>>>();
-  const [reload, setReload] = useState(0);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const labelId = useId();
+  const [path, setPath] = useState<string[]>([]);
+  const [result, setResult] = useState<AppliedPage>();
+  const [pending, setPending] = useState(true);
+  const [missing, setMissing] = useState<string>();
+  const appliedSubjectId = selected.id;
+  useLoadingFeedback(pending);
   useEffect(() => {
-    let active = true;
-    void readCollectionAppliedMembers({ data: { collectionId, appliedSubjectId, ...(cursor ? { cursor } : {}) } }).then(
-      (page) => {
-        if (active) setResult(page);
-      },
-      () => {
-        if (active) setResult(null);
-      },
-    );
-    return () => {
-      active = false;
+    const controller = new AbortController();
+    const cursor = path.at(-1);
+    const settle = (page: AppliedPage) => {
+      if (controller.signal.aborted) return;
+      setResult(page);
+      setPending(false);
     };
-  }, [collectionId, appliedSubjectId, cursor, reload]);
+    void readPage({ collectionId, appliedSubjectId, ...(cursor ? { cursor } : {}) }, controller.signal).then(
+      settle,
+      () => settle(null),
+    );
+    return () => controller.abort();
+  }, [collectionId, appliedSubjectId, path, readPage]);
 
-  if (result === undefined) return <p role="status">{m.library_bangumi_label_loading()}</p>;
-  if (result === null)
-    return (
-      <div role="alert">
-        <p>{m.error_message()}</p>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => {
-            setResult(undefined);
-            setCursor(undefined);
-            setReload((value) => value + 1);
-          }}
-        >
-          {m.collection_discovery_retry()}
+  function move(nextPath: string[]) {
+    onVisit(undefined);
+    setMissing(undefined);
+    setPending(true);
+    setPath(nextPath);
+    heading.current?.focus({ preventScroll: true });
+    heading.current?.scrollIntoView?.({ block: 'start' });
+  }
+
+  function locate(id: string, opener: HTMLButtonElement) {
+    // A title can be known from a sibling occurrence even when this exact row is off the page.
+    const members = opener.closest('article')?.querySelectorAll<HTMLElement>(
+      '[data-collection-member-canvas] [data-collection-member-id]',
+    );
+    const row = Array.from(members ?? []).find((item) => item.dataset.collectionMemberId === id);
+    // Keep the return action beside Inspect, inside the measured card in grid layout.
+    const controls = row?.querySelector('[data-collection-detail-opener]')?.parentElement;
+    if (!controls || row?.dataset.collectionOccurrenceAvailability !== 'available' || row.closest('[hidden], [inert]')) {
+      onVisit(undefined);
+      setMissing(id);
+      return;
+    }
+    setMissing(undefined);
+    onVisit({ controls, opener });
+    row.focus({ preventScroll: true });
+    row.scrollIntoView?.({ block: 'center' });
+  }
+
+  const next = result?.next;
+  return (
+    <section aria-labelledby={labelId} className="grid min-w-0 gap-3 wrap-anywhere">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0 flex-auto">
+          <h3 id={labelId} ref={heading} tabIndex={-1} className="scroll-mt-24 font-semibold">
+            {m.rwappdetails_matches({ title: selected.title })}
+          </h3>
+          <p className="text-sm text-muted-foreground">
+            {[selected.typeLabel, selected.year, selected.id].filter((part) => part != null && part !== '').join(' · ')}
+          </p>
+        </div>
+        <Button type="button" className={actionClass} variant="outline" onClick={clear}>
+          {m.collection_workbench_clear_selection()}
         </Button>
       </div>
-    );
-  return (
-    <div className="grid min-w-0 gap-3">
-      {!result.members.length && !result.next ? <p role="status">{m.collection_application_empty()}</p> : null}
-      <ul className="grid min-w-0 gap-1">
-        {result.members.map(({ id, subjectId, note }) => {
-          const title = titles.get(subjectId) ?? subjectId;
-          return (
-            <li key={id} className="min-w-0 break-words">
-              <a className="break-all underline" href={subjectHref({ id: subjectId, label: title }, getLocale()).href}>
-                {title}
-              </a>
-              {note ? <p className="whitespace-pre-wrap">{note}</p> : null}
-            </li>
-          );
-        })}
-      </ul>
-      {result.next ? (
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => {
-            setResult(undefined);
-            setCursor(result.next ?? undefined);
-          }}
-        >
-          {m.library_next_page()}
-        </Button>
+      <p role="status" className="text-sm text-muted-foreground empty:hidden">
+        {pending
+          ? m.library_bangumi_label_loading()
+          : result && (next || path.length)
+            ? m.subject_connections_page_status({ page: path.length + 1 })
+            : null}
+      </p>
+      {result === null && !pending ? <p role="alert">{m.error_message()}</p> : null}
+      {result && !result.members.length && !pending ? (
+        <p role="status">{next || path.length ? m.rwappdetails_sparse() : m.collection_application_empty()}</p>
       ) : null}
-    </div>
+      {result?.members.length ? (
+        <ul aria-busy={pending} className="grid min-w-0 divide-y divide-border border-y border-border">
+          {result.members.map(({ id, subjectId, note }, index) => {
+            const title = titles.get(subjectId) || subjectId;
+            const evidenceId = `${labelId}-match-${index}`;
+            return (
+              <li key={id} className="flex min-w-0 flex-wrap items-center justify-between gap-2 py-3">
+                <div className="min-w-0 flex-1 basis-60">
+                  <a
+                    className="font-medium underline underline-offset-4"
+                    aria-describedby={evidenceId}
+                    href={subjectHref({ id: subjectId, label: title }, getLocale()).href}
+                    referrerPolicy="no-referrer"
+                  >
+                    {title}
+                  </a>
+                  <p id={evidenceId} className="text-xs leading-5 text-muted-foreground">
+                    {m.rwappdetails_occurrence({ id })}
+                  </p>
+                  {note ? <p className="mt-1 text-sm whitespace-pre-wrap">{note}</p> : null}
+                </div>
+                {titles.has(subjectId) ? (
+                  <Button
+                    type="button"
+                    className={actionClass}
+                    variant="outline"
+                    disabled={pending}
+                    aria-describedby={evidenceId}
+                    onClick={(event) => locate(id, event.currentTarget)}
+                  >
+                    {m.rwappdetails_find()}
+                  </Button>
+                ) : null}
+                {missing === id ? (
+                  <p className="basis-full text-sm" role="status">
+                    {m.library_collection_return_missing_occurrence()}
+                  </p>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+      <div className="flex flex-wrap items-center gap-2">
+        {result === null ? (
+          <Button type="button" className={actionClass} disabled={pending} onClick={() => move([...path])}>
+            {m.collection_discovery_retry()}
+          </Button>
+        ) : null}
+        {path.length > 1 ? (
+          <Button type="button" className={actionClass} variant="outline" disabled={pending} onClick={() => move([])}>
+            {m.library_collections_first_page()}
+          </Button>
+        ) : null}
+        {path.length ? (
+          <Button
+            type="button"
+            className={actionClass}
+            variant="outline"
+            disabled={pending}
+            onClick={() => move(path.slice(0, -1))}
+          >
+            {m.library_label_previous_page()}
+          </Button>
+        ) : null}
+        {next ? (
+          <Button
+            type="button"
+            className={actionClass}
+            variant="outline"
+            disabled={pending}
+            onClick={() => move([...path, next])}
+          >
+            {m.library_next_page()}
+          </Button>
+        ) : null}
+        <Button type="button" className={actionClass} variant="link" onClick={focusFilter}>
+          {m.rwappdetails_filter()}
+        </Button>
+      </div>
+    </section>
   );
 }

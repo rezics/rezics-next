@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { m } from '../src/paraglide/messages.js';
 import {
   AchievementsPage,
   AchievementUnlockNotices,
@@ -32,6 +33,11 @@ test('the member can inspect evidence and correction history and choose each per
   expect(html).toContain('Reconciled the private source record.');
   expect(html).toContain('Show on my profile');
   expect(html).toContain('Show in my inbox');
+  expect(html).toContain(m.rwearned_search());
+  expect(html).toContain(m.rwearned_current({ audience: m.settings_privacy_private() }));
+  expect(html).toContain(m.rwearned_editable());
+  expect(html.indexOf('Reconciled the private source record.')).toBeLessThan(html.indexOf('owner-evidence-682'));
+  expect(html).not.toContain(m.rwearned_resume({ title: earned.title }));
 });
 
 test('a revoked private award retains its explanation with no display controls', () => {
@@ -43,6 +49,8 @@ test('a revoked private award retains its explanation with no display controls',
   expect(html).toContain('owner-evidence-682');
   expect(html).not.toContain('Show on my profile');
   expect(html).not.toContain('Show in my inbox');
+  expect(html).not.toContain(m.rwearned_editable());
+  expect(html).not.toContain('data-award-display');
 });
 
 test('profile and notice render only their projection fields and leave empty surfaces absent', () => {
@@ -63,16 +71,26 @@ test('profile and notice render only their projection fields and leave empty sur
 
 test('member display choices are independent from historical evidence and follow current permissions', () => {
   const html = renderToStaticMarkup(
-    <AchievementsPage rows={[{ ...earned, canShowProfile: false, inbox: true }]} onSetVisibility={async () => {}} />,
+    <AchievementsPage
+      rows={[{ ...earned, canShowProfile: false, profile: true, inbox: true }]}
+      onSetVisibility={async () => {}}
+    />,
   );
   expect(html).toContain('Display settings');
   expect(html).not.toContain('Show on my profile');
   expect(html).toContain('Show in my inbox');
+  expect(html).toContain(m.rwearned_current({ audience: m.nav_inbox() }));
   expect(html.indexOf('Display settings')).toBeLessThan(html.indexOf('Evidence and history'));
   expect(html).not.toContain('href=');
   const hidden = renderToStaticMarkup(
-    <AchievementsPage rows={[{ ...earned, hidden: true }]} onSetVisibility={async () => {}} />,
+    <AchievementsPage
+      rows={[{ ...earned, hidden: true, profile: true, inbox: true }]}
+      onSetVisibility={async () => {}}
+    />,
   );
   expect(hidden).toContain('owner-evidence-682');
   expect(hidden).not.toContain('Display settings');
+  expect(hidden).toContain(m.rwearned_current({ audience: m.settings_privacy_private() }));
+  expect(hidden).not.toContain(m.rwearned_editable());
+  expect(hidden).not.toContain('data-award-display');
 });

@@ -61,47 +61,50 @@ export function ThreadActivity({
     <div
       data-slot="thread-activity"
       data-state={visible?.state ?? 'unavailable'}
-      aria-busy={pending}
       className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 px-1 text-sm text-muted-foreground"
     >
-      {visible?.state === 'current' ? (
-        <>
-          <span
-            aria-label={
-              visible.count.kind === 'lower-bound'
-                ? m.board_thread_replies_lower_bound(
-                    { count: new Intl.NumberFormat(locale).format(visible.count.value) },
-                    options,
-                  )
-                : undefined
-            }
-          >
-            {m.board_thread_replies({ count: formatConversationReplyCount(visible.count, locale) }, options)}
-          </span>
-          {visible.lastActivityAt !== null ? (
-            <time dateTime={visible.lastActivityAt}>
-              {m.board_thread_last_activity(
-                {
-                  time: new Intl.DateTimeFormat(locale, {
-                    dateStyle: 'medium',
-                    timeStyle: 'long',
-                    timeZone: 'UTC',
-                  }).format(new Date(visible.lastActivityAt)),
-                },
-                options,
-              )}
-            </time>
-          ) : null}
-        </>
-      ) : pending ? null : (
-        <span role="status">{m.board_thread_activity_unavailable({}, options)}</span>
-      )}
+      <div role="status" aria-atomic="true" className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
+        {pending && current ? (
+          m.thread_activity_refreshing({}, options)
+        ) : visible?.state === 'current' ? (
+          <>
+            <span aria-hidden={visible.count.kind === 'lower-bound'}>
+              {m.board_thread_replies({ count: formatConversationReplyCount(visible.count, locale) }, options)}
+            </span>
+            {visible.count.kind === 'lower-bound' ? (
+              <span className="sr-only">
+                {m.board_thread_replies_lower_bound(
+                  { count: new Intl.NumberFormat(locale).format(visible.count.value) },
+                  options,
+                )}
+              </span>
+            ) : null}
+            {visible.lastActivityAt !== null ? (
+              <time dateTime={visible.lastActivityAt}>
+                {m.board_thread_last_activity(
+                  {
+                    time: new Intl.DateTimeFormat(locale, {
+                      dateStyle: 'medium',
+                      timeStyle: 'long',
+                      timeZone: 'UTC',
+                    }).format(new Date(visible.lastActivityAt)),
+                  },
+                  options,
+                )}
+              </time>
+            ) : null}
+          </>
+        ) : (
+          m.board_thread_activity_unavailable({}, options)
+        )}
+      </div>
       {visible?.state !== 'current' || canRecheckPage ? (
         <Button
           type="button"
           variant="outline"
           size="sm"
           className="h-auto min-h-9 max-w-full whitespace-normal pointer-coarse:min-h-11"
+          aria-busy={pending}
           disabled={!current || pending}
           onClick={() => void retry()}
         >
