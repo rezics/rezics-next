@@ -196,10 +196,17 @@ export function LocalGameForm({
           {patch.saveDirectory === undefined && save && original.issues.saveDirectory && (
             <FieldError>{original.issues.saveDirectory}</FieldError>
           )}
-          <p className="muted">
-            Launcher backs up the folder where the game writes saves. Changing this setting leaves existing files in
-            place.
-          </p>
+          {!reviewed && (
+            <p className="muted">
+              Choose the folder where the game writes saves. Changing this setting does not move your progress.
+              {save && (
+                <>
+                  {' '}
+                  Protected play requires the <code>saves</code> folder beside the game executable.
+                </>
+              )}
+            </p>
+          )}
           {suggestion && ignored !== evidence && (
             <section aria-label="Detected saves" className="grid min-w-0 gap-2 border-l-2 pl-3 text-sm wrap-anywhere">
               <p>
@@ -217,8 +224,12 @@ export function LocalGameForm({
                     Suggested · <bdi>{reviewed.proposed}</bdi>
                   </p>
                   <p>
-                    Use this folder for local backups and restores only if all its files belong to this game.
-                    Restoring a default-folder backup requires clearing this choice first. Nothing is uploaded.
+                    Using this folder prevents protected play, which requires <code>saves</code> beside the game
+                    executable. Changing this setting does not move your progress.
+                  </p>
+                  <p className="muted">
+                    Only use a folder dedicated to this game. Nothing is uploaded. Clear this choice before restoring
+                    a default-folder backup.
                   </p>
                 </>
               )}
