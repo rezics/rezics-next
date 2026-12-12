@@ -191,11 +191,12 @@ export function GeographyWorkspace({
       : undefined;
   const replacing = !!visible && visible.key !== queryKey;
   const page = visible?.state === 'ready' ? visible.page : undefined;
-  const selected = visible?.nearby
-    ? page?.items.find((row) => row.id === visible.nearbySelection)
-    : search.selected
-      ? page?.items.find((row) => row.id === search.selected)
-      : page?.items.find((row) => row.subjectId === (subject ?? area));
+  const selected =
+    visible?.state === 'ready' && visible.nearby
+      ? visible.page.items.find((row) => row.id === visible.nearbySelection)
+      : search.selected
+        ? page?.items.find((row) => row.id === search.selected)
+        : page?.items.find((row) => row.subjectId === (subject ?? area));
   const activeArea = !fixedScope && !visible?.nearby ? visible?.applied.search.area : undefined;
   const [busy, setBusy] = useState(false);
   useLoadingFeedback((busy || replacing) && !!page);

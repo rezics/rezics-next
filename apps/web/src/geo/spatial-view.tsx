@@ -98,7 +98,9 @@ function SpatialAnnotationRow({ item }: { item: SpatialAnnotation }) {
         </span>
       }
       preview={
-        anchor.description.trim() && <p className="max-w-prose whitespace-pre-wrap wrap-anywhere">{anchor.description}</p>
+        anchor.description.trim() ? (
+          <p className="max-w-prose whitespace-pre-wrap wrap-anywhere">{anchor.description}</p>
+        ) : null
       }
       actions={
         <div className="flex flex-wrap gap-x-4 text-sm font-medium underline-offset-4">
