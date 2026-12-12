@@ -88,6 +88,10 @@ while retaining the draft and releases. Each confirmed visibility decision advan
 Publishing the opening again can restore access to previously eligible releases. Reopen the Book after
 changing visibility to continue with Studio’s separate chapter release review.
 
+If you leave after preparing a release, reopen the same Book on this device. **Resume preparation**
+checks the saved stage again under your current account. You can also reopen the private preparation
+link. Publication still requires your confirmation.
+
 For a Book with a current release, select a draft chapter in publication review and choose
 **Compare with the current public chapter**. Studio compares that exact placement with the version
 a signed-out reader could open at the time of the check. The same chapter can appear twice with

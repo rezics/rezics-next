@@ -1281,6 +1281,12 @@ If the author moves focus while waiting, the phase update preserves that choice.
 An ambiguous command retains its exact body, step and key in memory for replay. Only the stage locator is added to
 the private Studio URL. Placements, command bodies and credentials stay out of browser storage and the address.
 
+On a device with local storage, Studio remembers the last sealed stage ID for the account, authentication
+epoch and Book. **Resume preparation** reopens that stage through the ordinary private route. The server
+checks the signed-in owner and current progress again. The ID alone provides no authority and can never
+trigger a command. An activation receipt or a terminal stage clears the matching hint. If storage is
+unavailable, the private stage link still works.
+
 On `/studio`, a direct `window.history.replaceState` notifies Router subscribers and can start a progress read
 before Start reaches the server. The mounted visit writes its own `stageId` through the in-page history owner.
 The URL and live browser history both receive the locator. The same entry retains its navigation key, reviewed
@@ -1388,7 +1394,7 @@ admission can offer the shared reader link. The sealed candidate supplies nonemp
 generation. Readback retry does not resend activation or discard its receipt. A changed current release, private
 opening, absent public admission or empty candidate offers no link. Session, credential, source, catalogue, stage,
 candidate or locale replacement retires the visit, aborts its requests and discards private effects and late replies.
-Only the existing catalogue/stage locator remains in the private URL; no activation state enters URL or storage.
+The private URL and device hint carry a stage locator. The activation command, key and receipt stay in memory.
 
 Sources read before design: [Web Book acceptance](../../../../docs/goals/web.md#acceptance), this guide's
 [private preparation](#private-book-release-preparation), Content's
