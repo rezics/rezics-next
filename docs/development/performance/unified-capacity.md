@@ -549,6 +549,41 @@ Role A requires saving 3.90 s and buying 2.90 s of completion work. H120 needs
 236.79 s and 70.66 s. Even before retry costs an eight-place cap with 20% reserve
 allows only 64 ms per success at 100/s. Keep the existing independent homes.
 
+#### Can unrelated homes stop sharing an index page?
+
+The [four Role arms](models/role_homes.csv) recorded 80 one-second samples with
+507 page-level predicate locks on the primary index of `core.partition`. In at
+least 34 samples distinct holder processes outnumbered the distinct index pages
+in this group. This proves co-residence only. A committed transaction may still
+contribute to a predicate lock, a process can read several pages, and a reader
+need not conflict with a writer. The top-96 limit applied on 47 samples. None of
+the 17 absent page groups disappeared behind this limit. Keep unknown groups
+separate in every follow-up.
+
+For a uniform writer choose one of 4,096 homes. Draw k other independent homes,
+each excluding the writer's own home. A leaf holding m keys is selected with
+probability m/4,096, then avoids all other selections with probability
+`((4096 − m) / 4095)^k`. Weight each leaf before averaging. With eight other
+draws and [even leaf occupancy](models/home_prices.csv), sharing falls from
+50.05% at 12 leaves to 7.86% at 96. For 8 KiB pages, one root and one metapage,
+that costs 112 → 784 KiB. This excludes splits, page churn, predicate promotion,
+reads of more than one key and additional dirty writes. With all readers and
+writers on the same home, changing leaf occupancy cannot separate their keys.
+
+Use PostgreSQL's [B-tree fillfactor](https://www.postgresql.org/docs/19/sql-createindex.html)
+to vary the initial spacing on disposable, fully restored clones. Rebuild the
+same primary index in **both** arms at 90 and 10, then reverse the order. Hold
+the complete serializable command, History, projection, 60/s offer and both
+publishers fixed. Measure the actual index bytes, access plans, retries,
+Normal cost per timely durable original, Detail, Search and both drain states.
+Reject a result confined to lock counts, or a rollback reduction that displaces
+completed visits. A [serialization failure](https://www.postgresql.org/docs/19/transaction-iso.html)
+still requires the full retry. Changing isolation is outside this experiment.
+
+Reproduce the counterfactual with `python3 models/home_pages.py`. Supply the
+four-arm artifacts directory to recover the separate lock samples and the total
+installed index bytes of the home table at both ends.
+
 ### When two search attempts see a pending copy
 
 A visitor searches for *海風航誌*, turns the page and opens the first returned Book.
