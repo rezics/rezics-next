@@ -121,10 +121,12 @@ export const publishOwnDraft = createServerFn({ method: 'POST' })
       );
       if (!result.error) return { ok: true, post: result.data.post };
       if (result.status === 412) {
-        const current = await client.posts({ id: data.postId }).get({
-          headers: { authorization: credential },
-        });
-        if (!current.error && current.data) {
+        // Publication was refused even if the separate conflict reading fails.
+        const current = await client
+          .posts({ id: data.postId })
+          .get({ headers: { authorization: credential } })
+          .catch(() => undefined);
+        if (current && !current.error && current.data) {
           const revision = new Headers(current.headers).get('etag')?.replace(/^"|"$/g, '');
           return {
             ok: false,
