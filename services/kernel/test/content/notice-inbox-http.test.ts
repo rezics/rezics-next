@@ -179,6 +179,10 @@ describe('viewer admission and notice frontiers', () => {
     try {
       const page = await call(`${base}?limit=4`);
       expect(page.response.status).toBe(200);
+      expect(page.response.headers.get('cache-control')).toBe('private, no-store');
+      const count = await call(`${base}/count`);
+      expect(count.response.status).toBe(200);
+      expect(count.response.headers.get('cache-control')).toBe('private, no-store');
       expect(page.value.items.map((item: { id: string }) => item.id)).toEqual([...ids].reverse());
       const expected = {
         actor: { state: 'available', accountId: actor, avatar: { media, width: 64, height: 64 }, avatarUrl: null },
@@ -189,11 +193,12 @@ describe('viewer admission and notice frontiers', () => {
       for (const item of page.value.items) expect(item).toMatchObject(expected);
       const exact = await call(`${base}/${ids[0]}`);
       expect(exact.response.status).toBe(200);
+      expect(exact.response.headers.get('cache-control')).toBe('private, no-store');
       expect(exact.value).toMatchObject({ viewer: { state: 'current' }, notice: expected });
-      await db.admin.query('UPDATE content.media SET taken_down=true WHERE route=$1 AND media_id=$2', [
-        actorRoute,
-        media,
-      ]);
+      await db.admin.query(
+        'UPDATE content.media SET taken_down=true, security_revision=security_revision+1 WHERE route=$1 AND media_id=$2',
+        [actorRoute, media],
+      );
       expect((await call(`${base}/${ids[0]}`)).value.notice).toMatchObject({
         ...expected,
         actor: { state: 'available', avatar: null },
@@ -424,7 +429,7 @@ test('native inbox keeps readable public notices, hides a revoked protected noti
       boardId: people.publicPolicyId,
       threadTitle: 'Notification test thread',
     });
-    expect(publicNotice.currentTarget.boardTitle).toEqual(expect.any(String));
+    expect(publicNotice.currentTarget.boardTitle).toBeNull();
     expect(publicNotice.summary).toEqual(expect.any(String));
     expect(publicNotice.actions.open).toEqual({
       kind: 'thread_post',
@@ -624,7 +629,7 @@ test('actor erasure and a changed author decision are finished after actor hydra
     let resolution: Awaited<ReturnType<typeof driver.resolveAppeal>> | undefined;
     const current = await driver.inboxDuringActorHydration(people.author.id, people.author, { limit: 20 }, async () => {
       resolution = await driver.resolveAppeal(appeal.value!.id, 'reverse', 'The removal was mistaken', {
-        actor: people.moderator,
+        actor: people.secondModerator,
         key: JSON.stringify('hydration-appeal-resolution'),
       });
       await driver.fixtures.accountState(people.replier, 'deleted');
