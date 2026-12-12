@@ -111,15 +111,48 @@ can change later membership and reveal a partial walk after a shard error.
 An incremental design needs a stable cut or equivalent reconciliation,
 durable continuation work and the existing failure barrier. Keep N152 open.
 
-For one full reverse walk [packed addresses](../../../services/kernel/src/search/credit-dependent-run.ts)
-retain a UUID and a kind index per work. Blocks double from one through 256
-entries per home, then grow by 256. For a million addresses in one home the
-packed storage is at most 20,005,100 bytes before object and index overhead.
-The writer expands at most 256 of those keys together. The same example
-still costs 3,907 writer batches, plus local work and all current disclosures.
-Independent creator chunks or overlapping positive walks retain the full
-deduplication path. Check both sides of the 500-hit boundary. Reject any
-change to ordering, creator coverage, replay, home floors or failure handling.
+### Holding credited works before the first write
+
+A `mxke5pzs-03dcb1d2` compared `6a8dd5fb1332c` with the binary representation
+in `254d9298de3d6`. Each of the [84 processes](models/credit_ledger.csv) was
+issued and closed. The 92 attempts include four second-page faults, four
+second-write faults and all eight fresh replays. All outcomes, input and
+request fingerprints, exact order and completed rows matched their independent
+expectations. Count all 2,536 requests including mapping, 2,420 continuation
+requests, 1,218,056 hits and 329,739,176 input bytes. The sink completed 125,016
+of 125,020 calls. The four missing completions are the injected write failures.
+
+This isolates native decoding, registry validation, the ordered walk, joining
+local work and chunk construction on replayed responses. The sink records
+writer order and cardinality. There is no live index, publication or durability
+measurement. Each primary cell has two observations per representation, ordered
+control, binary, binary, control. Timing includes the work through the last sink
+call. Report both paired differences. Two samples do not establish a tail.
+
+| Hits and home distribution | Elapsed ms, binary minus control | Process CPU ms change | Peak RSS growth change, MiB |
+| --- | --- | --- | --- |
+| 65,536 on one home | +156.4 / +133.8 | +153.3 / +131.1 | −13.5 / −13.8 |
+| 65,536 on 4,096 homes | +97.9 / +129.5 | +125.5 / +168.0 | −8.0 / −2.9 |
+
+At 4,096 hits the [primary comparison](models/credit_price.csv) also got
+slower in both directions, by 14.7–27.0 ms across distributions. The binary
+format packed each validated UUID and kind index in 20 bytes, doubling blocks
+up to 256 records per home. Its 65,536-hit distributed case needed 20,480
+buffers. In [separate samples](models/credit_retained.csv) with collection
+forced at the live scan boundary, JavaScript heap growth fell by 5.4 MiB
+on one home and 2.7 MiB on many. Do not sum these counters with process RSS.
+The price rejects this form as a general speed improvement. Reproduce with
+[credit_walk.py](models/credit_walk.py), the returned reverse-credits directory
+and `--table ledger|price|retained`.
+
+The next [representation](../../../services/kernel/src/search/credit-dependent-run.ts)
+keeps existing canonical UUID strings grouped by home and kind. A million distinct
+addresses still need a million retained IDs and 3,907 writer batches on one home,
+plus local work. Grouping saves two conversions per address. Independently,
+[route extraction](../../../services/kernel/src/route/contract.ts) can parse the
+four relevant hex digits after validating the whole ID. Measure both changes
+against the original walk. Reject a change to home floors, exact ordering,
+creator coverage, failed-page suppression or fresh replay.
 
 ## Sitemap assembly
 
