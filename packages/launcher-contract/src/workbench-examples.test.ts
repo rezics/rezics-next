@@ -34,8 +34,17 @@ test('the exported schema and host share extension IDs, built-in targets and con
   expect(schema.additionalProperties).toBe(false);
   expect(schema.properties.contributes.additionalProperties).toBe(false);
   const kinds = schema.properties.contributes.properties;
-  for (const name of ['starlight', 'starlight-loader', 'starlight-folders', 'minecraft-info', 'shelves']) {
+  const workspaces = ['minecraft-workspace', 'novel-workspace', 'starlight-workspace'];
+  for (const name of [
+    'starlight',
+    'starlight-loader',
+    'starlight-folders',
+    'minecraft-info',
+    'shelves',
+    ...workspaces,
+  ]) {
     const manifest = example(name);
+    if (workspaces.includes(name)) expect(manifest.contributes.surfaces?.length).toBeGreaterThan(0);
     expect(schema.properties.schemaVersion.const).toBe(manifest.schemaVersion);
     expect(manifest.version).toMatch(new RegExp(schema.properties.version.pattern, 'u'));
     for (const [key, items] of Object.entries(manifest.contributes)) {
@@ -48,7 +57,8 @@ test('the exported schema and host share extension IDs, built-in targets and con
         | 'view'
         | 'command'
         | 'setting'
-        | 'library';
+        | 'library'
+        | 'surface';
       const definition = schema.$defs[type];
       expect(definition.additionalProperties).toBe(false);
       for (const item of items) {

@@ -1,22 +1,20 @@
 import { maxExtensionBytes, type ExtensionManifest } from '@rezics/launcher-contract';
 import { afterEach, expect, test } from 'bun:test';
-import { mkdir, mkdtemp, readFile, readdir, rename, rm, symlink, writeFile } from 'node:fs/promises';
+import { fixtureDirectories } from './fixtures/directories.ts';
+import { mkdir, readFile, readdir, rename, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { planModChange } from '../src/extensions/mods.ts';
 import { evaluateProvider } from '../src/extensions/runtime.ts';
 import { createLauncher, type Launcher } from '../src/index.ts';
 import { Instances } from '../src/instances.ts';
 
-const roots: string[] = [];
+const directories = fixtureDirectories('workbench-');
+afterEach(directories.cleanup);
 const local = (file: string) => ({ kind: 'file' as const, file });
 const sample = (name: string) =>
   local(join(import.meta.dir, '../../../examples/launcher/extensions', name, 'manifest.json'));
 const text = (path: string) => readFile(path, 'utf8');
 const manifest = async (name: string): Promise<ExtensionManifest> => JSON.parse(await text(sample(name).file));
-
-afterEach(async () => {
-  for (const path of roots.splice(0)) await rm(path, { recursive: true, force: true });
-});
 
 async function install(workbench: Launcher['workbench'], source: ReturnType<typeof local>) {
   const { revision } = await workbench.preview(source);
@@ -24,10 +22,7 @@ async function install(workbench: Launcher['workbench'], source: ReturnType<type
 }
 
 async function fixture(extensions: string[] = [], saves = 'Saves') {
-  const temp = join(import.meta.dir, '../.temp');
-  await mkdir(temp, { recursive: true });
-  const root = await mkdtemp(join(temp, 'workbench-'));
-  roots.push(root);
+  const root = await directories.create();
   const profile = join(root, 'profile');
   const game = join(root, 'game');
   const executable = join(game, 'Starlight.exe');

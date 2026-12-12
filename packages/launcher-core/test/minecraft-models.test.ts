@@ -3,20 +3,19 @@ import {
   type MinecraftModelProvider,
   type ModrinthPackPreview,
 } from '@rezics/launcher-contract';
-import { afterEach, expect, spyOn, test } from 'bun:test';
+import { afterEach, expect, test } from 'bun:test';
+import { duringPreparation, writeResourceZip } from './fixtures/minecraft-resources.ts';
+import { fixtureDirectories } from './fixtures/directories.ts';
 import { createHash } from 'node:crypto';
-import { createWriteStream } from 'node:fs';
-import { link, mkdir, mkdtemp, readFile, readdir, rename, rm, symlink, unlink, writeFile } from 'node:fs/promises';
+import { link, mkdir, readFile, readdir, rename, symlink, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { pipeline } from 'node:stream/promises';
-import { ZipFile } from 'yazl';
 import { createLauncher } from '../src/index.ts';
 import { Instances } from '../src/instances.ts';
-import { Minecraft } from '../src/minecraft.ts';
 import { MinecraftModels } from '../src/plugins/minecraft-models.ts';
 import { fabricModJar } from './fixtures/mod-jar.ts';
 
-const roots: string[] = [];
+const directories = fixtureDirectories('models-');
+afterEach(directories.cleanup);
 const signal = new AbortController().signal;
 const selection = { version: '1.21.1', loader: 'fabric', fabricVersion: '0.16.10' } as const;
 const external: MinecraftModelProvider = {
@@ -43,20 +42,8 @@ const skin = {
   'textures/cloud.png': 'texture',
 };
 
-async function zip(path: string, entries: Record<string, string>, linked?: string) {
-  const archive = new ZipFile();
-  for (const [name, value] of Object.entries(entries))
-    archive.addBuffer(Buffer.from(value), name, { mode: name === linked ? 0o120777 : 0o100644 });
-  archive.end();
-  await pipeline(archive.outputStream, createWriteStream(path));
-  return path;
-}
-
 async function fixture() {
-  const temp = join(import.meta.dir, '../../../.temp');
-  await mkdir(temp, { recursive: true });
-  const root = await mkdtemp(join(temp, 'models-'));
-  roots.push(root);
+  const root = await directories.create();
   const dataDir = join(root, 'profile');
   const instances = new Instances(dataDir);
   const { id } = await instances.minecraft({ name: 'Sky', ...selection }, selection);
@@ -104,10 +91,6 @@ async function fixture() {
   };
 }
 
-afterEach(async () => {
-  for (const path of roots.splice(0)) await rm(path, { recursive: true, force: true });
-});
-
 test('the registered service identifies a real Fabric descriptor and preserves opaque bytes through reviewed changes', async () => {
   const { id, game, models, source, folder } = await fixture();
   const listing = await models.read(id);
@@ -149,12 +132,16 @@ test('the registered service identifies a real Fabric descriptor and preserves o
 
 test('YSM accepts a modern model ZIP and legacy structure, keeps the ZIP intact and rejects non-model or unsafe data', async () => {
   const { root, id, models, folder } = await fixture();
-  const source = await zip(join(root, 'Cloud.zip'), skin);
+  const source = await writeResourceZip(join(root, 'Cloud.zip'), skin);
   const { preview, revision } = await models.inspect(id, 'ysm', source, signal);
   expect(preview).toMatchObject({ title: 'Clouds', authors: ['Sky Studio'], format: 'zip', entries: 4 });
   await models.apply(id, 'ysm', source, revision, signal);
   expect(await readFile(join(folder, 'Cloud.zip'))).toEqual(await readFile(source));
-  const second = await zip(join(root, 'Old.zip'), { 'main.json': '{}', 'arm.json': '{}', 'skin.png': 'x' });
+  const second = await writeResourceZip(join(root, 'Old.zip'), {
+    'main.json': '{}',
+    'arm.json': '{}',
+    'skin.png': 'x',
+  });
   expect((await models.inspect(id, 'ysm', second, signal)).preview.entries).toBe(3);
   const invalid: Record<string, string>[] = [
     { 'readme.txt': 'Not a model' },
@@ -165,10 +152,10 @@ test('YSM accepts a modern model ZIP and legacy structure, keeps the ZIP intact 
     { ...skin, 'textures/CLOUD.PNG': 'copy' },
   ];
   for (const entries of invalid) {
-    await zip(second, entries);
+    await writeResourceZip(second, entries);
     await expect(models.inspect(id, 'ysm', second, signal)).rejects.toThrow();
   }
-  await zip(second, skin, 'textures/cloud.png');
+  await writeResourceZip(second, skin, 'textures/cloud.png');
   await expect(models.inspect(id, 'ysm', second, signal)).rejects.toThrow('safe paths');
   expect(await readdir(folder)).toEqual(['Cloud.zip']);
 });
@@ -274,7 +261,7 @@ test('contributed ZIP scopes are bound to an active provider, grant revision and
     expect(isMinecraftModelScope('wardrobe', path)).toBe(false);
   }
   expect(isMinecraftModelScope('yes_steve_model', 'config/yes_steve_model/custom')).toBe(false);
-  const source = await zip(join(root, 'Blue.zip'), { 'costumes/blue.json': '{}' });
+  const source = await writeResourceZip(join(root, 'Blue.zip'), { 'costumes/blue.json': '{}' });
   await expect(scoped.inspect(id, external.id, source, signal)).rejects.toThrow('compatible copy');
   await writeFile(join(mods, 'wardrobe.jar'), fabricModJar('wardrobe', '1.0.0'));
   const preview = await scoped.inspect(id, external.id, source, signal);
@@ -295,29 +282,14 @@ test('preparation and cancelled reviews block resource changes under the host lo
   await expect(models.apply(id, 'ysm', source, revision, AbortSignal.abort(new Error('Cancelled')))).rejects.toThrow(
     'Cancelled',
   );
-  const entered = Promise.withResolvers<void>();
-  const release = Promise.withResolvers<void>();
-  const prepare = spyOn(Minecraft.prototype, 'prepare').mockImplementation(async (selection, job) => {
-    entered.resolve();
-    await release.promise;
-    job.signal.throwIfAborted();
-    return { versionId: selection.version };
-  });
-  try {
-    const job = await launcher.startMinecraftPreparation(id, 'install');
-    await entered.promise;
+  await duringPreparation(launcher, id, async () => {
     await expect(models.apply(id, 'ysm', source, revision, signal)).rejects.toThrow('preparation');
-    await launcher.cancelMinecraftPreparation(id, job.id);
-  } finally {
-    release.resolve();
-    await launcher.waitForPreparationWork();
-    prepare.mockRestore();
-  }
+  });
 });
 test('a registered resource extension cannot reuse a review after disabling or granting the folder to a competing provider', async () => {
   const { id, root, mods, models, launcher, game } = await fixture();
   await writeFile(join(mods, 'wardrobe.jar'), fabricModJar('wardrobe', '1.0.0'));
-  const source = await zip(join(root, 'outfit.zip'), { 'wardrobe/pattern.json': '{}' });
+  const source = await writeResourceZip(join(root, 'outfit.zip'), { 'wardrobe/pattern.json': '{}' });
   async function install(owner: string) {
     const input = { kind: 'file', file: join(root, owner + '.rezext') } as const;
     await writeFile(

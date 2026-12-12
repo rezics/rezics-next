@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from 'bun:test';
-import { mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises';
+import { fixtureDirectories } from './fixtures/directories.ts';
+import { mkdir, readFile, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { buffer } from 'node:stream/consumers';
 import { gzipSync } from 'node:zlib';
@@ -8,8 +9,8 @@ import { createLauncher, type LauncherOptions } from '../src/index.ts';
 import { Instances } from '../src/instances.ts';
 import { renameLinuxDirectory } from '../src/directory-move.ts';
 
-const scratch = join(import.meta.dir, '../.temp');
-const directories: string[] = [];
+const directories = fixtureDirectories('world-archive-');
+afterEach(directories.cleanup);
 // Unnamed root compound, with a Data compound containing an integer DataVersion.
 const level = gzipSync(
   Buffer.from([
@@ -49,9 +50,7 @@ async function zip(values: Record<string, Buffer | string>) {
 }
 
 async function fixture(options: Pick<LauncherOptions, 'linuxRenameDirectory'> = {}) {
-  await mkdir(scratch, { recursive: true });
-  const root = await mkdtemp(join(scratch, 'world-archive-'));
-  directories.push(root);
+  const root = await directories.create();
   const launcher = createLauncher({
     dataDir: join(root, 'desktop'),
     catalogUrl: 'https://example.invalid',
@@ -65,10 +64,6 @@ async function fixture(options: Pick<LauncherOptions, 'linuxRenameDirectory'> = 
   const pathFor = (id: string) => join(root, 'desktop', 'instances', id, 'game', 'saves');
   return { root, launcher, left, right, pathFor };
 }
-
-afterEach(async () => {
-  await Promise.all(directories.splice(0).map((directory) => rm(directory, { recursive: true, force: true })));
-});
 
 test('previews and round-trips a wrapped world ZIP without replacing worlds or reusing runtime lock files', async () => {
   const { root, launcher, left, right, pathFor } = await fixture();
