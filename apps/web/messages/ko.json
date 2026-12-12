@@ -12103,6 +12103,7 @@
   "rwprofileedits_read_discussion": "토론 읽기",
   "rwprofileedits_read_reply": "답글 읽기",
   "rwprofileedits_read_review": "리뷰 읽기",
+  "rwquoteplace_back": "인용문 {number}번으로 돌아가기",
   "rwrealmrevision_address": "리비전 주소",
   "rwrealmrevision_return": "브라우저의 뒤로 가기 버튼을 누르면 저장된 Realm 외관 및 규칙으로 돌아갑니다.",
   "rwshelfspot_page_links": "페이지 이동",

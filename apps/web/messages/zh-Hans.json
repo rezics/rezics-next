@@ -12103,6 +12103,7 @@
   "rwprofileedits_read_discussion": "查看讨论",
   "rwprofileedits_read_reply": "查看回复",
   "rwprofileedits_read_review": "查看评论",
+  "rwquoteplace_back": "返回第 {number} 条引文",
   "rwrealmrevision_address": "修订版本地址",
   "rwrealmrevision_return": "使用浏览器的“后退”按钮，返回已保存的 Realm 外观与规则。",
   "rwshelfspot_page_links": "跳到翻页栏",
