@@ -1,3 +1,4 @@
+import { PageVisitQueryProvider } from './helpers/page-visit';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { act, createElement as h, useState, type ReactNode } from 'react';
@@ -57,7 +58,7 @@ async function mounted(
               : window[key],
     });
   const { createRoot } = await import('react-dom/client');
-  const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+  const { QueryClient } = await import('@tanstack/react-query');
   const { setLocale } = await import('../src/paraglide/runtime.js');
   setLocale('en', { reload: false });
   const host = window.document.createElement('main') as HTMLElement;
@@ -67,7 +68,7 @@ async function mounted(
   try {
     await run({
       host,
-      render: (node) => act(async () => root.render(h(QueryClientProvider, { client }, node))),
+      render: (node) => act(async () => root.render(h(PageVisitQueryProvider, { client }, node))),
       click: (node, detail = 1) =>
         act(async () => {
           node.focus();

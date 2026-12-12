@@ -1,3 +1,5 @@
+import { PageVisitQueryProvider } from './helpers/page-visit';
+import { PageVisitBinding } from '../src/subject/page-visit-binding';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement } from 'react';
 import { createRequire } from 'node:module';
@@ -8,7 +10,7 @@ import * as start from '../.storybook/react-start';
 import { peopleFactsExample } from '../src/features/catalogue/people-facts/examples';
 import definitions from '../../../packages/definitions/release/rezics.json';
 import type { GuideRelease } from '../src/features/catalogue/definition-guide';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient } from '@tanstack/react-query';
 import type { ConnectionAddress, ConnectionVisit } from '../src/features/pages/subject-connections';
 import type { ConnectionRead } from '../src/features/pages/subject-connections-window';
 import { defaultReader, type Reader } from '../src/subject/reader';
@@ -110,7 +112,7 @@ test('mounted profile associations preserve exact credits, disclosure, spoilers,
     act(async () =>
       root.render(
         createElement(
-          QueryClientProvider,
+          PageVisitQueryProvider,
           { client },
           createElement(
             OverviewContext.Provider,
@@ -352,10 +354,12 @@ test('the mounted Character profile uses exact native documents and withholds mi
   const render = (value: unknown) =>
     act(async () => {
       root.render(
-        createElement(CharacterReader, {
-          public: { ...fixture.read, documents: { [statement.id]: value } } as typeof fixture.read,
-          locale: 'en',
-          release: fixture.release,
+        createElement(PageVisitBinding, {
+          children: createElement(CharacterReader, {
+            public: { ...fixture.read, documents: { [statement.id]: value } } as typeof fixture.read,
+            locale: 'en',
+            release: fixture.release,
+          }),
         }),
       );
     });

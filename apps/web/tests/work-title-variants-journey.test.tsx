@@ -1,7 +1,10 @@
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
+import { m } from '../src/paraglide/messages.js';
+import { PageVisitQueryProvider } from './helpers/page-visit';
 import { expect, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement as h } from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient } from '@tanstack/react-query';
 import {
   createRootRoute,
   createRoute,
@@ -23,7 +26,13 @@ import { work } from './work-title-variants.test';
 
 const denied: TermsPageAuthority = { viewer: 'signed-in', actions: { state: 'ready', actions: [] } };
 const realm = '00000000-0000-4000-8000-000000000777';
-const subject = () => ({ ...work(), type: 'schema:Book', context: 'global', revision: 1, release: definitions.digest });
+const subject = () => ({
+  ...work(),
+  type: 'schema:Book',
+  context: PAGE_GLOBAL_CONTEXT,
+  revision: 1,
+  release: definitions.digest,
+});
 
 async function mounted(
   run: (host: HTMLDivElement, draw: (node: React.ReactNode) => Promise<void>, client: QueryClient) => Promise<void>,
@@ -53,7 +62,7 @@ async function mounted(
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(['session'], { state: 'signed-in', subject: 'reader', csrfToken: 'original' });
   try {
-    await run(host, (node) => act(async () => root.render(h(QueryClientProvider, { client }, node))), client);
+    await run(host, (node) => act(async () => root.render(h(PageVisitQueryProvider, { client }, node))), client);
   } finally {
     await act(async () => root.unmount());
     client.clear();
@@ -91,7 +100,7 @@ test('current release ancestry is required; failed advice, refusal and retired c
         subject: s as never,
         source,
         locale,
-        context: 'global',
+        context: PAGE_GLOBAL_CONTEXT,
         release: definitions.release as never,
         releaseDigest: definitions.digest,
         expectedReader: 'reader',
@@ -125,19 +134,19 @@ test('current release ancestry is required; failed advice, refusal and retired c
     await draw(visit(B));
     await draw(visit(A));
     await act(async () => finish());
-    expect(host.textContent).toContain('retired');
+    expect(host.textContent).toContain(m.people_names_retired({}, { locale: 'en' }));
     expect(host.textContent).not.toContain('Copied');
     expect(document.activeElement?.tagName).toBe('SUMMARY');
     const C = {};
     await draw(visit(C));
     await draw(visit(C, 'ja'));
     await draw(visit(C));
-    expect(host.textContent).toContain('retired');
+    expect(host.textContent).toContain(m.people_names_retired({}, { locale: 'en' }));
     await draw(visit({}));
     await act(async () =>
       client.setQueryData(['session'], { state: 'signed-in', subject: 'reader', csrfToken: 'replacement' }),
     );
-    expect(host.textContent).toContain('retired');
+    expect(host.textContent).toContain(m.people_names_retired({}, { locale: 'en' }));
     await draw(visit({}));
     expect(host.textContent).toContain('海の物語');
   });
@@ -177,7 +186,7 @@ test('both actual consumers return through Terms to the original Realm, expanded
               subject: s as never,
               source: s,
               locale: 'en',
-              context: 'global',
+              context: PAGE_GLOBAL_CONTEXT,
               release: definitions.release as never,
               releaseDigest: definitions.digest,
               sourcesHref: `${href.split('?')[0]}/sources?realm=${realm}`,
@@ -237,7 +246,9 @@ test('both actual consumers return through Terms to the original Realm, expanded
       });
       await act(async () => host.querySelector('a')!.click());
       expect(host.querySelector('input')?.value).toBe('');
-      expect(host.querySelector('details')?.open).toBe(false);
+      expect(host.querySelector('details')?.open).toBe(true);
+      expect(host.textContent).toContain(m.work_names_return_changed({}, { locale: 'en' }));
+      expect(host.textContent).not.toContain('Variant 39');
       history.destroy();
     });
 });
