@@ -3706,7 +3706,6 @@ async function list(
       if (
         owner === 'reading-page' &&
         readingPagePlans.getStore() &&
-        !context.work &&
         !beforeFinal &&
         !dependencies.pageDisclosureBarrier &&
         (context.actor.kind === 'anonymous' || context.actor.requestedBy === null) &&

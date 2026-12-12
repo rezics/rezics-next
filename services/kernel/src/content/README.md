@@ -5062,10 +5062,17 @@ each authorization. Realm-root and metered reads keep their existing query proto
 
 Personal data is bounded to the current actor and this page. One deduplicated Accounts summary call admits at most 21
 author identities. Existing viewer-reaction and reaction-count readers receive at most 22 targets (thread, opening,
-and 20 replies); the opening's post reaction remains distinct from the thread reaction. Watch state uses the native
-thread-watch reader. The current board slow-mode summary is included as context; reply eligibility comes only from the
-mounted parent-thread action, and the command remains authoritative for admission. Author review citation remains the
-existing disclosed `readThread` value; no extra vote or provenance reader is introduced.
+and 20 replies). The opening's post reaction remains distinct from the thread reaction. The current board slow-mode
+summary gives context. Reply eligibility comes only from the mounted parent-thread action, and the command remains
+authoritative for admission. Author review citation retains the existing disclosed `readThread` value.
+
+Only the mounted page places the native [Watch point](watch.ts) directly after a Thread disclosure it already
+needs. For a signed reader, close the first selected page's Thread and complete the synchronous envelope bounds
+before querying that reader's exact edge. After hydration, open the same Thread afresh and probe the edge again
+before selecting Posts and closing the Thread one last time. Keep the anchor of the last successful disclosure
+paired with a point. Either edge failure or a changed value makes Watch retryable. A lost Thread still conceals
+the page. Charge up to two viewer-home seeks. Guests issue none. The standalone Watch read and selected-card
+paths retain their own authority checks.
 
 The page reads personal choices independently of public totals. A successful signed-in slot read supplies
 `viewerReaction` on each available target. A kind records the reader's choice and `null` confirms no choice.
