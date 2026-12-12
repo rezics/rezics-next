@@ -190,6 +190,7 @@ test('the default real Search journey provides useful current-authorized filled 
       expect(subject.id).toBeString();
       (n < 24 ? removed : kept).push(subject.id);
     }
+    expect(kept).toHaveLength(3);
     const initial = subjects(await currentPage(driver, { ...request, limit: 100 }));
     expect(initial.map((hit) => hit.id)).toEqual([...removed, ...kept]);
     await driver.indexing('paused');
@@ -212,19 +213,19 @@ test('the default real Search journey provides useful current-authorized filled 
 
     // A temporary outage cannot leak a partial page or consume a valid continuation.
     const single = await currentPage(driver, { ...request, limit: 1 });
-    expect(subjects(single).map((hit) => hit.id)).toEqual([kept[0]]);
+    expect(subjects(single).map((hit) => hit.id)).toEqual(kept.slice(0, 1));
     expect(single.body.next).toBeString();
     const continuation = { ...request, limit: 1, cursor: single.body.next };
     await driver.searchNode('down');
     try {
       const interrupted = await driver.request('anonymous', 'POST', '/v1/subjects:search', continuation);
-      if (interrupted.status === 200) expect(subjects(interrupted).map((hit) => hit.id)).toEqual([kept[1]]);
+      if (interrupted.status === 200) expect(subjects(interrupted).map((hit) => hit.id)).toEqual(kept.slice(1, 2));
       else expectPreparation(interrupted, /^index_not_ready$/);
     } finally {
       await driver.searchNode('up');
     }
     const resumed = await currentPage(driver, continuation);
-    expect(subjects(resumed).map((hit) => hit.id)).toEqual([kept[1]]);
+    expect(subjects(resumed).map((hit) => hit.id)).toEqual(kept.slice(1, 2));
     expect(resumed.body.next).toBeString();
 
     const all = await currentPage(driver, { ...request, limit: 10 });

@@ -1,7 +1,6 @@
 import { afterAll, expect, test } from 'bun:test';
-import { Elysia, setupTypebox, t } from 'elysia';
+import { Elysia, setupTypebox, t, type AnySchema } from 'elysia';
 import { createMirror } from 'exact-mirror';
-import type { TSchema } from 'typebox';
 
 const compiledMembers: unknown[] = [];
 setupTypebox({
@@ -31,7 +30,7 @@ const json = (path: string, body: unknown) =>
   });
 
 test('response mirrors preserve closed refs, formats and unknown-field normalization', async () => {
-  const node: TSchema = t.Union([
+  const node: AnySchema = t.Union([
     t.String(),
     t.Number(),
     t.Object({ label: t.Union([t.String(), t.Number()]) }),
