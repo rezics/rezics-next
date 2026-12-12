@@ -10,6 +10,7 @@ import { manuscriptNative } from './manuscript-actions';
 import type { ManuscriptPage, ManuscriptView } from './manuscript-contract';
 import type { ManuscriptBinding } from './manuscript-editor-visit';
 import { useManuscriptImages } from './manuscript-editor-media';
+import { ManuscriptComparison } from './manuscript-editor-comparison';
 import { manuscriptCopy } from './manuscript-editor-copy';
 
 type Context = {
@@ -187,9 +188,21 @@ export function ManuscriptList(props: Listing) {
           </Button>
         </div>
       ) : null}
-      {exact ? (
+      {exact && current() ? (
         <div className="studio-stack rounded-md bg-muted/40 p-4" tabIndex={-1} ref={preview}>
           <p className="studio-help">{m.studio_book_history_readonly_help({}, options)}</p>
+          {head &&
+          head.authorId === viewer.accountId &&
+          exact.authorId === viewer.accountId &&
+          head.catalogueId === catalogueId &&
+          exact.catalogueId === catalogueId &&
+          head.documentId === documentId &&
+          exact.documentId === documentId &&
+          head.revisionId === head.headRevisionId &&
+          exact.headRevisionId === head.revisionId &&
+          exact.revisionId !== head.revisionId ? (
+            <ManuscriptComparison key={exact.revisionId} source={exact} head={head} locale={locale} current={current} />
+          ) : null}
           <ManuscriptReadOnly view={exact} binding={binding} current={current} />
           {props.kind === 'history' &&
           props.head.visibility === 'draft' &&
