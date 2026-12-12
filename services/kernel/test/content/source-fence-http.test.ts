@@ -14,7 +14,8 @@ import permissionRead from '../../src/access/permission-check.sql';
 import timeRead from '../../src/access/permission-time.sql';
 import contextRead from '../../src/semantic/read-context.sql';
 import { createKernel } from '../../src/http/kernel.ts';
-import { isProblemSchema, openApiDocument } from '../../src/http/openapi.ts';
+import { isProblemSchema } from '../../src/http/openapi.ts';
+import { committedOpenApi } from '../support/committed-openapi.ts';
 import { actionCatalogue, SESSION_HEADER } from '../../src/http/request.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
@@ -382,7 +383,7 @@ test('bounded closed tuple query and literal custom transport reject enumeration
 });
 
 test('AIP OpenAPI and generated client expose one protected read without write-family cost', async () => {
-  const document = openApiDocument(app);
+  const document = committedOpenApi();
   const operation = document.paths['/v1/sourceFences:check']!.get!;
   expect(operation).toMatchObject({
     operationId: 'source_fence.read',

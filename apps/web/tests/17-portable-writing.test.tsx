@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
@@ -351,27 +352,17 @@ test('real composer imports only on confirmation, keeps rich editing and exact u
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://site.test/en/compose', width: 1280, height: 900 });
-  const globals = {
-    window,
+  const restoreDomGlobals = installReactGlobals(window, {
     scrollTo: window.scrollTo.bind(window),
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
     HTMLFormElement: window.HTMLFormElement,
     HTMLAnchorElement: window.HTMLAnchorElement,
-    Element: window.Element,
-    Node: window.Node,
     MutationObserver: window.MutationObserver,
     ResizeObserver: window.ResizeObserver,
     getComputedStyle: window.getComputedStyle.bind(window),
     requestAnimationFrame: window.requestAnimationFrame.bind(window),
     cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
     matchMedia: window.matchMedia.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
+  });
   mock.module('cloudflare:workers', () => ({ env: {} }));
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
@@ -491,9 +482,6 @@ test('real composer imports only on confirmation, keeps rich editing and exact u
     await act(async () => root.unmount());
     client.clear();
     await window.happyDOM.close();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 });

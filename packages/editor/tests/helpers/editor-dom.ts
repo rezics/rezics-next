@@ -1,10 +1,13 @@
 import { Window } from 'happy-dom';
+import { act } from 'react';
+import type { Root } from 'react-dom/client';
 
 /** Local real EditorView dispatch; Chromium journeys separately establish layout and native input behavior. */
 export async function editorDOM<T>(operation: () => Promise<T> | T): Promise<T> {
   const window = new Window();
   const values = {
     window,
+    IS_REACT_ACT_ENVIRONMENT: true,
     document: window.document,
     navigator: window.navigator,
     Node: window.Node,
@@ -36,4 +39,18 @@ export async function editorDOM<T>(operation: () => Promise<T> | T): Promise<T> 
       else Reflect.deleteProperty(globalThis, key);
     }
   }
+}
+
+export function editorRoot(run: (host: HTMLDivElement, root: Root) => Promise<void>) {
+  return editorDOM(async () => {
+    const { createRoot } = await import('react-dom/client');
+    const host = document.body.appendChild(document.createElement('div'));
+    const root = createRoot(host);
+    try {
+      await run(host, root);
+    } finally {
+      await act(async () => root.unmount());
+      host.remove();
+    }
+  });
 }

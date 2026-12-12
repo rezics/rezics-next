@@ -1,67 +1,18 @@
 import { Database } from 'bun:sqlite';
 import { expect, test } from 'bun:test';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { existsSync, symlinkSync } from 'node:fs';
+import { join } from 'node:path';
 import type { BatchCommand } from '@rezics/definitions/bulk';
 import { InspectionStore } from '../src/ops/inspection/inspection-store.ts';
-import { RunStore, type SourceProjection } from '../src/runtime/run-store.ts';
 import { runImportCli } from '../src/cli.ts';
-
-const temporaryRoot = resolve(import.meta.dir, '../../../.temp');
-
-function temporaryState() {
-  mkdirSync(temporaryRoot, { recursive: true });
-  const directory = mkdtempSync(join(temporaryRoot, 'inspection-store-'));
-  const path = join(directory, 'state.sqlite');
-  const database = new Database(path, { create: true, strict: true });
-  const store = new RunStore<SourceProjection>(database, { projectionMode: 'source-record' });
-  return {
-    directory,
-    path,
-    database,
-    store,
-    close() {
-      store.close();
-      rmSync(directory, { recursive: true, force: true });
-    },
-  };
-}
-
-function staged(source: string, key: string) {
-  return {
-    row: {
-      source,
-      recordKey: key,
-      recordRevision: 'revision-1',
-      digest: 'a'.repeat(64),
-      converter_revision: 'test@1',
-      state: 'present' as const,
-    },
-    projection: {
-      sourceKind: 'wikidata' as const,
-      normalizedRecord: { id: key, type: 'item', labels: {}, descriptions: {}, aliases: {}, claims: {} },
-    },
-  };
-}
+import { command as createCommand, staged, temporaryState } from './support/run-captures.ts';
 
 function command(source: string, recordKey: string, index = 0): BatchCommand {
-  return {
-    op: 'create',
-    key: `cmd-${recordKey}-${String(index).padStart(3, '0')}`,
-    source: {
-      source,
-      external_id: recordKey,
-      record_revision: 'revision-1',
-      digest: 'a'.repeat(64),
-      converter_revision: 'test@1',
-      field_group: 'facts',
-    },
-    subject: { type: 'item', labels: { en: 'Private request body sentinel' } },
-  };
+  return { ...createCommand(source, recordKey), key: `cmd-${recordKey}-${String(index).padStart(3, '0')}` };
 }
 
 test('read-only inspection pages bounded work, binds cursors, and drills into original envelopes', async () => {
-  const fixture = temporaryState();
+  const fixture = temporaryState('inspection-store-');
   try {
     const source = 'wikidata';
     const baselineRun = fixture.store.begin(source);
@@ -252,7 +203,7 @@ test('read-only inspection pages bounded work, binds cursors, and drills into or
 });
 
 test('inspection rejects absent, unsupported, malformed and hostile local state without creating files', async () => {
-  const fixture = temporaryState();
+  const fixture = temporaryState('inspection-store-');
   try {
     const missing = join(fixture.directory, 'missing.sqlite');
     const missingResult = await runImportCli(['inspect', '--state', missing, '--source', 'wikidata', '--json']);
@@ -306,7 +257,7 @@ test('inspection rejects absent, unsupported, malformed and hostile local state 
 });
 
 test('inspection help and exact settled lookup are local and safe on a live writer', async () => {
-  const fixture = temporaryState();
+  const fixture = temporaryState('inspection-store-');
   try {
     const help = await runImportCli(['inspect', '--help']);
     expect(help.code).toBe(0);
@@ -334,7 +285,7 @@ test('inspection help and exact settled lookup are local and safe on a live writ
 });
 
 test('inspection distinguishes an empty completed source, an absent source and a refused symbolic link', async () => {
-  const fixture = temporaryState();
+  const fixture = temporaryState('inspection-store-');
   try {
     const run = fixture.store.begin('wikidata');
     if (run === 'busy') throw new Error('Expected empty source generation');
@@ -365,7 +316,7 @@ test('inspection distinguishes an empty completed source, an absent source and a
 });
 
 test('malformed page journal data is reported as unavailable instead of an empty page', async () => {
-  const fixture = temporaryState();
+  const fixture = temporaryState('inspection-store-');
   try {
     const run = fixture.store.begin('wikidata');
     if (run === 'busy') throw new Error('Expected active generation');

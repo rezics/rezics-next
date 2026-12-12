@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { desktopProfile } from './profile-fixture';
+import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { openCollectionExport } from '../src/open-export';
 
@@ -18,14 +18,7 @@ const exportJson = JSON.stringify({
   ],
 });
 
-async function withExports(run: (profile: string) => Promise<void>): Promise<void> {
-  const profile = mkdtempSync(join(realpathSync(tmpdir()), 'rezics-desktop-export-'));
-  try {
-    await run(profile);
-  } finally {
-    rmSync(profile, { force: true, recursive: true });
-  }
-}
+const withExports = desktopProfile('exports-');
 
 test('opens the exact export from the native picker when another path is supplied', async () => {
   await withExports(async (profile) => {

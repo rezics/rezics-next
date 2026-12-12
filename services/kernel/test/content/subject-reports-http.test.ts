@@ -5,7 +5,7 @@ import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { resourceAuthorization } from '../../src/access/resource-authorization.ts';
 import { createKernel } from '../../src/http/kernel.ts';
-import { openApiDocument } from '../../src/http/openapi.ts';
+import { committedOpenApi } from '../support/committed-openapi.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT, bootstrapRelease } from '../../src/semantic/definitions.ts';
 import { globalContextAnchor } from '../../src/semantic/context.ts';
@@ -16,33 +16,21 @@ import { createReportLocatorEffect } from '../../src/content/report-locator.ts';
 import { eraseAccountReportItem } from '../../src/content/account-erasure-reactions.ts';
 import type { WorkClient } from '../../src/work/client.ts';
 import type { CloudEvent } from '../../src/events/log.ts';
+import { standingBearers } from './support/discussion-standing.ts';
 import { standingFixture } from '../access/standing-fixture.ts';
 import { openGrowthDatabase } from '../support/growth.ts';
 
 let db: Awaited<ReturnType<typeof openGrowthDatabase>>;
 let fixture: Awaited<ReturnType<typeof standingFixture>>;
 let app: ReturnType<typeof createKernel>;
-const credentials = new Map<string, string>();
+let credentials: Map<string, string>;
 const routeKey = new Uint8Array(32).fill(82);
 beforeAll(async () => {
   db = await openGrowthDatabase();
   fixture = await standingFixture(['account:read', 'moderation:read_reports', 'moderation:hide'], db.pool);
   await fixture.reset();
   await bootstrapRelease(db.pool, bundledRelease);
-  const authenticate = fixture.access.authenticate;
-  let issued = '';
-  fixture.access.authenticate = (token, boundary) => {
-    issued = token;
-    return authenticate(token, { ...boundary, pool: db.pool });
-  };
-  try {
-    for (const id of [fixture.actor, fixture.principal, fixture.recipient]) {
-      await fixture.context(id);
-      credentials.set(id, issued);
-    }
-  } finally {
-    fixture.access.authenticate = authenticate;
-  }
+  credentials = await standingBearers(fixture);
   app = createKernel({
     pool: db.pool,
     routeKey,
@@ -268,11 +256,11 @@ test('catalogue keysets are bounded, credential/scope bound and require current 
     ).response.status,
   ).toBe(404);
   await fixture.grant(fixture.principal, 'moderation:read_reports', globalContextAnchor.resource);
-  const paths = (openApiDocument(app) as any).paths;
-  expect(paths['/v1/reports'].post['x-resource-types']).toContain('semantic.subject');
-  expect(paths['/v1/subjects/{id}/reports'].get.operationId).toBe('subject_report.list');
-  expect(paths['/v1/subjects/{id}/reports'].get['x-resource-types']).toEqual(['semantic.subject']);
-  expect(paths['/v1/catalogue/reports'].get.operationId).toBe('catalogue_report.list');
+  const { paths } = committedOpenApi();
+  expect(paths['/v1/reports']?.post?.['x-resource-types']).toContain('semantic.subject');
+  expect(paths['/v1/subjects/{id}/reports']?.get?.operationId).toBe('subject_report.list');
+  expect(paths['/v1/subjects/{id}/reports']?.get?.['x-resource-types']).toEqual(['semantic.subject']);
+  expect(paths['/v1/catalogue/reports']?.get?.operationId).toBe('catalogue_report.list');
 });
 
 test('visibility reductions action pending reports, repair late projection after restore and conceal unreadable targets', async () => {

@@ -1,126 +1,30 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { Pool } from 'pg';
-import { createAuthHost, type AuthService } from '@rezics/auth';
-import { exportJWK, generateKeyPair } from 'jose';
-import { cloneAuthDatabase } from '../support/auth-database.ts';
-import { createAccess } from '../../src/access/index.ts';
 import { createGrantCommands } from '../../src/access/grant-commands.ts';
-import { createLifecycleInternals } from '../../src/access/lifecycle.ts';
-import { createRegistrationPorts } from '../support/registration-ports.ts';
-import { createAuthBindings } from '../../src/access/auth-bindings.ts';
-import { createRegistrationProofBindings } from '../../src/access/registration-proof.ts';
-import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
-import { openGrowthDatabase } from '../support/growth.ts';
-import { createKernel } from '../../src/http/kernel.ts';
 import { actionCatalogue } from '../../src/http/request.ts';
-import { PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
+import { bootstrapGovernance, PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
 import { ACCESS_EVENTS } from '../../src/access/events.ts';
 import { EVENT_TYPES } from '../../src/events/log.ts';
 import { Value } from 'typebox/value';
+import { suspensionFixture } from './support/suspension-fixture.ts';
 
-const issuer = 'https://reinstatement.auth.test';
-const audience = 'https://reinstatement.api.test';
-const password = 'native grant routes registration password';
-const routeKey = new Uint8Array(32).fill(71);
-const tokens = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(72)]]) };
-let db: Awaited<ReturnType<typeof openGrowthDatabase>>;
-let authDatabase: Awaited<ReturnType<typeof cloneAuthDatabase>>;
-let authPool: Pool;
-let host: Awaited<ReturnType<typeof createAuthHost>>;
-let service: AuthService;
-let access: ReturnType<typeof createAccess>;
-let grants: ReturnType<typeof createGrantCommands>;
-let kernel: ReturnType<typeof createKernel>;
-let root: { accountId: string; bearer: string };
+const fixture = suspensionFixture('reinstatement');
+const { person, establish, tokenFrom, call, context, effects, account } = fixture;
+type Resources = Awaited<ReturnType<typeof fixture.start>>;
+let db: Resources['db'];
+let access: Resources['access'];
+let lifecycle: Resources['lifecycle'];
+let kernel: Resources['kernel'];
+let root: Awaited<ReturnType<typeof person>>;
 let grantor: typeof root;
 let recipient: typeof root;
-let scopes: string[];
-let now = Date.now();
-let lifecycle: ReturnType<typeof createLifecycleInternals>;
-
-async function establish(email: string, scope = scopes) {
-  const signed = await service.handler(
-    new Request(`${issuer}/signin`, {
-      method: 'POST',
-      headers: { origin: issuer, 'content-type': 'application/json' },
-      body: JSON.stringify({ email, password, client_id: 'reinstatement-client', scope }),
-    }),
-  );
-  const cookie = signed.headers
-    .getSetCookie()
-    .map((value) => value.split(';')[0])
-    .join('; ');
-  if (signed.status !== 200) return { status: signed.status, cookie, bearer: '' };
-  const response = await service.handler(
-    new Request(`${issuer}/token`, {
-      method: 'POST',
-      headers: { origin: issuer, 'content-type': 'application/json', cookie },
-      body: '{}',
-    }),
-  );
-  expect(response.status).toBe(200);
-  return { status: signed.status, cookie, bearer: ((await response.json()) as { access_token: string }).access_token };
-}
-async function tokenFrom(cookie: string) {
-  return service.handler(
-    new Request(`${issuer}/token`, {
-      method: 'POST',
-      headers: { origin: issuer, 'content-type': 'application/json', cookie },
-      body: '{}',
-    }),
-  );
-}
-async function person(name: string) {
-  const result = await host.workflows.register({
-    key: name,
-    handle: name,
-    email: `${name}@reinstatement.test`,
-    password,
-  });
-  const session = await establish(`${name}@reinstatement.test`);
-  expect(session.status).toBe(200);
-  return { accountId: result.accountId, bearer: session.bearer, cookie: session.cookie };
-}
-async function call(bearer: string, path: string, body: unknown, key = Bun.randomUUIDv7()) {
-  const response = await kernel.handle(
-    new Request(`http://kernel.test${path}`, {
-      method: 'POST',
-      headers: {
-        ...(bearer ? { authorization: `Bearer ${bearer}` } : {}),
-        'content-type': 'application/json',
-        'idempotency-key': JSON.stringify(key),
-      },
-      body: JSON.stringify(body),
-    }),
-  );
-  return { response, value: await response.json() };
-}
+let grants: ReturnType<typeof createGrantCommands>;
 const inputFor = (accountId: string, actions = ['context:create']) => ({
   resource: PLATFORM_RESOURCE,
   subject: { kind: 'account' as const, id: accountId },
   actions,
   valid: '(,)',
 });
-const context = async (bearer: string) => {
-  const boundary = { pool: db.pool, deadline: Date.now() + 10000 };
-  return { ...boundary, actor: await access.authenticate(bearer, boundary) };
-};
-const effects = async () =>
-  (
-    await db.admin.query(`SELECT
-  (SELECT count(*)::int FROM core.receipt) receipts,
-  (SELECT count(*)::int FROM core.outbox) events,
-  (SELECT count(*)::int FROM access.resource_grant) grants,
-  (SELECT count(*)::int FROM access.resource_role_grant) roles`)
-  ).rows;
-const account = async (accountId: string) =>
-  (
-    await db.admin.query('SELECT * FROM access.account WHERE route=$1 AND account_id=$2', [
-      routeOf(accountId),
-      accountId,
-    ])
-  ).rows[0]!;
 const holds = async (accountId: string) =>
   (
     await db.admin.query(
@@ -133,91 +37,14 @@ const suspendPath = (accountId: string) => `/v1/accounts/${accountId}:suspend`;
 const reinstatePath = (accountId: string) => `/v1/accounts/${accountId}:reinstate`;
 
 beforeAll(async () => {
-  db = await openGrowthDatabase();
-  db.pool.options.max = 1;
-  const limiter = createWriteRateLimiter({
-    secret: 'reinstatement-private-write-rate-secret-32bytes',
-    overrides: JSON.stringify({
-      'new-account': { write: { maximum: 100000, seconds: 86400 } },
-      member: { write: { maximum: 100000, seconds: 86400 } },
-    }),
-  });
-  kernel = createKernel({
-    pool: db.pool,
-    routeKey,
-    tokens,
-    clock: () => new Date(now),
-    access: (config) => {
-      expect([...config.actions]).toEqual([...actionCatalogue(kernel)]);
-      return access;
-    },
-    writeRate: {
-      async spend(...args) {
-        return limiter.spend(...args);
-      },
-    },
-  });
-  const actions = actionCatalogue(kernel);
-  scopes = [...actions.keys()].filter((action) => action !== 'media:complete');
-  authDatabase = await cloneAuthDatabase('reinstatement');
-  authPool = new Pool({ connectionString: authDatabase.url });
-  const signingKey = {
-    ...(await exportJWK((await generateKeyPair('ES256', { extractable: true })).privateKey)),
-    kid: 'reinstatement',
-  };
-  access = createAccess({
-    actions,
-    auth: {
-      issuer,
-      audience,
-      jwksUrl: `${issuer}/.well-known/jwks.json`,
-      fetch: async () => service.handler(new Request(`${issuer}/.well-known/jwks.json`)),
-    },
-  });
+  ({ db, access, lifecycle, kernel } = await fixture.start());
   grants = createGrantCommands({ pool: db.pool, access, managementAction: 'access:grant' });
-  const registration = createRegistrationProofBindings({ pool: db.pool, referenceKeys: tokens });
-  const { ports: registrationPorts, internal } = createRegistrationPorts({
-    pool: db.pool,
-    authPool,
-    routeKey,
-    referenceKeys: tokens,
-  });
-  lifecycle = internal;
-  host = await createAuthHost({
-    database: authPool,
-    systemDatabasePool: authPool,
-    issuer,
-    audience,
-    secret: 'reinstatement-auth-persistent-secret-32bytes',
-    signing: { activeKid: signingKey.kid, privateKeys: [signingKey] },
-    trustedAccess: createAuthBindings({
-      pool: db.pool,
-      ...registration,
-      verifyPendingIdentity: registration.verifyNativePendingIdentity,
-    }),
-    access: registrationPorts,
-    stagingKey: new Uint8Array(32).fill(73),
-    maintenanceSchedule: '0 0 1 1 *',
-    executorId: 'reinstatement-executor',
-  });
-  service = host.service;
-  await service.internal.registerClient({ clientId: 'reinstatement-client', firstParty: true, scopes });
-  await host.start();
   root = await person('grant_root');
   grantor = await person('grant_grantor');
   recipient = await person('grant_recipient');
-  const bootstrap = Bun.spawn(['bun', 'scripts/bootstrap-governance.ts', '--account', root.accountId], {
-    env: { ...process.env, DATABASE_URL: db.url },
-    stdout: 'pipe',
-    stderr: 'pipe',
-  });
-  expect(await bootstrap.exited).toBe(0);
+  await bootstrapGovernance(db.pool, root.accountId);
 }, 60000);
-afterAll(async () => {
-  await host?.stop();
-  await authDatabase?.close();
-  await db?.close();
-});
+afterAll(fixture.close);
 
 test('platform governance reinstates a suspended account and the person signs in and is permitted at T', async () => {
   expect(actionCatalogue(kernel).get('account:reinstate')).toEqual({ anonymous: false });

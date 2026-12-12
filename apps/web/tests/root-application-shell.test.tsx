@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { act } from 'react';
 import * as start from '../.storybook/react-start';
@@ -11,36 +12,19 @@ mock.module('@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2?
 
 const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en' });
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
+const restoreDomGlobals = installLayoutGlobals(window, {
   HTMLButtonElement: window.HTMLButtonElement,
   HTMLInputElement: window.HTMLInputElement,
   HTMLSelectElement: window.HTMLSelectElement,
   HTMLFormElement: window.HTMLFormElement,
-  Element: window.Element,
-  Node: window.Node,
-  Document: window.Document,
-  DocumentFragment: window.DocumentFragment,
   ShadowRoot: window.ShadowRoot,
   Event: window.Event,
   MouseEvent: window.MouseEvent,
   KeyboardEvent: window.KeyboardEvent,
   PointerEvent: window.PointerEvent,
-  MutationObserver: window.MutationObserver,
-  ResizeObserver: window.ResizeObserver,
-  getComputedStyle: window.getComputedStyle.bind(window),
-  requestAnimationFrame: window.requestAnimationFrame.bind(window),
-  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
   matchMedia: window.matchMedia.bind(window),
   scrollTo: window.scrollTo.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
-for (const [name, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
+});
 
 let currentSession: { state: 'signed-out' | 'signed-in' | 'unavailable'; subject?: string; csrfToken: string | null } =
   {
@@ -83,10 +67,7 @@ const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 afterAll(async () => {
   setLocale(previousLocale, { reload: false });
   await window.happyDOM.close();
-  for (const [name, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, name, descriptor);
-    else Reflect.deleteProperty(globalThis, name);
-  }
+  restoreDomGlobals();
   mock.restore();
 });
 

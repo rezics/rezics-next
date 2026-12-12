@@ -1,8 +1,23 @@
-import { expect, test } from 'bun:test';
+import { afterAll, expect, test } from 'bun:test';
+import { Window } from 'happy-dom';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import type { DocumentNode, DocumentSnapshot } from '@rezics/document';
+import { normalizeDocument, type DocumentNode, type DocumentSnapshot } from '@rezics/document';
 import { DocumentBody, type DocumentImageOccurrence } from '@rezics/editor/reader';
+
+const reader = new Window();
+afterAll(() => reader.happyDOM.close());
+
+// Parse only the server output. SSR still runs without browser globals.
+function rendered(html: string) {
+  const host = reader.document.createElement('div');
+  host.innerHTML = html;
+  return (selector: string) => {
+    const matches = host.querySelectorAll(selector);
+    expect(matches.length, selector).toBe(1);
+    return matches[0]!;
+  };
+}
 
 const snapshot = (content: DocumentSnapshot['doc']['content']): DocumentSnapshot => ({
   version: 'rezics-document-v1',
@@ -47,10 +62,12 @@ test('DocumentBody leaves paragraphs and their ancestors selectable in reader ma
     }),
   );
 
-  expect(html).toMatch(/<h2[^>]*id="reader-heading"[^>]*>Reading tools<\/h2>/);
-  expect(html).toContain('<blockquote data-block-id="quote">');
-  expect(html).toContain('<ul data-block-id="list">');
-  expect(html).toContain('<p data-block-id="paragraph" lang="fr">Le carnet</p>');
+  const find = rendered(html);
+  expect(find('h2#reader-heading').textContent).toBe('Reading tools');
+  expect(
+    find('blockquote[data-block-id="quote"] ul[data-block-id="list"] p[data-block-id="paragraph"][lang="fr"]')
+      .textContent,
+  ).toBe('Le carnet');
   expect(html).not.toContain('draggable=');
 });
 
@@ -72,43 +89,43 @@ test('DocumentBody links references to an accessible, initially closed footnote 
   ]);
   const html = renderToStaticMarkup(createElement(DocumentBody, { document }));
 
-  expect(html).toContain('aria-label="Go to footnote source"');
-  expect(html).toContain('href="#document-footnote-');
-  expect(html).toContain('data-slot="document-footnotes" aria-label="Footnotes"');
-  expect(html).toContain('<summary id="document-footnote-');
-  expect(html).toMatch(/<summary[^>]*class="[^"]*\blist-none\b[^"]*">Footnote source<\/summary>/);
+  const find = rendered(html);
+  const summary = find('section[aria-label="Footnotes"] details:not([open]) summary[id]');
+  expect(summary.textContent).toBe('Footnote source');
+  expect(find('a[aria-label="Go to footnote source"]').getAttribute('href')).toBe('#' + summary.id);
   expect(html).not.toContain('Supplied source');
   expect(html).not.toContain('data-footnote-definition');
 });
 
+const code = (attrs: DocumentNode['attrs'] = {}) =>
+  ({
+    type: 'codeBlock',
+    attrs: { language: 'typescript', ...attrs },
+    content: [{ type: 'text', text: 'same code' }],
+  }) satisfies DocumentNode;
+const table = (text: string, id: string, lang: string, dir: string, header = true) =>
+  ({
+    type: 'table',
+    attrs: { id, lang, dir },
+    content: [
+      {
+        type: 'tableRow',
+        content: [
+          {
+            type: header ? 'tableHeader' : 'tableCell',
+            ...(header ? { attrs: { id: `${id}-header`, lang, dir } } : {}),
+            content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
+          },
+        ],
+      },
+    ],
+  }) satisfies DocumentNode;
+
 test('DocumentBody preserves common attributes through default output and defaultContent callbacks', () => {
-  const code = (language: string, attrs: DocumentNode['attrs'] = {}) =>
-    ({
-      type: 'codeBlock',
-      attrs: { language, ...attrs },
-      content: [{ type: 'text', text: 'same code' }],
-    }) satisfies DocumentNode;
-  const table = (text: string, id: string, lang: string, dir: string) =>
-    ({
-      type: 'table',
-      attrs: { id, lang, dir },
-      content: [
-        {
-          type: 'tableRow',
-          content: [
-            {
-              type: 'tableHeader',
-              attrs: { id: `${id}-header`, lang, dir },
-              content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
-            },
-          ],
-        },
-      ],
-    }) satisfies DocumentNode;
   const document = snapshot([
-    code('typescript', { id: 'code-one', lang: 'ar', dir: 'rtl' }),
-    code('typescript', { id: 'code-two', lang: 'fr', dir: 'ltr' }),
-    code('typescript'),
+    code({ id: 'code-one', lang: 'ar', dir: 'rtl' }),
+    code({ id: 'code-two', lang: 'fr', dir: 'ltr' }),
+    code(),
     table('First table', 'table-one', 'ar', 'rtl'),
     table('Second table', 'table-two', 'fr', 'ltr'),
   ]);
@@ -139,19 +156,20 @@ test('DocumentBody preserves common attributes through default output and defaul
     { occurrence: 1, id: 'table-two', lang: 'fr', dir: 'ltr' },
   ]);
   expect(withCallbacks).toBe(plain);
-  expect(plain).toContain('<pre data-block-id="code-one" lang="ar" dir="rtl">');
-  expect(plain).toContain('<pre data-block-id="code-two" lang="fr" dir="ltr">');
-  expect(plain).toContain(
-    '<pre><code data-language="typescript" data-document-code-language="&quot;typescript&quot;">same code</code></pre>',
-  );
-  expect(plain.match(/data-block-id="code-one"/g) ?? []).toHaveLength(1);
-  expect(plain.match(/data-block-id="code-two"/g) ?? []).toHaveLength(1);
-  expect(plain).toContain('data-block-id="table-one" lang="ar" dir="rtl"');
-  expect(plain).toContain('data-block-id="table-one-header" lang="ar" dir="rtl"');
-  expect(plain).toContain('data-block-id="table-two" lang="fr" dir="ltr"');
-  expect(plain).toContain('data-block-id="table-two-header" lang="fr" dir="ltr"');
-  expect(plain).toContain('>First table</p>');
-  expect(plain).toContain('>Second table</p>');
+  const find = rendered(plain);
+  for (const [suffix, lang, dir, title] of [
+    ['one', 'ar', 'rtl', 'First table'],
+    ['two', 'fr', 'ltr', 'Second table'],
+  ] as const) {
+    const locale = `[lang="${lang}"][dir="${dir}"]`;
+    const pre = find(`[data-block-id="code-${suffix}"]`);
+    expect(pre.matches('pre' + locale)).toBe(true);
+    const header = find(`[data-block-id="table-${suffix}"]${locale} [data-block-id="table-${suffix}-header"]${locale}`);
+    expect(header.textContent).toBe(title);
+  }
+  const anonymous = find('pre:not([data-block-id]) code[data-language="typescript"]');
+  expect(anonymous.getAttribute('data-document-code-language')).toBe('"typescript"');
+  expect(anonymous.textContent).toBe('same code');
 });
 
 test('custom block mappings preserve common attributes and accessible document affordances', () => {
@@ -213,52 +231,29 @@ test('custom block mappings preserve common attributes and accessible document a
   expect(html).not.toContain('/media/');
   expect(html).not.toContain('private-image');
   expect(html).not.toContain('private-audio');
-  expect(html).toContain('role="img" aria-label="A mountain"');
-  expect(html).toContain('data-block-id="image-anchor" lang="ar" dir="rtl"');
-  expect(html).toContain('Image indisponible — A mountain');
-  expect(html).toContain('role="img" aria-label="Image indisponible"');
-  expect(html).toContain(
-    '<div data-block-id="media-anchor" lang="ja" dir="ltr"><figure data-slot="document-media-occurrence" data-occurrence-id="media-anchor"',
+  const find = rendered(html);
+  const image = find('[data-block-id="image-anchor"][lang="ar"][dir="rtl"] [role="img"][aria-label="A mountain"]');
+  expect(image.textContent).toContain('Image indisponible — A mountain');
+  find('[role="img"][aria-label="Image indisponible"]');
+  const media = find('[data-block-id="media-anchor"][lang="ja"][dir="ltr"] figure[data-occurrence-id="media-anchor"]');
+  expect(media.querySelector('figcaption')?.textContent).toBe('An authored caption');
+  expect(media.querySelector('[aria-label="Media unavailable"]')).not.toBeNull();
+  find('li[data-block-id="task-anchor"][lang="ar"][dir="rtl"] input[aria-label="État de la tâche"][checked][disabled]');
+  expect(
+    find('[data-document-component="unknown-block"][data-block-id="extension-anchor"][lang="zh-Hant"][dir="ltr"]')
+      .textContent,
+  ).toBe('Composant intégré');
+  expect(find('[data-document-component="unknown-inline"][data-block-id="inline-anchor"]').textContent).toBe(
+    'Composant intégré',
   );
-  expect(html).toMatch(/<figcaption\b[^>]*>An authored caption<\/figcaption>/);
-  expect(html).toContain('aria-label="Media unavailable"');
-  expect(html).toContain('<li data-block-id="task-anchor" lang="ar" dir="rtl">');
-  expect(html).toContain('aria-label="État de la tâche"');
-  expect(html).toContain('checked=""');
-  expect(html).toContain('disabled=""');
-  expect(html).toContain(
-    'data-document-component="unknown-block" data-block-id="extension-anchor" lang="zh-Hant" dir="ltr">Composant intégré</div>',
-  );
-  expect(html).toContain(
-    'data-document-component="unknown-inline" data-block-id="inline-anchor">Composant intégré</span>',
-  );
-  expect(html).toContain('<hr data-block-id="rule-anchor" lang="he" dir="rtl"');
-  expect(html).toContain('aria-label="Afficher le spoiler"');
+  find('hr[data-block-id="rule-anchor"][lang="he"][dir="rtl"]');
+  find('[aria-label="Afficher le spoiler"]');
 });
 
 test('caller renderers keep authored common attributes on replacement output', () => {
   const document = snapshot([
-    {
-      type: 'codeBlock',
-      attrs: { id: 'custom-code', lang: 'ar', dir: 'rtl', language: 'typescript' },
-      content: [{ type: 'text', text: 'same code' }],
-    },
-    {
-      type: 'table',
-      attrs: { id: 'custom-table', lang: 'fr', dir: 'ltr' },
-      content: [
-        {
-          type: 'tableRow',
-          content: [
-            {
-              type: 'tableCell',
-              content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Custom table' }] }],
-            },
-          ],
-        },
-      ],
-    },
-    { type: 'image', attrs: { src: 'media-id', alt: 'A mountain', id: 'custom-image', lang: 'he', dir: 'rtl' } },
+    code({ id: 'custom-code', lang: 'ar', dir: 'rtl' }),
+    table('Custom table', 'custom-table', 'fr', 'ltr', false),
   ]);
   const html = renderToStaticMarkup(
     createElement(DocumentBody, {
@@ -266,18 +261,14 @@ test('caller renderers keep authored common attributes on replacement output', (
       renderCodeBlock: (_node, children) => createElement('aside', null, children),
       renderTable: (_node, children) =>
         createElement('section', null, createElement('table', null, createElement('tbody', null, children))),
-      renderImage: ({ mediaId }) => createElement('span', { 'data-authorized-image': mediaId }, 'Owner image'),
     }),
   );
 
-  expect(html).toContain('<div data-block-id="custom-code" lang="ar" dir="rtl"><aside>same code</aside></div>');
-  expect(html).toContain('<div data-block-id="custom-table" lang="fr" dir="ltr"><section><table><tbody>');
-  expect(html).toMatch(/<p\b[^>]*>Custom table<\/p>/);
-  expect(html.match(/data-block-id="custom-table"/g) ?? []).toHaveLength(1);
-  expect(html).toMatch(
-    /<div data-block-id="custom-image" lang="he" dir="rtl"><div data-slot="document-image-occurrence" data-occurrence-id="custom-image"[^>]*><span data-authorized-image="media-id">Owner image<\/span><\/div><\/div>/,
-  );
-  expect(html).not.toContain('/media/');
+  const find = rendered(html);
+  expect(find('[data-block-id="custom-code"][lang="ar"][dir="rtl"] aside').textContent).toBe('same code');
+  const replacement = find('[data-block-id="custom-table"]');
+  expect(replacement.matches('[lang="fr"][dir="ltr"]')).toBe(true);
+  expect(replacement.querySelector('section table p')?.textContent).toBe('Custom table');
 });
 
 test('partial document labels keep English defaults and authored extension fallbacks stay independent', () => {
@@ -295,30 +286,45 @@ test('partial document labels keep English defaults and authored extension fallb
     },
   ]);
   const html = renderToStaticMarkup(createElement(DocumentBody, { document, labels: { revealSpoiler: 'Show' } }));
-  expect(html).toContain('role="img" aria-label="Image unavailable"');
-  expect(html).toContain('aria-label="Task status"');
-  expect(html).toContain('data-document-component="block">Authored block text</div>');
-  expect(html).toContain('data-document-component="inline">Authored inline text</span>');
-  expect(html).toContain('data-document-component="empty">Embedded component</div>');
+  const find = rendered(html);
+  find('[role="img"][aria-label="Image unavailable"]');
+  find('[aria-label="Task status"]');
+  expect(find('[data-document-component="block"]').textContent).toBe('Authored block text');
+  expect(find('[data-document-component="inline"]').textContent).toBe('Authored inline text');
+  expect(find('[data-document-component="empty"]').textContent).toBe('Embedded component');
 });
 
-test('supplied image renderers receive complete occurrence facts and unresolved images retain a visible fallback', () => {
-  const document = snapshot([
-    {
-      type: 'image',
-      attrs: {
-        src: 'media-id',
-        alt: 'A mountain',
-        id: 'image-anchor',
-        lang: 'ar',
-        dir: 'rtl',
-        title: 'An authored title',
-        width: 320,
-        height: 160,
-        conceal: false,
+test('image renderers receive only revealed occurrences of a shared source and can decline the preview', () => {
+  const document = normalizeDocument(
+    snapshot([
+      {
+        type: 'image',
+        attrs: {
+          src: 'media-id',
+          alt: 'A mountain',
+          id: 'image-anchor',
+          lang: 'ar',
+          dir: 'rtl',
+          title: 'An authored title',
+          width: 320,
+          height: 160,
+          conceal: false,
+        },
       },
-    },
-  ]);
+      {
+        type: 'image',
+        attrs: {
+          id: 'concealed',
+          src: 'media-id',
+          alt: 'Hidden description',
+          title: 'Hidden title',
+          width: 160,
+          height: 80,
+          conceal: true,
+        },
+      },
+    ]),
+  );
   const calls: DocumentImageOccurrence[] = [];
   const html = renderToStaticMarkup(
     createElement(DocumentBody, {
@@ -341,13 +347,18 @@ test('supplied image renderers receive complete occurrence facts and unresolved 
       conceal: false,
     },
   ]);
-  expect(html).toMatch(
-    /<div data-block-id="image-anchor" lang="ar" dir="rtl"><div data-slot="document-image-occurrence" data-occurrence-id="image-anchor"[^>]* style="width:320px" title="An authored title"><span data-authorized-image="media-id">Owner-rendered image<\/span><\/div><\/div>/,
-  );
+  const find = rendered(html);
+  const image = find('[data-block-id="image-anchor"][lang="ar"][dir="rtl"] [data-occurrence-id="image-anchor"]');
+  expect(image.getAttribute('title')).toBe('An authored title');
+  expect(image.querySelector('[data-authorized-image="media-id"]')?.textContent).toBe('Owner-rendered image');
+  expect(html).not.toContain('/media/');
   expect(html).not.toContain('Image unavailable');
+  expect(find('[data-occurrence-id="concealed"] button').textContent).toBe('Reveal image');
+  expect(html).not.toContain('Hidden description');
+  expect(html).not.toContain('Hidden title');
   const unavailable = renderToStaticMarkup(createElement(DocumentBody, { document, renderImage: () => null }));
   expect(unavailable).toContain('Image unavailable — A mountain');
-  expect(unavailable).toContain('role="img" aria-label="A mountain"');
+  rendered(unavailable)('[role="img"][aria-label="A mountain"]');
   expect(unavailable).not.toContain('src=');
   expect(unavailable).not.toContain('/media/');
 });

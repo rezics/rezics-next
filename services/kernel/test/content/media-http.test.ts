@@ -4,7 +4,8 @@ import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { createAccess } from '../../src/access/index.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { createKernel } from '../../src/http/kernel.ts';
-import { openApiDocument, isProblemSchema } from '../../src/http/openapi.ts';
+import { isProblemSchema } from '../../src/http/openapi.ts';
+import { committedOpenApi } from '../support/committed-openapi.ts';
 import { actionCatalogue, SESSION_HEADER } from '../../src/http/request.ts';
 import { type Access, type AccountActor } from '../../src/request/access.ts';
 import { withRequestDeadline } from '../../src/request/deadline.ts';
@@ -228,7 +229,7 @@ function absent(result: Awaited<ReturnType<typeof call>>, effectStatus = 'not_ap
 }
 
 test('strict media schemas, exact actions, problems and AIP custom methods are published', () => {
-  const document = openApiDocument(app);
+  const document = committedOpenApi();
   for (const [path, method, action, operationId, success] of [
     ['/v1/media', 'post', 'media:create', 'media.create', 201],
     ['/v1/media/{id}', 'get', 'media:read_reservation', 'media.read_reservation', 200],

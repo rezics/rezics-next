@@ -1,7 +1,6 @@
 import { expect, test } from 'bun:test';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, statSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import type { BatchCommand } from '@rezics/definitions/bulk';
 import { runImportCli } from '../src/cli.ts';
 import { ImportSession } from '../src/runtime/import-session.ts';
 import { parseStagingRetirementArgs } from '../src/ops/retention/staging-retirement-cli.ts';
@@ -17,6 +16,7 @@ import { Importer } from '../src/runtime/importer.ts';
 import { createSourceRegistration } from '../src/providers/source-registry.ts';
 import { sourceRecordMetadataFixture } from './transport-driver.ts';
 import { STAGING_RETIRED_GENERATION } from '../src/runtime/staging-checkpoint.ts';
+import { command, completeIgnored, staged } from './support/run-captures.ts';
 
 const temporaryRoot = resolve(import.meta.dir, '../../../.temp');
 const source = 'wikidata';
@@ -25,63 +25,6 @@ const other = 'bangumi';
 function directory() {
   mkdirSync(temporaryRoot, { recursive: true });
   return mkdtempSync(join(temporaryRoot, 'staging-retirement-'));
-}
-
-function staged(recordSource: string, key: string, digest = 'a'.repeat(64)) {
-  return {
-    row: {
-      source: recordSource,
-      recordKey: key,
-      recordRevision: 'revision-1',
-      digest,
-      converter_revision: 'test@1',
-      state: 'present' as const,
-    },
-    projection: {
-      sourceKind: 'wikidata' as const,
-      normalizedRecord: { id: key, type: 'item', labels: {}, descriptions: {}, aliases: {}, claims: {} },
-    } satisfies SourceProjection,
-  };
-}
-
-function command(recordSource: string, recordKey: string, digest = 'a'.repeat(64)): BatchCommand {
-  return {
-    op: 'create',
-    key: `cmd-${recordKey}`,
-    source: {
-      source: recordSource,
-      external_id: recordKey,
-      record_revision: 'revision-1',
-      digest,
-      converter_revision: 'test@1',
-      field_group: 'facts',
-    },
-    subject: { type: 'item', labels: { en: 'Private request body sentinel' } },
-  };
-}
-
-function finish(store: RunStore<SourceProjection>, run: Exclude<ReturnType<RunStore['begin']>, 'busy'>) {
-  let result = store.finalize(run, 100);
-  while (result === 'more') result = store.finalize(run, 100);
-  return result;
-}
-
-function completeIgnored(
-  store: RunStore<SourceProjection>,
-  recordSource: string,
-  keys: readonly string[],
-  digest = 'b'.repeat(64),
-) {
-  const run = store.begin(recordSource);
-  if (run === 'busy') throw new Error('busy');
-  for (const key of keys) store.stage(run, staged(recordSource, key, digest));
-  expect(store.seal(run, { complete: true }).status).toBe('ready');
-  for (const key of keys) {
-    store.classify(run, key, { commands: [] });
-    store.acknowledgeNoEffects(run, key, { reason: 'no-owned-candidates' });
-  }
-  expect(finish(store, run)).toBe('complete');
-  return run;
 }
 
 function identityFor(alias: string) {
@@ -99,7 +42,7 @@ function identityFor(alias: string) {
 function seedJourney(path: string) {
   const store = new RunStore<SourceProjection>(path, { projectionMode: 'source-record' });
   try {
-    const baseline = completeIgnored(store, source, ['Q1', 'Q2']);
+    const baseline = completeIgnored(store, source, ['Q1', 'Q2'], 'b'.repeat(64));
     const otherRun = completeIgnored(store, other, ['B1'], 'd'.repeat(64));
     const pending = store.begin(other);
     if (pending === 'busy') throw new Error('busy');
@@ -365,7 +308,7 @@ test('sealed, pending, busy, incompatible and ambiguous state is refused', async
     try {
       const writer = new RunStore<SourceProjection>(ineligibleState, { projectionMode: 'source-record' });
       try {
-        completeIgnored(writer, source, ['Q1']);
+        completeIgnored(writer, source, ['Q1'], 'b'.repeat(64));
         const readyRun = writer.begin(source);
         if (readyRun === 'busy') throw new Error('busy');
         writer.stage(readyRun, staged(source, 'Q1', 'b'.repeat(64)));

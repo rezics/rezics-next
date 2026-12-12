@@ -1,7 +1,6 @@
 import { expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { desktopProfile } from './profile-fixture';
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import {
   maximumWorkspacePins,
   readWorkspaceState,
@@ -13,17 +12,10 @@ import {
 const subjectId = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e01';
 const bounds = { x: 40, y: 50, width: 920, height: 680 };
 
-function withWorkspace(run: (path: string, profile: string) => void) {
-  const profile = mkdtempSync(join(tmpdir(), 'rezics-desktop-workspace-'));
-  try {
-    run(join(profile, 'workspace.json'), profile);
-  } finally {
-    rmSync(profile, { force: true, recursive: true });
-  }
-}
+const withWorkspace = desktopProfile('workspace-', 'workspace.json');
 
-test('checkpoints the exact Subject and window without retaining page or session data', () => {
-  withWorkspace((path, profile) => {
+test('checkpoints the exact Subject and window without retaining page or session data', async () => {
+  await withWorkspace((path, profile) => {
     expect(readWorkspaceState(path)).toBeUndefined();
     const snapshot = {
       version: 1,
@@ -48,8 +40,8 @@ test('checkpoints the exact Subject and window without retaining page or session
   });
 });
 
-test('rejects malformed or oversized checkpoints and accepts a subsequent valid checkpoint', () => {
-  withWorkspace((path) => {
+test('rejects malformed or oversized checkpoints and accepts a subsequent valid checkpoint', async () => {
+  await withWorkspace((path) => {
     const badCheckpoints = [
       '[1]',
       '{"version":1,',
@@ -73,8 +65,8 @@ test('rejects malformed or oversized checkpoints and accepts a subsequent valid 
   });
 });
 
-test('accepts only a canonical Book chapter locator alongside the existing Subject and pins', () => {
-  withWorkspace((path) => {
+test('accepts only a canonical Book chapter locator alongside the existing Subject and pins', async () => {
+  await withWorkspace((path) => {
     const query = new URLSearchParams({
       view: 'chapter',
       release: subjectId,
@@ -111,8 +103,8 @@ test('accepts only a canonical Book chapter locator alongside the existing Subje
   });
 });
 
-test('checkpoints up to five exact Subject and locale pins in order with only their identity', () => {
-  withWorkspace((path) => {
+test('checkpoints up to five exact Subject and locale pins in order with only their identity', async () => {
+  await withWorkspace((path) => {
     const pins = [
       { id: subjectId, locale: 'en' },
       { id: subjectId, locale: 'zh-Hant' },
@@ -136,8 +128,8 @@ test('checkpoints up to five exact Subject and locale pins in order with only th
   });
 });
 
-test('rejects malformed, over-limit or duplicate pins before replacing a valid checkpoint', () => {
-  withWorkspace((path) => {
+test('rejects malformed, over-limit or duplicate pins before replacing a valid checkpoint', async () => {
+  await withWorkspace((path) => {
     const valid: WorkspaceState = { version: 1, pins: [{ id: subjectId, locale: 'en' }] };
     const invalidPins = [
       null,
@@ -164,8 +156,8 @@ test('rejects malformed, over-limit or duplicate pins before replacing a valid c
   });
 });
 
-test('discards a failed replacement and leaves the existing destination intact', () => {
-  withWorkspace((path, profile) => {
+test('discards a failed replacement and leaves the existing destination intact', async () => {
+  await withWorkspace((path, profile) => {
     mkdirSync(path);
     expect(() => writeWorkspaceState(path, { version: 1, bounds })).toThrow();
     expect(readWorkspaceState(path)).toBeUndefined();

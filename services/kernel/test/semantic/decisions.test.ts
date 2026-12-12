@@ -1,7 +1,7 @@
 import { beforeAll, expect, test } from 'bun:test';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { createKernel } from '../../src/http/kernel.ts';
-import { openApiDocument } from '../../src/http/openapi.ts';
+import { committedOpenApi } from '../support/committed-openapi.ts';
 import { createRealAccess } from './real-access.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
@@ -584,7 +584,7 @@ test('a community Context inherits, rejects, suppresses and replaces without cha
 });
 
 test('the kernel contract documents decisions and adoption at their custom-method paths', () => {
-  const paths = openApiDocument(kernel).paths;
+  const paths = committedOpenApi().paths;
   for (const [path, operationId] of [
     ['/v1/subjects/{id}/candidates/{candidate}:accept', 'subject.accept_candidate'],
     ['/v1/subjects/{id}/candidates/{candidate}:reject', 'subject.reject_candidate'],

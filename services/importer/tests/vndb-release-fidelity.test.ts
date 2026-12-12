@@ -32,6 +32,7 @@ import {
   vndbReleaseScanLimits,
   type VndbReleaseBindingGroup,
 } from '../src/dev-fixtures/showcase/vndb/vndb-release-fidelity.ts';
+import { authoredPort } from './support/cross-media.ts';
 
 /** Authored COPY tables. These are not observed public dump evidence. */
 async function authoredCopy(directory: string, released = '20200229') {
@@ -114,40 +115,6 @@ const subjects: Record<string, object> = {
   },
 };
 
-function port(commands: BatchCommand[], currentSubjects: Record<string, object> = subjects): CrossMediaPort {
-  const metadata = sourceRecordMetadataFixture();
-  return {
-    async batch(request) {
-      commands.push(...request.commands);
-      return {
-        results: request.commands.map((command) => ({
-          key: command.key,
-          status: 201 as const,
-          value:
-            command.op === 'create'
-              ? { id: randomUUID(), revision: 1 }
-              : command.op === 'propose'
-                ? { candidate: randomUUID(), revision: 1 }
-                : { revision: 1 },
-        })),
-      };
-    },
-    setSourceRecordMetadata: metadata.setSourceRecordMetadata,
-    async fence() {
-      return { fenced: false, securityRevision: null };
-    },
-    async writeSourceStatistic() {
-      throw new Error('No statistic in this authored fixture');
-    },
-    async clearSourceStatistic() {},
-    async readReviewedSubject(id) {
-      const known = currentSubjects[id];
-      if (!known) return { subject: { id } } as Awaited<ReturnType<CrossMediaPort['readReviewedSubject']>>;
-      return known as Awaited<ReturnType<CrossMediaPort['readReviewedSubject']>>;
-    },
-  };
-}
-
 test('VNDB release bindings follow current ranked Scheme and Concept evidence independently', async () => {
   type NativeSubject = {
     subject: {
@@ -201,7 +168,7 @@ test('VNDB release bindings follow current ranked Scheme and Concept evidence in
     },
   ];
   const codes = async () =>
-    (await readVndbReleaseBindings(port([], currentSubjects), groups)).concepts
+    (await readVndbReleaseBindings(authoredPort([], currentSubjects), groups)).concepts
       .map(({ taxonomy, code }) => `${taxonomy}:${code}`)
       .sort();
   const allCodes = [
@@ -265,7 +232,7 @@ test('operator plans authored VNDB COPY releases without mixing work and release
     expect(plan.facts.releases.get('r1')?.links).toEqual([{ vid: 'v1', completeness: 'complete' }]);
     expect(plan.facts.releases.get('r2')?.links).toEqual([{ vid: 'v1', completeness: 'partial' }]);
     const commands: BatchCommand[] = [];
-    const bindings = await readVndbReleaseBindings(port(commands), [
+    const bindings = await readVndbReleaseBindings(authoredPort(commands, subjects), [
       {
         taxonomy: developmentStatusTaxonomy,
         uri: developmentStatusSchemeUri,
@@ -283,7 +250,7 @@ test('operator plans authored VNDB COPY releases without mixing work and release
     const first = await importVndbReleaseFidelity({
       tables,
       path: join(directory, 'state.sqlite'),
-      port: port(commands),
+      port: authoredPort(commands, subjects),
       bindings,
     });
     expect(first.status === 'imported' || first.status === 'imported-with-gaps').toBe(true);
@@ -320,7 +287,7 @@ test('operator plans authored VNDB COPY releases without mixing work and release
     const again = await importVndbReleaseFidelity({
       tables,
       path: join(directory, 'state.sqlite'),
-      port: port(commands),
+      port: authoredPort(commands, subjects),
       bindings,
     });
     expect(again.runs.vndb?.counts.unchanged).toBeGreaterThan(0);
@@ -328,7 +295,7 @@ test('operator plans authored VNDB COPY releases without mixing work and release
     const successor = await importVndbReleaseFidelity({
       tables: await authoredCopy(directory, '20200301'),
       path: join(directory, 'state.sqlite'),
-      port: port(changed),
+      port: authoredPort(changed, subjects),
       bindings,
     });
     expect(successor.runs.vndb?.counts.changed).toBeGreaterThan(0);
@@ -343,7 +310,7 @@ test('operator plans authored VNDB COPY releases without mixing work and release
       ),
     ).toBe(true);
     subjects[statusId] = { subject: { id: statusId, type: 'skos:Concept', statements: {} } };
-    const withheld = await readVndbReleaseBindings(port([]), [
+    const withheld = await readVndbReleaseBindings(authoredPort([], subjects), [
       {
         taxonomy: developmentStatusTaxonomy,
         uri: developmentStatusSchemeUri,
