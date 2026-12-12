@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { chooseSelect } from './support/select';
 import { createRequire } from 'node:module';
@@ -17,27 +18,10 @@ test('add-on creator reviews the exact item, repairs nested diagnostics, and ret
   const require = createRequire(import.meta.url);
   const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
   const window = new Window({ url: 'https://site.invalid/en/catalogue/addon' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
+  const restoreDomGlobals = installLayoutGlobals(window, {
     HTMLInputElement: window.HTMLInputElement,
     HTMLTextAreaElement: window.HTMLTextAreaElement,
-    Element: window.Element,
-    Node: window.Node,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const { createRoot } = await import('react-dom/client');
   const { AddonProfileCreate } = await import('../src/features/catalogue/addon-profile-create');
   const { CandidateReaderBoundary } = await import('../src/subject/candidate-lifetime');
@@ -311,10 +295,7 @@ test('add-on creator reviews the exact item, repairs nested diagnostics, and ret
     client.clear();
     setLocale(previousLocale, { reload: false });
     await window.happyDOM.abort();
-    for (const [key, descriptor] of saved) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 }, 30_000);
 
@@ -322,27 +303,10 @@ test('add-on creation uses current parent eligibility and keeps a suggested work
   const require = createRequire(import.meta.url);
   const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
   const window = new Window({ url: 'https://site.invalid/en/catalogue/addon' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
+  const restoreDomGlobals = installLayoutGlobals(window, {
     HTMLInputElement: window.HTMLInputElement,
     HTMLTextAreaElement: window.HTMLTextAreaElement,
-    Element: window.Element,
-    Node: window.Node,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const { createRoot } = await import('react-dom/client');
   const { AddonProfileCreate } = await import('../src/features/catalogue/addon-profile-create');
   const { CandidateReaderBoundary } = await import('../src/subject/candidate-lifetime');
@@ -592,9 +556,6 @@ test('add-on creation uses current parent eligibility and keeps a suggested work
     client.clear();
     setLocale(previousLocale, { reload: false });
     await window.happyDOM.abort();
-    for (const [key, descriptor] of saved) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 }, 30_000);

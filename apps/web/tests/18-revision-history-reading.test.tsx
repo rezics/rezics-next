@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, StrictMode } from 'react';
@@ -11,7 +12,7 @@ const { Window } = await import(
 );
 const window = new Window({ url: 'https://site.test/en/threads/prepared?post=one' });
 let calls = 0;
-const globals = {
+const restoreDomGlobals = installDomGlobals({
   window,
   document: window.document,
   navigator: window.navigator,
@@ -34,10 +35,7 @@ const globals = {
     calls++;
     throw new Error('Inspection must not fetch');
   },
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 mock.module('cloudflare:workers', () => ({ env: {} }));
 mock.module('../src/threads/exact-revision-read', () => ({
   readExactRevision: async () => ({ state: 'unavailable' }),
@@ -125,10 +123,7 @@ async function key(control: HTMLElement, value: string) {
 afterAll(async () => {
   mock.restore();
   await window.happyDOM.close();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 
 test('1/10/100 supplied revisions project once per row without touching bodies, bound metadata and mount one full inspector', async () => {

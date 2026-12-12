@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { catalogueContext, realmContinuity } from './helpers/realm-continuity';
 import { afterAll, afterEach, expect, mock, test } from 'bun:test';
 import { act, createContext, useContext, type ReactNode } from 'react';
@@ -9,28 +10,11 @@ import type { Section } from '../src/community/realm-management/address';
 
 const { Window } = await import(Bun.resolveSync('happy-dom', import.meta.dir));
 const window = new Window({ url: 'https://site.test/en/realms/one/manage' });
-const globals = {
-  window,
-  document: window.document,
+const restoreDomGlobals = installLayoutGlobals(window, {
   location: window.location,
-  navigator: window.navigator,
-  Node: window.Node,
-  Element: window.Element,
-  HTMLElement: window.HTMLElement,
-  Document: window.Document,
-  DocumentFragment: window.DocumentFragment,
-  ResizeObserver: window.ResizeObserver,
   HTMLInputElement: window.HTMLInputElement,
-  MutationObserver: window.MutationObserver,
   scrollTo: window.scrollTo.bind(window),
-  getComputedStyle: window.getComputedStyle.bind(window),
-  requestAnimationFrame: window.requestAnimationFrame.bind(window),
-  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const original = new Map(Object.keys(globals).map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
-for (const [name, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
+});
 
 const sessionQuery = { queryKey: ['session'] as const };
 const session = { state: 'signed-in' as const, subject: 'operator', csrfToken: 'test' };
@@ -185,10 +169,7 @@ afterAll(async () => {
   router.history.destroy();
   mock.restore();
   await window.happyDOM.close();
-  for (const [name, previous] of original) {
-    if (previous) Object.defineProperty(globalThis, name, previous);
-    else Reflect.deleteProperty(globalThis, name);
-  }
+  restoreDomGlobals();
 });
 
 test('an ID workspace resolves a name under a fresh read and declines a reassigned address', async () => {

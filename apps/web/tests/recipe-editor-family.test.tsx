@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { chooseSelect } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
@@ -15,19 +16,12 @@ test('Recipe creation and current correction share complete frames with independ
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://site.test/en/catalogue/recipe', width: 390, height: 844 });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
+  const restoreDomGlobals = installLayoutGlobals(window, {
     HTMLInputElement: window.HTMLInputElement,
     HTMLSelectElement: window.HTMLSelectElement,
     HTMLTextAreaElement: window.HTMLTextAreaElement,
-    Element: window.Element,
-    Node: window.Node,
     Text: window.Text,
     NodeFilter: window.NodeFilter,
-    Document: window.Document,
     ShadowRoot: window.ShadowRoot,
     HTMLButtonElement: window.HTMLButtonElement,
     Event: window.Event,
@@ -36,20 +30,10 @@ test('Recipe creation and current correction share complete frames with independ
     MouseEvent: window.MouseEvent,
     PointerEvent: window.PointerEvent,
     CSS: window.CSS,
-    DocumentFragment: window.DocumentFragment,
     DOMParser: window.DOMParser,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
     Range: window.Range,
     DOMRect: window.DOMRect,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   mock.module('cloudflare:workers', () => ({ env: {} }));
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
@@ -1235,7 +1219,6 @@ test('Recipe creation and current correction share complete frames with independ
     client.clear();
     mock.restore();
     await window.happyDOM.close();
-    for (const [key, descriptor] of previous)
-      descriptor ? Object.defineProperty(globalThis, key, descriptor) : Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals();
   }
 }, 90_000);

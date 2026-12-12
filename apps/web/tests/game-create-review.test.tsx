@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { chooseSelect } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
@@ -15,25 +16,7 @@ test('Game creation reviews multilingual facts, copies evidence, repairs nested 
   const require = createRequire(import.meta.url);
   const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
   const window = new Window({ url: 'https://site.invalid/en/catalogue/game' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const restoreDomGlobals = installLayoutGlobals(window);
   const { createRoot } = await import('react-dom/client');
   const { CandidateReaderBoundary } = await import('../src/subject/candidate-lifetime');
   const { GameProfile } = await import('../src/features/catalogue/game-profile-view');
@@ -393,9 +376,6 @@ test('Game creation reviews multilingual facts, copies evidence, repairs nested 
     client.clear();
     setLocale(previousLocale, { reload: false });
     await window.happyDOM.abort();
-    for (const [key, descriptor] of saved) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 }, 30_000);

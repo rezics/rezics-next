@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement, type ComponentProps } from 'react';
@@ -76,7 +77,7 @@ async function mount(initial: Partial<PanelProps> = {}) {
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://site.test/en/collections/alpha' });
-  const globals = {
+  const restoreDomGlobals = installDomGlobals({
     window,
     document: window.document,
     HTMLElement: window.HTMLElement,
@@ -84,10 +85,7 @@ async function mount(initial: Partial<PanelProps> = {}) {
     Node: window.Node,
     requestAnimationFrame: window.requestAnimationFrame.bind(window),
     IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const { createRoot } = await import('react-dom/client');
   const host = window.document.createElement('div') as unknown as HTMLDivElement;
   window.document.body.append(host);
@@ -122,10 +120,7 @@ async function mount(initial: Partial<PanelProps> = {}) {
     },
     async unmount() {
       await act(async () => root.unmount());
-      for (const [key, descriptor] of previous) {
-        if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-        else Reflect.deleteProperty(globalThis, key);
-      }
+      restoreDomGlobals();
       await window.happyDOM.close();
     },
   };

@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, beforeEach, expect, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
@@ -8,25 +9,15 @@ const { Window } = await import(
 const window = new Window({ url: 'https://site.test/en/discussions?sort=hot' });
 const firstThread = '/en/threads/01a17a3b-09b4-77bf-a24b-1234ebeab5b2/letters-from-b-612';
 const otherThread = '/en/threads/01a17a3b-09b4-77bf-a24b-1234ebeab5b3/another-post';
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
+const restoreDomGlobals = installReactGlobals(window, {
   HTMLInputElement: window.HTMLInputElement,
-  Element: window.Element,
-  Node: window.Node,
   DocumentFragment: window.DocumentFragment,
   MutationObserver: window.MutationObserver,
   ResizeObserver: window.ResizeObserver,
   getComputedStyle: window.getComputedStyle.bind(window),
   requestAnimationFrame: window.requestAnimationFrame.bind(window),
   cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 
 const { createRoot } = await import('react-dom/client');
 const { CopyDiscussionLink } = await import('../src/threads/copy-discussion-link');
@@ -88,10 +79,7 @@ afterEach(async () => {
 });
 afterAll(() => {
   window.happyDOM.abort();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 
 test('keyboard rejection selects recovery, while pointer activation keeps the same fallback without taking focus', async () => {

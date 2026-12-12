@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { createKernelClient, SESSION_HEADER } from '@rezics/client';
 import { createElement } from 'react';
@@ -219,25 +220,15 @@ test('the mounted appeal form locks an uncertain decision and retires retries wi
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: workbenchUrl });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
+  const restoreDomGlobals = installReactGlobals(window, {
     HTMLFormElement: window.HTMLFormElement,
     HTMLTextAreaElement: window.HTMLTextAreaElement,
-    Element: window.Element,
-    Node: window.Node,
     MutationObserver: window.MutationObserver,
     ResizeObserver: window.ResizeObserver,
     requestAnimationFrame: window.requestAnimationFrame.bind(window),
     cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
     getComputedStyle: window.getComputedStyle.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const { act } = await import('react');
   const { createContext, useContext } = await import('react');
   const { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } =
@@ -539,9 +530,6 @@ test('the mounted appeal form locks an uncertain decision and retires retries wi
     globalThis.fetch = originalFetch;
     for (const key of Object.keys(environment)) delete environment[key];
     await window.happyDOM.close();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 });

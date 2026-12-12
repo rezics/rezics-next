@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, StrictMode } from 'react';
@@ -237,16 +238,10 @@ const { Window } = await import(
 );
 const window = new Window({ url: `https://site.test/en/my/zones/${zoneId}/edit` });
 Object.defineProperty(window, 'scrollTo', { configurable: true, writable: true, value: () => {} });
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
+const restoreDomGlobals = installReactGlobals(window, {
   HTMLButtonElement: window.HTMLButtonElement,
   HTMLInputElement: window.HTMLInputElement,
   HTMLSelectElement: window.HTMLSelectElement,
-  Element: window.Element,
-  Node: window.Node,
   DocumentFragment: window.DocumentFragment,
   MutationObserver: window.MutationObserver,
   ResizeObserver: window.ResizeObserver,
@@ -254,11 +249,7 @@ const globals = {
   requestAnimationFrame: window.requestAnimationFrame.bind(window),
   cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
   scrollTo: () => {},
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 const { createRoot } = await import('react-dom/client');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const {
@@ -278,10 +269,7 @@ const { m } = await import('../src/paraglide/messages.js');
 afterAll(async () => {
   mock.restore();
   await window.happyDOM.close();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 
 const settle = async (action: () => void | Promise<void>) =>

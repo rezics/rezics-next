@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createContext, createElement } from 'react';
@@ -10,16 +11,13 @@ test('selected removal keeps later selection separate, preserves personal facts 
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://site.test/en/library' });
-  const globals = {
+  const restoreDomGlobals = installDomGlobals({
     window,
     document: window.document,
     navigator: window.navigator,
     HTMLElement: window.HTMLElement,
     IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   mock.module('cloudflare:workers', () => ({ env: {} }));
   const context = createContext<ShelfOrigin | null>(null);
   mock.module('../src/library/personal-shelf-origin', () => ({ PersonalShelfOrigin: context }));
@@ -186,10 +184,7 @@ test('selected removal keeps later selection separate, preserves personal facts 
     release?.();
     await act(async () => root.unmount());
     mock.restore();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
     await window.happyDOM.close();
   }
 });

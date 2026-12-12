@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
@@ -22,20 +23,19 @@ const { Window } = await import(
 );
 const window = new Window({ url: 'https://site.test/en/library/classification-assessments' });
 const frames: FrameRequestCallback[] = [];
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
-  IS_REACT_ACT_ENVIRONMENT: true,
-  requestAnimationFrame: (callback: FrameRequestCallback) => frames.push(callback),
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, value });
+const restoreDomGlobals = installDomGlobals(
+  {
+    window,
+    document: window.document,
+    navigator: window.navigator,
+    HTMLElement: window.HTMLElement,
+    IS_REACT_ACT_ENVIRONMENT: true,
+    requestAnimationFrame: (callback: FrameRequestCallback) => frames.push(callback),
+  },
+  { preserveWritability: true },
+);
 afterAll(() => {
-  for (const [key, value] of previous)
-    value ? Object.defineProperty(globalThis, key, value) : Reflect.deleteProperty(globalThis, key);
+  restoreDomGlobals();
   window.happyDOM.abort();
 });
 

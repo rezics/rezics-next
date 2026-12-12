@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { chooseSelect, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
@@ -12,36 +13,19 @@ test('Fictional work references share family parts and retain independent exact 
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://site.test/en', width: 390 });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
+  const restoreDomGlobals = installLayoutGlobals(window, {
     HTMLInputElement: window.HTMLInputElement,
     HTMLButtonElement: window.HTMLButtonElement,
     HTMLTextAreaElement: window.HTMLTextAreaElement,
-    Element: window.Element,
-    Node: window.Node,
     NodeFilter: window.NodeFilter,
-    Document: window.Document,
     ShadowRoot: window.ShadowRoot,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
     Event: window.Event,
     KeyboardEvent: window.KeyboardEvent,
     FocusEvent: window.FocusEvent,
     MouseEvent: window.MouseEvent,
     PointerEvent: window.PointerEvent,
     CSS: window.CSS,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   mock.module('cloudflare:workers', () => ({ env: {} }));
   mock.module('@tanstack/react-start', () => import('../.storybook/react-start'));
   mock.module('@tanstack/react-start/server', () => import('../.storybook/react-start'));
@@ -278,10 +262,7 @@ test('Fictional work references share family parts and retain independent exact 
     await act(async () => root.unmount());
     for (const client of clients) client.clear();
     setLocale(previousLocale, { reload: false });
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
     await window.happyDOM.close();
   }
 });

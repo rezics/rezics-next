@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { homeKindDescriptions } from '../src/features/pages/home-kind-descriptions';
 import './support/ensure-document.ts';
 import { expect, test } from 'bun:test';
@@ -45,20 +46,10 @@ async function surface(locale: Locale, phone = false, size = 1, fallbackDescript
     delete bookDescriptions[locale];
   }
   const browser = new Window({ url: `https://rezics.example/${locale}/`, width: phone ? 390 : 1280 });
-  const globals = {
-    window: browser,
-    document: browser.document,
-    navigator: browser.navigator,
-    HTMLElement: browser.HTMLElement,
+  const restoreDomGlobals = installLayoutGlobals(browser, {
     HTMLButtonElement: browser.HTMLButtonElement,
     HTMLInputElement: browser.HTMLInputElement,
-    Element: browser.Element,
-    Node: browser.Node,
-    Document: browser.Document,
     ShadowRoot: browser.ShadowRoot,
-    DocumentFragment: browser.DocumentFragment,
-    MutationObserver: browser.MutationObserver,
-    ResizeObserver: browser.ResizeObserver,
     Event: browser.Event,
     NodeFilter: browser.NodeFilter,
     KeyboardEvent: browser.KeyboardEvent,
@@ -66,14 +57,7 @@ async function surface(locale: Locale, phone = false, size = 1, fallbackDescript
     MouseEvent: browser.MouseEvent,
     PointerEvent: browser.PointerEvent,
     CSS: browser.CSS,
-    requestAnimationFrame: browser.requestAnimationFrame.bind(browser),
-    cancelAnimationFrame: browser.cancelAnimationFrame.bind(browser),
-    getComputedStyle: browser.getComputedStyle.bind(browser),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
+  });
   const require = createRequire(import.meta.url);
   const storybook = createRequire(require.resolve('storybook/test'));
   const { default: userEvent } = await import(storybook.resolve('@testing-library/user-event'));
@@ -240,10 +224,7 @@ async function surface(locale: Locale, phone = false, size = 1, fallbackDescript
       if (fallbackDescription && bookDescriptions && localeDescription !== undefined)
         bookDescriptions[locale] = localeDescription;
       await browser.happyDOM.close();
-      for (const [key, descriptor] of previous) {
-        if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-        else Reflect.deleteProperty(globalThis, key);
-      }
+      restoreDomGlobals();
     },
   };
 }

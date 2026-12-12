@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, StrictMode } from 'react';
@@ -19,7 +20,7 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const window = new Window({ url: 'https://site.test/my/zones' });
-const globals = {
+const restoreDomGlobals = installDomGlobals({
   window,
   document: window.document,
   navigator: window.navigator,
@@ -43,10 +44,7 @@ const globals = {
   cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
   scrollTo: (...args: Parameters<typeof window.scrollTo>) => window.scrollTo(...args),
   IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 mock.module('@tanstack/react-start', () => start);
 
 function deferred<T>() {
@@ -500,10 +498,7 @@ function signedIn(subject: string, csrfToken: string | null): Viewer {
 afterAll(async () => {
   mock.restore();
   await window.happyDOM.close();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 
 test('mounted My Zones to publish journey keeps async state in its original reader visit', async () => {

@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { chooseSelect, selectOptions, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
@@ -34,7 +35,7 @@ async function mounted(
   const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
   const window = new Window({ url: 'https://site.invalid/en/catalogue/game' });
   const extraIO: string[] = [];
-  const globals = {
+  const restoreDomGlobals = installDomGlobals({
     window,
     document: window.document,
     navigator: window.navigator,
@@ -60,10 +61,7 @@ async function mounted(
       extraIO.push(String(input));
       throw new Error('Presentation must not add IO');
     }) as typeof fetch,
-  };
-  const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const { createRoot } = await import('react-dom/client');
   const { CandidateReaderBoundary } = await import('../src/subject/candidate-lifetime');
   const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
@@ -109,10 +107,7 @@ async function mounted(
     client.clear();
     setLocale(previousLocale, { reload: false });
     await window.happyDOM.abort();
-    for (const [key, descriptor] of saved) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 }
 

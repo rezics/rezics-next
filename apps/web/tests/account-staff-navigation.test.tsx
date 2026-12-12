@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -72,19 +73,13 @@ test('the exact native reviews independently decide account staff eligibility', 
 
 test('selected staff links retire on target and session replacement and reject late results', async () => {
   const window = new Window({ url: 'https://site.test/en/@member' });
-  const globals = {
+  const restoreDomGlobals = installReactGlobals(
     window,
-    document: window.document,
-    navigator: window.navigator,
-    location: window.location,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, value });
+    {
+      location: window.location,
+    },
+    { preserveWritability: true },
+  );
   const { AccountStaffLinks } = await import('../src/accounts/staff-navigation/links');
   const { createRoot } = await import('react-dom/client');
   const host = window.document.createElement('main');
@@ -144,10 +139,7 @@ test('selected staff links retire on target and session replacement and reject l
   } finally {
     await act(async () => root.unmount());
     client.clear();
-    for (const [key, value] of previous) {
-      if (value) Object.defineProperty(globalThis, key, value);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
     await window.happyDOM.close();
   }
 });

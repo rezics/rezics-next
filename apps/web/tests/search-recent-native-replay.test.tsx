@@ -1,3 +1,4 @@
+import { installDomGlobals, installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createRequire } from 'node:module';
@@ -116,18 +117,7 @@ test('both mounted Recent interfaces expose the same scoped replay and prevent a
   const require = createRequire(import.meta.url);
   const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
   const window = new Window({ url: 'https://site.test/en/search' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, value });
+  const restoreDomGlobals = installReactGlobals(window, {}, { preserveWritability: true });
   const { createRoot } = await import('react-dom/client');
   const { setLocale } = await import('../src/paraglide/runtime.js');
   setLocale('en', { reload: false });
@@ -183,8 +173,7 @@ test('both mounted Recent interfaces expose the same scoped replay and prevent a
     expect(remembered).toHaveLength(1);
   } finally {
     await act(async () => root.unmount());
-    for (const [key, descriptor] of previous)
-      descriptor ? Object.defineProperty(globalThis, key, descriptor) : Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals();
   }
 });
 
@@ -192,17 +181,17 @@ test('Library activation uses the installed session reader and HTTP result path;
   const require = createRequire(import.meta.url);
   const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
   const window = new Window({ url: 'https://site.test/en/search' });
-  const globals = {
-    window,
-    document: window.document,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, value });
+  const restoreDomGlobals = installDomGlobals(
+    {
+      window,
+      document: window.document,
+      HTMLElement: window.HTMLElement,
+      Element: window.Element,
+      Node: window.Node,
+      IS_REACT_ACT_ENVIRONMENT: true,
+    },
+    { preserveWritability: true },
+  );
   const start = await import('../.storybook/react-start');
   const requests = new AsyncLocalStorage<Request>();
   let principal = id;
@@ -362,7 +351,6 @@ test('Library activation uses the installed session reader and HTTP result path;
     client.clear();
     globalThis.fetch = originalFetch;
     await window.happyDOM.abort();
-    for (const [key, descriptor] of previous)
-      descriptor ? Object.defineProperty(globalThis, key, descriptor) : Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals();
   }
 });

@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { realmBanEpisodeFixture } from './helpers/realm-ban-episode';
 import { expect, test, mock } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
@@ -234,17 +235,14 @@ test('A Realm moderator selects a current account by exact handle or same-site p
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://site.example.test/en/@moderator' });
-  const globals = {
+  const restoreDomGlobals = installDomGlobals({
     window,
     document: window.document,
     navigator: window.navigator,
     HTMLElement: window.HTMLElement,
     Node: window.Node,
     IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const originalFetch = globalThis.fetch;
   const start = await import('../.storybook/react-start');
   mock.module('@tanstack/react-start', () => start);
@@ -452,10 +450,7 @@ test('A Realm moderator selects a current account by exact handle or same-site p
     });
     client.clear();
     globalThis.fetch = originalFetch;
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
     mock.restore();
     await window.happyDOM.close();
   }

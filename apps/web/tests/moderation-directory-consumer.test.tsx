@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, expect, mock, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { dirname } from 'node:path';
@@ -9,19 +10,9 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const browser = new Window({ url: 'https://site.test/en/moderation/workbench' });
-const globals = {
-  window: browser,
-  document: browser.document,
-  navigator: browser.navigator,
-  HTMLElement: browser.HTMLElement,
-  Element: browser.Element,
-  Node: browser.Node,
+const restoreDomGlobals = installReactGlobals(browser, {
   MutationObserver: browser.MutationObserver,
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const saved = Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 const { act } = await import('react');
 const { createRoot } = await import('react-dom/client');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
@@ -42,9 +33,7 @@ afterEach(async () => {
 });
 afterAll(async () => {
   await browser.happyDOM.close();
-  for (const [key, descriptor] of saved)
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
+  restoreDomGlobals();
 });
 
 const search = workbenchSearch({});

@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { realmBanEpisodeFixture } from './helpers/realm-ban-episode';
 import { afterAll, afterEach, expect, test } from 'bun:test';
 import { dirname } from 'node:path';
@@ -13,7 +14,7 @@ const { Window } = await import(
 );
 const window = new Window({ url: 'https://site.test/en/realms/by-address/one' });
 let unexpectedReads = 0;
-const globals = {
+const restoreDomGlobals = installDomGlobals({
   window,
   document: window.document,
   navigator: window.navigator,
@@ -38,10 +39,7 @@ const globals = {
     throw new Error('Presentation must not introduce native I/O.');
   },
   IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 const { createRoot } = await import('react-dom/client');
 const { RealmBansControl } = await import('../src/community/realm-bans-control');
 const { RealmBanLifetime } = await import('../src/community/realm-ban-lifetime');
@@ -241,10 +239,7 @@ afterEach(async () => {
 afterAll(() => {
   host.remove();
   window.happyDOM.abort();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 
 test('human rows and ban/lifted receipts disclose exact identity, full reason and supplied precision without new reads', async () => {

@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { selectTrigger, selectValue, chooseSelect } from './support/select';
 import { renderPublicCollection } from '../src/search/public-collection-directory/presentation';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
@@ -21,12 +22,8 @@ const { Window } = await import(
 );
 const window = new Window({ url: `https://site.test/en/collections/${id(20)}` });
 window.document.head.innerHTML = `<link rel="canonical" href="https://site.test/en/collections/${id(20)}">`;
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
+const restoreDomGlobals = installLayoutGlobals(window, {
   location: window.location,
-  HTMLElement: window.HTMLElement,
   ShadowRoot: window.ShadowRoot,
   NodeFilter: window.NodeFilter,
   HTMLButtonElement: window.HTMLButtonElement,
@@ -34,20 +31,7 @@ const globals = {
   HTMLTextAreaElement: window.HTMLTextAreaElement,
   HTMLSelectElement: window.HTMLSelectElement,
   FormData: window.FormData,
-  Element: window.Element,
-  Node: window.Node,
-  Document: window.Document,
-  DocumentFragment: window.DocumentFragment,
-  MutationObserver: window.MutationObserver,
-  ResizeObserver: window.ResizeObserver,
-  getComputedStyle: window.getComputedStyle.bind(window),
-  requestAnimationFrame: window.requestAnimationFrame.bind(window),
-  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 const { readPublicCollectionPage } = await import('../src/search/public-collection-directory/read');
 const { PublicCollectionDiscoveryPage } = await import('../src/library/public-collection-discovery/page');
 const { CollectionPage } = await import('../src/library/collection-page');
@@ -424,8 +408,5 @@ test('current native actions govern create/add/reorder; review precedes sending 
 afterAll(async () => {
   mock.restore();
   await window.happyDOM.close();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });

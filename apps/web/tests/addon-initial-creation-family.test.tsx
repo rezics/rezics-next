@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { chooseSelect, selectOptions } from './support/select';
 import { createRequire } from 'node:module';
@@ -17,7 +18,7 @@ test('add-on initial creation preserves explicit bases, independent corrections,
   const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
   const window = new Window({ url: 'https://site.invalid/en/catalogue/addon' });
   const extraIO: string[] = [];
-  const globals = {
+  const restoreDomGlobals = installDomGlobals({
     window,
     document: window.document,
     navigator: window.navigator,
@@ -38,10 +39,7 @@ test('add-on initial creation preserves explicit bases, independent corrections,
       extraIO.push(String(input));
       throw new Error('Initial creation presentation must not acquire data');
     }) as typeof fetch,
-  };
-  const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const { createRoot } = await import('react-dom/client');
   const { AddonProfileCreate } = await import('../src/features/catalogue/addon-profile-create');
   const { AddonProfile } = await import('../src/features/catalogue/addon-profile-view');
@@ -577,9 +575,6 @@ test('add-on initial creation preserves explicit bases, independent corrections,
     client.clear();
     setLocale(previousLocale, { reload: false });
     await window.happyDOM.abort();
-    for (const [key, descriptor] of saved) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 }, 30_000);

@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, Suspense } from 'react';
@@ -152,7 +153,7 @@ const { Window } = await import(
 );
 const window = new Window({ url: 'https://search.test/en#search?q=Mira' });
 window.scrollTo = () => undefined;
-const globals = {
+const restoreDomGlobals = installDomGlobals({
   window,
   document: window.document,
   Element: window.Element,
@@ -162,10 +163,7 @@ const globals = {
   cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
   scrollTo: window.scrollTo,
   IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 const { createRoot } = await import('react-dom/client');
 const { QueryClient, QueryClientProvider, notifyManager } = await import('@tanstack/react-query');
 const {
@@ -449,10 +447,7 @@ test('the checked Book overlay links the exact hit and pages before Definitions 
 
 afterAll(() => {
   window.happyDOM.abort();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 
 test('persisting a ready Search window keeps the browser entry without notifying the router', async () => {

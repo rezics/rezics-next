@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -39,16 +40,16 @@ test('Recent Search refuses a missing host and nested sync uses the mounted tran
     return null;
   }
   const window = new Window({ url: 'https://site.test/en/search' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, value });
+  const restoreDomGlobals = installDomGlobals(
+    {
+      window,
+      document: window.document,
+      navigator: window.navigator,
+      HTMLElement: window.HTMLElement,
+      IS_REACT_ACT_ENVIRONMENT: true,
+    },
+    { preserveWritability: true },
+  );
   const node = window.document.createElement('div');
   window.document.body.append(node);
   const root = createRoot(node as unknown as HTMLElement);
@@ -65,8 +66,7 @@ test('Recent Search refuses a missing host and nested sync uses the mounted tran
     expect(seen[0]).toBe(transport);
   } finally {
     await act(async () => root.unmount());
-    for (const [key, descriptor] of previous)
-      descriptor ? Object.defineProperty(globalThis, key, descriptor) : Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals();
     client.clear();
   }
 });

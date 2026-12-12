@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { publicCollectionDiscoveryQueryOptions } from '../src/library/public-collection-discovery/query';
 import { renderPublicCollection } from '../src/search/public-collection-directory/presentation';
 import { afterAll, expect, mock, test } from 'bun:test';
@@ -85,38 +86,19 @@ const canonical = window.document.createElement('link');
 canonical.rel = 'canonical';
 canonical.href = 'https://site.test/en/collections';
 window.document.head.append(canonical);
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
+const restoreDomGlobals = installLayoutGlobals(window, {
   NodeFilter: window.NodeFilter,
-  ResizeObserver: window.ResizeObserver,
   HTMLInputElement: window.HTMLInputElement,
   HTMLButtonElement: window.HTMLButtonElement,
-  Element: window.Element,
-  Node: window.Node,
-  Document: window.Document,
-  DocumentFragment: window.DocumentFragment,
   ShadowRoot: window.ShadowRoot,
-  MutationObserver: window.MutationObserver,
   Event: window.Event,
   MouseEvent: window.MouseEvent,
   PointerEvent: window.PointerEvent,
   KeyboardEvent: window.KeyboardEvent,
   FocusEvent: window.FocusEvent,
   FormData: window.FormData,
-  getComputedStyle: window.getComputedStyle.bind(window),
-  requestAnimationFrame: window.requestAnimationFrame.bind(window),
-  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
   scrollTo: () => undefined,
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const savedGlobals = new Map(
-  Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]),
-);
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 const { act } = await import('react');
 const { createRoot } = await import('react-dom/client');
 const { readPublicCollectionPage } = await import('../src/search/public-collection-directory/read');
@@ -504,10 +486,7 @@ afterAll(async () => {
   await setLocale(originalLocale, { reload: false });
   mock.restore();
   await window.happyDOM.close();
-  for (const [key, descriptor] of savedGlobals) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 
 test('the consumer read port makes one bounded read with the exact public address and cancellation', async () => {

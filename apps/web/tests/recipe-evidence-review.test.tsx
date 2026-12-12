@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { fromPlainText } from '@rezics/document';
@@ -9,15 +10,12 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const window = new Window();
-const globals = { window, document: window.document, navigator: window.navigator };
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, value });
+const restoreDomGlobals = installDomGlobals(
+  { window, document: window.document, navigator: window.navigator },
+  { preserveWritability: true },
+);
 afterAll(() => {
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { renderToStaticMarkup: render } = await import('react-dom/server');

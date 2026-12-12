@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { renderedDocument } from './support/rendered-document';
@@ -26,24 +27,18 @@ async function rendered(
   }) => Promise<void>,
 ) {
   const window = new Window({ url: 'https://site.test/fr/subjects/example' });
-  const globals = {
+  const restoreDomGlobals = installReactGlobals(
     window,
-    document: window.document,
-    IS_REACT_ACT_ENVIRONMENT: true,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
-    ShadowRoot: window.ShadowRoot,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
-    HTMLButtonElement: window.HTMLButtonElement,
-    HTMLInputElement: window.HTMLInputElement,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    navigator: window.navigator,
-  };
-  const previous = Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, value });
+    {
+      ShadowRoot: window.ShadowRoot,
+      Document: window.Document,
+      DocumentFragment: window.DocumentFragment,
+      HTMLButtonElement: window.HTMLButtonElement,
+      HTMLInputElement: window.HTMLInputElement,
+      getComputedStyle: window.getComputedStyle.bind(window),
+    },
+    { preserveWritability: true },
+  );
   const host = window.document.createElement('div');
   window.document.body.append(host);
   const root = createRoot(host as unknown as HTMLElement);
@@ -62,10 +57,7 @@ async function rendered(
     });
   } finally {
     await act(async () => root.unmount());
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
     await window.happyDOM.close();
   }
 }

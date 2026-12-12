@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement } from 'react';
@@ -14,21 +15,11 @@ test('manual queue entry preserves discovery return and retires with its private
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const browser = new Window({ url: 'https://site.test/en/moderation/workbench' });
-  const globals = {
-    window: browser,
-    document: browser.document,
-    navigator: browser.navigator,
-    HTMLElement: browser.HTMLElement,
+  const restoreDomGlobals = installLayoutGlobals(browser, {
     HTMLInputElement: browser.HTMLInputElement,
     HTMLSelectElement: browser.HTMLSelectElement,
     HTMLButtonElement: browser.HTMLButtonElement,
-    Element: browser.Element,
-    Node: browser.Node,
-    Document: browser.Document,
-    DocumentFragment: browser.DocumentFragment,
     ShadowRoot: browser.ShadowRoot,
-    MutationObserver: browser.MutationObserver,
-    ResizeObserver: browser.ResizeObserver,
     Event: browser.Event,
     NodeFilter: browser.NodeFilter,
     KeyboardEvent: browser.KeyboardEvent,
@@ -36,14 +27,7 @@ test('manual queue entry preserves discovery return and retires with its private
     MouseEvent: browser.MouseEvent,
     PointerEvent: browser.PointerEvent,
     CSS: browser.CSS,
-    getComputedStyle: browser.getComputedStyle.bind(browser),
-    requestAnimationFrame: browser.requestAnimationFrame.bind(browser),
-    cancelAnimationFrame: browser.cancelAnimationFrame.bind(browser),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const saved = Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const { createRoot } = await import('react-dom/client');
   const { ManualModerationScope } = await import('../src/moderation/workbench-queue/manual-scope');
   const host = document.createElement('main');
@@ -97,8 +81,6 @@ test('manual queue entry preserves discovery return and retires with its private
   } finally {
     await act(async () => root.unmount());
     await browser.happyDOM.close();
-    for (const [key, descriptor] of saved)
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals();
   }
 });

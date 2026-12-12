@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, beforeEach, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, useLayoutEffect, useRef, type ReactNode } from 'react';
@@ -9,29 +10,12 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const browser = new Window({ url: 'https://site.test/en/' });
-const globals = {
-  window: browser,
+const restoreDomGlobals = installLayoutGlobals(browser, {
   location: browser.location,
-  document: browser.document,
-  navigator: browser.navigator,
-  HTMLElement: browser.HTMLElement,
   HTMLButtonElement: browser.HTMLButtonElement,
   HTMLInputElement: browser.HTMLInputElement,
-  Element: browser.Element,
-  Node: browser.Node,
-  Document: browser.Document,
   ShadowRoot: browser.ShadowRoot,
-  DocumentFragment: browser.DocumentFragment,
-  MutationObserver: browser.MutationObserver,
-  ResizeObserver: browser.ResizeObserver,
-  getComputedStyle: browser.getComputedStyle.bind(browser),
-  requestAnimationFrame: browser.requestAnimationFrame.bind(browser),
-  cancelAnimationFrame: browser.cancelAnimationFrame.bind(browser),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 function deferred<T>() {
   let resolve!: (value: T) => void;
   const promise = new Promise<T>((done) => {
@@ -126,10 +110,7 @@ afterEach(async () => {
 afterAll(async () => {
   mock.restore();
   await browser.happyDOM.close();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 
 test('one-slot votes update immediately, settle from actual counts, and revert a refused replacement', async () => {

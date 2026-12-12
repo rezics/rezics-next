@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import * as start from '../.storybook/react-start';
@@ -108,28 +109,11 @@ test('Organization origin completes three producer windows, exact Retry and corr
   );
   const window = new Window({ url: `https://site.test/${locale}/subjects/${producerStudioId}/paper-lantern-studio` });
   window.scrollTo = () => undefined;
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
+  const restoreDomGlobals = installLayoutGlobals(window, {
     HTMLButtonElement: window.HTMLButtonElement,
     HTMLInputElement: window.HTMLInputElement,
-    Element: window.Element,
-    Node: window.Node,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
     scrollTo: window.scrollTo,
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
 
   const { act, createElement: h } = await import('react');
   const { createRoot } = await import('react-dom/client');
@@ -452,8 +436,7 @@ test('Organization origin completes three producer windows, exact Retry and corr
     queryClient.clear();
     await window.happyDOM.abort();
     setLocale(previousLocale, { reload: false });
-    for (const [key, value] of saved)
-      value ? Object.defineProperty(globalThis, key, value) : Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals();
     producerReads.length = 0;
   }
 });

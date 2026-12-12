@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
@@ -28,23 +29,13 @@ test('Overflowing names read locally by touch and keyboard; fitting names keep o
       },
     },
   });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
+  const restoreDomGlobals = installReactGlobals(window, {
     Document: window.Document,
     ShadowRoot: window.ShadowRoot,
     NodeFilter: window.NodeFilter,
     getComputedStyle: window.getComputedStyle.bind(window),
     ResizeObserver: Observer,
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const io = mock(() => {
     throw new Error('Name reading must use only the supplied catalogue');
   });
@@ -120,9 +111,6 @@ test('Overflowing names read locally by touch and keyboard; fitting names keep o
     await act(async () => root.unmount());
     mock.restore();
     await window.happyDOM.close();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 });

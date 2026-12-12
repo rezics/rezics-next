@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
@@ -18,18 +19,7 @@ test('The mounted Relations page distinguishes failure from a decoded empty curr
     url: 'https://site.test/en/subjects/reading/relations?property=wdt%3AP155&cursor=previous',
     width: 320,
   });
-  const globals = {
-    window,
-    document: window.document,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
-    navigator: window.navigator,
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, value });
+  const restoreDomGlobals = installReactGlobals(window, {}, { preserveWritability: true });
   const [
     { createRoot },
     { RelationsView },
@@ -138,8 +128,7 @@ test('The mounted Relations page distinguishes failure from a decoded empty curr
   } finally {
     await act(async () => root.unmount());
     client.clear();
-    for (const [key, descriptor] of previous)
-      descriptor ? Object.defineProperty(globalThis, key, descriptor) : Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals();
     await window.happyDOM.close();
   }
 });

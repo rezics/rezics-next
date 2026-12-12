@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, spyOn, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
@@ -9,14 +10,8 @@ test('Creator Offer shared items preserve admitted destinations independent cont
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://site.test/en/creator/offers' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
+  const restoreDomGlobals = installReactGlobals(window, {
     HTMLAnchorElement: window.HTMLAnchorElement,
-    Element: window.Element,
-    Node: window.Node,
     NodeFilter: window.NodeFilter,
     Document: window.Document,
     ShadowRoot: window.ShadowRoot,
@@ -27,11 +22,7 @@ test('Creator Offer shared items preserve admitted destinations independent cont
     MouseEvent: window.MouseEvent,
     PointerEvent: window.PointerEvent,
     getComputedStyle: window.getComputedStyle.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
   const calls: { data: CreatorOfferMutation; headers: { 'X-CSRF-Token': string } }[] = [];
   let result: CreatorOfferResult = { kind: 'retry' };
   mock.module('cloudflare:workers', () => ({ env: {} }));
@@ -227,9 +218,6 @@ test('Creator Offer shared items preserve admitted destinations independent cont
     overwriteGetLocale(previousLocale);
     mock.restore();
     await window.happyDOM.close();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 });
