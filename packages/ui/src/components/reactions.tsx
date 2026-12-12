@@ -19,7 +19,9 @@ export const reactionKinds = ['upvote', 'downvote', 'like', 'love', 'laugh', 'in
 
 export type ReactionKind = (typeof reactionKinds)[number];
 
+/** The two arrows around the score. Callers supply writable choices through kinds and allowedKinds. */
 export const voteKinds = ['upvote', 'downvote'] as const;
+const isVoteArrow = (kind: ReactionKind) => voteKinds.some((arrow) => arrow === kind);
 
 export interface ReactionLabels {
   upvote: string;
@@ -409,10 +411,9 @@ export const Reactions = (props: ReactionsProps) => {
   const votes =
     props.presentation !== undefined &&
     props.presentation !== 'chips' &&
-    kinds.includes('upvote') &&
-    kinds.includes('downvote');
+    voteKinds.every((kind) => kinds.includes(kind));
   const pill = props.presentation === 'vote';
-  const hasPickerKinds = kinds.some((kind) => !votes || !voteKinds.some((vote) => vote === kind));
+  const hasPickerKinds = kinds.some((kind) => !votes || !isVoteArrow(kind));
   const pickerSize = votes ? 'icon-sm' : 'sm';
   const pickerLabel = votes ? (
     <>
@@ -426,7 +427,7 @@ export const Reactions = (props: ReactionsProps) => {
   const upvotes = countFor('upvote');
   const downvotes = countFor('downvote');
   const score = upvotes === undefined || downvotes === undefined ? undefined : upvotes - downvotes;
-  const voteArrow = (kind: 'upvote' | 'downvote') => {
+  const voteArrow = (kind: (typeof voteKinds)[number]) => {
     const Icon = reactionIcons[kind];
     const pressed = shown.value === kind;
     const count = countFor(kind);
@@ -486,7 +487,7 @@ export const Reactions = (props: ReactionsProps) => {
         </div>
       ) : null}
       {kinds.map((kind) => {
-        if (votes && (kind === 'upvote' || kind === 'downvote')) return null;
+        if (votes && isVoteArrow(kind)) return null;
         const count = countFor(kind);
         if ((count ?? 0) <= 0 && !props.inlineKinds && shown.value !== kind) return null;
         const pressed = shown.value === kind;

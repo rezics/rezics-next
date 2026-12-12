@@ -1,6 +1,10 @@
 export const realmViews = ['home', 'categories', 'tags', 'polls', 'catalogue', 'publications', 'about'] as const;
 export type RealmView = (typeof realmViews)[number];
 
+export function isCatalogueView(view: RealmView) {
+  return view === 'catalogue' || view === 'publications' || view === 'categories';
+}
+
 export function parseRealmView(value: unknown): RealmView | undefined {
   return realmViews.find((view) => view === value);
 }

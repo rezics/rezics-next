@@ -1,4 +1,5 @@
 import { memoizedValue } from '../memoized.ts';
+import type { MembershipBanFollowRemoval, MembershipWorkReservation } from '@rezics/auth-contract';
 import type { Pool } from 'pg';
 import type { CommandEvent, CommandTransaction } from '../command/command.ts';
 import { accessEvidence } from './evidence.ts';
@@ -23,13 +24,13 @@ import change from './membership-inverse-20261025093747-bootstrap.sql';
 import reservationRead from './membership-inverse-20261025095033-reservation.sql';
 
 export const MEMBERSHIP_LIMIT = 1000;
-export type MembershipPrincipal = { kind: 'organization' | 'realm'; id: string };
-export type MembershipReservation = {
-  accountId: string;
-  principal: MembershipPrincipal;
-  reservationId: string;
-  transition?: { generationId: string; operationId: string };
-};
+export type MembershipReservation = MembershipWorkReservation;
+export type MembershipPrincipal = MembershipReservation['principal'];
+export type RemoveMembershipFollow = (
+  tx: CommandTransaction,
+  accountId: string,
+  realmId: string,
+) => Promise<CommandEvent | null>;
 export type MembershipAdmission = { accountId: string; principal: MembershipPrincipal; key: string };
 export type MembershipRelease = MembershipReservation & { key: string };
 /** A source membership transaction is the resumable item cursor, not a claim of
@@ -287,11 +288,7 @@ export function createMembershipInverseCommands(config: {
     },
     async release(
       input: MembershipRelease,
-      cleanup?: {
-        realmId: string;
-        publicationTransactionId: string;
-        removeFollow(tx: CommandTransaction): Promise<CommandEvent | null>;
-      },
+      cleanup?: MembershipBanFollowRemoval & { removeFollow: RemoveMembershipFollow },
     ) {
       const identity = admission(input);
       const reservationRoute = route(input.reservationId);
@@ -343,9 +340,7 @@ export function createMembershipInverseCommands(config: {
                 accountId: identity.accountId,
                 principal: identity.principal,
                 reservationId,
-                ...(cleanup
-                  ? { realmId: cleanup.realmId, publicationTransactionId: cleanup.publicationTransactionId }
-                  : {}),
+                ...(cleanup ? { publicationTransactionId: cleanup.publicationTransactionId } : {}),
               },
         },
         async (tx, transactionId) => {
@@ -372,7 +367,7 @@ export function createMembershipInverseCommands(config: {
           requireAllowed(rows[0]);
           // Release holds the account lock. A successor reservation and a
           // delayed join follow cannot interleave with removal of this edge.
-          followEvent = cleanup ? await cleanup.removeFollow(tx) : null;
+          followEvent = cleanup ? await cleanup.removeFollow(tx, identity.accountId, identity.principal.id) : null;
           return {
             accountId: identity.accountId,
             principal: identity.principal,

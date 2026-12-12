@@ -41,7 +41,6 @@ test('Realm discovery admits UUID entry before address claim and retires stale o
   const { realm } = await call('POST', '/v1/realms', {
     title: 'Native community',
     visibility: 'public',
-    contextId: GLOBAL_CONTEXT,
   });
   const path = `/v1/realms/${realm.realmId}`;
   const runtime = {
@@ -59,11 +58,25 @@ test('Realm discovery admits UUID entry before address claim and retires stale o
   const initial = (await read()).get(realm.realmId)!;
   expect(initial.presentation.identity).toEqual({ kind: 'realm', id: realm.realmId, name: realm.title });
   expect(initial.destination).toEqual({ kind: 'realm', realmId: realm.realmId, address: null });
+  expect(realm.contextId).toBeNull();
+  expect(initial.actions).toMatchObject({ status: 'available' });
+  if (initial.actions.status !== 'available') throw new Error('Missing native viewer advice');
+  expect(initial.actions.viewerActions.some(({ action }) => action === 'realm:publish')).toBe(false);
   const address = `entry_${crypto.randomUUID().replaceAll('-', '')}`;
   const { realm: addressed } = await call('PUT', `${path}/address`, { address }, realm.headRevisionId);
-  expect((await read()).get(realm.realmId)?.destination).toEqual({ kind: 'realm', realmId: realm.realmId, address });
+  const named = (await read()).get(realm.realmId)!;
+  expect(named.destination).toEqual({ kind: 'realm', realmId: realm.realmId, address });
+  expect(addressed.contextId).toBeNull();
+  const { realm: configured } = await call('PATCH', path, { contextId: GLOBAL_CONTEXT }, addressed.headRevisionId);
+  const enabled = (await read()).get(realm.realmId)!;
+  expect(enabled.binding).not.toBe(named.binding);
+  if (enabled.actions.status !== 'available') throw new Error('Missing configured viewer advice');
+  expect(enabled.actions.viewerActions).toContainEqual({
+    action: 'realm:publish',
+    operations: expect.arrayContaining(['publication.publish', 'publication.prepare']),
+  });
   const replacement = `${address}x`;
-  const { realm: renamed } = await call('PUT', `${path}/address`, { address: replacement }, addressed.headRevisionId);
+  const { realm: renamed } = await call('PUT', `${path}/address`, { address: replacement }, configured.headRevisionId);
   expect((await read()).get(realm.realmId)?.destination).toEqual({
     kind: 'realm',
     realmId: realm.realmId,

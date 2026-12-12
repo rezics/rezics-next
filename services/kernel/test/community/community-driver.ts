@@ -669,7 +669,8 @@ function bindDriver(base: SharedCommunity, settleTimeoutMs: number): CommunityDr
         path: `/v1/realms/${realmId}`,
       });
       if (realmRead.status !== 200) return realmRead;
-      const contextId = ((await realmRead.json()) as { realm: { contextId: string } }).realm.contextId;
+      const contextId = ((await realmRead.json()) as { realm: { contextId: string | null } }).realm.contextId;
+      if (contextId === null) return realmGrant;
       const contextRoute = routeOf(contextId);
       if (contextRoute === null) throw new TypeError('Realm Context id is not routed');
       // The Context is shared by every Realm of the fixture; an identical active role grant is refused as a duplicate.

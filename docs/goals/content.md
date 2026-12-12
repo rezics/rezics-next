@@ -14,7 +14,9 @@ publication places, threads, posts, media and Realms.
   [document package](../../packages/document/README.md). Persistent publication-place pins never grant visibility; active, hot
   and newest continuations skip pinned threads without losing sparse-page progress under current container-chain
   disclosure.
-- In a Realm, readers can open a Character, work or Concept from a category, read its discussions, start a
+- A creator can run a public or protected Realm with its own discussions, rules, membership and moderation
+  before choosing an encyclopedia Context. A manager can enable a catalogue later. In a configured Realm,
+  readers can open a Character, work or Concept from a category, read its discussions, start a
   discussion and follow that Subject. Category membership is scoped to the category's curated or configured
   population, and a category subscription receives newly published discussions matching current members.
   Realm or Global publication authority governs each discussion. Each place owns its discussion and review publication
@@ -155,8 +157,8 @@ deadlineNow is a separate ambient; Access-facing public entry includes realmRead
 declared receipt keys before setup and grants; `createKernel` reuses a pool ring when composition omits `receiptKeys`.
 Policy catalogues drop resource types that did not resolve for the mounted action subset. JSON-array readers bind
 keys as text so `jsonb_to_recordset` never sees a non-array. Composition tests compare installed roles with
-`accessActionCatalogue` of the mounted routes. The Realm minting test records `preparePage` for the Global parent
-and prepares the Context check under the same live command attempt. Authorization binds the Context evidence
+`accessActionCatalogue` of the mounted routes. The Realm minting test records `preparePage` for the Global parent.
+An explicit catalogue choice adds the Context check to that same attempt. Authorization binds the Context evidence
 deadline to that attempt. Growth isolation pools that run authored erasure commands bind the same dedicated
 receipt-key ring as HTTP fixtures. GrantDeniedError maps to forbidden before its write-denied superclass. Native HTTP
 fixtures carry dedicated receipt keys and the shared 30s request budget. Sequential fixtures unfence and re-issue tokens at the current
@@ -249,10 +251,12 @@ acceptance separately covers clean/incremental generation, workspace resolution,
 OpenAPI/client exports and installed callable/root; native reconciliation and consumer receiving remain separate.
 Native units alone do not prove the composed workflow.
 
-A Realm creator can open the new community by ID immediately, claim or change its address using the current
+A creator can open a new Realm by ID with no Context, claim or change its address using the current
 Realm revision, and use the same Realm ID for Follow, Join, publication, reporting and Check-In. The address,
 search card, feed and sitemap honor current Realm visibility and lifecycle. Verify a protected Realm and a
-removed Realm through their address and ID routes. Exercise Zone creation, configuration and disclosure through
+removed Realm through their address and ID routes. With the catalogue unavailable, verify that discussion and
+moderation still work. Select a readable Context, retry that change and verify one stable Characters category.
+Exercise Zone creation, configuration and disclosure through
 its existing native Zone scopes. [Community](../../services/kernel/src/community/README.md) · [Zones](../zones.md)
 
 ## External conditions

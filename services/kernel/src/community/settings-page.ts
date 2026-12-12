@@ -63,7 +63,7 @@ export function RealmSettingsPageSchema() {
             address: nullable(t.String()),
             title: t.String(),
             summary: t.String(),
-            contextId: id,
+            contextId: nullable(id),
             visibility: t.Union([t.Literal('public'), t.Literal('protected')]),
             state: t.Literal('active'),
             ownershipState: t.Union([t.Literal('owned'), t.Literal('orphaned')]),
@@ -242,6 +242,7 @@ export async function readRealmSettingsPage(
       operations: {
         update: command('PATCH', `/v1/realms/${realmId}`, true, [
           'Current realm:manage; command reauthorizes before receipt replay',
+          'Omitting contextId keeps the current choice. A supplied Context requires current context:read, including Global.',
           'Omitted presentation preserves it; supplied presentation is the complete strict object',
           'Selected images must pass the existing exact same-Realm purpose and claim checks',
           'Rules must pass exact published native Text revision preparation in this Realm (65536 canonical UTF-8 bytes, SPDX, SHA256)',

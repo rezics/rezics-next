@@ -35,14 +35,16 @@ async function fixture(leaving = false, fail = false, banFollowRemoval?: Members
     async publish() {
       calls.push('publish');
       if (fail) throw new Error('fail');
-      if (banFollowRemoval) return { banFollowRemoval };
+      return banFollowRemoval ? { value: {}, banFollowRemoval } : { value: {} };
     },
     async terminalize() {
       calls.push('terminalize');
     },
     async release(input, removal) {
       expect(input).toMatchObject(reservation);
-      expect(removal).toEqual(banFollowRemoval);
+      expect(removal).toEqual(
+        banFollowRemoval && { publicationTransactionId: banFollowRemoval.publicationTransactionId },
+      );
       calls.push('release');
     },
   };
@@ -71,10 +73,21 @@ test('sealed locators survive registered steps and each protected phase resolves
   expect(compensation.calls).toEqual(['authorize', 'reserve', 'authorize', 'publish', 'terminalize', 'release']);
 });
 
-test('Realm ban cleanup releases only after publication carries the exact Space and transaction', async () => {
-  const ban = await fixture(true, false, { spaceId: 'space', publicationTransactionId: 'publication' });
+test('Realm ban release carries only the publication transaction alongside the original reservation', async () => {
+  const ban = await fixture(true, false, { publicationTransactionId: 'publication' });
   await ban.run(ban.input);
   expect(ban.calls).toEqual(['authorize', 'authorize', 'publish', 'release']);
+
+  const extraTarget = { realmId: 'other-realm', publicationTransactionId: 'publication' };
+  const redirected = await fixture(true, false, extraTarget);
+  await redirected.run(redirected.input);
+  expect(redirected.calls).toEqual(ban.calls);
+});
+
+test('an invalid ban obligation cannot downgrade to ordinary release', async () => {
+  const invalid = await fixture(true, false, { publicationTransactionId: '' });
+  await expect(invalid.run(invalid.input)).rejects.toThrow('Membership workflow step failed: publish');
+  expect(invalid.calls).toEqual(['authorize', 'authorize', 'publish']);
 });
 
 test('registered steps reject bearer and raw contexts before resolving or effects', async () => {

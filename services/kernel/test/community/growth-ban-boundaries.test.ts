@@ -8,6 +8,7 @@ import { createCommunityWorkModule } from '../../src/community/work.ts';
 
 const communityWorkModule = createCommunityWorkModule({ deadlineNow: () => Date.now() });
 import { createKernel } from '../../src/http/kernel.ts';
+import { removeMembershipFollow } from '../../src/library/follows.ts';
 import { IDEMPOTENCY_HEADER } from '../../src/http/request.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
@@ -45,6 +46,7 @@ let systemPool: Pool;
 let work: WorkClient;
 let workServices: WorkService[] = [];
 let serviceStarters: Array<() => WorkService | Promise<WorkService>> = [];
+let removalBarrier: Promise<void> | undefined;
 let kernel: ReturnType<typeof createKernel>;
 let production: ProductionAccess;
 let ownerId: string;
@@ -166,13 +168,13 @@ async function verifyMembership(accountId: string, present: boolean): Promise<vo
   expect(result.rowCount === 1).toBe(present);
 }
 
-async function verifyFollow(accountId: string): Promise<void> {
+async function verifyFollow(accountId: string, present: boolean): Promise<void> {
   const result = await db.pool.query<{ target_type: string; state: string; reason: string }>(
     `SELECT target_type, state, reason FROM library.follow
      WHERE route=$1 AND account_id=$2 AND target_id=$3`,
     [routeOf(accountId), accountId, realm.realmId],
   );
-  expect(result.rows).toEqual([{ target_type: 'realm', state: 'following', reason: 'membership' }]);
+  expect(result.rows).toEqual(present ? [{ target_type: 'realm', state: 'following', reason: 'membership' }] : []);
 }
 
 async function addMember(): Promise<Person> {
@@ -194,14 +196,16 @@ async function addMember(): Promise<Person> {
   );
   expect((await call('GET', `/v1/realms/${realm.realmId}`, { bearer: member.bearer })).response.status).toBe(200);
   await verifyMembership(member.accountId, true);
-  await verifyFollow(member.accountId);
+  await verifyFollow(member.accountId, true);
   return member;
 }
 
 async function banWhilePending(member: Person): Promise<void> {
   let workflowId = '';
+  // Hold the Accounts step while we read the committed ban and the still-live membership.
+  const barrier = Promise.withResolvers<void>();
+  removalBarrier = barrier.promise;
   try {
-    await stopWorker();
     const result = await call('PUT', `/v1/realms/${realm.realmId}/bans/${member.accountId}`, {
       bearer: owner.bearer,
       key: crypto.randomUUID(),
@@ -209,16 +213,21 @@ async function banWhilePending(member: Person): Promise<void> {
     });
     expect(result.response.status, JSON.stringify(result.value)).toBe(200);
     const ban = result.value.ban as { workflowId: string | null };
-    expect(ban.workflowId).toMatch(/^community\.leave:[0-9a-f]{32}$/);
+    expect(ban.workflowId).toMatch(/^realm:ban:[0-9a-f]{32}$/);
     workflowId = ban.workflowId!;
     await verifyMembership(member.accountId, true);
+    await verifyFollow(member.accountId, true);
     expect((await call('GET', `/v1/realms/${realm.realmId}`, { bearer: member.bearer })).response.status).toBe(404);
   } finally {
-    await startWorker();
+    removalBarrier = undefined;
+    barrier.resolve();
   }
-  await complete(workflowId);
+  expect(await work.retrieveWorkflow(workflowId).getResult()).toMatchObject({
+    status: 'completed',
+    accountId: member.accountId,
+  });
   await verifyMembership(member.accountId, false);
-  await verifyFollow(member.accountId);
+  await verifyFollow(member.accountId, false);
 }
 
 function banPopulation(name: string, target: Realm, mode: PopulationMode): Population {
@@ -364,7 +373,16 @@ beforeAll(async () => {
       serviceStarters.push(start);
     },
   });
-  await createAccountsWorkModule({ realm: workerMembership }).register(workContext);
+  await createAccountsWorkModule({
+    realm: {
+      ...workerMembership,
+      async authorize(reference, input) {
+        if (input.kind === 'membership' && input.role === null && removalBarrier) await removalBarrier;
+        return workerMembership.authorize(reference, input);
+      },
+    },
+    removeMembershipFollow,
+  }).register(workContext);
   await communityWorkModule.register(workContext);
   registerEffects(effects);
   await DBOS.launch();

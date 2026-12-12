@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { RealmHomePublicationPage } from '../../src/community/realm-home-publications.ts';
+import { derivedId, routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { realmBoardWorld } from '../content/realm-board-create-support.ts';
 
@@ -101,6 +102,36 @@ test('Realm Characters pages and follows use current native publications and exa
     const protectedPage = await page(otherRealmId, { category: 'characters' }, world.owner.bearer);
     expect(protectedPage.category).toMatchObject({ id: expect.any(String), key: 'characters' });
     await world.checked('PUT', `/v1/follows/${protectedPage.category!.id}`, undefined, 404, credentials);
+
+    const { realm: workshop } = await world.checked('POST', '/v1/realms', { title: 'Workshop', visibility: 'public' });
+    const id = workshop.realmId as string;
+    const expected = derivedId(id, 'realm-category:characters', routeOf(id)!);
+    const follow = `/v1/follows/${expected}`;
+    expect((await shelf(id, { category: 'characters' })).status).toBe(404);
+    await world.checked('PUT', follow, undefined, 404, credentials);
+    const { realm: enabled } = await world.checked('PATCH', `/v1/realms/${id}`, { contextId: GLOBAL_CONTEXT }, 200, {
+      headers: { 'if-match': JSON.stringify(workshop.headRevisionId) },
+    });
+    const empty = await page(id, { category: 'characters' });
+    expect(empty).toEqual({ category: { id: expected, key: 'characters' }, items: [], next: null });
+    await world.checked('PUT', follow, undefined, 200, credentials);
+    await world.checked('PATCH', `/v1/realms/${id}`, { title: 'Renamed workshop', contextId: GLOBAL_CONTEXT }, 200, {
+      headers: { 'if-match': JSON.stringify(enabled.headRevisionId) },
+    });
+    expect((await page(id, { category: 'characters' })).category).toEqual(empty.category);
+    const retained = await world.checked(
+      'GET',
+      '/v1/follows?targetType=realm_category&view=FULL',
+      undefined,
+      200,
+      credentials,
+    );
+    expect(retained.follows).toContainEqual(
+      expect.objectContaining({
+        targetId: expected,
+        destination: { kind: 'realm_category', realmId: id, category: 'characters' },
+      }),
+    );
   } finally {
     await world.close();
   }
