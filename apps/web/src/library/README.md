@@ -576,6 +576,8 @@ focus keeps its current target. The session's explicit return uses its existing 
 Decision: put the ordered occurrence canvas before secondary metadata and presentation, keep one visible save area,
 and pair publication candidates with an explicit review and confirmation; preserve the existing writers and lifetimes.
 The current page alone supplies selection and positions. Repeated Subjects keep separate occurrence IDs and notes.
+Submitting a new position edits only the current draft, even with unsaved metadata or notes. Focus follows the
+moved occurrence's position control. Leaving the page still requires review until the draft is saved or discarded.
 Transfer tools are a labelled disclosure; the captured source/destination, revisions, exact anchor and every selected
 occurrence stay visible in review. Cancel opens the tools before returning focus to the destination heading, even if
 the tools were collapsed during review. Recovery keeps independent source and destination observations and immutable

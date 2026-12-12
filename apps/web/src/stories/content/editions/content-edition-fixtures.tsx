@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { fromPlainText } from '@rezics/document';
+import { documentVersion, normalizeDocument } from '@rezics/document';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   createMemoryHistory,
@@ -56,25 +56,29 @@ export type EditionExampleState =
 
 /** Constructed exact native responses, never a recording or proof of buyer delivery. */
 export async function editionFixture(state: EditionExampleState = 'published') {
-  const text = fromPlainText(
+  // Paragraph IDs participate in the canonical digest. Repeated reads of this revision must keep them.
+  const lines =
     state === 'longtext'
       ? Array.from({ length: 32 }, (_, index) => `${index + 1}. ${editionText}`).join('\n\n')
-      : editionText,
-    'blocks',
-  );
-  const body =
-    state === 'published-images' || state === 'missing-image'
-      ? {
-          ...text,
-          doc: {
-            ...text.doc,
-            content: [
-              ...text.doc.content!,
-              { type: 'image', attrs: { id: 'edition-illustration', src: editionImage.id, alt: editionImageAlt } },
-            ],
-          },
-        }
-      : text;
+      : editionText;
+  const illustrated = state === 'published-images' || state === 'missing-image';
+  const body = normalizeDocument({
+    version: documentVersion,
+    profile: 'blocks',
+    doc: {
+      type: 'doc',
+      content: [
+        ...lines.split('\n').map((text, index) => ({
+          type: 'paragraph',
+          attrs: { id: `edition-paragraph-${index + 1}` },
+          ...(text ? { content: [{ type: 'text', text }] } : {}),
+        })),
+        ...(illustrated
+          ? [{ type: 'image', attrs: { id: 'edition-illustration', src: editionImage.id, alt: editionImageAlt } }]
+          : []),
+      ],
+    },
+  });
   const metadata: EditionMetadata = {
     editionId,
     editionRevision: '1',

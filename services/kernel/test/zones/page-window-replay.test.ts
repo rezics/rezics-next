@@ -1,6 +1,8 @@
 import { expect, mock, test } from 'bun:test';
 import { PROFILE_FORMAT, planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
 import type { Pool } from 'pg';
+import * as accounts from '../../src/access/account-discovery-source.ts';
+import * as content from '../../src/content/review-discovery.ts';
 import { createApp } from '../../src/http/app.ts';
 import { SESSION_HEADER } from '../../src/http/headers.ts';
 import { ProblemError } from '../../src/http/problem.ts';
@@ -23,6 +25,7 @@ import type { ZonePageRequest, ZonePageResponse, ZonePublic } from '../../src/zo
 import { zoneRoutes } from '../../src/zones/http.ts';
 import * as membership from '../../src/zones/membership.ts';
 import { readZonePage } from '../../src/zones/page-runtime.ts';
+import type { ZonePagePosition } from '../../src/zones/page-work.ts';
 import { initialUnionPosition } from '../../src/zones/union.ts';
 import {
   bindZoneResourceApplication,
@@ -77,12 +80,35 @@ const bookPage: CompositionDocument = {
   ],
 };
 
+const reviewPage: CompositionDocument = {
+  root: { props: {} },
+  content: [
+    {
+      type: 'TypeList',
+      props: {
+        id: 'works',
+        title: 'Works',
+        types: ['schema:Book'],
+        sort: 'name',
+        filter: { saved: 'book/all' },
+        limit: 1,
+        paged: true,
+      },
+    },
+    {
+      type: 'BookFeed',
+      props: { id: 'feedback', title: 'Reader reviews', source: 'works', order: 'recentReviews', limit: 3 },
+    },
+  ],
+};
+
 test.each([
   { window: 'intermediate', ids: [first, second, third], http: false },
   { window: 'terminal', ids: [first, second], http: false },
   { window: 'intermediate over mounted HTTP', ids: [first, second, third], http: true },
   { window: 'selected Book tab over mounted HTTP', ids: [first, second], http: true, books: true },
-])('a configured Zone list can reopen its $window window', async ({ ids, http, books }) => {
+  { window: 'sparse Book review over mounted HTTP', ids: [first, second], http: true, books: true, reviews: true },
+])('a configured Zone list can reopen its $window window', async ({ ids, http, books, reviews }) => {
   const route = http ? 'catalogue/books/selected-works' : 'selected-works';
   const actor = { kind: 'anonymous' } as const;
   const labels = new Map<string, string>(ids.map((id, index) => [id, `Work ${index + 1}`]));
@@ -108,7 +134,13 @@ test.each([
   const originalMembership = { ...membership };
   const originalSummaries = { ...summaries };
   const originalClassifications = { ...classification };
+  const originalContent = { ...content };
+  const originalAccounts = { ...accounts };
   const nativeReads: Parameters<typeof membership.createZoneMembership>[1][] = [];
+  let configured = reviews ? reviewPage : books ? bookPage : document;
+  const seeks: (string | null)[] = [];
+  const thread = (index: number) => '0193c300-0002-7000-8000-' + String(index).padStart(12, '0');
+  let withdrawn = false;
   let releaseDigest = 'fixture-release';
   let revision = '1:1';
   let prefixes = 0;
@@ -174,7 +206,7 @@ test.each([
     expect(books ? [route, 'other'] : [route]).toContain(requestedRoute);
     return {
       zone,
-      document: books ? bookPage : document,
+      document: configured,
       sources: { scopes: [], mounts: [collection], releaseDigest, revision },
       time: {} as Awaited<ReturnType<ZoneResourceRuntime['reads']['page']>>['time'],
       component: { partition: 0, epoch: 1, position: 0n },
@@ -238,7 +270,47 @@ test.each([
     mock.module('../../src/semantic/summaries.ts', () => ({
       ...originalSummaries,
       readSubjectSummaries: readSummaries,
+      ...(reviews
+        ? {
+            async readSubjectSummaryObservation(...args: Parameters<typeof readSummaries>) {
+              return { summaries: await readSummaries(...args), components: [], current: async () => true };
+            },
+          }
+        : {}),
     }));
+    if (reviews) {
+      const candidates = Array.from({ length: 204 }, (_, index) => ({
+        threadId: thread(index),
+        workId: index === 100 || index === 101 || index >= 200 ? first : third,
+        publishedAt: '2026-11-28T12:30:59.000001Z',
+      }));
+      const source: content.RecentReviewSource = {
+        async recentCandidates(after, limit) {
+          seeks.push(after?.threadId ?? null);
+          expect(limit).toBeLessThanOrEqual(101);
+          return candidates.filter(({ threadId }) => !after || threadId > after.threadId).slice(0, limit);
+        },
+        async hydrateRecent(rows) {
+          expect(rows.every(({ workId }) => workId === first)).toBe(true);
+          return rows
+            .filter(({ threadId }) => !withdrawn || threadId !== thread(100))
+            .map((row) => ({
+              ...row,
+              authorId: second,
+              excerpt: withdrawn ? 'Current excerpt' : 'Original excerpt',
+            }));
+        },
+      };
+      mock.module('../../src/content/review-discovery.ts', () => ({
+        ...originalContent,
+        createReviewDiscoverySource: () => source,
+      }));
+      mock.module('../../src/access/account-discovery-source.ts', () => ({
+        ...originalAccounts,
+        readAccountDiscoverySummaries: async () =>
+          new Map([[second, { displayName: withdrawn ? 'Current byline' : 'Original byline' }]]),
+      }));
+    }
     bindZoneCollectionPort(createZoneCollectionAdapter());
     bindZoneResourceApplication({
       runtime: () => ({ reads: { page } }) as ZoneResourceRuntime,
@@ -275,7 +347,7 @@ test.each([
     const body: ZonePageRequest = {
       target: { route },
       languages: ['en'],
-      ...(books ? { selection: { tabs: { shelf: 'works' }, filters: [filter] } } : {}),
+      ...(books ? { selection: { ...(reviews ? {} : { tabs: { shelf: 'works' } }), filters: [filter] } } : {}),
     };
 
     function pageRequest(body: ZonePageRequest, cursor?: string | null) {
@@ -332,7 +404,7 @@ test.each([
     }
 
     let initial: string | undefined;
-    if (books && mounted) {
+    if (books && mounted && !reviews) {
       const invalid: [ZonePageRequest['selection'], number][] = [
         [{ tabs: { shelf: 'missing' } }, 400],
         [{ filters: [filter] }, 400],
@@ -342,6 +414,42 @@ test.each([
         const answer = await mounted.handle(pageRequest({ ...body, selection: selection! }));
         expect(answer.status).toBe(status);
       }
+      // The selected list costs one read and one slot. The classification menu reserves one read
+      // and sixteen slots, even when only one label is available. Reach the identity check at the
+      // exact boundary, but reject an excess before validation or any native enumeration.
+      for (const { limits, extra } of [
+        { limits: Array.from({ length: 14 }, (_, i) => (i % 8) + 1), extra: 7 },
+        { limits: [24, 23, 22, 21, 19, 2], extra: 1 },
+      ]) {
+        for (const excess of [false, true]) {
+          const sizes = excess ? [...limits, extra] : limits;
+          configured = {
+            ...bookPage,
+            content: [
+              ...bookPage.content,
+              ...sizes.map((limit, index) => ({
+                type: 'TypeList',
+                props: {
+                  id: 'preview' + index,
+                  title: 'Preview',
+                  types: ['schema:Book'],
+                  sort: index < 8 ? 'name' : 'collections',
+                  limit,
+                },
+              })),
+            ],
+          };
+          const answer = await mounted.handle(
+            pageRequest({
+              ...body,
+              selection: { tabs: { shelf: 'works' }, filters: [{ ...filter, scheme: third }] },
+            }),
+          );
+          expect(answer.status).toBe(excess ? 422 : 404);
+          expect(await answer.json()).toMatchObject({ code: excess ? 'unsupported_query' : 'not_found' });
+        }
+      }
+      configured = bookPage;
       expect(nativeReads).toHaveLength(0);
     }
     if (mounted) {
@@ -358,6 +466,64 @@ test.each([
       const pending = await requestPage(initial);
       expect(pending.status).toBe(202);
       if (!('next' in pending.value)) throw new Error('Expected classification progress');
+      if (reviews) {
+        let cursor = pending.value.next;
+        // One excluded window, then two eligible reviews. Neither may expose partial results.
+        for (const expected of [[], [thread(100), thread(101)]]) {
+          const step = await requestPage(cursor);
+          expect(step.status).toBe(202);
+          expect(step.value).toEqual({ next: expect.any(String) });
+          if (!('next' in step.value)) throw new Error('Expected review progress');
+          const saved = Object.values((retained?.position as ZonePagePosition).reads).find(
+            (read) => read.reviews,
+          )!.reviews!;
+          expect(saved.retained).toEqual(
+            expected.map((threadId) => ({
+              threadId,
+              workId: first,
+              publishedAt: '2026-11-28T12:30:59.000001Z',
+            })),
+          );
+          expect(JSON.stringify(step.value)).not.toContain(saved.position);
+          expect(step.value.next).not.toBe(cursor);
+          cursor = step.value.next;
+        }
+        expect(seeks).toEqual([null, thread(99)]);
+        const mismatched = await mounted.handle(pageRequest({ target: body.target, languages: ['en'] }, cursor));
+        expect(mismatched.status).toBe(400);
+        expect(await mismatched.json()).toMatchObject({ code: 'invalid_cursor' });
+        expect(seeks).toEqual([null, thread(99)]);
+        withdrawn = true;
+        labels.set(first, 'Current title');
+        const complete = await requestPage(cursor);
+        if (complete.status !== 200 || !('reads' in complete.value)) throw new Error('Expected the review preview');
+        expect(seeks).toEqual([null, thread(99), thread(199)]);
+        const key = planReads(platformRegistry, complete.value.document, { subject: null }).nodes.feedback!;
+        expect(complete.value.reads[key]).toEqual({
+          status: 200,
+          body: {
+            entries: [101, 200, 201].map((index) => ({
+              threadId: thread(index),
+              workId: first,
+              publishedAt: '2026-11-28T12:30:59.000001Z',
+              author: 'Current byline',
+              workTitle: 'Current title',
+              excerpt: 'Current excerpt',
+            })),
+          },
+        });
+        labels.set(first, 'Title refreshed on return');
+        const reopened = await requestPage(cursor);
+        if (reopened.status !== 200 || !('reads' in reopened.value)) throw new Error('Expected the replayed preview');
+        expect(seeks).toEqual([null, thread(99), thread(199), thread(199)]);
+        expect(reopened.value.reads[key]!.body).toMatchObject({
+          entries: [101, 200, 201].map((index) => ({
+            threadId: thread(index),
+            workTitle: 'Title refreshed on return',
+          })),
+        });
+        return;
+      }
       const current = await requestPage(pending.value.next);
       if (current.status !== 200 || !('reads' in current.value)) throw new Error('Expected the selected list');
       expect(current.value.classifications).toEqual([{ ...filter, label: 'Family' }]);
@@ -459,5 +625,9 @@ test.each([
     mock.module('../../src/semantic/summaries.ts', () => originalSummaries);
     mock.module('../../src/zones/membership.ts', () => originalMembership);
     if (books) mock.module('../../src/zones/book-classification.ts', () => originalClassifications);
+    if (reviews) {
+      mock.module('../../src/content/review-discovery.ts', () => originalContent);
+      mock.module('../../src/access/account-discovery-source.ts', () => originalAccounts);
+    }
   }
 });

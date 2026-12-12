@@ -15,10 +15,11 @@ type FactProps = {
   link: WorkReadingLink;
 };
 
-export function GameFact(props: FactProps & { date: boolean; compact?: boolean }) {
+export function GameFact(props: FactProps & { date: boolean; compact?: boolean; evidenceFor?: string }) {
+  const value = <GameFactValue {...props} />;
   return (
-    <div className="space-y-2">
-      <GameFactValue {...props} />
+    <div className={props.evidenceFor ? 'grid min-w-0 items-baseline gap-x-4 @3xl/edition:grid-cols-2' : 'space-y-2'}>
+      {props.evidenceFor ? <div className="min-w-0 font-medium">{value}</div> : value}
       <GameEvidence {...props} />
     </div>
   );
@@ -60,7 +61,8 @@ export function GameEvidence({
   related,
   locale,
   link: Link,
-}: FactProps & { compact?: boolean | undefined }) {
+  evidenceFor,
+}: FactProps & { compact?: boolean | undefined; evidenceFor?: string }) {
   const reading = useWorkReading();
   const o = { locale: locale as never };
   const value = (snak: GameStatement | GameStatement['qualifiers'][number]) =>
@@ -86,8 +88,16 @@ export function GameEvidence({
           {m.release_fidelity_historical({}, o)}
         </p>
       ) : null}
-      <details data-slot="game-fact-evidence" className="min-w-0 border-t border-border pt-2 text-sm">
-        <NativeDisclosureSummary className="min-h-7 py-1 text-sm">
+      <details
+        data-slot="game-fact-evidence"
+        className={evidenceFor ? 'min-w-0 text-sm' : 'min-w-0 border-t border-border pt-2 text-sm'}
+      >
+        <NativeDisclosureSummary
+          aria-label={evidenceFor ? m.game_reader_evidence({}, o) + ' · ' + evidenceFor : undefined}
+          className={
+            evidenceFor ? 'content-center py-1 text-sm text-muted-foreground wrap-anywhere' : 'min-h-7 py-1 text-sm'
+          }
+        >
           {m.game_reader_evidence({}, o)}
         </NativeDisclosureSummary>
         <div className="min-w-0 space-y-3 border-t border-border bg-muted/20 p-3">

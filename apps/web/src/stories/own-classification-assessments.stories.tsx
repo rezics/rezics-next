@@ -238,9 +238,19 @@ export const Ready: StoryType = {
     const subject = canvas.getByRole('link', { name: 'The Left Hand of Darkness' });
     await expect(subject).toHaveAttribute('href', expect.stringContaining(`/subjects/${subjectId}/`));
     await expect(subject.getAttribute('href')).not.toContain('darkness');
+    const title = 'The Left Hand of Darkness · Science fiction';
+    const heading = canvas.getByRole('heading', { level: 2, name: title });
+    await expect(heading).toContainElement(subject);
+    await expect(within(heading).getByRole('link', { name: 'Science fiction' })).toBeVisible();
+    await expect(opener).toHaveAccessibleDescription(title);
     await userEvent.click(opener);
-    await expect(canvas.getByRole('region')).toHaveAccessibleName('The Left Hand of Darkness · Science fiction');
-    await userEvent.click(canvas.getByText(m.own_classifications_technical()));
+    const region = canvas.getByRole('region');
+    await expect(region).toHaveAccessibleName(title);
+    await expect(region).toHaveAttribute('aria-labelledby', heading.id);
+    const details = within(region).getByText(m.own_classifications_technical()).closest('summary')!;
+    details.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(details).toHaveFocus();
     await expect(canvas.getByText(m.subject_classification_assessment_provenance())).toBeVisible();
     await expect(canvas.getByRole('button', { name: m.subject_classification_assessment_withdraw() })).toBeVisible();
   },

@@ -17,6 +17,7 @@ export type EditionSelection = {
 
 /** A selection belongs to this exact admitted row object, never a release label or target ID. */
 export function EditionInspection({
+  panelId,
   selection,
   page,
   locale,
@@ -24,6 +25,7 @@ export function EditionInspection({
   link: Link,
   close,
 }: {
+  panelId: string;
   selection: EditionSelection;
   page: GameReaderReady;
   locale: string;
@@ -53,6 +55,7 @@ export function EditionInspection({
   return (
     <section
       ref={panel}
+      id={panelId}
       aria-labelledby={id}
       data-slot="game-edition-inspection"
       className="min-w-0 space-y-4 border-s-2 border-primary ps-4 [overflow-wrap:anywhere] sm:ps-5"
@@ -61,7 +64,7 @@ export function EditionInspection({
         ref={heading}
         tabIndex={-1}
         id={id}
-        className="font-semibold focus-visible:outline-2 focus-visible:outline-ring"
+        className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] font-semibold focus-visible:outline-2 focus-visible:outline-ring"
       >
         {m.game_reader_inspection({}, o)}
       </h4>
@@ -148,7 +151,7 @@ export function EditionInspection({
       )}
       <button
         type="button"
-        className={cn(buttonVariants({ variant: 'outline' }), action)}
+        className={cn(buttonVariants({ variant: 'outline' }), action, 'min-h-11 md:pointer-fine:min-h-8')}
         onClick={(event) => {
           if (!current()) return;
           const restore =

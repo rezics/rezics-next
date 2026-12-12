@@ -155,12 +155,19 @@ type Story = StoryObj<typeof meta>;
 async function capture(canvasElement: HTMLElement) {
   const panel = await within(canvasElement).findByRole('region', { name: m.draft_preview_title() });
   const controls = within(panel);
-  await userEvent.type(controls.getByRole('textbox', { name: m.draft_preview_address() }), recorded.subject.id);
-  await selectSharedOption(
-    controls.getByRole('combobox', { name: m.draft_preview_view() }),
-    presentationViewNames(getLocale()).details,
-  );
-  await userEvent.click(controls.getByRole('button', { name: m.draft_preview_capture() }));
+  const subject = controls.getByRole('textbox', { name: m.draft_preview_subject_id() });
+  await expect(subject).toHaveAccessibleDescription(m.draft_preview_subject_help());
+  await userEvent.type(subject, recorded.subject.id);
+  const view = controls.getByRole('combobox', { name: m.draft_preview_view() });
+  const details = presentationViewNames(getLocale()).details;
+  await selectSharedOption(view, details);
+  await expect(view).toHaveAttribute('aria-expanded', 'false');
+  await expect(view).toHaveTextContent(details);
+  const submit = controls.getByRole('button', { name: m.draft_preview_capture() });
+  await expect(submit).toBeEnabled();
+  submit.focus();
+  await expect(submit).toHaveFocus();
+  await userEvent.keyboard('{Enter}');
   return controls;
 }
 export const CapturedCompanion: Story = {
@@ -168,7 +175,10 @@ export const CapturedCompanion: Story = {
   render: () => <Connected />,
   play: async ({ canvasElement }) => {
     const controls = await capture(canvasElement);
-    await expect(controls.getByText('Captured companion')).toBeVisible();
+    await expect(await controls.findByText('Captured companion')).toBeVisible();
+    await expect(controls.getByText(m.draft_preview_success())).toBeVisible();
+    await expect(controls.getByText(m.draft_preview_not_publication())).toBeVisible();
+    await expect(controls.queryByText('Captured overview')).not.toBeInTheDocument();
     await expect(within(canvasElement).getByRole('heading', { name: m.presentation_preview_title() })).toBeVisible();
   },
 };
@@ -225,14 +235,14 @@ export const Denied: Story = {
   render: () => <Connected state="denied" />,
   play: async ({ canvasElement }) => {
     const controls = await capture(canvasElement);
-    await expect(controls.getByRole('alert')).toHaveTextContent(m.presentation_preview_denied());
+    await expect(await controls.findByRole('alert')).toHaveTextContent(m.draft_preview_native_refusal());
   },
 };
 export const Unavailable: Story = {
   render: () => <Connected state="unavailable" />,
   play: async ({ canvasElement }) => {
     const controls = await capture(canvasElement);
-    await expect(controls.getByRole('alert')).toHaveTextContent(m.presentation_preview_unavailable());
+    await expect(await controls.findByRole('alert')).toHaveTextContent(m.draft_preview_dependency_failure());
     await expect(controls.getByRole('button', { name: m.draft_preview_retry() })).toBeEnabled();
   },
 };
@@ -241,8 +251,11 @@ export const IdentityCorrection: Story = {
   play: async ({ canvasElement }) => {
     const controls = await capture(canvasElement);
     await userEvent.click(
-      controls.getByRole('button', { name: m.draft_preview_correct({ handle: 'current-account' }) }),
+      await controls.findByRole('button', { name: m.draft_preview_correct({ handle: 'current-account' }) }),
     );
-    await expect(controls.getByRole('textbox', { name: m.draft_preview_address() })).toHaveValue('current-account');
+    const account = controls.getByRole('textbox', { name: m.draft_preview_account() });
+    await expect(account).toHaveValue('current-account');
+    await expect(account).toHaveAccessibleDescription(m.draft_preview_account_help());
+    await expect(controls.getByRole('button', { name: m.draft_preview_recapture() })).toHaveFocus();
   },
 };
