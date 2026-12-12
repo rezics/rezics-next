@@ -309,7 +309,7 @@ test('authored document erasure', async () => {
     },
   };
   // Fresh tombstones at every run; committed document and owner-role histories already use indexed plans.
-  await seed(db, population, { from: 0, to: baseline });
+  await seed(db, population, { from: 0, to: baseline }, { maintenance: false });
   const report = await checkGrowth(db, {
     name: 'authored document erasure',
     rule: 'series',

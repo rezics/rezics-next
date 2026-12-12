@@ -185,6 +185,7 @@ test('reaction writes remain one point mutation with constant rows and statement
       },
     },
     { from: 0, to: 4096 },
+    { maintenance: false },
   );
   const report = await checkGrowth(f.db, {
     name: 'Reaction slot',

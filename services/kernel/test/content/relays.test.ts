@@ -600,14 +600,6 @@ test('checkGrowth measures actual deterministic native enqueue against same-part
           const source = await append(partition, [{ type: event.type, data }], db.pool);
           await effect.run(source.events[0]!);
         }
-        for (const relation of [
-          'core.outbox',
-          'core.consumer_checkpoint',
-          'content.media',
-          'dbos.workflow_status',
-          'dbos.workflow_input',
-        ])
-          await db.admin.query(`VACUUM (ANALYZE) ${relation}`);
       },
       async operation() {
         await effect.run(event);

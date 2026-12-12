@@ -113,8 +113,9 @@ async function reset(database: GrowthDatabase): Promise<void> {
 beforeAll(async () => {
   db = await openGrowthDatabase(databaseUrl);
   await reset(db);
-  await seed({ pool: db.pool, admin: db.admin }, checkpointBaseline, { from: 0, to: 8 * 4096 });
-  await seed({ pool: db.pool, admin: db.admin }, basePopulation, { from: 0, to: partitions.length });
+  // The first growth scale settles the baseline and its freshness trigger writes.
+  await seed(db, checkpointBaseline, { from: 0, to: 8 * 4096 }, { maintenance: false });
+  await seed(db, basePopulation, { from: 0, to: partitions.length }, { maintenance: false });
 });
 
 afterAll(async () => {

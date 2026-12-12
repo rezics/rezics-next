@@ -324,7 +324,7 @@ test('authored document read', async () => {
   });
   // Include both document storage and its semantic disclosure keys at the first
   // sample; background identities never replace the sampled document shape.
-  await seed(db, population(false), { from: 0, to: 2048 });
+  await seed(db, population(false), { from: 0, to: 2048 }, { maintenance: false });
   const report = await checkGrowth(db, {
     name: 'authored document read',
     rule: 'series',

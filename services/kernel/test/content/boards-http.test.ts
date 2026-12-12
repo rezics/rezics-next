@@ -378,9 +378,6 @@ test('checkGrowth proves the declared three-scale machine-independent bound', as
          FROM jsonb_to_recordset($1::jsonb) AS row(route integer,resource_id uuid,subject_id uuid,transaction_id uuid)`,
         [JSON.stringify(grants)],
       );
-      await database.admin.query(
-        'VACUUM (ANALYZE) community.realm,community.realm_revision,content.publication_policy,content.publication_policy_thread,content.thread,content.post,content.revision,access.resource_grant,access.resource_role_grant,access.resource_denial',
-      );
     },
     async operation() {
       const result = await get(path(place, { limit: '1', query: 'growthtoken' }));

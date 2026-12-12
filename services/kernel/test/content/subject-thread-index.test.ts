@@ -197,7 +197,7 @@ test('indexing one thread has constant rows and statements and logarithmic block
       };
     },
   };
-  await seed(db, population, { from: 0, to: 4096 });
+  await seed(db, population, { from: 0, to: 4096 }, { maintenance: false });
   await seed(
     db,
     {
@@ -222,6 +222,7 @@ test('indexing one thread has constant rows and statements and logarithmic block
       }),
     },
     { from: 0, to: 4096 },
+    { maintenance: false },
   );
   const scales: [number, number, number] = [8, 64, 512];
   let sequence = 1;
