@@ -1,4 +1,4 @@
-import { chooseSelectValue } from '../../select-option';
+import { chooseSelectOptionByName } from '../../select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { useMemo, useState } from 'react';
@@ -165,21 +165,30 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const urlLabel = () => pickText(definitions.release.properties['schema:url'].labels, getLocale()).text;
-async function fill(canvasElement: HTMLElement) {
-  const canvas = within(canvasElement);
-  await chooseSelectValue(
+type Canvas = ReturnType<typeof within>;
+
+async function enterOrganization(canvas: Canvas) {
+  await chooseSelectOptionByName(
     await canvas.findByRole('combobox', { name: m.catalogue_create_type() }),
-    'schema:Organization',
+    pickText(definitions.release.types['schema:Organization'].labels, getLocale()).text,
   );
   const language = canvas.getByRole('textbox', { name: m.catalogue_create_language() });
   await userEvent.clear(language);
   await userEvent.type(language, 'en');
   await userEvent.type(canvas.getByRole('textbox', { name: m.catalogue_create_label() }), 'Paper Lantern Studio');
-  await userEvent.click(canvas.getByRole('button', { name: m.people_profile_add_fact({ field: urlLabel() }) }));
-  const fact = within(canvas.getByRole('group', { name: urlLabel() }));
-  await userEvent.type(fact.getByRole('textbox', { name: m.correction_value() }), 'https://example.org/studio');
-  await userEvent.type(fact.getByRole('textbox', { name: m.relation_citation() }), 'https://example.org/credits');
-  return canvas;
+  return canvas.getByRole('button', { name: m.people_profile_add_fact({ field: urlLabel() }) });
+}
+
+function urlFields(canvas: Canvas) {
+  const group = canvas.getByRole('group', { name: urlLabel() });
+  const fact = within(group);
+  const valueSection = fact.getByRole('heading', { name: m.correction_value() }).closest('section')!;
+  const reference = fact.getByRole('group', { name: `${m.correction_references()} 1` });
+  return {
+    group,
+    value: within(valueSection).getByRole('textbox', { name: m.correction_url() }),
+    citation: within(reference).getByRole('textbox', { name: m.correction_url() }),
+  };
 }
 async function assertPeopleTarget(target: HTMLElement, region: HTMLElement, canvasElement: HTMLElement) {
   const document = canvasElement.ownerDocument;
@@ -199,15 +208,16 @@ async function assertPeopleTarget(target: HTMLElement, region: HTMLElement, canv
 }
 async function fillAndAssertOwnedControls(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
-  const main = canvas.getByRole('main');
-  const credit = within(canvas.getByRole('heading', { name: m.people_profile_credit() }).closest('section')!);
+  const main = await canvas.findByRole('main');
+  const heading = await within(main).findByRole('heading', { name: m.people_profile_credit() });
+  const creditSection = heading.closest('section')!;
+  const credit = within(creditSection);
   const work = credit.getByRole('link', { name: 'Lantern Songs' });
   const relations = credit.getByRole('link', { name: m.relation_title() });
   await expect(work.tagName).toBe('A');
   await expect(work).toHaveAttribute('href', expect.stringContaining(peopleWorkId));
   await expect(relations.tagName).toBe('A');
   await expect(relations).toHaveAttribute('href', expect.stringContaining('/relation-edit'));
-  const creditSection = credit.getByRole('heading', { name: m.people_profile_credit() }).closest('section')!;
   await assertPeopleTarget(work, creditSection, canvasElement);
   await assertPeopleTarget(relations, creditSection, canvasElement);
 
@@ -218,15 +228,7 @@ async function fillAndAssertOwnedControls(canvasElement: HTMLElement) {
   const focusStyle = view.getComputedStyle(relations);
   await expect(focusStyle.outlineWidth !== '0px' || focusStyle.boxShadow !== 'none').toBe(true);
 
-  await chooseSelectValue(
-    await canvas.findByRole('combobox', { name: m.catalogue_create_type() }),
-    'schema:Organization',
-  );
-  const language = canvas.getByRole('textbox', { name: m.catalogue_create_language() });
-  await userEvent.clear(language);
-  await userEvent.type(language, 'en');
-  await userEvent.type(canvas.getByRole('textbox', { name: m.catalogue_create_label() }), 'Paper Lantern Studio');
-  const add = canvas.getByRole('button', { name: m.people_profile_add_fact({ field: urlLabel() }) });
+  const add = await enterOrganization(canvas);
   await expect(add).toHaveAttribute('type', 'button');
   const initial = canvas.getByRole('heading', { name: m.people_profile_initial() }).closest('section')!;
   await assertPeopleTarget(add, initial, canvasElement);
@@ -236,15 +238,13 @@ async function fillAndAssertOwnedControls(canvasElement: HTMLElement) {
   await expect(addFocusStyle.outlineWidth !== '0px' || addFocusStyle.boxShadow !== 'none').toBe(true);
   await userEvent.keyboard('{Enter}');
 
-  const group = canvas.getByRole('group', { name: urlLabel() });
-  const fact = within(group);
-  const remove = fact.getByRole('button', { name: m.people_profile_remove_fact() });
-  const citation = fact.getByRole('textbox', { name: m.relation_citation() });
+  const { group, value, citation } = urlFields(canvas);
+  const remove = within(group).getByRole('button', { name: m.people_profile_remove_fact() });
+  await expect(value).toHaveFocus();
   await expect(remove).toHaveAttribute('type', 'button');
   await expect(citation).toHaveAttribute('type', 'url');
   await assertPeopleTarget(remove, group, canvasElement);
   await assertPeopleTarget(citation, group, canvasElement);
-  const value = fact.getByRole('textbox', { name: m.correction_value() });
   const longUrl = `https://example.org/${'studio-credit/'.repeat(8)}source`;
   await userEvent.type(value, longUrl);
   await userEvent.type(citation, longUrl);
@@ -253,16 +253,30 @@ async function fillAndAssertOwnedControls(canvasElement: HTMLElement) {
   await expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth + 1);
   return canvas;
 }
-async function submit(canvasElement: HTMLElement) {
-  const canvas = await fill(canvasElement);
+async function reviewAndSubmit(canvas: Canvas) {
+  const submit = canvas.getByRole('button', { name: m.catalogue_create_submit() });
+  submit.focus();
+  await userEvent.keyboard('{Enter}');
+  const review = await canvas.findByRole('region', { name: m.people_profile_review_title() });
+  await expect(review).toHaveTextContent('schema:Organization');
+  await expect(within(review).getByText('Paper Lantern Studio')).toHaveAttribute('lang', 'en');
+  await expect(canvas.queryByRole('link', { name: m.catalogue_create_open() })).not.toBeInTheDocument();
   await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_submit() }));
+}
+async function submit(canvasElement: HTMLElement) {
+  const canvas = within(canvasElement);
+  await userEvent.click(await enterOrganization(canvas));
+  const { value, citation } = urlFields(canvas);
+  await userEvent.type(value, 'https://example.org/studio');
+  await userEvent.type(citation, 'https://example.org/credits');
+  await reviewAndSubmit(canvas);
   return canvas;
 }
 export const Create: Story = {
   globals: {},
   play: async ({ canvasElement }) => {
     const canvas = await fillAndAssertOwnedControls(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_submit() }));
+    await reviewAndSubmit(canvas);
     await expect(await canvas.findByRole('link', { name: m.catalogue_create_open() })).toHaveAttribute(
       'href',
       `/${getLocale()}/subjects/${peopleCreatedId}/paper-lantern-studio`,
@@ -328,9 +342,9 @@ export const UncertainSubmit: Story = {
     const canvas = await submit(canvasElement);
     await expect(await canvas.findByText(m.catalogue_create_uncertain())).toBeVisible();
     await expect(canvas.getByRole('textbox', { name: m.catalogue_create_label() })).toBeDisabled();
-    await expect(
-      within(canvas.getByRole('group', { name: urlLabel() })).getByRole('textbox', { name: m.correction_value() }),
-    ).toBeDisabled();
+    const { value, citation } = urlFields(canvas);
+    await expect(value).toBeDisabled();
+    await expect(citation).toBeDisabled();
     await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_retry() }));
     await expect(await canvas.findByRole('link', { name: m.catalogue_create_open() })).toBeVisible();
   },

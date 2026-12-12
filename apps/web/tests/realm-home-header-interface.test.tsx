@@ -72,7 +72,7 @@ async function load(state: State = 'available', suppliedDescription = descriptio
           rules: { state: 'unavailable', value: null },
         }
       : state === 'no-images'
-        ? configured
+        ? { avatar: configured.avatar, banner: configured.banner, rules: configured.rules }
         : {
             avatar: {
               state: 'available',
