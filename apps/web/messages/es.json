@@ -12296,6 +12296,7 @@
   "rwguilder_jump": "Ir a la definición actual",
   "rwguilder_no_match": "Ningún campo coincide con este filtro.",
   "rwhistref_link": "Enlace a la revisión {revision}",
+  "rwidentitypattern_unavailable": "Detalles no disponibles",
   "rwimportsteps_apply_unknown": "Revisión recibida. Puede que ya se hayan guardado algunos cambios. Quédate aquí y repite solo el intento original.",
   "rwimportsteps_checked": "Comprobación de conflictos terminada. Revisa los registros aptos en el paso 3.",
   "rwimportsteps_complete": "Selección procesada. Consulta los resultados en el paso 4 antes de iniciar otra recuperación.",
