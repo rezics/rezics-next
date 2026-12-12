@@ -4,6 +4,7 @@ import { useState, type MouseEvent } from 'react';
 import { CopyEditionPicker } from '../copy-edition-picker';
 import { m } from '../../paraglide/messages.js';
 import { actionClass } from '../private-export/controls';
+import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { EvidenceDetails } from '../archive-progress-recovery/review';
 import { sectionLabel } from '../archive-entry-recovery/presentation';
 import {
@@ -14,20 +15,19 @@ import {
   type RecoveryOccurrence,
   type RecoveryOccurrencesPage,
   type RecoveryReview,
-  type RecoveryPresentationChoice,
   type RecoveryPresentationEvidence,
 } from './contract';
-import { RecoveryPresentationChoices } from './presentation';
+import { RecoveryPresentationChoices, RecoverySealedPresentation } from './presentation';
 import { canSelectOccurrence, selectionLimitReached, type OccurrenceSelection } from './selection';
 import { NativeCheckbox } from '@rezics/ui/native-checkbox';
 import { Button } from '@rezics/ui/shadcn/button';
 
 function Coverage({ page }: { page: RecoveryCollectionsPage }) {
   return (
-    <section className="grid gap-3" aria-labelledby="recovery-coverage-title">
-      <h2 id="recovery-coverage-title" className="text-lg font-semibold">
+    <details className="min-w-0 space-y-3 border-t pt-3">
+      <LibraryDisclosureSummary className="font-medium">
         {m.library_archive_recovery_coverage_title()}
-      </h2>
+      </LibraryDisclosureSummary>
       <p>{m.library_archive_recovery_coverage_scope()}</p>
       {page.manifest ? (
         <p className="text-sm">{m.library_archive_recovery_manifest_rows({ rows: page.manifest.rows })}</p>
@@ -51,7 +51,7 @@ function Coverage({ page }: { page: RecoveryCollectionsPage }) {
       </ul>
       <p className="text-sm text-muted-foreground">{m.library_archive_recovery_omissions()}</p>
       <EvidenceDetails value={{ manifest: page.manifest, coverage: page.coverage }} />
-    </section>
+    </details>
   );
 }
 
@@ -116,16 +116,12 @@ export function ArchiveCollectionChooser({
   onNext: (cursor: string, event: MouseEvent<HTMLButtonElement>) => void;
 }) {
   return (
-    <div className="grid gap-6 xl:grid-cols-[minmax(16rem,0.8fr)_minmax(0,1.5fr)]">
-      <Coverage page={page} />
+    <div className="grid min-w-0 gap-4">
       <section className="grid gap-4" aria-labelledby="recovery-collections-title">
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <div className="grid gap-1">
-            <h2 id="recovery-collections-title" tabIndex={-1} className="text-lg font-semibold">
-              {m.library_archive_recovery_collections_title()}
-            </h2>
-            <p className="text-sm text-muted-foreground">{m.library_archive_recovery_collection_window()}</p>
-          </div>
+          <h2 id="recovery-collections-title" tabIndex={-1} className="text-lg font-semibold">
+            {m.library_archive_recovery_collections_title()}
+          </h2>
           <div className="flex flex-wrap gap-2">
             {canPrevious ? (
               <Button variant="outline" className={actionClass} type="button" disabled={busy} onClick={onPrevious}>
@@ -162,6 +158,7 @@ export function ArchiveCollectionChooser({
           </p>
         )}
       </section>
+      <Coverage page={page} />
     </div>
   );
 }
@@ -341,39 +338,6 @@ function subjectSources(selected: OccurrenceSelection): string[] {
   ].sort();
 }
 
-function presentationSourceText(source: RecoveryPresentationChoice['source']): string {
-  switch (source) {
-    case 'mixed':
-      return m.library_archive_recovery_presentation_source_mixed();
-    case 'archived':
-      return m.library_archive_recovery_presentation_source_archived();
-    case 'alternative':
-      return m.library_archive_recovery_presentation_source_alternative();
-    case null:
-      return m.library_archive_recovery_presentation_source_unreviewed();
-  }
-}
-
-function SealedPresentationChoice({ choice }: { choice: RecoveryPresentationChoice }) {
-  return (
-    <section className="grid min-w-0 gap-3" data-recovery-presentation="sealed">
-      <h4 className="font-semibold">{m.library_archive_recovery_presentation_sealed()}</h4>
-      <dl className="grid min-w-0 gap-2 text-sm sm:grid-cols-2">
-        <div className="grid min-w-0 gap-1">
-          <dt className="font-medium">{m.library_archive_recovery_presentation_kind()}</dt>
-          <dd className="h-auto [overflow-wrap:anywhere]">{choice.kind ?? m.library_collection_mixed_label()}</dd>
-        </div>
-        <div className="grid min-w-0 gap-1">
-          <dt className="font-medium">{m.library_archive_recovery_presentation_source()}</dt>
-          <dd>{presentationSourceText(choice.source)}</dd>
-        </div>
-      </dl>
-      <p className="text-sm text-muted-foreground">{m.library_archive_recovery_presentation_sealed_help()}</p>
-      <EvidenceDetails value={choice} title={m.library_archive_progress_exact()} />
-    </section>
-  );
-}
-
 export function ArchiveRecoveryReview({
   collection,
   selected,
@@ -419,12 +383,12 @@ export function ArchiveRecoveryReview({
             <dt className="font-medium">{m.library_archive_recovery_title_label()}</dt>
             <dd className="h-auto break-words">{collection.title || m.library_archive_recovery_untitled()}</dd>
           </div>
-          <div className="grid gap-1 sm:col-span-2">
-            <dt className="font-medium">{m.library_archive_recovery_description_label()}</dt>
-            <dd className="h-auto whitespace-pre-wrap break-words">
-              {collection.description || m.library_archive_recovery_no_description()}
-            </dd>
-          </div>
+          {collection.description ? (
+            <div className="grid gap-1 sm:col-span-2">
+              <dt className="font-medium">{m.library_archive_recovery_description_label()}</dt>
+              <dd className="whitespace-pre-wrap break-words">{collection.description}</dd>
+            </div>
+          ) : null}
           <div className="grid gap-1">
             <dt className="font-medium">{m.library_archive_recovery_selected_label()}</dt>
             <dd>
@@ -507,7 +471,7 @@ export function ArchiveRecoveryReview({
       {review ? (
         <div className="grid min-w-0 gap-3 border-t pt-5">
           <h3 className="font-semibold">{m.library_archive_recovery_native_review_title()}</h3>
-          {review.review ? <SealedPresentationChoice choice={review.review.presentation} /> : null}
+          {review.review ? <RecoverySealedPresentation choice={review.review.presentation} /> : null}
           <p>
             {review.completeMembership
               ? m.library_archive_recovery_membership_complete()
