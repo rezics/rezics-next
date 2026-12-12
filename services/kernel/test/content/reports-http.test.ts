@@ -32,7 +32,13 @@ const tokens = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(48)]]) }
 const receiptKeys = testReceiptKeys();
 const secret = 'report-http-test-budget-secret-at-least-32-bytes';
 const reportEvent = 'com.rezics.content.report.created.v1';
-const paths = ['/v1/reports/{id}', ...['boards', 'threads', 'posts'].map((kind) => `/v1/${kind}/{id}/reports`)];
+const paths = [
+  '/v1/reports/{id}',
+  '/v1/realms/{realmId}/reports',
+  '/v1/publication-places/{placeId}/reports',
+  '/v1/threads/{id}/reports',
+  '/v1/posts/{id}/reports',
+];
 
 // This emulates remote Siteverify transport. Only opaque, one-use provider tokens
 // succeed; JSON booleans never enter the trusted verifier contract.
@@ -91,12 +97,16 @@ test('report routes publish closed schemas, shared report cost, actions and prob
         document.components.schemas,
       ),
     ).toBe(true);
+  expect(document.paths['/v1/boards/{id}/reports']).toBeUndefined();
+  expect(document.paths['/v1/audiences/{id}/reports']).toBeUndefined();
   for (const path of paths) {
     const get = document.paths[path]?.get;
     expect(get).toBeDefined();
     expect(get?.['x-action']).toBe(path === '/v1/reports/{id}' ? 'account:read' : 'moderation:read_reports');
-    if (path === '/v1/reports/{id}')
-      expect(get?.description).toContain('Moderators retain report inspection through moderation:read_reports');
+    if (path === '/v1/reports/{id}') {
+      expect(get?.description).toContain('view=reporter');
+      expect(get?.description).toContain('moderation:read_reports');
+    }
     expect(get?.['x-rate-limit']).toBeUndefined();
     expect(get?.security).toEqual([{ bearerAuth: [] }]);
     expect(
@@ -259,7 +269,7 @@ describe('real migrated report HTTP and shared admission', () => {
         PLATFORM_RESOURCE.id,
         grantor,
         randomUUID(),
-        [ 'realm:create', 'subject:create', 'subject:read', 'statement:propose'],
+        ['realm:create', 'subject:create', 'subject:read', 'statement:propose'],
       ],
     );
     const grantorBearer = await issue(grantor);
@@ -359,7 +369,6 @@ describe('real migrated report HTTP and shared admission', () => {
       'POST',
       '/v1/realms',
       {
-
         title,
         summary: `${title} summary`,
         visibility: 'public',
