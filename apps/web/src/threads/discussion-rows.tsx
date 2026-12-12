@@ -10,7 +10,7 @@ import { Byline } from './byline';
 import type { DiscussionPage } from './publication-discussions';
 import { threadLocation } from './thread-href';
 
-function QuestionStatus({ status }: { status: BoardQuestionStatus }) {
+export function QuestionStatus({ status }: { status: BoardQuestionStatus }) {
   const answered = status === 'answered';
   const Icon = answered ? CircleCheckIcon : MessageCircleQuestionIcon;
   return (
