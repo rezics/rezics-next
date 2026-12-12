@@ -168,3 +168,91 @@ test('a BookFeed tab renders the exact review alongside its independent scoped W
   expect(origin.pathname).toBe('/zh-Hant/zones/' + zoneId + '/subjects/' + work);
   expect(parseZoneVisit(origin.searchParams.get('via')!)?.focus).toBe('reviews.' + work + '.' + concept);
 });
+
+function feedCard(order: string, facts: Record<string, unknown>[], locale = 'zh-Hant') {
+  const feed = {
+    type: 'BookFeed',
+    props: { id: 'chart', title: { en: 'Book chart' }, order, limit: 4, source: 'works' },
+  };
+  const entries = facts.map((fact, index) => {
+    const id = index === 0 ? work : concept;
+    const summary = {
+      id,
+      type: 'schema:Book',
+      types: ['schema:Book'],
+      label: { value: index === 0 ? '歸途' : '春曉', language: 'zh-Hant' },
+      creativeWork: true,
+      cover: null,
+    };
+    return { id, summary, ...fact };
+  });
+  const document = render(
+    {
+      ...page,
+      document: { ...page.document, content: [...page.document.content, feed] },
+      reads: { ...page.reads, r1: { status: 200, body: { entries } } },
+    },
+    { ...visit, locale },
+  );
+  return document.querySelector('[data-book-section="chart"]')!;
+}
+
+test('Book cards keep first listing, main-story start and completion dates distinct across locales', () => {
+  const listedAt = '2026-10-02T00:00:00.000001Z';
+  const startedAt = '2026-10-01T23:59:59Z';
+  const completionDay = { year: 2024, month: 2, day: 29 };
+  const listed = feedCard('new', [{ listedAt, startedAt }]);
+  expect(listed.textContent).toContain('首次上架');
+  expect(listed.querySelector('time')?.getAttribute('datetime')).toBe(listedAt);
+  expect(listed.textContent).not.toContain('開始連載');
+  const serial = feedCard('newSerials', [{ startedAt, chapterCount: 1234 }, { startedAt }]);
+  const cards = serial.querySelectorAll('[data-slot="cover-card-secondary"]');
+  expect(cards).toHaveLength(2);
+  expect(cards[0]!.textContent).toContain('開始連載');
+  expect(cards[0]!.querySelector('time')?.getAttribute('datetime')).toBe(startedAt);
+  expect(cards[0]!.textContent).toContain('1,234 章');
+  expect(cards[1]!.textContent).not.toContain('章');
+  expect(feedCard('newSerials', [{ startedAt, chapterCount: 1 }], 'en').textContent).toContain('1 chapter');
+  const complete = feedCard('recentlyCompleted', [{ completionDay, startedAt }], 'en');
+  expect(complete.querySelector('time')?.getAttribute('datetime')).toBe('2024-02-29');
+  expect(complete.textContent).toContain('February 29, 2024');
+  expect(complete.textContent).toContain('Completed');
+});
+
+test('Top-Rated Completed shows the published Global mean and count, including a real zero, without rescaling votes', () => {
+  const scale = { min: 0, max: 20, displayStep: 1 };
+  const chart = feedCard('topRatedCompleted', [
+    { rating: { mean: 0, count: 5, scale } },
+    { rating: { mean: 8.375, count: 1203, scale } },
+  ]);
+  const cards = chart.querySelectorAll('[data-slot="cover-card-secondary"]');
+  expect(cards).toHaveLength(2);
+  expect(cards[0]?.textContent).toContain('0 分（滿分 10 分）');
+  expect(cards[0]?.textContent).toContain('Global · 5 個評分');
+  expect(cards[1]?.textContent).toContain('8.375 分（滿分 10 分）');
+  expect(cards[1]?.textContent).toContain('Global · 1,203 個評分');
+  const target = new URL(chart.querySelector('a')!.getAttribute('href')!, 'https://example.org');
+  expect(parseZoneVisit(target.searchParams.get('via')!)?.focus).toBe('chart.' + work);
+});
+
+test('invalid evidence cannot turn a partial Book order into a successful chart or an empty result', () => {
+  const listedAt = '2026-10-01T00:00:00Z';
+  const scale = { min: 0, max: 20, displayStep: 1 };
+  const rating = { mean: 9, count: 5, scale };
+  for (const chart of [
+    feedCard('new', [{ listedAt }, { listedAt: '2026-02-30T00:00:00Z' }]),
+    feedCard('newSerials', [{ startedAt: listedAt, chapterCount: 0 }]),
+    feedCard('recentlyCompleted', [{ completionDay: { year: 2026, month: 2 } }]),
+    feedCard('topRatedCompleted', [{ rating }, { rating: { ...rating, mean: null, score: 9 } }]),
+    feedCard('topRatedCompleted', [{ rating: { ...rating, count: 4 } }]),
+    feedCard('topRatedCompleted', [{ rating: { ...rating, mean: 11 } }]),
+    feedCard('topRatedCompleted', [{ rating: { ...rating, scale: null } }]),
+  ]) {
+    expect(chart.querySelector('[data-page-read-state="unavailable"]')).not.toBeNull();
+    expect(chart.querySelector('[data-slot="cover-card-title"]')).toBeNull();
+    expect(chart.querySelector('[data-slot="retry"]')?.getAttribute('href')).toBe(zoneVisitHref(visit));
+  }
+  const empty = feedCard('new', []);
+  expect(empty.querySelector('[data-page-read-state]')).toBeNull();
+  expect(empty.querySelector('p')?.textContent).toBeTruthy();
+});

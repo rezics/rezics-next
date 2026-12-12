@@ -122,6 +122,13 @@ curated occurrences and Rating. Label a reporting window in the reader's locale.
 | Top-Rated Completed | Completed serial works in B with an eligible current native ranking score | Published mean, scale and vote count under Rating rules |
 | Popular Completed | Completed serial works in B ordered by the Popular measure, regardless of rating or date | Same evidence as Popular |
 
+The [configured work cards](../apps/web/src/zones/book-feed-caption.tsx) show the ordered fact returned
+with each work. Preserve the UTC day of a listing or serial start and the recorded Gregorian completion
+day. Omit an unknown chapter count. For Top-Rated Completed, use the published [Global mean and vote
+count](../services/kernel/src/rating/README.md#question-and-public-figure-presentation) on the 0–10 display
+scale. A zero mean is valid. Keep native vote units and the ordering score out of the caption. An incomplete
+ordered response offers a retry at the same selection. A successful empty list retains its empty state.
+
 ### Classification, coverage and readership
 
 `POST /v1/subjects:facets` returns property, values with labels, per-property continuation and

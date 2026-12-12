@@ -15,6 +15,7 @@ import { m } from '../paraglide/messages.js';
 import { BookChapterTarget, BookReviewTarget, type BookChapterDestination } from './book-targets';
 import { isLocale, type Locale } from '../paraglide/runtime.js';
 import { Check } from 'lucide-react';
+import { bookFeedCaption } from './book-feed-caption';
 import { isZoneSubjectId } from './destinations';
 import type { ReceivedZonePage } from './receive';
 import { bookFilterHref, bookTabHref, matchesBookFilter, zoneMemberHref, zoneVisitHref, type ZoneVisit } from './visit';
@@ -465,7 +466,11 @@ function BookFeed(props: Record<string, unknown>) {
   const { entries } = slot.body;
   const { read } = slot;
   if (read.kind !== 'bookFeed' || read.order !== props.order || !Array.isArray(entries) || entries.length > read.limit)
-    return null;
+    return <PageReadState failure={{}} locale={locale} href={zoneVisitHref(visit)} />;
+  const caption =
+    read.order === 'recentReviews' || read.order === 'updated' || read.order === 'latestChapters'
+      ? undefined
+      : bookFeedCaption(read.order, locale);
   const rows = entries
     .map((row) => {
       if (!isRecord(row)) return null;
@@ -517,9 +522,12 @@ function BookFeed(props: Record<string, unknown>) {
           </li>
         );
       }
+      const evidence = caption?.(row);
+      if (!evidence) return null;
       return (
         <li key={work.workId} className="min-w-0">
           <CoverCard
+            secondary={evidence}
             href={workHref(context, node, work.workId)}
             title={work.title}
             titleLang={work.lang}
@@ -545,7 +553,9 @@ function BookFeed(props: Record<string, unknown>) {
       <SectionHeading id={node + '-title'} lang={title.lang}>
         {title.text}
       </SectionHeading>
-      {rows.length ? (
+      {rows.length !== entries.length ? (
+        <PageReadState failure={{}} locale={locale} href={zoneVisitHref(visit)} />
+      ) : rows.length ? (
         <ol
           className={cn(
             'grid min-w-0 gap-4 wrap-anywhere',
@@ -556,8 +566,6 @@ function BookFeed(props: Record<string, unknown>) {
         >
           {rows}
         </ol>
-      ) : entries.length ? (
-        <PageReadState failure={{}} locale={locale} href={zoneVisitHref(visit)} />
       ) : (
         <p>{m.public_read_empty({}, { locale })}</p>
       )}
