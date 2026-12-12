@@ -503,7 +503,7 @@ function watchMedia(page: Page) {
 }
 async function chooseImage(page: Page, alt: string) {
   await page.locator('main').getByRole('button', { name: 'Image', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Image' });
+  const dialog = page.getByRole('dialog', { name: 'Insert image' });
   await dialog.getByLabel('Choose image file').setInputFiles({ name: 'chart.png', mimeType: 'image/png', buffer: png });
   await dialog.getByLabel('Alt text').fill(alt);
   await dialog.getByRole('button', { name: 'Insert image' }).click();

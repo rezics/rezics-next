@@ -207,6 +207,17 @@ async function mountPage(initial: PageConfig) {
       await user.tab();
     });
   };
+  const button = (name: string) =>
+    [...document.querySelectorAll<HTMLButtonElement>('button')].find(
+      (node) => (node.getAttribute('aria-label') ?? node.textContent)?.trim() === name,
+    )!;
+  const attach = async (name: string) => {
+    await act(async () => user.click(button(m.editor_image())));
+    const fileInput = () => document.querySelector<HTMLInputElement>('[role="dialog"] input[type="file"]');
+    await settle(() => !!fileInput());
+    await act(async () => user.upload(fileInput()!, new File(['png'], name, { type: 'image/png' })));
+    await act(async () => user.click(button(m.editor_insert_image())));
+  };
   const submit = async () => {
     // Dispatch does not await the retained deferred transport; the test settles that gate explicitly.
     await act(async () => {
@@ -259,6 +270,8 @@ async function mountPage(initial: PageConfig) {
     render,
     settle,
     fill,
+    attach,
+    button,
     submit,
     choose,
     go,
@@ -390,7 +403,9 @@ test('same-turn session away and back retires late review reads, writes and thei
       } as Awaited<ReturnType<typeof startThread>>);
       await Promise.resolve();
     });
-    await page.settle(() => page.host.querySelector('[role="alert"]') !== null);
+    expect(page.title()).toBeNull();
+    expect(page.editor()).toBeNull();
+    expect(page.host.textContent).not.toContain('Private subject');
     expect(page.host.querySelector('[role="checkbox"]')).toBeNull();
     expect(page.window.document.cookie).not.toContain('rezics_draft_key=');
     expect(page.navigation).toEqual([]);
@@ -431,7 +446,7 @@ test('preset navigation and Back/Forward preserve a draft on Stay and replace it
     });
     await page.settle(
       () =>
-        !!page.host.querySelector('[role="img"][aria-label="Draft chart"]') &&
+        !!page.host.querySelector('img[alt="Draft chart"], [role="img"][aria-label="Draft chart"]') &&
         page.host.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled === false,
     );
     const original = { title: page.title(), body: page.editor()!.innerHTML };
@@ -657,60 +672,51 @@ test('mounted future-thread attachments retain recovery only until the admitted 
     visible: true,
   });
   const reservations: { body: Record<string, unknown>; key: string | null }[] = [];
-  let first = true;
+  let mediaId = id(84);
   let lose = true;
   const transport = spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
     if (init?.method === 'POST') {
       const body = JSON.parse(String(init.body));
       reservations.push({ body, key: new Headers(init.headers).get('idempotency-key') });
-      if (body.newThread) {
-        if (!first) return Response.json({}, { status: 409 });
-        first = false;
-      } else if (lose) {
+      if (body.newThread && reservations.length > 1) return Response.json({}, { status: 409 });
+      if (!body.newThread && lose) {
         lose = false;
         throw new Error('lost reservation');
       }
+      if (!body.newThread) mediaId = id(86);
       return Response.json({
-        media: { id: id(84), containerId: id(85), state: 'reserved', mediaType: 'image/png', byteCount: 3 },
+        media: { id: mediaId, containerId: id(85), state: 'reserved', mediaType: 'image/png', byteCount: 3 },
       });
     }
     if (init?.method === 'PUT') return new Response(null, { status: 204 });
     return Response.json({
-      media: { id: id(84), containerId: id(85), state: 'available', mediaType: 'image/png', byteCount: 3 },
+      media: { id: mediaId, containerId: id(85), state: 'available', mediaType: 'image/png', byteCount: 3 },
     });
   });
-  const button = (name: string) =>
-    [...document.querySelectorAll<HTMLButtonElement>('button')].find((node) => node.textContent?.trim() === name)!;
-  const attach = async (name: string) => {
-    await act(async () => page.user.click(button(page.m.editor_image())));
-    await page.settle(() => !!document.querySelector('input[type="file"]'));
-    await act(async () =>
-      page.user.upload(
-        document.querySelector<HTMLInputElement>('input[type="file"]')!,
-        new File(['png'], name, { type: 'image/png' }),
-      ),
-    );
-    await act(async () => page.user.click(button(page.m.editor_insert_image())));
-  };
+  const { attach, button } = page;
   try {
     await page.render();
     await page.fill('Draft title', 'Keep this writing through recovery.');
     await attach('first.png');
-    await page.settle(() => reservations.length === 1 && page.host.querySelector('[role="img"]') !== null);
+    await page.settle(() => reservations.length === 1 && !!page.editor()?.querySelector('img, [role="img"]'));
     await attach('second.png');
     await page.settle(() => !!button(page.m.editor_retry_upload()));
     expect(page.title()?.value).toBe('Draft title');
     await act(async () => page.user.click(button(page.m.editor_retry_upload())));
-    await page.settle(() => reservations.length === 3);
-    expect(reservations[1]!.body).toMatchObject({ containerId: id(85) });
-    expect(reservations[2]).toEqual(reservations[1]);
+    await page.settle(() => reservations.length === 4);
+    const [first, conflict, lost, retry] = reservations;
+    expect(first!.body.newThread).toEqual({ placeId: id(81), subjectId: id(82), idempotencyKey: id(83) });
+    expect(conflict!.body.newThread).toEqual(first!.body.newThread);
+    expect(lost!.body).toMatchObject({ containerId: id(85) });
+    expect(lost!.key).not.toBe(conflict!.key);
+    expect(retry).toEqual(lost);
     await act(async () => page.updateConfig((current) => ({ ...current, visible: false })));
     await act(async () => page.updateConfig((current) => ({ ...current, visible: true })));
     await page.settle(() => !!page.editor());
     await attach('new-visit.png');
-    await page.settle(() => reservations.length === 4);
-    expect(reservations[3]!.body).toHaveProperty('newThread');
-    expect(reservations[3]!.body).not.toHaveProperty('containerId');
+    await page.settle(() => reservations.length === 5);
+    expect(reservations[4]!.body).toHaveProperty('newThread');
+    expect(reservations[4]!.body).not.toHaveProperty('containerId');
   } finally {
     transport.mockRestore();
     await page.dispose();
@@ -746,23 +752,11 @@ test('retired page attachments ignore late reservation stages after departure an
         media: { id: id(104), containerId: id(105), state: 'available', mediaType: 'image/png', byteCount: 3 },
       });
     });
-    const button = (name: string) =>
-      [...page.host.querySelectorAll<HTMLButtonElement>('button')].find((node) => node.textContent?.trim() === name)!;
-    const attach = async () => {
-      await act(async () => page.user.click(button(page.m.editor_image())));
-      const panel = page.host.querySelector('[role="dialog"]')!;
-      await act(async () =>
-        page.user.upload(
-          panel.querySelector<HTMLInputElement>('input[type="file"]')!,
-          new File(['png'], 'same.png', { type: 'image/png' }),
-        ),
-      );
-      await act(async () => page.user.click(button(page.m.editor_insert_image())));
-    };
+    const { button } = page;
     try {
       await page.render();
       await page.fill('Current draft', 'Keep until accepted departure.');
-      await attach();
+      await page.attach('same.png');
       await page.settle(() => posts === 1);
       const staleRemove = button(page.m.editor_dismiss_upload());
       if (reason === 'departure') {
@@ -787,12 +781,12 @@ test('retired page attachments ignore late reservation stages after departure an
         await Promise.resolve();
       });
       expect(puts).toBe(0);
-      expect(page.host.querySelector('[role="img"]')).toBeNull();
+      expect(page.editor()?.querySelector('img, [role="img"]') ?? null).toBeNull();
       if (reason !== 'departure') await page.go(`/en/realms/${id(101)}/discussions`);
       await page.go(publicationPath(id(101), id(102)));
       await page.settle(() => !!page.editor());
-      await attach();
-      await page.settle(() => page.host.querySelector('[role="img"]') !== null);
+      await page.attach('same.png');
+      await page.settle(() => !!page.editor()?.querySelector('img, [role="img"]'));
       expect(posts).toBe(2);
       expect(puts).toBe(1);
     } finally {

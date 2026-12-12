@@ -78,7 +78,7 @@ const imageReplyPlay: NonNullable<Story['play']> = async ({ canvasElement }) => 
   const { composer, editor } = await replyControls(canvasElement);
   await userEvent.click(editor);
   await userEvent.click(await composer.findByRole('button', { name: m.editor_image() }));
-  const dialog = await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: m.editor_image() });
+  const dialog = await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: m.editor_insert_image() });
   await userEvent.upload(within(dialog).getByLabelText(m.editor_upload_file()), imageFile('pixel.png'));
   await userEvent.type(within(dialog).getByLabelText(m.editor_image_alt()), 'A small test image');
   await userEvent.click(within(dialog).getByRole('button', { name: m.editor_insert_image() }));
@@ -256,12 +256,12 @@ export const NewThreadLong: Story = {
     const view = within(context.canvasElement);
     const attach = async (name: string) => {
       await userEvent.click(view.getByRole('button', { name: m.editor_image() }));
-      const dialog = await screen.findByRole('dialog', { name: m.editor_image() });
+      const dialog = await screen.findByRole('dialog', { name: m.editor_insert_image() });
       await userEvent.upload(within(dialog).getByLabelText(m.editor_upload_file()), imageFile(name));
       await userEvent.click(within(dialog).getByRole('button', { name: m.editor_insert_image() }));
     };
     await attach('first.png');
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: m.editor_image() })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: m.editor_insert_image() })).toBeNull());
     await waitFor(() => expect(view.getByRole('button', { name: m.thread_write_send() })).toBeEnabled());
     await attach('second.png');
     await expect(await view.findByRole('button', { name: m.editor_retry_upload() })).toBeEnabled();
