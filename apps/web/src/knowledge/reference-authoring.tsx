@@ -563,6 +563,7 @@ export function KnowledgeReferenceAuthoring({
         {draft.references.length ? (
           <aside className="min-w-0 border-t border-border pt-5 lg:border-l lg:border-t-0 lg:pl-5 lg:pt-0">
             <KnowledgeReferenceList
+              openInNewTab
               body={draft.body}
               references={draft.references}
               locale={locale}
