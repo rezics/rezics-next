@@ -79,9 +79,13 @@ determines which published entries belong here.
 - Each category opens its own [shelf](realm-page-lifetime.md#selected-shelf-return). Following requires
   the identity on that category's current response. A sparse window can still offer a continuation.
   The All categories link reopens the directory. Browser Back can restore the exact category link.
-- A row opens the Subject discussion in this Realm. Its return preserves the category, the native
-  cursor that supplied this Subject and the row. Cover disclosure remains independent of navigation.
-  Selecting a Concept here does not select the discussion tag with the same name.
+- A row opens the Subject discussion in this Realm. Open entry goes to the corresponding encyclopedia page
+  in the same Realm. Both returns preserve the category, the native cursor that supplied this Subject and
+  the row. Cover disclosure remains independent of navigation. Selecting a Concept here does not select
+  the discussion tag with the same name.
+- Find an entry by its displayed title on the loaded shelf. A jump keeps the list, the next page and other
+  same-name entries available. Copy link shares only the Realm path, category and heading. A visitor who
+  opens the link reads the first page under their own access.
 
 **Latest in this Realm** stays alongside the directory or the selected category and follows it on a
 narrow screen. It uses the independent Home preview, including disclosed reply counts. An empty, expired
@@ -107,7 +111,10 @@ and selected Concept. It confers no access and starts from the first page.
 
 Choosing another `tag` preserves `tagCursor` and starts its discussions from the beginning. Directory paging
 keeps the selection and `threadCursor`, even when the selected Concept leaves the visible directory.
-Discussion paging preserves the directory window. **Back to tags** clears the selection and its results
+Discussion paging preserves the directory window. After Next, each list can offer its own Previous link
+from a known later position. First covers the same action on page two. A direct address supplies no
+predecessor. Each movement rereads the requested window under the current reader.
+**Back to tags** clears the selection and its results
 cursor while keeping the current directory page. Selection and paging focus the corresponding heading
 through a Realm refresh or remount. The exact history entry, locale and reader must still match. A new
 history entry cancels the request even at the same URL, as does a deliberate change of focus.
