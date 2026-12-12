@@ -17,8 +17,12 @@ export function inboxNoticeSummary({ kind, summary }: Pick<InboxNotice, 'kind' |
       return m.inbox_notice_report_actioned();
     case 'your report was dismissed':
       return m.inbox_notice_report_dismissed();
+    case 'a manuscript restriction was recorded':
+      return m.inbox_notice_manuscript_restricted();
+    case 'the manuscript decision was reversed':
     case 'your appeal restored the content':
       return m.decision_appeal_reversed();
+    case 'the manuscript decision was upheld':
     case 'your appeal was upheld':
       return m.decision_appeal_upheld();
     case 'your content was taken down':
