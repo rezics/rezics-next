@@ -12,6 +12,7 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 const { ZoneComposedPage } = await import('../src/zones/page');
 const { default: SavedPreview } = await import('../src/features/zones/editor/preview');
 const { BookPage, bookPageContext, restoreBookFocus } = await import('../src/zones/book-page');
+const { bookFilterShareHref } = await import('../src/zones/book-filter-share');
 const { bookIndexEntries } = await import('../src/zones/book-index');
 
 const zoneId = '0192f3a0-6c1e-7b2a-9d4e-000000000040';
@@ -56,6 +57,33 @@ function render(input: unknown, current = visit) {
   window.document.body.innerHTML = renderToStaticMarkup(<ZoneComposedPage page={received} visit={current} />);
   return window.document;
 }
+
+test('sharing a filtered list keeps only its disclosed choices and the active tab, starting on page one', () => {
+  const current = {
+    ...visit,
+    focus: 'other',
+    selection: { tabs: { shelf: 'works', another: 'other' }, filters: [tag, genre, { ...tag, node: 'other' }] },
+  };
+  const shelf = {
+    type: 'BookTabs',
+    props: { id: 'shelf', title: 'Shelf', active: 'works', children: [list('first', 'First'), list('works', 'Books')] },
+  };
+  const received = receiveZonePage({ ...page, document: { ...page.document, content: [shelf] } })!;
+  const context = bookPageContext(received, current)!;
+  const link = bookFilterShareHref(context, 'works')!;
+  expect(parseZoneVisit(link)).toEqual({
+    locale: visit.locale,
+    zoneId,
+    target: visit.target,
+    focus: 'works',
+    selection: { tabs: { shelf: 'works' }, filters: [genre, tag] },
+  });
+  expect(bookFilterShareHref({ ...context, page: { ...received, classifications: [] } }, 'works')).toBeUndefined();
+  for (const visibility of ['private', 'unlisted'] as const) {
+    const zone = { ...received.zone, visibility };
+    expect(bookFilterShareHref({ ...context, page: { ...received, zone } }, 'works')).toBeUndefined();
+  }
+});
 
 test('a localized Zone term refines its own native list, with a current-page and row return', () => {
   const document = render(page);

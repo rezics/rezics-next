@@ -25,6 +25,7 @@ import { m } from '../paraglide/messages.js';
 import { bookChapterReader, BookChapterTarget, BookReviewTarget } from './book-targets';
 import { isLocale, type Locale } from '../paraglide/runtime.js';
 import { Check, X } from 'lucide-react';
+import { bookFilterShareHref, BookFilterShare } from './book-filter-share';
 import { BookFeatured } from './book-featured';
 import { bookFeedCaption } from './book-feed-caption';
 import { bookEditorialNames } from './book-editorial-names';
@@ -219,6 +220,7 @@ function BookFilters({ context, node, title }: { context: BookContext; node: str
   const terms = page.classifications?.filter((term) => term.node === node) ?? [];
   if (!terms.length && !selected.length) return null;
   const atLimit = visit.selection?.filters?.length === MAX_BOOK_FILTERS;
+  const share = bookFilterShareHref(context, node);
   return (
     <div
       id={'book-filters-' + node}
@@ -327,6 +329,7 @@ function BookFilters({ context, node, title }: { context: BookContext; node: str
           {m.collection_filter_clear({}, options)}
         </a>
       )}
+      {share && <BookFilterShare key={share} href={share} locale={locale} />}
     </div>
   );
 }
