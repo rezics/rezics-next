@@ -6,6 +6,7 @@ import type { HistoricalReaderSource } from '../threads/historical-reader-proven
 import { sameHostedViewer, type HostedOutlineWindowNative, type HostedOwnedBook } from './hosted-contract';
 import { HostedReleasePreparationVisit, type ReleaseTransport } from './hosted-release-preparation';
 import { releaseCopy } from './hosted-release-preparation-copy';
+import { sealedStageLocator } from './hosted-release-preparation-locator';
 import { HostedReleasePreparationView } from './hosted-release-preparation-view';
 import type { HostedReleaseActivationTransport } from './hosted-release-activation-contract';
 
@@ -39,6 +40,7 @@ function sameAdmission(left: Props, right: Props) {
 type Mounted = {
   admission: Props;
   visit: HostedReleasePreparationVisit;
+  resumeStageId: string | null;
   writtenStage?: string | null;
 };
 
@@ -84,7 +86,12 @@ export function HostedReleasePreparationEntry(props: Props) {
         address = replaceStudioStage(window, next);
       },
     });
-    const binding: Mounted = { admission, visit };
+    const locator = sealedStageLocator(owner);
+    const binding: Mounted = {
+      admission,
+      visit,
+      resumeStageId: admission.activation && !stageId && visit.isCurrent() ? locator.read() : null,
+    };
     const unsubscribe = history.subscribe(() => {
       if (atAddress()) return;
       delete binding.writtenStage;
@@ -96,7 +103,17 @@ export function HostedReleasePreparationEntry(props: Props) {
       }
     });
     setMounted(binding);
-    if (stageId) void visit.readProgress();
+    if (stageId) {
+      const stop = visit.subscribe(() => {
+        const state = visit.snapshot();
+        if (state.kind !== 'active' || state.stageId !== stageId || !visit.isCurrent()) return;
+        if (state.phase === 'expired' || state.phase === 'cancelled' || state.phase === 'failed') {
+          locator.forget(stageId);
+          stop();
+        }
+      });
+      void visit.readProgress();
+    }
     // A restored document must enter through the signed-in route and owner loader again.
     const restore = (event: PageTransitionEvent) => {
       if (event.persisted) window.location.reload();
@@ -115,6 +132,7 @@ export function HostedReleasePreparationEntry(props: Props) {
     return (
       <HostedReleasePreparationView
         visit={mounted.visit}
+        resumeStageId={mounted.resumeStageId}
         locale={locale}
         {...(props.activation && source && csrfToken
           ? { activation: { native: props.activation, source, csrfToken } }
