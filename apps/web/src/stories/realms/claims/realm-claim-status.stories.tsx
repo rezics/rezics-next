@@ -1,6 +1,7 @@
+import { openResourceDetails } from '../../support/resource-details';
 import { useMemo } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { AppShell } from '../../../shell/shell';
 import { PatternStory } from '../../page';
 import { RealmClaimStatusView } from '../../../community/realm-claim-status-page';
@@ -204,13 +205,8 @@ async function expectWithheld(canvas: HTMLElement) {
 async function observeReferenceDetails({ canvasElement, args }: Parameters<NonNullable<Story['play']>>[0]) {
   const main = await within(canvasElement).findByRole('main');
   const view = within(main);
-  const summary = view.getByText(m.community_management_details_claim_summary(), { selector: 'summary' });
-  const details = summary.closest('details')!;
-  const reference = within(details).getByText(receipt.requestId);
-  const help = within(details).getByText(m.rwclaimvisit_reference_help());
-  await expect(details.open).toBe(false);
-  await expect(reference).not.toBeVisible();
-  await expect(help).not.toBeVisible();
+  const summary = main.querySelector<HTMLButtonElement>('[data-slot="resource-details"] button')!;
+  await expect(view.queryByText(receipt.requestId)).toBeNull();
   await expectDates(main, [
     [m.realm_claim_orphaned_at(), receipt.orphanedAt],
     ...(args.scenario === 'pending' ? [[m.realm_claim_eligible_at(), orphan.claimEligibleAt!] as const] : []),
@@ -236,12 +232,11 @@ async function observeReferenceDetails({ canvasElement, args }: Parameters<NonNu
     await userEvent.tab();
   }
   await expect(summary).toHaveFocus();
-  // Synthetic Enter does not perform the browser's native summary activation.
-  await userEvent.click(summary);
-  await expect(details).toHaveAttribute('open');
-  await expect(reference).toBeVisible();
-  await expect(help).toBeVisible();
-  await expect(summary).toHaveFocus();
+  const panel = await openResourceDetails(main, m.community_management_details_claim_summary());
+  await expect(panel.getByText(receipt.requestId)).toBeVisible();
+  await expect(panel.getByText(m.rwclaimvisit_reference_help())).toBeVisible();
+  await userEvent.keyboard('{Escape}');
+  await waitFor(() => expect(summary).toHaveFocus());
 
   if (matchMedia('(max-width: 767px), (pointer: coarse)').matches) {
     for (const control of [back, summary, check]) {

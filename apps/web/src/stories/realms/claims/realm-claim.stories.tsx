@@ -1,3 +1,4 @@
+import { openResourceDetails } from '../../support/resource-details';
 import { useMemo } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
@@ -180,11 +181,11 @@ export const PendingReceipt: Story = {
       'href',
       localizeHref(`/realms/${orphan.realmId}/claim-requests/${receipt.requestId}`),
     );
-    await expect(view.getByText(receipt.requestId)).not.toBeVisible();
-    await userEvent.click(view.getByText(m.community_management_details_claim_summary()));
-    await expect(view.getByText(receipt.requestId)).toBeVisible();
-    await expect(view.getByText(m.rwclaimvisit_reference_help())).toBeVisible();
-    await expect(view.getByRole('button', { name: m.realm_claim_copy() })).toBeVisible();
+    await expect(view.queryByText(receipt.requestId)).toBeNull();
+    const panel = await openResourceDetails(canvasElement, m.community_management_details_claim_summary());
+    await expect(panel.getByText(receipt.requestId)).toBeVisible();
+    await expect(panel.getByText(m.rwclaimvisit_reference_help())).toBeVisible();
+    await expect(panel.getByRole('button', { name: m.realm_claim_copy() })).toBeVisible();
   },
 };
 

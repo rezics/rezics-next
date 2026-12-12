@@ -1,10 +1,11 @@
+import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import {
   checkPendingReceipt,
   RealmClaimStatusExample,
   RealmClaimStatusRefreshExample,
 } from './realm-claim-status.stories';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
 
 const meta = {
@@ -35,9 +36,8 @@ export const SessionWithheld: Story = { args: { scenario: 'withheld' } };
 export const ReferenceDetails = {
   args: { scenario: 'pending' },
   play: async ({ canvasElement }) => {
-    const summary = within(canvasElement).getByText(m.community_management_details_claim_summary());
-    await userEvent.click(summary);
-    await expect(canvasElement.querySelector('details')).toHaveAttribute('open');
+    const panel = await openResourceDetails(canvasElement, m.community_management_details_claim_summary());
+    await expect(panel.getByText(m.rwclaimvisit_reference_help())).toBeVisible();
   },
 } satisfies Story;
 export const GermanPendingDetails: Story = {

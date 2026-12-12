@@ -1,4 +1,4 @@
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { ResourceDetails } from '../resource-details';
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -216,8 +216,7 @@ function RealmClaimControlsContent({
   function retainCopyFocus(event: MouseEvent<HTMLButtonElement>, canPublish: () => boolean) {
     const trigger = event.currentTarget;
     const document = trigger.ownerDocument;
-    const details = trigger.closest('details');
-    if (!active || event.detail !== 0 || document.activeElement !== trigger || !details?.open) return;
+    if (!active || event.detail !== 0 || document.activeElement !== trigger || !trigger.closest('[role="dialog"]')) return;
     const pending = { trigger, canPublish, cancel };
     let unsubscribe: (() => void) | undefined;
     function cancel() {
@@ -227,20 +226,15 @@ function RealmClaimControlsContent({
       document.removeEventListener('pointerdown', cancel, true);
       document.removeEventListener('keydown', keydown, true);
       document.defaultView?.removeEventListener('blur', cancel);
-      details?.removeEventListener('toggle', toggled);
     }
     function keydown(event: KeyboardEvent) {
       if (event.key === 'Tab') cancel();
-    }
-    function toggled() {
-      if (!details?.open) cancel();
     }
     copyFocus.current = pending;
     trigger.addEventListener('blur', cancel);
     document.addEventListener('pointerdown', cancel, true);
     document.addEventListener('keydown', keydown, true);
     document.defaultView?.addEventListener('blur', cancel);
-    details.addEventListener('toggle', toggled);
     // Observe intermediate retirement too, even if a later read restores the same objects.
     unsubscribe = control.subscribe(() => {
       if (!canPublish()) cancel();
@@ -256,7 +250,7 @@ function RealmClaimControlsContent({
       !pending.canPublish() ||
       !pending.trigger.isConnected ||
       pending.trigger.ownerDocument.activeElement !== pending.trigger ||
-      !pending.trigger.closest('details')?.open
+      !pending.trigger.closest('[role="dialog"]')
     ) {
       pending.cancel();
       return;
@@ -422,10 +416,13 @@ function RealmClaimControlsContent({
               approvedAt={request.state === 'approved' ? request.approvedAt : null}
               withdrawnAt={request.state === 'withdrawn' ? request.withdrawnAt : undefined}
             />
-            <details className="min-w-0">
-              <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center font-medium underline underline-offset-4">
-                {m.community_management_details_claim_summary()}
-              </NativeDisclosureSummary>
+            <ResourceDetails
+              key={request.requestId}
+              label={m.community_management_details_claim_summary()}
+              onOpenChange={(open) => {
+                if (!open) copyFocus.current?.cancel();
+              }}
+            >
               <div className="space-y-3 pt-2">
                 <dl className="space-y-1 text-sm">
                   <div>
@@ -505,7 +502,7 @@ function RealmClaimControlsContent({
                   </div>
                 ) : null}
               </div>
-            </details>
+            </ResourceDetails>
             <p className="leading-relaxed text-muted-foreground">{m.realm_claim_orphaned()}</p>
           </div>
         ) : null}

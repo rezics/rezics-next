@@ -1,3 +1,4 @@
+import { openResourceDetails } from '../../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { RealmClaimExample, receipt } from './example';
@@ -19,9 +20,10 @@ export async function claimJourney({ canvasElement }: { canvasElement: HTMLEleme
   await userEvent.click(await view.findByRole('button', { name: m.realm_claim_request() }));
   await view.findByText(m.realm_claim_pending());
   await expect(view.getByRole('link', { name: m.realm_claim_status_open() })).toBeVisible();
-  await expect(view.getByText(receipt.requestId)).not.toBeVisible();
-  await userEvent.click(view.getByText(m.community_management_details_claim_summary(), { selector: 'summary' }));
-  await expect(view.getByText(receipt.requestId)).toBeVisible();
+  await expect(view.queryByText(receipt.requestId)).toBeNull();
+  const panel = await openResourceDetails(canvasElement, m.community_management_details_claim_summary());
+  await expect(panel.getByText(receipt.requestId)).toBeVisible();
+  await userEvent.keyboard('{Escape}');
   await expect(view.queryByText(m.realm_claim_owned())).toBeNull();
   await userEvent.click(view.getByRole('button', { name: m.realm_claim_refresh() }));
   await view.findByText(m.realm_claim_owned());

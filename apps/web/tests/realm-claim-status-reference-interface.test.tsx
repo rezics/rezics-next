@@ -1,3 +1,4 @@
+import { openResourceDetails, closeResourceDetails } from './support/resource-details';
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, test } from 'bun:test';
 import { LoadingFeedbackProvider } from '@rezics/ui/loading-feedback';
@@ -142,19 +143,8 @@ test('Own Realm claim status keeps human outcome and episode dates primary with 
     expect(host.textContent).toContain(m.realm_claim_review_help());
     expect(host.textContent).not.toContain(m.realm_claim_status_old_episode());
 
-    const details = host.querySelector('details')!;
-    const summary = details.querySelector('summary')!;
-    expect(summary.textContent).toBe(m.community_management_details_claim_summary());
-    expect(details.open).toBe(false);
-    expect(summary.hasAttribute('tabindex')).toBe(false);
-    expect(summary.hasAttribute('role')).toBe(false);
-    const reference = details.querySelector('dd span')!;
-    expect(reference.textContent).toBe(receipt.requestId);
-    expect(reference.getAttribute('dir')).toBe('ltr');
-    const outside = host.cloneNode(true) as HTMLElement;
-    outside.querySelector('details')!.remove();
-    expect(outside.innerHTML).not.toContain(receipt.requestId);
-    expect(host.innerHTML.split(receipt.requestId)).toHaveLength(2);
+    const summary = host.querySelector<HTMLButtonElement>('[data-slot="resource-details"] button')!;
+    expect(host.textContent).not.toContain(receipt.requestId);
 
     for (const [label, value] of [
       [m.realm_claim_orphaned_at(), pending.orphanedAt],
@@ -175,7 +165,7 @@ test('Own Realm claim status keeps human outcome and episode dates primary with 
     expect(back.textContent).toBe(m.realm_claim_status_back());
     expect(back.getAttribute('href')).toBe(localizeHref(`/realms/${orphan.realmId}`));
     expect(check.textContent).toBe(m.realm_claim_status_check_again());
-    expect(host.querySelectorAll('button')).toHaveLength(1);
+    expect(host.querySelectorAll('button:not([data-slot="content-action-trigger"])')).toHaveLength(1);
     expect(back.contains(check)).toBe(false);
     await tab();
     expect(document.activeElement).toBe(back);
@@ -183,8 +173,10 @@ test('Own Realm claim status keeps human outcome and episode dates primary with 
     expect(document.activeElement).toBe(check);
     await tab();
     expect(document.activeElement).toBe(summary);
-    await click(summary);
-    expect(details.open).toBe(true);
+    const details = await openResourceDetails(host, m.community_management_details_claim_summary());
+    const reference = details.querySelector('dd span')!;
+    expect(reference.textContent).toBe(receipt.requestId);
+    expect(reference.getAttribute('dir')).toBe('ltr');
     expect(details.textContent).toContain(orphan.realmId);
     expect(reads).toEqual([]);
     expect(host.textContent).not.toContain(m.realm_claim_request());
@@ -223,10 +215,11 @@ test('current and earlier pending/approved episodes retain visible outcomes, war
             expect(time.textContent).toContain('UTC');
             expect(time.closest('details, [hidden]')).toBeNull();
           }
-          const reference = host.querySelector('details dd')!;
-          expect(reference.textContent).toBe(receipt.requestId);
+          const details = await openResourceDetails(host, m.community_management_details_claim_summary());
+          expect(details.querySelector('dd')?.textContent).toBe(receipt.requestId);
+          await closeResourceDetails(details);
           expect(host.querySelectorAll('a')).toHaveLength(1);
-          expect(host.querySelectorAll('button')).toHaveLength(1);
+          expect(host.querySelectorAll('button:not([data-slot="content-action-trigger"])')).toHaveLength(1);
         }
       }
     }
@@ -271,7 +264,7 @@ test('manual checks use the original exact input once, keep the receipt while bu
     expect(host.querySelector('h2')?.textContent).toBe(m.realm_claim_status_approved());
     expect(host.textContent).toContain(m.realm_claim_status_approved_help());
     expect(refresh(host).disabled).toBe(false);
-    expect(host.querySelectorAll('button')).toHaveLength(1);
+    expect(host.querySelectorAll('button:not([data-slot="content-action-trigger"])')).toHaveLength(1);
     expect(reads).toHaveLength(2);
   });
 });
@@ -280,7 +273,7 @@ test('withheld projections remove all receipt material from the DOM, including a
   await mounted(async ({ host, render, click }) => {
     for (const kind of ['signed-out', 'denied', 'closed', 'unavailable'] as const) {
       await render(own(approved));
-      await click(host.querySelector('summary')!);
+      await openResourceDetails(host, m.community_management_details_claim_summary());
       await render({ kind });
       noReceipt(host);
       if (kind !== 'unavailable') expect(host.querySelector('a')?.getAttribute('href')).toBe(localizeHref('/realms'));
@@ -315,7 +308,7 @@ test('actual caller lifetime retirement withholds an admitted receipt and suppre
       },
     };
     await render(own(approved), { lifetime, adapter });
-    await click(host.querySelector('summary')!);
+    await openResourceDetails(host, m.community_management_details_claim_summary());
     await act(async () => lifetime.retire());
     await render(own(approved), { lifetime, adapter, connectionRevision: lifetime.snapshot() });
     noReceipt(host);
@@ -368,7 +361,8 @@ test('only a current pending claimant can confirm withdrawal from the exact stat
     expect(readback).toEqual([exact]);
     expect(host.querySelector('h2')?.textContent).toBe(m.realm_claim_status_withdrawn());
     expect(host.querySelector(`time[datetime="${withdrawnAt}"]`)).not.toBeNull();
-    expect(host.querySelector('details dd')?.textContent).toBe(pending.requestId);
+    const panel = await openResourceDetails(host, m.community_management_details_claim_summary());
+    expect(panel.querySelector('dd')?.textContent).toBe(pending.requestId);
     expect(button(m.realm_claim_withdraw())).toBeUndefined();
   });
 });

@@ -1,3 +1,4 @@
+import { openResourceDetails, closeResourceDetails } from './support/resource-details';
 import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, expect, mock, test } from 'bun:test';
 import { act, StrictMode } from 'react';
@@ -69,7 +70,7 @@ async function paint(adapter: RealmClaimAdapter, realmId = orphan.realmId) {
     ),
   );
 }
-const button = (label: string) => [...host.querySelectorAll('button')].find((node) => node.textContent === label);
+const button = (label: string) => [...host.ownerDocument.querySelectorAll('button')].find((node) => node.textContent === label);
 async function click(label: string) {
   const node = button(label);
   expect(node).toBeDefined();
@@ -117,7 +118,7 @@ test('A claimant can submit an eligible claim, see its actual result, and resume
   await act(async () => reply.resolve({ kind: 'pending', request: receipt }));
   expect(host.textContent).toContain(m.realm_claim_pending());
   expect(host.textContent).not.toContain(m.realm_claim_uncertain());
-  expect(host.textContent).toContain(receipt.requestId);
+  expect(host.textContent).not.toContain(receipt.requestId);
   expect([...host.querySelectorAll('time')].map((node) => node.dateTime)).toEqual([
     orphan.orphanedAt!,
     orphan.claimEligibleAt!,
@@ -255,48 +256,45 @@ test.each(['keyboard', 'pointer', 'Tab', 'pointerdown', 'focus', 'blur', 'close'
     };
     await paint(adapter);
     await click(m.realm_claim_request());
-    await act(async () => {
-      host.querySelector('details summary')?.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-      button(m.realm_claim_copy())?.focus();
-    });
+    const inspect = () => openResourceDetails(host, m.community_management_details_claim_summary());
+    let panel = await inspect();
+    button(m.realm_claim_copy())?.focus();
     const trigger = button(m.realm_claim_copy())!;
     await act(async () =>
       trigger.dispatchEvent(new window.MouseEvent('click', { bubbles: true, detail: scenario === 'pointer' ? 1 : 0 })),
     );
-    expect(host.querySelector('input[readonly]')).toBeNull();
+    expect(panel.querySelector('input[readonly]')).toBeNull();
     expect(writes).toEqual([receipt.requestId]);
     await act(async () => {
       if (scenario === 'Tab') trigger.dispatchEvent(new window.KeyboardEvent('keydown', { bubbles: true, key: 'Tab' }));
       if (scenario === 'pointerdown') trigger.dispatchEvent(new window.Event('pointerdown', { bubbles: true }));
       if (scenario === 'focus') {
-        button(m.realm_claim_refresh())!.focus();
+        panel.querySelector<HTMLButtonElement>('[data-responsive-control-id="responsive-dialog-close"]')!.focus();
         trigger.focus();
       }
       if (scenario === 'blur') window.dispatchEvent(new window.Event('blur'));
-      if (scenario === 'close') {
-        const details = host.querySelector('details')!;
-        details.open = false;
-        details.dispatchEvent(new window.Event('toggle'));
-        details.open = true;
-      }
     });
+    if (scenario === 'close') {
+      await closeResourceDetails(panel);
+      panel = await inspect();
+    }
     if (scenario === 'another') {
       write = async () => {};
       await click(m.realm_claim_copy());
       await act(async () => denied.reject(new Error('denied')));
-      expect(host.querySelector('input[readonly]')).toBeNull();
-      expect(host.textContent).toContain(m.realm_claim_copied());
+      expect(panel.querySelector('input[readonly]')).toBeNull();
+      expect(panel.textContent).toContain(m.realm_claim_copied());
       denied = deferred<void>();
       write = () => denied.promise;
       await click(m.realm_claim_copy());
     }
     await act(async () => denied.reject(new Error('denied')));
-    const fallback = host.querySelector<HTMLInputElement>('input[readonly]')!;
+    const fallback = panel.querySelector<HTMLInputElement>('input[readonly]')!;
     expect(fallback.value).toBe(receipt.requestId);
     expect(fallback.readOnly).toBe(true);
-    expect(host.querySelector(`label[for="${fallback.id}"]`)?.textContent).toBe(m.realm_claim_copy_fallback_label());
+    expect(panel.querySelector(`label[for="${fallback.id}"]`)?.textContent).toBe(m.realm_claim_copy_fallback_label());
     expect(window.document.activeElement === fallback).toBe(['keyboard', 'another'].includes(scenario));
-    expect(host.textContent).toContain(m.realm_claim_copy_failed());
+    expect(panel.textContent).toContain(m.realm_claim_copy_failed());
     await act(async () => fallback.focus());
     expect(fallback.selectionStart).toBe(0);
     expect(fallback.selectionEnd).toBe(receipt.requestId.length);
@@ -312,12 +310,14 @@ test.each(['keyboard', 'pointer', 'Tab', 'pointerdown', 'focus', 'blur', 'close'
       state: 'pending',
       approvedAt: null,
     };
+    await closeResourceDetails(panel);
     await click(m.realm_claim_refresh());
-    expect(host.textContent).toContain(currentRequest.requestId);
+    panel = await inspect();
+    expect(panel.textContent).toContain(currentRequest.requestId);
     await act(async () => superseded.resolve());
-    expect(host.textContent).not.toContain(receipt.requestId);
-    expect(host.textContent).not.toContain(m.realm_claim_copied());
-    expect(host.querySelector('input[readonly]')).toBeNull();
+    expect(panel.textContent).not.toContain(receipt.requestId);
+    expect(panel.textContent).not.toContain(m.realm_claim_copied());
+    expect(panel.querySelector('input[readonly]')).toBeNull();
 
     const retired = deferred<void>();
     write = () => retired.promise;

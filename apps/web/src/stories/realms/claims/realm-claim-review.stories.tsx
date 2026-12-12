@@ -1,6 +1,7 @@
+import { openResourceDetails } from '../../support/resource-details';
 import { useMemo } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { AppShell } from '../../../shell/shell';
 import { PatternStory } from '../../page';
 import {
@@ -181,21 +182,19 @@ async function exactReferences({ canvasElement }: { canvasElement: HTMLElement }
   const queue = await view.findByRole('list', { name: m.realm_review_queue() });
   await expect(within(queue).getByRole('heading', { level: 3 })).toHaveTextContent(reviewRequest.claimant!.label);
   await expect(within(queue).getByText(reviewRequest.claimantAccountId)).toBeVisible();
-  const details = queue.querySelector('details')!;
-  const summary = details.querySelector('summary')!;
+  const summary = queue.querySelector('[data-slot="resource-details"] button')!;
   within(queue).getByRole('button', { name: m.realm_review_review() }).focus();
   await userEvent.tab();
   await expect(summary).toHaveFocus();
-  // Synthetic Enter does not perform the browser's native summary activation.
-  await userEvent.click(summary);
-  await expect(details).toHaveAttribute('open');
-  await expect(summary).toHaveFocus();
+  const details = await openResourceDetails(queue, m.community_management_details_claim_summary());
   for (const value of [reviewRequest.requestId, reviewRequest.realmId]) {
-    const reference = within(details).getByText(value, { exact: true });
+    const reference = details.getByText(value, { exact: true });
     await expect(reference).toBeVisible();
     await expect(getComputedStyle(reference).wordBreak).toBe('break-all');
     await expect(getComputedStyle(reference).userSelect).toBe('all');
   }
+  await userEvent.keyboard('{Escape}');
+  await waitFor(() => expect(summary).toHaveFocus());
   await expect(view.queryByRole('button', { name: m.realm_review_confirm() })).toBeNull();
   const page = canvasElement.querySelector('article[aria-busy]')!;
   for (const element of page.querySelectorAll<HTMLElement>('button, summary')) {

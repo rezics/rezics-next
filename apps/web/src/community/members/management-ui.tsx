@@ -1,4 +1,4 @@
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { ResourceDetails } from '../../resource-details';
 import type { ComponentProps, ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 
@@ -39,12 +39,9 @@ export function ManagementReferences({
   label?: string;
 }) {
   return (
-    <details className="min-w-0 text-sm">
-      <NativeDisclosureSummary className="w-fit max-w-full cursor-pointer content-center rounded-sm py-1.5 font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-        {label}
-      </NativeDisclosureSummary>
+    <ResourceDetails label={label} className="text-sm">
       <dl className="grid min-w-0 gap-3 py-3 sm:grid-cols-2">{children}</dl>
-    </details>
+    </ResourceDetails>
   );
 }
 

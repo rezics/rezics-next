@@ -1,3 +1,4 @@
+import { openResourceDetails, closeResourceDetails } from './support/resource-details';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, spyOn, test } from 'bun:test';
 import { act } from 'react';
@@ -74,18 +75,7 @@ test('Realm claim review prioritizes the human request and preserves visible app
     expect(found!.querySelector('[dir="ltr"]')?.textContent).toBe(value);
   }
   async function references(region: ParentNode, requestId = reviewRequest.requestId) {
-    const details = [...region.querySelectorAll('details')].find((node) => node.textContent?.includes(requestId));
-    expect(details).toBeDefined();
-    expect(details!.open).toBe(false);
-    const summary = details!.querySelector('summary')!;
-    expect(summary.textContent).toBe(m.community_management_details_claim_summary());
-    summary.focus();
-    expect(window.document.activeElement).toBe(summary);
-    await act(async () => {
-      summary.click();
-      await tick();
-    });
-    expect(details!.open).toBe(true);
+    const details = await openResourceDetails(region as Element, m.community_management_details_claim_summary());
     for (const [label, value] of [
       [m.realm_review_realm(), reviewRequest.realmId],
       [m.realm_claim_reference(), requestId],
@@ -93,6 +83,9 @@ test('Realm claim review prioritizes the human request and preserves visible app
       const field = [...details!.querySelectorAll('dt')].find((node) => node.textContent === label);
       expect(field?.nextElementSibling?.querySelector('[dir="ltr"]')?.textContent).toBe(value);
     }
+    const content = details.cloneNode(true) as HTMLElement;
+    await closeResourceDetails(details);
+    return content;
   }
   function confirmationRegion() {
     return [...host.querySelectorAll('section[aria-labelledby]')].find(
@@ -152,14 +145,12 @@ test('Realm claim review prioritizes the human request and preserves visible app
         expect(row.textContent).toContain(m.realm_review_pending());
         identity(row);
         expect(row.querySelector('a')?.getAttribute('href')).toBe(reviewRequest.claimant!.href);
+        expect(row.querySelectorAll('time')).toHaveLength(1);
+        const source = await references(row);
         for (const value of [reviewRequest.requestedAt, reviewRequest.orphanedAt, reviewRequest.claimEligibleAt]) {
-          const date = row.querySelector(`time[datetime="${value}"]`)!;
-          expect(date).not.toBeNull();
-          expect(!!date.closest('details')).toBe(value !== reviewRequest.requestedAt);
+          const date = (value === reviewRequest.requestedAt ? row : source).querySelector(`time[datetime="${value}"]`)!;
           expect(date.textContent).toContain('UTC');
         }
-        expect(row.querySelectorAll('time')).toHaveLength(3);
-        await references(row);
         expect(example.reads).toHaveLength(0);
         expect(example.approvals).toHaveLength(0);
         expect(host.textContent).not.toContain(m.realm_review_confirm_heading());
