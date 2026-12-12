@@ -149,7 +149,7 @@ test('ordinary artwork retains first preparation, gates exact media and retires 
               locale={locale}
               currentHref={currentHref}
               subject={source.subject.id}
-              artworkSource={source}
+              pageSource={source}
               document={document}
               reads={Object.fromEntries(Object.keys(plan.reads).map((key) => [key, { status: 200, body: source }]))}
               {...(suitability === 'unresolved' ? {} : { reader: { spoilerLevel, suitability } })}

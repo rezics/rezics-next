@@ -1130,7 +1130,7 @@ export function PageData({
   detailsHref,
   gameLead,
   contentLanguage,
-  artworkSource,
+  pageSource,
   children,
 }: {
   locale: string;
@@ -1185,20 +1185,55 @@ export function PageData({
   softwareAfterAbout?: ReactNode;
   gameLead?: ReturnType<typeof pageText> | undefined;
   detailsHref?: string | undefined;
-  /** The authentic caller source retires non-cover image state even when metadata is identical. */
-  artworkSource?: object;
+  /** The caller page owns its artwork and its public link sections. Equal replacements start a new visit. */
+  pageSource?: object;
   children?: ReactNode;
 }) {
   const reader = preferences ?? defaultReader;
   const readingDomain = useContext(ReadingDomainContext);
   // Page documents have already passed the composition contract at the kernel boundary.
   const composition = document as CompositionDocument;
-  const plan = planReads(platformRegistry, composition, {
-    subject,
-    account: account ?? null,
-    ...(context ? { context } : {}),
-    ...(continuation ? { continuation } : {}),
-  });
+  // A new Section retires RelationStream, including an anchor between pointerdown and click.
+  // Keep the initial public link stable while this exact page is still mounted.
+  const publicSource =
+    subject &&
+    readingView === 'appearances' &&
+    !account &&
+    !realm &&
+    (!context || context.population.kind === 'global') &&
+    cacheReader === null &&
+    viewer?.state !== 'account' &&
+    !continuation
+      ? pageSource
+      : undefined;
+  const initial = useMemo(() => {
+    if (!publicSource) return;
+    const plan = planReads(platformRegistry, composition, {
+      subject,
+      account: null,
+      ...(context ? { context } : {}),
+    });
+    const links = new Map<
+      string,
+      { result: (typeof reads)[string]; section: Extract<overview.Section, { ok: true }> }
+    >();
+    for (const [id, key] of Object.entries(plan.nodes)) {
+      const read = plan.reads[key];
+      const result = Object.hasOwn(reads, key) ? reads[key] : undefined;
+      // Leave continuations, failures and owner-bound reads on their ordinary lifetimes.
+      if (read?.kind === 'links' && result?.status === 200 && isRecord(result.body) && result.body.next === null)
+        links.set(id, { result, section: { ok: true, read, body: result.body } });
+    }
+    return { plan, links };
+  }, [publicSource, composition, subject, context, reads]);
+  const plan =
+    initial?.plan ??
+    planReads(platformRegistry, composition, {
+      subject,
+      account: account ?? null,
+      ...(context ? { context } : {}),
+      ...(continuation ? { continuation } : {}),
+    });
   const shown = new Set(shownProperties(composition));
   const primaryStatements = nodesOfType(composition.content, 'Statements')[0];
   const templateFacts = primaryStatements?.props.properties;
@@ -1293,6 +1328,17 @@ export function PageData({
     const planned = plan.reads[key];
     const result = Object.hasOwn(reads, key) ? reads[key] : undefined;
     if (!planned) continue;
+    const retained = initial?.links.get(id);
+    if (
+      retained &&
+      retained.result === result &&
+      result?.status === 200 &&
+      retained.section.body === result.body &&
+      retained.section.body.next === null
+    ) {
+      sections.set(id, retained.section);
+      continue;
+    }
     sections.set(
       id,
       result?.status === 200 && isRecord(result.body)
@@ -1401,7 +1447,7 @@ export function PageData({
   return (
     <StatementReadingBinding>
       <SubjectArtworkBoundary
-        source={artworkSource ?? reads}
+        source={pageSource ?? reads}
         identity={JSON.stringify([
           subject,
           currentHref,

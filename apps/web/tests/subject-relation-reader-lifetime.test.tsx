@@ -1238,3 +1238,101 @@ test('work region return focuses its actual inspection control once and retires 
     await browser.happyDOM.close();
   }
 });
+
+test('a press on a terminal public appearance survives an unchanged render but not a replacement visit', async () => {
+  mock.module('cloudflare:workers', () => ({ env: {} }));
+  mock.module('@tanstack/react-start', () => ({ ...start, createServerFn }));
+  mock.module('@tanstack/react-start/server', () => ({ ...start, createServerFn }));
+  const { Window } = await import('happy-dom');
+  const subject = '0192f3a0-6c1e-7b2a-9d4e-000000000101';
+  const work = '0192f3a0-6c1e-7b2a-9d4e-000000000102';
+  const href = `/en/subjects/${subject}/character/appearances`;
+  const browser = new Window({ url: `https://rezics.test${href}` });
+  const restore = installWindow(browser);
+  try {
+    const { createRoot } = await import('react-dom/client');
+    const { useState } = await import('react');
+    const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+    const { createMemoryHistory, createRootRoute, createRouter, RouterProvider } = await import('@tanstack/react-router');
+    const { planReads, platformRegistry } = await import('@rezics/composition');
+    const { PageData } = await import('../src/features/pages/data');
+    const { Appearances } = await import('../src/features/pages/overview');
+    const { SubjectLink, subjectPageMessages } = await import('../src/features/pages/route-support');
+    const { defaultReader } = await import('../src/subject/reader');
+    const props = { id: 'appearances', property: 'schema:character', paged: true, limit: 12 };
+    const document = { root: { props: {} }, content: [{ type: 'Appearances', props }] };
+    const plan = planReads(platformRegistry, document, { subject });
+    const key = plan.nodes[props.id]!;
+    const body = {
+      links: [{ subject: work, type: 'schema:Book', label: 'The work', property: props.property, statement: 'first' }],
+      next: null,
+    };
+    const response = { status: 200, body };
+    const initial = { source: {}, reader: defaultReader, reads: { [key]: response } };
+    let replace!: (value: typeof initial) => void;
+    function Screen() {
+      const [state, setState] = useState(initial);
+      replace = setState;
+      return (
+        <PageData
+          pageSource={state.source}
+          locale="en"
+          currentHref={href}
+          readingView="appearances"
+          subject={subject}
+          document={document}
+          reads={state.reads}
+          reader={state.reader}
+          cacheReader={null}
+          link={SubjectLink}
+          messages={subjectPageMessages('en')}
+        >
+          <Appearances {...props} />
+        </PageData>
+      );
+    }
+    const client = new QueryClient();
+    const router = createRouter({
+      routeTree: createRootRoute({ component: Screen }),
+      history: createMemoryHistory({ initialEntries: ['/'] }),
+    });
+    await router.load();
+    const host = browser.document.createElement('main');
+    browser.document.body.append(host);
+    const root = createRoot(host as unknown as HTMLElement);
+    const target = () =>
+      host.querySelector<HTMLAnchorElement>(`[data-slot="relation-stream"] a[href*="/subjects/${work}/"]`);
+    try {
+      await act(async () =>
+        root.render(
+          <QueryClientProvider client={client}>
+            <RouterProvider router={router} />
+          </QueryClientProvider>,
+        ),
+      );
+      const link = target()!;
+      expect(new URL(link.href).searchParams.get('via')).toBe(href);
+      link.focus();
+      link.dispatchEvent(new browser.MouseEvent('pointerdown', { bubbles: true }));
+      await act(async () => replace({ ...initial, reader: { ...defaultReader } }));
+      expect(target()).toBe(link);
+      expect(link.isConnected).toBe(true);
+      expect(browser.document.activeElement).toBe(link);
+      const refreshed = { ...initial, source: {} };
+      await act(async () => replace(refreshed));
+      expect(link.isConnected).toBe(false);
+      const current = target()!;
+      await act(async () => replace({ ...refreshed, reader: { ...defaultReader, spoilerLevel: 1 } }));
+      expect(current.isConnected).toBe(false);
+      await act(async () => replace({ ...initial, reads: { [key]: { ...response, status: 403 } } }));
+      expect(target()).toBeNull();
+    } finally {
+      await act(async () => root.unmount());
+      client.clear();
+    }
+  } finally {
+    mock.restore();
+    restore();
+    await browser.happyDOM.close();
+  }
+});
