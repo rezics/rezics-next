@@ -7880,6 +7880,7 @@
   "library_my_ratings_return_missing": "Esa obra y esa pregunta no están en esta página. Puede que la valoración se haya borrado, ocultado o movido a otra página. Elige una fila de esta página.",
   "library_my_ratings_return_refreshed": "Tus valoraciones están al día. Abre los detalles de una respuesta para revisarla.",
   "library_my_ratings_return_refreshing": "Actualizando esta página…",
+  "library_my_ratings_review_comparison": "Tu respuesta actual en la escala de la reseña es {score} (versión del voto {revision}).",
   "library_my_ratings_review_current": "La respuesta original ahora es {value}.",
   "library_my_ratings_review_failed": "No se pudo comprobar la respuesta original. Vuelve a intentarlo.",
   "library_my_ratings_review_missing": "Ahora no hay ninguna respuesta guardada para esta pregunta original.",

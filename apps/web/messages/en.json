@@ -7880,6 +7880,7 @@
   "library_my_ratings_return_missing": "That Subject and question are not on this page. The rating may have been cleared, concealed, or moved to another page. Choose a row on this page.",
   "library_my_ratings_return_refreshed": "Your ratings are up to date. Open Details on an answer to review it.",
   "library_my_ratings_return_refreshing": "Refreshing this page…",
+  "library_my_ratings_review_comparison": "Your current answer on the review scale is {score} (vote revision {revision}).",
   "library_my_ratings_review_current": "The original answer currently reads {value}.",
   "library_my_ratings_review_failed": "The original answer could not be checked. Retry the review.",
   "library_my_ratings_review_missing": "No answer is currently stored for this original question.",

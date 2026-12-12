@@ -7880,6 +7880,7 @@
   "library_my_ratings_return_missing": "その作品と質問はこのページにありません。評価は消去されたか、非表示になったか、別のページへ移った可能性があります。このページの行を選んでください。",
   "library_my_ratings_return_refreshed": "評価を更新しました。回答の「詳細」を開いて確認できます。",
   "library_my_ratings_return_refreshing": "このページを更新しています…",
+  "library_my_ratings_review_comparison": "レビューの尺度での現在の回答は {score} です（投票の版 {revision}）。",
   "library_my_ratings_review_current": "現在の元の回答は {value} です。",
   "library_my_ratings_review_failed": "元の回答を確認できませんでした。再試行してください。",
   "library_my_ratings_review_missing": "この元の質問に保存された回答はありません。",

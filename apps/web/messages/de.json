@@ -7880,6 +7880,7 @@
   "library_my_ratings_return_missing": "Dieses Werk und diese Frage sind nicht auf dieser Seite. Die Bewertung wurde möglicherweise gelöscht, ausgeblendet oder auf eine andere Seite verschoben. Wähle eine Zeile auf dieser Seite.",
   "library_my_ratings_return_refreshed": "Deine Bewertungen sind aktuell. Öffne die Details einer Antwort, um sie zu prüfen.",
   "library_my_ratings_return_refreshing": "Diese Seite wird aktualisiert…",
+  "library_my_ratings_review_comparison": "Deine aktuelle Antwort auf der Rezensionsskala ist {score} (Bewertungsversion {revision}).",
   "library_my_ratings_review_current": "Die ursprüngliche Antwort lautet derzeit {value}.",
   "library_my_ratings_review_failed": "Die ursprüngliche Antwort konnte nicht geprüft werden. Versuche es erneut.",
   "library_my_ratings_review_missing": "Für diese ursprüngliche Frage ist derzeit keine Antwort gespeichert.",

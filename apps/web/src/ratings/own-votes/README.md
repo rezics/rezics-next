@@ -64,6 +64,13 @@ pair. Order guidance follows the inventory; no page count becomes an inventory t
 remain manually editable. The [Subject rating presentation](../../features/pages/README.md#rating-presentation)
 keeps public measurements and imported evidence separate from these private answers.
 
+Selected work answers also show their vote revision and score in the review formatter's units beside the
+review lookup. The standard question uses its ten-point display and custom questions retain their own scale.
+Only the admitted private answer supplies this value. Neither a draft nor a review link supplies a historical
+score or scale. Exact readback outside the question scale, older than the displayed vote or inconsistent with
+the same revision follows the unavailable path. Pending, failed and missing reads omit the comparison.
+A current read during an uncertain command can supply a comparison without acknowledging the command.
+
 Inspect describes the exact work, question and current value to assistive technology. Editing focuses the
 native units field. Its minimum, maximum and step come from the selected question. Enter submits a valid
 answer through the same command as Save. An invalid draft stays editable with an associated error and

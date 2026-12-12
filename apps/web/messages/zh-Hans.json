@@ -7880,6 +7880,7 @@
   "library_my_ratings_return_missing": "该条目和问题不在此页。这条评分可能已清除、被隐藏，或移到了另一页。请选择此页上的一行。",
   "library_my_ratings_return_refreshed": "评分已更新。打开回答详情即可查看。",
   "library_my_ratings_return_refreshing": "正在刷新此页…",
+  "library_my_ratings_review_comparison": "按评论的评分标准，你目前的回答是 {score}（投票版本 {revision}）。",
   "library_my_ratings_review_current": "原始回答当前为 {value}。",
   "library_my_ratings_review_failed": "无法检查原始回答，请重试。",
   "library_my_ratings_review_missing": "此原始问题当前没有已保存的回答。",

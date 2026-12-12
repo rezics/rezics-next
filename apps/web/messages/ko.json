@@ -7880,6 +7880,7 @@
   "library_my_ratings_return_missing": "해당 작품과 질문은 이 페이지에 없습니다. 평가가 지워졌거나 숨겨졌거나 다른 페이지로 옮겨졌을 수 있습니다. 이 페이지의 행을 선택하세요.",
   "library_my_ratings_return_refreshed": "평가가 최신 상태입니다. 답변의 세부 정보를 열어 확인하세요.",
   "library_my_ratings_return_refreshing": "이 페이지를 새로 고치는 중…",
+  "library_my_ratings_review_comparison": "리뷰 척도로 표시한 현재 답변은 {score}입니다(투표 버전 {revision}).",
   "library_my_ratings_review_current": "현재 원래 답변은 {value}입니다.",
   "library_my_ratings_review_failed": "원래 답변을 확인할 수 없습니다. 다시 시도하세요.",
   "library_my_ratings_review_missing": "이 원래 질문에 저장된 답변이 없습니다.",

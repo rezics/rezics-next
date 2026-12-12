@@ -7880,6 +7880,7 @@
   "library_my_ratings_return_missing": "Cette œuvre et cette question ne sont pas sur cette page. L’évaluation a peut-être été effacée, masquée ou déplacée vers une autre page. Choisissez une ligne sur cette page.",
   "library_my_ratings_return_refreshed": "Vos évaluations sont à jour. Ouvrez les détails d’une réponse pour la consulter.",
   "library_my_ratings_return_refreshing": "Actualisation de cette page…",
+  "library_my_ratings_review_comparison": "Votre réponse actuelle sur l’échelle de la critique est de {score} (version du vote {revision}).",
   "library_my_ratings_review_current": "La réponse d’origine est actuellement {value}.",
   "library_my_ratings_review_failed": "Impossible de vérifier la réponse d’origine. Réessayez.",
   "library_my_ratings_review_missing": "Aucune réponse n’est actuellement enregistrée pour cette question d’origine.",
