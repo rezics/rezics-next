@@ -192,7 +192,7 @@ export const SharedRecovery: Story = {
         const firstReadCount = recoveryTraffic.reads.length;
         const check = Promise.withResolvers<boolean>();
         recoveryTraffic.nextRead = check;
-        await userEvent.click(profile.getAllByRole('button', { name: m.settings_profile_reload_current() })[0]!);
+        await userEvent.click(profile.getByRole('button', { name: m.settings_profile_reload_current() }));
         await expect(await profile.findByText(m.settings_profile_checking())).toHaveAttribute('role', 'status');
         await expect(profile.queryByText(m.settings_saving())).toBeNull();
         await expect(profile.getByRole('button', { name: m.settings_profile_save() })).toBeDisabled();
@@ -218,7 +218,7 @@ export const SharedRecovery: Story = {
         await userEvent.clear(name);
         await userEvent.type(name, `${initialName} later`);
         const uncertainReadCount = recoveryTraffic.reads.length;
-        await userEvent.click(profile.getAllByRole('button', { name: m.settings_profile_reload_current() })[0]!);
+        await userEvent.click(profile.getByRole('button', { name: m.settings_profile_reload_current() }));
         await profile.findByText(m.settings_profile_save_unknown());
         await expect(recoveryTraffic.reads).toHaveLength(uncertainReadCount + 1);
         await expect(recoveryTraffic.writes).toHaveLength(2);

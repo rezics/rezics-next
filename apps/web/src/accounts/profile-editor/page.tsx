@@ -285,7 +285,7 @@ export function AccountProfileView({
         </AlertDescription>
       </Alert>
     );
-  const name = state.known?.displayName?.trim() || m.managed_unnamed();
+  const displayName = state.known?.displayName?.trim();
   // The route's page and the editor snapshot can commit in either order. Match the advice from
   // this exact GET before exposing an address, even when only the handle changed on readback.
   const currentAddress =
@@ -298,6 +298,7 @@ export function AccountProfileView({
     !state.failure &&
     (state.phase === 'idle' || state.phase === 'saved' || state.phase === 'review');
   const handle = currentAddress ? page.publishedHandle : undefined;
+  const name = displayName || (handle ? `@${handle}` : m.managed_unnamed());
   const savedLink = handle && state.phase === 'saved' ? <PublicProfileLink handle={handle} saved /> : null;
   const delegated = page.viewerId !== accountId;
   const review =
@@ -308,20 +309,17 @@ export function AccountProfileView({
     <>
       <header className="flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-1">
         <div className="min-w-0 flex-1 basis-60">
-          <p className="line-clamp-2 text-lg font-semibold leading-snug tracking-tight" dir="auto">
-            {name}
-          </p>
+          {!displayName && handle && !savedLink ? (
+            <PublicProfileLink handle={handle} />
+          ) : (
+            <p className="line-clamp-2 text-lg font-semibold leading-snug tracking-tight wrap-anywhere" dir="auto">
+              {name}
+            </p>
+          )}
           <div className="flex min-w-0 flex-wrap items-center gap-x-4 text-sm text-muted-foreground">
             {delegated ? <span>{m.rw_identity_managed()}</span> : null}
-            {handle ? (
-              savedLink ? (
-                <bdi>@{handle}</bdi>
-              ) : (
-                <PublicProfileLink handle={handle} />
-              )
-            ) : currentAddress ? (
-              <span>{m.managed_handleless()}</span>
-            ) : null}
+            {handle && displayName && !savedLink ? <PublicProfileLink handle={handle} /> : null}
+            {currentAddress && !handle ? <span>{m.managed_handleless()}</span> : null}
             <NativeDisclosure label={m.lifecycle_account_id()}>
               <bdi className="select-all font-mono text-xs">{accountId}</bdi>
             </NativeDisclosure>
