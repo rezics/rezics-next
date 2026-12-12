@@ -883,6 +883,44 @@ five of ten connections and no acquisition waits. [Individual SQL](models/privat
 covers 104 ms of the combined signed sample. These are calibration measurements.
 Keep [A transfer](decision-model.md#can-cheaper-page-decisions-cross-hosts) separate.
 
+### How much does observing a release cost?
+
+B `mxkuxe6b-825db6a3` used the ordinary signed page on `cdb3143d4867f`. Each
+[release](models/private/mxkuxe6b/releases.csv) started four members and one guest
+together. Trace off, on, on, off, then the reverse. Each matched the original
+Watch and vote states, full visible page, and action catalogue. Use the same
+receipt clock from common due time for every [visit](models/private/mxkuxe6b/visits.csv).
+With four releases per mode the nearest-rank p95 and p99 are the respective maxima.
+
+| Mode | Members within 250 | Member p50 / p95 ms | Guests within 250 | Guest p50 / p95 ms | Release CPU p50 / p95 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Plain | 1/16 | 275 / 323 | 4/4 | 118 / 144 | 333 / 369 |
+| Driver tracing | 0/16 | 333 / 419 | 4/4 | 165 / 211 | 510 / 706 |
+
+All eight releases took 1,143 checkouts, with peak five occupied and zero sampled
+waiters. The instrumented releases recorded 3,006 submissions each. Process CPU includes
+other runtime work and excludes database CPU. Keep the plain arm for timing. Never
+subtract an assumed tracing tax from another trial. Use the instrumented arm for
+statement counts and the [non-overlapping cost](models/private/mxkuxe6b/phases.csv)
+inside that observation. Per traced member the 42 direct decisions, buyer work,
+clocks and inverses cover 252 of 677 submissions. Deleting their exclusive SQL
+intervals gives a **328 ms** p95 at the observed prices. Even deleting the full
+continuous blocks including intervening local work gives 315 ms. Both sensitivities
+keep the other intervals fixed. They do not estimate the effect of releasing CPU
+for the other visitors. The private choice and public total together occupy only
+1.752 ms of exclusive SQL at p95.
+
+All [twelve writes](models/private/mxkuxe6b/ack.csv) were confirmed, six on a shared
+target and six distributed, including four clears. Acknowledgement p50/p95/p99 was
+28/74/74 ms and the full confirmed change took 121/198/198 ms. The confirmation
+interval is additional to acknowledgement. These are separate native checks and
+cannot establish local input feedback, relay convergence or a concurrent write rate.
+
+Use [forum_instrument.py](models/forum_instrument.py) with the private
+`f2-joint-stage.jsonl` and a new output directory. It requires all eight releases,
+the slot schedule, exact keys for each operation group, twelve confirmations
+and the closing receipt. Reject a partial ledger or a changed schedule.
+
 ## J7 participation and return
 
 The [17 first-public cases](../../../apps/web/scripts/first-public-journeys-paths.ts) still require
