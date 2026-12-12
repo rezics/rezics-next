@@ -1,4 +1,5 @@
 types:
+  rezics:Platform: 'プラットフォーム'
   wd:Q2095: 食品
   wd:Q2620972: 'ストーリー編'
   schema:Person: 人物
@@ -11,6 +12,12 @@ types:
   schema:Country: '国'
   schema:Event: 'イベント'
 properties:
+  rezics:operatedBy: '運営元'
+  rezics:clientOf: '接続先'
+  rezics:distributedOn: '取扱プラットフォーム'
+  rezics:market: '対象地域'
+  rezics:platformItemId: 'プラットフォーム内の商品ID'
+  rezics:purchaseUrl: '購入リンク'
   wdt:P6942: 'アニメーター'
   schema:editor: '編集者'
   schema:lyricist: '作詞者'
@@ -92,6 +99,9 @@ properties:
   schema:startDate: '開始日'
   schema:endDate: '終了日'
 inverseProperties:
+  rezics:operatedBy: '運営するプラットフォーム'
+  rezics:clientOf: 'クライアントアプリ'
+  rezics:distributedOn: '取扱作品'
   wdt:P6942: 'アニメーション担当作品'
   schema:editor: '編集担当作品'
   schema:lyricist: '作詞担当作品'
@@ -121,6 +131,12 @@ inverseProperties:
   rezics:releaseGroup: 'このリリースグループのファイル'
   schema:containedInPlace: '含まれる場所'
 propertyDescriptions:
+  rezics:operatedBy: 'このプラットフォームを運営する組織。'
+  rezics:clientOf: 'このアプリが接続するサービス。'
+  rezics:distributedOn: 'この作品や版を取り扱うプラットフォーム。'
+  rezics:market: 'この商品の販売対象となる国や地域。'
+  rezics:platformItemId: 'このプラットフォームで公開されている商品の識別子。'
+  rezics:purchaseUrl: 'この商品の販売ページへのリンク。'
   rezics:stylisticallyComparableTo: 'この作品の作風、構成、ゲームの仕組み、雰囲気や体験を説明するために比較対象とする書籍またはゲーム作品。比較には方向があり、影響や派生関係を意味しません。ジャンルやキーワードによる分類とは独立しています。'
   rezics:penNameOf: 'この筆名または共同名義を使用する人物または組織。'
   wdt:P186: '材料や構成要素として使う食品または調理済みのレシピ。数量やリスト内の順序を修飾できます。'
@@ -199,6 +215,7 @@ propertyDescriptions:
   schema:startDate: '対象期間の開始として情報源に示された日付です。精度と暦を保ちます。'
   schema:endDate: '対象期間の終了として情報源に示された日付です。精度と暦を保ちます。'
 typeDescriptions:
+  rezics:Platform: '作品やソフトウェアを入手できるサービス。運営組織とクライアントアプリは別の項目で扱います。'
   wd:Q2095: '小麦粉などの食品や食用の物質。調理方法を記すレシピとは別の対象です。'
   wd:Q2620972: '作品内のエピソードや章を順にまとめた、名前のある物語の区間。最初と最後の番号で範囲を示します。'
   schema:Person: '著者など、カタログで識別される実在の人物。架空のキャラクターとは区別します。'

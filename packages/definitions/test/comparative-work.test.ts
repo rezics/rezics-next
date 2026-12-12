@@ -39,5 +39,5 @@ test('comparative Works are one directed association over only the Book and Vide
   }
   expect(types['schema:VideoGame']?.properties).toContain('wdt:P179');
   expect(types['schema:VideoGame']?.facets).toContain('wdt:P179');
-  expect(types['schema:VideoGame']?.facets).toHaveLength(17);
+  expect(types['schema:VideoGame']?.facets).toContain('rezics:distributedOn');
 });

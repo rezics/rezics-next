@@ -32,9 +32,10 @@ classes:
       list_presentation:
         imageAspect: portrait
         keyFacts: [schema:author, schema:datePublished, schema:genre]
-      facets: keywords genre datePublished author illustrator voiceActor publisher contributor character partOfSeries inLanguage
+      facets: keywords genre datePublished author illustrator voiceActor publisher contributor character partOfSeries inLanguage distributedOn
       schema_org_type: https://schema.org/ComicSeries
     slots:
+      - distributedOn
       - abstract
       - author
       - illustrator
@@ -64,9 +65,10 @@ classes:
       list_presentation:
         imageAspect: portrait
         keyFacts: [schema:author, schema:datePublished, schema:numberOfPages]
-      facets: keywords genre datePublished author illustrator voiceActor publisher contributor character partOfSeries inLanguage
+      facets: keywords genre datePublished author illustrator voiceActor publisher contributor character partOfSeries inLanguage distributedOn
       schema_org_type: https://schema.org/PublicationVolume
     slots:
+      - distributedOn
       - author
       - illustrator
       - publisher

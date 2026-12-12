@@ -28,6 +28,7 @@ classes:
       animeReleaseContains. Credits and publication facts describe this release only and are never
       copied from its work. Source-record version is not a cut or edition designation.
     slots:
+      - distributedOn
       - alternateName
       - abstract
       - exampleOfWork
@@ -53,7 +54,7 @@ classes:
       list_presentation:
         imageAspect: portrait
         keyFacts: [schema:datePublished, schema:director]
-      facets: exampleOfWork animeReleaseContains filmDistributor inLanguage datePublished distributionFormat publisher translator author illustrator director musicBy producer productionCompany screenwriter voiceActor
+      facets: exampleOfWork animeReleaseContains filmDistributor inLanguage datePublished distributionFormat publisher translator author illustrator director musicBy producer productionCompany screenwriter voiceActor distributedOn
       schema_org_type: https://schema.org/CreativeWork
   MediaObject:
     is_a: CreativeWork
@@ -81,6 +82,7 @@ classes:
     exact_mappings:
       - wd:Q5398426
     slots:
+      - distributedOn
       - galleryImage
       - galleryVideo
       - bangumiSubjectId
@@ -142,7 +144,7 @@ classes:
             - id: digital
               statuses: [{ id: owned }]
         importSources: []
-      facets: workFormat genre keywords datePublished numberOfEpisodes author illustrator director musicBy producer productionCompany screenwriter developer voiceActor character partOfSeries
+      facets: workFormat genre keywords datePublished numberOfEpisodes author illustrator director musicBy producer productionCompany screenwriter developer voiceActor character partOfSeries distributedOn
       schema_org_type: https://schema.org/TVSeries
   Movie:
     is_a: LaunchWork
@@ -154,6 +156,7 @@ classes:
     exact_mappings:
       - wd:Q11424
     slots:
+      - distributedOn
       - galleryImage
       - galleryVideo
       - bangumiSubjectId
@@ -207,7 +210,7 @@ classes:
             - id: digital
               statuses: [{ id: owned }]
         importSources: []
-      facets: workFormat genre keywords datePublished author illustrator director musicBy producer productionCompany screenwriter developer voiceActor contributor character partOfSeries
+      facets: workFormat genre keywords datePublished author illustrator director musicBy producer productionCompany screenwriter developer voiceActor contributor character partOfSeries distributedOn
       schema_org_type: https://schema.org/Movie
   TVSeason:
     is_a: LaunchWork
@@ -219,6 +222,7 @@ classes:
     exact_mappings:
       - wd:Q3464665
     slots:
+      - distributedOn
       - galleryImage
       - galleryVideo
       - bangumiSubjectId
@@ -272,7 +276,7 @@ classes:
             - id: digital
               statuses: [{ id: owned }]
         importSources: []
-      facets: workFormat genre keywords datePublished numberOfEpisodes author illustrator director musicBy producer productionCompany screenwriter developer voiceActor character partOfSeries
+      facets: workFormat genre keywords datePublished numberOfEpisodes author illustrator director musicBy producer productionCompany screenwriter developer voiceActor character partOfSeries distributedOn
       schema_org_type: https://schema.org/TVSeason
   Episode:
     is_a: LaunchWork
@@ -283,6 +287,7 @@ classes:
     exact_mappings:
       - wd:Q1983062
     slots:
+      - distributedOn
       - galleryImage
       - galleryVideo
       - translator
@@ -334,7 +339,7 @@ classes:
             - id: digital
               statuses: [{ id: owned }]
         importSources: []
-      facets: isPartOf datePublished duration director musicBy voiceActor contributor character partOfSeries genre keywords inLanguage author illustrator screenwriter producer
+      facets: isPartOf datePublished duration director musicBy voiceActor contributor character partOfSeries genre keywords inLanguage author illustrator screenwriter producer distributedOn
       schema_org_type: https://schema.org/Episode
 slots:
   animeReleaseContains:

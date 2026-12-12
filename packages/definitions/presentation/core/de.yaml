@@ -1,4 +1,5 @@
 types:
+  rezics:Platform: 'Plattform'
   wd:Q2095: Lebensmittel
   wd:Q2620972: 'Handlungsbogen'
   schema:Person: 'Person'
@@ -11,6 +12,12 @@ types:
   schema:Country: 'Land'
   schema:Event: 'Ereignis'
 properties:
+  rezics:operatedBy: 'Betreiber'
+  rezics:clientOf: 'Client für'
+  rezics:distributedOn: 'Erhältlich auf'
+  rezics:market: 'Markt'
+  rezics:platformItemId: 'Artikel-ID der Plattform'
+  rezics:purchaseUrl: 'Kauflink'
   wdt:P6942: 'Animator'
   schema:editor: 'Editor'
   schema:lyricist: 'Liedtexter'
@@ -92,6 +99,9 @@ properties:
   schema:startDate: 'Beginn'
   schema:endDate: 'Ende'
 inverseProperties:
+  rezics:operatedBy: 'Betriebene Plattformen'
+  rezics:clientOf: 'Client-Anwendungen'
+  rezics:distributedOn: 'Verfügbare Titel'
   wdt:P6942: 'Animationsarbeiten'
   schema:editor: 'Bearbeitete Werke'
   schema:lyricist: 'Liedtext-Credits'
@@ -120,6 +130,7 @@ inverseProperties:
   rezics:releaseGroup: 'Dateien dieser Release-Gruppe'
   schema:containedInPlace: 'Enthält Orte'
 typeDescriptions:
+  rezics:Platform: 'Ein Dienst, über den Werke oder Software erhältlich sind. Betreiber und Client-Apps haben eigene Einträge.'
   wd:Q2095: 'Ein Lebensmittel oder essbarer Stoff, etwa Mehl; ein Rezept beschreibt dessen Zubereitung.'
   wd:Q2620972: 'Ein benannter, geordneter Abschnitt aus Folgen oder Kapiteln eines Werks mit erster und letzter Teilnummer.'
   schema:Person: 'Eine reale Person im Katalog, etwa ein Autor; fiktive Figuren haben einen eigenen Typ.'
@@ -131,6 +142,12 @@ typeDescriptions:
   schema:Country: 'Ein benanntes Land, das als Verwaltungsgebiet dargestellt wird.'
   schema:Event: 'Ein zeitlich bestimmtes Ereignis mit eigener Identität, getrennt von Ort und Beteiligten.'
 propertyDescriptions:
+  rezics:operatedBy: 'Organisation, die diese Plattform betreibt.'
+  rezics:clientOf: 'Dienst, mit dem sich diese Anwendung verbindet.'
+  rezics:distributedOn: 'Plattform, die dieses Werk oder diese Ausgabe anbietet.'
+  rezics:market: 'Land oder Region, für die dieses Angebot gilt.'
+  rezics:platformItemId: 'Öffentliche Kennung des Artikels auf dieser Plattform.'
+  rezics:purchaseUrl: 'Link zur Produktseite für dieses Angebot.'
   rezics:stylisticallyComparableTo: 'Ein Buch- oder Videospielwerk, das als Vergleich für Stil, Struktur, Spielmechanik, Ton oder Erlebnis dieses Werks dient. Der Vergleich ist gerichtet und behauptet weder Einfluss noch Ableitung. Genre und Schlagwörter bleiben unabhängig.'
   rezics:penNameOf: 'Die Person oder Organisation hinter diesem Pseudonym oder Kollektivnamen.'
   wdt:P186: 'Ein Lebensmittel oder zubereitetes Rezept als Zutat oder Bestandteil; Menge und Listenposition können ergänzt werden.'

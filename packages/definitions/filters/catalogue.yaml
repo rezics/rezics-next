@@ -1,0 +1,65 @@
+platforms:
+  labels:
+    en: Distribution platforms
+    zh-Hant: 分發平台
+    zh-Hans: 分发平台
+    ja: 配信プラットフォーム
+    ko: 유통 플랫폼
+    de: Vertriebsplattformen
+    fr: Plateformes de distribution
+    es: Plataformas de distribución
+  filter:
+    type:
+      in: ['rezics:Platform']
+concepts:
+  labels:
+    en: Concepts
+    zh-Hant: 概念
+    zh-Hans: 概念
+    ja: 概念
+    ko: 개념
+    de: Begriffe
+    fr: Concepts
+    es: Conceptos
+  filter:
+    type:
+      in: ['skos:Concept']
+people:
+  labels:
+    en: People
+    zh-Hant: 人物
+    zh-Hans: 人物
+    ja: 人物
+    ko: 인물
+    de: Personen
+    fr: Personnes
+    es: Personas
+  filter:
+    type:
+      in: ['schema:Person']
+organizations:
+  labels:
+    en: Organizations
+    zh-Hant: 組織
+    zh-Hans: 组织
+    ja: 組織
+    ko: 조직
+    de: Organisationen
+    fr: Organisations
+    es: Organizaciones
+  filter:
+    type:
+      in: ['schema:Organization']
+software:
+  labels:
+    en: Applications and software releases
+    zh-Hant: 應用程式與軟體發行版
+    zh-Hans: 应用程序和软件发行版
+    ja: アプリとソフトウェアリリース
+    ko: 앱 및 소프트웨어 릴리스
+    de: Anwendungen und Softwareversionen
+    fr: Applications et versions logicielles
+    es: Aplicaciones y versiones de software
+  filter:
+    type:
+      in: ['schema:SoftwareApplication', 'rezics:SoftwareRelease']

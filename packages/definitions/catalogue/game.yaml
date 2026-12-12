@@ -27,6 +27,7 @@ classes:
       Shared video game work fields; source identifiers are declared on concrete profiles.
       Sources: https://schema.org/VideoGame and https://www.wikidata.org/wiki/Q7889.
     slots:
+      - distributedOn
       - galleryImage
       - galleryVideo
       - gamePlayUrl
@@ -36,7 +37,7 @@ classes:
       - alternateName
       - creativeWorkStatus
     annotations:
-      facets: stylisticallyComparableTo
+      facets: stylisticallyComparableTo distributedOn
       library:
         id: game.playing
         entryStateSet:
@@ -73,6 +74,7 @@ classes:
       Platform and language distinguish releases when the source identifies them; a work's lists of
       platforms and languages do not imply a Cartesian product of releases.
     slots:
+      - distributedOn
       - translator
       - contributor
       - voiceActor
@@ -138,7 +140,7 @@ classes:
       list_presentation:
         imageAspect: portrait
         keyFacts: []
-      facets: gamePlatform datePublished ageRating distributionFormat releaseType exampleOfWork developer publisher inLanguage author director illustrator musicBy screenwriter voiceActor contributor
+      facets: gamePlatform datePublished ageRating distributionFormat releaseType exampleOfWork developer publisher inLanguage author director illustrator musicBy screenwriter voiceActor contributor distributedOn
       cover_ratio: 5:7
       schema_org_type: https://schema.org/CreativeWork
   BangumiVideoGame:
@@ -186,6 +188,7 @@ classes:
     exact_mappings:
       - wd:Q209163
     slots:
+      - distributedOn
       - galleryImage
       - galleryVideo
       - bangumiSubjectId
@@ -233,7 +236,7 @@ classes:
             - id: digital
               statuses: [{ id: owned }]
         importSources: []
-      facets: gamePlatform genre keywords datePublished softwareEngine numberOfPlayers expansionOf author director musicBy producer productionCompany developer publisher character partOfSeries
+      facets: gamePlatform genre keywords datePublished softwareEngine numberOfPlayers expansionOf author director musicBy producer productionCompany developer publisher character partOfSeries distributedOn
       cover_ratio: 5:7
       schema_org_type: https://schema.org/CreativeWork
 slots:

@@ -190,6 +190,16 @@
       "zh-Hans": "可具体识别的地理地点或建成场所，与在那里举行的活动分别建档。",
       "zh-Hant": "可具體識別的地理地點或建成場所，與在該處舉行的活動分別建檔。"
     },
+    "rezics:Platform": {
+      "de": "Ein Dienst, über den Werke oder Software erhältlich sind. Betreiber und Client-Apps haben eigene Einträge.",
+      "en": "A service where people can obtain works or software. Its operator and client apps have separate entries.",
+      "es": "Servicio donde se pueden obtener obras o aplicaciones. La entidad operadora y las aplicaciones cliente tienen fichas propias.",
+      "fr": "Service qui propose des œuvres ou des logiciels. Son exploitant et ses applications clientes ont leurs propres fiches.",
+      "ja": "作品やソフトウェアを入手できるサービス。運営組織とクライアントアプリは別の項目で扱います。",
+      "ko": "작품이나 소프트웨어를 구할 수 있는 서비스입니다. 운영사와 클라이언트 앱은 별도 항목으로 다룹니다.",
+      "zh-Hans": "提供作品或软件的服务。运营方和客户端应用各有独立条目。",
+      "zh-Hant": "提供作品或軟體的服務。營運者與用戶端應用程式各有獨立條目。"
+    },
     "rezics:ReleaseGroup": {
       "de": "Eine von AniDB identifizierte Quellgruppe, die mit den von ihr veröffentlichten Dateien verknüpft ist. Ihre Identität bleibt von jeder Datei und Veröffentlichung getrennt.",
       "en": "An AniDB source group linked to the files it releases. Its identity remains separate from each file and publication release.",

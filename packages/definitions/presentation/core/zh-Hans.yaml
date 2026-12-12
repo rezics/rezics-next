@@ -1,4 +1,5 @@
 types:
+  rezics:Platform: '平台'
   wd:Q2095: 食物
   wd:Q2620972: '故事篇章'
   schema:Person: '人物'
@@ -11,6 +12,12 @@ types:
   schema:Country: '国家'
   schema:Event: '活动'
 properties:
+  rezics:operatedBy: '运营方'
+  rezics:clientOf: '连接平台'
+  rezics:distributedOn: '上架平台'
+  rezics:market: '销售地区'
+  rezics:platformItemId: '平台商品编号'
+  rezics:purchaseUrl: '购买链接'
   wdt:P6942: '动画师'
   schema:editor: '编辑'
   schema:lyricist: '作词者'
@@ -92,6 +99,9 @@ properties:
   schema:startDate: '开始日期'
   schema:endDate: '结束日期'
 inverseProperties:
+  rezics:operatedBy: '运营的平台'
+  rezics:clientOf: '客户端应用'
+  rezics:distributedOn: '上架项目'
   wdt:P6942: '动画参与作品'
   schema:editor: '编辑参与作品'
   schema:lyricist: '作词参与作品'
@@ -120,6 +130,7 @@ inverseProperties:
   rezics:releaseGroup: '此发布组的文件'
   schema:containedInPlace: '包含地点'
 typeDescriptions:
+  rezics:Platform: '提供作品或软件的服务。运营方和客户端应用各有独立条目。'
   wd:Q2095: '可食用的食物或物质，如面粉；食谱则描述如何制作食物。'
   wd:Q2620972: '作品中有名称且按顺序排列的一段集数或章节范围，以首尾编号界定。'
   schema:Person: '目录中可识别的真实人物，如作者；与虚构角色分开记录。'
@@ -131,6 +142,12 @@ typeDescriptions:
   schema:Country: '以行政区表示的具名国家。'
   schema:Event: '具有自身身份和时间范围的事件，与地点及参与者分别识别。'
 propertyDescriptions:
+  rezics:operatedBy: '负责运营此平台的组织。'
+  rezics:clientOf: '此客户端应用连接的服务。'
+  rezics:distributedOn: '提供该作品、版本或发行版的平台。'
+  rezics:market: '商品上架的国家或地区。'
+  rezics:platformItemId: '平台为商品分配的公开标识符。'
+  rezics:purchaseUrl: '该商品在平台上的详情页链接。'
   rezics:stylisticallyComparableTo: '用于描述本作品风格、结构、玩法、基调或体验的书籍或游戏作品。比较从本作品指向参照作品，不表示受到影响或存在衍生关系。类型与关键词分类独立于此比较。'
   rezics:penNameOf: '使用此笔名或共同名义的个人或组织。'
   wdt:P186: '用作材料或组成部分的食物或已制成的食谱，可用限定词补充用量及列表顺序。'

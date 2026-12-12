@@ -166,6 +166,17 @@ classes:
     description: A substance consumed to provide nutritional support for the body.
     annotations:
       schema_org_type: https://schema.org/Thing
+  Platform:
+    is_a: Thing
+    class_uri: rezics:Platform
+    description: A service through which people obtain works, editions or software.
+    slots:
+      - alternateName
+      - abstract
+      - operatedBy
+    annotations:
+      facets: operatedBy
+      schema_org_type: https://schema.org/Service
   DeviceModel:
     is_a: Thing
     class_uri: schema:ProductModel
@@ -173,6 +184,55 @@ classes:
     annotations:
       schema_org_type: https://schema.org/ProductModel
 slots:
+  operatedBy:
+    slot_uri: rezics:operatedBy
+    description: An organization running this platform.
+    range: Organization
+    multivalued: true
+    annotations:
+      datatype: wikibase-item
+      relation_group: association
+      inverse: rezics:operates
+  clientOf:
+    slot_uri: rezics:clientOf
+    description: A platform that this application connects to as a client.
+    range: Platform
+    multivalued: true
+    annotations:
+      datatype: wikibase-item
+      relation_group: association
+      inverse: rezics:hasClient
+  distributedOn:
+    slot_uri: rezics:distributedOn
+    description: A current catalogue listing for this exact subject on a distribution platform.
+    range: Platform
+    multivalued: true
+    annotations:
+      datatype: wikibase-item
+      qualifiers: market platformItemId purchaseUrl inLanguage
+      relation_group: association
+      inverse: rezics:distributes
+      relation_slot_key: rezics:market
+      relation_filter: rezics:market
+  market:
+    slot_uri: rezics:market
+    description: The country or region served by this listing, independent of its language.
+    range: AdministrativeArea
+    annotations:
+      datatype: wikibase-item
+      relation_group: association
+      inverse: none
+  platformItemId:
+    slot_uri: rezics:platformItemId
+    description: The public identifier assigned to this item by the named platform.
+    annotations:
+      datatype: string
+  purchaseUrl:
+    slot_uri: rezics:purchaseUrl
+    description: A direct link to the product page for this listing.
+    range: uri
+    annotations:
+      datatype: url
   madeFromMaterial:
     slot_uri: wdt:P186
     description: A material or prepared component used to make the subject.

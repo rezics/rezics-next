@@ -182,7 +182,7 @@ all eight forward/inverse labels. Existing references, citation policy, Context 
 and adoption apply; no mandatory citation, Concept creation, focus bridge or qualifier is added.
 
 Decision: Comparative Works use the shared sourced Work-association lifecycle, while Concept
-classification remains independent. The current 17-facet cap preserves both `wdt:P179` and the
+classification remains independent. The current 18-facet cap preserves `wdt:P179`, distribution and the
 comparison facet on VideoGame Works; historical snapshots retain their original 16-facet data and bytes.
 
 Source inventory mappings may declare `inverse: true`: `term` names the
@@ -821,7 +821,7 @@ Source conventions:
   release definition. That fourth kind is a code: an identifier such as a language
   tag. A `string` without a pattern, and every other datatype, is refused at the
   same pointer and code as any other unfilterable facet. A slot may appear only
-  once in the inheritance chain, and a current type may have at most 17 facets. Historical release bytes and pins
+  once in the inheritance chain, and a current type may have at most 18 facets. Historical release bytes and pins
   remain unchanged. The type
   itself is always a facet and is not listed in this annotation.
 - A type's `bases` list contains its `is_a` ancestors that declare `class_uri`,

@@ -1,4 +1,5 @@
 types:
+  rezics:Platform: 'Plataforma'
   wd:Q2095: alimento
   wd:Q2620972: 'arco argumental'
   schema:Person: 'persona'
@@ -11,6 +12,12 @@ types:
   schema:Country: 'país'
   schema:Event: 'evento'
 properties:
+  rezics:operatedBy: 'Operador'
+  rezics:clientOf: 'Cliente de'
+  rezics:distributedOn: 'Disponible en'
+  rezics:market: 'Mercado'
+  rezics:platformItemId: 'ID del producto en la plataforma'
+  rezics:purchaseUrl: 'Enlace de compra'
   wdt:P6942: 'animador'
   schema:editor: 'editor'
   schema:lyricist: 'letrista'
@@ -92,6 +99,9 @@ properties:
   schema:startDate: 'fecha de inicio'
   schema:endDate: 'fecha de finalización'
 inverseProperties:
+  rezics:operatedBy: 'Plataformas gestionadas'
+  rezics:clientOf: 'Aplicaciones cliente'
+  rezics:distributedOn: 'Títulos disponibles'
   wdt:P6942: 'Créditos de animación'
   schema:editor: 'Créditos de edición'
   schema:lyricist: 'Créditos de letras'
@@ -120,6 +130,7 @@ inverseProperties:
   rezics:releaseGroup: 'archivos de este grupo de publicación'
   schema:containedInPlace: 'Contiene lugares'
 typeDescriptions:
+  rezics:Platform: 'Servicio donde se pueden obtener obras o aplicaciones. La entidad operadora y las aplicaciones cliente tienen fichas propias.'
   wd:Q2095: 'Un alimento o sustancia comestible, como la harina; la receta describe cómo prepararlo.'
   wd:Q2620972: 'Un tramo narrativo con nombre y orden dentro de una obra, delimitado por números de episodios o capítulos.'
   schema:Person: 'Una persona real identificada en el catálogo, por ejemplo un autor; los personajes ficticios tienen otro tipo.'
@@ -131,6 +142,12 @@ typeDescriptions:
   schema:Country: 'Un país con nombre representado como área administrativa.'
   schema:Event: 'Un acontecimiento delimitado con identidad propia, distinto de su lugar y sus participantes.'
 propertyDescriptions:
+  rezics:operatedBy: 'Organización que gestiona esta plataforma.'
+  rezics:clientOf: 'Servicio al que se conecta esta aplicación.'
+  rezics:distributedOn: 'Plataforma que ofrece esta obra, edición o versión.'
+  rezics:market: 'País o región donde se ofrece este producto.'
+  rezics:platformItemId: 'Identificador público del producto en esta plataforma.'
+  rezics:purchaseUrl: 'Enlace a la ficha de este producto.'
   rezics:stylisticallyComparableTo: 'Una obra literaria o un videojuego que sirve de referencia para describir el estilo, la estructura, las mecánicas, el tono o la experiencia de esta obra. La comparación tiene una dirección y no afirma influencia ni derivación. El género y las palabras clave son independientes.'
   rezics:penNameOf: 'La persona u organización detrás de este seudónimo o nombre colectivo.'
   wdt:P186: 'Un alimento o receta preparada que se usa como ingrediente o componente; se pueden precisar cantidad y orden.'

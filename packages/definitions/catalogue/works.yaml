@@ -27,12 +27,13 @@ classes:
     exact_mappings:
       - wd:Q482994
     slots:
+      - distributedOn
       - bangumiSubjectId
     annotations:
       list_presentation:
         imageAspect: portrait
         keyFacts: [schema:datePublished, schema:genre]
-      facets: contributor partOfSeries genre keywords inLanguage
+      facets: contributor partOfSeries genre keywords inLanguage distributedOn
       cover_ratio: 5:7
       schema_org_type: https://schema.org/MusicAlbum
   MusicRelease:
@@ -46,6 +47,7 @@ classes:
     exact_mappings:
       - wd:Q108041547
     slots:
+      - distributedOn
       - alternateName
       - abstract
       - datePublished
@@ -62,7 +64,7 @@ classes:
       list_presentation:
         imageAspect: portrait
         keyFacts: [schema:datePublished, wdt:P437]
-      facets: releaseOf datePublished distributionFormat recordLabel inLanguage
+      facets: releaseOf datePublished distributionFormat recordLabel inLanguage distributedOn
       cover_ratio: 5:7
       schema_org_type: https://schema.org/MusicRelease
   MusicRecording:
@@ -74,6 +76,7 @@ classes:
     exact_mappings:
       - wd:Q5057302
     slots:
+      - distributedOn
       - alternateName
       - datePublished
       - duration
@@ -85,7 +88,7 @@ classes:
       list_presentation:
         imageAspect: portrait
         keyFacts: [schema:duration, schema:datePublished]
-      facets: byArtist datePublished duration inLanguage
+      facets: byArtist datePublished duration inLanguage distributedOn
       cover_ratio: 5:7
       schema_org_type: https://schema.org/MusicRecording
 

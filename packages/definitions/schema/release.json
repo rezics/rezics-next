@@ -553,7 +553,7 @@
         "facets": {
           "type": "array",
           "uniqueItems": true,
-          "maxItems": 17,
+          "maxItems": 18,
           "items": {
             "$ref": "#/$defs/curie"
           }
