@@ -67,7 +67,12 @@ test.serial(
       ifMatch: JSON.stringify(s.head),
       available: true,
     });
-    expect(empty.value.operations.boardScheme.method).toBe('PUT');
+    expect(empty.value.operations.changeAddress).toMatchObject({
+      method: 'PUT',
+      path: `/v1/realms/${s.realmId}/address`,
+      ifMatch: JSON.stringify(s.head),
+    });
+    expect(empty.value.operations.reserveMedia.method).toBe('POST');
     expect(await f.snapshot(s)).toEqual(before);
 
     const saved = await f.patch(s, { presentation: s.presentation });
@@ -105,7 +110,6 @@ test.serial(
       head: changed.value.realm.headRevisionId,
       contextId: page.value.snapshot.contextId,
       votes: page.value.snapshot.votes,
-      boardSchemeId: page.value.snapshot.boardSchemeId,
       presentation: s.presentation,
     });
   },
