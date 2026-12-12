@@ -1,16 +1,18 @@
-import { Button } from '@rezics/ui/shadcn/button';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import type { SubjectLabelReview } from './choice';
+import { shelfHref } from '../shelf-params';
 import { LabelRelationship } from './relationship';
 
-const actionClass = 'h-auto min-h-7 min-w-0 max-w-full whitespace-normal';
+const actionClass = 'h-auto min-h-11 min-w-0 max-w-full whitespace-normal wrap-anywhere sm:min-h-9';
 
 export function SubjectLabelAssignmentReview({
   review,
   subjectName,
   alreadyAssigned,
   applyAction,
+  removalAction,
   onEdit,
   onDiscard,
 }: {
@@ -18,6 +20,7 @@ export function SubjectLabelAssignmentReview({
   subjectName: string;
   alreadyAssigned: boolean;
   applyAction: ReactNode;
+  removalAction?: ReactNode;
   onEdit: () => void;
   onDiscard: () => void;
 }) {
@@ -51,20 +54,30 @@ export function SubjectLabelAssignmentReview({
       <LabelRelationship
         subjectName={subjectName}
         labelName={choiceName}
-        labelDescription={
-          existing
-            ? m.library_subject_label_review_existing({ name: choiceName })
-            : m.library_subject_label_review_proposed({ name: choiceName })
-        }
+        {...(!alreadyAssigned
+          ? {
+              labelDescription: existing
+                ? m.library_subject_label_review_existing_note()
+                : m.library_subject_label_review_proposed({ name: choiceName }),
+            }
+          : {})}
       />
       <div className="min-w-0 space-y-4">
         <div id={effectId} className="min-w-0 space-y-2 text-sm text-muted-foreground">
-          <p>{m.library_labels_assignment_effect()}</p>
+          <p>{alreadyAssigned ? m.library_labels_member_scope() : m.library_labels_assignment_effect()}</p>
           {!existing ? <p>{m.library_subject_label_review_proposal_note()}</p> : null}
           {alreadyAssigned ? <p role="status">{m.library_subject_label_review_already_assigned()}</p> : null}
         </div>
         <div className="flex min-w-0 flex-wrap gap-2 sm:justify-end">
-          {!alreadyAssigned ? applyAction : null}
+          {review.choice.kind === 'existing' ? (
+            <a
+              href={shelfHref(review.origin.locale, { label: review.choice.label.id })}
+              className={buttonVariants({ variant: 'link', className: `${actionClass} me-auto px-0` })}
+            >
+              {m.library_labels_view_members()}
+            </a>
+          ) : null}
+          {alreadyAssigned ? removalAction : applyAction}
           <Button
             type="button"
             variant="outline"
