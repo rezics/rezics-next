@@ -11,6 +11,8 @@ import { PostReadingOutlineView } from './post-reading-outline-view';
 import { PostReadingPosition } from './post-reading-position';
 import { PostReferenceView } from './post-reference-view';
 import { WideDocumentReading } from './wide-document-inspector';
+import { PreviewImages } from '../editor/preview-images';
+import { renderSubjectExtension, type BoardSource } from './subject-boards/reader';
 import './post-reading.css';
 
 type ReadingProps = Omit<ComponentProps<typeof DocumentBody>, 'footnoteNavigation'> & {
@@ -168,6 +170,7 @@ function ReadingVisit({
     props.renderImage,
     props.renderCodeBlock,
     props.renderTable,
+    props.renderExtension,
     props.visitKey,
     locale,
     attributes,
@@ -212,6 +215,8 @@ function ReadingVisit({
 /** One index per supplied disclosure, then constant-time admission for every image node. No new reads. */
 export function ThreadPostReadingBody({
   post,
+  reply,
+  author,
   pageIndex = 0,
   documentMedia,
   mentions,
@@ -220,6 +225,8 @@ export function ThreadPostReadingBody({
   isReaderCurrent,
 }: {
   post: ThreadPost;
+  author?: string | undefined;
+  reply?: BoardSource['reply'];
   pageIndex?: number;
   documentMedia?: ThreadDocumentMedia | undefined;
   mentions: DocumentMentions;
@@ -240,22 +247,36 @@ export function ThreadPostReadingBody({
     ),
     [images, locale],
   );
+  const renderExtension = useCallback<NonNullable<ComponentProps<typeof DocumentBody>['renderExtension']>>(
+    (occurrence) =>
+      renderSubjectExtension(
+        occurrence,
+        post.availability === 'available' && post.revisionId
+          ? {
+              postId: post.id,
+              revisionId: post.revisionId,
+              author,
+              reply,
+            }
+          : undefined,
+      ),
+    [post, author, reply],
+  );
   if (post.availability !== 'available') return null;
   return (
-    <PostImageSources
-      key={`${post.id}:${post.revisionId}:${post.sha256}`}
-      locale={locale}
-      enabled={images.size > 0}
-    >
-      <PostReadingBody
-        readerIdentity={readerIdentity}
-        {...(isReaderCurrent ? { isReaderCurrent } : {})}
-        wideVisitKey={`current:${post.threadId}:${post.id}:${post.revisionId}:${post.sha256}`}
-        document={post.body}
-        mentions={mentions}
-        locale={locale}
-        renderImage={renderImage}
-      />
-    </PostImageSources>
+    <PreviewImages.Provider value={(id) => images.get(id) ?? null}>
+      <PostImageSources key={`${post.id}:${post.revisionId}:${post.sha256}`} locale={locale} enabled={images.size > 0}>
+        <PostReadingBody
+          readerIdentity={readerIdentity}
+          {...(isReaderCurrent ? { isReaderCurrent } : {})}
+          wideVisitKey={`current:${post.threadId}:${post.id}:${post.revisionId}:${post.sha256}`}
+          document={post.body}
+          mentions={mentions}
+          locale={locale}
+          renderImage={renderImage}
+          renderExtension={renderExtension}
+        />
+      </PostImageSources>
+    </PreviewImages.Provider>
   );
 }

@@ -746,6 +746,7 @@ const typed = [
   'GET /v1/subjects/:id/community-realms/config',
   'GET /v1/subjects/:id/source-updates',
   'GET /v1/subjects/isbn',
+  'GET /v1/subjects/previews',
   'GET /v1/threads/:id/accepted-answer',
   'GET /v1/threads/:id/poll',
   'GET /v1/threads/:id/read-frontier',

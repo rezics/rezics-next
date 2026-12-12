@@ -2,3 +2,4 @@
 export * from './snapshot.ts';
 export { fromMarkdown } from './markdown.ts';
 export { textSnapshotFromDom } from './text-dom.ts';
+export * from './subject-boards.ts';

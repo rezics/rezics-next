@@ -9,7 +9,7 @@ import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Extension, type Editor, type Extensions, type Node as TiptapNode } from '@tiptap/core';
 import { Plugin, NodeSelection } from '@tiptap/pm/state';
 import { NodeViewWrapper, ReactNodeViewRenderer, useEditorState, type NodeViewProps } from '@tiptap/react';
-import { useCallback, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Fragment, useCallback, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   DocumentImageView,
   DocumentMediaView,
@@ -17,6 +17,8 @@ import {
   documentMediaOccurrence,
   imageOccurrenceKey,
 } from './document-media.tsx';
+import { documentExtensionOccurrence, extensionContext } from './document-extension.ts';
+import { extensionControls } from './editor-extension-commands.ts';
 import { editorMediaLabels, type EditorMediaLabels } from './editor-media-labels.ts';
 import {
   applyImageProperties,
@@ -251,7 +253,13 @@ export function EditorMediaPropertiesDialog({
   );
 }
 
-function OpaqueView({ node, editor, selected, fallback }: NodeViewProps & { fallback: () => EditorMediaPorts }) {
+function ExtensionView({
+  node,
+  editor,
+  selected,
+  getPos,
+  fallback,
+}: NodeViewProps & { fallback: () => EditorMediaPorts }) {
   const runtime = editorMediaRuntime(editor);
   const subscribe = useCallback(
     (listener: () => void) => {
@@ -268,6 +276,35 @@ function OpaqueView({ node, editor, selected, fallback }: NodeViewProps & { fall
     () => runtime.revision,
   );
   const ports = runtime.ports?.() ?? fallback();
+  const generation = runtime.generation;
+  const mounted = useRef(false);
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const context = useEditorState({
+    editor,
+    selector: ({ editor: current }) => {
+      const pos = ports.renderExtension && !current.isDestroyed ? getPos() : undefined;
+      const doc = current.state.doc;
+      return typeof pos === 'number' && pos >= 0 && pos <= doc.content.size
+        ? extensionContext(doc.resolve(pos), node.nodeSize)
+        : 'standalone';
+    },
+  });
+  const binding = useMemo(() => ({ node, generation }), [node, generation, editor.isEditable]);
+  const latest = useRef(binding);
+  latest.current = binding;
+  const content = ports.renderExtension?.(
+    documentExtensionOccurrence(node, context),
+    extensionControls(
+      { editor, node, getPos, generation, currentGeneration: () => runtime.generation },
+      () => mounted.current && latest.current === binding && !!runtime.ports?.().renderExtension && ports.isCurrent(),
+    ),
+  );
+  const hosted = content != null;
   const unavailable =
     (ports.labels as Partial<EditorMediaLabels>).embeddedComponent ?? editorMediaLabels.embeddedComponent;
   return (
@@ -276,10 +313,15 @@ function OpaqueView({ node, editor, selected, fallback }: NodeViewProps & { fall
       contentEditable={false}
       data-block-id={node.attrs.id}
       data-id={node.attrs.id}
-      data-drag-handle={!node.isInline ? '' : undefined}
-      className={`${node.isInline ? 'inline' : 'my-3 block p-3'} rounded-xl text-sm ${editor.isEditable ? 'border border-border' : 'bg-muted'} ${selected ? 'ring-2 ring-ring' : ''}`}
+      data-drag-handle={!hosted && !node.isInline ? '' : undefined}
+      data-editor-extension-host={hosted ? '' : undefined}
+      className={`${node.isInline ? 'inline' : 'my-3 block'} ${hosted ? '' : `rounded-xl text-sm ${node.isInline ? '' : 'p-3'} ${editor.isEditable ? 'border border-border' : 'bg-muted'}`} ${selected ? 'ring-2 ring-ring' : ''}`}
     >
-      {node.attrs.fallback || unavailable}
+      {hosted ? (
+        <Fragment key={`${generation}-${editor.isEditable}-${node.attrs.id}`}>{content}</Fragment>
+      ) : (
+        node.attrs.fallback || unavailable
+      )}
     </NodeViewWrapper>
   );
 }
@@ -510,13 +552,14 @@ export function withMediaViews(extensions: Extensions, getPorts: () => EditorMed
         ? (extension as TiptapNode).extend({
             addNodeView() {
               editorMediaRuntime(this.editor).ports = getPorts;
-              return ReactNodeViewRenderer((props) =>
-                ['extensionBlock', 'extensionInline'].includes(props.node.type.name) ? (
-                  <OpaqueView {...props} fallback={getPorts} />
-                ) : (
-                  <MediaView {...props} fallback={getPorts} />
-                ),
-              );
+              if (extension.name === 'extensionBlock' || extension.name === 'extensionInline') {
+                return ReactNodeViewRenderer((props) => <ExtensionView {...props} fallback={getPorts} />, {
+                  // A drag, file paste or click inside a component belongs to its own controls.
+                  stopEvent: ({ event }) =>
+                    event.target instanceof Element && !!event.target.closest('[data-editor-extension-host]'),
+                });
+              }
+              return ReactNodeViewRenderer((props) => <MediaView {...props} fallback={getPorts} />);
             },
           })
         : extension,

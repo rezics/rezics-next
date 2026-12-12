@@ -1,3 +1,4 @@
+import { previewUploads } from '@rezics/document';
 import {
   READING_PAGE_DOCUMENT_LIMIT,
   READING_PAGE_DOCUMENT_MEDIA_LIMIT,
@@ -20,6 +21,10 @@ function referencedImages(
   const pending = [document];
   while (pending.length && ids.size <= READING_PAGE_DOCUMENT_MEDIA_LIMIT) {
     const node = pending.pop()!;
+    for (const id of previewUploads(node)) {
+      if (declared.has(id) && isRoutedId(id)) ids.add(id);
+      if (ids.size > READING_PAGE_DOCUMENT_MEDIA_LIMIT) break;
+    }
     const source = node.type === 'image' ? node.attrs?.src : undefined;
     if (typeof source === 'string' && declared.has(source) && isRoutedId(source)) ids.add(source);
     for (const child of node.content ?? []) pending.push(child);

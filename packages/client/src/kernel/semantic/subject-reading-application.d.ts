@@ -1,3 +1,4 @@
+import { type SubjectPreviewDetails } from './subject-artwork.ts';
 import type { AccessWorkAccounting } from '../access/work.ts';
 import type { AnonymousSubjectRead } from '../access/anonymous-subject-read.ts';
 import type { Release } from '@rezics/definitions';
@@ -186,6 +187,8 @@ export type DisplaySummary = SubjectSummary & {
     date?: string;
 };
 export type SummaryReadOptions = {
+    /** Explicit opt-in for the bounded preview reader only. Keys are admitted terminal identities. */
+    artwork?: Map<string, SubjectPreviewDetails>;
     languages?: readonly string[];
     publicationDateFor?: ReadonlySet<string>;
     /** Internal Discovery composition, called only on the successful anonymous Summary snapshot. */

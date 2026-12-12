@@ -588,6 +588,31 @@ slots:
     multivalued: true
     annotations:
       datatype: media
+      qualifiers: imageRole imageFocusX imageFocusY imageZoom
+  imageRole:
+    slot_uri: rezics:imageRole
+    description: The intended use of an image selected for a Subject.
+    pattern: '^(avatar|cover|icon|logo|banner|background|gallery)$'
+    annotations:
+      datatype: string
+  imageFocusX:
+    slot_uri: rezics:imageFocusX
+    description: Horizontal focal point, as a percentage from the left edge.
+    pattern: '^(100|[1-9]?[0-9])$'
+    annotations:
+      datatype: string
+  imageFocusY:
+    slot_uri: rezics:imageFocusY
+    description: Vertical focal point, as a percentage from the top edge.
+    pattern: '^(100|[1-9]?[0-9])$'
+    annotations:
+      datatype: string
+  imageZoom:
+    slot_uri: rezics:imageZoom
+    description: Magnification around the focal point as a percentage.
+    pattern: '^(300|[12][0-9]{2})$'
+    annotations:
+      datatype: string
   openLibraryId:
     slot_uri: wdt:P648
     description: Open Library ID.

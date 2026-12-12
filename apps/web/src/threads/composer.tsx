@@ -1,3 +1,4 @@
+import { replacePreviewUploads } from '@rezics/document';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { sessionCsrfToken, sessionQueryKey, type BrowserSession } from '../reader/lifetime/index';
 import { QueryClientContext } from '@tanstack/react-query';
@@ -65,8 +66,8 @@ import {
 export { ExistingReviewNotice, SignInPrompt } from './write-prompts';
 
 const PreferredRichTextEditor = lazy(() =>
-  import('../editor/preferred-rich-text-editor').then(({ PreferredRichTextEditor }) => ({
-    default: PreferredRichTextEditor,
+  import('./subject-boards/editor').then(({ PostEditor }) => ({
+    default: PostEditor,
   })),
 );
 
@@ -518,7 +519,7 @@ function withoutImage(snapshot: DocumentSnapshot, id: string): DocumentSnapshot 
     )
       return null;
     return {
-      ...node,
+      ...replacePreviewUploads(node, (media) => (media === id ? null : media)),
       ...(node.content
         ? { content: node.content.map(visit).filter((child): child is DocumentNode => child !== null) }
         : {}),
@@ -558,7 +559,7 @@ async function readExistingSiteImage(id: string, signal: AbortSignal): Promise<F
 
 function replaceImageSource(snapshot: DocumentSnapshot, from: string, to: string): DocumentSnapshot {
   const visit = (node: DocumentNode): DocumentNode => ({
-    ...node,
+    ...replacePreviewUploads(node, (media) => (media === from ? to : media)),
     ...(node.type === 'image' && node.attrs?.src === from ? { attrs: { ...node.attrs, src: to } } : {}),
     ...(node.content ? { content: node.content.map(visit) } : {}),
   });

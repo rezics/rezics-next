@@ -13,7 +13,13 @@ import {
   type Ref,
   type CSSProperties,
 } from 'react';
-import { DocumentSpoiler } from './document-spoiler.tsx';
+import { ConcealedSpoiler, DocumentSpoiler } from './document-spoiler.tsx';
+import {
+  documentExtensionOccurrence,
+  readingExtensionContexts,
+  type DocumentExtensionOccurrence,
+  type DocumentExtensionRenderer,
+} from './document-extension.ts';
 import { Prose } from './prose.tsx';
 import { documentReadingExtensions, documentReadingNode } from './document-extensions.ts';
 import { safeDocumentUrl } from './document-url.ts';
@@ -210,6 +216,20 @@ type FootnoteNavigation = {
   returnLabel: string;
 };
 
+function ExtensionContent({
+  render,
+  occurrence,
+  unavailable,
+}: {
+  render: DocumentExtensionRenderer;
+  occurrence: DocumentExtensionOccurrence;
+  unavailable: string;
+}) {
+  const concealed = useContext(ConcealedSpoiler);
+  const fallback = occurrence.fallback || unavailable;
+  return concealed ? fallback : (render(occurrence) ?? fallback);
+}
+
 export type DocumentBodyProps = {
   document: DocumentSnapshot;
   className?: string;
@@ -231,6 +251,7 @@ export type DocumentBodyProps = {
   /** A reader without current native derivative summaries must render explicit unavailability, never guess a URL. */
   renderImage?: DocumentImageRenderer;
   renderMedia?: DocumentMediaRenderer;
+  renderExtension?: DocumentExtensionRenderer;
   /** Optional published-reader ports. Occurrence is zero-based among authored nodes of the same type. */
   renderCodeBlock?: (
     node: DocumentNode,
@@ -252,6 +273,7 @@ export function DocumentBody({
   footnoteNavigation,
   renderImage,
   renderMedia,
+  renderExtension,
   renderCodeBlock,
   renderTable,
   headingAttributes,
@@ -345,9 +367,22 @@ export function DocumentBody({
   let tableOccurrence = 0;
   const visibleBlocks = (document.doc.content ?? []).filter((node) => node.type !== 'footnoteDefinition');
   const hasVisibleBlocks = visibleBlocks.length > 0;
+  const readingNode = documentReadingNode(hasVisibleBlocks ? visibleBlocks : [{ type: 'paragraph' }]);
+  const contexts = renderExtension ? readingExtensionContexts(readingNode) : undefined;
+  const extension = (node: typeof readingNode) =>
+    renderExtension ? (
+      <ExtensionContent
+        key={visitId}
+        render={renderExtension}
+        occurrence={documentExtensionOccurrence(node, contexts?.get(node) ?? 'text')}
+        unavailable={resolved.embeddedComponent}
+      />
+    ) : (
+      node.attrs.fallback || resolved.embeddedComponent
+    );
   const renderedContent = renderToReactElement({
     extensions: documentReadingExtensions,
-    content: documentReadingNode(hasVisibleBlocks ? visibleBlocks : [{ type: 'paragraph' }]),
+    content: readingNode,
     options: {
       nodeMapping: {
         // Without the optional port, the installed extension retains its exact default markup.
@@ -476,12 +511,12 @@ export function DocumentBody({
         ),
         extensionBlock: ({ node }: any) => (
           <div data-document-component={node.attrs?.definition} {...authoredBlockAttributes(node)}>
-            {node.attrs?.fallback || resolved.embeddedComponent}
+            {extension(node)}
           </div>
         ),
         extensionInline: ({ node }: any) => (
           <span data-document-component={node.attrs?.definition} {...authoredBlockAttributes(node)}>
-            {node.attrs?.fallback || resolved.embeddedComponent}
+            {extension(node)}
           </span>
         ),
       },
@@ -489,7 +524,8 @@ export function DocumentBody({
         link: ({ mark, children, node }: any) => {
           if (node.type.name === 'footnoteReference') return <>{children}</>;
           const occurrence = linkOccurrence++;
-          if (node.type.name === 'mention') return <>{children}</>;
+          if (node.type.name === 'mention' || (renderExtension && node.type.name === 'extensionInline'))
+            return <>{children}</>;
           const href = safeDocumentUrl(mark.attrs?.href);
           return href ? (
             <a
@@ -542,6 +578,7 @@ export function DocumentBody({
                             visitKey={JSON.stringify([visitId, visitKey, 'footnote', label])}
                             {...(renderImage ? { renderImage } : {})}
                             {...(renderMedia ? { renderMedia } : {})}
+                            {...(renderExtension ? { renderExtension } : {})}
                             {...(renderCodeBlock ? { renderCodeBlock } : {})}
                             {...(renderTable ? { renderTable } : {})}
                           />

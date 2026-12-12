@@ -362,7 +362,8 @@ review citations or selections into another route; the current page owns those v
 remain authoritative. No loader, network autosave or new native producer is added.
 
 Decision: Without an installed reload media-admission method, browser copies retain attachment descriptions as text
-and require attaching files again; they store no media references, upload permissions or opaque component payloads.
+and require attaching files again; they store no upload references, upload permissions or opaque component payloads.
+Validated [board references](#subject-references-and-community-boards) retain their non-upload fields.
 
 The versioned private namespace `rezics:private-writing:v1` uses one bounded metadata index and 16 fixed payload
 slots. Each serialized payload envelope is at most 128 KiB in UTF-8, including its title, document, text projection
@@ -763,6 +764,13 @@ originating list address, including the specific Subject question when available
 Editing the search or changing the selection cancels outstanding requests and releases all results and
 positions. A refusal can signal a changed session, so it withdraws every group. A new list window,
 changed reader, departure or closed picker cannot inherit a previous search.
+
+## Subject references and community boards
+
+[Subject previews and board creation](subject-boards/README.md) owns insertion, display overrides, participation,
+template exchange, comparison and image export. These versioned components have closed validated fields.
+Browser draft recovery and portable JSON retain their layout, Subject references, artwork choices and authored
+text. They remove Post uploads and count the repair. Unknown components keep the fallback-only behavior below.
 
 ## Local writing files
 
