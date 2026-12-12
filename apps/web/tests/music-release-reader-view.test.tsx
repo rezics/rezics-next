@@ -65,12 +65,6 @@ async function ui() {
   };
   const select = async (index: number, detail = 0) => {
     const row = host.querySelectorAll<HTMLElement>('[data-slot="music-release-row"]')[index];
-    const details = row?.querySelector('details');
-    if (details && !details.open) {
-      await act(async () => {
-        details.querySelector('summary')?.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
-      });
-    }
     const button = row?.querySelector<HTMLButtonElement>('button');
     if (!button) throw new Error(`Missing occurrence: ${index}`);
     button.focus();
@@ -135,7 +129,16 @@ test('select one repeated occurrence, inspect its evidence and return, retry Nex
       expect(mounted.host.textContent).toContain(text);
     expect(mounted.host.querySelector(`a[href*="${albumId}"]`)).not.toBeNull();
     expect(mounted.host.querySelector('[data-slot="music-release-inspection"]')).toBeNull();
+    const rows = mounted.host.querySelectorAll('[data-slot="music-release-row"]');
+    expect(
+      Array.from(rows, (row) =>
+        row.querySelector('[data-slot="music-listing-position"]')?.textContent?.trim().slice(-1),
+      ),
+    ).toEqual(['1', '3']);
+    expect(rows[1]?.textContent).not.toContain(original.id);
+    expect(rows[1]?.querySelector('details, a')).toBeNull();
     await mounted.select(1);
+    expect(rows[1]?.querySelector('[data-slot="music-release-inspection"]')).not.toBeNull();
     const inspection = () => mounted.host.querySelector<HTMLElement>('[data-slot="music-release-inspection"]')!;
     expect(inspection().querySelector('[data-occurrence]')?.getAttribute('data-occurrence')).toBe(
       `${releaseId}:${original.id}`,

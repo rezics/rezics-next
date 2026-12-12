@@ -581,7 +581,7 @@ function Test-PackagedLauncher([string] $Executable, [string] $Sidecar, [string]
     $LauncherWindow = Get-Window $LauncherProcess 'REZICS Launcher' -Visible
     $null = Wait-Observed 'isolated Chromium profile directory' { Test-Path -LiteralPath $Profile -PathType Container }
     Write-Observation 'packaged-window' 'packaged Launcher displayed its own desktop window'
-    Write-Host "In Launcher, open Library, choose Installed, import Other local game from $FixtureExe, then Play."
+    Write-Host "In Launcher, choose Offline mode, then Import game in Library. Import Other local game from $FixtureExe, then Play."
     Write-Host 'After Play, leave Launcher and the controlled game uncovered while the script verifies shortcut recovery.'
     $Marker = Join-Path $FixtureHome 'qualification-session.json'
     $OwnedGame = Wait-Observed 'game launched by this packaged Launcher' {

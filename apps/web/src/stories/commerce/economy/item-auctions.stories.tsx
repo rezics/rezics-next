@@ -78,8 +78,13 @@ export const SellerLifecycle: Story = {
     await userEvent.type(seller.getByLabelText(m.economy_owned_item_id()), sellerAuctionItem);
     await userEvent.click(seller.getByRole('button', { name: m.economy_find_owned_item() }));
 
-    const asset = await canvas.findByLabelText(m.economy_listing_asset());
-    await expect(asset).toHaveValue(sellerAuctionAsset);
+    const asset = await canvas.findByRole('combobox', { name: m.economy_listing_asset() });
+    await expect(asset).toHaveTextContent(sellerAuctionAsset);
+    await expect(canvas.getByRole('heading', { name: m.economy_auction_list() })).toHaveFocus();
+    await userEvent.click(asset);
+    const options = within(await within(canvasElement.ownerDocument.body).findByRole('listbox'));
+    await expect(options.getByRole('option', { name: sellerAuctionAsset, selected: true })).toBeVisible();
+    await userEvent.keyboard('{Escape}');
     await userEvent.type(
       canvas.getByLabelText(m.economy_auction_opening_input({ asset: sellerAuctionAsset })),
       sellerAuctionOpening,

@@ -2,79 +2,197 @@ import type { DocumentNode } from '@rezics/document';
 import type { NativeContentAdapter } from '@rezics/narrata/content/native';
 import type { ReaderController } from '@rezics/narrata/reader';
 import { Reader, type ContentSlotProps } from '@rezics/narrata/react';
-import { buttonVariants } from '@rezics/ui/shadcn/button';
-import { useMemo } from 'react';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { cn } from '@rezics/ui/utils';
+import { ChevronDown, Map, Route } from 'lucide-react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { bookDisplayAttributes, BookDisplaySettings, useBookDisplay } from '../books/reader/display-settings';
+import { dismissReadingDisclosure } from '../books/reader/reader-workspace';
 import { DocumentBody } from '../document-body';
+import type { Locale } from '../paraglide/runtime';
+import '../threads/post-reading.css';
 import type { NarrataLanguage } from './book';
 import type { NarrataReaderCopy } from './reader-copy';
 
-const readerButton = buttonVariants({ variant: 'outline', className: 'min-h-11 whitespace-normal' });
+const readerButton = cn(
+  buttonVariants({ variant: 'outline' }),
+  'h-auto min-h-11 min-w-0 max-w-full whitespace-normal wrap-anywhere disabled:opacity-50',
+);
 const readerClasses = {
-  reader: 'grid min-w-0 gap-6',
-  heading: 'font-serif text-2xl font-semibold',
-  productTitle: 'mb-1 font-sans text-sm text-muted-foreground',
-  prose: 'grid min-w-0 gap-4 text-lg leading-relaxed',
-  subtitle: 'font-serif text-xl font-semibold',
-  choices: 'grid min-w-0 gap-2',
-  choice: readerButton,
-  choiceCheck: 'flex justify-start',
-  reason: 'text-sm text-muted-foreground',
-  submit: buttonVariants(),
-  footer: 'mt-6 flex flex-wrap items-center gap-3',
+  reader: 'grid min-w-0 grid-cols-1 gap-6 wrap-anywhere sm:gap-8',
+  heading:
+    'grid min-w-0 gap-2 font-work-title text-[1.75rem] leading-tight font-semibold text-balance tracking-tight sm:text-4xl [&_h1]:scroll-mt-[calc(var(--shell-header-height,0px)+1rem)] [&_h1]:focus-visible:outline-ring',
+  productTitle: 'font-sans text-sm font-medium tracking-normal text-muted-foreground',
+  prose: 'grid min-w-0 grid-cols-1 gap-5 text-lg leading-relaxed empty:hidden',
+  subtitle: 'font-work-title text-xl font-semibold',
+  choices:
+    'grid min-w-0 grid-cols-1 gap-2 [&_legend]:mb-3 [&_legend]:text-sm [&_legend]:font-medium [&_legend]:text-muted-foreground',
+  choiceItem: 'grid min-w-0 grid-cols-1 gap-1',
+  choice: cn(
+    readerButton,
+    'w-full justify-start rounded-lg bg-background px-4 py-3 text-start leading-relaxed hover:bg-muted has-checked:border-foreground has-checked:bg-muted',
+  ),
+  choiceCheck: 'flex items-start gap-3 [&>input]:mt-1 [&>input]:shrink-0',
+  reason: 'px-4 pb-1 text-sm leading-relaxed text-muted-foreground',
+  submit: cn(buttonVariants(), 'h-auto min-h-11 w-fit max-w-full whitespace-normal'),
+  footer: 'mt-6 flex min-w-0 flex-wrap items-center justify-between gap-2 border-t pt-4 wrap-anywhere',
   previous: readerButton,
   next: readerButton,
-  save: 'min-w-0 text-sm text-muted-foreground [&_button]:underline',
-  error: 'text-sm text-destructive [&_button]:underline',
+  save: 'min-w-0 text-sm text-muted-foreground max-sm:order-last max-sm:basis-full [&_button]:min-h-11 [&_button]:underline [&_[role=alert]]:text-destructive',
+  error: 'text-sm text-destructive [&_button]:min-h-11 [&_button]:underline',
 };
 
 export function NarrataReaderView({
   controller,
   native,
   language,
+  onLanguage,
+  locale,
   copy,
   disabled = false,
 }: {
   controller: ReaderController;
   native: NativeContentAdapter<DocumentNode>;
   language: NarrataLanguage;
+  onLanguage: (language: NarrataLanguage) => void;
+  locale: Locale;
   copy: NarrataReaderCopy;
   disabled?: boolean;
 }) {
+  const display = useBookDisplay();
+  const headingId = useId();
+  useEffect(() => {
+    void controller.setContext({ languages: [language] });
+  }, [controller, language]);
   const slots = useMemo(() => {
-    function text({ resolution }: ContentSlotProps) {
-      return resolution.status === 'ok' && 'text' in resolution.payload
-        ? resolution.payload.text
-        : copy.messages.unavailable;
+    function text({ resolution, context }: ContentSlotProps) {
+      return resolution.status === 'ok' && 'text' in resolution.payload ? (
+        <bdi lang={context.languages?.[0]}>{resolution.payload.text}</bdi>
+      ) : (
+        copy.messages.unavailable
+      );
     }
     return {
       body(props: ContentSlotProps) {
         const body = native.lookup(props.item, props.context, props.resolution);
         if (!body) return text(props);
+        const served = props.context.languages?.[0] === 'zh-Hans' ? 'zh-Hans' : 'en';
         return (
-          <DocumentBody
-            locale={language}
-            visitKey={JSON.stringify([language, body.revision, props.presentation])}
-            document={{
-              version: 'rezics-document-v1',
-              profile: 'blocks',
-              doc: { type: 'doc', content: body.blocks.map(({ value }) => value) },
-            }}
-          />
+          <div className="post-reading-body min-w-0" lang={served}>
+            <DocumentBody
+              className="post-reading-document"
+              locale={served}
+              visitKey={JSON.stringify([served, body.revision, props.presentation])}
+              document={{
+                version: 'rezics-document-v1',
+                profile: 'blocks',
+                doc: { type: 'doc', content: body.blocks.map(({ value }) => value) },
+              }}
+            />
+          </div>
         );
       },
       option: text,
       reference: text,
     };
-  }, [copy, language, native]);
+  }, [copy, native]);
   return (
-    <Reader
-      controller={controller}
-      slots={slots}
-      messages={copy.messages}
-      classes={readerClasses}
-      showPath={false}
-      showState={false}
-      disabled={disabled}
-    />
+    <div className="mx-auto grid w-full min-w-0 max-w-3xl grid-cols-1 gap-6 sm:gap-9">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2" onKeyDown={dismissReadingDisclosure}>
+        <label className="flex min-w-0 flex-wrap items-center gap-2 text-sm font-medium wrap-anywhere">
+          {copy.language}
+          <NativeSelect
+            className="max-w-full [&>select]:min-h-11 sm:[&>select]:min-h-9"
+            value={language}
+            onChange={(event) => onLanguage(event.target.value === 'zh-Hans' ? 'zh-Hans' : 'en')}
+          >
+            <NativeSelectOption value="en" lang="en">
+              English
+            </NativeSelectOption>
+            <NativeSelectOption value="zh-Hans" lang="zh-Hans">
+              简体中文
+            </NativeSelectOption>
+          </NativeSelect>
+        </label>
+        <BookDisplaySettings {...display} locale={locale} />
+      </div>
+      <div
+        className="book-reading-display min-w-0"
+        {...bookDisplayAttributes(display.display)}
+        onFocus={(event) => {
+          // Narrata focuses the new passage without scrolling after checkout or a choice.
+          if (event.target.id === headingId) event.target.scrollIntoView({ block: 'start', behavior: 'instant' });
+        }}
+      >
+        <Reader
+          headingId={headingId}
+          controller={controller}
+          slots={slots}
+          messages={copy.messages}
+          classes={readerClasses}
+          showPath={false}
+          showState={false}
+          disabled={disabled}
+        />
+      </div>
+    </div>
+  );
+}
+
+/** Map contents mount only while expanded and permitted by the current save and edition. */
+export function ReadingMaps({ copy, route, full }: { copy: NarrataReaderCopy; route: ReactNode; full: ReactNode }) {
+  const [selected, setSelected] = useState<'route' | 'full'>();
+  const opener = useRef<HTMLButtonElement | null>(null);
+  const panelId = useId();
+  const current = selected === 'route' ? route : selected === 'full' ? full : null;
+  const toggle = (kind: 'route' | 'full') => {
+    const Icon = kind === 'route' ? Route : Map;
+    return (
+      <Button
+        type="button"
+        variant="ghost"
+        className="h-auto min-h-11 max-w-full gap-2 text-start whitespace-normal wrap-anywhere"
+        disabled={kind === 'route' && !route}
+        aria-expanded={selected === kind && !!current}
+        aria-controls={panelId}
+        onClick={(event) => {
+          opener.current = event.currentTarget;
+          setSelected(selected === kind ? undefined : kind);
+        }}
+      >
+        <Icon aria-hidden="true" className="size-4 shrink-0" />
+        {copy[kind]}
+        <ChevronDown aria-hidden="true" className="size-4 shrink-0 group-aria-expanded/button:rotate-180" />
+      </Button>
+    );
+  };
+  return (
+    <div
+      className="grid min-w-0 grid-cols-1 gap-3"
+      onKeyDown={(event) => {
+        if (
+          !current ||
+          event.defaultPrevented ||
+          event.nativeEvent.isComposing ||
+          event.key !== 'Escape' ||
+          !(event.target instanceof Element) ||
+          !event.currentTarget.contains(event.target) ||
+          event.target.closest('input, [role="combobox"], [role="dialog"]')
+        )
+          return;
+        event.preventDefault();
+        setSelected(undefined);
+        opener.current?.focus();
+      }}
+    >
+      <div className="mx-auto flex w-full min-w-0 max-w-3xl flex-wrap gap-x-2">
+        {toggle('route')}
+        {full ? toggle('full') : null}
+      </div>
+      <div id={panelId} hidden={!current} className="min-w-0">
+        {current}
+      </div>
+    </div>
   );
 }

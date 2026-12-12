@@ -354,7 +354,20 @@ test('nested expansion reads one bounded branch per activation; reused bodies ke
   expect(source.read).toHaveBeenCalledTimes(1); // Strict Mode retires the first queued call.
   expect(host.textContent).toContain('Part I · The journey');
   expect(host.textContent).not.toContain('Dawn / 黎明');
-  await click(button(`${m.book_reader_contents()} · Part I · The journey`));
+  const part = button(`${m.book_reader_contents()} · Part I · The journey`);
+  const composing = new window.KeyboardEvent('keydown', {
+    key: 'ArrowRight',
+    isComposing: true,
+    bubbles: true,
+    cancelable: true,
+  });
+  await act(async () => {
+    part.dispatchEvent(composing);
+  });
+  expect(composing.defaultPrevented).toBe(false);
+  expect(part.getAttribute('aria-expanded')).toBe('false');
+  expect(source.read).toHaveBeenCalledTimes(1);
+  await click(part);
   expect(source.read).toHaveBeenCalledTimes(2);
   expect(source.read.mock.calls[1]![0].address).toEqual(book.contents(ids.part));
   await click(button(`${m.book_reader_contents()} · The observatory`));
@@ -1284,6 +1297,126 @@ test('canonical reader links preserve native occurrence, frozen release and boun
     root!.render(<HostedBookReaderLink catalogueId={ids.catalogue} releaseRevisionId={ids.release} locale="de" />),
   );
   expect(host.querySelector('a')?.getAttribute('href')).toBe(`/de/books/${ids.catalogue}/read?release=${ids.release}`);
+});
+
+test('interactive reading returns only to the exact local chapter and its originating contents window', async () => {
+  const { hostedBookSearch, parseHostedBookSearch } = await import('../src/books/reader/address');
+  const { narrataPlayHref } = await import('../src/narrata/book');
+  const { parsePlaySearch, playReadingLinks } = await import('../src/narrata/reading-address');
+  const { withBookCatalogueReturn } = await import('../src/books/reader/catalogue-navigation');
+  const book = createIllustrativeHostedBook();
+  const origin = book.contents(ids.nested, illustrativeBookCursor);
+  const selected = await book.chapter(true);
+  const chapter = { ...selected, languagePreference: { language: 'fr', preferredLanguages: ['fr', 'en'] } };
+  const reading = hostedBookSearch(chapter, origin);
+  const href = withBookCatalogueReturn(narrataPlayHref(ids.catalogue, ids.release, 'fr', reading), {
+    subjectId: ids.author,
+    cursor: illustrativeBookLastCursor,
+  });
+  const play = new URL(href, 'https://reader.test');
+  expect(play.pathname).toBe(`/fr/books/${ids.catalogue}/play`);
+  const search = parsePlaySearch({
+    ...Object.fromEntries(play.searchParams),
+    workReturn: 'https://outside.test/private',
+    blockId: 'private-paragraph',
+    viewer: 'another reader',
+  });
+  const links = playReadingLinks(ids.catalogue, 'fr', search);
+  const returns = (href: string) => {
+    const target = new URL(href, 'https://reader.test');
+    expect(target.pathname).toBe(`/fr/books/${ids.catalogue}/read`);
+    for (const name of ['workReturn', 'blockId', 'viewer']) expect(target.searchParams.has(name)).toBe(false);
+    return parseHostedBookSearch(Object.fromEntries(target.searchParams));
+  };
+  const chooser = { subject: ids.author, catalogueReturn: '1', catalogueCursor: illustrativeBookLastCursor };
+  expect(returns(links.chapter!)).toEqual({ ...reading, ...chooser });
+  const contents = returns(links.contents);
+  expect(contents).toEqual({
+    ...hostedBookSearch({ ...origin, selection: chapter.selection, languagePreference: chapter.languagePreference }),
+    ...chooser,
+  });
+  const fromContents = playReadingLinks(ids.catalogue, 'fr', parsePlaySearch(contents));
+  expect(fromContents.chapter).toBeNull();
+  expect(returns(fromContents.contents)).toEqual(contents);
+  const direct = playReadingLinks(ids.catalogue, 'fr', parsePlaySearch({ release: ids.release }));
+  expect(direct.chapter).toBeNull();
+  expect(returns(direct.contents)).toEqual({ release: ids.release, view: 'contents' });
+  expect(() => parsePlaySearch({ ...reading, bodySha256: undefined })).toThrow();
+  expect(() => parsePlaySearch({})).toThrow();
+});
+
+test('the chapter toolbar returns to the exact selection, keeps local adjustments and retires offered destinations', async () => {
+  const { hostedBookAddressHref, hostedBookSearch } = await import('../src/books/reader/address');
+  const book = createIllustrativeHostedBook('multiple-pages');
+  const chapter = await book.chapter(true);
+  const origin = book.contents(ids.nested, illustrativeBookCursor);
+  const source = observed(book.source);
+  await mount(source, chapter, {
+    hrefForAddress: (address, back) => hostedBookAddressHref(address, 'en', back),
+    contentsReturn: origin,
+    publicationActions: <a href="/en/interactive">Interactive reading</a>,
+  });
+  const body = await waitForChapter('The keeper opened the eastern shutters.');
+  expect(host.querySelector('[role="tablist"]')).toBeNull();
+  const toolbar = host.querySelector('[data-slot="book-display-settings"]')!.parentElement!;
+  const contents = toolbar.querySelector<HTMLAnchorElement>('a')!;
+  expect(contents.textContent).toBe(m.book_reader_contents());
+  expect(Object.fromEntries(new URL(contents.href).searchParams)).toEqual(
+    hostedBookSearch({ ...origin, selection: chapter.selection }),
+  );
+  const settings = toolbar.querySelector<HTMLDetailsElement>('[data-slot="book-display-settings"]')!;
+  const summary = settings.querySelector('summary')!;
+  await click(summary);
+  const larger = settings.querySelector<HTMLButtonElement>(`[aria-label="${m.book_reader_display_larger()}"]`)!;
+  await click(larger);
+  await act(async () => {
+    larger.dispatchEvent(new window.KeyboardEvent('keydown', { bubbles: true, key: 'Escape' }));
+  });
+  expect(settings.open).toBe(false);
+  expect(document.activeElement).toBe(summary);
+  expect(host.querySelector('article')).toBe(body);
+  expect(body.dataset.size).toBe('18');
+  expect(source.read).toHaveBeenCalledTimes(1);
+  expect(host.querySelector('a[href="/en/interactive"]')).not.toBeNull();
+  await act(async () => book.replace());
+  await settle();
+  expect(host.querySelector('a[href="/en/interactive"]')).toBeNull();
+  expect(host.querySelector('article')).toBeNull();
+  expect(host.querySelector('[data-slot="book-display-settings"]')).toBeNull();
+});
+
+test('a deep trail discloses the middle links without rereading and keeps the root language selection', async () => {
+  const { hostedBookAddressHref } = await import('../src/books/reader/address');
+  const book = createIllustrativeHostedBook();
+  const languagePreference = { language: null, preferredLanguages: ['de', 'fr'] };
+  const address = { ...(await book.chapter()), languagePreference };
+  const source = observed(book.source);
+  source.read.mockImplementation(async (request, signal) => {
+    const result = await book.source.read(request, signal);
+    if (result.state !== 'ready' || result.page.kind !== 'chapter') return result;
+    const outer = {
+      occurrenceId: ids.secondPart,
+      title: 'From the log of the expedition across the eastern straits and back to the observatory',
+      contents: { ...book.contents(ids.secondPart), selection: address.selection, languagePreference },
+    };
+    return { ...result, page: { ...result.page, ancestors: [outer, ...result.page.ancestors] } };
+  });
+  await mount(source, address, { hrefForAddress: (target) => hostedBookAddressHref(target, 'en') });
+  const body = await waitForChapter('The keeper opened the eastern shutters.');
+  const trail = host.querySelector('header nav')!;
+  const panel = trail.querySelector<HTMLDetailsElement>('details')!;
+  const root = trail.querySelector<HTMLAnchorElement>('a')!;
+  expect(new URL(root.href).searchParams.get('preferred')).toBe('de,fr');
+  expect(new URL(root.href).searchParams.get('language')).toBe('automatic');
+  expect(panel.open).toBe(false);
+  expect(trail.lastElementChild?.lastElementChild?.textContent).toContain('The observatory');
+  await click(panel.querySelector('summary')!);
+  expect(panel.open).toBe(true);
+  expect(panel.querySelectorAll('a')).toHaveLength(2);
+  expect(source.read).toHaveBeenCalledTimes(1);
+  await click(button(m.book_reader_root()));
+  expect(source.read.mock.calls[1]![0].address.languagePreference).toEqual(languagePreference);
+  expect(host.querySelector('article')).toBe(body);
 });
 
 test('the default production route reads native contents and exact chapters, then rereads on browser Back and Forward', async () => {

@@ -1,3 +1,4 @@
+import { CreateSubjectActions } from './create-subject-layout';
 import { catalogueEditor, useEditorLifetime } from './editor-lifetime';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { pickText } from '@rezics/composition';
@@ -1027,7 +1028,7 @@ function PublicationEditorLive({
                   )}
                 </ContentItemFrame>
               )}
-              <ContentItemFrame as="div" className="flex min-w-0 flex-wrap gap-3 p-4">
+              <CreateSubjectActions name={reviewing ? undefined : terms[0]?.label}>
                 {reviewing && !uncertain && (
                   <Button
                     className={actionClassName}
@@ -1042,6 +1043,7 @@ function PublicationEditorLive({
                 <Button
                   className={actionClassName}
                   type="submit"
+                  size="lg"
                   disabled={
                     busy ||
                     session !== 'signed-in' ||
@@ -1064,7 +1066,7 @@ function PublicationEditorLive({
                     {m.publication_back({}, o)}
                   </a>
                 )}
-              </ContentItemFrame>
+              </CreateSubjectActions>
             </form>
           )}
         </>

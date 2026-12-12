@@ -19,6 +19,7 @@ import {
   useSyncExternalStore,
   useCallback,
   type ComponentType,
+  type MouseEvent,
   type MouseEventHandler,
   type ReactNode,
 } from 'react';
@@ -74,12 +75,7 @@ import {
   settingsWatchReturnKey,
   withoutSettingsWatchReturn,
 } from './settings-return';
-import {
-  SettingsReturnProvider,
-  useSettingsProfileReturn,
-  useSettingsSectionFocus,
-  type SettingsSectionFocus,
-} from './settings-return-context';
+import { SettingsReturnProvider, useSettingsProfileReturn, type SettingsSectionFocus } from './settings-return-context';
 import type { SettingsContentPort } from './ports/content';
 
 type PreferenceIO = {
@@ -237,53 +233,52 @@ function SettingsFailure({
   );
 }
 
+type SectionSelection = {
+  id: SettingsSection['id'];
+  input: NonNullable<SettingsSectionFocus>;
+  search: string;
+  origin: Element | null;
+};
+
 /** Keep visited editors and command identities alive, while excluding inactive jobs from focus and reading. */
 function RetainedSettingsPanel({
   id,
   selected,
+  selection,
   children,
 }: {
   id: SettingsSection['id'];
   selected: boolean;
+  selection: SectionSelection | null;
   children: ReactNode;
 }) {
   // Notification forms must exist in the first HTML for no-JavaScript save; other jobs stay lazy.
   const [visited, setVisited] = useState(selected || id === 'notifications');
   const hydrated = useSettingsHydrated();
-  const previous = useRef(selected);
   const panel = useRef<HTMLDivElement>(null);
   const lastFocus = useRef<HTMLElement | null>(null);
-  const sectionFocus = useSettingsSectionFocus();
   if (selected && !visited) setVisited(true);
   useLayoutEffect(() => {
-    if (selected && !previous.current) {
-      const heading = panel.current?.querySelector<HTMLElement>('h2, [data-settings-focus-region]') ?? panel.current;
-      const returned = panel.current?.querySelector<HTMLElement>('[data-settings-return-focus]');
-      const remembered = lastFocus.current;
-      const exact =
-        returned &&
-        returned.isConnected &&
-        !returned.hasAttribute('disabled') &&
-        returned.getAttribute('aria-disabled') !== 'true'
-          ? returned
-          : remembered &&
-              remembered.isConnected &&
-              panel.current?.contains(remembered) &&
-              !remembered.hasAttribute('disabled') &&
-              remembered.getAttribute('aria-disabled') !== 'true'
-            ? remembered
-            : null;
-      if (sectionFocus === 'keyboard') {
-        const target = exact ?? heading;
-        if (target) {
-          if (target.tabIndex < 0) target.tabIndex = -1;
-          target.focus();
-        }
-        returned?.removeAttribute('data-settings-return-focus');
-      }
+    const root = panel.current;
+    if (!root || !selected || selection?.input !== 'keyboard') return;
+    const active = root.ownerDocument.activeElement;
+    if (active !== selection.origin && active !== root.ownerDocument.body && !root.contains(active)) return;
+    const returned = root.querySelector<HTMLElement>('[data-settings-return-focus]');
+    const remembered = returned ?? lastFocus.current;
+    returned?.removeAttribute('data-settings-return-focus');
+    if (
+      remembered &&
+      root.contains(remembered) &&
+      !remembered.closest('[hidden], [inert], [aria-disabled="true"]') &&
+      !remembered.matches(':disabled')
+    ) {
+      remembered.focus();
+      if (root.ownerDocument.activeElement === remembered) return;
     }
-    previous.current = selected;
-  }, [selected, sectionFocus]);
+    const heading = root.querySelector<HTMLElement>('h2') ?? root;
+    heading.tabIndex = -1;
+    heading.focus();
+  }, [selected, selection]);
   if (!selected && !visited) return null;
   const inactive = hydrated && !selected;
   return (
@@ -293,7 +288,11 @@ function RetainedSettingsPanel({
       hidden={inactive}
       inert={inactive}
       onFocusCapture={(event) => {
-        if (event.target instanceof HTMLElement) lastFocus.current = event.target;
+        if (!(event.target instanceof HTMLElement)) return;
+        event.currentTarget
+          .querySelector('[data-settings-return-focus]')
+          ?.removeAttribute('data-settings-return-focus');
+        lastFocus.current = event.target;
       }}
     >
       {children}
@@ -402,7 +401,7 @@ function SettingsSections({
   const showVerification = verificationAdmitted && verification?.error?.message !== 'rezics-platform-closed';
   const location = useLocation();
   const router = useRouter();
-  const [sectionFocus, setSectionFocus] = useState<SettingsSectionFocus>(null);
+  const [selection, setSelection] = useState<SectionSelection | null>(null);
   const [version, setVersion] = useState('preferences' in page ? page.preferences.version : 0);
   const owner = useSettingsSessionOwner(csrfToken, page.accountId)!;
   const [io] = useState(() => {
@@ -443,6 +442,30 @@ function SettingsSections({
   const notificationTarget = hydrated ? notificationPreferenceTarget(location.publicHref) : undefined;
   const current = selectedSettingsSection(sections, hash, hydrated && requestedManagedTarget !== undefined);
   const selected = current.id;
+  // Only a deliberate selection can claim focus. History and access changes never replay an old activation.
+  const activeSelection = selection?.id === selected && selection.search === location.searchStr ? selection : null;
+  useLayoutEffect(() => {
+    setSelection((request) => (request?.id === selected && request.search === location.searchStr ? request : null));
+  }, [selected, location.searchStr, location.state.__TSR_key]);
+  function selectSection(id: SettingsSection['id'], event: MouseEvent<HTMLAnchorElement>) {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    event.preventDefault();
+    if (!owner.readCurrent()) return;
+    setSelection({
+      id,
+      input: event.detail === 0 ? 'keyboard' : 'pointer',
+      search: location.searchStr,
+      origin: event.currentTarget.ownerDocument.activeElement,
+    });
+    if (id === selected && hash === id) return;
+    void router.navigate({
+      unsafeRelative: 'path',
+      hash: id,
+      search: true,
+      resetScroll: id !== selected && event.detail !== 0,
+      hashScrollIntoView: false,
+    });
+  }
   const panels: Record<SettingsSection['id'], ReactNode> = {
     reading: (
       <section id="reading" aria-labelledby="settings-reading-heading" className="scroll-mt-20">
@@ -498,7 +521,8 @@ function SettingsSections({
               io={io.notifications}
               action={location.publicHref.split(/[?#]/, 1)[0]!}
               initialFailed={notificationError}
-              focusKind={notificationTarget}
+              focusKind={selection ? undefined : notificationTarget}
+              onOpenWatches={(event) => selectSection('watches', event)}
               onVersionChange={io.notifications.confirmed}
             />
           ) : (
@@ -596,25 +620,13 @@ function SettingsSections({
       <SectionsNavigation
         sections={sections}
         selected={selected}
-        onSelect={(id, event) => {
-          if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
-          event.preventDefault();
-          if (!owner.readCurrent()) return;
-          setSectionFocus(event.detail === 0 ? 'keyboard' : 'pointer');
-          void router.navigate({
-            unsafeRelative: 'path',
-            hash: id,
-            search: true,
-            resetScroll: id !== selected && event.detail !== 0,
-            hashScrollIntoView: false,
-          });
-        }}
+        onSelect={selectSection}
         admission={collectionsAdmission}
       />
     </>
   );
   return (
-    <SettingsReturnProvider initialProfile={profileReturn} sectionFocus={sectionFocus}>
+    <SettingsReturnProvider initialProfile={profileReturn} sectionFocus={activeSelection?.input ?? null}>
       <header className="min-w-0 space-y-2">
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <PageHeading>{m.settings_heading()}</PageHeading>
@@ -654,7 +666,12 @@ function SettingsSections({
         )}
       >
         {sections.map(({ id }) => (
-          <RetainedSettingsPanel key={id} id={id} selected={id === selected}>
+          <RetainedSettingsPanel
+            key={id}
+            id={id}
+            selected={id === selected}
+            selection={id === selected ? activeSelection : null}
+          >
             {panels[id]}
           </RetainedSettingsPanel>
         ))}

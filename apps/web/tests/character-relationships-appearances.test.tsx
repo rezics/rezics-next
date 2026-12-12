@@ -1,3 +1,4 @@
+import { chooseSelect, selectTrigger } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { act, createElement as h, type ReactNode } from 'react';
@@ -210,6 +211,19 @@ test('directed relationship, age-by-work, role, spoiler, vanished, unreadable an
       row.textContent?.includes('Autumn work'),
     )!;
     expect(autumn.querySelector('[data-content-item-slot=preview]')?.hasAttribute('hidden')).toBe(true);
+    await chooseSelect(selectTrigger(host), `forward:${ages.relationshipProperty}`);
+    const changedRow = host.querySelector('[data-relationship-row="0"]');
+    expect(changedRow?.textContent).toContain('The companion');
+    expect(changedRow?.textContent).not.toContain('Spring work');
+    const correct = [...(changedRow?.querySelectorAll('button') ?? [])].find(
+      (button) => button.textContent === m.character_relationships_correct(),
+    );
+    if (!correct) throw new Error('Expected a correction on the new holder');
+    await act(async () => correct.click());
+    const draft = host.querySelector('section[id$="-draft-1"]');
+    expect(draft?.querySelector('details code')?.textContent).toBe(ages.id);
+    expect(draft?.querySelector('h2')?.textContent).toBe(m.relation_title());
+    expect(draft?.getAttribute('aria-label')).toBe(m.rw_relations_draft({ number: '1' }));
 
     await render(
       h(CharacterRelationshipsView, {

@@ -1,7 +1,7 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
-import { economyHref, type MarketSearch } from './address';
+import { economyHref, marketPages, type MarketSearch } from './address';
 import { AuctionBidForm, AuctionClose, AuctionSellerForm, auctionAmount, type Auction } from './auction-forms';
 import { pendingCommand, type AuctionCommand } from './commands';
 import { EconomyFacts, EconomyLink, EconomySection, PageMoves } from './frame';
@@ -97,9 +97,9 @@ function AuctionList({
   locale: string;
   canReadDetails: boolean;
 }) {
-  const { [cursor]: current, ...first } = search;
+  const id = cursor === 'auctionOffers' ? 'market-offers' : 'market-own';
   return (
-    <EconomySection title={title}>
+    <EconomySection title={title} id={id}>
       {page.auctions.length ? (
         <ul className="divide-y">
           {page.auctions.map((auction) => (
@@ -127,11 +127,7 @@ function AuctionList({
       ) : (
         <p className="text-sm text-muted-foreground">{empty}</p>
       )}
-      <PageMoves
-        locale={locale}
-        first={current ? { kind: 'market', search: first } : undefined}
-        next={page.next ? { kind: 'market', search: { ...search, [cursor]: page.next } } : undefined}
-      />
+      <PageMoves locale={locale} section={{ id, title }} {...marketPages(search, cursor, page.next)} />
     </EconomySection>
   );
 }
@@ -196,9 +192,9 @@ export function AuctionView({
   const { selected } = data;
   const visiblePending = pending && permissions[pending.kind] ? pending : null;
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       {(visiblePending || status) && (
-        <div className="space-y-2 rounded-md bg-muted/40 p-4">
+        <div className="space-y-3 border-s-2 ps-4">
           {visiblePending && (
             <>
               <EconomyFacts
@@ -230,7 +226,7 @@ export function AuctionView({
         </div>
       )}
       {selected && (
-        <EconomySection title={m.economy_auction_detail()}>
+        <EconomySection id="market-auction" title={m.economy_auction_detail()}>
           <div className="grid gap-4 md:grid-cols-2">
             <div className="min-w-0 space-y-3">
               <EconomyFacts
@@ -243,7 +239,13 @@ export function AuctionView({
               <AuctionReceipt auction={selected} locale={locale} />
             </div>
             {canBid && selected.canBid && selected.status === 'open' && !selected.isSeller && (
-              <AuctionBidForm auction={selected} locale={locale} disabled={!!pending} send={send} />
+              <AuctionBidForm
+                key={selected.ownBid?.bidId ?? selected.auctionId}
+                auction={selected}
+                locale={locale}
+                disabled={!!pending}
+                send={send}
+              />
             )}
             {canCancel && selected.isSeller && selected.status === 'open' && selected.canCancel && (
               <div>
@@ -262,7 +264,13 @@ export function AuctionView({
           </div>
         </EconomySection>
       )}
-      <div className="grid items-start gap-4 lg:grid-cols-2">
+      <div className="flex flex-wrap gap-x-5 text-sm [&_a]:inline-flex [&_a]:min-h-9 [&_a]:items-center @4xl:hidden">
+        {canList && data.options && data.owned && (
+          <EconomyLink href="#market-sell">{m.economy_auction_list()}</EconomyLink>
+        )}
+        {data.own && <EconomyLink href="#market-own">{m.economy_auction_mine()}</EconomyLink>}
+      </div>
+      <div className="grid items-start gap-8 @4xl:grid-cols-2">
         <AuctionList
           page={data.open}
           search={search}
@@ -272,9 +280,10 @@ export function AuctionView({
           locale={locale}
           canReadDetails={canReadDetails}
         />
-        <div className="min-w-0 space-y-4">
+        <div className="min-w-0 space-y-8">
           {canList && data.options && data.owned && (
             <AuctionSellerForm
+              key={JSON.stringify([data.owned.ownedItem, data.options.feePolicyVersion])}
               owned={data.owned}
               options={data.options}
               locale={locale}

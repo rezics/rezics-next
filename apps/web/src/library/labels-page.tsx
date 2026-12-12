@@ -67,9 +67,9 @@ function LabelExposure({
   const name = `library_label.${operation}` as const;
   return page.operations.includes(name) && (!current || current(name)) ? children : null;
 }
-const fieldClass = 'min-w-0 max-w-full';
+const fieldClass = 'min-h-11 min-w-0 max-w-full sm:min-h-9';
 const actionClass =
-  'h-auto min-h-11 min-w-11 max-w-full whitespace-normal [overflow-wrap:anywhere] text-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-7 sm:min-w-0';
+  'h-auto min-h-11 min-w-11 max-w-full whitespace-normal [overflow-wrap:anywhere] text-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-9 sm:min-w-0';
 type LabelAction = {
   operation: 'rename' | 'delete';
   label: LabelsPage['labels'][number];
@@ -709,6 +709,7 @@ export function LabelsPageView({
   if (page.state && page.state !== 'loaded')
     return (
       <LabelDirectoryWorkspace
+        locale={locale}
         heading={pageHeading}
         state={
           <>
@@ -762,10 +763,11 @@ export function LabelsPageView({
   if (!page.signedIn)
     return (
       <LabelDirectoryWorkspace
+        locale={locale}
         heading={pageHeading}
         state={
           <a
-            href={`/auth/sign-in?return_to=${encodeURIComponent(path)}`}
+            href={`/auth/sign-in?return_to=${encodeURIComponent(mutationPath)}`}
             className={buttonVariants({ className: actionClass })}
           >
             {m.library_sign_in()}
@@ -774,8 +776,14 @@ export function LabelsPageView({
       />
     );
   if (!page.operations.includes('library_label.list'))
-    return <LabelDirectoryWorkspace heading={pageHeading} state={<p>{m.library_labels_unavailable()}</p>} />;
-  const description = <p className="max-w-xl text-muted-foreground">{m.library_labels_directory_description()}</p>;
+    return (
+      <LabelDirectoryWorkspace locale={locale} heading={pageHeading} state={<p>{m.library_labels_unavailable()}</p>} />
+    );
+  const description = (
+    <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
+      {m.library_labels_directory_description()}
+    </p>
+  );
   const privacy = (
     <p className="flex items-center gap-2 text-sm text-muted-foreground">
       <LockKeyholeIcon aria-hidden="true" className="size-4 shrink-0" />
@@ -785,11 +793,13 @@ export function LabelsPageView({
   const directoryTools = (
     <form
       method="get"
+      role="search"
+      aria-label={m.library_labels_prefix()}
       action={path}
       onSubmit={(event) => {
         if (!alive()) event.preventDefault();
       }}
-      className="flex flex-wrap items-end gap-2"
+      className="flex min-w-0 flex-wrap items-end gap-2"
     >
       <Field className="min-w-0 flex-1 basis-48">
         <FieldLabel htmlFor="label-prefix">{m.library_labels_prefix()}</FieldLabel>
@@ -811,22 +821,19 @@ export function LabelsPageView({
       ) : null}
     </form>
   );
-  const createForm = (
-    <LabelExposure current={hydrated ? originating?.isCurrent : undefined} page={page} operation="create">
+  const createForm =
+    page.operations.includes('library_label.create') &&
+    (!hydrated || !originating || originating.isCurrent('library_label.create')) ? (
       <form
         key={page.createKey}
         method="post"
         action={mutationPath}
         onSubmit={onSubmit}
         noValidate
-        className="min-w-0 space-y-3 border-t border-border pt-4"
+        className="min-w-0 space-y-3"
         aria-label={m.library_label_create()}
         data-label-create
       >
-        <div className="space-y-1">
-          <h2 className="font-semibold">{m.library_label_create()}</h2>
-          <p className="text-sm text-muted-foreground">{m.library_labels_create_hint()}</p>
-        </div>
         {hidden('create', page.createKey)}
         <Field>
           <FieldLabel htmlFor="new-label">{m.library_label_name()}</FieldLabel>
@@ -856,6 +863,7 @@ export function LabelsPageView({
             <LibraryDisclosureSummary className={`${actionClass} w-fit cursor-pointer text-start`}>
               {m.library_labels_name_guidance()}
             </LibraryDisclosureSummary>
+            <p className="pt-2">{m.library_labels_create_hint()}</p>
             <p id="create-name-help" className="pt-2">
               {m.library_label_name_input_help()}
             </p>
@@ -863,8 +871,7 @@ export function LabelsPageView({
           {fieldError('create') ? error('create-error', fieldIssue('create')) : null}
         </Field>
       </form>
-    </LabelExposure>
-  );
+    ) : null;
   const feedbackContent = (
     <>
       {feedback &&
@@ -888,7 +895,6 @@ export function LabelsPageView({
         <h2 className="text-sm font-medium text-muted-foreground" data-label-directory-count>
           {m.library_labels_directory_count({ count: page.labels.length })}
         </h2>
-        {page.next ? <span className="text-sm text-muted-foreground">{m.library_label_more()}</span> : null}
       </div>
       {page.labels.length ? (
         <ul className="divide-y" aria-label={m.library_labels_heading()}>
@@ -919,10 +925,10 @@ export function LabelsPageView({
                 },
               });
             return (
-              <ListRow key={label.id} className="min-w-0 px-2 py-4 sm:px-3 sm:py-5">
+              <ListRow key={label.id} className="min-w-0 flex-wrap px-1 py-3 sm:px-2 sm:py-4">
                 <div className="flex min-w-0 flex-1 items-start gap-3">
                   <span
-                    className="mt-1 flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"
+                    className="mt-1 flex size-5 shrink-0 items-center justify-center text-muted-foreground"
                     aria-hidden="true"
                   >
                     <TagIcon className="size-4" />
@@ -945,7 +951,8 @@ export function LabelsPageView({
                               else actionTriggers.current.delete(label.id);
                             }}
                             variant="ghost"
-                            size="icon-sm"
+                            size="icon"
+                            className="size-11 sm:size-9"
                             disabled={busy}
                             aria-label={m.library_label_actions({ name: label.name })}
                           >
@@ -1086,6 +1093,7 @@ export function LabelsPageView({
   );
   return (
     <LabelDirectoryWorkspace
+      locale={locale}
       articleRef={pageRef}
       busy={busy}
       prelude={navigation.boundary}

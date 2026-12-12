@@ -43,7 +43,7 @@ const createInput = v.strictObject({
     v.check((title) => !!title.trim() && collectionTextIssue('title', title) === null),
   ),
   previewSha256: v.pipe(v.string(), v.regex(collectionCopyDigest)),
-  credential: v.pipe(v.string(), v.check(isLibraryEntryRestoreCredential)),
+  credential: v.pipe(v.string(), v.check<string>(isLibraryEntryRestoreCredential)),
   idempotencyKey: id,
 });
 
@@ -131,8 +131,8 @@ export const createCollectionPrivateCopy = createServerFn({ method: 'POST' })
       },
     };
     try {
-      const result = await kernelClient().collections.post(body, {
-        headers: { authorization, 'idempotency-key': JSON.stringify(data.idempotencyKey) },
+      const result = await kernelClient(undefined, authorization).collections.post(body, {
+        headers: { 'idempotency-key': JSON.stringify(data.idempotencyKey) },
         fetch: { cache: 'no-store', redirect: 'manual' },
       });
       if (result.status !== 201 || result.error || !result.data) return failure(result.status);

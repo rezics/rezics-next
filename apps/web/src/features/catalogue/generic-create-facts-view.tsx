@@ -1,3 +1,4 @@
+import { ExternalLink } from 'lucide-react';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { StatementReferenceGroups } from './statement-reference-groups';
 import type { EntityPickerSubject } from '@rezics/ui/entity-picker';
@@ -554,11 +555,18 @@ export function GenericCreateFactsWorkspace({
   const selectedProperty = descriptor?.propertyDefinitions[choice];
 
   return (
-    <section className="min-w-0 space-y-4" aria-labelledby="generic-create-facts-title">
-      <ContentItemHeading id="generic-create-facts-title" level={2} className="text-lg font-semibold">
-        {m.people_profile_initial({}, options)}
-      </ContentItemHeading>
-      <p className="text-sm text-muted-foreground">{m.people_profile_initial_help({}, options)}</p>
+    <section
+      className="min-w-0 space-y-4 border-t pt-5"
+      aria-labelledby={specializedPath ? undefined : 'generic-create-facts-title'}
+    >
+      {!specializedPath && (
+        <div className="space-y-1">
+          <ContentItemHeading id="generic-create-facts-title" level={2} className="text-lg font-semibold">
+            {m.people_profile_initial({}, options)}
+          </ContentItemHeading>
+          <p className="text-sm text-muted-foreground">{m.people_profile_initial_help({}, options)}</p>
+        </div>
+      )}
       {descriptorIssue && (
         <p role="alert">
           {descriptorIssue === 'missing'
@@ -569,15 +577,17 @@ export function GenericCreateFactsWorkspace({
         </p>
       )}
       {specializedPath ? (
-        <div role="status" className="min-w-0 space-y-3 rounded-lg bg-muted/30 p-4">
+        <div role="status" className="min-w-0 space-y-3">
           <p>{m.catalogue_create_specialized_notice({}, options)}</p>
           <a
-            className={buttonVariants({ variant: 'outline' })}
+            className={buttonVariants({ size: 'lg', className: 'h-auto min-h-11 max-w-full whitespace-normal' })}
             href={`/${locale}${specializedPath}`}
+            title={m.guide_new_tab({}, options)}
             target="_blank"
             rel="noopener noreferrer"
           >
             {m.catalogue_create_specialized_open({}, options)}
+            <ExternalLink aria-hidden />
           </a>
         </div>
       ) : descriptor && read ? (

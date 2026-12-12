@@ -228,7 +228,7 @@ test('the complete Subject history family keeps independent headings, bounded su
       a.querySelector<HTMLAnchorElement>('nav a')!.focus();
       await user.tab();
     });
-    expect(document.activeElement).toBe(revisions(a).querySelector('input[type="checkbox"]'));
+    expect(document.activeElement).toBe(revisions(a).querySelector('[role="checkbox"]'));
     await act(async () => user.tab());
     expect(document.activeElement).toBe(button(a, selectFive));
     await act(async () => user.keyboard('{Enter}'));
@@ -239,6 +239,8 @@ test('the complete Subject history family keeps independent headings, bounded su
     await showReaders();
     expect(document.activeElement).toBe(outside);
     expect(button(a, selectFive).getAttribute('aria-pressed')).toBe('true');
+    expect(button(a, selectFive).closest('li')?.contains(explanation(a))).toBe(true);
+    expect(button(a, selectFive).getAttribute('aria-controls')).toBe(explanation(a).id);
     expect(button(b, selectFive).getAttribute('aria-pressed')).toBe('false');
     expect(explanation(b).textContent).toContain(m.changes_choose());
     expect(associations()).toEqual(ids);

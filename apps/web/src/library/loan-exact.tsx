@@ -11,14 +11,22 @@ import { useLibraryWorkspaceAdmission } from './library-workspace-admission';
 import { LoanControls } from './loan-controls';
 import { LoanFacts, LoanIdentity } from './loan-reading';
 import { readExactLoanCurrent } from './loans-actions';
-import { loanAddressId } from './loans-query';
+import { loanAddressId, type LoansQuery } from './loans-query';
 import { useManagementCurrentOrigin } from './management-current-origin';
 
 const operations = ['copy.list', 'copy.update'] as const;
 const subscribe = () => () => {};
 type ExactLoanReadResult = Awaited<ReturnType<typeof readExactLoanCurrent>>['result'];
 
-export function ExactLoanCurrent({ id, locale }: { id: string; locale: Locale }) {
+export function ExactLoanCurrent({
+  id,
+  locale,
+  returnSearch,
+}: {
+  id: string;
+  locale: Locale;
+  returnSearch?: LoansQuery;
+}) {
   const hydrated = useSyncExternalStore(
     subscribe,
     () => true,
@@ -36,9 +44,10 @@ export function ExactLoanCurrent({ id, locale }: { id: string; locale: Locale })
     return <SessionRecoveryPage pathname={`/${locale}/library/loans/${encodeURIComponent(id)}`} locale={locale} />;
 
   return (
-    <section className="max-w-4xl space-y-4">
+    <section className="min-w-0 max-w-4xl space-y-4 [overflow-wrap:anywhere]">
       <Link
         to="/library/loans"
+        search={returnSearch ?? {}}
         preload={false}
         className="inline-flex min-h-11 items-center text-sm text-primary underline underline-offset-4"
       >
@@ -130,8 +139,12 @@ function ExactLoanRead({
   if (ready && guard?.isCurrent()) {
     return (
       <div className="space-y-4" aria-busy={query.isFetching}>
-        <LoanIdentity item={ready.item} />
-        <LoanFacts loan={ready.item.loan} today={ready.boundary.today} />
+        <div className="@container/loan border-y border-border py-5">
+          <div className="grid min-w-0 gap-4 @min-[34rem]/loan:grid-cols-2">
+            <LoanIdentity item={ready.item} />
+            <LoanFacts loan={ready.item.loan} today={ready.boundary.today} />
+          </div>
+        </div>
         {query.isFetching ? <p role="status">{m.library_loan_exact_loading()}</p> : null}
         <LoanControls
           key={readVersion}
