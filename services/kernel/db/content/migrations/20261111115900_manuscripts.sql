@@ -6,6 +6,8 @@ CREATE TABLE content.manuscript (
   document_id uuid NOT NULL,
   author_account_id uuid NOT NULL,
   head_revision_id uuid NOT NULL,
+  -- Carry a public restriction through repeated private visibility copies.
+  withdrawn_revision_id uuid CHECK (withdrawn_revision_id IS NULL OR catalogue_id=document_id),
   visibility text NOT NULL DEFAULT 'draft' CHECK (visibility IN ('draft','published','taken_down')),
   availability text NOT NULL DEFAULT 'available' CHECK (availability IN ('available','erased')),
   author_erased boolean NOT NULL DEFAULT false,
@@ -59,7 +61,10 @@ CREATE INDEX manuscript_history
 ALTER TABLE content.manuscript ADD CONSTRAINT manuscript_head_fk
   FOREIGN KEY (route,catalogue_id,document_id,head_revision_id)
   REFERENCES content.manuscript_revision(route,catalogue_id,document_id,revision_id)
-  DEFERRABLE INITIALLY DEFERRED;
+  DEFERRABLE INITIALLY DEFERRED,
+  ADD CONSTRAINT manuscript_withdrawal_fk
+  FOREIGN KEY (route,catalogue_id,document_id,withdrawn_revision_id)
+  REFERENCES content.manuscript_revision(route,catalogue_id,document_id,revision_id);
 
 CREATE TABLE content.manuscript_revision_restriction (
   route integer NOT NULL,
@@ -80,13 +85,25 @@ CREATE TABLE content.manuscript_revision_restriction (
 CREATE UNIQUE INDEX manuscript_revision_restriction_live
   ON content.manuscript_revision_restriction(route,revision_id) WHERE lifted_at IS NULL;
 
+CREATE FUNCTION content.guard_manuscript_restriction() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF TG_OP='UPDATE' AND OLD.lifted_at IS NULL AND NEW.lifted_at IS NOT NULL
+     AND (to_jsonb(NEW)-'lifted_at')=(to_jsonb(OLD)-'lifted_at') THEN
+    RETURN NEW;
+  END IF;
+  RAISE EXCEPTION 'Manuscript restrictions may only be lifted' USING ERRCODE='23514';
+END;
+$$;
+CREATE TRIGGER manuscript_restriction_immutable BEFORE UPDATE OR DELETE ON content.manuscript_revision_restriction
+  FOR EACH ROW EXECUTE FUNCTION content.guard_manuscript_restriction();
+
 CREATE FUNCTION content.guard_manuscript() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   IF TG_OP='DELETE' THEN
     RAISE EXCEPTION 'Manuscript identity survives erasure' USING ERRCODE='23514';
   END IF;
   IF TG_OP='INSERT' THEN
-    IF NEW.visibility<>'draft' OR NEW.availability<>'available' OR NEW.author_erased THEN
+    IF NEW.visibility<>'draft' OR NEW.availability<>'available' OR NEW.author_erased OR NEW.withdrawn_revision_id IS NOT NULL THEN
       RAISE EXCEPTION 'A manuscript starts as a private draft' USING ERRCODE='23514';
     END IF;
     IF NEW.catalogue_id<>NEW.document_id THEN
@@ -103,6 +120,7 @@ BEGIN
 
   IF ROW(NEW.route,NEW.catalogue_id,NEW.document_id,NEW.author_account_id,NEW.created_at)
      IS DISTINCT FROM ROW(OLD.route,OLD.catalogue_id,OLD.document_id,OLD.author_account_id,OLD.created_at)
+     OR NEW.withdrawn_revision_id IS DISTINCT FROM OLD.withdrawn_revision_id
      OR NEW.security_revision<OLD.security_revision
      OR (NEW.security_revision=OLD.security_revision AND
          ROW(NEW.head_revision_id,NEW.visibility,NEW.availability,NEW.author_erased)
@@ -123,7 +141,7 @@ BEGIN
   -- Author visibility changes copy the observed head. Moderation only hides or restores it.
   IF NEW.availability='available' AND NOT NEW.author_erased
      AND 'taken_down' NOT IN (OLD.visibility,NEW.visibility)
-     AND 'published' IN (OLD.visibility,NEW.visibility)
+     AND ('published' IN (OLD.visibility,NEW.visibility) OR OLD.withdrawn_revision_id IS NOT NULL)
      AND (NEW.visibility<>OLD.visibility OR NEW.head_revision_id<>OLD.head_revision_id) THEN
     PERFORM FROM content.manuscript_revision a JOIN content.manuscript_revision b
       USING (route,catalogue_id,document_id)
@@ -132,9 +150,12 @@ BEGIN
        AND a.revision_id<>b.revision_id AND a.availability='available' AND b.availability='available'
        AND ROW(a.title,a.body_sha256,a.licence,a.subject_ids,a.media_ids)
            = ROW(b.title,b.body_sha256,b.licence,b.subject_ids,b.media_ids);
-    IF NOT FOUND THEN
+    IF NOT FOUND AND 'published' IN (OLD.visibility,NEW.visibility) THEN
       RAISE EXCEPTION 'Withdraw the opening before editing it' USING ERRCODE='23514';
     END IF;
+    -- Saving another identical draft must not shed a live restriction on the withdrawn opening.
+    NEW.withdrawn_revision_id := CASE WHEN FOUND AND NEW.visibility='draft'
+      THEN coalesce(OLD.withdrawn_revision_id,OLD.head_revision_id) END;
   END IF;
   RETURN NEW;
 END;
