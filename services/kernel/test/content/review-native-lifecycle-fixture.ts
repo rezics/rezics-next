@@ -1,13 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { Pool } from 'pg';
-import { bootstrapLocalShowcaseBoardCreation } from '../../src/access/bootstrap-governance.ts';
+import { readPublicationPolicy } from '../../src/content/publication-policy.ts';
+import { GLOBAL_CONTEXT } from '../../src/semantic/contract/global-context.ts';
+import { seedGovernanceAuthority } from './support/disclosure-fixtures.ts';
 import { STANDARD_QUESTION_ID } from '../../src/rating/votes.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { bootstrapRelease } from '../../src/semantic/definitions.ts';
 import { installIdentityEpochBootstrap } from '../../src/semantic/identity-epoch-bootstrap-install.ts';
 import { linkProjection } from '../../src/semantic/links.ts';
-import { createNativeContentSystem, type NativeContentSystem } from './support/native-system.ts';
+import { createNativeContentSystemWithWriteRateOverrides, type NativeContentSystem } from './support/native-system.ts';
 
 export type ReviewLifecyclePerson = Readonly<{ accountId: string; bearer: string }>;
 export type ReviewLifecycleResponse = Readonly<{
@@ -23,6 +25,7 @@ export type ReviewLifecycleFixture = Readonly<{
   author: ReviewLifecyclePerson;
   other: ReviewLifecyclePerson;
   boardId: string;
+  placeId: string;
   boardConceptId: string;
   subjectId: string;
   question: Record<string, any>;
@@ -42,8 +45,11 @@ function requireDatabaseUrl(): string {
   return url;
 }
 
-export async function createReviewLifecycleFixture(): Promise<ReviewLifecycleFixture> {
-  const system = await createNativeContentSystem({ databaseUrl: requireDatabaseUrl() });
+export async function createReviewLifecycleFixture(writeRateOverrides = '{}'): Promise<ReviewLifecycleFixture> {
+  const system = await createNativeContentSystemWithWriteRateOverrides(
+    { databaseUrl: requireDatabaseUrl() },
+    writeRateOverrides,
+  );
   let admin: Pool | undefined;
   let closed = false;
   const close = async () => {
@@ -79,9 +85,6 @@ export async function createReviewLifecycleFixture(): Promise<ReviewLifecycleFix
       scopes: system.auth.ordinaryScopes,
     });
     const governance = { accountId: governanceId, bearer: governanceCredential.bearer };
-    // Global Board creation is a local showcase capability. Install it through
-    // its native fixture helper for the governance persona instead of asking
-    // ordinary HTTP grant admission to delegate an unheld action.
     const author = governance;
     const other = { accountId: system.actors.other.actor.accountId, bearer: system.actors.other.bearer };
 
@@ -110,7 +113,6 @@ export async function createReviewLifecycleFixture(): Promise<ReviewLifecycleFix
     };
 
     await checked('POST', '/v1/platform/exposure/personal_library:open', { bearer: governance.bearer }, 200);
-    await bootstrapLocalShowcaseBoardCreation(system.database.pool, governance.accountId);
 
     const links = linkProjection(system.database.pool);
     const createSubject = async (type: 'schema:Book' | 'skos:Concept', label: string, bearer = author.bearer) => {
@@ -144,38 +146,15 @@ export async function createReviewLifecycleFixture(): Promise<ReviewLifecycleFix
       );
 
     const boardConceptId = await createSubject('skos:Concept', 'Native review lifecycle board concept');
-    const createdBoard = await checked('POST', '/v1/audiences', {
-      bearer: author.bearer,
-      body: {
-        conceptId: boardConceptId,
-        title: 'Native review lifecycle board',
-        purpose: 'reviews',
-        visibility: 'published',
-      },
-    });
-    const boardId = createdBoard.value.board?.id;
-    if (typeof boardId !== 'string') throw new Error('Native reviews board creation did not return an id');
+    const placeId = GLOBAL_CONTEXT;
+    const boardId = await readPublicationPolicy(system.database.pool, { placeId, kind: 'review' }, Date.now() + 10_000);
+    if (!boardId) throw new Error('Missing Global review policy');
     const grantBoard = async (person: ReviewLifecyclePerson) => {
-      await checked('POST', '/v1/grants', {
-        bearer: governance.bearer,
-        body: {
-          resource: { route: routeOf(boardId), id: boardId },
-          subject: { kind: 'account', id: person.accountId },
-          actions: ['thread:create', 'board:read'],
-          valid: '(,)',
-        },
-      });
+      await seedGovernanceAuthority(system.database.pool, 0, placeId, person.accountId, ['thread:create']);
     };
     await grantBoard(author);
     await grantBoard(other);
-    const boardRead = await call('GET', `/v1/audiences/${boardId}`);
-    if (
-      boardRead.response.status !== 200 ||
-      boardRead.value.board?.purpose !== 'reviews' ||
-      boardRead.value.board?.visibility !== 'published' ||
-      boardRead.value.board?.realmId !== null
-    )
-      throw new Error(`Native reviews board is not publicly readable: ${boardRead.response.status} ${boardRead.text}`);
+    await checked('GET', `/v1/publication-places/${placeId}/threads?kind=review`, {}, 200);
 
     const questionRead = await call('GET', `/v1/rating-questions/${STANDARD_QUESTION_ID}`);
     const question = questionRead.value;
@@ -199,6 +178,7 @@ export async function createReviewLifecycleFixture(): Promise<ReviewLifecycleFix
       author,
       other,
       boardId,
+      placeId,
       boardConceptId,
       subjectId,
       question,
