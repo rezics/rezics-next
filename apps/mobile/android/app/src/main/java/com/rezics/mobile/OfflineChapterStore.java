@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -88,13 +89,8 @@ final class OfflineChapterStore {
     // This revision guards removal of the saved device position.
     record LocalPosition(String revision, Position position) {}
 
-    private record ScopedPosition(String viewer, LocalPosition value) {}
-
-    private record Download(Chapter chapter, JSONObject manifest, ScopedPosition position) {
-        Download withPosition(ScopedPosition next) {
-            return new Download(chapter, manifest, next);
-        }
-    }
+    // The retained chapter belongs to the origin. Each viewer owns only their own position in it.
+    private record Download(Chapter chapter, JSONObject manifest, Map<String, LocalPosition> positions) {}
 
     private record StoredDownload(AtomicFile file, Download download) {}
 
@@ -208,12 +204,12 @@ final class OfflineChapterStore {
                 if (previous == null) {
                     if (available == null) available = file;
                 } else if (chapter.equals(previous.chapter())) {
-                    writeDownload(file, new Download(chapter, manifest, previous.position()));
+                    writeDownload(file, new Download(chapter, manifest, previous.positions()));
                     return;
                 }
             }
             if (available == null) throw new FullException();
-            writeDownload(available, new Download(chapter, manifest, null));
+            writeDownload(available, new Download(chapter, manifest, new LinkedHashMap<>()));
         }
     }
 
@@ -235,7 +231,7 @@ final class OfflineChapterStore {
         requireViewer(viewer);
         synchronized (FILE_LOCK) {
             StoredDownload stored = find(chapter);
-            return stored == null ? null : positionFor(stored.download(), viewer);
+            return stored == null ? null : stored.download().positions().get(viewer);
         }
     }
 
@@ -247,10 +243,11 @@ final class OfflineChapterStore {
             StoredDownload stored = find(chapter);
             if (stored == null) throw new IllegalArgumentException("The exact chapter is not downloaded");
             Download download = stored.download();
-            LocalPosition previous = positionFor(download, viewer);
+            LocalPosition previous = download.positions().get(viewer);
             if (previous != null && position.equals(previous.position())) return previous;
             LocalPosition next = new LocalPosition(UUID.randomUUID().toString(), position);
-            writeDownload(stored.file(), download.withPosition(new ScopedPosition(viewer, next)));
+            download.positions().put(viewer, next);
+            writeDownload(stored.file(), download);
             return next;
         }
     }
@@ -262,9 +259,10 @@ final class OfflineChapterStore {
             StoredDownload stored = find(chapter);
             if (stored == null) return false;
             Download download = stored.download();
-            LocalPosition current = positionFor(download, viewer);
+            LocalPosition current = download.positions().get(viewer);
             if (current == null || !revision.equals(current.revision())) return false;
-            writeDownload(stored.file(), download.withPosition(null));
+            download.positions().remove(viewer);
+            writeDownload(stored.file(), download);
             return true;
         }
     }
@@ -286,11 +284,14 @@ final class OfflineChapterStore {
     private void writeDownload(AtomicFile file, Download download) throws IOException, JSONException {
         JSONObject record = new JSONObject().put("origin", origin).put("href", download.chapter().href())
             .put("manifest", download.manifest());
-        ScopedPosition scoped = download.position();
-        if (scoped != null) {
-            LocalPosition value = scoped.value();
-            record.put("position", new JSONObject().put("viewer", scoped.viewer()).put("revision", value.revision())
-                .put("blockId", value.position().blockId()).put("offset", value.position().offset()));
+        if (!download.positions().isEmpty()) {
+            JSONObject positions = new JSONObject();
+            for (Map.Entry<String, LocalPosition> entry : download.positions().entrySet()) {
+                LocalPosition value = entry.getValue();
+                positions.put(entry.getKey(), new JSONObject().put("revision", value.revision())
+                    .put("blockId", value.position().blockId()).put("offset", value.position().offset()));
+            }
+            record.put("position", positions);
         }
         byte[] bytes = record.toString().getBytes(StandardCharsets.UTF_8);
         if (bytes.length > MAX_FILE_BYTES) throw new IllegalArgumentException("Offline chapter is too large");
@@ -318,24 +319,25 @@ final class OfflineChapterStore {
             JSONObject manifest = record.optJSONObject("manifest");
             if (chapter == null || !chapter.href().equals(href) || !matchesManifest(chapter, manifest)) return null;
             // Optional position metadata is independent of the valid downloaded chapter.
-            return new Download(chapter, manifest, readScopedPosition(record.optJSONObject("position")));
+            return new Download(chapter, manifest, readPositions(record.optJSONObject("position")));
         } catch (JSONException malformed) {
             return null;
         }
     }
 
-    private static LocalPosition positionFor(Download download, String viewer) {
-        ScopedPosition scoped = download.position();
-        return scoped != null && viewer.equals(scoped.viewer()) ? scoped.value() : null;
-    }
-
-    private static ScopedPosition readScopedPosition(JSONObject input) {
-        if (input == null || input.length() != 4) return null;
-        String viewer = text(input, "viewer");
-        String revision = text(input, "revision");
-        Position position = parsePosition(input);
-        return matches(ID, viewer) && matches(POSITION_REVISION, revision) && position != null
-            ? new ScopedPosition(viewer, new LocalPosition(revision, position)) : null;
+    private static Map<String, LocalPosition> readPositions(JSONObject input) {
+        Map<String, LocalPosition> positions = new LinkedHashMap<>();
+        if (input == null) return positions;
+        for (var keys = input.keys(); keys.hasNext();) {
+            String viewer = keys.next();
+            JSONObject value = input.optJSONObject(viewer);
+            if (!matches(ID, viewer) || value == null || value.length() != 3) continue;
+            String revision = text(value, "revision");
+            Position position = parsePosition(value);
+            if (matches(POSITION_REVISION, revision) && position != null)
+                positions.put(viewer, new LocalPosition(revision, position));
+        }
+        return positions;
     }
 
     private static Position parsePosition(JSONObject input) {
