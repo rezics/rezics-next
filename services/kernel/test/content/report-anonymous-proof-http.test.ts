@@ -1,6 +1,6 @@
+import { anonymousReportReceiptKey, seedAnonymousReportTarget } from './support/anonymous-report-target.ts';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { fromPlainText } from '@rezics/document';
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { createTurnstileVerifier } from '../../src/content/turnstile.ts';
 import { createKernel } from '../../src/http/kernel.ts';
@@ -38,7 +38,7 @@ function provider() {
 describe('anonymous report proof over the real kernel and migrated PostgreSQL', () => {
   let db: Awaited<ReturnType<typeof openGrowthDatabase>>;
   let app: ReturnType<typeof createKernel>;
-  let movedTarget: Awaited<ReturnType<typeof threadTarget>> | undefined;
+  let movedTarget: string | undefined;
   let priorPartition: { write_state: string; moved_to: string | null } | undefined;
   let peer = 0;
   const remote = provider();
@@ -57,7 +57,7 @@ describe('anonymous report proof over the real kernel and migrated PostgreSQL', 
   afterAll(async () => {
     if (movedTarget) {
       await db.admin.query('UPDATE core.partition SET write_state=$2, moved_to=$3 WHERE partition_no=$1', [
-        partitionOf(routeOf(movedTarget.threadId)!),
+        partitionOf(routeOf(movedTarget)!),
         priorPartition?.write_state ?? 'active',
         priorPartition?.moved_to ?? null,
       ]);
@@ -66,67 +66,18 @@ describe('anonymous report proof over the real kernel and migrated PostgreSQL', 
   });
 
   async function threadTarget(route: number) {
-    const boardId = newId(route);
     const threadId = newId(route);
-    const postId = newId(route);
-    const revisionId = newId(route);
-    const actorId = newId(route);
-    const transactionId = randomUUID();
-    const subjectId = newId(route);
-    const document = Buffer.from(JSON.stringify(fromPlainText('Anonymous report target body')));
-    const digest = createHash('sha256').update(document).digest();
-    const client = await db.admin.connect();
-    try {
-      await client.query('BEGIN');
-      await client.query(
-        `INSERT INTO content.board
-           (route, board_id, subject_id, title, visibility, security_revision, recorded_transaction_id)
-         VALUES ($1, $2, $3, 'Anonymous report board', 'published', 1, $4)`,
-        [route, boardId, subjectId, transactionId],
-      );
-      await client.query(
-        `INSERT INTO content.thread
-           (route, thread_id, author_account_id, board_id, title, visibility, security_revision,
-            recorded_transaction_id, first_post_id, publication_place_id, publication_audience_id)
-         VALUES ($1, $2, $3, $4, 'Anonymous report thread', 'published', 1, $5, $6,
-         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
-        [route, threadId, actorId, boardId, transactionId, postId],
-      );
-      await client.query(
-        `INSERT INTO content.post
-           (route, thread_id, post_id, author_account_id, head_revision_id, visibility, security_revision,
-            recorded_transaction_id)
-         VALUES ($1, $2, $3, $4, $5, 'published', 1, $6)`,
-        [route, threadId, postId, actorId, revisionId, transactionId],
-      );
-      await client.query(
-        `INSERT INTO content.revision
-           (route, thread_id, post_id, revision_id, body, body_sha256, search_text, licence,
-            subject_ids, board_id, availability, recorded_transaction_id)
-         VALUES ($1, $2, $3, $4, $5, $6, 'Anonymous report target body', 'MIT', $7, $8, 'available', $9)`,
-        [route, threadId, postId, revisionId, document, digest, [subjectId], boardId, transactionId],
-      );
-      await client.query('COMMIT');
-    } catch (error) {
-      await client.query('ROLLBACK');
-      throw error;
-    } finally {
-      client.release();
-    }
-    return { boardId, threadId, route };
+    await seedAnonymousReportTarget(db, threadId);
+    return threadId;
   }
 
-  async function call(
-    target: Awaited<ReturnType<typeof threadTarget>>,
-    key: string,
-    extra: Record<string, unknown> = {},
-  ) {
+  async function call(target: string, key: string, extra: Record<string, unknown> = {}) {
     const response = await app.handle(
       new Request('http://kernel.test/v1/reports', {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'idempotency-key': JSON.stringify(key) },
         body: JSON.stringify({
-          target: { kind: 'thread', id: target.threadId },
+          target: { kind: 'thread', id: target },
           reason: 'spam',
           evidence: 'Anonymous report evidence',
           ...extra,
@@ -145,7 +96,7 @@ describe('anonymous report proof over the real kernel and migrated PostgreSQL', 
       db.admin.query(
         `SELECT idempotency_key FROM core.receipt
          WHERE principal_kind='anonymous' AND command_kind='content.report.create' AND idempotency_key=$1`,
-        [key],
+        [anonymousReportReceiptKey(key)],
       ),
       db.admin.query("SELECT position FROM core.outbox WHERE type=$1 AND data->>'targetId'=$2", [
         reportEvent,
@@ -164,29 +115,29 @@ describe('anonymous report proof over the real kernel and migrated PostgreSQL', 
 
   test('readable thread needs provider proof and only accepted proof creates a report', async () => {
     const target = await threadTarget(0x5a11);
-    const readable = await app.handle(new Request(`http://kernel.test/v1/threads/${target.threadId}`));
+    const readable = await app.handle(new Request(`http://kernel.test/v1/threads/${target}`));
     expect(readable.status).toBe(200);
     const key = randomUUID();
 
     const missing = await call(target, key);
     expect(missing.response.status).toBe(403);
     expect(missing.body).toMatchObject({ code: 'forbidden', effect_status: 'not_applied' });
-    await expectNoReportEffects(target.threadId, key);
+    await expectNoReportEffects(target, key);
 
     const rejected = await call(target, key, { botToken: 'rejected-by-provider' });
     expect(rejected.response.status).toBe(403);
     expect(rejected.body).toMatchObject({ code: 'forbidden', effect_status: 'not_applied' });
-    await expectNoReportEffects(target.threadId, key);
+    await expectNoReportEffects(target, key);
 
     const asserted = await call(target, key, { verified: true });
     expect(asserted.response.status).toBe(400);
     expect(asserted.body).toMatchObject({ code: 'invalid_request', effect_status: 'not_applied' });
-    await expectNoReportEffects(target.threadId, key);
+    await expectNoReportEffects(target, key);
 
     const accepted = await call(target, key, { botToken: remote.mint() });
     expect(accepted.response.status).toBe(201);
     expect(accepted.body.reportId).toEqual(expect.any(String));
-    const effects = await reportEffects(target.threadId, key);
+    const effects = await reportEffects(target, key);
     expect(effects.reports).toHaveLength(1);
     expect(effects.receipts).toHaveLength(1);
     expect(effects.outbox).toHaveLength(1);
@@ -194,7 +145,7 @@ describe('anonymous report proof over the real kernel and migrated PostgreSQL', 
 
   test('moved report target partition maps to partition_unavailable with retry guidance', async () => {
     movedTarget = await threadTarget(0x5a21);
-    const partition = partitionOf(routeOf(movedTarget.threadId)!);
+    const partition = partitionOf(routeOf(movedTarget)!);
     const prior = await db.admin.query<{ write_state: string; moved_to: string | null }>(
       'SELECT write_state, moved_to FROM core.partition WHERE partition_no=$1',
       [partition],
@@ -205,11 +156,11 @@ describe('anonymous report proof over the real kernel and migrated PostgreSQL', 
       [partition],
     );
     const key = randomUUID();
-    const before = await reportEffects(movedTarget.threadId, key);
+    const before = await reportEffects(movedTarget, key);
     const result = await call(movedTarget, key, { botToken: remote.mint() });
     expect(result.response.status).toBe(503);
     expect(result.body).toMatchObject({ code: 'partition_unavailable', effect_status: 'not_applied' });
     expect(result.response.headers.get('retry-after')).toBe('1');
-    expect(await reportEffects(movedTarget.threadId, key)).toEqual(before);
+    expect(await reportEffects(movedTarget, key)).toEqual(before);
   });
 });

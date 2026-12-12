@@ -65,23 +65,27 @@ for (const axis of axes)
             expect(cost.statements).toBeGreaterThan(0);
             expect(cost.plans).toBeGreaterThan(0);
             // Provider outage exits before disclosure; it still performs native shared rate admission.
-            if (branch !== 'unavailable') expect(cost.relations['content.board']).toBeDefined();
-            if (branch === 'replay' || branch === 'conflict') expect(cost.relations['core.receipt']).toBeDefined();
-            if (branch !== 'replay' && branch !== 'conflict') {
+            if (branch !== 'unavailable') expect(cost.relations['content.thread']).toBeDefined();
+            if (branch === 'replay' || branch === 'conflict') {
+              expect(cost.relations['content.publication_policy']).toBeDefined();
+              expect(cost.relations['core.receipt']).toBeDefined();
+            } else {
               expect(cost.relations['core.receipt']).toBeUndefined();
               expect(cost.relations['content.report']).toBeUndefined();
             }
           }
         assertGrowthAccessPaths(report.name, report.samples, [
-          'content.board',
+          'content.thread',
+          'content.publication_policy',
           'core.receipt',
           'access.resource_grant',
         ]);
         expect(f.providerCalls - callsBefore).toBe(branch === 'missing' ? 0 : runs);
         // No command result is fabricated for rejected admission. One selected HTTP
         // report, receipt and registered projection survive every replay/denial unchanged.
-        expect(await f.snapshot()).toEqual(before);
-        const retained = JSON.stringify(await f.snapshot());
+        const after = await f.snapshot();
+        expect(after).toEqual(before);
+        const retained = JSON.stringify(after);
         for (const proof of f.proofs) expect(retained).not.toContain(proof);
         expect(retained).not.toContain('invalid-proof');
         expect(retained).not.toContain('provider-unavailable');
