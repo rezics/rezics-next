@@ -93,7 +93,6 @@ function ExposureView({
       <header className="space-y-3">
         <PlatformReturn to="staff" />
         <PageHeading>{m.exposure_title()}</PageHeading>
-        <p className="max-w-prose leading-relaxed text-muted-foreground">{m.exposure_intro()}</p>
       </header>
 
       <div className="space-y-4">

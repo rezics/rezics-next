@@ -149,7 +149,7 @@ function BookRealmPublicationVisit({
     setText(previous.realm);
     setInvalid(false);
     setLookupFailure(null);
-    // The previous address labels the exact reviewed Realm. Never retarget an old Space alias.
+    // The previous address labels the exact reviewed Realm. Never retarget a previous Realm address.
     setIntent({ ...previous });
   };
 

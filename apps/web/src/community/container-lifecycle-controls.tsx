@@ -3,7 +3,16 @@ import { ArrowRight, History } from 'lucide-react';
 import { ManagementReference } from './members/management-ui';
 import { claimAction } from './realm-claim-layout';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  type MouseEvent,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
@@ -15,7 +24,7 @@ import { useSession } from '../session/query';
 import {
   containerLifecycleRecoveryHref,
   createContainerLifecycle,
-  lifecycleControlsPresentation,
+  mayRetryLifecycle,
   offeredActions,
   type ContainerLifecycleAdapter,
   type ContainerTarget,
@@ -179,7 +188,36 @@ function LifecycleControlsView({
     if (state.outcome === 'confirmed' && state.intent?.action === 'remove')
       reasonBaseline.current.value = state.intent.reason;
   }, [control, state.outcome, state.intent]);
-  const presentation = lifecycleControlsPresentation(state);
+  function submitChange(event: MouseEvent<HTMLButtonElement>, command: LifecycleAction | 'retry') {
+    const before = control.getSnapshot();
+    const retry = command === 'retry';
+    const action = retry ? state.intent?.action : command;
+    if (!action || before.busy || (retry && (before.intent !== state.intent || !mayRetryLifecycle(before)))) return;
+    const generation =
+      event.detail === 0
+        ? requestFocus(
+            'settlement',
+            action,
+            event.currentTarget,
+            retry ? (before.intent?.idempotencyKey ?? null) : null,
+          )
+        : null;
+    setConfirmation(null);
+    const submission = retry ? control.retry() : control.submit(action);
+    const intent = control.getSnapshot().intent;
+    if (
+      generation !== null &&
+      focusRequestRef.current?.generation === generation &&
+      intent?.action === action &&
+      intent.idempotencyKey !== before.intent?.idempotencyKey
+    )
+      focusRequestRef.current.intentKey = intent.idempotencyKey;
+    void submission.then(() => {
+      if (generation !== null && focusRequestRef.current?.generation === generation)
+        setSettlementRevision((revision) => revision + 1);
+    });
+  }
+  const canRetry = mayRetryLifecycle(state);
   const visible = useCommunityManagementAdmission('realm-lifecycle', caller.ready && caller.lifetime.current());
   const actions = offeredActions(state);
   useEffect(() => {
@@ -307,7 +345,7 @@ function LifecycleControlsView({
     else if (state.read.kind === 'ready' && state.read.snapshot.state !== 'active')
       onRestriction?.(state.read.snapshot.state);
   }, [state, onRestriction, caller.lifetime, caller.connectionRevision, caller.ready]);
-  const readOnly = state.read.kind === 'ready' && state.read.snapshot.actions.length === 0 && !presentation.canRetry;
+  const readOnly = !state.busy && state.read.kind === 'ready' && state.read.snapshot.actions.length === 0 && !canRetry;
   const problem = state.problem ?? (state.read.kind === 'refused' ? state.read : null);
   const locked = state.busy || state.intent !== null;
   // A removal receipt can stay visible while the fresh native read offers its own restore action.
@@ -399,7 +437,7 @@ function LifecycleControlsView({
           <header className="min-w-0 space-y-3">
             <div className="min-w-0 space-y-1">
               <ContentItemHeading level={2} id={`${id}-heading`} className="text-lg font-semibold">
-                {target.kind === 'realm' ? m.container_lifecycle_realm() : m.container_lifecycle_space()}
+                {m.container_lifecycle_realm()}
               </ContentItemHeading>
               <p className="min-w-0 text-lg font-medium [overflow-wrap:anywhere]">{title}</p>
             </div>
@@ -527,7 +565,7 @@ function LifecycleControlsView({
             ) : null}
           </div>
         ) : null}
-        {presentation.canRetry ? (
+        {canRetry ? (
           <div className="space-y-2">
             {!recovery && state.intent ? (
               <p className="text-sm font-medium [overflow-wrap:anywhere]">
@@ -536,7 +574,10 @@ function LifecycleControlsView({
               </p>
             ) : null}
             <div className="flex flex-wrap gap-2">
-              <Button className="whitespace-normal [overflow-wrap:anywhere]" onClick={() => void control.retry()}>
+              <Button
+                className="whitespace-normal [overflow-wrap:anywhere]"
+                onClick={(event) => submitChange(event, 'retry')}
+              >
                 {m.container_lifecycle_retry()}
               </Button>
             </div>
@@ -607,34 +648,14 @@ function LifecycleControlsView({
                 </p>
                 {recovery ? null : (
                   <p className="min-w-0 text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                    {target.kind === 'realm' ? m.container_lifecycle_realm() : m.container_lifecycle_space()} ·{' '}
-                    <code className="break-all font-mono">{target.id}</code>
+                    {m.container_lifecycle_realm()} · <code className="break-all font-mono">{target.id}</code>
                   </p>
                 )}
                 <div className="flex flex-wrap gap-2">
                   <Button
                     className="whitespace-normal [overflow-wrap:anywhere]"
                     variant={confirmation === 'remove' ? 'destructive' : 'default'}
-                    onClick={(event) => {
-                      const action = confirmation;
-                      const previousIntentKey = control.getSnapshot().intent?.idempotencyKey;
-                      const generation =
-                        event.detail === 0 ? requestFocus('settlement', action, event.currentTarget) : null;
-                      setConfirmation(null);
-                      const submission = control.submit(action);
-                      const intent = control.getSnapshot().intent;
-                      if (
-                        generation !== null &&
-                        focusRequestRef.current?.generation === generation &&
-                        intent?.action === action &&
-                        intent.idempotencyKey !== previousIntentKey
-                      )
-                        focusRequestRef.current.intentKey = intent.idempotencyKey;
-                      void submission.then(() => {
-                        if (generation !== null && focusRequestRef.current?.generation === generation)
-                          setSettlementRevision((revision) => revision + 1);
-                      });
-                    }}
+                    onClick={(event) => submitChange(event, confirmation)}
                   >
                     {m.container_lifecycle_confirm()}
                   </Button>
