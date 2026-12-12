@@ -1,8 +1,10 @@
 # REZICS Launcher
 
-Run `bun install` at the monorepo root. Start the desktop app with `bun run --cwd apps/launcher dev`. The
-Electron CLI fetches its pinned runtime on first use. It loads the bundled renderer locally and keeps the host
-in the tray when its window closes. Use the tray menu to reopen or quit it.
+Run `bun install --frozen-lockfile` at the monorepo root. Start with `bun run --cwd apps/launcher dev`.
+Choose **Sign in to REZICS** (mock in development) or **Offline mode**. Both use the local Library.
+Electron fetches its pinned runtime on first use. Closing the window leaves the host in the tray.
+[Native debugging and hot reload](../../docs/launcher/debugging.md) ·
+[Agent and extension commands](../../docs/launcher/commands.md) · [Publish on GitHub](../../docs/launcher/github-releases.md)
 
 Build the Windows x64 Overlay with `bun run --cwd apps/overlay build` before packaging the Launcher. Run
 `bun run --cwd apps/launcher package:windows` for an NSIS installer under `apps/launcher/.temp/installers`.
@@ -30,7 +32,7 @@ credential encryption, the Launcher Core stores the Minecraft account using Elec
 Run `bun run --cwd apps/launcher check` for TypeScript, formatting and pipe fixture checks. Run
 `bun run --cwd apps/launcher build` to build the Electron main, sandbox preload and production renderer.
 
-In **Library**, switch to **Installed**, then choose **Import game**, **Scan a visual novel folder** and **Choose folder**. Review the
+In **Library**, choose **Import game**, **Scan a visual novel folder** and **Choose folder**. Review the
 detected games and select one executable per folder. Launcher preselects an unambiguous match for the current
 platform. Use single game import for unrecognized games. Folder import registers the selected installations and
 reports failures per game. You can link an imported installation to its REZICS Subject in Settings.
@@ -49,13 +51,6 @@ a desktop or terminal host already open for the same profile.
 bun run --cwd apps/launcher host --data-dir /absolute/launcher-data list-installed
 bun run --cwd apps/launcher host --data-dir /absolute/launcher-data serve
 bun run --cwd apps/launcher host --data-dir /absolute/launcher-data read-library /absolute/library-query.json
-bun run --cwd apps/launcher host --data-dir /absolute/launcher-data read-library-device /absolute/library-query.json
-bun run --cwd apps/launcher host --data-dir /absolute/launcher-data discover-vn /absolute/galgames
-bun run --cwd apps/launcher host --data-dir /absolute/launcher-data inspect-vn /absolute/games.json
-bun run --cwd apps/launcher host --data-dir /absolute/launcher-data import-vn /absolute/selected-games.json
-bun run --cwd apps/launcher host --data-dir /absolute/launcher-data search-vn 'The Question'
-bun run --cwd apps/launcher host --data-dir /absolute/launcher-data search-vn-batch /absolute/queries.json
-bun run --cwd apps/launcher host --data-dir /absolute/launcher-data link-vn /absolute/associations.json
 ```
 
 The Windows installer places `rezics-launcher-host.exe` beside `REZICS Launcher.exe`. Run the command from
@@ -71,7 +66,7 @@ Run the host with `--commands` to read its versioned JSON command list. It inclu
 form, owning bundled plugin when applicable, and whether it requires a running host. Commands with
 `"stdin": "json"` accept `-` in place of the file path. Send one UTF-8 JSON value of up to 16 MiB.
 Relative paths in piped JSON resolve from the host command's working directory. For file input they resolve
-from the directory containing the JSON file. Both Library commands use a query file. `read-library` advertises
+from the directory containing the JSON file. Both Library commands use a query file. `read-library` and `sync-preferences` advertise
 `"stdin": "credential"`. `--help` prints the command names for terminal use. Both options work without a profile.
 
 ```sh
@@ -108,8 +103,7 @@ entry uses in-memory Minecraft credentials. Another host embedding the API can s
 port. Running games and showing Overlay require their normal operating-system facilities. The command writes URLs
 to stderr for the caller to open where needed.
 
-REZICS owns the online Library and its entries. The desktop Library defaults to **REZICS online**, which opens
-the existing Web Library. **Installed** is a device filter and includes games with or without a Subject link.
+The desktop opens local games with or without a Subject link. **REZICS online** opens the Web Library.
 An agent can use available, authorized REZICS CLI or MCP operations for online work and pass selected Subject
 IDs to the local host. Those REZICS clients are provisioned independently of Launcher.
 For a local batch, start with `discover-vn` or `list-installed`. Query REZICS for ambiguous titles or records,
@@ -141,6 +135,13 @@ When Kernel reports `semantic_not_ready` for the full shelf view, the command re
 view. The response keeps the Subject IDs, cursor and local matches, with null titles and `metadataUnavailable: true`.
 Both commands keep credentials in their own process memory.
 [REZICS account clients and consent](../../docs/accounts.md#4-clients-consent-requests-and-permission)
+
+### Native preference sync
+
+`sync-preferences request.json` takes an account credential on stdin. Begin with
+`{"accountId":"<UUID>","action":"preview"}`. Add the returned `revision` for `pull-overlay` or
+`pull-favorites`. For `push` or `clear` also include a fresh UUID in `key`.
+[Scope, conflict and retry behavior](../../docs/launcher/cloud-sync.md)
 
 ### Organize local installations without a window
 
@@ -449,7 +450,7 @@ and repeat with the installed executable and its adjacent resources.
 powershell.exe -NoProfile -File apps/overlay/tools/qualify-windows.ps1 -Mode Launcher -Launcher 'apps/launcher/.temp/installers/win-unpacked/REZICS Launcher.exe'
 ```
 
-In **Library**, select **Installed**, then **Import game** and **Other local game**, and select the printed fixture executable in the
+In **Library**, choose **Import game** and **Other local game**, and select the printed fixture executable in the
 native picker. Import and play it. The script reserves the default Overlay shortcut in a fixture process,
 checks the conflict, selects F9 in Launcher and opens and closes Overlay over the same game. It releases
 the reservation and checks the default shortcut again. It runs the packaged host command and checks that
