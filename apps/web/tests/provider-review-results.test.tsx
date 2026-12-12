@@ -62,26 +62,30 @@ test('Provider results show only attempts that still need attention without chan
     const { providerReviewFixture } = await import('../src/kernel/fake/provider-review-actions');
     const { m } = await import('../src/paraglide/messages.js');
     const { page: sample } = providerReviewFixture('partial', 'en');
-    const labels = ['Completed', 'Concealed', 'Stale', 'Unread'];
+    const labels = ['Completed', 'Concealed', 'Stale', 'Unread', 'Uncertain'];
     const rows = sample.rows.slice(0, labels.length).map((row, index) => {
       if (!row.reading?.ok) throw new Error('Missing fixture current observation');
       const subject = `00000000-0000-4000-8000-${String(501 + index).padStart(12, '0')}`;
       const current = { ...row.reading.current, subject: { ...row.reading.current.subject, id: subject } };
       return { ...row, subject, label: labels[index]!, reading: { ok: true as const, current } };
     });
-    const [completed, concealed, stale, unread] = rows;
+    const [completed, concealed, stale, unread, uncertain] = rows;
     const page = { ...sample, rows };
     const calls: ProviderDecision[] = [];
+    const readbacks: ProviderDecision[][] = [];
     let refreshes = 0;
     const transport: ProviderReviewTransport = {
       confirm: async (command) => {
         calls.push(command);
+        if (command.candidate === uncertain!.candidate.id && refreshes === 0)
+          return { ok: false, reason: 'unavailable' };
         return command.candidate === stale!.candidate.id && refreshes === 0
           ? { ok: false, reason: 'stale' }
           : { ok: true, kind: 'accepted' };
       },
-      refresh: async () => {
+      refresh: async (batch) => {
         refreshes++;
+        readbacks.push(batch.attempts.map(({ command }) => command));
         return {
           queue: { ok: true, page },
           readings: rows.map(({ subject, reading }, index): ProviderReading => ({
@@ -126,25 +130,47 @@ test('Provider results show only attempts that still need attention without chan
     await waitFor(() => expect(results()?.getAttribute('aria-busy')).toBe('false'));
 
     const hidden = m.provider_missing({}, locale);
-    expect(headings()).toEqual([completed!.label, hidden, stale!.label, unread!.label]);
+    expect(headings()).toEqual([completed!.label, hidden, stale!.label, unread!.label, uncertain!.label]);
     expect(results().textContent).not.toContain(concealed!.candidate.id);
     expect(results().textContent).not.toContain(concealed!.label);
     expect(button(filter).getAttribute('aria-pressed')).toBe('false');
 
     await press(filter);
-    expect(headings()).toEqual([hidden, stale!.label, unread!.label]);
+    expect(headings()).toEqual([hidden, stale!.label, unread!.label, uncertain!.label]);
     expect(results().textContent).not.toContain(concealed!.candidate.id);
     expect(button(filter).getAttribute('aria-pressed')).toBe('true');
     await press(filter);
-    expect(headings()).toEqual([completed!.label, hidden, stale!.label, unread!.label]);
-    expect(calls).toHaveLength(4);
+    expect(headings()).toEqual([completed!.label, hidden, stale!.label, unread!.label, uncertain!.label]);
+    expect(calls).toHaveLength(5);
     expect(refreshes).toBe(1);
 
     await press(filter);
-    await press(m.provider_retry_failed({}, locale));
+    const jump = (number: number) => m.rwdecisionretry_number({ number }, locale);
+    const retry = (number: number) => m.rwdecisionretry_retry({ number }, locale);
+    for (const number of [1, 2, 4]) expect(canvas.queryByRole('button', { name: jump(number) })).toBeNull();
+    for (const number of [1, 2, 3, 4]) expect(canvas.queryByRole('button', { name: retry(number) })).toBeNull();
+    expect(results().textContent).toContain(m.rwdecisionretry_included({ numbers: '3 and 5' }, locale));
+    await press(jump(5));
+    const target = window.document.activeElement!;
+    expect(target.querySelector('h3')?.textContent).toBe(uncertain!.label);
+    expect(target.textContent).toContain(m.prq_uncertain({}, locale));
+    expect(target.textContent).toContain(uncertain!.candidate.id);
+    expect(canvas.queryByRole('button', { name: m.provider_finish({}, locale) })).toBeNull();
     expect(calls).toHaveLength(5);
-    expect(calls[4]).toEqual(calls.find((call) => call.candidate === stale!.candidate.id));
+    await press(retry(5));
+    expect(calls).toHaveLength(6);
+    expect(calls[5]).toEqual(calls[4]!);
     expect(refreshes).toBe(2);
+    expect(readbacks[1]).toEqual(readbacks[0]!);
+    expect(headings()).toEqual([stale!.label]);
+    expect(results().textContent).toContain(m.rwdecisionretry_included({ numbers: '3' }, locale));
+    expect(canvas.queryByRole('button', { name: retry(5) })).toBeNull();
+    expect(window.document.activeElement?.textContent).toBe(m.provider_results({}, locale));
+    await press(m.provider_retry_failed({}, locale));
+    expect(calls).toHaveLength(7);
+    expect(calls[6]).toEqual(calls.find((call) => call.candidate === stale!.candidate.id));
+    expect(refreshes).toBe(3);
+    expect(readbacks[2]).toEqual(readbacks[0]!);
     expect(headings()).toEqual([]);
     expect(results().textContent).toContain(m.provider_attention_empty({}, locale));
     expect(button(filter).getAttribute('aria-pressed')).toBe('true');

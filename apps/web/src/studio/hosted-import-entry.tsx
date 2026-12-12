@@ -4,6 +4,7 @@ import { NativeCheckbox } from '@rezics/ui/native-checkbox';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { m } from '../paraglide/messages.js';
 import { localizeHref, type Locale } from '../paraglide/runtime.js';
 import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../threads/authoring-departure';
 import type { HistoricalReaderSource } from '../threads/historical-reader-provenance';
@@ -102,6 +103,9 @@ function HostedBookImportVisit({
   locale: Locale;
 }) {
   const copy = hostedImportCopy[locale];
+  // The parent keys this visit by Book, account, epoch and reader source. A loader refresh
+  // can replace the owner object without ending the visit or its pending command.
+  const [initialOwner] = useState(owner);
   const [origin] = useState(() => source.read());
   const isCurrent = () => {
     const now = source.read();
@@ -122,7 +126,12 @@ function HostedBookImportVisit({
   const preview = useRef<AbortController | null>(null);
   const id = useId();
   useEffect(() => {
-    const next = new HostedImportVisit({ owner, csrfToken, isCurrent, transport: hostedImportTransport });
+    const next = new HostedImportVisit({
+      owner: initialOwner,
+      csrfToken,
+      isCurrent,
+      transport: hostedImportTransport,
+    });
     visit.current = next;
     setWriter(next);
     const stop = source.subscribe(() => {
@@ -137,7 +146,7 @@ function HostedBookImportVisit({
       next.dispose();
       if (visit.current === next) visit.current = null;
     };
-  }, [owner, source, csrfToken, origin]);
+  }, [initialOwner, source, csrfToken, origin]);
 
   async function inspect(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -248,7 +257,7 @@ function ImportReview({
   const copy = hostedImportCopy[locale];
   const state = useSyncExternalStore(writer.subscribe, writer.snapshot, writer.snapshot);
   const writing = state.kind === 'preparing' || state.kind === 'creating' || state.kind === 'placing';
-  const recovery = state.kind === 'failed' && state.recovery !== 'none';
+  const recovery = state.kind === 'more' || (state.kind === 'failed' && state.recovery !== 'none');
   const editable = state.kind === 'idle';
   const selected = review?.rows.filter(({ include }) => include) ?? [];
   const visible = review?.rows.find((row) => row.id === active);
@@ -362,7 +371,23 @@ function ImportReview({
           ) : null}
         </section>
       ) : null}
-      {writing || state.kind === 'failed' ? <p role="status">{copy.progress(state.completed, state.total)}</p> : null}
+      {writing || state.kind === 'failed' || state.kind === 'more' ? (
+        <p role="status">{copy.progress(state.completed, state.total)}</p>
+      ) : null}
+      {state.kind === 'more' ? (
+        <div className="studio-stack">
+          <p role="status" id={`${id}-outline`}>
+            {m.arc_import_outline_more({}, { locale })}
+          </p>
+          <Button
+            variant="outline"
+            aria-describedby={`${id}-outline`}
+            onClick={() => void writer.continueAtCurrentHead()}
+          >
+            {m.studio_book_history_outline_next({}, { locale })}
+          </Button>
+        </div>
+      ) : null}
       {state.kind === 'failed' ? (
         <div className="studio-stack">
           <p role="alert">

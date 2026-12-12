@@ -58,23 +58,18 @@ test('Work Parts orients only current keyboard openings, closes independent draf
   };
 
   try {
-    const [{ WorkPartsPage }, { workPartsFixture }, { m }] = await Promise.all([
+    const [{ WorkPartsPage: Page }, { workPartsFixture }, { m }, { withPageVisitHost }] = await Promise.all([
       import('../src/features/catalogue/work-parts-page'),
       import('../src/kernel/fake/work-parts'),
       import('../src/paraglide/messages.js'),
+      import('../src/subject/page-visit-binding'),
     ]);
-    const fixture = workPartsFixture('partial');
-    const first = fixture.snapshot();
-    if (!first.ok || !first.stream || !first.next) throw new Error('Expected the first native page');
-    const next = await fixture.transport.read(first.stream.key, first.next, first.session);
-    if (!next.ok) throw new Error('Expected a second native page');
+    const WorkPartsPage = withPageVisitHost(Page);
+    // Keep both admitted holders in one supplied window so opening a draft still starts at zero reads.
+    const fixture = workPartsFixture('positions');
+    const initial = fixture.snapshot();
+    if (!initial.ok || !initial.stream || initial.rows.length !== 2) throw new Error('Expected two memberships');
     fixture.setScenario('uncertain');
-    const initial = {
-      ...first,
-      rows: [...first.rows, ...next.rows],
-      labels: { ...first.labels, ...next.labels },
-      next: null,
-    };
     let pendingRead: Promise<WorkPartsRead> | undefined;
     const transport = {
       ...fixture.transport,
@@ -169,6 +164,12 @@ test('Work Parts orients only current keyboard openings, closes independent draf
     expect(firstEditor.querySelector('input[id$="qualifier-0"]')).toBe(firstPosition);
     expect(firstPosition!.value).toBe('41');
     expect(host.ownerDocument.activeElement).toBe(close);
+    const originalDraft = host.ownerDocument.getElementById(source.getAttribute('aria-controls')!)!;
+    await click(m.rwworkpart_return(), originalDraft);
+    expect(host.ownerDocument.activeElement).toBe(source);
+    expect(firstPosition!.value).toBe('41');
+    expect(siblingPosition!.value).toBe('55');
+    expect(fixture.calls).toHaveLength(readCount);
     await input(firstPosition!, '42');
     await click(m.work_parts_draft_close(), firstEditor);
     await act(async () => {
@@ -219,6 +220,11 @@ test('Work Parts orients only current keyboard openings, closes independent draf
     expect(posts()).toHaveLength(1);
     const sealed = posts()[0]!;
     expect(sealed.authorization).toBe('Bearer contributor');
+    const sealedDraft = host.ownerDocument.getElementById(source.getAttribute('aria-controls')!)!;
+    await click(m.rwworkpart_return(), sealedDraft);
+    expect(host.ownerDocument.activeElement).toBe(source);
+    expect(host.contains(reopened)).toBe(true);
+    expect(posts()).toEqual([sealed]);
     let finishRead!: (value: WorkPartsRead) => void;
     pendingRead = new Promise((resolve) => {
       finishRead = resolve;

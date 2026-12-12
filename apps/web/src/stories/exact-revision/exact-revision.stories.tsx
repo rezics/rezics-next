@@ -5,7 +5,7 @@ import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { threadLocation } from '../../threads/thread-href';
 import { ExactRevisionExample } from './example';
-import { exactRevisionViewports, ready, selected } from './fixture';
+import { exactRevisionViewports, id, ready, selected } from './fixture';
 
 const meta = {
   title: 'Community/Publishing and Revisions/Exact Revision Workflow',
@@ -80,5 +80,33 @@ export const DifferentCurrentHead: Story = {
     const canvas = within(canvasElement);
     await expect(await canvas.findByText(m.exact_revision_different_head())).toBeVisible();
     await expect(canvas.queryByText('The later edition makes the ending more explicit.')).toBeNull();
+  },
+};
+
+const rulesRealm = { id: id(52), title: 'Quiet Novel Club', adopted: true };
+const rulesText = 'Mark spoilers beyond chapter six. Start each reading group with the last chapter you have read.';
+const { voteCitation: _vote, ...rulesRevision } = selected;
+export const AdoptedRealmRules: Story = {
+  args: {
+    initial: {
+      ...ready,
+      revision: { ...rulesRevision, subjectIds: [], body: fromPlainText(rulesText) },
+      thread: { id: selected.threadId, title: 'Reading group rules', differentHead: true },
+      rulesRealm,
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    const home = `/${getLocale()}/realms/${rulesRealm.id}`;
+    await expect(view.getByText(rulesText)).toBeVisible();
+    await expect(view.getByText(m.rwrulesread_current())).toBeVisible();
+    await expect(view.getByText(m.exact_revision_different_head())).toBeVisible();
+    const realm = view.getByRole('link', { name: rulesRealm.title });
+    await expect(realm).toHaveAttribute('href', home);
+    realm.focus();
+    await userEvent.tab();
+    const rules = view.getByRole('link', { name: m.rwrulesread_view() });
+    await expect(rules).toHaveFocus();
+    await expect(rules).toHaveAttribute('href', `${home}?view=about#realm-rules`);
   },
 };

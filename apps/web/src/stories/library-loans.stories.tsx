@@ -5,6 +5,7 @@ import { prepareStoryServerRequests } from '../../.storybook/react-start';
 import {
   exactLoanStoryIds,
   illustrativeLoan,
+  illustrativeLoanPage,
   loanStoryBoundary,
   loanStoryNonOwner,
   resetLoansStoryMode,
@@ -87,7 +88,34 @@ export const OpenDueUndated: Story = {
 };
 export const ReturnedHistory: Story = {
   name: 'Illustrative: returned history, deleted and missing copies',
+  tags: ['interaction'],
   render: () => <LoansStory mode="history" />,
+  play: async ({ canvasElement }) => {
+    const main = within(await within(canvasElement).findByRole('main'));
+    const loan = illustrativeLoanPage('history').items[1]!.loan;
+    const reviewRow = async () => {
+      const row = (await main.findByText(loan.id, { exact: true })).closest('li');
+      if (!row) throw new Error('The returned loan must have its own history row.');
+      const item = within(row);
+      await expect(item.getByText(loan.copyId, { exact: true })).toBeVisible();
+      await expect(item.getByText(m.library_loans_copy_missing())).toBeVisible();
+      return item.getByRole('button', { name: m.library_loans_inspect() });
+    };
+    await userEvent.click(await reviewRow());
+    await userEvent.click(main.getByRole('link', { name: m.library_loan_exact_heading() }));
+    await main.findByRole('heading', { level: 1, name: m.library_loan_exact_heading() });
+    await expect(await main.findByText(loan.id, { exact: true })).toBeVisible();
+    await expect(main.getByText(loan.copyId, { exact: true })).toBeVisible();
+    await expect(main.queryByRole('button', { name: m.library_loans_return() })).toBeNull();
+    const back = main.getByRole<HTMLAnchorElement>('link', { name: m.library_copy_exact_back_to_loans() });
+    await expect(new URL(back.href).searchParams.get('filter')).toBe('history');
+    await expect(back.href).not.toContain(loan.id);
+    await userEvent.click(back);
+    await main.findByRole('heading', { level: 1, name: m.library_loans_heading() });
+    const review = await reviewRow();
+    await expect(review).toHaveFocus();
+    await expect(review).toHaveAttribute('aria-expanded', 'false');
+  },
   parameters: {
     docs: {
       description: {
@@ -123,7 +151,12 @@ export const UnknownExactRetry: Story = {
     await userEvent.click(main.getByRole('button', { name: m.library_loans_close() }));
     await userEvent.click(review);
     await userEvent.click(main.getByRole('button', { name: m.library_loans_retry_exact() }));
-    await expect(await main.findByText(m.library_loans_receipt())).toBeVisible();
+    const receipt = await main.findByText(m.library_loans_receipt());
+    await expect(receipt).toBeVisible();
+    const loan = illustrativeLoan();
+    await expect(receipt).toHaveAccessibleDescription(
+      `${m.library_loans_copy_id()}: ${loan.copyId} ${m.rwcopyreceipt_loan_id()}: ${loan.id}`,
+    );
   },
   parameters: {
     docs: {
@@ -266,6 +299,7 @@ export const ExactLoanConcealed: Story = {
     await expect(await main.findByText(m.library_loan_exact_forbidden(), { exact: true })).toBeVisible();
     await expect(main.getByRole('link', { name: m.library_copy_exact_back_to_loans() })).toBeVisible();
     const loan = illustrativeLoan();
+    await expect(main.queryByText(loan.id, { exact: true })).not.toBeInTheDocument();
     await expect(main.queryByText(loan.copyId, { exact: true })).not.toBeInTheDocument();
     await expect(main.queryByText(loan.dueOn!, { exact: true })).not.toBeInTheDocument();
     await expect(main.queryByRole('button', { name: m.library_loans_extend() })).not.toBeInTheDocument();
@@ -309,6 +343,9 @@ export const FilteredLoanReturn: Story = {
       expect(main.queryByText('Kokoro')).toBeNull();
     }
     await returnToFilteredLoans();
+    const review = main.getByRole('button', { name: m.library_loans_inspect() });
+    await expect(review).toHaveFocus();
+    await expect(review).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(await main.findByRole('link', { name: m.library_copy_open_exact() }));
     await expect(await main.findByRole('heading', { level: 1, name: m.library_copy_exact_heading() })).toBeVisible();
     await expect(await main.findByText(illustrativeLoan().copyId, { exact: true })).toBeVisible();

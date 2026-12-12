@@ -62,15 +62,18 @@ export function HostedSourceConsentView({
           <Button type="button" variant="outline" disabled={disabled} onClick={() => void visit.replay()}>
             {m.studio_source_consent_replay({}, options)}
           </Button>
-        ) : state.phase === 'issued' ? (
+        ) : (
+          <Button type="button" variant="outline" disabled={disabled || busy} onClick={() => void visit.issue()}>
+            {state.phase === 'issued'
+              ? m.arc_point_renew_consent({}, options)
+              : m.studio_source_consent_issue({}, options)}
+          </Button>
+        )}
+        {state.phase === 'issued' ? (
           <Button type="button" variant="outline" disabled={disabled} onClick={() => void visit.revoke()}>
             {m.studio_source_consent_revoke({}, options)}
           </Button>
-        ) : (
-          <Button type="button" variant="outline" disabled={disabled || busy} onClick={() => void visit.issue()}>
-            {m.studio_source_consent_issue({}, options)}
-          </Button>
-        )}
+        ) : null}
       </div>
       {state.phase === 'issued' ? (
         <p className="studio-help">{m.studio_source_consent_revoke_help({}, options)}</p>

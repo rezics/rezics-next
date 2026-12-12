@@ -44,7 +44,15 @@ export function ConversationMute({
 type Choice = { kind: 'loading' } | { kind: 'current'; muted: boolean } | { kind: 'unavailable' };
 type MuteVisit = { controller: AbortController; pending: boolean };
 
+function muteStatus(choice: Choice, pending: boolean) {
+  if (pending && choice.kind === 'current') return m.rwmutevisit_updating();
+  if (pending || choice.kind === 'loading') return m.inbox_conversation_mute_loading();
+  if (choice.kind === 'unavailable') return m.inbox_conversation_mute_unavailable();
+  return choice.muted ? m.rwmutevisit_muted() : m.rwmutevisit_unmuted();
+}
+
 function ConversationMuteControl({ owner, noticeId, threadId }: MuteTarget) {
+  const statusId = useId();
   const [choice, setChoice] = useState<Choice>({ kind: 'loading' });
   const [pending, setPending] = useState(false);
   const visit = useRef<MuteVisit | null>(null);
@@ -103,18 +111,15 @@ function ConversationMuteControl({ owner, noticeId, threadId }: MuteTarget) {
   return (
     <div className="min-w-0 space-y-2 text-sm">
       <p className="wrap-anywhere text-muted-foreground">{m.inbox_conversation_mute_help()}</p>
-      {pending || choice.kind !== 'current' ? (
-        <p role="status">
-          {pending || choice.kind === 'loading'
-            ? m.inbox_conversation_mute_loading()
-            : m.inbox_conversation_mute_unavailable()}
-        </p>
-      ) : null}
+      <p id={statusId} role="status" aria-atomic="true" className="wrap-anywhere font-medium">
+        {muteStatus(choice, pending)}
+      </p>
       {choice.kind !== 'loading' ? (
         <Button
           type="button"
           variant="outline"
           className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere"
+          aria-describedby={statusId}
           aria-disabled={pending}
           onClick={() => {
             if (!pending && visit.current)

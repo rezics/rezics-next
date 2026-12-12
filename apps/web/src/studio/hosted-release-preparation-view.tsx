@@ -71,6 +71,7 @@ export function HostedReleasePreparationView({
             ? selectionCopy.incomplete
             : copy.failed,
   }[state.phase];
+  const stage = progress?.stage;
   const version =
     review ??
     (state.phase === 'review'
@@ -79,7 +80,15 @@ export function HostedReleasePreparationView({
           expectedRevisionId: owner.item.headRevisionId,
           expectedPublicationId: owner.item.publicationId,
         }
-      : null);
+      : stage?.sourceRevisionId &&
+          stage.sourceRevisionId === stage.expectedHeadRevisionId &&
+          stage.expectedPublicationId !== undefined
+        ? {
+            catalogueId: stage.locator.catalogueId,
+            expectedRevisionId: stage.sourceRevisionId,
+            expectedPublicationId: stage.expectedPublicationId,
+          }
+        : null);
   const counts = progress
     ? [
         [copy.selected, progress.stage.candidateCount],
@@ -100,23 +109,27 @@ export function HostedReleasePreparationView({
         <a className="studio-skip inline-flex items-center" href={localizeHref('/studio?books=1', { locale })}>
           {m.studio_root_append_return({}, { locale })}
         </a>
-        <p className="studio-help max-w-prose text-pretty">{copy.private}</p>
+        {state.phase === 'review' || state.phase === 'reviewed' ? (
+          <p className="studio-help max-w-prose text-pretty">{copy.private}</p>
+        ) : null}
+        {state.mode !== 'selection' || !progress ? (
+          <p className="studio-help max-w-prose text-pretty">{selectionCopy.languageScope}</p>
+        ) : null}
         <p className="text-xl font-semibold">{review?.title ?? owner.item.title}</p>
       </header>
       {version ? (
         <section className="space-y-3">
-          <h2>{review ? copy.reviewed : copy.review}</h2>
+          <h2>{review ? copy.reviewed : state.stageId ? copy.resumed : copy.review}</h2>
           <dl className="grid min-w-0 gap-2 sm:grid-cols-[auto_minmax(0,1fr)]">
             <dt>{copy.catalogue}</dt>
             <dd className={valueStyle}>{version.catalogueId}</dd>
             <dt>{copy.draft}</dt>
             <dd className={valueStyle}>{version.expectedRevisionId}</dd>
-            <dt>{copy.publication}</dt>
+            <dt>{state.phase === 'review' ? copy.publication : activationCopy[locale].previous}</dt>
             <dd className={valueStyle}>{version.expectedPublicationId ?? copy.absent}</dd>
           </dl>
         </section>
       ) : null}
-      {!review && state.stageId ? <p className="max-w-prose">{copy.resumed}</p> : null}
       {state.stageId ? (
         <section className="space-y-2">
           <h2>{copy.stage}</h2>

@@ -1,13 +1,22 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Input } from '@rezics/ui/shadcn/input';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import type { SourceField } from './subject-sources';
 
 export function focusEvidence(target: HTMLElement) {
   target.focus({ preventScroll: true });
-  target.scrollIntoView({ block: 'start' });
+  target.scrollIntoView?.({ block: 'start' });
+}
+
+/** A late reading must leave deliberate focus and the existing keyboard retry alone. */
+export function useEvidenceFocus(id: string | undefined) {
+  useEffect(() => {
+    if (!id || document.activeElement !== document.body) return;
+    const target = document.getElementById(id);
+    if (target) focusEvidence(target);
+  }, [id]);
 }
 
 /** Search only the field labels already visible in this reading. Keep every value in the full list. */

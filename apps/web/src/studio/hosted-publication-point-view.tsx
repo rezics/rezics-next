@@ -202,7 +202,7 @@ export function HostedPublicationPointView({
               {m.studio_book_prepare_release({}, options)}
             </a>
           ) : null}
-          <a className="studio-toc-open" href={localizeHref(`/studio?catalogueId=${state.owner.catalogueId}`, options)}>
+          <a className="studio-toc-open" href={localizeHref(visit.editorHref, options)}>
             {m.studio_draft_point_editor({}, options)}
           </a>
         </div>
@@ -454,7 +454,7 @@ export function HostedPublicationPointView({
               </Button>
             ) : null}
           </div>
-          <HostedReleaseReaderLink binding={visit.readerLink} locale={locale} />
+          <HostedReleaseReaderLink binding={visit.readerLink} point={state} locale={locale} />
         </section>
       </div>
     </div>

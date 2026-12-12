@@ -62,10 +62,30 @@ async function remove(canvasElement: HTMLElement) {
   return canvas;
 }
 export const Ready: Story = {
+  args: { embedded: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByRole('button', { name: m.candidate_entry() }));
     await canvas.findByText(m.context_inherited());
+  },
+};
+export const SubjectWithUnavailableActions: Story = {
+  args: { scenario: 'unavailable-actions' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByText(m.ctxw_actions_unavailable());
+    await expect(canvas.getByText(m.rwcontextselect_active())).toBeVisible();
+    const back = canvas.getByRole('link', { name: m.sources_back() });
+    const review = canvas.getByRole('link', { name: m.editorial_review() });
+    const context = editorialContextFixture().id;
+    await expect(review).toHaveAttribute('href', `${back.getAttribute('href')}/context-review?context=${context}`);
+    await expect(canvas.queryByRole('link', { name: m.editorial_open() })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: m.editorial_delete() })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: m.editorial_restore() })).toBeNull();
+    back.focus();
+    await userEvent.tab();
+    await expect(review).toHaveFocus();
+    await expectPhoneControls(canvasElement);
   },
 };
 export const Empty: Story = { args: { scenario: 'create' } };
@@ -76,17 +96,25 @@ export const Created: Story = {
     await expectPhoneControls(canvasElement);
     const canvas = await create(canvasElement);
     await canvas.findByText(m.editorial_created());
-    expect(await canvas.findByRole('link', { name: m.editorial_review() })).toHaveAttribute(
+    const back = canvas.getByRole('link', { name: m.sources_back() });
+    const review = await canvas.findByRole('link', { name: m.editorial_review() });
+    await expect(review).toHaveAttribute(
       'href',
-      expect.stringContaining('/context-review?context='),
+      `${back.getAttribute('href')}/context-review?context=${editorialContextFixture().id}`,
     );
+    const workspace = new URL((canvas.getByRole('link', { name: m.editorial_open() }) as HTMLAnchorElement).href);
+    const entry = new URL((back as HTMLAnchorElement).href);
+    await expect(workspace.searchParams.get('subject')).toBe(entry.pathname.split('/').at(-2));
+    await expect(workspace.searchParams.get('slug')).toBe(decodeURIComponent(entry.pathname.split('/').at(-1)!));
     await expectPhoneControls(canvasElement);
   },
 };
 export const Deleted: Story = {
+  args: { embedded: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const deleteButton = await canvas.findByRole('button', { name: m.editorial_delete() });
+    await expect(canvas.getByRole('button', { name: m.candidate_entry() })).toBeVisible();
     await expectPhoneControls(canvasElement);
     await userEvent.click(deleteButton);
     await canvas.findByText(m.editorial_confirm_delete());
@@ -104,6 +132,7 @@ export const Deleted: Story = {
     await expect(confirmButton).toHaveFocus();
     await userEvent.keyboard('{Enter}');
     await canvas.findByText(m.editorial_deleted());
+    await expect(canvas.getByRole('link', { name: m.sources_back() })).toBeVisible();
     expect(canvas.queryByRole('button', { name: m.candidate_entry() })).toBeNull();
     expect(canvas.queryByRole('link', { name: m.editorial_review() })).toBeNull();
     await canvas.findByRole('button', { name: m.editorial_restore() });
@@ -111,6 +140,7 @@ export const Deleted: Story = {
   },
 };
 export const Restored: Story = {
+  args: { embedded: true },
   play: async ({ canvasElement }) => {
     const canvas = await remove(canvasElement);
     await expectPhoneControls(canvasElement);
@@ -120,6 +150,7 @@ export const Restored: Story = {
     await userEvent.click(canvas.getByRole('button', { name: m.contribution_confirm() }));
     await canvas.findByText(m.editorial_restored());
     await canvas.findByRole('link', { name: m.editorial_review() });
+    await expect(canvas.getByRole('button', { name: m.candidate_entry() })).toBeVisible();
     await expectPhoneControls(canvasElement);
   },
 };
@@ -173,6 +204,8 @@ export const Concealed: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByText(m.editorial_missing());
+    await expect(canvas.getByRole('link', { name: m.sources_back() })).toBeVisible();
+    await expect(canvas.queryByRole('link', { name: m.editorial_review() })).toBeNull();
     expect(canvas.queryByRole('button', { name: m.editorial_restore() })).toBeNull();
   },
 };
@@ -180,10 +213,12 @@ export const Unavailable: Story = {
   args: { scenario: 'unavailable' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByText(m.editorial_unavailable());
+    await canvas.findByText(m.ctxw_unavailable());
+    await expect(canvas.queryByRole('link', { name: m.editorial_review() })).toBeNull();
     await expectPhoneControls(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: m.candidate_reload() }));
     await canvas.findByRole('button', { name: m.editorial_delete() });
+    await expect(canvas.getByRole('link', { name: m.editorial_review() })).toBeVisible();
     await expectPhoneControls(canvasElement);
   },
 };

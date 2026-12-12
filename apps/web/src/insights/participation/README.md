@@ -30,7 +30,9 @@ Changing the duration or period keeps the activating button focused. Only change
 coverage, dates and selection together. The switches stay focusable and resume accepting changes when the
 read settles. Modified clicks leave the switches alone and follow normal browser behavior on links.
 
-Refresh replaces the observation. Every row opens its thread in the current locale. Back rechecks the page
+Refresh replaces the observation. Each row opens its thread in the current locale. While the address points
+to a different page or period, the retained rows pause same-tab navigation until the new read settles.
+A refresh at the same address keeps the links usable. Back rechecks the page
 and returns focus to the surviving opener or heading for the same reader. The management link returns to
 `/realms/{realmId}/manage` and preserves an [admitted original Realm address](../../community/realm-management/address.ts).
 

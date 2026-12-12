@@ -220,12 +220,18 @@ test('routed identity keeps one member count and reserves artwork and credits fo
         about={<a href={`${appearancePath}?view=about`}>{m.realm_view_about()}</a>}
         participation={<button>{m.realm_join()}</button>}
       />
-      <RealmHomeDetails realm={page.realm} summary showBanner />
+      <RealmHomeDetails realm={page.realm} summary showBanner rulesTarget />
     </>,
   );
   try {
     const header = view.document.querySelector('[data-slot="realm-home-presentation"]')!;
     expect(header.querySelector('h1 a')?.getAttribute('href')).toBe(appearancePath);
+    const target = view.document.getElementById('realm-rules')!;
+    expect(target.textContent).toBe(m.board_community_rules());
+    expect(target.getAttribute('tabindex')).toBe('-1');
+    expect(target.closest('section')?.querySelector('a')?.getAttribute('href')).toBe(
+      `/${getLocale()}/posts/${available.presentation.rules!.postId}/revisions/${available.presentation.rules!.revisionId}`,
+    );
     expect(header.querySelector('h1')?.textContent).toBe(title);
     expect(header.querySelector('[data-slot="avatar"]')).not.toBeNull();
     expect(

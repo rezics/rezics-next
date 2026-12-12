@@ -1,4 +1,5 @@
 import { hostedCatalogue } from './hosted-chapters-store.ts';
+import { manuscriptReviewerCurrent } from './manuscript-protection.ts';
 import { prepareManuscriptReport, type ReportManuscriptSelection } from './manuscript-protection-reports.ts';
 import { communityReportReadCheck, communityReportTargetFacts } from '../community/report-targets.ts';
 import { ProblemError } from '../http/problem-error.ts';
@@ -939,7 +940,11 @@ export async function readReport(
     }
   }
 
-  return ownOnly ? { ...reference, value: null } : inspectReport(dependencies, reportId, target, context);
+  if (ownOnly) return { ...reference, value: null };
+  const inspected = await inspectReport(dependencies, reportId, target, context);
+  if (inspected.value && target.kind === 'manuscript' && !(await manuscriptReviewerCurrent(dependencies, context)))
+    return { ...inspected, value: null };
+  return inspected;
 }
 
 /** Exact moderator selection. Authorization is checked on the report's parent
@@ -962,7 +967,8 @@ export async function readModerationReportReference(
     !finalReference.value ||
     !sameReportReference(reference.value, record.value) ||
     !sameReportReference(reference.value, finalReference.value) ||
-    !(await moderationReportParentAllowed(dependencies, target, context))
+    !(await moderationReportParentAllowed(dependencies, target, context)) ||
+    (target.kind === 'manuscript' && !(await manuscriptReviewerCurrent(dependencies, context)))
   )
     return { ...finalReference, value: null };
   return { ...finalReference, value: view(record.value) };
@@ -1279,14 +1285,21 @@ export async function listSelectedTargetReports(
   return listReports(dependencies, target, context, cursor, limit, selection);
 }
 
-export function listCatalogueReports(
+export async function listCatalogueReports(
   dependencies: ReportDependencies,
   context: ReadContext & { publicationPlaceId?: string },
   cursor?: string,
   limit = 20,
   selection: ReportSelection = {},
 ) {
-  return listReports(dependencies, { kind: 'catalogue', id: GLOBAL_CONTEXT }, context, cursor, limit, selection);
+  const page = await listReports(dependencies, { kind: 'catalogue', id: GLOBAL_CONTEXT }, context, cursor, limit, selection);
+  // Mixed catalogue pages can also carry manuscript evidence. Observe once per page, never per row.
+  if (
+    page.entries.some((report) => report.target.kind === 'manuscript') &&
+    !(await manuscriptReviewerCurrent(dependencies, context))
+  )
+    return { ...page, entries: [], nextCursor: null };
+  return page;
 }
 
 async function listReports(

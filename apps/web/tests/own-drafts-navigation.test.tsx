@@ -328,6 +328,86 @@ test.each(['viewer', 'epoch'] as const)('%s mismatch permanently retires paginat
   }
 });
 
+test.each(['stale', 'concealed'] as const)('%s selection reloads its page without reopening a row', async (failure) => {
+  const requests: (string | undefined)[] = [];
+  let inspections = 0;
+  const reader: OwnDraftReader = {
+    async list(request) {
+      requests.push(request.cursor);
+      if (!request.cursor) return page('First window', 'older');
+      return page(inspections ? 'Replacement window' : 'Original title', null);
+    },
+    async resume() {
+      inspections++;
+      return failure;
+    },
+  };
+  const f = await mountOwnDrafts();
+  try {
+    await f.render({ identity, active: true, reader });
+    await f.click(m.own_drafts_continue());
+    await f.click(m.own_drafts_inspect());
+    expect(requests).toEqual([undefined, 'older']);
+    expect(f.host.textContent).not.toContain('Original title');
+    expect(f.host.querySelector('a[href*="/studio?"]')).toBeNull();
+    const reload = button(f.host, m.rwdraftcontinue_reload());
+    expect(f.window.document.activeElement).toBe(reload);
+    expect(f.window.document.getElementById(reload.getAttribute('aria-describedby')!)?.textContent).toBe(
+      failure === 'stale' ? m.rwdraftcontinue_changed() : m.own_drafts_selection_unavailable(),
+    );
+    await act(async () => {
+      reload.dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      reload.click();
+    });
+    expect(requests).toEqual([undefined, 'older', 'older']);
+    expect(inspections).toBe(1);
+    expect(f.host.textContent).toContain('Replacement window');
+    expect(f.window.document.activeElement).toBe(f.host.querySelector('h1'));
+    await f.click(m.own_drafts_previous());
+    expect(f.host.textContent).toContain('First window');
+  } finally {
+    await f.close();
+  }
+});
+
+test('a replacement reader restores only the heading and late failures respect focus outside inspection', async () => {
+  let finish!: (value: 'unavailable') => void;
+  const reader: OwnDraftReader = {
+    list: async () => page('Private title', null),
+    resume: async () => selected(),
+  };
+  const replacement: OwnDraftReader = {
+    list: async () => page('New page', null),
+    resume: () =>
+      new Promise<'unavailable'>((resolve) => {
+        finish = resolve;
+      }),
+  };
+  const f = await mountOwnDrafts();
+  try {
+    await f.render({ identity, active: true, reader });
+    await f.click(m.own_drafts_inspect());
+    expect(f.host.textContent).toContain('Selected server body');
+    button(f.host, m.own_drafts_return()).focus();
+    await f.render({ identity, active: true, reader: replacement });
+    expect(f.window.document.activeElement).toBe(f.host.querySelector('h1'));
+    expect(f.host.textContent).not.toContain('Private title');
+    expect(f.host.textContent).not.toContain('Selected server body');
+    await f.click(m.own_drafts_inspect());
+    const outside = f.window.document.createElement('button');
+    f.window.document.body.append(outside);
+    outside.focus();
+    await act(async () => finish('unavailable'));
+    expect(f.host.textContent).toContain(m.own_drafts_retry_selection());
+    expect(f.window.document.activeElement).toBe(outside);
+    await f.render({ identity, active: false, reader: replacement });
+    expect(f.window.document.activeElement).toBe(outside);
+    expect(f.host.textContent).toContain(m.own_drafts_sign_in());
+  } finally {
+    await f.close();
+  }
+});
+
 test('keyboard movement focuses the inventory heading only while its handoff remains active', async () => {
   let finishRestart!: (value: Awaited<ReturnType<OwnDraftReader['list']>>) => void;
   let firstReads = 0;

@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { catalogueChangesFixture, changesCursor, changesLastCursor } from '../src/kernel/fake/catalogue-changes';
+import { subjectHref, subjectViewHref } from '../src/subject/subject-href';
 import {
   changesState,
   readSubjectChange,
@@ -151,6 +152,8 @@ test('current correction handoffs use only the exact Subject and safe current fi
   });
   expect(fact).toContain(m.changes_correct_current());
   expect(fact).toContain(`${base}/edit?property=schema%3Aurl&amp;returnTo=changes`);
+  expect(fact).toContain(`href="${encodeURI(base)}/sources"`);
+  expect(fact).toContain(`href="${encodeURI(base)}/discussion"`);
   expect(fact).not.toContain('candidate=');
   expect(fact).not.toContain('revision=5');
 
@@ -170,6 +173,56 @@ test('current correction handoffs use only the exact Subject and safe current fi
     });
     expect(html).toContain(expected);
     expect(html).not.toContain(m.changes_correct_terms());
+    expect(html).toContain(`href="${encodeURI(base)}/sources"`);
+    expect(html).toContain(`href="${encodeURI(base)}/discussion"`);
+  }
+});
+
+test('a Context decision links only to the disclosed entry, independently of review and correction', async () => {
+  const { ChangeExplanation } = await import('../src/features/catalogue/subject-changes-explanation');
+  const { id } = catalogueChangesFixture();
+  const subject = { id, label: '星の王子さま' };
+  const locale = 'ja';
+  const pageHref = subjectHref(subject, locale).href;
+  const detail = {
+    id,
+    revision: 4,
+    summary: {
+      kind: 'decision',
+      property: 'schema:datePublished',
+      context: crypto.randomUUID(),
+      candidate: crypto.randomUUID(),
+      decision: 'accept',
+      reading: { decision: { head: 2, verdict: 'reject', revision: 6 }, selected: false, rank: null },
+    },
+  } as const;
+  const props = { detail, revision: detail.revision, locale, pageHref };
+  const render = (overrides: Partial<Parameters<typeof ChangeExplanation>[0]>) =>
+    renderToStaticMarkup(createElement(ChangeExplanation, { ...props, ...overrides }));
+  const html = render({});
+  expect(html).toContain(m.changes_accepted_detail({}, { locale }));
+  expect(html).toContain(m.candidate_rejected_state({}, { locale }));
+  expect(html).toContain(m.value_not_selected({}, { locale }));
+  expect(html).toContain(m.rwdecisionpath_context({}, { locale }));
+  expect(html).not.toContain(m.rwdecisionpath_current({}, { locale }));
+  expect([...html.matchAll(/href="([^"]+)"/g)].map((match) => match[1])).toEqual([
+    subjectViewHref(subject, locale, 'sources'),
+    subjectViewHref(subject, locale, 'discussion'),
+  ]);
+  for (const privateKey of [detail.summary.candidate, detail.summary.context, detail.summary.property])
+    expect(html).not.toContain(privateKey);
+  for (const withheld of [
+    render({ pageHref: undefined }),
+    render({ pageHref: `//other.example${pageHref}` }),
+    render({ pageHref: `${pageHref}?realm=${detail.summary.context}` }),
+    render({ pageHref: `${pageHref}/edit` }),
+    render({ pageHref: pageHref.replace(id, crypto.randomUUID()) }),
+    render({ locale: 'en' }),
+    render({ revision: 5 }),
+    render({ detail: { ...detail, summary: { kind: 'limited' } } }),
+  ]) {
+    expect(withheld).not.toContain('href=');
+    expect(withheld).not.toContain(m.rwdecisionpath_context({}, { locale }));
   }
 });
 
@@ -305,6 +358,9 @@ test('actual native safe revision detail is rendered through the existing browse
   expect(browser).toContain(m.context_selected());
   expect(browser).toContain(m.candidate_rank_preferred());
   expect(browser).toContain('/subjects/');
+  expect(browser).toContain(m.rwdecisionpath_current());
+  expect(browser).toContain(`href="${encodeURI(state.page!.href)}/sources"`);
+  expect(browser).toContain(`href="${encodeURI(state.page!.href)}/discussion"`);
   const nativeCall = fixture.calls.find((call) => call.path.endsWith('/revisions/5'))!;
   expect(nativeCall).toMatchObject({
     authorization: 'Bearer story',
@@ -337,6 +393,9 @@ test('actual native safe revision detail is rendered through the existing browse
   const hidden = renderStatic(createElement(SubjectChangesPage, { state: failed, locale: 'en' }));
   expect(hidden).toContain(m.changes_missing());
   expect(hidden).not.toContain(m.changes_proposal_detail());
+  expect(hidden).not.toContain(m.rwdecisionpath_current());
+  expect(hidden).not.toContain(`href="${encodeURI(state.page!.href)}/sources"`);
+  expect(hidden).not.toContain(`href="${encodeURI(state.page!.href)}/discussion"`);
   expect(hidden).not.toContain('CONCEALED DETAIL');
   const hiddenValue = await fixture.value();
   const hiddenView = renderStatic(createElement(ValueExplanationPage, { result: hiddenValue, locale: 'en' }));
@@ -377,7 +436,10 @@ test('native record, abstention and recorded adoption keep their actual readings
     fixture.respond({ ...fixture.dto, change });
     const result = await fixture.transport.detail(5);
     if (result.kind !== 'ready') throw new Error('Expected supported native detail');
-    const html = renderToStaticMarkup(createElement(ChangeExplanation, { detail: result.detail, locale: 'en' }));
+    const html = renderToStaticMarkup(
+      createElement(ChangeExplanation, { detail: result.detail, revision: result.detail.revision, locale: 'en' }),
+    );
+    expect(html).not.toContain('href=');
     if (change.kind === 'record') expect(html).toContain(m.changes_limited());
     if (change.kind === 'decision') {
       expect(result.detail.summary).toMatchObject({ head: 9, decision: 'abstain', reading: change.reading });
@@ -464,7 +526,9 @@ test('The actual native terms revision explains each field and its own languages
     const result = await fixture.transport.detail(5, 'prior-session');
     expect(result).toMatchObject({ kind: 'ready', detail: { summary: change }, session: 'native-detail-session' });
     if (result.kind !== 'ready' || change.kind !== 'terms') throw new Error('Expected native terms detail');
-    const html = renderToStaticMarkup(createElement(ChangeExplanation, { detail: result.detail, locale: 'en' }));
+    const html = renderToStaticMarkup(
+      createElement(ChangeExplanation, { detail: result.detail, revision: result.detail.revision, locale: 'en' }),
+    );
     expect(html).toContain(m.changes_terms());
     const labels = { labels: m.changes_name(), descriptions: m.changes_description(), aliases: m.changes_aliases() };
     for (const entry of change.fields) {
@@ -478,7 +542,11 @@ test('The actual native terms revision explains each field and its own languages
       }),
       { type: 'detail', result },
     );
-    expect(renderStatic(createElement(SubjectChangesPage, { state, locale: 'en' }))).toContain(html);
+    const mounted = renderStatic(createElement(SubjectChangesPage, { state, locale: 'en' }));
+    // The page adds entry navigation after the complete standalone explanation.
+    expect(mounted).toContain(html.slice(0, html.lastIndexOf('</div>')));
+    expect(mounted).toContain(`href="${encodeURI(state.page!.href)}/sources"`);
+    expect(mounted).toContain(`href="${encodeURI(state.page!.href)}/discussion"`);
     expect(html).not.toContain(m.changes_current());
     for (const privateText of [
       fixture.dto.revision.release,
