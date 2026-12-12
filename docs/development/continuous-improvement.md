@@ -58,7 +58,7 @@ removed, and stale replay could not recreate them. The existing Board queue, hum
 existing entry points. Official Content schema and client declarations came from A `mx6z1qd6-ff873ac1`.
 [Content owner contract](../../services/kernel/src/content/publication-frequency.md#event-time-shadow-comparison)
 
-### W32 · Follow a scoped Post report through decision and appeal · P0
+### W32 · Follow a scoped Post report through decision and appeal · verified
 
 The [native Post case](../../apps/web/tests/native/native-moderation.host.test.ts) matches the reporter's
 form, Website response, receipt link and native report ID. `290d54e438daf` bound the preview fixture key.
@@ -69,8 +69,12 @@ form, Website response, receipt link and native report ID. `290d54e438daf` bound
 On `03593dab772de` the Post case reached the exact report, receipt, out-of-scope refusal, decision,
 private notice and first appeal (HTTP 201). The second form timed out before proving duplicate refusal.
 `69dc046b28030` prepares both drafts before either conflicts and uses the current workbench link.
-That change is untested. The remaining evidence covers duplicate refusal, independent reversal,
-restored visibility, queue removal and the reporter's limited final receipt.
+
+The native Post case passed on `04bbaa4d9fbf1` with the production Web bundle. The first prepared appeal
+returned 201. The second returned 409 and left the same pending appeal. The wrong publication place and
+self-review were refused. An independent authorized reviewer reversed the decision, the original Post
+became readable again and the resolved appeal left the active queue. The reporter's final receipt matched
+the original report and kept the private decision and appeal statements hidden.
 
 ### CI-READ-01 · Exact quotation return · verified
 
@@ -156,6 +160,11 @@ The withdrawn row and Next were absent. The original public Collection still ope
 trusted `pageshow` events had `persisted === false`, so the case exited nonzero and remains **inconclusive**.
 Chromium reported no-store for the document and a script request, no browsing instance swap and cookie
 modification. The locale cookie expiry advanced on both navigations. Its causal role is unproven.
+
+On `04bbaa4d9fbf1` the prebuilt case repeated both cold returns with the same exclusions. Each trusted
+`pageshow` had `persisted === false` and a different document identity. Neither view showed the withdrawn
+listing, description or Next. The separately public Collection returned 200. Restored-document privacy
+remains **inconclusive**.
 
 Profile Web can repeat the native check when a supported internal environment can restore the original
 documents with the existing cookie, network and cache policies. The [mounted route checks](../../apps/web/tests/public-account-collection-windows.test.tsx)
