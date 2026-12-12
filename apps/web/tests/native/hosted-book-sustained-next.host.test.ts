@@ -518,7 +518,10 @@ async function turn(
       return active === document.activeElement && !!active?.isConnected &&
         (active === document.body || active.getClientRects().length > 0);
     });
-    valid = focus && frames.pendingHasStatus && frames.focusVisible && (action !== 'keyboard' || frames.headingFocus);
+    // History may restore a prior position. A fresh Next must show the first paragraph.
+    const opening = !['next', 'keyboard', 'old-next', 'current-next'].includes(action) ||
+      (frames.firstParagraph && frames.firstParagraphMs !== null);
+    valid = opening && focus && frames.pendingHasStatus && frames.focusVisible && (action !== 'keyboard' || frames.headingFocus);
   } finally {
     let flushed = true;
     await stack.syncKernelRequests().catch(() => { flushed = false; });
@@ -707,9 +710,13 @@ nativeTest(
     try {
       await run();
       report('complete', { valid: true });
-    } catch {
+    } catch (error) {
       // Never render an exception, URL, identity, key, title, address, body or DOM fragment in the receipt.
-      report('complete', { valid: false, stage, elapsedMs: performance.now() - began });
+      const frames = error instanceof Error ? error.stack?.split('\n').slice(1).flatMap((line) => {
+        const here = /hosted-book-sustained-next\.host\.test\.ts:(\d+):\d+/.exec(line);
+        return here ? [Number(here[1])] : [];
+      }).slice(0, 5) : [];
+      report('complete', { valid: false, stage, frames, elapsedMs: performance.now() - began });
       throw new Error('The sustained reader proof did not finish');
     }
   },
