@@ -630,7 +630,7 @@ export function DefinitionGuide({
       signal.throwIfAborted();
       return result;
     },
-    initialData: initial,
+    ...(initial === undefined ? {} : { initialData: initial }),
     retry: false,
     // A supplied route read also owns a switch between addresses on the same mounted observer.
     staleTime: initial === undefined ? 0 : Infinity,

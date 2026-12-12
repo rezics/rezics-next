@@ -64,12 +64,13 @@ export const changeReplyLock = createServerFn({ method: 'POST' })
     if (session.kind !== 'ready') return session.kind;
     if (request.signal.aborted) return 'unavailable';
     try {
+      const headers = { authorization: session.authorization, 'idempotency-key': JSON.stringify(data.idempotencyKey) };
       const result = await kernelClient()
         .threads({ id: data.threadId })
         ['reply-lock'].put(
           { expectedVersion: data.expectedVersion, reason: data.reason },
           {
-            headers: { authorization: session.authorization, 'idempotency-key': JSON.stringify(data.idempotencyKey) },
+            headers,
             fetch: { cache: 'no-store', redirect: 'manual', signal: request.signal },
           },
         );

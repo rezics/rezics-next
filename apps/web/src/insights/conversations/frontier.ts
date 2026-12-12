@@ -1,6 +1,5 @@
-import type { AnyRouter } from '@tanstack/react-router';
+import type { RouterHistory } from '@tanstack/react-router';
 
-type History = AnyRouter['history'];
 type Cursor = string | null;
 type Entry = {
   key: string;
@@ -13,9 +12,9 @@ type Entry = {
 // Keep at most eight recent history entries, each with up to eight prior coordinates.
 // A new tab, reload or direct visit to the same cursor has no matching entry.
 const limit = 8;
-const entries = new WeakMap<History, Entry[]>();
+const entries = new WeakMap<RouterHistory, Entry[]>();
 
-export function conversationFrontier(history: History, scope: string, cursor: Cursor, next: Cursor) {
+export function conversationFrontier(history: RouterHistory, scope: string, cursor: Cursor, next: Cursor) {
   const { __TSR_key: key, __TSR_index: index } = history.location.state;
   const recent = entries.get(history) ?? [];
   const before =
