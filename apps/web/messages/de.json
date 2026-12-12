@@ -12084,6 +12084,7 @@
   "rwdraftfind_scope": "Die Suche bleibt in diesem Browser und durchsucht nur diese Seite.",
   "rwgeoentry_another": "Anderen Vorschlag prüfen",
   "rwgeoentry_proposal": "Vorgeschlagene Ortsdaten",
+  "rwhistref_link": "Link zur Revision {revision}",
   "rwimportsteps_apply_unknown": "Prüfung erhalten. Einige Änderungen sind möglicherweise schon gespeichert. Bleibe hier und wiederhole nur den ursprünglichen Versuch.",
   "rwimportsteps_checked": "Konfliktprüfung abgeschlossen. Prüfe die verfügbaren Datensätze in Schritt 3.",
   "rwimportsteps_complete": "Auswahl verarbeitet. Prüfe die Ergebnisse in Schritt 4 vor einer weiteren Wiederherstellung.",

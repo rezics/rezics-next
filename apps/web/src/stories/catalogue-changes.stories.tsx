@@ -17,11 +17,13 @@ function ChangesStory({
   limited = false,
   detailLoading = false,
   timeline = false,
+  revision,
 }: {
   scenario?: ChangesScenario;
   limited?: boolean;
   detailLoading?: boolean;
   timeline?: boolean;
+  revision?: number;
 }) {
   const locale = getLocale();
   const fixture = useMemo(
@@ -87,14 +89,16 @@ function ChangesStory({
     }),
     [fixture, timeline],
   );
+  const path = `${pagePaths.subject}/changes${revision === undefined ? '' : `?revision=${revision}`}`;
   return (
-    <PatternStory path={`${pagePaths.subject}/changes`} visitor="Signed Out">
+    <PatternStory key={path} path={path} visitor="Signed Out">
       <AppShell>
         <SubjectChanges
           key={`${locale}:${scenario}:${limited}:${detailLoading}:${timeline}`}
           locale={locale}
           transport={transport}
           currentHref={`/${locale}/subjects/${fixture.id}`}
+          {...(revision === undefined ? {} : { exact: { id: fixture.id, revision } })}
         />
       </AppShell>
     </PatternStory>
@@ -248,7 +252,12 @@ export const ContinueAndExplain: Story = {
       languageName('en', getLocale())!,
     );
     expect(detail.getByText(m.changes_current_notice())).toBeTruthy();
-    expect(canvas.getByRole('link', { name: m.changes_current() }).getAttribute('href')).toContain('/subjects/');
+    const current = canvas.getByRole('link', { name: m.changes_current() }).getAttribute('href');
+    expect(current).toContain('/subjects/');
+    const permalink = revisions.getByRole('link', { name: m.rwhistref_link({ revision: '2' }) });
+    expect(permalink).toHaveAttribute('href', `${current}/changes?revision=2`);
+    expect(revision.closest('li')).toContainElement(permalink);
+    contained(permalink);
     const panel = canvas.getByRole('region', { name: m.changes_revision({ revision: '2' }) });
     contained(panel);
     expect(revision.closest('li')).toContainElement(panel);
@@ -258,8 +267,40 @@ export const ContinueAndExplain: Story = {
     await userEvent.click(filter);
     expect(revisions.getByText(m.changes_adoptions_empty_page())).toBeVisible();
     expect(revisions.queryByRole('region', { name: m.changes_revision({ revision: '2' }) })).toBeNull();
+    expect(revisions.queryByRole('link', { name: m.rwhistref_link({ revision: '2' }) })).toBeNull();
     await userEvent.click(filter);
     expect(revisions.getByRole('region', { name: m.changes_revision({ revision: '2' }) })).toBeVisible();
+  },
+};
+export const LinkedRevision: Story = {
+  args: { revision: 2 },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const linked = await canvas.findByRole('region', { name: m.changes_revision({ revision: '2' }) });
+    expect(await within(linked).findByText(m.changes_terms())).toBeVisible();
+    expect(within(linked).getByText(m.changes_current_notice())).toBeVisible();
+    const current = canvas.getByRole('link', { name: m.changes_current() });
+    const back = canvas.getByRole('link', { name: m.changes_return_to_changes() });
+    expect(back).toHaveAttribute('href', `${current.getAttribute('href')}/changes`);
+    current.focus();
+    await userEvent.tab();
+    expect(back).toHaveFocus();
+    expect(canvas.queryByRole('button', { name: m.changes_more() })).toBeNull();
+    expect(canvas.queryByRole('region', { name: m.changes_revisions() })).toBeNull();
+    expect(linked.scrollWidth).toBeLessThanOrEqual(linked.clientWidth + 1);
+  },
+};
+export const LinkedRevisionRetry: Story = {
+  args: { revision: 2, scenario: 'detail-retry' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const retry = await canvas.findByRole('button', { name: m.changes_retry_detail() });
+    expect(canvas.getByRole('alert')).toHaveTextContent(m.changes_unavailable());
+    expect(canvas.queryByText(m.changes_terms())).toBeNull();
+    retry.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(await canvas.findByText(m.changes_terms())).toBeVisible();
+    expect(canvas.getByRole('heading', { name: m.changes_revision({ revision: '2' }) })).toHaveFocus();
   },
 };
 export const Proposal: Story = {

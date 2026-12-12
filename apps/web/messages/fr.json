@@ -12084,6 +12084,7 @@
   "rwdraftfind_scope": "La recherche reste dans ce navigateur et se limite à cette page.",
   "rwgeoentry_another": "Examiner une autre proposition",
   "rwgeoentry_proposal": "Données proposées pour ce lieu",
+  "rwhistref_link": "Lien vers la révision {revision}",
   "rwimportsteps_apply_unknown": "Vérification reçue. Certaines modifications sont peut-être déjà enregistrées. Restez ici et relancez uniquement la tentative initiale.",
   "rwimportsteps_checked": "Recherche de conflits terminée. Vérifiez les éléments admissibles à l’étape 3.",
   "rwimportsteps_complete": "Sélection traitée. Consultez les résultats à l’étape 4 avant de lancer une autre récupération.",
