@@ -130,7 +130,7 @@ function DestinationColumns({ root, close }: { root: SecondaryBranch; close: () 
   );
 }
 
-function MenuBar({ label, destinations }: SecondaryMenu) {
+function MenuBar({ label, destinations, compact }: SecondaryMenu & { compact: boolean }) {
   const [open, setOpen] = useState<number | 'all' | null>(null);
   const close = () => setOpen(null);
   return (
@@ -191,8 +191,8 @@ function MenuBar({ label, destinations }: SecondaryMenu) {
               closeOnNavigation
               onOpenChange={(next) => setOpen((prev) => (next ? 'all' : prev === 'all' ? null : prev))}
               trigger={
-                <Button variant="ghost" className="min-h-10 max-w-full gap-1 px-2">
-                  <span className="min-w-0 truncate">{label}</span>
+                <Button variant="ghost" aria-label={label} className="min-h-10 max-w-full gap-1 px-2">
+                  <span className={cn('min-w-0 truncate', compact && 'max-sm:sr-only')}>{label}</span>
                   <ChevronDown aria-hidden="true" className="size-4 shrink-0" />
                 </Button>
               }
@@ -305,15 +305,7 @@ export function SecondaryNavigation({
     });
   }, [register, id, path, headerMode, label, href, lang, current, artwork, avatar, mark]);
 
-  const navigation = <MenuBar key={path} {...menu} />;
-  const navigationRow = actions ? (
-    <div className="flex w-full min-w-0 items-start gap-2">
-      {navigation}
-      <div className="max-w-full shrink-0">{actions}</div>
-    </div>
-  ) : (
-    navigation
-  );
+  const navigation = <MenuBar key={path} {...menu} compact={replaced} />;
   return (
     <>
       <div
@@ -322,7 +314,7 @@ export function SecondaryNavigation({
         inert={replaced || hidden}
         aria-hidden={replaced || hidden || undefined}
         className={cn(
-          'mb-4 flex items-center gap-3 border-b border-border py-2',
+          '@container mb-4 flex min-w-0 items-center gap-2 border-b border-border py-2 sm:gap-4',
           autoHide &&
             'sticky top-(--shell-header-height) z-30 bg-background transition-transform duration-200 ease-out motion-reduce:transition-none',
           hidden && '-translate-y-[calc(100%+var(--shell-header-height))]',
@@ -330,12 +322,26 @@ export function SecondaryNavigation({
       >
         <ZoneHeaderBrand artwork={artwork} avatar={avatar} mark={mark} />
         <div className="min-w-0 flex-1">
-          <ZoneHeaderTitle home={menu.home} />
-          {/* Keep the masthead's edge stable when its menu moves to the toolbar. */}
-          {replaced ? <div className="min-h-10" /> : navigationRow}
+          <div className="flex min-w-0 items-start justify-between gap-2">
+            <div className="min-w-0 self-center">
+              <ZoneHeaderTitle home={menu.home} />
+            </div>
+            {actions && (
+              <div
+                data-zone-toolbar
+                role="group"
+                aria-label={menu.home.label}
+                className="flex max-w-[50%] shrink-0 items-center justify-end gap-1 sm:gap-2 [&>*]:min-w-0"
+              >
+                {actions}
+              </div>
+            )}
+          </div>
+          {/* Keep the inline toolbar mounted. Only the navigation moves into the replacement header. */}
+          {replaced ? <div className="min-h-10" /> : navigation}
         </div>
       </div>
-      {replaced && createPortal(navigationRow, slot)}
+      {replaced && createPortal(navigation, slot)}
       {showBreadcrumbs && <Breadcrumbs label={trailLabel ?? m.zone_breadcrumbs()} trail={trail} />}
       {children}
     </>

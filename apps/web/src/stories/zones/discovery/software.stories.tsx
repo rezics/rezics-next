@@ -107,8 +107,9 @@ export const PreviewHomeReturn: Story = {
     };
     const ranked = async () => within(await canvas.findByRole('tabpanel', { name: 'Popular' }));
     const more = (await ranked()).getByRole('link', { name: 'More Popular' });
-    const exits = within(canvas.getByRole('navigation', { name: m.rw_zones_exits() }));
-    await expect(exits.getByText(m.rw_zones_preview())).toBeVisible();
+    expect(canvasElement.querySelector('[data-sample-zone] [data-slot="breadcrumb-list"]')).toBeNull();
+    const toolbar = within(canvasElement.querySelector<HTMLElement>('[data-zone-masthead] [data-zone-toolbar]')!);
+    await expect(await toolbar.findByRole('button', { name: m.report_more() })).toBeVisible();
     expect(more).toHaveAttribute('href', `${base}/tools/popular?${homeSelection}&shelf=entry-section-tab`);
     await enter(more);
     await canvas.findByRole('heading', { level: 1, name: 'Popular tools' });

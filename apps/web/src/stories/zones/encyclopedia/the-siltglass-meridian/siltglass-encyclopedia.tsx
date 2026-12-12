@@ -4,6 +4,7 @@ import { Link, useLocation, useMatches, type AnyRouter, type LinkComponentProps 
 import { ArrowRight, BookOpen, ChevronRight, Compass, History, MapPin, Users } from 'lucide-react';
 import { createContext, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 import { StoryPagePresentation } from '../../../../../.storybook/route-root';
+import { prepareZoneFollow } from '../../../../kernel/fake/zone-follow';
 import { localizeHref } from '../../../../paraglide/runtime.js';
 import type { DiscoveryPage } from '../../../../search/discovery';
 import { PageStory, type PageStoryContext, type PreparePageFixture } from '../../../page';
@@ -65,6 +66,8 @@ import './siltglass.css';
 
 const categoryIcons = { works: BookOpen, characters: Users, world: Compass };
 const noOrganization = 'No organization listed';
+// Every configured page, each article and the linked series page share this masthead.
+const archivePageCount = configuredViews.size + records.length + 1;
 const archiveHome = { label: archiveName, href: archivePath };
 const directoryIndex = { label: directoryTitle, href: cataloguePath };
 const referenceLinks = [
@@ -203,6 +206,12 @@ function SiltglassPresentation({ children }: { children: ReactNode }) {
         locale="en"
         menu={menu}
         branding={{ avatar: northSill, artwork: headerArtwork }}
+        mastheadSummary={
+          <span className="hidden shrink-0 text-end text-xs font-semibold uppercase leading-tight @min-[36rem]:block">
+            <strong className="block text-base leading-tight">{archivePageCount}</strong>
+            Pages
+          </span>
+        }
         trail={archiveTrail(path)}
         trailLabel="Archive location"
         {...(catalogueSearch
@@ -1103,7 +1112,7 @@ export function SiltglassEncyclopedia({
   headerMode = zoneConfiguration.headerMode,
   catalogueSearch = false,
   onReady,
-  visitor = 'Signed Out',
+  visitor = 'Signed In',
   prepareFixture,
   previewNewTabs = false,
 }: {
@@ -1115,7 +1124,19 @@ export function SiltglassEncyclopedia({
   prepareFixture?: PreparePageFixture;
   previewNewTabs?: boolean;
 }) {
-  const prepare = prepareFixture ?? (catalogueSearch ? prepareArchiveCatalogueSearch : undefined);
+  const prepare = useMemo(() => {
+    const setup = prepareFixture ?? (catalogueSearch ? prepareArchiveCatalogueSearch : undefined);
+    // Article and series deep links use the archive masthead outside the configured Zone route.
+    if (initialPath.startsWith(archivePath)) return setup;
+    return () => {
+      const release = setup?.();
+      const releaseFollow = prepareZoneFollow(archiveZone.id);
+      return () => {
+        releaseFollow();
+        release?.();
+      };
+    };
+  }, [prepareFixture, catalogueSearch, initialPath]);
   return (
     <StoryPagePresentation value={SiltglassPresentation}>
       <ArchivePresentation value={{ headerMode, catalogueSearch }}>

@@ -256,10 +256,20 @@ export const SignedOut: Story = {
   render: () => <ShellPreview visitor="Signed Out" />,
   play: async (context) => {
     const { header } = await shellReady(context);
-    await expect(await header.findByRole('link', { name: m.account_sign_in() })).toHaveAttribute(
+    const signIn = `/auth/sign-in?return_to=${encodeURIComponent(`/${getLocale()}${previewPath}`)}`;
+    await expect(await header.findByRole('link', { name: m.account_sign_in() })).toHaveAttribute('href', signIn);
+    await expect(header.getByRole('link', { name: m.shell_sign_up() })).toHaveAttribute(
       'href',
-      `/auth/sign-in?return_to=${encodeURIComponent(`/${getLocale()}${previewPath}`)}`,
+      `${signIn}&screen=signup`,
     );
+    await expect(header.queryByRole('button', { name: m.shell_create() })).toBeNull();
+    await expect(header.queryByRole('button', { name: m.shell_theme() })).toBeNull();
+    const trigger = header.getByRole('button', { name: m.account_menu() });
+    await userEvent.click(trigger);
+    const menu = within(await within(document.body).findByRole('dialog', { name: m.account_menu() }));
+    await expect(menu.getByRole('button', { name: m.shell_theme() })).toBeVisible();
+    await expect(menu.getByRole('button', { name: new RegExp(m.shell_language()) })).toBeVisible();
+    await closeToTrigger(trigger);
   },
 };
 export const NotificationCount: Story = {
@@ -370,6 +380,11 @@ export const UnavailableHeader: Story = {
 export const CreationMenuPreparing: Story = {
   render: () => <ShellPreview visitor="Signed Out" session="unknown" />,
   play: async (context) => {
+    if (!compactPhone()) {
+      const { header } = await shellReady(context);
+      await expect(header.queryByRole('button', { name: m.shell_create() })).toBeNull();
+      return;
+    }
     const { menu } = await openCreate(context);
     await expect(menu.getByRole('status')).toHaveAttribute('aria-busy', 'true');
     await expect(menu.queryByRole('link')).toBeNull();
@@ -378,6 +393,11 @@ export const CreationMenuPreparing: Story = {
 export const CreationMenuSignedOut: Story = {
   render: () => <ShellPreview visitor="Signed Out" />,
   play: async (context) => {
+    if (!compactPhone()) {
+      const { header } = await shellReady(context);
+      await expect(header.queryByRole('button', { name: m.shell_create() })).toBeNull();
+      return;
+    }
     const { trigger, menu } = await openCreate(context);
     await expect(menu.getByRole('link', { name: m.account_sign_in() })).toHaveAttribute(
       'href',
@@ -389,6 +409,11 @@ export const CreationMenuSignedOut: Story = {
 export const CreationMenuUnavailable: Story = {
   render: () => <ShellPreview visitor="Signed Out" session="unavailable" />,
   play: async (context) => {
+    if (!compactPhone()) {
+      const { header } = await shellReady(context);
+      await expect(header.queryByRole('button', { name: m.shell_create() })).toBeNull();
+      return;
+    }
     const { menu } = await openCreate(context);
     await expect(menu.getByRole('status')).toHaveTextContent(m.shell_account_unavailable());
     await expect(menu.getByRole('link', { name: m.account_sign_in() })).toHaveAttribute(

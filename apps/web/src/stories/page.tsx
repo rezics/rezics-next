@@ -2,6 +2,7 @@ import { NativeAccountsProvider } from '../settings/adapters/accounts-browser';
 import { PAGE_GLOBAL_CONTEXT, pickText } from '@rezics/composition';
 import { accountProfileHref } from '../accounts/profile-editor/address';
 import { selectHomeFeedStory, type HomeFeedStory } from '../kernel/fake/home-feed-stories';
+import { prepareZoneFollow } from '../kernel/fake/zone-follow';
 import { setLabelCatalogueStory } from '../kernel/fake/library-labels';
 import { resetLabelAssignmentStory } from '../kernel/fake/library-label-assignments';
 import {
@@ -220,7 +221,10 @@ export function PageStory({
     } = source;
     setStoryRequestContext({ visitor, accountId, url: entry });
     selectRatingsFixture(ratingsFixture);
-    selectHomeFeedStory(homeFeedFixture, deLocalizeUrl(new URL(entry, 'http://rezics.local')).pathname === '/');
+    const path = deLocalizeUrl(new URL(entry, 'http://rezics.local')).pathname;
+    selectHomeFeedStory(homeFeedFixture, path === '/');
+    const zoneId = /^\/(?:my\/)?zones\/([0-9a-f-]{36})(?:\/|$)/i.exec(path)?.[1];
+    const releaseZoneFollow = zoneId ? prepareZoneFollow(zoneId) : undefined;
     resetLabelAssignmentStory();
     if (!labelsFixture) setLabelCatalogueStory(false);
     if (labelsFixture) selectLabelStory(labelsFixture);
@@ -264,6 +268,7 @@ export function PageStory({
       void queryClient.cancelQueries();
       queryClient.clear();
       releaseFixture?.();
+      releaseZoneFollow?.();
       selectRatingsFixture();
       selectHomeFeedStory(undefined, false);
       resetLabelAssignmentStory();

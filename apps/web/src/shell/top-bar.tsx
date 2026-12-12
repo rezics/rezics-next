@@ -7,7 +7,7 @@ import { cn } from '@rezics/ui/utils';
 import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import { UnreadBadge, UnreadBadgeView, type UnreadCount } from '../inbox';
-import { LanguageControl, ThemeControl } from './appearance-controls';
+import { websiteSignUpHref } from '../session/return-target';
 import { ShellCreationMenu, ShellInboxLink, shellSignInHref } from './phone-navigation';
 import { navigationPathMatches, type NavigationSession } from './navigation';
 import { ShellPathLink } from './path-link';
@@ -45,51 +45,63 @@ export function TopBar({
       )}
     >
       {skipNavigation}
-      <div className="grid min-h-[calc(4rem-1px)] w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 px-3 py-2 lg:grid-cols-[minmax(0,1fr)_clamp(18rem,calc(100%_-_50rem),40rem)_minmax(0,1fr)] lg:gap-x-4">
-        <div className="contents lg:col-start-1 lg:row-start-1 lg:flex lg:min-w-0 lg:items-center lg:gap-2">
-          <div
-            data-shell-header-leading
-            className="col-start-1 row-start-1 flex min-h-11 min-w-0 items-center gap-1 sm:gap-2 lg:min-h-10 lg:max-w-[62%]"
-          >
-            <div className="size-11 shrink-0 md:hidden">{navigation}</div>
-            {logo}
-            {compactZone && (
-              <div
-                data-shell-zone-header-identity
-                className="flex min-w-0 items-center gap-1 sm:gap-2 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-1 motion-safe:duration-150"
-              >
-                <ZoneHeaderBrand
-                  artwork={compactZone.artwork}
-                  avatar={compactZone.avatar}
-                  mark={compactZone.mark}
-                  compact
-                />
-                <div className="min-w-0 lg:max-w-36">
-                  <ZoneHeaderTitle home={compactZone.home} compact />
-                </div>
+      <div
+        className={cn(
+          'grid min-h-[calc(4rem-1px)] w-full items-center py-2',
+          compactZone
+            ? 'grid-cols-[minmax(0,1fr)_2.5rem_2.5rem_auto] gap-x-0.5 px-2 sm:grid-cols-[minmax(0,max-content)_minmax(0,1fr)_2.5rem_auto] sm:gap-x-2 sm:px-4 lg:gap-x-4'
+            : 'grid-cols-[minmax(0,1fr)_auto] gap-x-2 gap-y-1 px-3 lg:grid-cols-[minmax(0,1fr)_clamp(18rem,calc(100%_-_42rem),40rem)_minmax(0,1fr)] lg:gap-x-4',
+        )}
+      >
+        <div
+          data-shell-header-leading
+          className="col-start-1 row-start-1 flex min-h-11 min-w-0 items-center gap-1 sm:gap-2 lg:min-h-10"
+        >
+          <div className="size-11 shrink-0 md:hidden">{navigation}</div>
+          {compactZone ? (
+            <div
+              data-shell-zone-header-identity
+              className="flex min-w-0 items-center gap-1 sm:gap-2 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-150"
+            >
+              <ZoneHeaderBrand
+                artwork={compactZone.artwork}
+                avatar={compactZone.avatar}
+                mark={compactZone.mark}
+                compact
+              />
+              <div className="min-w-0 max-w-48">
+                <ZoneHeaderTitle home={compactZone.home} compact />
               </div>
-            )}
-          </div>
-          <div
-            ref={zoneHeader?.setSlot}
-            data-shell-zone-header-slot
-            hidden={!compactZone}
-            className="col-start-1 row-start-2 min-w-0 lg:flex-1 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-1 motion-safe:duration-150"
-          />
+            </div>
+          ) : (
+            logo
+          )}
         </div>
+        <div
+          ref={zoneHeader?.setSlot}
+          data-shell-zone-header-slot
+          hidden={!compactZone}
+          className="col-start-2 row-start-1 min-w-0 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-150"
+        />
         <div
           data-shell-header-search
           className={cn(
-            'relative col-span-2 col-start-1 row-start-2 min-h-10 w-full min-w-0 lg:col-span-1 lg:col-start-2 lg:row-start-1 [&>[data-header-search]]:min-h-10',
-            compactZone &&
-              'max-lg:col-span-1 max-lg:col-start-2 max-lg:w-11 max-lg:justify-self-end max-lg:[&_.header-search-trigger]:justify-center max-lg:[&_.header-search-trigger_span]:sr-only max-lg:[&_.header-search-trigger_kbd]:hidden',
+            'relative min-w-0',
+            compactZone
+              ? 'col-start-3 row-start-1 [&_.header-search-trigger]:size-10'
+              : 'col-span-2 col-start-1 row-start-2 min-h-10 w-full lg:col-span-1 lg:col-start-2 lg:row-start-1 [&>[data-header-search]]:min-h-10',
           )}
         >
-          {search ?? <ShellSearch />}
+          {search ?? <ShellSearch compact={!!compactZone} />}
         </div>
         <div
           data-shell-header-actions
-          className="col-start-2 row-start-1 flex min-w-0 max-w-104 flex-wrap items-center justify-end justify-self-end gap-1 lg:col-start-3 max-[22.5rem]:[&_[data-shell-sign-in]]:px-1.5 max-[22.5rem]:[&_[data-shell-sign-in]>span]:hidden"
+          className={cn(
+            'row-start-1 flex min-w-0 flex-wrap items-center justify-end justify-self-end gap-1',
+            compactZone
+              ? 'col-start-4 max-w-[35vw]'
+              : 'col-start-2 max-w-[calc(100vw-4.5rem)] md:max-w-80 lg:col-start-3',
+          )}
         >
           {actions}
         </div>
@@ -108,7 +120,7 @@ export function NotificationsLink({ pathname, badge }: { pathname: string; badge
   );
 }
 
-function MessagesLink({ pathname }: { pathname: string }) {
+export function MessagesLink({ pathname, className }: { pathname: string; className?: string }) {
   const admission = useMessagingAdmission();
   if (admission !== 'available') return null;
   const locale = getLocale();
@@ -120,9 +132,10 @@ function MessagesLink({ pathname }: { pathname: string }) {
       aria-current={navigationPathMatches({ locale, pathname }, '/messages', 'prefix') ? 'page' : undefined}
       aria-label={label}
       title={label}
-      className={buttonVariants({ variant: 'ghost', size: 'icon' })}
+      className={className ?? buttonVariants({ variant: 'ghost', size: 'icon' })}
     >
       <MessageCircle aria-hidden="true" />
+      {className && label}
     </ShellPathLink>
   );
 }
@@ -162,53 +175,55 @@ export function ShellTopActions({
   unread?: UnreadCount;
   notifications?: ReactNode;
 }) {
-  const zoneHeader = useShellZoneHeader();
+  const compact = useShellZoneHeader()?.state === 'replaced';
   const signIn = shellSignInHref(pathname, returnTo);
   return (
     <>
-      <ShellCreationMenu
-        pathname={pathname}
-        session={session}
-        returnTo={returnTo}
-        trigger={
-          <Button className="h-auto min-h-7 max-w-48 shrink-0 whitespace-normal" aria-label={m.shell_create()}>
-            <Plus aria-hidden="true" />
-            <span className="hidden max-w-32 wrap-anywhere whitespace-normal xl:inline">{m.shell_create()}</span>
-          </Button>
-        }
-      />
       {session === 'signed-in' ? (
         <>
-          <MessagesLink pathname={pathname} />
+          {!compact && (
+            <ShellCreationMenu
+              pathname={pathname}
+              session={session}
+              returnTo={returnTo}
+              trigger={
+                <Button className="min-h-9 max-w-40 rounded-full" aria-label={m.shell_create()}>
+                  <Plus aria-hidden="true" />
+                  <span className="hidden min-w-0 truncate xl:inline">{m.shell_create()}</span>
+                </Button>
+              }
+            />
+          )}
+          {!compact && <MessagesLink pathname={pathname} />}
           {notifications ?? (
             <NotificationsLink
               pathname={pathname}
               badge={unread ? <UnreadBadgeView data={unread} /> : <UnreadBadge />}
             />
           )}
-          <div
-            className="hidden md:block [@media(display-mode:standalone)]:block [[data-standalone]_&]:block"
-            data-session-slot
-          >
-            {account}
-          </div>
+          <div data-session-slot>{account}</div>
         </>
       ) : session === 'signed-out' ? (
-        <>
-          <div className="hidden min-w-0 flex-wrap items-center justify-end gap-1 md:flex [@media(display-mode:standalone)]:flex [[data-standalone]_&]:flex">
-            <LanguageControl compact={!!zoneHeader?.origin} />
-            <ThemeControl />
-          </div>
+        <div data-session-slot className="flex min-w-0 flex-wrap items-center justify-end gap-1.5">
+          {!compact && (
+            <a
+              href={websiteSignUpHref(returnTo)}
+              data-shell-sign-up
+              className={cn(buttonVariants({ variant: 'secondary' }), 'min-h-9 rounded-full max-sm:px-2.5')}
+            >
+              {m.shell_sign_up()}
+            </a>
+          )}
           <a
             href={signIn}
             aria-label={m.account_sign_in()}
             data-shell-sign-in
-            className={cn(buttonVariants({ variant: 'outline' }), 'h-auto min-h-7 max-w-48 whitespace-normal')}
+            className={cn(buttonVariants(), 'min-h-9 rounded-full max-sm:px-2.5', compact && 'max-sm:hidden')}
           >
-            <LogIn aria-hidden="true" />
-            <span className="min-w-0 wrap-anywhere whitespace-normal">{m.account_sign_in()}</span>
+            {m.account_sign_in()}
           </a>
-        </>
+          {account}
+        </div>
       ) : session === 'unknown' ? (
         <>
           <div

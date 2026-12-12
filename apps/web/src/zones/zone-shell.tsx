@@ -64,7 +64,9 @@ import { locales } from '../paraglide/runtime.js';
 import { useSession } from '../session/query';
 import { zoneLabel, zonePageTitle, zoneRouteHeading } from './zone-title';
 import { zoneRouteHref } from './destinations';
-import { ZoneReaderPath } from './reader-path';
+import { FollowTargetControl } from '../library/follow-target-control';
+import { Button } from '@rezics/ui/shadcn/button';
+import { Check, Plus } from 'lucide-react';
 import { readingComponents, readingSections, ZoneReadingSections } from './reading-sections';
 import { zoneNavigationDestinations } from './navigation';
 import { PageSectionLinkContext } from '../features/pages/layout';
@@ -77,7 +79,7 @@ export function ZoneShell({
   zone,
   locale,
   route = '',
-  directory = false,
+  mastheadSummary,
   subjectTitle,
   returnTo,
   menu,
@@ -90,7 +92,7 @@ export function ZoneShell({
   zone: ZonePublic;
   locale: string;
   route?: string;
-  directory?: boolean;
+  mastheadSummary?: ReactNode;
   subjectTitle?: string;
   returnTo?: { href: string; label: string };
   menu?: SecondaryMenu;
@@ -166,7 +168,6 @@ export function ZoneShell({
   if (subjectTitle || route) trail.push({ label: subjectTitle ?? zoneRouteHeading(route, locale) });
   return (
     <div data-zone-shell className="min-w-0">
-      {!subjectTitle && <ZoneReaderPath locale={locale} directory={directory} />}
       <SecondaryNavigation
         trail={authoredTrail ?? trail}
         showBreadcrumbs={!authoredTrail && !subjectTitle && trail.length > 2}
@@ -174,13 +175,35 @@ export function ZoneShell({
         {...(trailLabel ? { trailLabel } : {})}
         {...(zone.headerMode ? { headerMode: zone.headerMode } : {})}
         menu={currentMenu}
-        {...(!subjectTitle && home
-          ? {
-              actions: (
-                <ResourceMoreActions target={{ kind: 'zone', id: zone.id }} canonicalHref={home} outlinedTrigger />
-              ),
-            }
-          : {})}
+        actions={
+          !subjectTitle && home ? (
+            <>
+              {mastheadSummary}
+              <FollowTargetControl
+                targetId={zone.id}
+                renderAction={({ entry, following }) =>
+                  entry?.type === 'item' ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="min-h-9 px-2"
+                      disabled={entry.disabled}
+                      title={entry.label}
+                      aria-label={entry.label}
+                      onClick={entry.onSelect}
+                    >
+                      {following ? <Check aria-hidden="true" /> : <Plus aria-hidden="true" />}
+                      <span className="hidden @min-[36rem]:inline">
+                        {following ? m.library_following() : entry.label}
+                      </span>
+                    </Button>
+                  ) : null
+                }
+              />
+              <ResourceMoreActions target={{ kind: 'zone', id: zone.id }} canonicalHref={home} shareTitle={name} />
+            </>
+          ) : null
+        }
       >
         {returnTo ? (
           <p className="mb-4">
@@ -922,7 +945,6 @@ function ZoneSubjectPage({
           target={{ kind: 'subject', id: subject.id }}
           canonicalHref={canonicalHref}
           verification={personal?.verification}
-          outlinedTrigger
         />
       );
     return (
@@ -987,6 +1009,7 @@ function ZoneSubjectPage({
                 geographyZone={zone.id}
                 invitation={m.subject_empty()}
                 {...(personal?.library ? { actions } : {})}
+                {...(personal?.verification ? { verification: personal.verification } : {})}
                 {...(nonce !== undefined ? { nonce } : {})}
                 renderJsonLd={false}
               />
