@@ -18,7 +18,6 @@ import definitions from '../../kernel/recorded/definitions-release.json';
 import { classicSubjectRead } from '../../kernel/fixtures/classic-books';
 import { reviewSubjectRead } from '../../kernel/fixtures/collection-showcase';
 import { PageVisitBinding } from '../../subject/page-visit-binding';
-import { zoneBookById } from '../../zones/previews/books-fixtures';
 import type { SampleBookWork } from '../../zones/previews/books';
 
 const type = 'schema:Book';
@@ -42,7 +41,7 @@ const profileId = profileDigest(profile);
 export function sampleBookOverview(work: SampleBookWork, locale: string): SubjectPageData {
   const id = work.subjectId;
   const plan = planReads(platformRegistry, document as CompositionDocument, { subject: id, context });
-  const read = reviewSubjectRead(id, locale, zoneBookById.get(id)) ?? classicSubjectRead(id, locale, context.id);
+  const read = work.entry ? reviewSubjectRead(id, locale, work.entry) : classicSubjectRead(id, locale, context.id);
   return {
     subject: id,
     context,
