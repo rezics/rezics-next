@@ -89,6 +89,7 @@ export type NativeKernelRequest = {
   session: string | null;
   body?: string;
   responseStatus?: number;
+  threadHandleMs?: number;
   /** A browser action may start a second lookup before Back completes. Never export the request. */
   discoveryAttempt?: {
     received: number;
@@ -1737,9 +1738,11 @@ async function startStack(): Promise<
             observed.discovery = { stages: [] };
             if (!observed.fixtureRequest) observed.discoveryAttempt = { received: Date.now() };
           }
-          const start = observed.discovery ? performance.now() : 0;
+          const timedThread = !observed.fixtureRequest && request.method === 'GET' && url.pathname.startsWith('/v1/threads/');
+          const start = observed.discovery || timedThread ? performance.now() : 0;
           const response = await accessRequest.run(observed, () => sourceApp.handle(request));
           if (observed.discovery) observed.discovery.elapsedMs = performance.now() - start;
+          if (timedThread) observed.threadHandleMs = Math.round(performance.now() - start);
           if (
             observeThreadCreation &&
             !observed.fixtureRequest &&

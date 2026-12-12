@@ -166,10 +166,14 @@ async function open(page: Page, path: string) {
 
 const lastDocument = new WeakMap<Page, number>();
 
-async function diagnostics(page: Page, gestures: boolean) {
+async function diagnostics(page: Page, gestures: boolean, f2: boolean) {
   const previous = lastDocument.get(page);
   lastDocument.delete(page);
-  const { documentStart, ...snapshot } = await page.evaluate((includeGestures) => {
+  const { documentStart, ...snapshot } = await page.evaluate(({ includeGestures, measureThread }) => {
+    const safeDetail = (value: unknown): number[] =>
+      Array.isArray(value) && value.length === 4 && value.every((v) => Number.isInteger(v) && v >= 0 && v <= 21)
+        ? value
+        : [];
     const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
     const resources = performance.getEntriesByType('resource') as PerformanceResourceTiming[];
     const scripts = resources.filter((entry) => /\.m?js$/.test(new URL(entry.name).pathname));
@@ -178,6 +182,31 @@ async function diagnostics(page: Page, gestures: boolean) {
     return {
       route: location.pathname.replace(/[a-f0-9-]{32,}/g, ':id'),
       documentStart: performance.timeOrigin,
+      discussionClock: measureThread
+        ? {
+            sampled: Math.round(performance.now()),
+            events: performance
+              .getEntriesByType('mark')
+              .filter(({ name }) => ['f2-click', 'f2-pop', 'f2-mount', 'f2-control'].includes(name))
+              .slice(-16)
+              .map((m) => [
+                ['f2-click', 'f2-pop', 'f2-mount', 'f2-control'].indexOf(m.name),
+                Math.round(m.startTime),
+                ...safeDetail((m as PerformanceMark).detail),
+              ]),
+            reads: (performance.getEntriesByName('f2-request', 'measure') as PerformanceMeasure[])
+              .slice(-6)
+              .map((q) => {
+                const end = q.startTime + q.duration;
+                const matching = resources.filter((r) => r.initiatorType === 'fetch' && r.startTime >= q.startTime && r.responseEnd <= end);
+                const only = matching.length === 1 ? matching[0] : undefined;
+                return [
+                  Math.round(q.startTime), Math.round(end), ...safeDetail(q.detail), matching.length,
+                  ...(only ? [Math.round(only.startTime), Math.round(only.responseStart), Math.round(only.responseEnd), only.transferSize] : []),
+                ];
+              }),
+          }
+        : undefined,
       ttfb: navigation?.responseStart,
       hydration: performance.getEntriesByName('reading-hydration')[0]?.startTime,
       gestures: includeGestures
@@ -216,7 +245,7 @@ async function diagnostics(page: Page, gestures: boolean) {
       selectedVotes: document.querySelectorAll('[data-slot="reaction-vote-button"][aria-pressed="true"]').length,
       sources: document.querySelectorAll('[data-slot="source-property"]').length,
     };
-  }, gestures);
+  }, { includeGestures: gestures, measureThread: f2 });
   lastDocument.set(page, documentStart);
   return { ...snapshot, sameDocument: previous === undefined ? null : previous === documentStart };
 }
@@ -256,6 +285,45 @@ async function settleIntervals() {
   });
   for (let start = 0; start < settled.length; start += 32)
     console.info('linked-reading-settled', JSON.stringify({ start, windows: settled.slice(start, start + 32) }));
+  // Read once after settlement. Native spans overlap browser reads and belong to their start interval.
+  for (const [index, r] of requests.entries()) {
+    if (r.fixtureRequest || r.method !== 'GET' || !r.url.startsWith('/v1/threads/')) continue;
+    const path = r.url.split('?')[0]!;
+    const kind = path.endsWith('/reading-page') ? 'page' : path.endsWith('/location') ? 'location'
+      : /^\/v1\/threads\/[^/]+$/.test(path) ? 'title' : 'other';
+    const interval = intervals.findIndex(({ start, stop }) => start <= index && index < stop);
+    console.info('linked-reading-f2-handler', JSON.stringify({
+      interval, kind, member: Boolean(r.authorization), elapsed: r.threadHandleMs ?? null,
+      status: r.responseStatus ?? null, late: interval < 0 ? null : intervals[interval]!.pending.includes(index),
+    }));
+  }
+  // Attribute the final response to the request's original window without retaining the URL or credential.
+  const feed = new Map<string, number>();
+  for (const [index, request] of requests.entries()) {
+    if (request.fixtureRequest || request.method !== 'GET' || request.url.split('?')[0] !== '/v1/feedItems') continue;
+    const params = new URL(request.url, stack.kernelOrigin).searchParams;
+    const streams = params.getAll('stream');
+    const [selected] = streams;
+    const known = selected === 'following' || selected === 'home';
+    const stream = !streams.length ? 'default' : streams.length === 1 && known ? selected : 'other';
+    const window = intervals.findIndex(({ start, stop }) => index >= start && index < stop);
+    const observation = {
+      window,
+      stream,
+      member: Boolean(request.authorization),
+      continuation: params.has('cursor'),
+      status: request.responseStatus ?? null,
+      pendingAtSample: window < 0 ? null : intervals[window]!.pending.includes(index),
+    };
+    const group = JSON.stringify(observation);
+    feed.set(group, (feed.get(group) ?? 0) + 1);
+  }
+  for (const [group, count] of feed)
+    console.info('linked-reading-feed', JSON.stringify({ ...JSON.parse(group), count }));
+  console.info(
+    'linked-reading-feed-total',
+    JSON.stringify({ groups: feed.size, calls: [...feed.values()].reduce((total, n) => total + n, 0) }),
+  );
   const outside = requests.filter((r, index) => !r.fixtureRequest && !covered.has(index));
   console.info(
     'linked-reading-outside',
@@ -295,7 +363,7 @@ async function timed(
     });
     const requests = windowRequests.filter((r) => !r.fixtureRequest);
     const refused = requests.filter((request) => (request.responseStatus ?? 0) >= 400);
-    const document = await diagnostics(page, !ok || action === 'linked-work' || action === 'appearances').catch(
+    const document = await diagnostics(page, !ok || action === 'linked-work' || action === 'appearances', trial.journey === 'F2').catch(
       () => null,
     );
     const threadPaths =
@@ -540,6 +608,13 @@ async function readDiscussion(page: Page, view: View, visit: number) {
 }
 
 async function readReply(page: Page, view: View, visit: number, window: ReplyWindow, history: number) {
+  await page.addInitScript(() => {
+    globalThis.window.addEventListener('click', (event) => {
+      if (event.isTrusted && event.target instanceof Element && event.target.closest('a[href]'))
+        performance.mark('f2-click');
+    }, { capture: true, passive: true });
+    globalThis.window.addEventListener('popstate', () => performance.mark('f2-pop'));
+  });
   const trial = { ...view, journey: 'F2', visit, history };
   const post = page.locator(`#post-${window.target.id}`);
   const parent = page.locator(`#post-${window.parent.id}`);

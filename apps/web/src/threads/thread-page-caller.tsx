@@ -1531,12 +1531,23 @@ export async function runThreadPageQuery<T extends { queryKey: QueryKey }, TResu
       caller.markOwnedPageReadStarted(query.queryKey);
       continuation?.markOwnedPageReadStarted(query.queryKey);
       let value: unknown;
+      const measured = typeof window !== 'undefined' ? performance.now() : null;
+      let returned = false;
       try {
         value = await (original as (context: unknown) => unknown)(context);
+        returned = true;
       } catch (error) {
         caller.recordOwnedPageError(query.queryKey, error);
         continuation?.recordOwnedPageError(query.queryKey, error);
         throw error;
+      } finally {
+        if (measured !== null) {
+          const route = caller.admission.identity;
+          performance.measure('f2-request', {
+            start: measured,
+            detail: [Number(route.credentialMode === 'session'), Number(!!route.post), Number(!!route.cursor), Number(returned)],
+          });
+        }
       }
       caller.assertReadCurrent();
       caller.recordOwnedPageResult(query.queryKey, value);

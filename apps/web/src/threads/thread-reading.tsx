@@ -284,6 +284,30 @@ export function ThreadReading({
   const continuation = page.composed ? page.composed.query.cursor : cursor;
   const postList = useRef<HTMLOListElement>(null);
   const postsRegion = useRef<HTMLElement>(null);
+  // Browser-only observation. Never request or retain text, destinations or command state.
+  useLayoutEffect(() => {
+    if (!pageCurrent) return;
+    const target = linkedPost ?? posts.posts[1]?.id;
+    const element = target && document.getElementById(`post-${target}`);
+    if (!element || !postList.current?.contains(element)) return;
+    const detail = [Number(!!page.viewerId), Number(!!linkedPost), Number(!!cursor), posts.posts.length];
+    performance.mark('f2-mount', { detail });
+    if (!page.viewerId) return;
+    const ready = () => element.querySelector('button[data-slot="reaction-vote-button"]:enabled:not([aria-disabled="true"])');
+    const mark = () => performance.mark('f2-control', { detail });
+    if (ready()) {
+      mark();
+      return;
+    }
+    const observer = new MutationObserver(() => {
+      if (element.isConnected && ready()) {
+        observer.disconnect();
+        mark();
+      }
+    });
+    observer.observe(element, { subtree: true, childList: true, attributes: true, attributeFilter: ['disabled', 'aria-disabled'] });
+    return () => observer.disconnect();
+  }, [pageCurrent, page, posts.posts, cursor, linkedPost]);
   const permalinkPage = useRef({ posts: posts.posts, threadId: thread.id, pageCurrent, isPageCallbackCurrent });
   permalinkPage.current = { posts: posts.posts, threadId: thread.id, pageCurrent, isPageCallbackCurrent };
   const focusedLocation = useRef<string | undefined>(undefined);

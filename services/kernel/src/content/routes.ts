@@ -119,6 +119,7 @@ import {
   readThread,
   withReplayedRevision,
   withThreadReadAdmission,
+  withReadingPagePlans,
   type ItemView,
   type PostEntry,
   type ThreadView,
@@ -1107,7 +1108,9 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
         if (actor.kind === 'account') set.headers['cache-control'] = 'private, no-store';
         return contentOperation(() =>
           admission.run('normal', job, async () => {
-            const result = await readContentReadingPage(dependencies, id, actor, job.deadline, query.cursor);
+            const result = await withReadingPagePlans(dependencies.pool, () =>
+              readContentReadingPage(dependencies, id, actor, job.deadline, query.cursor),
+            );
             set.headers['cache-control'] = 'private, no-store';
             for (const anchor of result.anchors) session.record(sessionComponent(anchor));
             return result.value;
