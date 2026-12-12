@@ -97,7 +97,9 @@ async function resolve(
     const { document } = result.value;
     if (!document || document.sha256 !== address.targetSha256)
       return hostedReadingUnavailable(address.occurrenceId, 'chapter');
-    return { ...metadata, document };
+    // Library resume has its own closed body contract.
+    const { encoding, canonicalBytes, sha256, authorId, licence } = document;
+    return { ...metadata, document: { encoding, canonicalBytes, sha256, authorId, licence } };
   } catch (error) {
     if (error instanceof ContentNotFoundError || error instanceof InvalidHostedStructureError)
       return hostedReadingUnavailable(address.occurrenceId);

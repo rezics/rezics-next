@@ -222,10 +222,11 @@ async function chapterSource(client: AccessClient, target: HostedDocumentTarget,
   return row;
 }
 
-async function chapterBytes(client: AccessClient, target: HostedDocumentTarget) {
-  const bytes = (
-    await client.query<{ body: Buffer }>(
-      `SELECT body FROM content.manuscript_revision
+async function chapterBody(client: AccessClient, target: HostedDocumentTarget, publishedMember: boolean) {
+  const row = (
+    await client.query<{ body: Buffer; subject_ids: string[] | null }>(
+      `SELECT body, CASE WHEN $7::boolean THEN subject_ids END AS subject_ids
+     FROM content.manuscript_revision
      WHERE route=$1 AND catalogue_id=$2 AND document_id=$3 AND revision_id=$4
        AND availability='available' AND body_sha256=decode($5,'hex') AND octet_length(body)<=$6`,
       [
@@ -235,12 +236,16 @@ async function chapterBytes(client: AccessClient, target: HostedDocumentTarget) 
         target.revisionId,
         target.sha256,
         MAX_DOCUMENT_BYTES,
+        publishedMember,
       ],
     )
-  ).rows[0]?.body;
-  if (!bytes) throw new ContentNotFoundError();
-  verifiedManuscriptBody(bytes, target.sha256);
-  return bytes.toString('base64');
+  ).rows[0];
+  if (!row || (publishedMember && !row.subject_ids)) throw new ContentNotFoundError();
+  verifiedManuscriptBody(row.body, target.sha256);
+  return {
+    canonicalBytes: row.body.toString('base64'),
+    ...(row.subject_ids === null ? {} : { subjectIds: row.subject_ids }),
+  };
 }
 
 export function verifiedManuscriptBody(bytes: Buffer, sha256: string) {
@@ -286,10 +291,10 @@ async function prepareChapter(
   };
   const opening = await retainOpening(deps, catalogueId, context, owner, async (client, authorId) => {
     const source = await observe(client, authorId);
-    const canonicalBytes = purpose.body ? await chapterBytes(client, target) : undefined;
-    return { source, canonicalBytes };
+    const body = purpose.body ? await chapterBody(client, target, member !== null) : undefined;
+    return { source, body };
   });
-  const { source, canonicalBytes } = opening.selected;
+  const { source, body } = opening.selected;
   const { authorId, licence, revisionId, sha256 } = source;
   const value = { authorId, licence, revisionId, sha256 };
   const current = async (verify?: Verify) => {
@@ -305,7 +310,7 @@ async function prepareChapter(
     });
     return { value, anchor: result.anchor };
   };
-  return { value, anchor: opening.anchor, current, canonicalBytes };
+  return { value, anchor: opening.anchor, current, body };
 }
 
 /** Internal eligibility only. Never return a body handle for a candidate. */
@@ -347,7 +352,7 @@ export async function prepareManuscriptTarget(
             authorId: value.authorId,
             licence: value.licence,
             anchor,
-            ...(retained.canonicalBytes === undefined ? {} : { canonicalBytes: retained.canonicalBytes }),
+            ...retained.body,
           };
         } catch (error) {
           if (error instanceof ContentNotFoundError || error instanceof InvalidHostedStructureError) return null;
