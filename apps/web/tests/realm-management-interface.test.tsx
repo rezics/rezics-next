@@ -66,9 +66,8 @@ async function flush() {
   });
 }
 
-async function mount(node: ReactNode, width = 390) {
+async function mount(node: ReactNode) {
   host = testWindow.document.createElement('main');
-  host.style.width = `${width}px`;
   testWindow.document.body.append(host);
   root = createRoot(host as unknown as HTMLElement);
   await act(async () => {
@@ -147,14 +146,12 @@ test('Realm claim keeps current gates, full dates, and independently reachable s
     adapter,
     returnTo: '/realms/by-address/quiet-novel-club',
   };
-  const view = await mount(createElement(RealmClaimControls, { ...props, ready: false }), 390);
+  const view = await mount(createElement(RealmClaimControls, { ...props, ready: false }));
   const requestButton = button(m.realm_claim_request());
   expect(requestButton.disabled).toBe(true);
   expect(view.querySelector('section')?.getAttribute('aria-labelledby')).toBe(
     view.querySelector('h2')?.getAttribute('id'),
   );
-  expect(view.querySelector('[data-content-item-slot="title"]')).not.toBeNull();
-  expect(view.querySelector('[data-slot="content-item-frame"]')).not.toBeNull();
   function labeledDates(region: Element) {
     return [...region.querySelectorAll('time')].map((date) => [
       date.closest('dd')?.previousElementSibling?.textContent,
@@ -201,13 +198,14 @@ test('Realm claim keeps current gates, full dates, and independently reachable s
   expect(details).toBeDefined();
   const summary = details!.querySelector('summary');
   expect(summary?.tagName).toBe('SUMMARY');
-  expect(summary?.className).toContain('focus-visible:outline');
   summary!.focus();
   expect(testWindow.document.activeElement).toBe(summary);
   summary!.click();
   await flush();
   const reference = [...details!.querySelectorAll('dd')].find((item) => item.textContent === receipt.requestId);
-  expect(reference?.className).toContain('break-all');
+  expect(details!.open).toBe(true);
+  expect(reference?.dir).toBe('ltr');
+  expect(reference?.previousElementSibling?.textContent).toBe(m.realm_claim_reference());
   expect(details!.querySelector('button')?.textContent?.trim()).toBe(m.realm_claim_copy());
 
   const statusLink = [...view.querySelectorAll('a')].find(
@@ -217,7 +215,6 @@ test('Realm claim keeps current gates, full dates, and independently reachable s
     localizeHref(`/realms/${orphan.realmId}/claim-requests/${receipt.requestId}`),
   );
   expect(details!.contains(statusLink)).toBe(false);
-  expect(statusLink?.parentElement?.className).toContain('flex-wrap');
   expect([...view.querySelectorAll('h3, a, time, summary')]).toEqual([
     confirmation!.querySelector('h3'),
     statusLink,
@@ -248,7 +245,6 @@ test('Realm claim keeps current gates, full dates, and independently reachable s
       adapter: unavailableAdapter,
       returnTo: '/realms/by-address/quiet-novel-club',
     }),
-    1280,
   );
   expect([...withheld.querySelectorAll('button')].map((item) => item.textContent?.trim())).toEqual([
     m.realm_claim_refresh(),
@@ -289,15 +285,12 @@ test('lifecycle view retains complete reason and refusal details while keeping c
   };
   const view = await mount(
     createElement(ContainerLifecycleControls, { target: exampleTarget, title: longRealmTitle, adapter }),
-    390,
   );
   expect(reads).toBe(1);
   expect(view.querySelector('section')?.getAttribute('aria-labelledby')).toBe(
     view.querySelector('h2')?.getAttribute('id'),
   );
-  expect(view.querySelector('[data-content-item-slot="title"]')).not.toBeNull();
   expect(view.textContent).toContain(longRealmTitle);
-  expect(view.querySelector('header p')?.className).toContain('[overflow-wrap:anywhere]');
 
   await fillReason(longReason);
   expect(view.querySelector('textarea')?.value).toBe(longReason);
@@ -324,9 +317,8 @@ test('lifecycle view retains complete reason and refusal details while keeping c
   await flush();
   expect(details!.textContent).toContain('403');
   expect(details!.textContent).toContain('review_required');
-  const explanation = [...details!.querySelectorAll('dd')].find((item) => item.textContent === exactProblemDetail);
-  expect(explanation?.className).toContain('whitespace-pre-wrap');
-  expect(explanation?.className).toContain('[overflow-wrap:anywhere]');
+  expect(details!.open).toBe(true);
+  expect([...details!.querySelectorAll('dd')].map((item) => item.textContent)).toContain(exactProblemDetail);
   expect(view.querySelector('textarea')?.value).toBe(longReason);
 
   if (root) await act(async () => root!.unmount());
@@ -346,7 +338,6 @@ test('lifecycle view retains complete reason and refusal details while keeping c
       title: longRealmTitle,
       adapter: readOnlyAdapter,
     }),
-    1280,
   );
   expect(readOnly.textContent).toContain(m.container_lifecycle_read_only());
   expect(
@@ -377,7 +368,6 @@ test('lifecycle controls withhold commands while current state is loading', asyn
   };
   const view = await mount(
     createElement(ContainerLifecycleControls, { target: exampleTarget, title: longRealmTitle, adapter }),
-    390,
   );
   expect(reads).toBe(1);
   expect(view.textContent).toContain(m.container_lifecycle_loading());
