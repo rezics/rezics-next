@@ -64,7 +64,8 @@ from the existing session producer, which is outside this reader-only contract.
 The route and credential lifetime cases live in `apps/web/tests/space-page-lifetime.test.tsx`.
 They cover public adoption, missing or mismatched private provenance, late reads after credential
 replacement, bounded recovery, recreated Query ownership, named redirects and management links.
-The native bounds remain in `realm-pages.test.ts`, `realm-publications.test.ts` and `realm-pages-cost.test.ts`.
+Address replacement and denied reads live in `realm-claim.test.ts`. The native request bounds remain in
+`realm-publications.test.ts` and `realm-pages-cost.test.ts`.
 
 Private first-render provenance remains unresolved. Serialized comparison fields do not prove the actual cookie or
 authorization credential, independent-cache provenance or unobserved credential history. This change does not alter

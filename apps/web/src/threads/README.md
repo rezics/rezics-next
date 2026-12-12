@@ -109,7 +109,7 @@ title with the exact opening revision. A stale write keeps the local edit until 
 it with the current version. Acknowledged title changes reread the Thread through the existing reader, then
 replace the current address using the admitted title and the same Thread ID. Old slugs continue through that
 identity, and canonical navigation keeps the cursor, linked post, history and publication return. Draft titles use
-the existing Studio save. [Browser coverage](../../tests/post-editing.test.ts) ·
+the existing Studio save. [Revision and conflict coverage](../../tests/posting.test.ts) ·
 [Studio coverage](../../tests/studio-native-source.test.ts)
 
 ## Reply moderation

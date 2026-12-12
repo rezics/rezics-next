@@ -121,9 +121,9 @@ Launch the walk itself with `bun --smol` so the parent module graph shares that 
 keeps POST bodies so seed sign-in reaches native Auth. The walk `start` waiter runs under bun --smol and fails if Host or Kernel exits before the walk
 signal, reprinting the stack log on start death and on a failed journey; Playwright and the Kernel client are imported only after seed.
 
-Decision: existing summary-family, current-visit, entry-return and contribution-actions host tests pin this journey;
-no extra stories. Region unit tests live in `subject-community-entry-region.test.ts` so Bun transpile does not share
-an output path with the render test. The seeded walk's VNDB release scan must fit the pinned dump; importer fidelity tests pin those
+[Subject community entry](../../../../tests/subject-community-entry.test.tsx) checks native policy and
+request scope through the mounted review action. The [return cases](../../../../tests/subject-community-entry-return.test.ts)
+cover signed-out and Realm destinations. The seeded walk's VNDB release scan must fit the pinned dump; importer fidelity tests pin those
 table budgets and the contract overflow error. The live ESM source-set owner binds itself into History so catalogue
 create shares the command maps that Subject writes began.
 

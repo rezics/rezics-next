@@ -1,4 +1,4 @@
-import { existsSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 
 export const webTestSelectionContextEnvironment = 'REZICS_WEB_TEST_SELECTION_CONTEXT';
@@ -6,6 +6,14 @@ export const webTestSelectionContextEnvironment = 'REZICS_WEB_TEST_SELECTION_CON
 const testFile = /\.test\.[cm]?[jt]sx?$/u;
 const globCharacters = /[*?{}[\]]/u;
 const hostTestFile = /\.host\.test\.[cm]?[jt]sx?$/u;
+
+const browserTest =
+  /from\s+['"](?:playwright|@playwright\/|@vitest\/browser)|\b(?:chromium|browser)\.launch\b|\.goto\s*\(|from\s+['"][^'"]+\.browser(?:\.[cm]?[jt]s)?['"]|\b(?:startDevServer|spawn|createServer|Bun\.serve)\s*\(|\bprocess\.env\.WEB_TEST_DEV_SERVER\b/;
+
+/** The scheduler and focused runner share the same browser and process classification. */
+export function isBrowserTest(file: string, directory: string): boolean {
+  return browserTest.test(readFileSync(resolve(directory, file), 'utf8'));
+}
 
 const bunValueOptions = new Set([
   '--config',
@@ -75,8 +83,8 @@ function isBunTest(command: string[]): boolean {
   return command[0] === 'bun' && command[1] === 'test';
 }
 
-/** Return only positional test selectors; option values and test-program arguments remain opaque. */
-export function testSelectorArgumentIndices(
+/** Keep option values and test-program arguments opaque, including paths that look like test files. */
+function positionalTestArguments(
   command: string[],
   commandKind: ResolveWebTestSelectionOptions['commandKind'] = isBunTest(command) ? 'bun-test' : 'web-check',
 ): number[] {
@@ -104,10 +112,23 @@ export function testSelectorArgumentIndices(
         skipNext = true;
       continue;
     }
-    if (testSelector(argument)) indices.push(index);
+    indices.push(index);
   }
 
   return indices;
+}
+
+export function testSelectorArgumentIndices(
+  command: string[],
+  commandKind: ResolveWebTestSelectionOptions['commandKind'] = isBunTest(command) ? 'bun-test' : 'web-check',
+): number[] {
+  return positionalTestArguments(command, commandKind).filter((index) => testSelector(command[index]!));
+}
+
+/** A directory or name filter alongside a file still selects an unknown set of tests. */
+export function explicitBunTestFiles(command: string[]): string[] {
+  const selectors = positionalTestArguments(command, 'bun-test').map((index) => command[index]!);
+  return selectors.every(testSelector) ? selectors : [];
 }
 
 /** Maps an explicit selector without requiring the target to exist, for callers that only need path normalization. */

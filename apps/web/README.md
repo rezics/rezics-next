@@ -387,8 +387,9 @@ while Web is running and settles the workspace through its normal complete resul
 
 Host and server-independent files keep their own placement. Pure unit tests run directly,
 without the isolated wrapper or a slot, in a wider ten-lane pool configurable with `WEB_UNIT_CHECK_CONCURRENCY`. Both
-pools schedule files by their latest recorded wall time, longest first, and update
-[`check-timings.json`](check-timings.json) after the run. Each isolated test also gets private temporary Cloudflare
+pools start longer files first. Each measured wall time in the ignored `.cache/check-timings.json` overrides
+the corresponding [seed](check-timings.json). A worker reports its own measurements. The parent combines those
+results once, preserving unselected local measurements. Each isolated test also gets private temporary Cloudflare
 Durable Object state, so parallel servers do not share SQLite data.
 Test Vite processes allocate that state separately under the operating system's temporary directory. `WEB_TEST_STATE_DIR`
 marks an inherited test root; it is not passed to Cloudflare as the instance's database path. A caller that needs one
@@ -1452,10 +1453,10 @@ original Subject view.
 
 ### Page authors
 
-- **Touches:** one `GET /v1/accounts?ids=` per thread or board page view, for the page's distinct author ids.
-- **Bound:** at most 1 K per page view (0 when the page has no authors) whatever the number of posts, threads or
-  authors on it (at most 100 ids, one call); 0 D, R and A.
-- **Growth check:** `tests/bylines-cost.test.ts`: a thread or board page reads its authors in one request at every size
+A Thread reading page includes the visible post authors. The reader does not fetch each profile.
+The discussion list batches distinct current authors once per page. Hidden posts and replaced sessions
+cannot contribute stale names. See [thread reads](tests/threads-read.test.ts),
+[continuation](tests/thread-reading.test.ts) and [discussion journeys](tests/native/native-discussion.host.test.ts).
 
 ### Reaction
 
@@ -2105,19 +2106,12 @@ contract, media import credit type and the existing Worker `coverSrc` route.
 Local verification: `bun run --cwd apps/web typecheck` passed with no type errors in 1,146 files. Acceptance,
 native, browser and screenshot checks were not run under the minimal verification contract.
 
-### Post edit
+### Editing, deleting and restoring a post
 
-- **Touches:** One `POST /v1/posts/<id>/revisions`/K after the session read; send the current revision in `If-Match`
-  and render the returned post. A stale head gets one `GET /v1/posts/<id>`/K so the author can choose to load it.
-- **Bound:** Exactly 1 K for a successful edit and at most 1 additional K after a 412; ≤1 D; 0 R/A; constant as
-  the thread's post count grows
-- **Growth check:** `tests/post-editing-cost.test.ts`: `post edits keep K/D/R/A fixed as post data grows`
-
-### Post delete
-
-- **Touches:** One `DELETE /v1/posts/<id>`/K after the session read; preserve the erased post's thread slot.
-- **Bound:** Exactly 1 K and ≤1 D; 0 R/A; constant as the thread's post count grows
-- **Growth check:** `tests/post-editing-cost.test.ts`: `post deletions keep K/D/R/A fixed as post data grows`
+An edit submits one conditional revision. A stale head may add a read of that post to offer the current
+revision without losing the draft. Deleting preserves the thread slot. Restore uses a separate command key
+that remains stable across an uncertain response. The [writing checks](tests/posting.test.ts) and
+[Undo checks](tests/post-delete.test.ts) cover those requests and conflict paths.
 
 ### Reply image
 
@@ -2156,10 +2150,10 @@ named for this recovery surface, and none was needed.
   apart from `mediaIds` (at most 32)
 - **Bound:** Per image, 1 reserve K, ≤2 K and ≤1 R for the put, and ≤32 state-read K, each behind ≤1 D; waits start at
   250 ms and double to at most 2 s, stopping by 60 s. The reply and thread creation each remain ≤1 K write
-- **Growth check:** `tests/composer-media.test.ts`:
-  `a member adds an image to a reply, which uploads through the site and is sent with its media id` records the reserve,
-  the put, the state reads and `mediaIds`
-  `tests/new-thread-media-cost.test.ts`: `a new thread's opening image keeps K/D/R/A fixed as stored media grows`
+[Copied images](tests/composer-reupload.test.ts) cover paste and ownership in new and edited posts.
+[Upload recovery](tests/thread-upload.test.ts) and [media recovery](tests/thread-media-recovery.test.ts)
+cover reservation reuse, retirement and unavailable reads. [Opening image cost](tests/new-thread-media-cost.test.ts)
+covers the request bound as stored media grows.
 
 ### Subject page (`/<locale>/subjects/<id>`)
 
