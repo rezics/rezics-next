@@ -9,8 +9,6 @@ import type { CollectionViewerFacts, CollectionMember } from '../src/library/rea
 const {
   collectionMemberReturnAddress,
   collectionViewerActionHref,
-  collectionViewerActionsState,
-  collectionViewerHasPersonalAction,
   collectionViewerFactForMember,
   collectionViewerProjection,
   collectionViewerVoteCurrent,
@@ -21,6 +19,7 @@ import type { SessionEnv } from '../src/session/client';
 mock.module('cloudflare:workers', () => ({ env: { PUBLIC_ORIGIN: 'https://rezics.test' } }));
 const { loadEditableCollectionPage } = await import('../src/library/collection-load');
 const { CollectionReadMembers } = await import('../src/library/collection-reading');
+const { CollectionMemberViewerDetails } = await import('../src/library/collection-member-row');
 
 const collectionId = '00000000-0000-4000-8000-000000000101';
 const subjectId = '00000000-0000-4000-8000-000000000111';
@@ -82,6 +81,9 @@ test('current private facts match duplicate occurrences by exact row key and ori
   expect(
     collectionViewerVoteCurrent(facts.rows[0]!, { ...facts.question!, revision: facts.question!.revision + 1 }),
   ).toBe(false);
+  expect(
+    collectionViewerVoteCurrent(facts.rows[0]!, { ...facts.question!, scale: { min: 0, max: 10, displayStep: 1 } }),
+  ).toBe(false);
 });
 
 test('anonymous, replaced and unavailable readers never turn projection omission into personal absence', () => {
@@ -97,41 +99,47 @@ test('anonymous, replaced and unavailable readers never turn projection omission
   expect(collectionViewerProjection(undefined, { mode: 'session', viewerId: 'reader' }, 'reader', true)).toEqual({
     state: 'unavailable',
   });
-  const withheld = renderToStaticMarkup(
-    createElement(CollectionReadMembers, {
-      members: members as CollectionMember[],
-      viewerProjection: { state: 'withheld' },
-      onCopy: () => undefined,
-    }),
+  for (const state of ['withheld', 'unavailable'] as const) expect(renderViewer({ state })).toBe('');
+  const noQuestion = renderViewer({ ...facts, question: null });
+  expect(noQuestion).toContain('In progress');
+  expect(noQuestion).not.toContain('Your rating');
+  expect(renderViewer(facts, 1)).toBe('');
+});
+
+function renderViewer(projection: Parameters<typeof CollectionMemberViewerDetails>[0]['projection'], index = 0) {
+  return renderToStaticMarkup(
+    createElement(CollectionMemberViewerDetails, { member: members[index] as CollectionMember, projection, liked: true }),
   );
-  expect(withheld).toContain('First curator note.');
-  expect(withheld).not.toContain('In progress');
-  expect(withheld).not.toContain('Your rating');
-  const unavailableFacts = renderToStaticMarkup(
-    createElement(CollectionReadMembers, {
-      members: members as CollectionMember[],
-      viewerProjection: { state: 'unavailable' },
-      onCopy: () => undefined,
-    }),
-  );
-  expect(unavailableFacts).toContain('Your private Library facts are unavailable.');
-  expect(unavailableFacts).not.toContain('Not in your Library.');
-  const noQuestion = collectionViewerProjection(
-    { ...facts, question: null },
-    { mode: 'session', viewerId: 'reader' },
-    'reader',
-    true,
-  );
-  const unavailableScore = renderToStaticMarkup(
-    createElement(CollectionReadMembers, {
-      members: members as CollectionMember[],
-      viewerProjection: noQuestion,
-      onCopy: () => undefined,
-    }),
-  );
-  expect(unavailableScore).toContain('Your personal rating is unavailable.');
-  expect(unavailableScore).toContain('Not in your Library.');
-  expect(unavailableScore).not.toContain('Your rating: 7');
+}
+
+test('Liked shows a current zero score without inferring write access and withdraws it on a reader change', () => {
+  const row = facts.rows[0]!;
+  if (row.vote.state !== 'present') throw new Error('Expected a rated occurrence');
+  const candidate = {
+    ...row,
+    vote: { ...row.vote, units: 0 },
+    actions: { state: 'current', allowed: [{ action: 'library_entry:update', operations: ['library_entry.put'] }] },
+  };
+  const rated = { ...facts, rows: [candidate] };
+  const provenance = { mode: 'session', viewerId: 'reader' } as const;
+  const viewerProjection = collectionViewerProjection(rated, provenance, 'reader', true);
+  expect(renderViewer(viewerProjection)).not.toMatch(/<(a|button|form)\b/);
+  for (const layout of ['list', 'grid'] as const) {
+    const html = renderToStaticMarkup(
+      createElement(CollectionReadMembers, {
+        members: members as CollectionMember[],
+        collection: { builtinKind: 'liked' },
+        viewerProjection,
+        layout,
+        onCopy() {},
+      }),
+    );
+    expect(html).toContain('In progress');
+    expect(html.match(/Your rating: 0 \/ 10/g)).toHaveLength(1);
+    expect(html).toContain('First curator note.');
+  }
+  expect(renderViewer(collectionViewerProjection(rated, provenance, 'other', true))).toBe('');
+  expect(renderViewer(collectionViewerProjection(rated, provenance, 'reader', false))).toBe('');
 });
 
 test('subject destination returns to the same filtered page, layout, cursor and occurrence', () => {
@@ -245,24 +253,6 @@ test('a failed private projection does not fail or empty the admitted public Col
   expect(page.memberState).toBe('ready');
   expect(page.members.map(({ id }) => id)).toEqual(memberIds);
   expect(page.viewerFacts).toBeUndefined();
-});
-
-test('undelivered member action fields never grant from current Entry or vote facts', () => {
-  const row = facts.rows[0]!;
-  for (const actions of [
-    { state: 'current', allowed: [{ action: 'library_entry:update', operations: ['library_entry.put'] }] },
-    { state: 'current', allowed: [] },
-    { state: 'unavailable' },
-  ]) {
-    const undocumented = { ...row, actions };
-    expect(collectionViewerActionsState(undocumented)).toBe('unavailable');
-    expect(collectionViewerHasPersonalAction(undocumented, facts.question)).toBe(false);
-  }
-  expect(collectionViewerVoteCurrent(row, facts.question)).toBe(true);
-  expect(collectionViewerVoteCurrent(row, { ...facts.question!, revision: 2 })).toBe(false);
-  expect(collectionViewerVoteCurrent(row, { ...facts.question!, scale: { min: 0, max: 10, displayStep: 1 } })).toBe(
-    false,
-  );
 });
 
 test('filtered rows without native occurrence IDs return to their bounded page without a fabricated anchor', () => {

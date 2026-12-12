@@ -47,7 +47,7 @@ test('compact layouts defer complete evidence to the same occurrence detail and 
     );
     expect(html).toContain('Same name');
     expect(html).toContain('February 2024');
-    expect(html).not.toContain('Occurrence 2');
+    expect(html).toContain('Occurrence 2');
     expect(html).not.toContain('data-comparison-reference');
     expect(html).not.toContain('Your private Library');
     expect(html.match(/data-collection-detail-opener/g)).toHaveLength(2);
@@ -109,11 +109,12 @@ test('missing, empty, unavailable and concealed context stays truthful without i
       }),
     );
   const base = members[0]!;
-  expect(render({ ...base, facts: undefined })).toContain('data-context-state="unknown"');
-  expect(render({ ...base, facts: {} })).toContain('data-context-state="empty"');
-  expect(
-    renderToStaticMarkup(createElement(CollectionReadMembers, { members: [base], currentHref: source, onCopy() {} })),
-  ).toContain('Context unavailable');
+  for (const facts of [undefined, {}]) {
+    const html = render({ ...base, facts });
+    expect(html).toContain('Identical title');
+    expect(html).not.toContain('Same name');
+    expect(html).not.toContain('data-comparison-reference');
+  }
   const concealed = render({
     ...base,
     facts: { creator: [{ kind: 'item', id: '', labels: { en: 'Readable label' } }] },

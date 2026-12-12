@@ -8,8 +8,6 @@ import {
   personalScoreWriteNotice,
 } from '../src/library/score-write';
 import { scoreOrderReadState } from '../src/library/personal-score';
-import { likedMemberScore } from '../src/library/liked';
-import type { CollectionViewerFacts } from '../src/library/reads';
 
 const question = {
   id: QUESTION,
@@ -22,27 +20,7 @@ const question = {
   lifecycleState: 'active',
   lifecycleRevision: 1,
 };
-const overlayQuestion = {
-  id: QUESTION,
-  revision: 1,
-  grain: 'item',
-  scale: { min: 0, max: 20, displayStep: 1 },
-  meaning: 'Your personal rating',
-};
 const subjectId = '00000000-0000-4000-8000-000000000111';
-const memberId = '00000000-0000-4000-8000-000000000201';
-const facts = {
-  state: 'current',
-  question: overlayQuestion,
-  rows: [
-    {
-      rowKey: memberId,
-      subjectId,
-      entry: { state: 'present', incarnationId: null, entryState: 'completed', revision: 1 },
-      vote: { state: 'present', questionId: QUESTION, questionRevision: 1, units: 0, revision: 2 },
-    },
-  ],
-} as CollectionViewerFacts;
 
 test('score order maps native preparation and identity-fence details without treating other 503s as currentness', () => {
   expect(scoreOrderReadState('personalScore: POST /v1/libraryShelfScorePreparation until ready=true')).toBe(
@@ -74,13 +52,4 @@ test('vote writes classify stale review separately from uncertain delivery and r
   const first = personalScoreWriteCommand(null, 0);
   expect(personalScoreWriteCommand(first, 0)).toEqual(first);
   expect(personalScoreWriteCommand(first, 15).key).not.toBe(first.key);
-});
-
-test('Liked own score uses the current overlay and stays withheld without a live session', () => {
-  const member = { id: memberId, subjectId };
-  const page = { viewerFacts: facts };
-  const provenance = { mode: 'session' as const, viewerId: 'voter' };
-  expect(likedMemberScore(page, member, provenance, 'voter', true)).toEqual({ units: 0 });
-  expect(likedMemberScore(page, member, provenance, 'voter', false)).toBeUndefined();
-  expect(likedMemberScore(page, member, { mode: 'anonymous', viewerId: null }, null, true)).toBeUndefined();
 });

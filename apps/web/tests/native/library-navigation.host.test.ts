@@ -125,6 +125,7 @@ async function followCollectionsAndReturnToShelf(signal: AbortSignal) {
     .getByRole('button', { name: 'List', exact: true });
   await list.click();
   await page.waitForURL((url) => url.searchParams.get('layout') === 'list');
+  await page.locator('[data-shelf-sort] summary').click();
   const sort = page.getByRole('combobox', { name: 'Sort by', exact: true });
   await sort.click();
   await page.getByRole('option', { name: 'Date added', exact: true }).click();

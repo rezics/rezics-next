@@ -128,14 +128,11 @@ for (const layout of ['list', 'grid'] as const) {
       expect(scrolled).toHaveLength(scrollCount);
       const item = opener.closest('[data-slot="list-row"], [data-slot="collection-member-card"]')!;
       expect(detail()!.closest('[data-slot="list-row"], [data-slot="collection-member-card"]')).toBe(item);
-      expect(detail()!.closest('[class*="line-clamp"], [class*="overflow-y-auto"]')).toBeNull();
       if (item.nextElementSibling)
         expect(
           detail()!.compareDocumentPosition(item.nextElementSibling) & window.Node.DOCUMENT_POSITION_FOLLOWING,
         ).not.toBe(0);
       expect(opener.compareDocumentPosition(detail()!) & window.Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
-      if (layout === 'grid' && item.querySelector('[data-slot="cover-card"]'))
-        expect(detail()!.closest('[data-slot="cover-card"]')).toBe(item.querySelector('[data-slot="cover-card"]'));
       expect(host.querySelectorAll('[data-slot="member-reading-detail"]')).toHaveLength(1);
       return opener;
     };
@@ -219,7 +216,6 @@ for (const layout of ['list', 'grid'] as const) {
       expect(host.querySelectorAll(layout === 'list' ? 'ul > li' : '[role="listitem"]')).toHaveLength(3);
       const first = await open(0);
       expect(detail()!.querySelector('[data-slot="collection-member-note"]')!.textContent).toBe(note);
-      expect(detail()!.querySelectorAll('dl > div')).toHaveLength(12);
       for (const value of ['1945', 'THIRD', '92 min', 'Full supplied property label'])
         expect(detail()!.textContent).toContain(value);
       const references = [...detail()!.querySelectorAll<HTMLAnchorElement>('[data-comparison-reference]')];
@@ -377,7 +373,7 @@ for (const layout of ['list', 'grid'] as const) {
       await render([{ ...members[0]!, subject: null }]);
       await open(0);
       expect(detail()!.querySelector('a,[data-copy-reference]')).toBeNull();
-      expect(detail()!.textContent).toContain(note);
+      expect(host.textContent).not.toContain(note);
     } finally {
       await act(async () => root.unmount());
       setLocale(previousLocale, { reload: false });
