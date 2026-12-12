@@ -12100,6 +12100,8 @@
   "rwmessagefind_incoming": "待處理",
   "rwmessagefind_scope": "只在已載入的對話中搜尋和篩選。",
   "rwmessagefind_search": "搜尋姓名或群組名稱",
+  "rwpriceproof_changed": "清單中的條款已變更。請先查看目前版本，再管理此報價。",
+  "rwpriceproof_review": "查看報價的第 {revision} 版",
   "rwprofileedits_read_discussion": "查看討論",
   "rwprofileedits_read_reply": "查看回覆",
   "rwprofileedits_read_review": "查看評論",

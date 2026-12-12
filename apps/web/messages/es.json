@@ -12100,6 +12100,8 @@
   "rwmessagefind_incoming": "Por revisar",
   "rwmessagefind_scope": "La búsqueda y los filtros solo se aplican a las conversaciones cargadas.",
   "rwmessagefind_search": "Buscar una persona o un grupo",
+  "rwpriceproof_changed": "La fila ya muestra otras condiciones. Revisa la versión actual antes de gestionar la oferta.",
+  "rwpriceproof_review": "Revisar la versión {revision} de la oferta",
   "rwprofileedits_read_discussion": "Leer discusión",
   "rwprofileedits_read_reply": "Leer respuesta",
   "rwprofileedits_read_review": "Leer reseña",
