@@ -314,6 +314,14 @@ test('mounted entry, editorial menu and installed Facts route guard retain and r
       returnTo: undefined,
       property: undefined,
       statement: undefined,
+      reviewProperty: undefined,
+      candidate: undefined,
+      context: undefined,
+      reviewInvalid: undefined,
+    });
+    expect(visitValidator({ statement: addonWorkId })).toMatchObject({ reviewInvalid: true });
+    expect(visitValidator({ property: 'schema:datePublished', statement: 'invalid' })).toMatchObject({
+      reviewInvalid: true,
     });
 
     await load('harbor-northern-lights', originHref);
@@ -381,6 +389,16 @@ test('mounted entry, editorial menu and installed Facts route guard retain and r
     await navigate(`${base}?${new URLSearchParams({ returnTo: graphReturn })}`);
     await waitFor(() => expect(host.querySelector(`a[href="${graphReturn}"]`)).not.toBeNull());
     expect(host.querySelector(`a[href="${graphReturn}"]`)!.textContent).toBe(m.recording_reader_return());
+    const property = 'schema:datePublished';
+    await navigate(`${base}?${new URLSearchParams({ property, returnTo: 'changes' })}`);
+    await waitFor(() => expect(host.querySelectorAll('form h3')).toHaveLength(1));
+    expect(host.querySelector('form h3')?.textContent).toBe(facts.release.properties[property]!.labels.en);
+    expect(host.textContent).toContain(m.changes_return_unavailable());
+    expect(host.textContent).not.toContain(m.changes_return_to_changes());
+    const exact = facts.public.subject.statements[property]![0]!.id;
+    await navigate(`${base}?${new URLSearchParams({ property, statement: exact, returnTo: graphReturn })}`);
+    await waitFor(() => expect(host.querySelector('h1')?.textContent).toBe(m.correction_title()));
+    expect(host.querySelector(`a[href="${graphReturn}"]`)?.textContent).toBe(m.recording_reader_return());
     const beforeInvalidGraph = correctionReads.length;
     await navigate(`${base}?${new URLSearchParams({ returnTo: graphReturn + '&session=private' })}`);
     await waitFor(() => expect(host.textContent).toContain(m.facts_public_invalid()));

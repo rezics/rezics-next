@@ -226,16 +226,16 @@ export function ValueExplanationPage({
   }
   return (
     <article
-      className="mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-6 whitespace-normal [overflow-wrap:anywhere] [&_a]:inline-flex [&_a]:max-w-full [&_a]:items-center [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2 [&_a:focus-visible]:outline-ring [&_pre]:max-w-full [&_pre]:whitespace-pre-wrap"
+      className={`mx-auto flex w-full min-w-0 flex-col gap-5 whitespace-normal ${embedded ? 'max-w-3xl' : 'max-w-5xl'} [overflow-wrap:anywhere] [&_a]:inline-flex [&_a]:min-h-11 [&_a]:max-w-full [&_a]:items-center [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2 [&_a:focus-visible]:outline-ring [&_pre]:max-w-full [&_pre]:whitespace-pre-wrap`}
       aria-busy={busy}
       data-slot="value-explanation"
     >
       {page && !embedded && (
-        <div className="space-y-2 border-b border-border pb-5">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
           <a
             href={page.href}
             lang={page.title.lang}
-            className="inline-flex max-w-full items-center text-xl font-semibold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="inline-flex max-w-full items-center text-base font-semibold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             {page.title.text || m.subject_value_unlabelled({}, o)}
           </a>
@@ -277,145 +277,151 @@ export function ValueExplanationPage({
       ) : null}
       {page && (
         <>
-          <nav
-            aria-label={m.value_why({}, o)}
-            className="flex min-w-0 flex-wrap gap-x-5 gap-y-3 text-sm text-primary [&_a]:inline-flex [&_a]:max-w-full [&_a]:items-center [&_a]:underline [&_a]:underline-offset-4 [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2 [&_a:focus-visible]:outline-ring"
-          >
-            <Link href={page.href}>{m.changes_current({}, o)}</Link>
-            <Link href={`${page.href}/sources`}>{m.subject_sources({}, o)}</Link>
-            <Link href={`${page.href}/changes`}>{m.changes_title({}, o)}</Link>
-            {page.reviewHref && <Link href={page.reviewHref}>{m.sources_compare({}, o)}</Link>}
-          </nav>
           {statement ? (
-            <>
-              <section className="min-w-0" aria-labelledby={`${headingId}-selected`}>
-                <ContentItemFrame as="div" className="min-w-0 space-y-4 p-4 sm:p-5">
-                  <ContentItemHeading
-                    id={`${headingId}-selected`}
-                    lang={page.propertyLabel.lang}
-                    className="text-xl leading-snug font-semibold"
-                  >
-                    {page.propertyLabel.text || m.subject_value_unlabelled({}, o)}
-                  </ContentItemHeading>
-                  <div data-content-item-slot="preview" className="min-w-0 text-lg leading-relaxed">
-                    <ExplanationValue snak={statement} page={page} locale={locale} />
-                  </div>
-                  {page.context === candidateContext && page.publicFactHref && (
-                    <CopyPublicFactLink
-                      key={JSON.stringify([page.publicFactHref, statement.rezics.release, statement.rezics.revision])}
-                      href={page.publicFactHref}
-                      locale={locale}
-                      isCurrent={copyIsCurrent}
-                      busy={busy}
-                    />
-                  )}
-                  {!!statement.qualifiers.length && (
-                    <dl className="space-y-3">
-                      <dt className="font-medium">{m.value_qualifiers({}, o)}</dt>
-                      <dd className="space-y-3">
-                        {statement.qualifiers.map((part, index) => (
-                          <Part key={index} snak={part} page={page} locale={locale} />
-                        ))}
-                      </dd>
-                    </dl>
-                  )}
-                </ContentItemFrame>
-              </section>
-              <section className="min-w-0 space-y-4" aria-labelledby={`${headingId}-citations`}>
-                <ContentItemHeading id={`${headingId}-citations`} className="text-xl leading-snug font-semibold">
-                  {m.sources_citations({}, o)}
-                </ContentItemHeading>
-                {statement.references.length ? (
-                  <ol className="min-w-0 list-decimal space-y-4 ps-5">
-                    {statement.references.map((reference, index) => (
-                      <li key={index} className="min-w-0 ps-1">
-                        <ContentItemFrame as="div" className="min-w-0 space-y-3 p-3 sm:p-4">
-                          {reference.parts.length
-                            ? reference.parts.map((part, partIndex) => (
-                                <Part key={partIndex} snak={part} page={page} locale={locale} />
-                              ))
-                            : m.value_reference_unavailable({}, o)}
-                        </ContentItemFrame>
-                      </li>
-                    ))}
-                  </ol>
-                ) : (
-                  <p>{m.sources_no_citations({}, o)}</p>
-                )}
-                <p className="text-sm text-muted-foreground">{m.value_citation_scope({}, o)}</p>
-              </section>
-              <section className="min-w-0 border-t border-border pt-5" aria-labelledby={`${headingId}-decision`}>
-                <ContentItemFrame as="div" className="min-w-0 space-y-4 p-4 sm:p-5">
-                  <ContentItemHeading id={`${headingId}-decision`} className="text-xl leading-snug font-semibold">
-                    {m.value_decision({}, o)}
-                  </ContentItemHeading>
-                  <p>
-                    {competition?.kind === 'returned'
-                      ? competition.decision === 'accepted'
-                        ? m.value_accepted({}, o)
-                        : competition.decision === 'rejected'
-                          ? m.candidate_rejected_state({}, o)
-                          : m.candidate_unresolved({}, o)
-                      : competition?.kind === 'denied'
-                        ? m.value_metadata_denied({}, o)
-                        : competition?.kind === 'not-returned'
-                          ? m.value_not_returned({}, o)
-                          : m.value_metadata_unavailable({}, o)}
-                  </p>
-                  <dl className="space-y-3 text-sm">
-                    <div>
-                      <dt className="text-muted-foreground">{m.context_title({}, o)}</dt>
-                      <dd>{page.context === candidateContext ? m.context_global({}, o) : m.context_unnamed({}, o)}</dd>
+            <div
+              className={
+                embedded
+                  ? 'grid min-w-0 gap-6'
+                  : 'grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:gap-10'
+              }
+            >
+              <div className="min-w-0 space-y-6">
+                <section className="min-w-0" aria-labelledby={`${headingId}-selected`}>
+                  <ContentItemFrame as="div" className="min-w-0 space-y-3 border-t border-border pt-5">
+                    <ContentItemHeading
+                      id={`${headingId}-selected`}
+                      lang={page.propertyLabel.lang}
+                      className="text-xl leading-snug font-semibold"
+                    >
+                      {page.propertyLabel.text || m.subject_value_unlabelled({}, o)}
+                    </ContentItemHeading>
+                    <div data-content-item-slot="preview" className="min-w-0 text-xl leading-relaxed sm:text-2xl">
+                      <ExplanationValue snak={statement} page={page} locale={locale} />
                     </div>
-                    <div>
-                      <dt className="text-muted-foreground">{m.candidate_rank({}, o)}</dt>
-                      <dd>
-                        {statement.rank === 'preferred'
-                          ? m.candidate_rank_preferred({}, o)
-                          : m.candidate_rank_normal({}, o)}
-                      </dd>
-                    </div>
-                  </dl>
-                  {competition?.kind === 'returned' && (
+                    {page.context === candidateContext && page.publicFactHref && (
+                      <CopyPublicFactLink
+                        key={JSON.stringify([page.publicFactHref, statement.rezics.release, statement.rezics.revision])}
+                        href={page.publicFactHref}
+                        locale={locale}
+                        isCurrent={copyIsCurrent}
+                        busy={busy}
+                      />
+                    )}
+                    {!!statement.qualifiers.length && (
+                      <dl className="space-y-3">
+                        <dt className="font-medium">{m.value_qualifiers({}, o)}</dt>
+                        <dd className="space-y-3">
+                          {statement.qualifiers.map((part, index) => (
+                            <Part key={index} snak={part} page={page} locale={locale} />
+                          ))}
+                        </dd>
+                      </dl>
+                    )}
+                  </ContentItemFrame>
+                </section>
+                <section className="min-w-0 space-y-4" aria-labelledby={`${headingId}-citations`}>
+                  <ContentItemHeading id={`${headingId}-citations`} className="text-xl leading-snug font-semibold">
+                    {m.sources_citations({}, o)}
+                  </ContentItemHeading>
+                  {statement.references.length ? (
+                    <ol className="min-w-0 list-decimal space-y-4 ps-5">
+                      {statement.references.map((reference, index) => (
+                        <li key={index} className="min-w-0 ps-1">
+                          <ContentItemFrame as="div" className="min-w-0 space-y-3 border-s-2 border-border ps-4">
+                            {reference.parts.length
+                              ? reference.parts.map((part, partIndex) => (
+                                  <Part key={partIndex} snak={part} page={page} locale={locale} />
+                                ))
+                              : m.value_reference_unavailable({}, o)}
+                          </ContentItemFrame>
+                        </li>
+                      ))}
+                    </ol>
+                  ) : (
+                    <p>{m.sources_no_citations({}, o)}</p>
+                  )}
+                  <p className="text-sm text-muted-foreground">{m.value_citation_scope({}, o)}</p>
+                </section>
+              </div>
+              <div className="min-w-0 space-y-6">
+                <section className="min-w-0" aria-labelledby={`${headingId}-decision`}>
+                  <ContentItemFrame as="div" className="min-w-0 space-y-3 border-t border-border pt-5">
+                    <ContentItemHeading id={`${headingId}-decision`} className="text-xl leading-snug font-semibold">
+                      {m.value_decision({}, o)}
+                    </ContentItemHeading>
                     <p>
-                      {competition.adoption === 'inherit'
-                        ? m.context_inherited({}, o)
-                        : competition.adoption === 'replace'
-                          ? m.context_replaced({}, o)
-                          : competition.adoption === 'suppress'
-                            ? m.context_suppressed({}, o)
-                            : m.value_adoption_unavailable({}, o)}
+                      {competition?.kind === 'returned'
+                        ? competition.decision === 'accepted'
+                          ? m.value_accepted({}, o)
+                          : competition.decision === 'rejected'
+                            ? m.candidate_rejected_state({}, o)
+                            : m.candidate_unresolved({}, o)
+                        : competition?.kind === 'denied'
+                          ? m.value_metadata_denied({}, o)
+                          : competition?.kind === 'not-returned'
+                            ? m.value_not_returned({}, o)
+                            : m.value_metadata_unavailable({}, o)}
+                    </p>
+                    <dl className="grid min-w-0 gap-3 text-sm sm:grid-cols-2">
+                      <div>
+                        <dt className="text-muted-foreground">{m.context_title({}, o)}</dt>
+                        <dd>
+                          {page.context === candidateContext ? m.context_global({}, o) : m.context_unnamed({}, o)}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-muted-foreground">{m.candidate_rank({}, o)}</dt>
+                        <dd>
+                          {statement.rank === 'preferred'
+                            ? m.candidate_rank_preferred({}, o)
+                            : m.candidate_rank_normal({}, o)}
+                        </dd>
+                      </div>
+                    </dl>
+                    {competition?.kind === 'returned' && (
+                      <p>
+                        {competition.adoption === 'inherit'
+                          ? m.context_inherited({}, o)
+                          : competition.adoption === 'replace'
+                            ? m.context_replaced({}, o)
+                            : competition.adoption === 'suppress'
+                              ? m.context_suppressed({}, o)
+                              : m.value_adoption_unavailable({}, o)}
+                      </p>
+                    )}
+                    {competition?.kind === 'not-returned' && (
+                      <p className="text-sm text-muted-foreground">{m.value_page_bound({}, o)}</p>
+                    )}
+                    {competition?.kind === 'not-returned' && competition.next !== null && onMore && (
+                      <Button
+                        variant="outline"
+                        className="h-auto min-h-11 max-w-full whitespace-normal [overflow-wrap:anywhere]"
+                        disabled={busy}
+                        data-value-action="more"
+                        onClick={(event) => activate(event, 'more', (action) => onMore(competition.next!, action))}
+                      >
+                        {m.value_more({}, o)}
+                      </Button>
+                    )}
+                  </ContentItemFrame>
+                </section>
+                <section
+                  className="min-w-0 space-y-3 border-t border-border pt-5"
+                  aria-labelledby={`${headingId}-change`}
+                >
+                  <ContentItemHeading id={`${headingId}-change`} className="text-xl leading-snug font-semibold">
+                    {m.value_change({}, o)}
+                  </ContentItemHeading>
+                  {change?.kind === 'ready' ? (
+                    <ChangeExplanation detail={change.detail} revision={change.detail.revision} locale={locale} />
+                  ) : (
+                    <p>
+                      {change?.kind === 'denied' ? m.value_metadata_denied({}, o) : m.value_change_unavailable({}, o)}
                     </p>
                   )}
-                  {competition?.kind === 'not-returned' && (
-                    <p className="text-sm text-muted-foreground">{m.value_page_bound({}, o)}</p>
-                  )}
-                  {competition?.kind === 'not-returned' && competition.next !== null && onMore && (
-                    <Button
-                      variant="outline"
-                      className="h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]"
-                      disabled={busy}
-                      data-value-action="more"
-                      onClick={(event) => activate(event, 'more', (action) => onMore(competition.next!, action))}
-                    >
-                      {m.value_more({}, o)}
-                    </Button>
-                  )}
-                </ContentItemFrame>
-              </section>
-              <section className="min-w-0 space-y-3" aria-labelledby={`${headingId}-change`}>
-                <ContentItemHeading id={`${headingId}-change`} className="text-xl leading-snug font-semibold">
-                  {m.value_change({}, o)}
-                </ContentItemHeading>
-                {change?.kind === 'ready' ? (
-                  <ChangeExplanation detail={change.detail} revision={change.detail.revision} locale={locale} />
-                ) : (
-                  <p>
-                    {change?.kind === 'denied' ? m.value_metadata_denied({}, o) : m.value_change_unavailable({}, o)}
-                  </p>
-                )}
-              </section>
-            </>
+                </section>
+              </div>
+            </div>
           ) : (
             <div className="space-y-3">
               <p role="status">
@@ -433,8 +439,17 @@ export function ValueExplanationPage({
               </p>
             </div>
           )}
+          <nav
+            aria-label={m.value_why({}, o)}
+            className="flex min-w-0 flex-wrap gap-x-5 gap-y-1 border-t border-border pt-3 text-sm [&_a]:min-h-11 text-primary [&_a]:inline-flex [&_a]:max-w-full [&_a]:items-center [&_a]:underline [&_a]:underline-offset-4 [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2 [&_a:focus-visible]:outline-ring"
+          >
+            <Link href={page.href}>{m.changes_current({}, o)}</Link>
+            <Link href={`${page.href}/sources`}>{m.subject_sources({}, o)}</Link>
+            <Link href={`${page.href}/changes`}>{m.changes_title({}, o)}</Link>
+            {page.reviewHref && <Link href={page.reviewHref}>{m.sources_compare({}, o)}</Link>}
+          </nav>
           <details className="min-w-0 border-t border-border pt-4 text-sm">
-            <NativeDisclosureSummary className="cursor-pointer font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+            <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
               {m.catalogue_technical_details({}, o)}
             </NativeDisclosureSummary>
             {statement && <p className="mt-4 text-muted-foreground">{m.value_basis({}, o)}</p>}
@@ -488,7 +503,7 @@ export function ValueExplanationPage({
           {onRetry && (
             <Button
               variant="outline"
-              className="h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]"
+              className="h-auto min-h-11 max-w-full whitespace-normal [overflow-wrap:anywhere]"
               disabled={busy}
               data-value-action="retry"
               onClick={(event) => activate(event, 'retry', onRetry)}
@@ -499,7 +514,7 @@ export function ValueExplanationPage({
           {onReload && (
             <Button
               variant="outline"
-              className="h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]"
+              className="h-auto min-h-11 max-w-full whitespace-normal [overflow-wrap:anywhere]"
               disabled={busy}
               data-value-action="reload"
               onClick={(event) => activate(event, 'reload', onReload)}

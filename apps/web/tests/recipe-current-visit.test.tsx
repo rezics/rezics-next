@@ -245,6 +245,12 @@ test('mounted recipe intent selects the exact duplicate occurrence and explains 
     const canvas = within(host as unknown as HTMLElement);
     const exact = host.querySelector(`[data-recipe-current-statement="${statement}"]`)!;
     await act(async () => {
+      await user.click(exact.querySelector('summary')!);
+    });
+    expect(exact.querySelector('details')?.open).toBe(true);
+    expect(exact.querySelector('details')?.textContent).toContain('https://cook.example/my-lentil-soup');
+    expect(host.querySelector(`[data-recipe-current-statement="${original.id}"] details`)?.open).toBe(false);
+    await act(async () => {
       await user.click(exact.querySelector('button')!);
     });
     const value = canvas.getByRole('textbox', { name: m.correction_value() });
@@ -252,6 +258,13 @@ test('mounted recipe intent selects the exact duplicate occurrence and explains 
       await user.clear(value);
       await user.type(value, '250 g lentils');
     });
+    await act(async () => {
+      await user.click(canvas.getByRole('button', { name: m.recipe_review_current() }));
+    });
+    expect(window.document.activeElement).toBe(
+      canvas.getByRole('heading', { name: m.recipe_review_current(), level: 2 }),
+    );
+    expect(value.value).toBe('250 g lentils');
     await act(async () => {
       await user.click(canvas.getByRole('button', { name: m.recipe_review() }));
     });
@@ -264,6 +277,7 @@ test('mounted recipe intent selects the exact duplicate occurrence and explains 
     expect(host.textContent).toContain(m.correction_proposed());
     expect(canvas.getByRole('textbox', { name: m.correction_value() }).value).toBe('250 g lentils');
     expect(host.querySelectorAll('[data-recipe-current-statement]')).toHaveLength(0);
+    expect(canvas.queryByRole('button', { name: m.recipe_review_current() })).toBeNull();
     const returnAddress = host.querySelector<HTMLAnchorElement>('[data-recipe-current-return] a')?.getAttribute('href');
     expect(returnAddress).toBeTruthy();
     const returned = parseRecipeCurrentReturn(returnAddress!, 'en');

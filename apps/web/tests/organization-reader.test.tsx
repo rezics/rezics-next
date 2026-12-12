@@ -157,6 +157,14 @@ test('history inspection follows the exact disclosed identity, returns focus, an
     await settle(() => button(m.organization_reader_return()).click());
     expect(window.document.activeElement).toBe(opener);
     await settle(() => opener.click());
+    const inspection = host.querySelector('[role="region"]')!;
+    await settle(() =>
+      inspection.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })),
+    );
+    expect(inspection.isConnected).toBe(false);
+    expect(window.document.activeElement).toBe(opener);
+    expect(opener.getAttribute('aria-expanded')).toBe('false');
+    await settle(() => opener.click());
     await settle(() => client.setQueryData(['exposure', 'viewer'], { revision: 2 }));
     expect(host.textContent).toContain(m.organization_reader_unavailable());
     expect(host.querySelectorAll('button')).toHaveLength(0);

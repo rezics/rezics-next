@@ -215,6 +215,9 @@ export const TargetEditAndClear: Story = {
     await userEvent.keyboard('{Enter}');
     await expect(await canvas.findByText(m.library_yearly_goal_target_revision({ revision: '1' }))).toBeInTheDocument();
     await expect(canvasElement.querySelector('[tabindex="-1"]')).toHaveFocus();
+    await expect(canvas.getByText(m.rw_progress_goal_tally({ completed: '2', target: 12 }))).toBeVisible();
+    const february = canvasElement.querySelector<HTMLAnchorElement>('a[href*="month=2&"]')!;
+    await expect(new URL(february.href).searchParams.get('returnTo')).toMatch(/\/library\/goals\?year=2026$/);
     await userEvent.click(canvas.getByRole('button', { name: m.library_yearly_goal_clear() }));
     const confirm = canvas.getByRole('button', { name: m.library_yearly_goal_clear() });
     await expect(confirm).toHaveFocus();
@@ -234,6 +237,7 @@ export const ProgressUnavailableTargetEditable: Story = {
     const canvas = within(canvasElement);
     await expect(await canvas.findByText(m.library_diary_year_unavailable())).toBeInTheDocument();
     await expect(canvas.getByText('18')).toBeInTheDocument();
+    await expect(canvasElement.querySelector('[data-slot="progress-row"]')).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: m.library_yearly_goal_edit() }));
     await expect(canvas.getByRole('textbox', { name: m.library_yearly_goal_target() })).toHaveValue('18');
   },

@@ -152,7 +152,7 @@ test('Recipe recovery retires current authority and keeps the private draft and 
   const section = (name: string, last = false) => {
     const headings = within(host).getAllByRole('heading', {
       name: name.replace(/\s+/g, ' ').trim(),
-      level: 2,
+      level: 3,
     });
     return headings[last ? headings.length - 1 : 0]!.closest('section') as HTMLElement;
   };
@@ -254,7 +254,7 @@ test('Recipe recovery retires current authority and keeps the private draft and 
     outside.focus();
     await until(() => !currentIngredient.isConnected);
     expect(within(host).queryByRole('link', { name: m.candidate_view_public() })).toBeNull();
-    expect(within(host).queryByRole('heading', { name: untouchedLabel, level: 2 })).toBeNull();
+    expect(within(host).queryByRole('heading', { name: untouchedLabel, level: 3 })).toBeNull();
     expect(ingredientDraft.isConnected).toBe(true);
     expect(secondIngredientDraft.isConnected).toBe(true);
     expect(input(secondIngredientDraft, m.correction_url()).value).toBe(secondCitation);
@@ -306,7 +306,7 @@ test('Recipe recovery retires current authority and keeps the private draft and 
     expect(within(host).getByRole('link', { name: m.candidate_view_public() }).getAttribute('href')).toContain(
       recipeId,
     );
-    const untouchedHeadingCount = within(host).getAllByRole('heading', { name: untouchedLabel, level: 2 }).length;
+    const untouchedHeadingCount = within(host).getAllByRole('heading', { name: untouchedLabel, level: 3 }).length;
     outside.focus();
     await act(async () => {
       oldCorrect();
@@ -314,7 +314,7 @@ test('Recipe recovery retires current authority and keeps the private draft and 
     });
     expect(loadCount).toBe(4);
     expect(window.document.activeElement).toBe(outside);
-    expect(within(host).getAllByRole('heading', { name: untouchedLabel, level: 2 })).toHaveLength(
+    expect(within(host).getAllByRole('heading', { name: untouchedLabel, level: 3 })).toHaveLength(
       untouchedHeadingCount,
     );
     expect(input(ingredientDraft, m.correction_value()).value).toBe(privateValue);

@@ -9,6 +9,7 @@ import {
 } from '../zones/static-fakes';
 import staticSubject from '../kernel/recorded/subject.json';
 import { PageStory, pageReady } from './page';
+import { followZoneMenu } from './zone-navigation';
 
 const zone = staticHome.zone.id;
 const privateZone = staticOwnerHome.zone.id;
@@ -59,7 +60,10 @@ async function staticHomeReady({ canvasElement }: { canvasElement: HTMLElement }
   await view.findByRole('heading', { name: staticHome.zone.labels[getLocale()] });
   await view.findByText(recordedText(staticHome, 'zone-copy'));
   const navigation = await view.findByRole('navigation', { name: m.zone_navigation() });
-  await within(navigation).findByRole('button', { name: m.zone_navigation() });
+  const destinations = within(navigation);
+  const guide = destinations.queryByRole('link', { name: 'Guide' });
+  if (guide) expect(guide).toHaveAttribute('href', `/${getLocale()}/zones/${zone}/guide`);
+  else await expect(await destinations.findByRole('button', { name: m.zone_navigation() })).toBeVisible();
   const subjectLabel = staticSubject.subject.labels[getLocale()];
   const subjectLinks = view.getAllByRole('link', { name: subjectLabel });
   expect(subjectLinks.some((link) => link.getAttribute('href')?.includes(`/subjects/${subject}/`))).toBe(true);
@@ -114,7 +118,8 @@ async function unknownZoneReady({ canvasElement }: { canvasElement: HTMLElement 
 async function unavailableReady({ canvasElement }: { canvasElement: HTMLElement }) {
   await pageReady({ canvasElement });
   const view = within(canvasElement);
-  await view.findByRole('heading', { name: m.error_heading() });
+  await view.findByRole('heading', { name: m.zone_unavailable_heading() });
+  expect(view.queryByRole('heading', { name: m.error_heading() })).toBeNull();
   expect(view.queryByRole('heading', { name: m.zone_preparing_heading() })).toBeNull();
   expect(view.queryByRole('navigation', { name: m.zone_navigation() })).toBeNull();
 }
@@ -184,18 +189,11 @@ async function preparedToUsefulReady({ canvasElement }: { canvasElement: HTMLEle
 
 async function keyboardNavigationReady({ canvasElement }: { canvasElement: HTMLElement }) {
   await staticHomeReady({ canvasElement });
-  const view = within(canvasElement);
-  const navigation = view.getByRole('navigation', { name: m.zone_navigation() });
-  const trigger = within(navigation).getByRole('button', { name: m.zone_navigation() });
-  trigger.focus();
-  await userEvent.keyboard('{Enter}');
-  const label = await within(canvasElement.ownerDocument.body).findByText('Guide', {
-    selector: '[data-slot="menu-entry-label"]',
+  await followZoneMenu(canvasElement, 'Guide', async (guide) => {
+    expect(guide).toHaveAttribute('href', `/${getLocale()}/zones/${zone}/guide`);
+    guide.focus();
+    await userEvent.keyboard('{Enter}');
   });
-  const guide = label.closest('a')!;
-  expect(guide).toHaveAttribute('href', `/${getLocale()}/zones/${zone}/guide`);
-  guide.focus();
-  await userEvent.keyboard('{Enter}');
   await configuredPageReady({ canvasElement });
 }
 

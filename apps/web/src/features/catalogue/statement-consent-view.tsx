@@ -1,3 +1,5 @@
+import { SubjectEditHeading } from './subject-edit-layout';
+import { FormActions } from '@rezics/ui/form-layout';
 import { catalogueEditor, useEditorLifetime } from './editor-lifetime';
 import { useCallback, useId, useRef, useState, type MouseEvent } from 'react';
 import { pickText } from '@rezics/composition';
@@ -21,6 +23,9 @@ import {
   type ConsentResult,
   type ConsentTransport,
 } from './statement-consent';
+
+const consentAction =
+  'h-auto min-h-7 max-md:min-h-11 pointer-coarse:min-h-11 max-w-full py-3 whitespace-normal [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 export function StatementConsentLink({
   address,
@@ -66,7 +71,11 @@ function PublicResult({ value, locale }: { value: ConsentPublic; locale: string 
   const options = { locale: locale as never };
   return (
     <section aria-label={m.candidate_current({}, options)}>
-      <ContentItemFrame as="div" data-consent-part="public" className="flex min-w-0 flex-col gap-3 p-4 sm:p-6">
+      <ContentItemFrame
+        as="div"
+        data-consent-part="public"
+        className="flex min-w-0 flex-col gap-2 border-t border-border pt-5"
+      >
         <ContentItemHeading className="text-lg font-semibold">{m.candidate_current({}, options)}</ContentItemHeading>
         {value.state === 'present' ? (
           <>
@@ -93,8 +102,10 @@ function StatementConsentPageLive({
   locale,
   transport,
   initial,
+  publicLabel,
 }: {
   address: ConsentAddress;
+  publicLabel?: string;
   locale: string;
   transport: ConsentTransport;
   initial?: ConsentRead;
@@ -164,7 +175,7 @@ function StatementConsentPageLive({
   const observedAtRender = observation.current;
   const actionEpochAtRender = actionEpoch.current;
   const assertionView = (
-    <dl className="grid min-w-0 gap-3 break-words [overflow-wrap:anywhere] sm:grid-cols-3">
+    <dl className="grid min-w-0 gap-3 border-y border-border py-4 break-words [overflow-wrap:anywhere] sm:grid-cols-3 sm:gap-6">
       {(
         [
           [m.statement_consent_subject({}, options), assertion?.subject],
@@ -174,7 +185,7 @@ function StatementConsentPageLive({
       ).map(([label, value]) => (
         <div key={label} className="min-w-0">
           <dt className="text-sm text-muted-foreground">{label}</dt>
-          <dd lang={value?.lang ?? undefined}>
+          <dd lang={value?.lang ?? undefined} className="mt-1 font-medium leading-snug">
             {value?.text || m.statement_consent_identity_unavailable({}, options)}
           </dd>
         </div>
@@ -423,24 +434,25 @@ function StatementConsentPageLive({
       className="mx-auto flex min-w-0 w-full max-w-3xl flex-col gap-6 p-4 text-start break-words [overflow-wrap:anywhere] sm:p-6"
     >
       <StatementConsentNavigation active={uncertain && lifetime.active()} locale={locale} />
-      <header className="flex min-w-0 flex-col gap-2">
-        <h1 className="text-2xl font-semibold">{m.statement_consent_title({}, options)}</h1>
-        <p className="text-muted-foreground">{m.statement_consent_intro({}, options)}</p>
-        <a
-          className="inline-flex max-w-full items-center whitespace-normal underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          href={subjectHref({ id: address.id, label: '' }, locale).href}
-        >
-          {m.sources_back({}, options)}
-        </a>
-      </header>
+      <SubjectEditHeading
+        title={m.statement_consent_title({}, options)}
+        identity={{
+          href: subjectHref({ id: address.id, label: publicLabel ?? '' }, locale).href,
+          label: publicLabel || m.sources_back({}, options),
+        }}
+      >
+        <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
+          {m.statement_consent_intro({}, options)}
+        </p>
+      </SubjectEditHeading>
       {busy && (
-        <ContentItemFrame as="div" data-consent-part="loading" className="p-4 sm:p-6">
+        <ContentItemFrame as="div" data-consent-part="loading" className="py-3">
           <p role="status">{m.candidate_loading({}, options)}</p>
         </ContentItemFrame>
       )}
       {!read && !failure && !busy && (
         <Button
-          className="h-auto min-h-7 max-w-full self-start whitespace-normal [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className={`${consentAction} self-start`}
           onClick={(event) => void load(undefined, event, observedAtRender, actionEpochAtRender)}
         >
           {m.statement_consent_open({}, options)}
@@ -453,12 +465,16 @@ function StatementConsentPageLive({
           className="focus:outline-2 focus:outline-offset-2 focus:outline-ring"
           aria-label={recoveryLabel}
         >
-          <ContentItemFrame as="div" data-consent-part="recovery" className="flex min-w-0 flex-col gap-3 p-4 sm:p-6">
+          <ContentItemFrame
+            as="div"
+            data-consent-part="recovery"
+            className="flex min-w-0 flex-col gap-3 border-t border-border pt-4"
+          >
             <ConsentError reason={(failure ?? (read && !read.ok ? read : undefined))!.reason} locale={locale} />
             {uncertain && <p>{m.statement_consent_uncertain({}, options)}</p>}
             <Button
               variant="outline"
-              className="h-auto min-h-7 max-w-full self-start whitespace-normal [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className={`${consentAction} self-start`}
               disabled={busy}
               onClick={(event) =>
                 void (uncertain
@@ -471,7 +487,7 @@ function StatementConsentPageLive({
             {!uncertain && !terminal && (
               <Button
                 variant="outline"
-                className="h-auto min-h-7 max-w-full self-start whitespace-normal [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className={`${consentAction} self-start`}
                 disabled={busy}
                 onClick={(event) => void load(undefined, event, observedAtRender, actionEpochAtRender)}
               >
@@ -482,7 +498,7 @@ function StatementConsentPageLive({
         </section>
       )}
       {terminal ? (
-        <ContentItemFrame as="div" data-consent-part="terminal" className="p-4 sm:p-6">
+        <ContentItemFrame as="div" data-consent-part="terminal" className="py-3">
           <p
             ref={setReadFocusTarget}
             tabIndex={-1}
@@ -495,7 +511,11 @@ function StatementConsentPageLive({
       ) : (
         <>
           {current && !candidate && (
-            <ContentItemFrame as="div" data-consent-part="empty" className="flex min-w-0 flex-col gap-3 p-4 sm:p-6">
+            <ContentItemFrame
+              as="div"
+              data-consent-part="empty"
+              className="flex min-w-0 flex-col gap-3 border-t border-border pt-4"
+            >
               <p
                 ref={setReadFocusTarget}
                 tabIndex={-1}
@@ -506,7 +526,7 @@ function StatementConsentPageLive({
               {current.next && (
                 <Button
                   variant="outline"
-                  className="h-auto min-h-7 max-w-full self-start whitespace-normal [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  className={`${consentAction} self-start`}
                   disabled={busy}
                   onClick={(event) =>
                     void load(
@@ -532,7 +552,7 @@ function StatementConsentPageLive({
               <ContentItemFrame
                 as="div"
                 data-consent-part="assertion"
-                className="flex min-w-0 flex-col gap-4 p-4 sm:p-6"
+                className="flex min-w-0 flex-col gap-3 py-2 leading-relaxed"
               >
                 <ContentItemHeading className="text-lg font-semibold">
                   {pickText(current.field, locale).text || m.subject_value_unlabelled({}, options)}
@@ -552,16 +572,26 @@ function StatementConsentPageLive({
                     {actions?.state === 'unavailable' && (
                       <p role="status">{m.statement_consent_actions_unavailable({}, options)}</p>
                     )}
-                    {canDisclose && <p role="status">{m.statement_consent_share_available({}, options)}</p>}
-                    {canRetract && <p role="status">{m.statement_consent_retract_available({}, options)}</p>}
+                    {canDisclose && (
+                      <p role="status" className="text-sm">
+                        {m.statement_consent_share_available({}, options)}
+                      </p>
+                    )}
+                    {canRetract && (
+                      <p role="status" className="text-sm">
+                        {m.statement_consent_retract_available({}, options)}
+                      </p>
+                    )}
                     {!confirmation && !uncertain && (canDisclose || canRetract) && (
                       <div className="flex min-w-0 flex-col items-start gap-3">
-                        {canDisclose && <p>{m.statement_consent_share_help({}, options)}</p>}
-                        {canRetract && <p>{m.statement_consent_retract_help({}, options)}</p>}
-                        <div className="flex min-w-0 flex-wrap gap-2">
+                        <div className="grid min-w-0 gap-4 border-t border-border pt-4 text-sm leading-relaxed sm:grid-cols-2">
+                          {canDisclose && <p>{m.statement_consent_share_help({}, options)}</p>}
+                          {canRetract && <p className="font-medium">{m.statement_consent_retract_help({}, options)}</p>}
+                        </div>
+                        <FormActions className="w-full border-0 pt-0">
                           {canDisclose && (
                             <Button
-                              className="h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                              className={consentAction}
                               ref={(node) => {
                                 actionButtons.current.disclose = node;
                               }}
@@ -576,7 +606,7 @@ function StatementConsentPageLive({
                           {canRetract && (
                             <Button
                               variant="outline"
-                              className="h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                              className={consentAction}
                               ref={(node) => {
                                 actionButtons.current.retract = node;
                               }}
@@ -588,7 +618,7 @@ function StatementConsentPageLive({
                               {m.statement_consent_retract({}, options)}
                             </Button>
                           )}
-                        </div>
+                        </FormActions>
                       </div>
                     )}
                     {confirmation && (
@@ -596,13 +626,13 @@ function StatementConsentPageLive({
                         <ContentItemFrame
                           as="div"
                           data-consent-part="confirmation"
-                          className="flex min-w-0 flex-col gap-4 p-4 sm:p-6"
+                          className="flex min-w-0 flex-col gap-4 border-s-2 border-primary ps-4 sm:ps-6"
                         >
                           <h3
                             id={confirmationId}
                             ref={confirmationHeading}
                             tabIndex={-1}
-                            className="font-semibold focus:outline-2 focus:outline-offset-2 focus:outline-ring"
+                            className="scroll-mt-24 text-lg font-semibold focus:outline-2 focus:outline-offset-2 focus:outline-ring"
                           >
                             {confirmation.operation === 'disclose'
                               ? m.statement_consent_share({}, options)
@@ -636,7 +666,8 @@ function StatementConsentPageLive({
                           {!uncertain && (
                             <div className="flex min-w-0 flex-wrap gap-2">
                               <Button
-                                className="h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                className={consentAction}
+                                variant={confirmation.operation === 'retract' ? 'destructive' : 'default'}
                                 disabled={busy || !own || !assertion?.identified}
                                 onClick={(event) => void change(event, confirmation, actionEpochAtRender)}
                               >
@@ -644,7 +675,7 @@ function StatementConsentPageLive({
                               </Button>
                               <Button
                                 variant="outline"
-                                className="h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                className={consentAction}
                                 disabled={busy}
                                 onClick={(event) => cancelConfirmation(confirmation, actionEpochAtRender, event)}
                               >
@@ -661,7 +692,7 @@ function StatementConsentPageLive({
                       actions?.state === 'unavailable') && (
                       <Button
                         variant="outline"
-                        className="h-auto min-h-7 max-w-full self-start whitespace-normal [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                        className={`${consentAction} self-start`}
                         disabled={busy}
                         onClick={(event) => void load(undefined, event, observedAtRender, actionEpochAtRender)}
                       >
@@ -676,7 +707,7 @@ function StatementConsentPageLive({
         </>
       )}
       {result?.kind === 'disclosed' && (
-        <ContentItemFrame as="div" data-consent-part="shared" className="p-4 sm:p-6">
+        <ContentItemFrame as="div" data-consent-part="shared" className="py-3">
           <p role="status">{m.statement_consent_shared({}, options)}</p>
         </ContentItemFrame>
       )}
@@ -685,7 +716,7 @@ function StatementConsentPageLive({
           <PublicResult value={publicRead} locale={locale} />
           <Button
             variant="outline"
-            className="h-auto min-h-7 max-w-full self-start whitespace-normal [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className={`${consentAction} self-start`}
             disabled={busy || uncertain}
             onClick={() => void refreshPublic(observedAtRender, actionEpochAtRender)}
           >

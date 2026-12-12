@@ -14,7 +14,7 @@ import {
   type VerificationSnapshot,
 } from '../src/settings/verification-recovery';
 import { performanceAmbientTree } from './performance-ambient';
-import { readingMutation, sendReading } from '../src/settings/reading-preferences';
+import { readingAdviceFor, readingMutation, sendReading } from '../src/settings/reading-preferences';
 import type {
   CollectionVisibilityWrite,
   OwnedCollection,
@@ -1175,7 +1175,7 @@ async function mountedSettingsExample(
       host: host as unknown as HTMLElement,
       render: async (node) => {
         await act(async () => {
-          root.render(createElement(StrictMode, null, node));
+          root.render(createElement(StrictMode, null, performanceAmbientTree(node)));
         });
       },
       click: async (node) => {
@@ -1224,7 +1224,7 @@ test('read-only Settings keeps reloads, exposes one section and leaves the manag
     const route = createRootRoute({
       component: () =>
         createElement(SettingsPageView, {
-          page,
+          page: { ...page, preferences: { ...page.preferences, advice: readingAdviceFor(page.preferences) } },
           csrfToken: null,
           content: settingsContent,
           preferenceIO,
@@ -1240,17 +1240,20 @@ test('read-only Settings keeps reloads, exposes one section and leaves the manag
       expect(host.querySelector('#settings-reading-heading')).not.toBeNull();
       expect(host.textContent).not.toContain(m.settings_session_unavailable());
       expect(host.querySelectorAll('[role="radio"]')).toHaveLength(3);
-      expect(
-        [...host.querySelectorAll<HTMLButtonElement>('[role="radio"], [role="switch"]')].every((node) => node.disabled),
-      ).toBe(true);
+      const reading = host.querySelector('#reading')!;
+      expect(reading.querySelectorAll('[role="radio"][aria-disabled="true"]')).toHaveLength(3);
+      expect(reading.querySelectorAll('[role="switch"][aria-disabled="true"]')).toHaveLength(1);
+      expect(reading.querySelector('input:not([disabled])')).toBeNull();
       expect(reads).toBe(0); // The installed loader supplies Reading's current snapshot.
       await act(async () => {
         await router.navigate({ hash: 'notifications' });
       });
       const notices = host.querySelector('[data-settings-panel="notifications"]')!;
-      expect([...notices.querySelectorAll<HTMLButtonElement>('[role="switch"]')].every((node) => node.disabled)).toBe(
-        true,
+      expect(notices.querySelectorAll('[role="switch"][aria-disabled="true"]')).toHaveLength(
+        page.page.kinds.filter((kind) => kind.optional).length,
       );
+      expect(notices.querySelector('[role="switch"]:not([aria-disabled="true"])')).toBeNull();
+      expect(notices.querySelector('input[type="checkbox"]:not([disabled])')).toBeNull();
       const noticeReload = [...notices.querySelectorAll('button')].find(
         (node) => node.textContent === m.settings_reload(),
       )!;

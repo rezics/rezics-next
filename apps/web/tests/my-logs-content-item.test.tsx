@@ -152,7 +152,9 @@ test('My Logs uses shared item anatomy with stable immutable snapshot identity d
     const summary = details.querySelector('summary')!;
     expect(details.open).toBe(false);
     expect(summary.querySelector('[aria-hidden="true"]')?.textContent).toBe(second.note);
+    expect(summary.getAttribute('data-slot')).toBe('native-disclosure-summary');
     expect(summary.textContent).toContain(m.library_my_logs_full_note());
+    expect(summary.textContent).toContain(m.library_progress_log_reader_collapse_note());
     // Native summary remains in keyboard order, independently of the log link.
     originalRows[1]!.querySelector<HTMLElement>('a')!.focus();
     await act(async () => user.tab({ shift: true }));

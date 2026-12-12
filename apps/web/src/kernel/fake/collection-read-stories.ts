@@ -34,6 +34,8 @@ export const routes: FakeRoute[] = [
             request.headers.has('authorization') &&
             'curatorAccountId' in result.collection &&
             result.collection.curatorAccountId === 'story-viewer';
+          const dynamic = 'membershipKind' in result.collection && result.collection.membershipKind === 'dynamic';
+          const savedRule = dynamic && !('builtinKind' in result.collection) && id === 'dynamic-saved';
           return {
             type,
             id,
@@ -43,9 +45,14 @@ export const routes: FakeRoute[] = [
                     action: 'collection:update',
                     operations: [
                       'collection.update',
-                      'collection_member.create',
-                      'collection_member.move',
-                      ...collectionStoryEditorOperations(id),
+                      ...(dynamic
+                        ? []
+                        : [
+                            'collection_member.create',
+                            'collection_member.move',
+                            ...collectionStoryEditorOperations(id),
+                          ]),
+                      ...(savedRule ? ['collection_rule.update'] : []),
                     ],
                   },
                   { action: 'collection:delete', operations: ['collection.delete'] },

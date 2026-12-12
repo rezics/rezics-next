@@ -73,7 +73,10 @@ function RecipeStory({
     [fixture, scenario, correction, onCreate, evidenceReview],
   );
   return (
-    <PatternStory path="/catalogue/recipe" visitor={signedOut ? 'Signed Out' : 'Signed In'}>
+    <PatternStory
+      path={correction ? `/subjects/${recipeId}/lentil-soup/recipe` : '/catalogue/recipe'}
+      visitor={signedOut ? 'Signed Out' : 'Signed In'}
+    >
       <AppShell>
         <RecipeEditor
           locale={locale}
@@ -285,11 +288,22 @@ export const ExactCurrentValue: Story = {
     const heading = await canvas.findByRole('heading', { name: fieldName('schema:recipeIngredient') });
     const current = within(heading.closest('section')!);
     await expect(current.getByText('200 g lentils')).toBeVisible();
+    const references = current.getByText(m.correction_references(), { selector: 'summary' });
+    references.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(references.closest('details')).toHaveAttribute('open', '');
+    await expect(current.getByText('https://cook.example/my-lentil-soup')).toBeVisible();
     await userEvent.click(current.getByRole('button', { name: m.recipe_correct() }));
     const replacement = canvas.getAllByRole('heading', { name: fieldName('schema:recipeIngredient') }).at(-1)!;
     const field = within(replacement.closest('section')!);
     await expect(field.getByRole('textbox', { name: m.correction_value() })).toHaveValue('200 g lentils');
     await expect(current.getByRole('button', { name: m.recipe_correct() })).toBeDisabled();
+    for (const title of [m.recipe_review_current(), m.recipe_review_statement()]) {
+      canvas.getByRole('button', { name: title }).focus();
+      await userEvent.keyboard('{Enter}');
+      await expect(canvas.getByRole('heading', { level: 2, name: title })).toHaveFocus();
+      await expect(field.getByRole('textbox', { name: m.correction_value() })).toHaveValue('200 g lentils');
+    }
   },
 };
 export const Concealed: Story = { args: { correction: true, scenario: 'concealed' } };
@@ -564,8 +578,10 @@ const exerciseRecipeFamily: NonNullable<Story['play']> = async ({ canvasElement,
   await expect(add).toHaveFocus();
   await userEvent.keyboard('{Enter}');
   const ownField = createRegion.querySelector('section')!;
-  const suppliedLabel = pickText(fixture.release.properties[property]!.labels, getLocale()).text;
-  const heading = correction.getAllByRole('heading', { name: suppliedLabel, level: 2 })[0]!;
+  const suppliedLabel = pickText(fixture.release.properties[property]!.labels, getLocale())
+    .text.trim()
+    .replace(/\s+/gu, ' ');
+  const heading = correction.getAllByRole('heading', { name: suppliedLabel, level: 3 })[0]!;
   const current = heading.closest('section')!;
   const frame = heading.parentElement!;
   await expect(frame.classList.contains('isolate')).toBe(true);
@@ -574,7 +590,7 @@ const exerciseRecipeFamily: NonNullable<Story['play']> = async ({ canvasElement,
   const correct = within(current).getByRole('button', { name: m.recipe_correct() });
   await target(correct, current);
   await userEvent.click(correct);
-  const replacement = correction.getAllByRole('heading', { name: suppliedLabel, level: 2 }).at(-1)!.closest('section')!;
+  const replacement = correction.getAllByRole('heading', { name: suppliedLabel, level: 3 }).at(-1)!.closest('section')!;
   const field = within(replacement);
   const value = field.getByRole('textbox', { name: m.correction_value() });
   await expect(value).toHaveValue(familyValue);
@@ -595,7 +611,8 @@ const exerciseRecipeFamily: NonNullable<Story['play']> = async ({ canvasElement,
   for (const region of [createRegion, correctRegion]) {
     const canvasBounds = region.getBoundingClientRect();
     await expect(region.scrollWidth).toBeLessThanOrEqual(region.clientWidth + 1);
-    for (const title of region.querySelectorAll('h2')) {
+    const titles = within(region).getAllByRole('heading', { name: suppliedLabel, level: 3 });
+    for (const title of titles) {
       await expect(title.textContent).toContain('Complete supplied field name');
       await expect(title.scrollWidth).toBeLessThanOrEqual(title.clientWidth + 1);
       await expect(title.getBoundingClientRect().right).toBeLessThanOrEqual(canvasBounds.right + 1);

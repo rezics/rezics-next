@@ -7,7 +7,7 @@ import { m } from '../../paraglide/messages.js';
 import type { ChangeDetail, CurrentOperationsRead } from './subject-changes';
 
 const actionClassName =
-  'relative z-10 h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'relative z-10 h-auto min-h-11 min-w-11 max-w-full whitespace-normal [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 function currentReviewHref(pageHref: string | undefined, address: CurrentCandidateAddress) {
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -175,9 +175,9 @@ export function ChangeExplanation({
                 : m.changes_adopted_detail({}, o)}
       </p>
       {summary.kind === 'terms' && (
-        <dl className="space-y-2 text-sm" aria-label={m.changes_fields({}, o)}>
+        <dl className="divide-y divide-border text-sm" aria-label={m.changes_fields({}, o)}>
           {summary.fields.map((entry, index) => (
-            <div key={index}>
+            <div key={index} className="grid min-w-0 gap-1 py-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
               <dt className="text-muted-foreground">{field(entry.field)}</dt>
               <dd>
                 {entry.languages
@@ -194,13 +194,13 @@ export function ChangeExplanation({
         </p>
       )}
       {'context' in summary && summary.context && (
-        <dl className="space-y-2 text-sm">
+        <dl className="flex min-w-0 flex-wrap gap-x-3 text-sm">
           <dt className="text-muted-foreground">{m.context_title({}, o)}</dt>
           <dd>{summary.context === candidateContext ? m.context_global({}, o) : m.context_unnamed({}, o)}</dd>
         </dl>
       )}
       {reading && (
-        <section className="space-y-2 text-sm" aria-label={m.changes_current({}, o)}>
+        <section className="space-y-2 border-t border-border pt-4 text-sm" aria-label={m.changes_current({}, o)}>
           <h3 className="font-medium">{m.changes_current({}, o)}</h3>
           <p>
             {reading.decision === null
@@ -219,22 +219,26 @@ export function ChangeExplanation({
           )}
         </section>
       )}
-      {(summary.kind === 'candidate' || summary.kind === 'decision') && summary.candidate && summary.property && (
-        <section className="space-y-2" aria-label={m.changes_review_current({}, o)}>
-          <p className="text-sm text-muted-foreground">{m.changes_review_notice({}, o)}</p>
-          <CurrentReviewLink
-            pageHref={pageHref}
-            address={{
-              subject: detail.id,
-              property: summary.property,
-              candidate: summary.candidate,
-              context: summary.context ?? candidateContext,
-            }}
-            revision={revision}
-            onReviewCandidate={onReviewCandidate}
-          />
-        </section>
-      )}
+      {pageHref &&
+        onReviewCandidate &&
+        (summary.kind === 'candidate' || summary.kind === 'decision') &&
+        summary.candidate &&
+        summary.property && (
+          <section className="space-y-2" aria-label={m.changes_review_current({}, o)}>
+            <p className="text-sm text-muted-foreground">{m.changes_review_notice({}, o)}</p>
+            <CurrentReviewLink
+              pageHref={pageHref}
+              address={{
+                subject: detail.id,
+                property: summary.property,
+                candidate: summary.candidate,
+                context: summary.context ?? candidateContext,
+              }}
+              revision={revision}
+              onReviewCandidate={onReviewCandidate}
+            />
+          </section>
+        )}
       {summary.kind === 'adoption' && (
         <section className="space-y-2 text-sm" aria-label={m.changes_recorded({}, o)}>
           <h3 className="font-medium">{m.changes_recorded({}, o)}</h3>
@@ -268,20 +272,29 @@ export function ChangeExplanation({
               </li>
             ))}
           </ol>
-          <p className="text-sm text-muted-foreground">{m.changes_choose_candidate({}, o)}</p>
-          <p className="text-sm text-muted-foreground">{m.changes_review_notice({}, o)}</p>
+          {pageHref && onReviewCandidate && !!summary.selection?.length && (
+            <>
+              <p className="text-sm text-muted-foreground">{m.changes_choose_candidate({}, o)}</p>
+              <p className="text-sm text-muted-foreground">{m.changes_review_notice({}, o)}</p>
+            </>
+          )}
         </section>
       )}
-      <section className="space-y-2" aria-label={m.changes_correct_current({}, o)}>
-        <CurrentCorrectionAction
-          detail={detail}
-          revision={revision}
-          locale={locale}
-          pageHref={pageHref}
-          currentOperations={currentOperations}
-          onCorrectCurrent={onCorrectCurrent}
-        />
-      </section>
+      {pageHref && (
+        <section
+          className="space-y-2 border-t border-border pt-3 text-sm"
+          aria-label={m.changes_correct_current({}, o)}
+        >
+          <CurrentCorrectionAction
+            detail={detail}
+            revision={revision}
+            locale={locale}
+            pageHref={pageHref}
+            currentOperations={currentOperations}
+            onCorrectCurrent={onCorrectCurrent}
+          />
+        </section>
+      )}
     </div>
   );
 }

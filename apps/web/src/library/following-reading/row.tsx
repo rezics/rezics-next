@@ -46,7 +46,7 @@ export function FollowingReadingRow({
       data-follow-target={follow.targetId || undefined}
       data-follow-target-type={follow.targetType}
       data-following-selected={selected || undefined}
-      className={`px-3 sm:px-4 ${selected ? 'bg-accent/40' : ''}`}
+      className={`px-1 sm:px-3 ${selected ? 'bg-muted/60' : ''}`}
       title={title.text}
       {...(title.lang ? { titleLang: title.lang } : {})}
       {...(href ? { href } : {})}
@@ -76,8 +76,8 @@ export function FollowingReadingRow({
           {controls}
           <Button
             data-following-inspect=""
-
-            variant={selected ? 'secondary' : 'outline'}
+            className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere sm:min-h-9"
+            variant={selected ? 'secondary' : 'ghost'}
             disabled={disabled}
             aria-disabled={suspended || undefined}
             aria-expanded={selected}
@@ -94,7 +94,10 @@ export function FollowingReadingRow({
           <a
             href={href}
             aria-label={m.following_reading_open({ title: title.text })}
-            className={buttonVariants({ variant: 'outline' })}
+            className={buttonVariants({
+              variant: 'outline',
+              className: 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere sm:min-h-9',
+            })}
           >
             {m.following_reading_open_action()}
           </a>

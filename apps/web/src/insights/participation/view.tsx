@@ -2,7 +2,7 @@ import { ContentItem } from '@rezics/ui/content-item';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { ArrowLeftIcon, ChevronRightIcon, RefreshCwIcon } from 'lucide-react';
-import { useId } from 'react';
+import { useId, type MouseEvent } from 'react';
 import { useDiscoveryNavigation } from '../../community/realm-community/discovery-navigation';
 import { realmDiscussionsHref } from '../../community/realm-community/discussion-address';
 import { managementOrigin } from '../../community/realm-management/address';
@@ -12,6 +12,7 @@ import { getLocale, localizeHref } from '../../paraglide/runtime.js';
 import { ShellContextNavigation } from '../../shell/contextual-navigation';
 import { shellNavigationLinkClass } from '../../shell/navigation-view';
 import { PageHeading } from '../../shell/page-heading';
+import { WorkspaceSectionButton } from '../../shell/workspace-section';
 import { threadLocation } from '../../threads/thread-href';
 import type { Count, Period } from '../activity';
 import { participationHref, type Filters } from './address';
@@ -42,14 +43,30 @@ function count({ value, partial }: Count) {
 
 type Controls = { filters: Filters; onFilter: (filters: Filters) => void };
 
-function DiscussionList({ page, filters, onFilter }: Controls & { page: Observation }) {
+function DiscussionList({ page, filters, onFilter, busy }: Controls & { page: Observation; busy: boolean }) {
   const listId = useId();
   const { days, window } = filters;
   const { realmId, locale, cursor } = page.selection;
   const comparison = compareDiscussions(page, days);
   const selected = comparison[window];
+  const scale = selected.count.partial ? 0 : Math.max(comparison.current.count.value, comparison.previous.count.value);
   const paged = !!cursor || !!page.next;
   const dayLabel = new Intl.NumberFormat(locale, { style: 'unit', unit: 'day', unitDisplay: 'long' });
+
+  function change(event: MouseEvent, next: Filters) {
+    if (
+      busy ||
+      event.defaultPrevented ||
+      event.button ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey
+    )
+      return;
+    if (next.days !== days || next.window !== window) onFilter(next);
+  }
+
   return (
     <section aria-label={m.rw_activity_new()} className="min-w-0">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
@@ -61,10 +78,11 @@ function DiscussionList({ page, filters, onFilter }: Controls & { page: Observat
               type="button"
               className={control}
               aria-pressed={days === value}
+              aria-controls={listId}
+              disabled={busy}
+              focusableWhenDisabled
               variant={days === value ? 'secondary' : 'ghost'}
-              onClick={() => {
-                if (days !== value) onFilter({ ...filters, days: value });
-              }}
+              onClick={(event) => change(event, { ...filters, days: value })}
             >
               {dayLabel.format(Number(value))}
             </Button>
@@ -85,18 +103,26 @@ function DiscussionList({ page, filters, onFilter }: Controls & { page: Observat
               key={value}
               type="button"
               variant="ghost"
-              className="h-auto min-w-0 flex-col items-start justify-start gap-1 rounded-none border-0 border-b-2 border-transparent px-2 py-3 text-start whitespace-normal text-muted-foreground aria-pressed:border-primary aria-pressed:text-foreground sm:px-4"
+              className="h-auto min-w-0 flex-col items-stretch justify-start gap-1 rounded-none border-0 border-b-2 border-transparent px-2 py-3 text-start whitespace-normal text-muted-foreground aria-pressed:border-primary aria-pressed:text-foreground sm:px-4"
               aria-pressed={window === value}
               aria-controls={listId}
-              onClick={() => {
-                if (window !== value) onFilter({ ...filters, window: value });
-              }}
+              disabled={busy}
+              focusableWhenDisabled
+              onClick={(event) => change(event, { ...filters, window: value })}
             >
               <span>{value === 'current' ? m.rw_activity_recent() : m.rw_insights_previous()}</span>
-              <strong className="max-w-full text-xl font-semibold tracking-tight wrap-anywhere tabular-nums sm:text-2xl">
+              <strong className="text-2xl font-semibold tracking-tight wrap-anywhere text-foreground tabular-nums sm:text-3xl">
                 {count(summary.count)}
               </strong>
-              <span className="text-xs leading-5 font-normal sm:text-sm">{range(summary.period)}</span>
+              {scale > 0 && (
+                <span aria-hidden="true" className="my-1 block h-1.5 overflow-hidden rounded-full bg-muted">
+                  <span
+                    className="block h-full rounded-full bg-foreground"
+                    style={{ width: (100 * summary.count.value) / scale + '%' }}
+                  />
+                </span>
+              )}
+              <span className="text-xs leading-5 font-normal tabular-nums sm:text-sm">{range(summary.period)}</span>
             </Button>
           );
         })}
@@ -220,9 +246,12 @@ export function ParticipationView({ owner, realmId, result, busy, current, filte
               <span className="min-w-0 font-medium">{page.title}</span>
             </div>
           )}
-          <PageHeading tabIndex={-1} data-history-return-heading data-discovery-heading="activity">
-            {m.rw_activity_title()}
-          </PageHeading>
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <PageHeading tabIndex={-1} data-history-return-heading data-discovery-heading="activity">
+              {m.rw_activity_title()}
+            </PageHeading>
+            {page && <WorkspaceSectionButton compact label={m.rw_realm_manage()} current={m.rw_activity_title()} />}
+          </div>
           {page && (
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
               <p className={subtle}>{m.rw_insights_checked({ time: time(page.observedAt) })}</p>
@@ -251,6 +280,7 @@ export function ParticipationView({ owner, realmId, result, busy, current, filte
           <div onClick={navigation.visit} onAuxClick={navigation.guard} onContextMenu={navigation.guard}>
             <DiscussionList
               page={page}
+              busy={busy}
               filters={applied}
               onFilter={(next) => {
                 if (current()) onFilter(next);

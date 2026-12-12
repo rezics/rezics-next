@@ -105,6 +105,7 @@ test('inspection retry retains one frozen selection and leaves the list frontier
   const edit = async (selector: string, value: string) =>
     act(async () => {
       const field = host.querySelector(selector)!;
+      field.closest('details')!.open = true;
       const prototype =
         field.tagName === 'TEXTAREA' ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype;
       Object.getOwnPropertyDescriptor(prototype, 'value')!.set!.call(field, value);
@@ -137,6 +138,7 @@ test('inspection retry retains one frozen selection and leaves the list frontier
     });
     await click(m.realm_bans_next());
     const field = host.querySelector<HTMLInputElement>('input[maxlength="36"]')!;
+    field.closest('details')!.open = true;
     await act(async () => {
       Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(field, accountId);
       field.dispatchEvent(new window.Event('input', { bubbles: true }));
@@ -205,7 +207,10 @@ test('inspection retry retains one frozen selection and leaves the list frontier
     expect(exactWrites).toHaveLength(2);
     expect(exactWrites[1]).toEqual(exactWrites[0]);
     expect(exactWrites.every(Object.isFrozen)).toBe(true);
-    expect(host.querySelector('[data-slot="realm-ban-outcome"]')?.textContent).toContain(m.realm_bans_lifted());
+    const exactReceipt = host.querySelector('[data-slot="realm-ban-outcome"]')!;
+    expect(exactReceipt.querySelector('h3')?.textContent).toBe(m.realm_bans_details_lifted_heading());
+    expect(exactReceipt.textContent).toContain(m.realm_bans_receipt_previous());
+    expect(exactReceipt.textContent).not.toContain(m.realm_bans_lifted());
 
     const writes: BanWriteInput[] = [];
     let accepted: BanWriteResult = { ok: true, action: 'unban', accountId };

@@ -1,3 +1,4 @@
+import { workSectionTarget } from '../../catalogue/work-sections';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../../paraglide/messages.js';
 import { subjectHref } from '../../../subject/load-subject';
@@ -6,9 +7,10 @@ import { validConceptCursor, type ConceptHierarchyRow } from '../../catalogue/so
 import { conceptVisitHistoryLimit } from './navigation';
 import type { ConceptVisit } from './visit';
 
-export const actionClass = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]';
+export const actionClass =
+  'h-auto min-h-11 md:pointer-fine:min-h-8 max-w-full whitespace-normal [overflow-wrap:anywhere]';
 export const linkClass =
-  'inline-flex max-w-full items-center whitespace-normal underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'inline-flex min-h-11 md:pointer-fine:min-h-8 max-w-full items-center whitespace-normal underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 export function HierarchyLinks({
   rows,
@@ -22,14 +24,14 @@ export function HierarchyLinks({
   hrefFor?: ((href: string, row: ConceptHierarchyRow) => string) | undefined;
 }) {
   return (
-    <ul className="list-disc space-y-1 pl-5">
+    <ul className="min-w-0 divide-y divide-border">
       {rows.map((row) => {
         const base = row.conceptPage
           ? catalogueEntries.concepts({ id: row.id, label: row.label, locale }).href
           : subjectHref({ id: row.id, label: row.label }, locale).href;
         const href = hrefFor?.(base, row) ?? (returnTo ? `${base}?${new URLSearchParams({ returnTo })}` : base);
         return (
-          <li key={`${row.direction}:${row.id}`} data-concept-hierarchy-row={row.id}>
+          <li className="min-w-0 py-2" key={`${row.direction}:${row.id}`} data-concept-hierarchy-row={row.id}>
             <a className={linkClass} href={href} lang={row.lang ?? undefined}>
               {row.label}
             </a>
@@ -84,8 +86,16 @@ export function ConceptHierarchy({
   const oversizedCursor = hierarchy?.next !== null && !validConceptCursor(hierarchy?.next ?? undefined);
   const canPage = hierarchy?.state === 'available' || hierarchy?.state === 'lagging';
   return (
-    <section className="space-y-3" aria-labelledby="concept-narrower-heading" aria-busy={visit.busy}>
-      <h2 id="concept-narrower-heading" tabIndex={-1} className="font-sans text-lg font-semibold">
+    <section
+      className="min-w-0 space-y-3 border-t border-border pt-4"
+      aria-labelledby="concept-narrower-heading"
+      aria-busy={visit.busy}
+    >
+      <h2
+        id="concept-narrower-heading"
+        tabIndex={-1}
+        className={`${workSectionTarget} font-sans text-lg font-semibold`}
+      >
         {m.concept_explore_narrower({}, o)}
       </h2>
       {visit.failed ? (

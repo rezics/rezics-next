@@ -1,3 +1,4 @@
+import { chooseSelect } from './select-interaction';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
@@ -56,15 +57,16 @@ test('permission filtering, review, and confirmation preserve exact native actio
     await act(async () => root.render(<ResourceAccessPage initial={{ status: 'ready', page }} io={io} />));
     const row = within(canvas.getByRole('heading', { level: 3, name: 'Aki' }).closest('li')!);
     await click(m.access_grant_actions(), row);
-    await act(async () =>
-      user.click(within(window.document.body as unknown as HTMLElement).getByText(m.access_edit_grant())),
-    );
+    const command = await within(document.body).findByText(m.access_edit_grant(), {
+      selector: '[role="menuitem"], button',
+    });
+    await act(async () => user.click(command));
 
-    const permission = canvas.getByLabelText(m.access_action());
+    let permission = canvas.getByLabelText(m.access_action());
     const filter = canvas.getByLabelText(m.access_search_permissions());
-    await act(async () => user.selectOptions(permission, 'context:adopt'));
+    await chooseSelect(permission, /context:adopt/);
     await act(async () => user.type(filter, 'accept'));
-    expect((permission as HTMLSelectElement).value).toBe('context:adopt');
+    expect(permission.textContent).toContain('context:adopt');
     expect(io.save).not.toHaveBeenCalled();
     await act(async () =>
       fireEvent.change(canvas.getByLabelText(m.access_ends()), { target: { value: '2027-01-01T12:30' } }),
@@ -83,11 +85,13 @@ test('permission filtering, review, and confirmation preserve exact native actio
     expect(io.save).not.toHaveBeenCalled();
 
     await click(m.access_review_edit());
-    expect((permission as HTMLSelectElement).value).toBe('context:adopt');
+    permission = canvas.getByLabelText(m.access_action());
+    expect(permission.textContent).toContain('context:adopt');
     expect((canvas.getByLabelText(m.access_ends()) as HTMLInputElement).value).toBe('2027-01-01T12:30');
-    await act(async () => user.selectOptions(permission, 'context:accept'));
+    await chooseSelect(permission, /context:accept/);
     expect(canvas.queryByRole('button', { name: m.access_review_confirm() })).toBeNull();
-    await act(async () => user.selectOptions(permission, 'context:adopt'));
+    await act(async () => user.clear(canvas.getByLabelText(m.access_search_permissions())));
+    await chooseSelect(permission, /context:adopt/);
     await click(m.access_review_title());
     review = canvas.getByRole('region', { name: m.access_review_title() });
     await click(m.access_review_confirm(), within(review));
@@ -100,9 +104,9 @@ test('permission filtering, review, and confirmation preserve exact native actio
     });
 
     await click(m.access_add_grant());
-    await act(async () => user.selectOptions(canvas.getByLabelText(m.access_recipient()), 'active_accounts'));
-    await act(async () => user.selectOptions(canvas.getByLabelText(m.access_grant_kind()), 'direct'));
-    await act(async () => user.selectOptions(canvas.getByLabelText(m.access_action()), 'context:accept'));
+    await chooseSelect(canvas.getByLabelText(m.access_recipient()), m.access_active_accounts());
+    await chooseSelect(canvas.getByLabelText(m.access_grant_kind()), m.access_direct_action());
+    await chooseSelect(canvas.getByLabelText(m.access_action()), /context:accept/);
     await click(m.access_review_title());
     review = canvas.getByRole('region', { name: m.access_review_title() });
     expect(within(review).getAllByText(m.access_active_accounts()).length).toBeGreaterThan(0);
@@ -218,6 +222,9 @@ test('installed governance, author, and ballot roles show their returned expansi
       await act(async () => root.render(<ResourceAccessPage initial={{ status: 'ready', page }} io={io} />));
       const row = within(canvas.getByRole('heading', { level: 3, name: 'Aki' }).closest('li')!);
       expect(row.getAllByText(item.label).length).toBeGreaterThan(0);
+      const summary = row.getByText(m.access_review_expansion(), { exact: false, selector: 'summary' });
+      await act(async () => summary.click());
+      expect(summary.closest('details')!.open).toBe(true);
       for (const action of item.actions) expect(row.getByText(action, { selector: 'code' })).toBeTruthy();
       if (item.role === 'platform.governance')
         expect(row.getByText(m.access_permission_account_suspend())).toBeTruthy();
@@ -259,13 +266,16 @@ test('a native conflict refreshes the visible row and requires a fresh review', 
   const editCurrent = async () => {
     const row = within(canvas.getByRole('heading', { level: 3, name: 'Aki' }).closest('li')!);
     await click(m.access_grant_actions(), row);
-    await act(async () => user.click(within(window.document.body).getByText(m.access_edit_grant())));
+    const command = await within(document.body).findByText(m.access_edit_grant(), {
+      selector: '[role="menuitem"], button',
+    });
+    await act(async () => user.click(command));
     return canvas.getByLabelText(m.access_action());
   };
   try {
     await act(async () => root.render(<ResourceAccessPage initial={{ status: 'ready', page }} io={io} />));
     const permission = await editCurrent();
-    await act(async () => user.selectOptions(permission, 'context:adopt'));
+    await chooseSelect(permission, /context:adopt/);
     await click(m.access_review_title());
     await click(m.access_review_confirm(), within(canvas.getByRole('region', { name: m.access_review_title() })));
     expect(canvas.getByRole('status').textContent).toBe(m.access_conflict());
@@ -273,7 +283,7 @@ test('a native conflict refreshes the visible row and requires a fresh review', 
     expect(saves).toHaveLength(1);
 
     const currentPermission = await editCurrent();
-    await act(async () => user.selectOptions(currentPermission, 'context:accept'));
+    await chooseSelect(currentPermission, /context:accept/);
     await click(m.access_review_title());
     const review = canvas.getByRole('region', { name: m.access_review_title() });
     expect(within(review).getByText(m.access_permission_context_accept())).toBeTruthy();
@@ -325,12 +335,18 @@ test('removal review names the exact direct permission or returned role bundle b
       await act(async () => root.render(<ResourceAccessPage initial={{ status: 'ready', page }} io={io} />));
       const row = within(canvas.getByRole('heading', { level: 3, name: 'Aki' }).closest('li')!);
       await act(async () => user.click(row.getByRole('button', { name: m.access_grant_actions() })));
-      await act(async () => user.click(within(window.document.body).getByText(m.access_revoke())));
+      const command = await within(document.body).findByText(m.access_revoke(), {
+        selector: '[role="menuitem"], button',
+      });
+      await act(async () => user.click(command));
       const dialog = within(within(window.document.body as unknown as HTMLElement).getByRole('alertdialog'));
       expect(
         dialog.getAllByText(item.kind === 'role' ? m.access_named_role() : m.access_direct_action()).length,
       ).toBeGreaterThan(0);
       for (const action of item.actions) expect(dialog.getByText(action, { selector: 'code' })).toBeTruthy();
+      expect(dialog.getByText(m.access_identity_resource_id())).toBeTruthy();
+      expect(dialog.getByText(m.access_identity_subject_id())).toBeTruthy();
+      expect(dialog.getByText(m.access_acting_as({ name: 'Mira' }))).toBeTruthy();
       expect(saves).toHaveLength(0);
       await act(async () => user.click(dialog.getByRole('button', { name: m.access_revoke() })));
       expect(saves[0]).toMatchObject({
@@ -366,10 +382,14 @@ test('returned nondelegable roles are disabled and cannot enter a review or disp
   try {
     await act(async () => root.render(<ResourceAccessPage initial={{ status: 'ready', page }} io={io} />));
     await act(async () => user.click(canvas.getByRole('button', { name: m.access_add_grant() })));
-    await act(async () => user.selectOptions(canvas.getByLabelText(m.access_recipient()), 'active_accounts'));
-    const role = canvas.getByLabelText(m.access_role()) as HTMLSelectElement;
-    expect(role.querySelector('option[value="semantic.context.owner"]')?.disabled).toBe(true);
-    await act(async () => fireEvent.change(role, { target: { value: 'semantic.context.owner' } }));
+    await chooseSelect(canvas.getByLabelText(m.access_recipient()), m.access_active_accounts());
+    expect(canvas.getByLabelText(m.access_action()).textContent).toContain('context:accept');
+    await chooseSelect(canvas.getByLabelText(m.access_grant_kind()), m.access_named_role());
+    const role = canvas.getByLabelText(m.access_role());
+    await act(async () => role.click());
+    const option = within(document.body).getByRole('option', { name: /semantic.context.owner/ });
+    expect(option.getAttribute('aria-disabled')).toBe('true');
+    await act(async () => user.keyboard('{Escape}'));
     await act(async () => user.click(canvas.getByRole('button', { name: m.access_review_title() })));
     expect(canvas.getByRole('alert').textContent).toBe(m.access_form_invalid());
     expect(canvas.queryByRole('button', { name: m.access_review_confirm() })).toBeNull();

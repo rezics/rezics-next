@@ -8,7 +8,7 @@ import { ImportAction } from '../../features/import-review/controls';
 
 export function MalUploadForm({
   busy,
-  disabled,
+  disabled = false,
   onUpload,
 }: {
   busy: boolean;
@@ -16,16 +16,11 @@ export function MalUploadForm({
   onUpload: (xml: string) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
-  const { edit, read, readFailed } = useImportFileReader();
+  const { edit, read, failure } = useImportFileReader(MAL_UPLOAD_BYTES, m.library_mal_too_large());
   async function submit() {
     if (busy || disabled) return;
     edit();
     const file = input.current?.files?.[0];
-    if (!file) return;
-    if (file.size > MAL_UPLOAD_BYTES) {
-      onUpload('');
-      return;
-    }
     await read(file, onUpload);
   }
   return (
@@ -55,7 +50,8 @@ export function MalUploadForm({
           onChange={edit}
           accept=".xml,text/xml,application/xml"
           disabled={busy || disabled}
-          error={readFailed ? m.library_vndb_file_read_error() : undefined}
+          aria-required
+          {...(failure ? { error: failure } : {})}
         />
       </ImportUploadPanel>
     </form>

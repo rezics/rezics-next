@@ -11,7 +11,7 @@ import {
 import type { BuiltinCollectionRecord } from '../src/library/builtin-collections';
 import type { LibraryPin, LibraryPinsRead } from '../src/library/pins-read';
 import { m } from '../src/paraglide/messages.js';
-import { getLocale, locales, setLocale } from '../src/paraglide/runtime.js';
+import { getLocale, locales, overwriteGetLocale } from '../src/paraglide/runtime.js';
 import collectionRecording from '../src/kernel/recorded/library-collection.json';
 import { libraryNavigation } from '../src/library/navigation';
 
@@ -143,10 +143,10 @@ test('only an explicit pin promotes a state Collection, and an unavailable pin c
 });
 
 test('Shared Library selector accessible name includes actual selected visible title without losing navigation focus or private pin semantics', () => {
-  const previousLocale = getLocale();
+  const previousLocale = getLocale;
   try {
     for (const locale of locales) {
-      setLocale(locale, { reload: false });
+      overwriteGetLocale(() => locale);
       const collection = collectionRecording.collection;
       const cases: { current: LibraryDestination; collections: BuiltinCollectionRecord[]; title: string }[] = [
         { current: 'tracked', collections: [], title: m.library_nav_tracked_entries() },
@@ -165,12 +165,12 @@ test('Shared Library selector accessible name includes actual selected visible t
           createElement(LibraryNavigation, { current, collections, locale, pins: { state: 'closed' } }),
         );
         expectSelectorName(html, typeof current === 'object' ? title : m.library_more());
-        if (typeof current === 'string') expect(html).toContain(title);
+        if (typeof current === 'string') expect(html).toContain(renderToStaticMarkup(title));
         expect(html.match(/<button\b/g)).toHaveLength(1);
       }
     }
   } finally {
-    setLocale(previousLocale, { reload: false });
+    overwriteGetLocale(previousLocale);
   }
 });
 
@@ -215,7 +215,7 @@ test('selected overflow and unavailable pins retain actual titles, current desti
 });
 
 test('Collection overflow keeps every real Library destination and unavailable pin without adding a mutation', () => {
-  const previousLocale = getLocale();
+  const previousLocale = getLocale;
   const pins: LibraryPinsRead = {
     state: 'loaded',
     revision: 17,
@@ -235,7 +235,7 @@ test('Collection overflow keeps every real Library destination and unavailable p
   const before = structuredClone({ pins, collections });
   try {
     for (const locale of locales) {
-      setLocale(locale, { reload: false });
+      overwriteGetLocale(() => locale);
       const current = { collectionId: collectionRecording.collection.id };
       const { primary, pinned, tools, overflow } = libraryNavigationEntries(current, pins, collections, locale);
       const entries = libraryNavigationMenuEntries(current, pins, collections, locale);
@@ -265,31 +265,31 @@ test('Collection overflow keeps every real Library destination and unavailable p
       ]);
       expect(
         renderToStaticMarkup(createElement(LibraryNavigationNotice, { pins: { state: 'unavailable' } })),
-      ).toContain(m.library_pin_read_failed());
+      ).toContain(renderToStaticMarkup(m.library_pin_read_failed()));
       expect(renderToStaticMarkup(createElement(LibraryNavigationNotice, { pins: { state: 'preparing' } }))).toContain(
-        m.library_navigation_loading(),
+        renderToStaticMarkup(m.library_navigation_loading()),
       );
       expect(renderToStaticMarkup(createElement(LibraryNavigationNotice, { pins: { state: 'denied' } }))).toContain(
-        m.library_pin_denied(),
+        renderToStaticMarkup(m.library_pin_denied()),
       );
       expect(
         renderToStaticMarkup(
           createElement(LibraryNavigationNotice, { pins: { state: 'closed', platformClosed: true } }),
         ),
-      ).toContain(m.library_subject_closed());
+      ).toContain(renderToStaticMarkup(m.library_subject_closed()));
     }
     expect({ pins, collections }).toEqual(before);
   } finally {
-    setLocale(previousLocale, { reload: false });
+    overwriteGetLocale(previousLocale);
   }
 });
 
 test('navigation notices keep pin precedence and distinguish empty, preparing and unavailable reads in every locale', () => {
-  const previousLocale = getLocale();
+  const previousLocale = getLocale;
   const empty: LibraryPinsRead = { state: 'loaded', revision: 0, next: null, pins: [] };
   try {
     for (const locale of locales) {
-      setLocale(locale, { reload: false });
+      overwriteGetLocale(() => locale);
       const cases: [Parameters<typeof LibraryNavigationNotice>[0], string | null][] = [
         [{ pins: empty }, null],
         [{ pins: { state: 'closed' } }, null],
@@ -317,6 +317,6 @@ test('navigation notices keep pin precedence and distinguish empty, preparing an
       }
     }
   } finally {
-    setLocale(previousLocale, { reload: false });
+    overwriteGetLocale(previousLocale);
   }
 });

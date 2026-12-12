@@ -1,4 +1,5 @@
 import type { CompositionDocument, View } from '@rezics/composition';
+import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { useLocation, useRouter, notFound } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
@@ -61,6 +62,7 @@ import { locales } from '../paraglide/runtime.js';
 import { useSession } from '../session/query';
 import { zoneLabel, zonePageTitle, zoneRouteHeading } from './zone-title';
 import { zoneRouteHref } from './destinations';
+import { ZoneReaderPath } from './reader-path';
 import { zoneNavigationDestinations } from './navigation';
 import { PageSectionLinkContext } from '../features/pages/layout';
 import { CatalogueContextExpected } from '../features/pages/catalogue-list-context/secondary';
@@ -73,6 +75,7 @@ export function ZoneShell({
   zone,
   locale,
   route = '',
+  directory = false,
   subjectTitle,
   returnTo,
   menu,
@@ -85,6 +88,7 @@ export function ZoneShell({
   zone: ZonePublic;
   locale: string;
   route?: string;
+  directory?: boolean;
   subjectTitle?: string;
   returnTo?: { href: string; label: string };
   menu?: SecondaryMenu;
@@ -160,20 +164,18 @@ export function ZoneShell({
   if (subjectTitle || route) trail.push({ label: subjectTitle ?? zoneRouteHeading(route, locale) });
   return (
     <div data-zone-shell className="min-w-0">
+      {!subjectTitle && <ZoneReaderPath locale={locale} directory={directory} />}
       <SecondaryNavigation
         trail={authoredTrail ?? trail}
+        showBreadcrumbs={!authoredTrail && !subjectTitle && trail.length > 2}
         branding={identity}
         {...(trailLabel ? { trailLabel } : {})}
         {...(zone.headerMode ? { headerMode: zone.headerMode } : {})}
         menu={currentMenu}
-        {...(!subjectTitle
+        {...(!subjectTitle && home
           ? {
               actions: (
-                <ResourceMoreActions
-                  target={{ kind: 'zone', id: zone.id }}
-                  canonicalHref={zoneRouteHref(locale, zone.id)}
-                  outlinedTrigger
-                />
+                <ResourceMoreActions target={{ kind: 'zone', id: zone.id }} canonicalHref={home} outlinedTrigger />
               ),
             }
           : {})}
@@ -296,6 +298,7 @@ export function ZoneReadBoundary({
           automaticContinuations: 0,
           retrying: false,
         };
+  useLoadingFeedback(current.retrying);
   const outcome = current.outcome;
   const kind = outcome.kind;
   const continuation = current.continuation;
@@ -642,7 +645,17 @@ export function ZoneComposedPage({
               </ZoneGeoClusterContext.Provider>
             </CatalogueContextExpected.Provider>
           );
-          return books ? <BookPage context={books}>{content}</BookPage> : content;
+          if (books) return <BookPage context={books}>{content}</BookPage>;
+          return (
+            <>
+              {content}
+              {merged.content.length === 0 && (
+                <p role="status" className="max-w-prose py-5 text-base leading-7 text-muted-foreground">
+                  {m.rw_zones_empty_page()}
+                </p>
+              )}
+            </>
+          );
         }}
       </ZonePageSurface>
     </ZoneShell>

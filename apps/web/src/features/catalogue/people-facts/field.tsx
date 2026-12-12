@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Input } from '@rezics/ui/shadcn/input';
-import { buttonVariants } from '@rezics/ui/shadcn/button';
+import { Button } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../../../paraglide/messages.js';
 import { ProfileFact, type ProfileReading } from '../person-reader/reader';
@@ -8,10 +8,7 @@ import type { PersonField } from '../person-reader/model';
 import { factFieldAnchor, factVisitBounds } from './model';
 import { factControl, useFactVisit } from './visit';
 
-const factButton = cn(
-  buttonVariants({ variant: 'outline' }),
-  'h-auto min-h-7 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]',
-);
+const factButton = 'h-auto min-h-10 max-w-full whitespace-normal [overflow-wrap:anywhere]';
 
 /** Read only visible assertion text: closed evidence and unrevealed spoilers never enter a filter. */
 function displayedText(node: Node): string {
@@ -24,12 +21,21 @@ function displayedText(node: Node): string {
   return Array.from(node.childNodes, displayedText).join(' ');
 }
 
-export function PeopleFactField({ field, reading }: { field: PersonField; reading: ProfileReading }) {
+export function PeopleFactField({
+  field,
+  reading,
+  singleLabel = false,
+}: {
+  field: PersonField;
+  reading: ProfileReading;
+  singleLabel?: boolean;
+}) {
   const visit = useFactVisit();
   const [offset, setOffset] = useState(0);
   const [filter, setFilter] = useState('');
   const [matches, setMatches] = useState<ReadonlySet<string>>();
   const list = useRef<HTMLUListElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const o = { locale: reading.locale as never };
   const expanded = visit?.expanded === field.id;
   const admitted = visit?.projection?.fields[field.id];
@@ -41,15 +47,20 @@ export function PeopleFactField({ field, reading }: { field: PersonField; readin
   function move(next: number) {
     reset();
     setOffset(next);
+    heading.current?.focus();
   }
   const absence = reading.public.subject.resolution[field.id];
   return (
-    <section className="min-w-0 space-y-3" data-slot="people-fact-field">
+    <section className="min-w-0 space-y-1" data-slot="people-fact-field">
       <h4
+        ref={heading}
         id={factFieldAnchor(field.id)}
         tabIndex={-1}
         lang={field.label.lang ?? undefined}
-        className="font-medium focus-visible:outline-2 focus-visible:outline-ring"
+        className={cn(
+          'scroll-mt-24 text-sm font-medium text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring',
+          singleLabel && 'sr-only focus:not-sr-only',
+        )}
       >
         {field.label.text || m.subject_value_unlabelled({}, o)}
       </h4>
@@ -65,13 +76,31 @@ export function PeopleFactField({ field, reading }: { field: PersonField; readin
                 ? m.people_facts_suppressed({}, o)
                 : absence === 'unresolved'
                   ? m.people_facts_unresolved({}, o)
-                  : m.people_biography_absent({}, o)}
+                  : reading.release.properties[field.id]?.datatype === 'document'
+                    ? m.people_biography_absent({}, o)
+                    : m.facts_no_value({}, o)}
             </p>
           )}
+          {admitted && admitted.length > 1 && (
+            <Button
+              type="button"
+              variant="link"
+              className={factControl}
+              aria-expanded={expanded}
+              disabled={visit?.inspecting}
+              onClick={() => {
+                reset();
+                setOffset(0);
+                visit?.expand(expanded ? undefined : field.id);
+              }}
+            >
+              {expanded ? m.people_facts_collapse({}, o) : m.people_facts_browse({}, o)}
+            </Button>
+          )}
           {expanded && admitted && (
-            <div className="space-y-2">
-              <p className="text-sm text-muted-foreground">{m.people_facts_scope({}, o)}</p>
-              <label className="block space-y-1">
+            <div className="grid min-w-0 items-end gap-2 py-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+              <p className="text-sm text-muted-foreground sm:col-span-full">{m.people_facts_scope({}, o)}</p>
+              <label className="block min-w-0 space-y-1 text-sm font-medium">
                 <span>{m.people_facts_filter({}, o)}</span>
                 <Input
                   disabled={visit?.inspecting}
@@ -103,15 +132,21 @@ export function PeopleFactField({ field, reading }: { field: PersonField; readin
                   }}
                 />
               </label>
-              <button type="button" className={factButton} disabled={visit?.inspecting} onClick={reset}>
+              <Button
+                variant="outline"
+                type="button"
+                className={factButton}
+                disabled={visit?.inspecting}
+                onClick={reset}
+              >
                 {m.people_facts_reset({}, o)}
-              </button>
+              </Button>
               {matches?.size === 0 && <p role="status">{m.people_facts_empty({}, o)}</p>}
             </div>
           )}
           <ul
             ref={list}
-            className="space-y-4"
+            className="divide-y divide-border/70"
             data-slot="people-fact-window"
             data-window-active={expanded ? 'true' : undefined}
           >
@@ -119,60 +154,36 @@ export function PeopleFactField({ field, reading }: { field: PersonField; readin
               <li
                 key={statement.id}
                 data-statement={statement.id}
-                hidden={!!matches && !matches.has(statement.id)}
-                className="min-w-0"
+                hidden={expanded && !!matches && !matches.has(statement.id)}
+                className="min-w-0 py-3 first:pt-0 last:pb-0"
               >
                 <ProfileFact statement={statement} reading={reading} />
               </li>
             ))}
           </ul>
-          {expanded && admitted ? (
+          {expanded && admitted && admitted.length > factVisitBounds.rows && (
             <nav aria-label={m.people_facts_window({}, o)} className="flex flex-wrap gap-3">
-              <button
+              <Button
+                variant="outline"
                 type="button"
                 className={factButton}
                 disabled={visit?.inspecting || offset === 0}
                 onClick={() => move(Math.max(0, offset - factVisitBounds.rows))}
               >
                 {m.people_facts_previous({}, o)}
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="outline"
                 type="button"
                 className={factButton}
                 disabled={visit?.inspecting || offset + factVisitBounds.rows >= admitted.length}
                 onClick={() => move(offset + factVisitBounds.rows)}
               >
                 {m.people_facts_next({}, o)}
-              </button>
-              <button
-                type="button"
-                className={factButton}
-                disabled={visit?.inspecting}
-                onClick={() => {
-                  reset();
-                  setOffset(0);
-                  visit?.expand(undefined);
-                }}
-              >
-                {m.people_facts_collapse({}, o)}
-              </button>
+              </Button>
             </nav>
-          ) : visit?.projection ? (
-            <button
-              type="button"
-              className={factButton}
-              disabled={visit?.inspecting}
-              onClick={() => {
-                reset();
-                setOffset(0);
-                visit.expand(field.id);
-              }}
-            >
-              {m.people_facts_browse({}, o)}
-            </button>
-          ) : (
-            <p role="status">{m.people_facts_unavailable({}, o)}</p>
           )}
+          {!visit?.projection && <p role="status">{m.people_facts_unavailable({}, o)}</p>}
           {(!expanded || !admitted) && field.more && (
             <p className="text-sm text-muted-foreground">{m.people_facts_overflow({}, o)}</p>
           )}

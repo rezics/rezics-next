@@ -91,7 +91,13 @@ async function expectAnonymousDirectoryDocument(
     expect(directory?.querySelector('h1')?.textContent, `${path} directory heading`).toBe(
       m.zone_directory_heading({}, { locale }),
     );
-    expect(directory?.querySelector('select')?.value).toBe(filter?.primaryLanguage ?? '');
+    const form = directory?.querySelector('form[method="get"]');
+    expect(form?.getAttribute('action')).toBe(`/${locale}/zones`);
+    const language = form?.querySelector('select');
+    expect(language?.getAttribute('name')).toBe('primaryLanguage');
+    expect(language?.value).toBe(filter?.primaryLanguage ?? '');
+    expect(form?.querySelector('button[type="submit"]')).toBeTruthy();
+    expect(form?.querySelector('[name="cursor"], [name="directoryCursor"]')).toBeNull();
     const card = directory?.querySelector(entryLink(id))?.closest('[role="article"]');
     if (filter?.listed === false) {
       expect(card, `${path} must exclude a translation without this primary language`).toBeFalsy();

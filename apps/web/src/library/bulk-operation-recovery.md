@@ -51,6 +51,11 @@ replaces or settles a restore command. Preparation and sending block movement. R
 restore automatically. Revisited targets use current authorized deletion evidence and the existing exact preparation;
 expired evidence retains its expired meaning. Applied outcomes and counts alone never authorize Undo.
 
+An authorized removal report links to its Undo reader. That link sends no restore. The last admitted window
+stays visible during movement and transient read failure, with new restore preparation disabled until a successful
+read. Denial and expiry clear native evidence. Independently captured attempts retain their own authority and
+retry lifetime. A visible receipt loses its Undo action at its original deadline, even on an idle page.
+
 Each read activation performs one operation GET and one native outcomes GET with limit twenty, without prefetch,
 refill or hydration. Deliberate preparation uses the existing session authorization, one exposure GET and the same
 bounded operation/outcomes read; it seals credentials and creates one request key. Restore retains existing session/credential authorization and one native restore POST (an occupied result may
