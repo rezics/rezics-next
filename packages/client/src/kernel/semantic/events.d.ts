@@ -17,6 +17,7 @@ export declare const LINK_KEYS_CHANGED: 'com.rezics.semantic.links.keys-changed.
 export declare const LINKS_VISIBILITY_CHANGED: 'com.rezics.semantic.links.visibility-changed.v1';
 export declare const LINKS_PROJECTED: 'com.rezics.semantic.links.projected.v1';
 export declare const RELATION_PUBLICATION_PROGRESS: 'com.rezics.semantic.relation-publication.progress.v1';
+export declare const IDENTITY_PUBLIC_CAPTURE_PROGRESS: 'com.rezics.semantic.identity-public-capture.progress.v1';
 export declare const IDENTITY_SCOPE_RETIREMENT: 'com.rezics.semantic.identity-scope.retirement.v1';
 export declare const IDENTITY_SCOPE_NATIVE_ASSOCIATED: 'com.rezics.semantic.identity-scope.native-associated.v1';
 export declare const IDENTITY_SCOPE_DIRECTORY_ENROLLED: 'com.rezics.semantic.identity-scope.directory-enrolled.v1';
@@ -68,6 +69,11 @@ export declare const SEMANTIC_EVENTS: {
         after: Type.TInteger;
         limit: Type.TInteger;
         unannouncedOnly: Type.TOptional<Type.TLiteral<true>>;
+    }>;
+    readonly "com.rezics.semantic.identity-public-capture.progress.v1": Type.TObject<{
+        captureId: Type.TString;
+        version: Type.TString;
+        phase: Type.TUnion<[Type.TLiteral<"opened">, Type.TLiteral<"exported">, Type.TLiteral<"advanced">, Type.TLiteral<"completed">]>;
     }>;
     readonly "com.rezics.semantic.identity-scope.retirement.v1": Type.TObject<{
         sourceKey: Type.TString;

@@ -1,3 +1,8 @@
+import type { ExtensionRelease } from '@rezics/launcher-contract/registry';
+import type { AccessCheck } from '../request/access.ts';
+import extensionStatus from './extension-status.sql';
+import extensionHistory from './extension-history.sql';
+import reportList from './report-list.sql';
 import type { Pool, PoolClient } from 'pg';
 import { AccessUnavailableError, throwAccessUnavailable } from '../access/unavailable.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
@@ -38,13 +43,19 @@ type ReleaseRow = {
   provenance: string | null;
   artifacts: string | null;
   requirements: string;
+  extension: string | null;
 };
 
 type ReadConfig = { pool: Pool; tokens: KeyRing };
 
 function packageView(row: PackageRow, visibleSubjects: ReadonlySet<string>): LauncherPackage {
   const { id, kind, publisher, title, summary, subject_id } = row;
-  if (kind !== 'overlay-panel' && kind !== 'minecraft-mod' && kind !== 'native-game') {
+  if (
+    kind !== 'overlay-panel' &&
+    kind !== 'minecraft-mod' &&
+    kind !== 'native-game' &&
+    kind !== 'workbench-extension'
+  ) {
     throw new Error('Invalid stored Launcher package kind');
   }
   return {
@@ -60,6 +71,7 @@ function packageView(row: PackageRow, visibleSubjects: ReadonlySet<string>): Lau
 function releaseView(row: ReleaseRow): LauncherRelease {
   const identity = { id: row.id, packageId: row.package_id, version: row.version };
   const compatibility = JSON.parse(row.compatibility) as LauncherRelease['compatibility'];
+  if (compatibility.kind === 'workbench-extension') return storedExtension(row);
   if (compatibility.kind === 'native-game') {
     if (row.provenance === null || row.artifacts === null) throw new Error('Incomplete stored native game release');
     return {
@@ -226,6 +238,87 @@ export function listLauncherReleases(
       items: page.map(releaseView),
       nextCursor:
         rows.length > LAUNCHER_PAGE_SIZE && last ? seal(config.tokens, scope, [last.published_at, last.id]) : null,
+    };
+  });
+}
+
+function storedExtension(row: ReleaseRow): ExtensionRelease {
+  if (row.extension === null) throw new Error('Missing extension projection');
+  return JSON.parse(row.extension) as ExtensionRelease;
+}
+
+function statusView(
+  row: ReleaseRow & { reason: string | null; withdrawn_at: string | null; revoked_at: string | null },
+) {
+  const release = storedExtension(row);
+  if (row.revoked_at) return { state: 'revoked' as const, release, reason: row.reason! };
+  if (row.withdrawn_at) return { state: 'withdrawn' as const, release };
+  return { state: 'published' as const, release };
+}
+
+export function getExtensionStatus(config: ReadConfig, packageId: string, releaseId: string, deadline: number) {
+  return read(config, deadline, async (db) => {
+    const row = await extensionStatus.run(db, { package_id: packageId, release_id: releaseId });
+    if (!row) throw concealed();
+    return statusView(row);
+  });
+}
+
+export function listExtensionHistory(
+  config: ReadConfig,
+  packageId: string,
+  cursor: string | undefined,
+  deadline: number,
+) {
+  const scope = JSON.stringify(['launcher-extension-history', packageId]);
+  const values = cursorValues<[string, string]>(config.tokens, scope, cursor, 2);
+  return read(config, deadline, async (db) => {
+    const rows = await extensionHistory.run(db, {
+      package_id: packageId,
+      after_time: values?.[0] ?? 'infinity',
+      after_id: values?.[1] ?? '',
+      limit: LAUNCHER_PAGE_SIZE + 1,
+    });
+    const page = rows.slice(0, LAUNCHER_PAGE_SIZE);
+    const last = page.at(-1);
+    return {
+      items: page.map((row) => ({
+        ...statusView(row),
+        publishedAt: row.published_at,
+        ...(row.withdrawn_at ? { withdrawnAt: row.withdrawn_at } : {}),
+        ...(row.revoked_at ? { revokedAt: row.revoked_at } : {}),
+      })),
+      nextCursor:
+        rows.length > LAUNCHER_PAGE_SIZE && last ? seal(config.tokens, scope, [last.published_at, last.id]) : null,
+    };
+  });
+}
+
+export function listExtensionReports(
+  config: ReadConfig,
+  check: AccessCheck,
+  cursor: string | undefined,
+  deadline: number,
+) {
+  const scope = 'launcher-extension-reports';
+  const values = cursorValues<[string]>(config.tokens, scope, cursor, 1);
+  return read(config, deadline, async (db) => {
+    if (!(await check(db))) throw new ProblemError('forbidden');
+    const rows = await reportList.run(db, {
+      after_id: values?.[0] ?? '00000000-0000-0000-0000-000000000000',
+      limit: LAUNCHER_PAGE_SIZE + 1,
+    });
+    const page = rows.slice(0, LAUNCHER_PAGE_SIZE);
+    const last = page.at(-1);
+    return {
+      items: page.map((row) => ({
+        reportId: row.report_id,
+        packageId: row.package_id,
+        releaseId: row.release_id,
+        reason: row.reason,
+        createdAt: row.created_at,
+      })),
+      nextCursor: rows.length > LAUNCHER_PAGE_SIZE && last ? seal(config.tokens, scope, [last.report_id]) : null,
     };
   });
 }

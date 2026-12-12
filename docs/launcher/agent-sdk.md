@@ -273,3 +273,81 @@ Supply JSON objects inline. For each companion, keep its `id` and replace the fi
 network, pack or publishing tools. The server uses private temporary files and returns test outcomes
 and dependency statuses without guest output or GitHub hints. For detailed diagnostics run `extension-debug` locally. Review any data you give
 a model or its client, even when this server runs locally.
+
+## Review a visual novel with a local agent
+
+A player can let a local client propose a Subject link, add the game to Favorites, back up the
+installation's saves and add a missing entry to their personal REZICS Library. The desktop must
+be open. The extension authoring server above stays separate.
+
+1. Connect the desktop account and open **REZICS online → Agent review**. Select one installed
+   visual novel, then type a public title or Subject ID. The search goes to the public REZICS catalogue.
+   To allow a Library proposal, select the checkbox. It requires both `library_entry:read` and
+   `library_entry:update` on this device and access to the personal Library service.
+2. Choose **Search and share match IDs**. For ten minutes, local clients attached to that profile
+   can see up to eight public Subject IDs in search order and the available actions. The desktop
+   shows the titles. Tell the agent which ID to propose, or have it match against a public ID
+   obtained independently. Keep the game closed for a backup.
+3. Run the commands below in PowerShell with the same profile. Substitute the chosen ID after
+   reviewing the matches. Set any unwanted options to `$false`.
+
+```powershell
+$profile = "$env:APPDATA\REZICS Launcher"
+$offer = rezics-launcher-host.exe --data-dir $profile agent-discover | ConvertFrom-Json
+$offer.subjectIds
+$offer.available
+$request = @{
+  offerId = $offer.offerId
+  subjectId = '<chosen Subject ID>'
+  favorite = $true
+  backup = $true
+  library = $true
+}
+$plan = $request | ConvertTo-Json | rezics-launcher-host.exe --data-dir $profile agent-plan - | ConvertFrom-Json
+$ticket = @{ planId = $plan.planId } | ConvertTo-Json
+$ticket | rezics-launcher-host.exe --data-dir $profile agent-status -
+```
+
+4. Compare the proposed title and ID with the previous association, installation, account and
+   actions in **Agent review**. Choose **Withdraw offer** to decline. **Approve plan** allows a
+   local client with the plan ID to execute exactly those actions once. The desktop keeps the
+   review handle and all account credentials. The CLI and MCP have no approval operation.
+5. After approval, apply the plan and check its receipt.
+
+```powershell
+$ticket | rezics-launcher-host.exe --data-dir $profile agent-apply -
+$ticket | rezics-launcher-host.exe --data-dir $profile agent-status -
+```
+
+Open the installation to see the link and save history. Favorites are local. The Library action
+creates a missing entry as Planned and leaves existing progress alone. It sends the Subject ID,
+state and request key, with the device's scoped authorization. The backup stays local. No game
+folder, save content, journal or local title goes to the agent.
+
+### Use the player MCP server
+
+Configure an absolute executable and the desktop profile in a trusted local MCP client. The same
+stdio protocol and frame limit apply. Use the [four reviewed tools](commands.md#player-reviewed-agent-commands).
+Do not give an agent shell access, a profile directory as a workspace, or the general host script
+command to perform this workflow. Those capabilities would give the caller other ways to operate the profile.
+
+```json
+{
+  "command": "C:/Launcher/rezics-launcher-host.exe",
+  "args": ["--data-dir", "C:/Users/Player/AppData/Roaming/REZICS Launcher", "agent-mcp"]
+}
+```
+
+### Recover a partial plan
+
+A disconnected client can use the same plan ID to check status. Each completed action remains
+in effect. A failed action pauses execution. Review what succeeded, resolve the problem and
+choose **Approve retry** before calling `agent-apply` again. The host skips completed actions and
+retains the Library request key. Changed installation settings or a changed Subject require a
+new offer. A concurrent collection edit can also require another review.
+
+The desktop keeps the latest 32 state changes for this account session in memory, including
+approval, completed steps, withdrawal and retry. The log contains plan IDs, times, action names
+and outcomes. Switching accounts, going offline, reloading the window or restarting closes the
+session. After interruption or expiry check the actual Library, link, Favorites and save history
+before proposing another plan. A new offer has no authority from the old one.

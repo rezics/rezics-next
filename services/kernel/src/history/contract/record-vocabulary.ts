@@ -52,6 +52,7 @@ export const COMMAND_HISTORY_KINDS = Object.freeze({
   'library.collection.publish-selected': 4002,
   'library.collection.publication.activate': 4003,
   'community.realm.claim-withdraw': 5001,
+  'access.private_file.change': 6101,
 });
 export type CommandHistoryKind = string;
 export type CommandHistoryScopes = Readonly<{ response: HistoryScope; events: readonly HistoryScope[] }>;

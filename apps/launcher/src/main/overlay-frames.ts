@@ -7,8 +7,15 @@ export function encodeOverlaySession(session: Session, limit: number): string | 
     title: panel.title.toWellFormed(),
     text: panel.text.toWellFormed(),
   }));
-  const contents = { ...session, title: session.title.toWellFormed(), ...(panels && { panels }) };
-  const encode = (snapshot: Session) =>
+  if (!session.pid) return;
+  const { lifetime, ...identity } = session;
+  const contents = {
+    ...identity,
+    ...(lifetime === 'job' && { gameJob: true as const }),
+    title: session.title.toWellFormed(),
+    ...(panels && { panels }),
+  };
+  const encode = (snapshot: OverlayInput['session']) =>
     JSON.stringify({ v: 1, type: 'session', session: snapshot } satisfies OverlayInput);
   let frame = encode(contents);
   if (Buffer.byteLength(frame) <= limit) return frame;

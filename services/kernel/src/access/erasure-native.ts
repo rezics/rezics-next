@@ -504,7 +504,7 @@ export async function advanceNativeErasure(
           );
         await tx.query(
           minimize
-            ? `UPDATE access.${store} SET ${minimize} WHERE ${where} AND ${owner}`
+            ? `UPDATE ${nativeErasureTable(store)} SET ${minimize} WHERE ${where} AND ${owner}`
             : `DELETE FROM ${nativeErasureTable(store)} WHERE ${where} AND ${owner}`,
           params,
         );

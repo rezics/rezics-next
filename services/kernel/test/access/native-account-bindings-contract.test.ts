@@ -64,7 +64,6 @@ test('ordinary durable composition requires actual native factories and Auth-hos
         internal: {
           verifyWebsiteSessionInvalidation?(input: unknown): boolean;
           verifyAuthenticatorFloor?(input: unknown): Promise<boolean>;
-          verifyDeviceSessionInvalidation?(input: unknown): boolean;
         };
       };
     proofs: NativeAccountBindingProofs;

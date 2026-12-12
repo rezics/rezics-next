@@ -51,6 +51,12 @@ the ordinary Footprint create operation. The run identity is stable across repea
 the matching device and Launcher Subjects during import. Game capture uses monotonic elapsed time and the
 recorded wall-clock start. It requires an observed process exit.
 
+[Launcher Activity](launcher/activity.md) also lets a signed-in player review and queue individual runs,
+send them privately, inspect online history and remove a record at its reviewed revision. Signing in,
+local recording and upload are independent decisions. The desktop uses the same origin ID as Web import
+and a separate command key for the Launcher client. An existing run is read back after acknowledgement.
+A correction or removal appears as a conflict and the desktop leaves the online decision intact.
+
 ## Measurements and lifecycle
 
 A bounded UTC calendar range reads at most 366 daily buckets per measurement. Days group by reported

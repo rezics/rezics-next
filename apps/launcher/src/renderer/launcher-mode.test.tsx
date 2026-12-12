@@ -1,6 +1,7 @@
 import { expect, mock, test } from 'bun:test';
 import type { Instance } from '@rezics/launcher-contract';
 import { act, useState, type ComponentProps } from 'react';
+import type { DeviceState, RezicsDeviceApi } from '../shared/rezics-device';
 import type { DesktopApi } from '../shared/desktop';
 import { withDesktop } from './desktop-test';
 
@@ -153,34 +154,125 @@ test('first launch remembers local play, switches to a mock account and survives
     expect(openRezicsLibrary).not.toHaveBeenCalled();
   }));
 
-test('choosing offline immediately wins over a delayed external browser response', () =>
-  withDesktop(async ({ root, click, text }) => {
-    const { LauncherMode } = await import('./launcher-mode');
-    const launch = Promise.withResolvers<void>();
+function deviceFixture() {
+  const approval = Promise.withResolvers<void>();
+  let state: DeviceState = { connected: false };
+  let changed = () => {};
+  const api = {
+    async readRezicsDevice() {
+      return state;
+    },
+    onRezicsDeviceChanged(listener: () => void) {
+      changed = listener;
+      return () => {
+        changed = () => {};
+      };
+    },
+    async setRezicsConnected(value: boolean) {
+      state = { ...state, connected: value && !!state.account };
+      changed();
+    },
+    signInRezicsDevice: mock<RezicsDeviceApi['signInRezicsDevice']>(async (_id, request) => {
+      state = { connected: false, offer: { userCode: 'TEST-1234', verificationUri: 'https://auth.rezics.com/device' } };
+      changed();
+      await approval.promise;
+      if (!state.offer) return;
+      state = {
+        connected: false,
+        account: { id: 'player', name: request.name, remembered: request.remember, scopes: request.scopes },
+      };
+      changed();
+    }),
+    openRezicsVerification: mock(async (_id: string) => {}),
+    cancelRezicsSignIn: mock(async (_id: string) => {
+      state = { connected: false };
+      changed();
+    }),
+    signOutRezicsDevice: mock(async (_revoke: boolean) => {
+      state = { connected: false };
+      changed();
+    }),
+  } satisfies RezicsDeviceApi;
+  return { api, approval };
+}
+
+test('named device consent defaults to a temporary shelf read, and offline mode detaches the account', () =>
+  withDesktop(async ({ root, click, text, input, network }) => {
+    const { LauncherMode, useDeviceAccount } = await import('./launcher-mode');
+    const { api, approval } = deviceFixture();
+    function Identity() {
+      return <span>{useDeviceAccount() ?? 'Local games'}</span>;
+    }
     await act(async () =>
       root.render(
-        <LauncherMode api={{ openRezicsLibrary: () => launch.promise }} development={false}>
+        <LauncherMode api={{ openRezicsLibrary: async () => {} }} device={api} development={false}>
+          {(account) => (
+            <>
+              {account}
+              <Identity />
+            </>
+          )}
+        </LauncherMode>,
+      ),
+    );
+    await click('Sign in to REZICS');
+    expect(api.signInRezicsDevice).not.toHaveBeenCalled();
+    await input('device-name', 'Living room');
+    await click('Request sign-in code');
+    const id = api.signInRezicsDevice.mock.calls[0]![0];
+    expect(api.signInRezicsDevice).toHaveBeenCalledWith(id, {
+      name: 'Living room',
+      remember: false,
+      scopes: ['library_entry:list', 'progress_session:list'],
+    });
+    expect(text()).toContain('TEST-1234');
+    await click('Open verification page');
+    expect(api.openRezicsVerification).toHaveBeenCalledWith(id);
+    await act(async () => approval.resolve());
+    expect(text()).toContain('player');
+    await network(false);
+    expect(text()).toContain('Local games');
+    await network(true);
+    expect(text()).toContain('player');
+    await click('Manage device');
+    expect(text()).toContain('Living room');
+    await click('Sign out and revoke');
+    expect(api.signOutRezicsDevice).toHaveBeenCalledWith(true);
+    expect(text()).toContain('Local games');
+  }));
+
+test('cancelling the displayed code keeps local play available after a late approval', () =>
+  withDesktop(async ({ root, click, text }) => {
+    const { LauncherMode } = await import('./launcher-mode');
+    const { api, approval } = deviceFixture();
+    await act(async () =>
+      root.render(
+        <LauncherMode api={{ openRezicsLibrary: async () => {} }} device={api} development={false}>
           {(account) => <>{account}Local games</>}
         </LauncherMode>,
       ),
     );
     await click('Sign in to REZICS');
+    await click('Request sign-in code');
+    await click('Cancel sign-in');
+    expect(api.cancelRezicsSignIn).toHaveBeenCalledWith(api.signInRezicsDevice.mock.calls[0]![0]);
     await click('Offline mode');
+    await act(async () => approval.resolve());
     expect(text()).toContain('Local games');
-    await act(async () => launch.resolve());
-    expect(text()).toContain('Offline mode');
-    expect(text()).not.toContain('REZICS web');
+    expect(text()).not.toContain('TEST-1234');
+    expect(text()).not.toContain('REZICS device');
   }));
 
 test('production Web access survives reload without asserting a desktop session or locking out offline play', () =>
   withDesktop(async ({ root, window, click, text }) => {
     const { LauncherMode } = await import('./launcher-mode');
+    const { api } = deviceFixture();
     const openRezicsLibrary = mock(async () => {});
     openRezicsLibrary.mockRejectedValueOnce(new Error('Browser unavailable'));
     const launch = (key: number) =>
       act(async () =>
         root.render(
-          <LauncherMode api={{ openRezicsLibrary }} development={false} key={key}>
+          <LauncherMode api={{ openRezicsLibrary }} device={api} development={false} key={key}>
             {(account) => <>{account}Local games</>}
           </LauncherMode>,
         ),
@@ -188,10 +280,13 @@ test('production Web access survives reload without asserting a desktop session 
     window.localStorage.setItem('rezics.launcher.mode', 'invalid');
     await launch(1);
     await click('Sign in to REZICS');
+    await click('Use browser only');
     expect(text()).toContain('Browser unavailable');
+    await click('Close');
     await click('Offline mode');
     expect(text()).toContain('Local games');
     await click('Sign in to REZICS');
+    await click('Use browser only');
     expect(text()).toContain('REZICS web');
     await launch(2);
     expect(text()).toContain('REZICS web');

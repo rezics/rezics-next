@@ -83,11 +83,20 @@ export const ADDITIONAL_NATIVE_ERASURE_GROUPS = [
   ['live_copy_business_inventory', 'account_id'],
   ['footprint_entry', 'account_id'],
   ['footprint_provider_total', 'account_id'],
+  ['private_file_chunk', 'account_id'],
+  ['private_file', 'account_id'],
+  ['private_file_identity', 'account_id'],
+  ['launcher_report', 'reporter'],
+  ['launcher_submission', 'account_id'],
+  ['launcher_publisher', 'account_id'],
 ] as const;
 
 export function nativeErasureTable(store: string): string {
   if (store === 'footprint_entry') return 'footprint.entry';
   if (store === 'footprint_provider_total') return 'footprint.provider_total';
+  if (store === 'launcher_report') return 'launcher.report';
+  if (store === 'launcher_submission') return 'launcher.submission';
+  if (store === 'launcher_publisher') return 'launcher.publisher';
   return 'access.' + store;
 }
 
@@ -270,6 +279,8 @@ export function nativeMinimization(store: string, role?: string): string | null 
   if (store === 'account' && role === 'account_id') return TERMINAL_ACCOUNT_MINIMIZATION;
   if (store === 'resource_initialization') return 'creator_id=NULL,initialized_at=NULL';
   if (store === 'governance_bootstrap') return 'account_id=NULL,transaction_id=NULL';
+  // Keep the public signing identity pinned. A subsequent submission cannot reclaim the namespace.
+  if (store === 'launcher_publisher') return 'account_id=NULL';
   return null;
 }
 

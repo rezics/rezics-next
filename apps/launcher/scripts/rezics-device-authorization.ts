@@ -1,10 +1,13 @@
+import {
+  DEVICE_AUTHORIZATION_CLIENT_ID as clientId,
+  DEVICE_AUTHORIZATION_SCOPES as scopes,
+  isLauncherScopeSet,
+} from '@rezics/auth-contract';
 import { setTimeout as delay } from 'node:timers/promises';
 
 const productionIssuer = 'https://auth.rezics.com';
 const productionResource = 'https://api.rezics.com';
 const developmentResource = 'https://api.rezics.test';
-const clientId = 'rezics-launcher';
-const scopes = ['library_entry:list', 'progress_session:list'];
 const deviceGrant = 'urn:ietf:params:oauth:grant-type:device_code';
 const requestTimeout = 10_000;
 const responseLimit = 16_384;
@@ -95,7 +98,7 @@ function readOffer(reply: Record<string, unknown>, verificationUri: string) {
   return { deviceCode: device_code, userCode: user_code, expiresIn: expires_in, interval };
 }
 
-function readAccessToken(reply: Record<string, unknown>) {
+function readAccessToken(reply: Record<string, unknown>, expected: readonly string[]) {
   const { access_token, token_type, expires_in, scope } = reply;
   if (
     typeof access_token !== 'string' ||
@@ -105,7 +108,7 @@ function readAccessToken(reply: Record<string, unknown>) {
     token_type.toLowerCase() !== 'bearer' ||
     !isSecondCount(expires_in, 300) ||
     typeof scope !== 'string' ||
-    scope.split(' ').sort().join(' ') !== scopes.join(' ')
+    scope.split(' ').sort().join(' ') !== [...expected].sort().join(' ')
   ) {
     throw new Error('REZICS returned an invalid device session.');
   }
@@ -132,12 +135,16 @@ export function createRezicsDeviceClient(
     });
   }
 
-  async function authorize(showCode: (code: string, uri: string) => void, signal: AbortSignal) {
+  async function exchange(
+    request: Record<string, string>,
+    showCode: (code: string, uri: string) => void,
+    signal: AbortSignal,
+  ) {
     signal.throwIfAborted();
     const startedAt = time.now();
     const start = await post(
       '/device_authorization',
-      { scope: scopes.join(' ') },
+      request,
       AbortSignal.any([signal, AbortSignal.timeout(requestTimeout)]),
     ).catch(() => {
       signal.throwIfAborted();
@@ -180,7 +187,7 @@ export function createRezicsDeviceClient(
         interval *= 2;
         continue;
       }
-      if (poll.ok) return readAccessToken(reply);
+      if (poll.ok) return reply;
       if (reply.error === 'authorization_pending') continue;
       if (reply.error === 'slow_down') {
         interval += 5_000;
@@ -194,15 +201,102 @@ export function createRezicsDeviceClient(
     throw new Error('The REZICS device code expired. Run the command again for a new code.');
   }
 
-  async function revoke(token: string) {
+  async function authorize(showCode: (code: string, uri: string) => void, signal: AbortSignal) {
+    const reply = await exchange({ scope: scopes.join(' ') }, showCode, signal);
+    return readAccessToken(reply, scopes);
+  }
+
+  async function approveDevice(
+    name: string,
+    requested: string[],
+    showCode: (code: string, uri: string) => void,
+    signal: AbortSignal,
+  ) {
+    const reply = await exchange({ scope: requested.join(' '), device_name: name }, showCode, signal);
+    return readSession(reply, requested);
+  }
+
+  async function renewDevice(previous: DeviceGrant) {
+    // A lost response can mean rotation succeeded. Never replay the old refresh token.
     const response = await post(
-      '/revoke',
-      { token_type_hint: 'access_token', token },
+      '/token',
+      { grant_type: 'refresh_token', refresh_token: previous.refresh },
       AbortSignal.timeout(requestTimeout),
-    ).catch(() => undefined);
+    );
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => {});
+      throw new Error('Device access could not be renewed.');
+    }
+    return readSession(await readReply(response), previous.scopes, previous);
+  }
+
+  async function revoke(token: string, hint: 'access_token' | 'refresh_token' = 'access_token') {
+    const response = await post('/revoke', { token_type_hint: hint, token }, AbortSignal.timeout(requestTimeout)).catch(
+      () => undefined,
+    );
     await response?.body?.cancel().catch(() => {});
     if (!response?.ok) throw new Error('Could not confirm REZICS session revocation.');
   }
 
-  return { authorize, revoke };
+  return {
+    authorize,
+    revoke,
+    approveDevice,
+    renewDevice,
+    origin: issuer.origin,
+    catalog: new URL(catalogSetting).origin,
+  };
+}
+
+export type DeviceGrant = {
+  accountId: string;
+  grantId: string;
+  refresh: string;
+  refreshUntil: number;
+  scopes: string[];
+};
+
+export function validGrant(grant: DeviceGrant, allowed: readonly string[]) {
+  return (
+    typeof grant.accountId === 'string' &&
+    /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/iu.test(grant.accountId) &&
+    typeof grant.grantId === 'string' &&
+    /^[a-z0-9_-]{43}$/iu.test(grant.grantId) &&
+    typeof grant.refresh === 'string' &&
+    /^[a-z0-9._-]{32,256}$/iu.test(grant.refresh) &&
+    Number.isSafeInteger(grant.refreshUntil) &&
+    isLauncherScopeSet(grant.scopes) &&
+    grant.scopes.every((scope) => allowed.includes(scope))
+  );
+}
+
+function readSession(reply: Record<string, unknown>, allowed: readonly string[], previous?: DeviceGrant) {
+  const { account_id, grant_id, refresh_token, refresh_expires_in, expires_in, scope } = reply;
+  const invalid = new Error('REZICS returned an invalid device session.');
+  if (
+    typeof account_id !== 'string' ||
+    typeof grant_id !== 'string' ||
+    typeof refresh_token !== 'string' ||
+    typeof scope !== 'string' ||
+    !isSecondCount(refresh_expires_in, 2_592_000) ||
+    !isSecondCount(expires_in, 300)
+  )
+    throw invalid;
+  const grant = {
+    accountId: account_id,
+    grantId: grant_id,
+    refresh: refresh_token,
+    refreshUntil: Date.now() + refresh_expires_in * 1000,
+    scopes: scope.split(' '),
+  };
+  if (
+    !validGrant(grant, allowed) ||
+    (previous
+      ? previous.accountId !== account_id || previous.grantId !== grant_id || previous.refresh === refresh_token
+      : grant.scopes.length !== allowed.length)
+  )
+    throw invalid;
+  const token = readAccessToken(reply, grant.scopes);
+  if (token === refresh_token) throw invalid;
+  return { grant, token, expiresAt: Date.now() + expires_in * 1000 };
 }

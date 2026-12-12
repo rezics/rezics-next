@@ -71,6 +71,8 @@ test('players review a pinned GitHub release before installation, manage setting
     });
     const previewGitHubExtension = mock(async (_url: string, _hash?: string) => preview);
     const api: ComponentProps<typeof WorkbenchExtensions>['api'] = {
+      listExtensionActivity: async () => [],
+      clearExtensionActivity: async () => {},
       listWorkbenchExtensions: async () => state,
       onExtensionsChanged: () => () => {},
       chooseWorkbenchExtension: async () => null,
@@ -127,6 +129,8 @@ test('offline local review is discarded if extensions change while the file pick
       throw new Error('Unexpected extension operation.');
     };
     const api: ComponentProps<typeof WorkbenchExtensions>['api'] = {
+      listExtensionActivity: async () => [],
+      clearExtensionActivity: async () => {},
       listWorkbenchExtensions: async () => ({
         safeMode: false,
         issues: [],
@@ -272,10 +276,11 @@ test('Library contributions render plain text and run only explicitly selected c
     expect(text()).not.toContain('Harbor tip');
   }));
 
-test('game extensions get a tab only when there is a game view, scoped command or loader', async () => {
+test('game extensions appear for a recognized game, game view, scoped command or loader', async () => {
   const { hasGameContributions } = await import('./workbench-game');
-  const empty: WorkbenchContext = { ...context, commands: [], views: [], loaders: [] };
+  const empty: WorkbenchContext = { ...context, games: [], commands: [], views: [], loaders: [] };
   expect(hasGameContributions(empty)).toBe(false);
+  expect(hasGameContributions({ ...empty, games: context.games })).toBe(true);
   expect(hasGameContributions({ ...empty, views: [{ ...context.views[0]!, location: 'overlay' }] })).toBe(false);
   expect(hasGameContributions({ ...empty, views: context.views })).toBe(true);
   expect(hasGameContributions({ ...empty, commands: context.commands })).toBe(true);
@@ -319,6 +324,12 @@ test('an explicit loader read permits reviewed import, ordering, restore and sta
         return () => {};
       },
       runWorkbenchCommand,
+      previewProviderSave: async () => {
+        throw new Error('Unexpected save preview.');
+      },
+      applyProviderSave: async () => {
+        throw new Error('Unexpected save change.');
+      },
       readWorkbenchMods,
       previewWorkbenchMods,
       applyWorkbenchMods,

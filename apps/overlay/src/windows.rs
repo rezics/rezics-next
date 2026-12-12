@@ -1,4 +1,5 @@
 use crate::{
+    game_job::GameJob,
     protocol::{self, Destination, Output, Panel, Session, Shortcut, WebCommand},
     visibility::{Foreground, PanelOpening, Visibility},
 };
@@ -177,6 +178,7 @@ struct Process {
     handle: HANDLE,
     pid: u32,
     created_at: u64,
+    job: Option<GameJob>,
 }
 
 impl Process {
@@ -196,6 +198,7 @@ impl Process {
             handle,
             pid,
             created_at: 0,
+            job: None,
         };
         let mut creation = FILETIME::default();
         let mut exit = FILETIME::default();
@@ -224,7 +227,21 @@ impl Process {
         }
         let mut pid = 0;
         unsafe { GetWindowThreadProcessId(hwnd, &mut pid) };
-        pid == self.pid && self.alive()
+        if !self.alive() {
+            return false;
+        }
+        let Some(job) = &self.job else {
+            return pid == self.pid;
+        };
+        // Only inspect the window in question. Never enumerate descendants by name or PID.
+        if pid == 0 || pid == self.pid {
+            return false;
+        }
+        Self::open(pid).is_ok_and(|owner| {
+            let mut current = 0;
+            unsafe { GetWindowThreadProcessId(hwnd, &mut current) };
+            current == pid && job.contains(owner.handle) && owner.alive() && self.alive()
+        })
     }
 }
 
@@ -276,13 +293,18 @@ impl Host {
                     current.session_id == next.session_id
                         && current.instance_id == next.instance_id
                         && current.pid == next.pid
+                        && current.game_job == next.game_job
                         && current.started_at == next.started_at
                         && self.process.as_ref().is_some_and(Process::alive)
                 });
         if !same_process {
             self.hide(true);
             self.process = session.as_ref().and_then(|next| {
-                Process::open(next.pid).ok().filter(|process| {
+                let mut owner = Process::open(next.pid).ok()?;
+                if next.game_job {
+                    owner.job = Some(GameJob::open(&next.session_id, owner.handle)?);
+                }
+                Some(owner).filter(|process| {
                     process.pid != std::process::id()
                         && process.created_at <= next.started_at
                         && process.alive()
@@ -696,6 +718,7 @@ fn fixture_session(pid: u32) -> io::Result<Session> {
         session_id: format!("fixture-{pid}"),
         instance_id: "overlay-fixture".into(),
         pid,
+        game_job: false,
         title: "Window fixture".into(),
         started_at: process.created_at,
         destinations: vec![],

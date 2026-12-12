@@ -12,7 +12,7 @@ import { RotateCcw } from 'lucide-react';
 import { Fragment, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { Failure } from './actions';
 import { SurfaceWidgetView, type WidgetHost } from './surface-widgets';
-import { WorkbenchGame } from './workbench-game';
+import { ProviderGames, WorkbenchGame } from './workbench-game';
 import { Contributions, WorkbenchCommand, useContributions, type ContributionsApi } from './workbench-library';
 
 type Section = { id: string; label: string; content: ReactNode };
@@ -243,12 +243,19 @@ export function composeGameSurfaces(
         ...section,
         content: (
           <>
+            <ProviderGames
+              key={instance.id}
+              api={api}
+              instanceId={instance.id}
+              games={context.games}
+              running={running}
+            />
             <Surface key={instance.id + '/mods'} api={api} context={context} game={game} slot="mods" label="Mods">
               <WorkbenchGame
                 api={api}
                 instance={instance}
                 running={running}
-                context={{ ...context, commands: [], views: [] }}
+                context={{ ...context, games: [], commands: [], views: [] }}
               />
             </Surface>
             <Contributions api={api} context={context} instanceId={instance.id} />

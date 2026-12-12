@@ -244,7 +244,9 @@ change or clear one rating from either place. Both controls show the same value,
 Signed-out readers return to the same work after signing in. The public average and count remain separate
 beside the title and link to the distribution.
 
-The Book Overview places one **Write a Review** link beside the rating under **What do you think?**
+Ratings and Reviews uses the same width, heading and spacing as the surrounding Book Overview sections.
+Center the portrait, prompt and actions within the section. Place one **Write a Review** link beside the
+rating under **What do you think?**
 On narrow screens it follows the stars. Show the reader’s available portrait or a reading illustration.
 The link opens the dedicated review page for the displayed Subject and the place admitted by the review list.
 Guests sign in on the way to that page. Returning restores the review section of the same Book visit.

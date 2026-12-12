@@ -1,4 +1,10 @@
-import { isPortableFilename, type ExtensionLoader, type ModFile } from '@rezics/launcher-contract';
+import {
+  isPortableFilename,
+  loaderDestination,
+  loaderRoots,
+  type ExtensionLoader,
+  type ModFile,
+} from '@rezics/launcher-contract';
 import { createHash, randomUUID } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { link, open, unlink, type FileHandle } from 'node:fs/promises';
@@ -22,7 +28,7 @@ import {
   recoveryError,
   stagePath,
   stale,
-  supported,
+  destination,
   type ImportStage,
 } from './mod-files.ts';
 import type { LoaderAccess } from './mods.ts';
@@ -63,12 +69,14 @@ type StageFile = (name: string) => Promise<FileHandle>;
 export async function inspectImport(file: string, loader: ExtensionLoader, files: ModFile[], stage?: StageFile) {
   if (typeof file !== 'string' || !isAbsolute(file)) throw new Error('Select an absolute mod file.');
   const name = basename(file);
-  const archive = !loader.extensions.includes('.zip') && name.toLowerCase().endsWith('.zip');
+  const archive = !loaderDestination(loader, name) && name.toLowerCase().endsWith('.zip');
   const names = new Set(files.map((mod) => filenameKey(mod.name)));
   const imports: ImportFile[] = [];
-  const allowed = loader.extensions.join(', ');
+  const allowed = loaderRoots(loader)
+    .flatMap((root) => root.extensions)
+    .join(', ');
   function reserve(name: string) {
-    if (!supported(name, loader)) {
+    if (!isPortableFilename(name) || !loaderDestination(loader, name)) {
       throw new Error('Choose a supported mod (' + allowed + ') or a flat ZIP containing only those files.');
     }
     const key = filenameKey(name);
@@ -116,6 +124,7 @@ export async function inspectImport(file: string, loader: ExtensionLoader, files
       if (imports.length !== zip.entryCount) throw new Error('The mod ZIP is incomplete.');
     });
   }
+  const folders = new Set(imports.map((entry) => loaderDestination(loader, entry.name)!.directory));
   const change = archive
     ? 'Extract ' +
       imports.length +
@@ -123,8 +132,8 @@ export async function inspectImport(file: string, loader: ExtensionLoader, files
       ' from ' +
       name +
       ' to ' +
-      loader.directory
-    : 'Copy ' + name + ' to ' + loader.directory;
+      [...folders].join(', ')
+    : 'Copy ' + name + ' to ' + loaderDestination(loader, name)!.directory;
   return { change, imports };
 }
 
@@ -176,15 +185,14 @@ async function reconcile(access: LoaderAccess, directory: string, receipt: Impor
     if (!published) {
       for (const entry of receipt.entries) {
         name = entry.name;
-        await modDirectory(access);
-        await inspectPair(directory, entry, receipt.committed);
+        await inspectPair(await destination(access, name), entry, receipt.committed);
       }
     }
     for (const entry of receipt.entries) {
       name = entry.name;
-      await modDirectory(access);
-      const { stage, target, temp, file } = await inspectPair(directory, entry, receipt.committed, published);
-      await modDirectory(access);
+      const folder = await destination(access, name);
+      const { stage, target, temp, file } = await inspectPair(folder, entry, receipt.committed, published);
+      await destination(access, name);
       if (!receipt.committed && target) await removeVerified(file, target, 2);
       if (stage) await removeVerified(temp, stage, receipt.committed ? 2 : 1);
     }
@@ -212,16 +220,16 @@ export async function prepareImport(
   expected: ImportFile[],
   checkSnapshot: () => Promise<void>,
 ) {
-  const directory = await modDirectory(access, true);
+  const directory = await modDirectory(access);
   const staged: ImportStage[] = [];
   let written: ImportFile[] = [];
   try {
     const { imports } = await inspectImport(file, access.loader, files, async (name) => {
       const mod = expected[staged.length];
       if (!mod || name !== mod.name) throw new Error(stale);
-      await modDirectory(access);
+      const folder = await destination(access, name, true);
       const token = randomUUID();
-      const handle = await open(stagePath(directory, token), 'wx', 0o600);
+      const handle = await open(stagePath(folder, token), 'wx', 0o600);
       try {
         const identity = identityOf(await handle.stat({ bigint: true }));
         staged.push({ ...mod, token, identity });
@@ -234,8 +242,7 @@ export async function prepareImport(
     written = imports;
     if (JSON.stringify(imports) !== JSON.stringify(expected)) throw new Error(stale);
     for (const entry of staged) {
-      await modDirectory(access);
-      const path = stagePath(directory, entry.token);
+      const path = stagePath(await destination(access, entry.name), entry.token);
       const info = await importInfo(path);
       if (info?.identity !== entry.identity || info.links !== 1 || (await digest(path)) !== entry.sha256) {
         throw new Error(stale);
@@ -247,8 +254,7 @@ export async function prepareImport(
   } catch (error) {
     let ambiguous = '';
     for (const [index, entry] of staged.entries()) {
-      await modDirectory(access);
-      const path = stagePath(directory, entry.token);
+      const path = stagePath(await destination(access, entry.name), entry.token);
       const info = await importInfo(path);
       if (!info) continue;
       const content = written[index] ?? entry;
@@ -277,9 +283,9 @@ export async function publishImport(
   const published = new Set<string>();
   try {
     for (const entry of receipt.entries) {
-      await modDirectory(access);
-      const source = stagePath(directory, entry.token);
-      const target = join(directory, entry.name);
+      const folder = await destination(access, entry.name);
+      const source = stagePath(folder, entry.token);
+      const target = join(folder, entry.name);
       if (
         (await importInfo(source))?.identity !== entry.identity ||
         (access.loader.strategy === 'rename' && (await fileInfo(target + '.disabled')))

@@ -9,6 +9,7 @@ import {
 } from '@rezics/launcher-contract';
 import { LoadingFeedbackProvider } from '@rezics/ui/loading-feedback';
 import { MetaLine } from '@rezics/ui/meta-line';
+import { Toaster } from '@rezics/ui/toaster';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@rezics/ui/shadcn/tabs';
@@ -26,7 +27,7 @@ import {
   Puzzle,
   Wrench,
 } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import logo from '../../assets/rezics.png';
 import {
   collectionCreators,
@@ -41,13 +42,17 @@ import { ConfirmAction } from './confirm-action';
 import { ImportGame } from './create-instance';
 import { GameIcon, instanceMetadata } from './installed-games';
 import { GameArt } from './library-covers';
-import { LauncherMode, useOfflineMode } from './launcher-mode';
+import { CloudWorkspace } from './cloud-workspace';
+import { LauncherMode, useDeviceAccount, useOfflineMode } from './launcher-mode';
 import { OverlayControls, OverlayPreferencePanel } from './overlay-controls';
+import { InstallHandoff } from './package-install-review';
 import { OpenSourceGames, Packages } from './packages';
 import { ReleaseActivation } from './release-activation';
 import { RezicsShelf } from './rezics-shelf';
 import { AppearanceProvider, AppearanceSettings } from './appearance';
 import { Saves, useAutomaticBackup } from './saves';
+import { TaskHubPanel, useTaskHub } from './task-hub';
+import { LifetimeChoice, LifetimeStatus, type TrackingMode } from './game-lifetime';
 import { StopGame } from './stop-game';
 import { WorkbenchExtensions } from './workbench-extensions';
 import { WorkbenchGame, hasGameContributions } from './workbench-game';
@@ -65,7 +70,7 @@ import './appearance.css';
 type GameNavigation = { panel: string; focusId?: string };
 
 type View =
-  | { type: 'library' }
+  | { type: 'library'; instanceId?: string }
   | { type: 'installed'; returnId?: string }
   | { type: 'open-source'; from?: Instance }
   | { type: 'extensions' }
@@ -78,9 +83,15 @@ type View =
 
 function Launcher({ account }: { account: ReactNode }) {
   const offline = useOfflineMode();
+  const accountId = useDeviceAccount();
   const [view, setView] = useState<View>({ type: 'installed' });
   const [paletteOpen, setPaletteOpen] = useState(false);
   if (offline && (view.type === 'library' || view.type === 'open-source')) setView({ type: 'installed' });
+  const handoff = useContext(InstallHandoff);
+  // Commit the destination before the previous review's passive cleanup runs.
+  useLayoutEffect(() => {
+    if (handoff) handoff.current = view.type === 'downloads';
+  }, [handoff, view.type]);
   const lastView = useRef(view);
   const content = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -134,6 +145,8 @@ function Launcher({ account }: { account: ReactNode }) {
       }),
     [api, reloadInstances],
   );
+  const openTasks = useCallback(() => setView({ type: 'downloads' }), []);
+  const hub = useTaskHub(api, openTasks);
   const preparations = useMinecraftPreparations(api, reloadInstances);
   const activePreparations: MinecraftPreparation[] = [];
   const interruptedPreparations: MinecraftPreparation[] = [];
@@ -143,6 +156,8 @@ function Launcher({ account }: { account: ReactNode }) {
     else if (attempt.interrupted) interruptedPreparations.push(attempt);
     else if (!latestFinished || latestFinished.updatedAt <= attempt.updatedAt) latestFinished = attempt;
   }
+  const runningTasks = activePreparations.length + hub.count;
+  const attention = hub.needsAttention;
   const [session, setSession] = useState<Session | null>(null);
   const sessionAction = useAction();
   const libraryAction = useAction();
@@ -279,13 +294,14 @@ function Launcher({ account }: { account: ReactNode }) {
           )}
           <Button
             variant="ghost"
-            aria-label="Downloads"
-            title="Downloads"
+            aria-label="Task Hub"
+            title={attention ? 'Task Hub · Tasks need attention' : 'Task Hub · Downloads, backups and sync'}
             aria-current={view.type === 'downloads' ? 'page' : undefined}
-            onClick={() => setView({ type: 'downloads' })}
+            onClick={openTasks}
           >
             <Download aria-hidden="true" />
-            {activePreparations.length > 0 && <span>{activePreparations.length}</span>}
+            {runningTasks > 0 && <span>{runningTasks}</span>}
+            {attention && <span aria-label="Tasks need attention">!</span>}
           </Button>
           <Button
             variant="ghost"
@@ -321,10 +337,11 @@ function Launcher({ account }: { account: ReactNode }) {
         {session && (
           <section className="session" aria-label="Active game">
             <Badge variant="secondary">
-              <Play aria-hidden="true" data-icon="inline-start" /> Playing
+              <Play aria-hidden="true" data-icon="inline-start" /> {session.pid ? 'Playing' : 'Check game'}
             </Badge>
             <strong>{session.title}</strong>
-            <OverlayControls key={session.sessionId} api={api} sessionId={session.sessionId} />
+            <LifetimeStatus key={`tracking-${session.sessionId}`} session={session} api={api} />
+            {session.pid > 0 && <OverlayControls key={session.sessionId} api={api} sessionId={session.sessionId} />}
             {!offline &&
               session.destinations.map((target) => (
                 <Button
@@ -347,11 +364,8 @@ function Launcher({ account }: { account: ReactNode }) {
           <CollectionPage library={library} />
         ) : view.type === 'downloads' ? (
           <>
-            <h1>Downloads</h1>
+            <h1>Task Hub</h1>
             <DownloadsSurface api={api}>
-              {!activePreparations.length && !interruptedPreparations.length && !latestFinished && (
-                <p className="muted">No downloads or installations in progress.</p>
-              )}
               <MinecraftPreparationActivity
                 api={api}
                 active={activePreparations}
@@ -360,6 +374,16 @@ function Launcher({ account }: { account: ReactNode }) {
                 instances={instances}
                 open={openPreparation}
               />
+              <TaskHubPanel
+                api={api}
+                hub={hub}
+                instances={instances}
+                hasPreparations={!!(activePreparations.length || interruptedPreparations.length || latestFinished)}
+                openGame={openPanel}
+                openExtensions={() => setView({ type: 'extensions' })}
+                openOnline={offline ? undefined : openLibrary}
+                openCatalogue={offline ? undefined : () => setView({ type: 'open-source' })}
+              />
             </DownloadsSurface>
           </>
         ) : view.type === 'settings' ? (
@@ -367,6 +391,18 @@ function Launcher({ account }: { account: ReactNode }) {
             <h1>Settings</h1>
             <div className="stack">
               <AppearanceSettings />
+              {offline && accountId && (
+                <CloudWorkspace
+                  key={accountId}
+                  localOnly
+                  accountId={accountId}
+                  api={api}
+                  instances={instances}
+                  initialId={undefined}
+                  openGame={openGame}
+                  refresh={reloadInstances}
+                />
+              )}
               <OverlayPreferencePanel api={api} />
               <div className="installed-options">
                 {bundledLibraryPanels.map(({ key, Component }) => (
@@ -390,11 +426,27 @@ function Launcher({ account }: { account: ReactNode }) {
         ) : view.type === 'library' ? (
           <div className="stack">
             <h1>REZICS online</h1>
+            {accountId && (
+              <CloudWorkspace
+                key={JSON.stringify([accountId, view.instanceId])}
+                accountId={accountId}
+                api={api}
+                instances={instances}
+                initialId={view.instanceId}
+                openGame={openGame}
+                refresh={reloadInstances}
+              />
+            )}
             <OnlineSurface api={api}>
               <Button className="self-start" variant="outline" onClick={() => setView({ type: 'open-source' })}>
                 Open-source games
               </Button>
-              <p className="muted">Your browser handles sign-in and online collections separately from this device.</p>
+              {accountId && (
+                <p className="wrap-anywhere">
+                  Device account <bdi>{accountId}</bdi>
+                </p>
+              )}
+              <p className="muted">Your browser can use a different account from Launcher.</p>
               <Button
                 className="self-start"
                 disabled={libraryAction.pending}
@@ -403,7 +455,7 @@ function Launcher({ account }: { account: ReactNode }) {
                 Open REZICS Library <ExternalLink aria-hidden="true" data-icon="inline-end" />
               </Button>
               <Failure error={libraryAction.error} />
-              <RezicsShelf api={api} instances={instances} openGame={openGame} />
+              <RezicsShelf key={accountId} api={api} instances={instances} openGame={openGame} />
             </OnlineSurface>
           </div>
         ) : view.type === 'open-source' ? (
@@ -454,6 +506,7 @@ function Launcher({ account }: { account: ReactNode }) {
             openInstance={created}
             openPanel={openPanel}
             openArchive={openArchive}
+            openCloud={!offline && accountId ? () => setView({ type: 'library', instanceId: game.id }) : undefined}
             openCatalogue={() => setView({ type: 'open-source', from: game })}
             preparation={preparations.get(game.id)}
             preparingMinecraft={activePreparations.length > 0}
@@ -490,7 +543,7 @@ function Launcher({ account }: { account: ReactNode }) {
           { id: 'collections', title: 'Collections', open: openCollections },
           { id: 'create', title: 'Add a game', keywords: 'import local', open: () => openCreate('local') },
           { id: 'extensions', title: 'Extensions', keywords: 'plugins', open: () => setView({ type: 'extensions' }) },
-          { id: 'downloads', title: 'Downloads', open: () => setView({ type: 'downloads' }) },
+          { id: 'downloads', title: 'Task Hub · Downloads and backups', open: openTasks },
           { id: 'settings', title: 'Settings', open: () => setView({ type: 'settings' }) },
           { id: 'archive', title: 'Archived instances', open: openArchive },
           ...(!offline
@@ -516,6 +569,7 @@ function Game({
   openInstance,
   openArchive,
   openCatalogue,
+  openCloud,
   preparation,
   preparingMinecraft,
   initialNavigation,
@@ -529,6 +583,7 @@ function Game({
   openInstance: (instance: Instance) => void;
   openArchive: () => void;
   openCatalogue: () => void;
+  openCloud: (() => void) | undefined;
   preparation: MinecraftPreparation | undefined;
   preparingMinecraft: boolean;
   initialNavigation: GameNavigation | undefined;
@@ -537,6 +592,7 @@ function Game({
   const offline = useOfflineMode();
   const action = useAction();
   const repair = useAction();
+  const [tracking, setTracking] = useState<TrackingMode>('direct');
   const [repaired, setRepaired] = useState(false);
   const subjectAction = useAction();
   const automaticBackup = useAutomaticBackup(api, instance.id);
@@ -670,6 +726,9 @@ function Game({
           >
             <Heart fill={library.index.favorites.has(instance.id) ? 'currentColor' : 'none'} />
           </Button>
+          {openCloud && (
+            <Button variant="outline" size="sm" onClick={openCloud}>Profile and sync</Button>
+          )}
           <Button variant="outline" size="sm" onClick={() => library.setDialog({ type: 'manage', game: instance })}>
             <FolderKanban />
             Collections and cover
@@ -734,6 +793,9 @@ function Game({
               }}
             />
           )}
+          {canLaunch && !session && instance.kind !== 'minecraft' && !instance.openSource && (
+            <LifetimeChoice mode={tracking} disabled={action.pending} change={setTracking} />
+          )}
           {(canLaunch || activeSession || isActiveMinecraftPreparation(preparation)) && (
             <Button
               className="launch-game"
@@ -749,7 +811,8 @@ function Game({
                 void action.run(async () => {
                   setRepaired(false);
                   try {
-                    await api.launch(instance.id);
+                    if (tracking === 'direct') await api.launch(instance.id);
+                    else await api.launch(instance.id, tracking);
                   } finally {
                     const finishedAt = Date.now();
                     setLaunchAttempt(({ revision }) => ({ revision: revision + 1, finishedAt }));
@@ -757,12 +820,24 @@ function Game({
                 })
               }
             >
-              <Play aria-hidden="true" data-icon="inline-start" /> {activeSession ? 'Playing' : 'Play'}
+              <Play aria-hidden="true" data-icon="inline-start" />
+              {activeSession ? (activeSession.pid ? 'Playing' : 'Check game') : 'Play'}
             </Button>
           )}
-          {activeSession && <StopGame sessionId={activeSession.sessionId} />}
+          {activeSession && !activeSession.lifetime && <StopGame sessionId={activeSession.sessionId} />}
+          {activeSession && !activeSession.pid && (
+            <span className="muted">Check Active game to finish tracking.</span>
+          )}
         </div>
       </header>
+      {!session && tracking !== 'direct' && (
+        <p className="muted">
+          {tracking === 'handoff'
+            ? 'Windows follows this program and its child processes. For a game opened by another client, choose Confirm manually.'
+            : 'Close the game and its starting program, then confirm in Active game to finish tracking and back up saves.'}
+          {' '}Force stop is unavailable. If tracking fails, confirm closure in Active game.
+        </p>
+      )}
       <Failure error={subjectAction.error} />
       <Failure error={extensions.error} retry={extensions.reload} />
       {offline && instance.openSource && (
@@ -824,14 +899,18 @@ function Game({
 }
 
 export function LauncherApp({ development }: { development: boolean }) {
+  const handoff = useRef(false);
   return (
     <CSPProvider disableStyleElements>
       {window.launcher ? (
         <LoadingFeedbackProvider label="Loading">
           <AppearanceProvider>
-            <LauncherMode api={window.launcher} development={development}>
-              {(account) => <Launcher account={account} />}
-            </LauncherMode>
+            <Toaster />
+            <InstallHandoff.Provider value={handoff}>
+              <LauncherMode api={window.launcher} device={window.launcher} development={development}>
+                {(account) => <Launcher account={account} />}
+              </LauncherMode>
+            </InstallHandoff.Provider>
           </AppearanceProvider>
         </LoadingFeedbackProvider>
       ) : (

@@ -1,3 +1,4 @@
+import type { ExtensionRelease } from '@rezics/launcher-contract/registry';
 import { t } from 'elysia';
 import type { Static, TSchema } from 'typebox';
 import { MAX_TOKEN_LENGTH } from '../tokens/seal.ts';
@@ -14,20 +15,20 @@ export const PACKAGE_ID_PATTERN = `^[a-z0-9][a-z0-9-]{0,62}\\.[a-z0-9][a-z0-9._-
 export const RELEASE_ID_PATTERN = `^[a-zA-Z0-9][a-zA-Z0-9._+-]{0,127}${end}`;
 export const packageId = t.String({ pattern: PACKAGE_ID_PATTERN, maxLength: 160 });
 export const releaseId = t.String({ pattern: RELEASE_ID_PATTERN, maxLength: 128 });
-export const packageKind = t.Union([t.Literal('overlay-panel'), t.Literal('minecraft-mod'), t.Literal('native-game')]);
+const standardKinds = [t.Literal('overlay-panel'), t.Literal('minecraft-mod'), t.Literal('native-game')] as const;
+const extensionKind = t.Literal('workbench-extension');
+export const packageKind = t.Union([...standardKinds, extensionKind]);
 export const subjectId = t.String({ pattern: `^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}${end}` });
 
-export const cataloguePackage = t.Object(
-  {
-    id: packageId,
-    kind: packageKind,
-    publisher: t.String({ minLength: 1, maxLength: 120, pattern: printable }),
-    title: t.String({ minLength: 1, maxLength: 160, pattern: printable }),
-    summary: t.String({ maxLength: 1000, pattern: printable }),
-    subjectId: t.Optional(subjectId),
-  },
-  closed,
-);
+const packageFields = {
+  id: packageId,
+  kind: packageKind,
+  publisher: t.String({ minLength: 1, maxLength: 120, pattern: printable }),
+  title: t.String({ minLength: 1, maxLength: 160, pattern: printable }),
+  summary: t.String({ maxLength: 1000, pattern: printable }),
+  subjectId: t.Optional(subjectId),
+};
+export const cataloguePackage = t.Object(packageFields, closed);
 
 const compatibility = t.Union([
   t.Object(
@@ -108,9 +109,141 @@ const nativeGameRelease = t.Object(
   },
   closed,
 );
-export const catalogueRelease = t.Union([addonRelease, nativeGameRelease]);
 
-export const publishedRelease = t.Object({ package: cataloguePackage, release: catalogueRelease }, closed);
+const githubId = t.Integer({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER });
+const extensionArtifact = t.Object(
+  {
+    ...artifactFields,
+    kind: t.Literal('github'),
+    size: t.Integer({ minimum: 1, maximum: 262144 }),
+    repository: t.String({ pattern: `^[a-zA-Z0-9][a-zA-Z0-9-]{0,38}/(?![.]{1,2}${end})[a-zA-Z0-9_.-]{1,100}${end}` }),
+    repositoryId: githubId,
+    tag: releaseId,
+    releaseId: githubId,
+    asset: t.String({ pattern: `^[a-zA-Z0-9][a-zA-Z0-9._-]{0,191}[.]rezext${end}` }),
+    assetId: githubId,
+  },
+  closed,
+);
+const extensionProvenance = t.Object(
+  {
+    accountId: subjectId,
+    publicKey: t.String({ pattern: `^[A-Za-z0-9_-]{43}${end}` }),
+    signature: t.String({ pattern: `^[A-Za-z0-9_-]{86}${end}` }),
+  },
+  closed,
+);
+export const extensionSubmission = t.Object(
+  {
+    package: t.Object({ ...packageFields, kind: extensionKind }, closed),
+    artifact: extensionArtifact,
+    provenance: extensionProvenance,
+    content: t.String({ minLength: 1, maxLength: 349526, pattern: `^[A-Za-z0-9_-]+${end}` }),
+  },
+  closed,
+);
+
+// Response-only projections come from the SDK validator. Authors cannot supply permissions.
+const permission = t.Object(
+  {
+    kind: t.Enum([
+      'libraries',
+      'settings',
+      'games',
+      'collection',
+      'resources',
+      'surfaces',
+      'views',
+      'commands',
+      'loaders',
+    ] as const),
+    id: t.String(),
+    title: t.String(),
+    executable: t.Optional(t.String()),
+    evidence: t.Optional(t.Array(t.String())),
+    saveDirectories: t.Optional(t.Array(t.String())),
+    modId: t.Optional(t.String()),
+    folder: t.Optional(t.String()),
+    format: t.Optional(t.String()),
+    slot: t.Optional(t.String()),
+    game: t.Optional(t.String()),
+    mode: t.Optional(t.String()),
+    control: t.Optional(t.String()),
+    location: t.Optional(t.String()),
+    directory: t.Optional(t.String()),
+    strategy: t.Optional(t.String()),
+    stateFile: t.Optional(t.String()),
+    extensions: t.Optional(t.Array(t.String())),
+  },
+  closed,
+);
+export const catalogueExtension = t.Unsafe<ExtensionRelease>(
+  t.Object(
+    {
+      ...releaseFields,
+      compatibility: t.Object(
+        { kind: extensionKind, schemaVersion: t.Literal(1), targets: t.Array(t.String()) },
+        closed,
+      ),
+      requires: t.Tuple([]),
+      dependencies: t.Array(
+        t.Object(
+          {
+            id: packageId,
+            version,
+            optional: t.Optional(t.Boolean()),
+            github: t.Optional(t.String()),
+          },
+          closed,
+        ),
+        { maxItems: 16 },
+      ),
+      permissions: t.Array(permission),
+      artifact: extensionArtifact,
+      provenance: extensionProvenance,
+    },
+    closed,
+  ),
+);
+export const extensionStatus = t.Object(
+  {
+    state: t.Union([t.Literal('published'), t.Literal('withdrawn'), t.Literal('revoked')]),
+    release: catalogueExtension,
+    reason: t.Optional(t.String()),
+  },
+  closed,
+);
+export const extensionHistoryEntry = t.Object(
+  {
+    ...extensionStatus.properties,
+    publishedAt: t.String(),
+    withdrawnAt: t.Optional(t.String()),
+    revokedAt: t.Optional(t.String()),
+  },
+  closed,
+);
+export const reasonInput = t.Object(
+  { reason: t.String({ minLength: 1, maxLength: 1000, pattern: printable }) },
+  closed,
+);
+export const reportReference = t.Object({ reportId: subjectId }, closed);
+export const reportRecord = t.Object(
+  { ...reportReference.properties, ...releaseReference.properties, ...reasonInput.properties, createdAt: t.String() },
+  closed,
+);
+export const reportResolution = t.Object(
+  { decision: t.Union([t.Literal('withdrawn'), t.Literal('revoked'), t.Literal('dismissed')]) },
+  closed,
+);
+export const catalogueRelease = t.Union([addonRelease, nativeGameRelease, catalogueExtension]);
+export const publishedRelease = t.Object(
+  {
+    package: t.Object({ ...packageFields, kind: t.Union([...standardKinds]) }, closed),
+    release: t.Union([addonRelease, nativeGameRelease]),
+  },
+  closed,
+);
+
 const cursor = t.Optional(t.String({ minLength: 1, maxLength: 4096 }));
 export const packageQuery = t.Object(
   { kind: packageKind, q: t.Optional(t.String({ maxLength: 160, pattern: printable })), cursor },

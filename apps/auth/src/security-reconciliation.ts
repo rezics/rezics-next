@@ -1,7 +1,12 @@
 import { privateAuthRead } from './private-auth-read';
 import { waitForSecurityAction } from './security-target-operation';
 import { createServerFn } from '@tanstack/react-start';
-import { securityActionResponseByteBudgets, securityResponseLimits } from '@rezics/auth-contract';
+import {
+  DEVICE_AUTHORIZATION_CLIENT_ID,
+  isNamedDevice,
+  securityActionResponseByteBudgets,
+  securityResponseLimits,
+} from '@rezics/auth-contract';
 import { readJsonBounded } from './private-auth-json';
 import { readNativeAccountSessionAuthority } from './account-session';
 import { parseSecurityPage, readNativeSecurityPage, type SecurityPageEnvelope } from './security-inventory';
@@ -70,6 +75,8 @@ export function parseSecuritySessions(body: unknown): SecuritySession[] | null {
       !date(row.created_at) ||
       !date(row.expires_at) ||
       typeof row.current !== 'boolean' ||
+      (row.device !== undefined &&
+        (row.client_id !== DEVICE_AUTHORIZATION_CLIENT_ID || row.current || !isNamedDevice(row.device))) ||
       (row.user_agent !== null && typeof row.user_agent !== 'string') ||
       (row.client_display_name !== undefined &&
         row.client_display_name !== null &&
@@ -84,6 +91,7 @@ export function parseSecuritySessions(body: unknown): SecuritySession[] | null {
       expires_at: row.expires_at,
       current: row.current,
       user_agent: row.user_agent,
+      ...(row.device && { device: { name: row.device.name, scopes: [...row.device.scopes] } }),
       ...(typeof row.client_display_name === 'string' ? { client_display_name: row.client_display_name } : {}),
     });
   }

@@ -10,15 +10,21 @@ The [Accounts contract](../accounts.md#launcher-device-authorization) and
 [issuer endpoints](../../services/auth/README.md#device-authorization) own behavior. The entry remains gated.
 
 - The mounted Auth page tests cover code entry, signed-in review and account switch, an explicit Allow or Deny,
-  and refusal of a stale review. The Launcher tests exercise the headless entry over its fixture HTTP issuer,
+  refusal of a stale review and the named renewal notice. The mounted Security page test reviews removing one
+  exact permission and signing out a named device. The Launcher tests exercise the headless entry over its fixture HTTP issuer,
   the Library call, optional revocation, and device polling cadence.
 - The native Auth test binds distinct browser sessions and accounts to two outstanding device requests. It covers
   denial, expiry, pacing, missing grant, one-time exchange, signed claims and the other account's unchanged
   floor. It also exercises cancellation after browser sign-out and ownership of Security session revocation.
   Run `bun run --cwd services/auth check test/device-authorization.test.ts`.
-- The native Access tests use ordinary Global grant and revoke and read the original bearer after a device
-  floor advance. Run the Kernel check selectors `test/access/gates/granting.test.ts` and
-  `test/access/grant-event-schemas.test.ts` through the shared placement.
+- [Device grant cases](../../services/auth/test/device-authorization.test.ts) cover named expiry, replay,
+  racing refreshes, gate loss, narrower scopes and independent devices with identical labels on one account.
+  [The composed MFA case](../../services/auth/test/authenticator.test.ts) uses the native issuer and Access
+  to check authentication evidence and live bearer refusal after reduction or revocation. The existing CLI
+  bearer and browser remain usable on the same account.
+- [Native Access cases](../../services/kernel/test/access/gates/granting.test.ts) exercise ordinary Global
+  grant and revoke. [Bearer authentication](../../services/kernel/test/access/authentication-work.test.ts)
+  requires a fresh issuer answer on cached signatures and fails closed on issuer outage.
 - The [composed device walk](../../apps/web/scripts/device-authorization-walk.ts) uses the real Launcher command,
   two independent browser contexts, native Auth and Kernel. It exercises cross-account refusal and reads with
   the original Launcher bearers after Alice revokes her session. It reports outcomes without recording codes

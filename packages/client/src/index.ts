@@ -1,3 +1,5 @@
+import type { LauncherRegistryRoutes } from './launcher-registry.ts';
+import type { ApplicationDataRoutes } from './application-data.ts';
 import { treaty, type Treaty } from '@elysia/eden';
 import type { Static } from 'typebox';
 import type { CommunityPollDirectoryRoutes } from './community-poll-directory.ts';
@@ -26,12 +28,26 @@ import type { KnowledgeCollaborationRoutes, KnowledgeCollaboratorRoutes } from '
 import type { KnowledgePortabilityAccounts, KnowledgePortabilityRoutes } from './knowledge-portability.ts';
 import type { subjectRoutes } from './kernel/semantic/http/subjects.ts';
 import type { ZoneSubjectListRoutes } from './kernel/zones/subjects.ts';
+import type { PrivateFileAccounts } from './private-files.ts';
 import type { ZoneDirectoryPage } from './kernel/zones/contract.ts';
 import type {
   PublicCollectionDiscoverySummary as LibraryCollectionDiscoveryCard,
   ViewerPersonalActionsPage,
 } from './kernel/library/contract/index.ts';
 
+export {
+  PRIVATE_FILE_CHUNK_BYTES,
+  PrivateFileError,
+  beginPrivateFile,
+  completePrivateFile,
+  deletePrivateFile,
+  downloadPrivateFileChunk,
+  listPrivateFiles,
+  uploadPrivateFileChunk,
+  type PrivateFileInput,
+  type PrivateFileSnapshot,
+  type PrivateFileList,
+} from './private-files.ts';
 export type {
   ContributionAttribution,
   DeletedContributionAttribution,
@@ -111,13 +127,26 @@ export {
   type PreferenceSpoilerLevel,
   type PreferenceSuitability,
 } from './preference-page.ts';
-export { isLauncherPreferences, type LauncherPreferences } from './kernel/access/launcher-preferences.ts';
 export {
-  LauncherPreferenceError,
-  readLauncherPreferences,
-  writeLauncherPreferences,
-  type LauncherPreferenceSnapshot,
-} from './launcher-preferences.ts';
+  applicationDataLimits,
+  isApplicationDataKey,
+  isApplicationDataValue,
+  isLauncherPreferences,
+  type ApplicationDataKey,
+  type ApplicationDataKind,
+  type ApplicationDataPage,
+  type ApplicationDataRecord,
+  type ApplicationDataValues,
+  type LauncherPreferences,
+} from './kernel/application-data/contract.ts';
+export {
+  ApplicationDataError,
+  clearApplicationData,
+  exportApplicationData,
+  listApplicationData,
+  readApplicationData,
+  writeApplicationData,
+} from './application-data.ts';
 export type {
   PersonalEntry,
   PersonalEntryAnnotationWrite,
@@ -339,6 +368,7 @@ type ClientApp = Elysia<
     [Prefix in keyof KernelType['~Routes']]: Prefix extends 'v1'
       ? Omit<
           Routes,
+          | 'launcher'
           | 'subjects'
           | 'zones'
           | 'definitions'
@@ -349,6 +379,7 @@ type ClientApp = Elysia<
           | 'paymentMethods'
           | 'realms'
         > & {
+          launcher: LauncherRegistryRoutes<Routes['launcher']>;
           subjects: SubjectRoutes;
           realms: InstalledRealmRoutes;
           zones: InstalledZoneRoutes;
@@ -356,7 +387,7 @@ type ClientApp = Elysia<
           feedItems: InstalledFeedRoutes;
           hostedCatalogues: InstalledHostedCatalogueRoutes;
           knowledge: KnowledgePortabilityRoutes<KnowledgeCollaborationRoutes>;
-          accounts: KnowledgePortabilityAccounts<InstalledAccountRoutes>;
+          accounts: PrivateFileAccounts<ApplicationDataRoutes<KnowledgePortabilityAccounts<InstalledAccountRoutes>>>;
           paymentMethods: InstalledBuyerPaymentMethodRoutes;
         }
       : KernelType['~Routes'][Prefix];

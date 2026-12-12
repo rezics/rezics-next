@@ -218,18 +218,29 @@ export function DeviceVerificationPage() {
               {m.auth_device_review({ client: page.value.clientName })}
             </h2>
             <p>{m.auth_login_current_account({ account: page.value.accountLabel })}</p>
+            {page.value.deviceName ? (
+              <div className="grid gap-1 rounded-lg bg-muted p-3">
+                <strong className="wrap-anywhere">
+                  <bdi>{page.value.deviceName}</bdi>
+                </strong>
+                <p className="text-sm">{m.auth_device_renewable()}</p>
+              </div>
+            ) : (
+              <p>{m.auth_device_once()}</p>
+            )}
             {page.value.scopes.length > 0 ? (
               <ul aria-label={m.auth_consent_heading()} className="grid min-w-0 gap-2">
                 {page.value.scopes.map((scope) => (
                   <li key={scope} className="grid min-w-0 gap-1 rounded-lg border border-border p-3">
-                    <Permission scope={scope} />
+                    <Permission scope={scope} compact />
                   </li>
                 ))}
               </ul>
             ) : (
               <p>{m.auth_consent_empty()}</p>
             )}
-            <p className="text-sm text-muted-foreground">{m.auth_device_review_hint()}</p>
+            <p className="text-sm text-muted-foreground">{m.auth_device_scope_limit()}</p>
+            <p className="text-sm font-medium">{m.auth_device_review_hint()}</p>
             <AuthActions>
               <Button
                 onClick={() => void decide('approve')}

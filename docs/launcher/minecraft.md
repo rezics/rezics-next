@@ -26,7 +26,7 @@ the first job in the queue waits for that game to close and then starts automati
 while waiting for either the game or shared files. Cancelling work already writing files waits for it
 to stop before releasing the installation lock. Minecraft launches wait for preparation to finish before
 Play becomes available.
-A retry reuses verified files. After a restart, the activity sidebar opens an interrupted attempt's installation
+A retry reuses verified files. After a restart, [Task Hub](tasks.md) opens an interrupted attempt's installation
 or version controls. Launcher reads the saved attempt ID and recognizes an install, repair or version change
 already committed before the interruption. A successful verification records the launchable version and its
 Java requirement. The managed Java policy

@@ -27,6 +27,8 @@
     "definitions:activate",
     "launcher:publish",
     "launcher:withdraw",
+    "launcher:moderate",
+    "launcher:revoke",
     "presentation:publish",
     "presentation:activate",
     "context:create",

@@ -3,9 +3,12 @@ import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Progress } from '@rezics/ui/shadcn/progress';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type RefObject } from 'react';
 import type { DesktopApi } from '../shared/desktop';
 import { Failure, Pending, useAction, useRemote } from './actions';
+
+// Only navigation to Task Hub hands the confirmed attempt over to the host.
+export const InstallHandoff = createContext<RefObject<boolean> | null>(null);
 
 type PackageReviewChange = Pick<
   CatalogInstallPreview['changes'][number],
@@ -296,6 +299,7 @@ export function PackageInstallControls<T>({
 }) {
   const action = useAction();
   const stop = useAction();
+  const handoff = useContext(InstallHandoff);
   const attempt = useRef<string | undefined>(undefined);
   const active = useRef(false);
   const confirm = useRef<HTMLButtonElement>(null);
@@ -316,9 +320,9 @@ export function PackageInstallControls<T>({
     active.current = true;
     return () => {
       active.current = false;
-      if (attempt.current) void stopInstall(attempt.current).catch(() => {});
+      if (attempt.current && !handoff?.current) void stopInstall(attempt.current).catch(() => {});
     };
-  }, [stopInstall]);
+  }, [stopInstall, handoff]);
   useEffect(() => {
     if (status === 'cancelled' && !action.pending) confirm.current?.focus();
   }, [status, action.pending]);

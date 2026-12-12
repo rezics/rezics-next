@@ -1,3 +1,4 @@
+import { loaderDestination, loaderRoots } from '@rezics/launcher-contract';
 import type {
   ExtensionLoader,
   LoaderSelection,
@@ -12,7 +13,7 @@ import { link, open, rename, unlink } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import type { LocalInstance } from '../instances.ts';
 import { checkLocalDirectory, fileInfo, writeJson } from '../storage.ts';
-import { checkLoaderScopes, modDirectory, scan, sortMods, stale } from './mod-files.ts';
+import { checkLoaderScopes, destination, modDirectory, scan, sortMods, stale } from './mod-files.ts';
 import { digest, inspectImport, publishImport, recoverImport, sameFile } from './mod-import.ts';
 import { readBounded, revisionOf } from './registry.ts';
 import { evaluateProvider } from './runtime.ts';
@@ -21,9 +22,12 @@ export type LoaderRequest = ModRequest | (LoaderSelection & { action: 'import'; 
 export type LoaderAccess = {
   instance: LocalInstance;
   profile: string;
+  playSignal?: AbortSignal;
   loader: ExtensionLoader;
   owner: WorkbenchExtension;
   targetRevision: string;
+  evidence?: string[];
+  verifyTarget?: () => Promise<void>;
   peers?: { id: string; loader: ExtensionLoader }[];
 };
 
@@ -57,11 +61,16 @@ async function decode(access: LoaderAccess, files: ModFile[], state: string): Pr
     }
     return [...result, ...Array.from(names, (name) => ({ name, enabled: false }))];
   }
-  const output = await evaluateProvider(loader.script, {
-    state: body(state),
-    files: [...names],
-    settings: owner.settings,
-  });
+  const output = await evaluateProvider(
+    loader.script,
+    {
+      state: body(state),
+      files: [...names],
+      settings: owner.settings,
+    },
+    false,
+    access.playSignal,
+  );
   if (!Array.isArray(output) || output.length !== files.length)
     throw new Error('The loader must report each file once.');
   return output.map((item) => {
@@ -78,12 +87,17 @@ async function encode(access: LoaderAccess, files: ModFile[], state: string, mod
   const ending = state.includes('\r\n') ? '\r\n' : '\n';
   const output =
     loader.strategy === 'script'
-      ? await evaluateProvider(loader.script, {
-          state: body(state),
-          files: files.map(({ name }) => name),
-          settings: owner.settings,
-          mods,
-        })
+      ? await evaluateProvider(
+          loader.script,
+          {
+            state: body(state),
+            files: files.map(({ name }) => name),
+            settings: owner.settings,
+            mods,
+          },
+          false,
+          access.playSignal,
+        )
       : active.join(ending) + (active.length ? ending : '');
   const result = typeof output === 'string' && state.startsWith(bom) && !output.startsWith(bom) ? bom + output : output;
   if (
@@ -195,25 +209,37 @@ export async function readLoader(access: LoaderAccess, selection: LoaderSelectio
   const directory = await modDirectory(access);
   await recoverImport(access, directory);
   const { loader, owner, targetRevision } = access;
-  const { files, fingerprint } = await scan(directory, loader);
+  const { files, fingerprint, identities } = await scan(access);
+  const roots = loaderRoots(loader);
   const config = loader.strategy === 'rename' ? undefined : join(directory, loader.stateFile);
   const state = config ? await readState(config) : null;
   const mods = await decode(access, files, state ?? '');
-  const key = revisionOf(selection.instanceId, selection.loader, directory, config);
+  const key = revisionOf(selection.instanceId, selection.loader, directory, config, roots);
   const backup = config ? await backupFor(access.profile, key, state) : undefined;
   const view: LoaderState = {
     instanceId: selection.instanceId,
     loader: selection.loader,
     mods,
-    extensions: loader.extensions,
+    extensions: roots.flatMap((root) => root.extensions),
+    ...(loader.additionalRoots && { roots }),
     ...(backup && { restore: backup.status }),
     orderable: Boolean(config),
-    revision: revisionOf(key, owner.activationRevision ?? owner.revision, targetRevision, fingerprint, state, mods),
+    revision: revisionOf(
+      key,
+      owner.activationRevision ?? owner.revision,
+      targetRevision,
+      identities,
+      fingerprint,
+      state,
+      mods,
+    ),
   };
   async function checkSnapshot() {
-    await modDirectory(access);
+    await access.verifyTarget?.();
+    const current = await scan(access);
     if (
-      (await scan(directory, loader)).fingerprint !== fingerprint ||
+      current.fingerprint !== fingerprint ||
+      identities.some((id, i) => id && id !== current.identities[i]) ||
       (config && (await readState(config)) !== state)
     ) {
       throw new Error(stale);
@@ -223,7 +249,7 @@ export async function readLoader(access: LoaderAccess, selection: LoaderSelectio
 }
 
 export async function planModChange(access: LoaderAccess, request: LoaderRequest) {
-  const { view, config, state, files, directory, key, backup, checkSnapshot } = await readLoader(access, request);
+  const { view, config, state, files, key, backup, checkSnapshot } = await readLoader(access, request);
   const { loader } = access;
   function plan(
     change: string,
@@ -245,7 +271,12 @@ export async function planModChange(access: LoaderAccess, request: LoaderRequest
     const { change, imports } = await inspectImport(request.file, loader, files);
     const next = sortMods([...files, ...imports.map(({ name }) => ({ name, enabled: true }))]);
     const mods = await decode(access, next, state ?? '');
-    return plan(change, mods, () => publishImport(access, request.file, files, imports, checkSnapshot), { imports });
+    const destinations = loader.additionalRoots
+      ? imports.map((file) => ({ ...file, directory: loaderDestination(loader, file.name)!.directory }))
+      : imports;
+    return plan(change, mods, () => publishImport(access, request.file, files, imports, checkSnapshot), {
+      imports: destinations,
+    });
   }
 
   if (request.action === 'restore') {
@@ -270,12 +301,14 @@ export async function planModChange(access: LoaderAccess, request: LoaderRequest
     if (request.action !== 'toggle') throw new Error('This loader does not support ordering.');
     const from = request.name + (request.enabled ? '.disabled' : '');
     const to = request.name + (request.enabled ? '' : '.disabled');
-    const source = join(directory, from);
+    const folder = await destination(access, request.name);
+    const source = join(folder, from);
     const content = await digest(source);
-    return plan('Rename ' + from + ' to ' + to + ' (SHA-256 ' + content + ')', mods, async () => {
+    const root = loaderDestination(loader, request.name)!.directory;
+    return plan(`Rename ${root}/${from} to ${to} (SHA-256 ${content})`, mods, async () => {
       await checkSnapshot();
       // Hard-link first so an existing destination can never be overwritten by a rename.
-      const target = join(directory, to);
+      const target = join(folder, to);
       const original = await fileInfo(source);
       if (!original?.isFile() || original.nlink !== 1) throw new Error(stale);
       await link(source, target);
@@ -300,7 +333,7 @@ export async function planModChange(access: LoaderAccess, request: LoaderRequest
     check,
     async () => {
       const { pending, checkpoint, committed } = backup;
-      await modDirectory(access);
+      await modDirectory(access, true);
       await checkLocalDirectory(dirname(pending), 'workbench');
       // Keep one staged backup beside the last successful one until the game file is replaced.
       if (committed) await rename(pending, checkpoint);

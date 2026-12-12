@@ -3,7 +3,7 @@ import { afterEach, expect, test } from 'bun:test';
 import { fixtureDirectories } from './fixtures/directories.ts';
 import { createHash } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
-import { link, mkdir, readFile, readdir, symlink, unlink, writeFile } from 'node:fs/promises';
+import { link, mkdir, readFile, readdir, rename, symlink, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { ZipFile } from 'yazl';
@@ -364,4 +364,106 @@ test('a modified temporary file survives a failed pre-publication check', async 
   ).rejects.toThrow('Preserve the changed file');
   expect(await readdir(directory)).toEqual([changed]);
   expect(await text(join(directory, changed))).toBe('user content');
+});
+
+const routed = { ...loader, additionalRoots: [{ directory: 'Audio', extensions: ['.sound'] }] };
+
+test('multi-root imports bind every destination and share one ordered configuration', async () => {
+  const { access, zip, game, directory, config, request, workbench, source } = await fixture();
+  access.owner.manifest.contributes.loaders = [routed];
+  await writeFile(source.file, JSON.stringify(access.owner.manifest));
+  await workbench.install(source, (await workbench.preview(source)).revision);
+  await zip([
+    ['map.pak', 'terrain'],
+    ['rain.sound', 'audio'],
+  ]);
+  const plan = await workbench.previewMods(request);
+  expect(plan.imports?.map((file) => file.directory)).toEqual(['Data/Mods', 'Audio']);
+  expect(await readdir(game)).toEqual(['Orbit.exe']);
+  const audio = join(game, 'Audio');
+  await mkdir(audio);
+  await writeFile(join(audio, 'wind.sound'), 'external edit');
+  await expect(workbench.applyMods(request, plan.revision)).rejects.toThrow('plan has changed');
+  const updated = await workbench.previewMods(request);
+  await workbench.applyMods(request, updated.revision);
+  expect(await text(join(directory, 'map.pak'))).toBe('terrain');
+  expect(await text(join(audio, 'rain.sound'))).toBe('audio');
+  const toggle = { ...selection, action: 'toggle', enabled: true, name: 'rain.sound' } as const;
+  await workbench.applyMods(toggle, (await workbench.previewMods(toggle)).revision);
+  expect(await text(config)).toBe('rain.sound\n');
+  expect(await text(join(audio, 'wind.sound'))).toBe('external edit');
+});
+
+test('one receipt rolls back or completes every root after an intact installation move', async () => {
+  for (const committed of [false, true]) {
+    const { access, game, directory, root, file, zip, source, workbench, reopen } = await fixture();
+    access.loader = routed;
+    access.owner.manifest.contributes.loaders = [routed];
+    await writeFile(source.file, JSON.stringify(access.owner.manifest));
+    await workbench.install(source, (await workbench.preview(source)).revision);
+    await zip([
+      ['map.pak', 'terrain'],
+      ['rain.sound', 'audio'],
+    ]);
+    const { imports } = await inspectImport(file, routed, []);
+    const { receipt } = await prepareImport(access, file, [], imports, async () => {});
+    for (const entry of receipt.entries.slice(0, committed ? 2 : 1)) {
+      const folder = entry.name.endsWith('.pak') ? directory : join(game, 'Audio');
+      await link(stagePath(folder, entry.token), join(folder, entry.name));
+    }
+    if (committed) await commitImport(access, directory, receipt);
+    await unlink(file);
+    const moved = join(root, 'moved');
+    await rename(game, moved);
+    access.instance.executable = join(moved, 'Orbit.exe');
+    access.instance.workingDirectory = moved;
+    const mods = (await reopen().readMods(selection)).mods;
+    expect(mods.map((mod) => mod.name)).toEqual(committed ? ['map.pak', 'rain.sound'] : []);
+    expect(await readdir(join(moved, 'Audio'))).toEqual(committed ? ['rain.sound'] : []);
+    expect(await readdir(join(moved, 'Data/Mods'))).toEqual(committed ? ['map.pak'] : []);
+  }
+});
+
+test('a conflicting or linked secondary root blocks the entire operation', async () => {
+  const { access, game, root } = await fixture();
+  access.loader = routed;
+  access.peers = [{ id: 'other.audio/game', loader: { ...loader, directory: 'audio', extensions: ['.sound'] } }];
+  await expect(readLoader(access, selection)).rejects.toThrow('other.audio/game');
+  access.peers = [];
+  await symlink(root, join(game, 'Audio'), 'junction');
+  await expect(readLoader(access, selection)).rejects.toThrow('link');
+});
+
+test('a secondary-only import leaves the primary directory absent until its order is edited', async () => {
+  const { access, game, config, zip, request } = await fixture();
+  access.loader = routed;
+  await zip([['rain.sound', 'audio']]);
+  await (await planModChange(access, request)).publish();
+  expect(await readdir(game)).not.toContain('Data');
+  const toggle = { ...selection, action: 'toggle', enabled: true, name: 'rain.sound' } as const;
+  await (await planModChange(access, toggle)).publish();
+  expect(await text(config)).toBe('rain.sound\n');
+  await (await planModChange(access, { ...selection, action: 'restore' })).publish();
+  expect(await readdir(join(game, 'Data/Mods'))).toEqual([]);
+  expect(await text(join(game, 'Audio/rain.sound'))).toBe('audio');
+});
+
+test('replacement of a secondary root stops recovery before touching published primary files', async () => {
+  const { access, game, directory, file, zip } = await fixture();
+  access.loader = routed;
+  await zip([
+    ['map.pak', 'terrain'],
+    ['rain.sound', 'audio'],
+  ]);
+  const { imports } = await inspectImport(file, routed, []);
+  const { receipt } = await prepareImport(access, file, [], imports, async () => {});
+  const first = receipt.entries[0]!;
+  const stage = stagePath(directory, first.token);
+  const target = join(directory, first.name);
+  await link(stage, target);
+  await rename(join(game, 'Audio'), join(game, 'Previous'));
+  await mkdir(join(game, 'Audio'));
+  await expect(readLoader(access, selection)).rejects.toThrow('scope changed');
+  expect(await text(stage)).toBe('terrain');
+  expect(await text(target)).toBe('terrain');
 });

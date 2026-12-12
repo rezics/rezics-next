@@ -29,12 +29,25 @@ export type GitHubExtensionSource = {
   sha256: string;
   url: string;
 };
+export type CatalogueSelection = { packageId: string; releaseId: string; signature: string };
+export type CatalogueReceipt = { publisher: string; accountId: string; publicKey: string; signature: string };
 export type ExtensionSource =
+  | ({ kind: 'catalogue' } & CatalogueSelection)
   | { kind: 'file'; file: string }
   | { kind: 'github'; url: string; sha256?: string; updateId?: string };
-export type ExtensionOrigin = GitHubExtensionSource | { kind: 'file'; sha256: string };
+export type ExtensionOrigin =
+  | (GitHubExtensionSource & { catalogue?: CatalogueReceipt })
+  | { kind: 'file'; sha256: string };
 type Contribution = { id: string; title: string };
-export type ExtensionGame = Contribution & { executable: string; collection?: boolean };
+export type ExtensionGame = Contribution & {
+  executable: string;
+  collection?: boolean;
+  evidence?: string[];
+  saveDirectories?: string[];
+};
+export type ProviderSaveSelection = { instanceId: string; game: string; directory: string };
+export type ProviderSaveReview = ProviderSaveSelection & { current: string; proposed: string; revision: string };
+export type LoaderRoot = { directory: string; extensions: string[] };
 export type ExtensionResource = Contribution & {
   game: 'rezics.minecraft';
   modId: string;
@@ -90,11 +103,11 @@ export type ExtensionLibrary = Contribution & {
   groupBy?: 'kind';
   descending?: boolean;
 };
-export type ExtensionLoader = Contribution & {
-  game: string;
-  directory: string;
-  extensions: string[];
-} & (
+export type ExtensionLoader = Contribution &
+  LoaderRoot & {
+    game: string;
+    additionalRoots?: LoaderRoot[];
+  } & (
     | { strategy: 'rename' }
     | { strategy: 'list'; stateFile: string }
     | { strategy: 'script'; stateFile: string; script: string }
@@ -152,17 +165,24 @@ export type WorkbenchContext = {
   surfaceWidgets?: SurfaceWidget[];
   surfaces?: WorkbenchSurface[];
   libraries: (ExtensionLibrary & { extension: string })[];
-  games: WorkbenchContribution[];
+  games: (WorkbenchContribution &
+    Pick<ExtensionGame, 'evidence' | 'saveDirectories'> & { executable?: string; selectedSave?: string })[];
   resources?: (ExtensionResource & { extension: string })[];
   views: WorkbenchView[];
   commands: WorkbenchContribution[];
-  loaders: (WorkbenchContribution & { directory: string; strategy: ExtensionLoader['strategy']; stateFile?: string })[];
+  loaders: (WorkbenchContribution & {
+    directory: string;
+    additionalRoots?: LoaderRoot[];
+    strategy: ExtensionLoader['strategy'];
+    stateFile?: string;
+  })[];
 };
 export type CommandInvocation = { command: string; instanceId?: string; argument?: string };
 export type LoaderSelection = { instanceId: string; loader: string };
 export type ModFile = { name: string; enabled: boolean };
 export type LoaderState = LoaderSelection & {
   extensions?: string[];
+  roots?: LoaderRoot[];
   restore?: 'available' | 'changed' | 'missing';
   mods: ModFile[];
   revision: string;
@@ -177,10 +197,45 @@ export type ModReview = LoaderState & {
   change: string;
   before?: string;
   after?: string;
-  imports?: { name: string; bytes: number; sha256: string }[];
+  imports?: { name: string; directory?: string; bytes: number; sha256: string }[];
+};
+
+export const extensionActivityLimit = 100;
+export const extensionActions = [
+  'review',
+  'install',
+  'enable',
+  'disable',
+  'remove',
+  'rollback',
+  'configure',
+  'quarantine',
+  'pause',
+  'resume',
+  'command',
+  'read-mods',
+  'preview-mods',
+  'apply-mods',
+] as const;
+export const extensionOutcomes = [
+  'completed',
+  'failed',
+  'timeout',
+  'unavailable',
+  'busy',
+  'interrupted',
+  'applied',
+] as const;
+export type ExtensionActivity = {
+  at: number;
+  action: (typeof extensionActions)[number];
+  outcome: (typeof extensionOutcomes)[number];
+  target: string | null;
 };
 
 export interface WorkbenchDesktopApi {
+  listExtensionActivity(): Promise<ExtensionActivity[]>;
+  clearExtensionActivity(): Promise<void>;
   listWorkbenchExtensions(): Promise<WorkbenchState>;
   chooseWorkbenchExtension(): Promise<ExtensionReview | null>;
   previewGitHubExtension(url: string, sha256?: string, updateId?: string): Promise<ExtensionReview>;
@@ -188,6 +243,8 @@ export interface WorkbenchDesktopApi {
   editWorkbenchExtension(edit: ExtensionEdit): Promise<WorkbenchState>;
   workbenchContext(instanceId?: string): Promise<WorkbenchContext>;
   runWorkbenchCommand(input: CommandInvocation): Promise<string>;
+  previewProviderSave(selection: ProviderSaveSelection): Promise<ProviderSaveReview>;
+  applyProviderSave(revision: string): Promise<ProviderSaveReview>;
   readWorkbenchMods(selection: LoaderSelection): Promise<LoaderState>;
   previewWorkbenchMods(request: ModRequest): Promise<ModReview>;
   chooseWorkbenchMod(selection: LoaderSelection): Promise<ModReview | null>;
@@ -246,11 +303,26 @@ export function isPortableFilename(value: string) {
   );
 }
 
-function validateLoader(item: Record<string, unknown>) {
-  target(item.game, true);
-  const directory = label(item.directory, 'directory', 180);
-  const segments = directory.split('/');
-  if (segments.length > 6 || !segments.every(isPortableFilename)) invalid('directory');
+export function isProviderPath(path: string) {
+  const segments = path.split('/');
+  return path.length <= 180 && path.trim() === path && segments.length <= 6 && segments.every(isPortableFilename);
+}
+
+function providerPath(input: unknown, field: string) {
+  const path = label(input, field, 180);
+  if (!isProviderPath(path)) invalid(field);
+  return path.normalize('NFC').toLowerCase();
+}
+
+function validatePaths(item: Record<string, unknown>, field: string) {
+  if (!(field in item)) return;
+  const paths = item[field];
+  if (!Array.isArray(paths) || !paths.length || paths.length > 8) invalid(field);
+  if (new Set(paths.map((path) => providerPath(path, field))).size !== paths.length) invalid(field);
+}
+
+function validateRoot(item: Record<string, unknown>) {
+  const directory = providerPath(item.directory, 'directory');
   const extensions = item.extensions;
   if (
     !Array.isArray(extensions) ||
@@ -265,6 +337,40 @@ function validateLoader(item: Record<string, unknown>) {
     new Set(extensions).size !== extensions.length
   )
     invalid('extensions');
+  return { directory, extensions: extensions as string[] };
+}
+
+export function loaderRoots(loader: ExtensionLoader): LoaderRoot[] {
+  return [{ directory: loader.directory, extensions: loader.extensions }, ...(loader.additionalRoots ?? [])];
+}
+
+export function loaderDestination(loader: ExtensionLoader, name: string) {
+  return loaderRoots(loader).find((root) => root.extensions.some((ext) => name.toLowerCase().endsWith(ext)));
+}
+
+function validateLoader(item: Record<string, unknown>) {
+  target(item.game, true);
+  const { directory, extensions } = validateRoot(item);
+  if ('additionalRoots' in item) {
+    const roots = item.additionalRoots;
+    if (!Array.isArray(roots) || !roots.length || roots.length > 7) invalid('additionalRoots');
+    const directories = [directory];
+    const suffixes = new Set(extensions);
+    for (const value of roots) {
+      const root = validateRoot(fields(value, ['directory', 'extensions'], 'additionalRoots'));
+      if (
+        directories.some(
+          (peer) => (peer + '/').startsWith(root.directory + '/') || (root.directory + '/').startsWith(peer + '/'),
+        )
+      )
+        invalid('additionalRoots.directory');
+      directories.push(root.directory);
+      for (const ext of root.extensions) {
+        if (suffixes.has(ext)) invalid('additionalRoots.extensions');
+        suffixes.add(ext);
+      }
+    }
+  }
   if (item.strategy === 'list' || item.strategy === 'script') {
     const file = label(item.stateFile, 'stateFile');
     if (
@@ -365,12 +471,12 @@ export function validateExtensionManifest(input: unknown): ExtensionManifest {
   }
   const keys = {
     libraries: ['layout', 'sort', 'groupBy', 'descending'],
-    games: ['executable', 'collection'],
+    games: ['executable', 'collection', 'evidence', 'saveDirectories'],
     resources: ['game', 'modId', 'folder', 'format'],
     surfaces: ['slot', 'game', 'mode', 'blocks'],
     views: ['location', 'game', 'text'],
     commands: ['game', 'script'],
-    loaders: ['game', 'directory', 'strategy', 'extensions', 'stateFile', 'script'],
+    loaders: ['game', 'directory', 'additionalRoots', 'strategy', 'extensions', 'stateFile', 'script'],
     settings: ['default'],
   };
   const contributions = fields(manifest.contributes, Object.keys(keys), 'contributes');
@@ -394,6 +500,8 @@ export function validateExtensionManifest(input: unknown): ExtensionManifest {
           validateSurface(item);
           break;
         case 'games':
+          validatePaths(item, 'evidence');
+          validatePaths(item, 'saveDirectories');
           if ('collection' in item && typeof item.collection !== 'boolean') invalid('collection');
           if (!isPortableFilename(label(item.executable, 'executable', 200))) invalid('executable');
           break;

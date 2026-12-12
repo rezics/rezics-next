@@ -11,6 +11,7 @@ await Promise.all([
   copyFile('assets/rezics.png', `${output}/rezics.png`),
   buildDesktop('src/main/main.ts', `${output}/main.mjs`, 'esm'),
   buildDesktop('src/main/preload.ts', `${output}/preload.cjs`, 'cjs'),
+  buildDesktop('../../packages/launcher-core/src/extensions/provider-child.ts', `${output}/provider-child.cjs`, 'cjs'),
   ...(process.platform === 'linux'
     ? [buildDesktop('scripts/rename-directory.ts', `${output}/rename-directory.mjs`, 'esm', 'bun')]
     : []),

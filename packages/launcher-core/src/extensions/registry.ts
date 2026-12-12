@@ -17,7 +17,8 @@ import { isAbsolute, join } from 'node:path';
 import { lt } from 'semver';
 import { checkLocalDirectory, fileInfo, Locks, writeJson } from '../storage.ts';
 import { DependencyGraph } from './dependencies.ts';
-import { assertGitHubExtensionUpdate, fetchGitHubExtension, isGitHubExtensionSource } from './github.ts';
+import { checkOrigin, type ExtensionCatalogue } from './catalogue.ts';
+import { assertGitHubExtensionUpdate, fetchGitHubExtension } from './github.ts';
 import { checkScripts } from './runtime.ts';
 
 function sha256(bytes: Uint8Array | string) {
@@ -155,16 +156,13 @@ function sealCopy(
 
 function readCopy(id: string, copy: Copy) {
   const { source, content, settings } = copy;
-  if (
-    typeof content !== 'string' ||
-    (!(source?.kind === 'file' && Object.keys(source).length === 2) && !isGitHubExtensionSource(source))
-  )
-    throw new Error('Invalid installed extension.');
+  if (typeof content !== 'string') throw new Error('Invalid installed extension.');
   const bytes = Buffer.from(content, 'base64');
   if (bytes.length > maxExtensionBytes || bytes.toString('base64') !== content || source.sha256 !== sha256(bytes)) {
     throw new Error('The installed extension has changed.');
   }
   const manifest = parse(bytes);
+  checkOrigin(source, manifest, bytes.length);
   if (manifest.id !== id || (source.kind === 'github' && source.tag.replace(/^v/u, '') !== manifest.version)) {
     throw new Error('The extension does not match its recorded origin.');
   }
@@ -188,6 +186,7 @@ export class ExtensionRegistry {
   constructor(
     root: string,
     private readonly fetcher: typeof fetch,
+    private readonly catalogue?: ExtensionCatalogue,
   ) {
     this.directory = join(root, 'workbench');
     this.preferences = join(this.directory, 'preferences.json');
@@ -352,7 +351,8 @@ export class ExtensionRegistry {
 
   async review(source: ExtensionSource, signal?: AbortSignal, revision?: string): Promise<ExtensionReview> {
     signal?.throwIfAborted();
-    if (source.kind !== 'github' && source.kind !== 'file') throw new Error('Choose GitHub or a local extension file.');
+    if (source.kind !== 'github' && source.kind !== 'file' && !(source.kind === 'catalogue' && this.catalogue))
+      throw new Error('Choose a listed release, GitHub or a local extension file.');
     const updateId = source.kind === 'github' ? source.updateId : undefined;
     // Resolve the pinned source locally. Keep the registry available during the network request.
     const update =
@@ -377,10 +377,14 @@ export class ExtensionRegistry {
             ...(signal && { signal }),
             ...(update && { previous: update.source }),
           })
-        : await validateExtensionFile(source.file);
+        : source.kind === 'catalogue'
+          ? await this.catalogue!.download(source, signal)
+          : await validateExtensionFile(source.file);
     const { manifest } = result;
     if (update && manifest.id !== updateId) throw new Error('This GitHub release belongs to another extension.');
-    if (source.kind === 'github') await checkScripts(manifest);
+    if (source.kind !== 'file') await checkScripts(manifest);
+    // Close the download window before taking the local registry lock.
+    if (revision !== undefined && source.kind === 'catalogue') await this.catalogue!.published(source, signal);
     return this.queue.run(
       'registry',
       async () => {
