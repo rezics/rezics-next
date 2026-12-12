@@ -56,6 +56,56 @@ Zone-specific withholding, purge, account cleanup and scheduler work remain inco
 loaders, cursor capacity and helper setup do not establish those capabilities; the
 [integration audit](research/semantic-integration-audit-zone-composition.md) remains evidence, not a completion gate.
 
+## Recreating the configured examples
+
+The [Tidepool Games](../apps/web/src/stories/zones/examples/platform-index.stories.tsx) and
+[Last Post at Rainfall Station](../apps/web/src/stories/zones/examples/series-special.stories.tsx)
+stories use the application reader, fictional catalogue records and local artwork. Open **Zones / Examples**
+in Web Storybook. The store URLs use reserved example domains. The stories do not place orders.
+
+Create a private Zone, then use its assigned ID for the shortcuts below. Save the returned configuration
+and any Collection IDs in the ordinary configure command. The samples also work before the Zone ID is
+known through the configured section links. Use unprefixed internal paths in authored link grids. The reader
+adds the active locale once. Supply your own Zone artwork and replace the sample copy before publishing.
+Use saved preview to confirm each destination as a reader with the required source access.
+
+### Index a store or imprint
+
+Call [platformIndexZoneConfiguration](../apps/web/src/zones/examples/platform-index.ts) with
+`{ zoneId, platformSubjectId, labels }`. Use the selected platform's catalogue ID. Leave mounts empty.
+The saved scope is `game/all`. Each list adds the following property filter to its `schema:VideoGame` type.
+
+```ts
+{ statement: { property: 'rezics:distributedOn', in: [platformSubjectId] } }
+```
+
+The name and public Collection-count views each have a matching view for games released since 2025.
+Switching one choice preserves the other. Open a result and use the Subject's return link to recover
+that view. In the example, Kite Courier is available from two stores and appears once. Drift Almanac
+is available only from the other store. Its absence from the list does not remove it from `game/all`.
+A narrower membership requirement needs a narrower saved scope or curated Collection.
+
+The same pattern works for a publisher. Select the corresponding work or edition scope and type, then
+use the released publisher property and publisher Subject ID on each list. Choose the relation actually
+recorded on those Subjects. A publisher credit alone does not establish a store listing.
+
+### Launch a single series
+
+Use [seriesSpecialZoneConfiguration](../apps/web/src/zones/examples/series-special.ts) with
+`{ zoneId, latestVolumeSubjectId, characterSubjectIds }`. The two optional character IDs follow
+[the cast order](../apps/web/src/zones/examples/rainfall-station.ts) and open their encyclopedia pages.
+Mount one readable Collection containing the three volume Subjects and the companion comic series.
+Leave saved scopes empty, since adding all books would expand the membership union. The home and sample
+use the publication year of volume three to select its cover. Change that filter when adapting the copy
+and use a narrower selection if several volumes share a year. Keep the purchase shortcut and displayed
+volume aligned. The backlist and manga pages each constrain the same Collection by type.
+
+Give the Zone, editorial text, links and Subjects translations for the intended languages. The example
+uses Japanese as its primary language with English and Traditional Chinese translations. Read the excerpt,
+follow the volume to its scoped Subject and open Buy. The Subject supplies the current offers and
+disclosed platform links. For an external listing, attach the HTTPS purchase URL to the same distribution
+statement as the store. A Zone document never supplies a price or authorizes a transaction.
+
 ## Public exposure boundary
 
 The public slice is configured static routed documents with no planned source reads, through current
