@@ -23,7 +23,6 @@ const databaseUrl = process.env.DATABASE_URL;
 const searchUrl = process.env.OPENSEARCH_URL;
 if (!databaseUrl || !searchUrl)
   throw new Error('DATABASE_URL and OPENSEARCH_URL must name the check database and node');
-const pool = createPool(databaseUrl);
 const search = createOpenSearch(searchUrl);
 const key = () => randomBytes(32).toString('base64url');
 const env = {
@@ -56,11 +55,7 @@ async function publishedSearch() {
 const configured = () => (enabled ??= publishedSearch());
 
 afterAll(async () => {
-  try {
-    await owned?.close();
-  } finally {
-    await pool.end();
-  }
+  await owned?.close();
 }, 180_000);
 
 function refusal(changes: Record<string, string>, variable: string) {
@@ -84,7 +79,11 @@ type SearchWorkHost = {
 
 /** Complete direct host for module-registration acceptance; only the SDK lifecycle is omitted. */
 async function workHost(moduleEnv: Record<string, string | undefined>): Promise<SearchWorkHost> {
-  const client: WorkClient = await createWorkClient(databaseUrl!, pool);
+  const pool = createPool(databaseUrl!);
+  const client: WorkClient = await createWorkClient(databaseUrl!, pool).catch(async (error) => {
+    await pool.end();
+    throw error;
+  });
   const services: WorkServiceStart[] = [];
   const effects: Effect[] = [];
   let closing: Promise<void> | undefined;
@@ -109,7 +108,7 @@ async function workHost(moduleEnv: Record<string, string | undefined>): Promise<
     services,
     effects,
     close() {
-      return (closing ??= client.close());
+      return (closing ??= client.close().finally(() => pool.end()));
     },
   };
 }
@@ -167,6 +166,8 @@ test('search is configured by OPENSEARCH_URL and KERNEL_SEARCH_PREFIX', () => {
 });
 
 test('a server without search configured answers search with index_not_ready', async () => {
+  // Close the template pool before the enabled worker clones its isolated database.
+  const pool = createPool(databaseUrl!);
   const opening = Bun.randomUUIDv7();
   let server: Awaited<ReturnType<typeof startServer>> | undefined;
   try {
@@ -187,7 +188,11 @@ test('a server without search configured answers search with index_not_ready', a
     try {
       await server?.stop();
     } finally {
-      await pool.query('DELETE FROM access.exposure_opening WHERE transaction_id=$1', [opening]);
+      try {
+        await pool.query('DELETE FROM access.exposure_opening WHERE transaction_id=$1', [opening]);
+      } finally {
+        await pool.end();
+      }
     }
   }
 }, 30_000);
