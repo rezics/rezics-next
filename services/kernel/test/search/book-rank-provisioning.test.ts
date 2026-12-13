@@ -6,11 +6,14 @@ import { composeSearchNativePorts } from '../../src/composition/search-native.ts
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import * as discovery from '../../src/search/account-discovery.ts';
 import { readSearchConfig } from '../../src/search/config.ts';
+import type { DiscoveryServingObservation } from '../../src/search/default-discovery.ts';
 import { discoveryIndexDefinition } from '../../src/search/discovery-documents.ts';
 import { DISCOVERY_LIVE_GENERATIONS_SQL } from '../../src/search/generations.ts';
+import type { SubjectHttpHit } from '../../src/search/http/discovery/subject.ts';
 import {
   discoveryAlias,
   discoveryIndexName,
+  readDiscoveryPhysicalIdentity,
   readIndexPrimaryShards,
   subjectAlias,
   subjectGenerations,
@@ -246,7 +249,9 @@ test('Search rebuild switches both families to two primary shards and preserves 
       },
       limit: 1,
     };
+    const observations: DiscoveryServingObservation[] = [];
     async function send(cursor?: string, limit = 1) {
+      const before = observations.length;
       const response = await fetch(new URL('/v1/subjects:search', origin), {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -254,12 +259,12 @@ test('Search rebuild switches both families to two primary shards and preserves 
         signal: AbortSignal.timeout(10_000),
       });
       const body = (await response.json()) as {
-        hits?: { key: { id: string } }[];
+        hits?: SubjectHttpHit[];
         next?: string | null;
         bookDisclosureChecked?: true;
         code?: string;
       };
-      return { status: response.status, body };
+      return { status: response.status, body, serving: observations.slice(before) };
     }
     async function firstPage(expected: string[], limit = 1) {
       const deadline = Date.now() + 90_000;
@@ -309,9 +314,16 @@ test('Search rebuild switches both families to two primary shards and preserves 
     await observeAliases(1, 1, 1, ids, 150_000);
     // The worker and HTTP server apply the target configuration while the old copies still serve.
     await native.restart(2);
-    const origin = await native.startDefaultSearchServer(() => {});
+    const origin = await native.startDefaultSearchServer((event) => observations.push(event));
     const old = await firstPage(ids.slice(0, 1));
     expect(typeof old.next).toBe('string');
+    // Each reader gets one continuation attempt. Keep the first cursor unused until Book moves.
+    const held = await send();
+    expect(held.status).toBe(200);
+    expect(held.body.bookDisclosureChecked).toBe(true);
+    expect(held.body.hits?.map(({ key }) => key.id)).toEqual(ids.slice(0, 1));
+    expect(typeof held.body.next).toBe('string');
+    expect(held.body.next).not.toBe(old.next);
     console.info('Search shard cutover source verified');
 
     let observed = '';
@@ -357,9 +369,52 @@ test('Search rebuild switches both families to two primary shards and preserves 
     expect(rebuilt).toEqual({ previous: 1, generation: 2, discovery: { previous: 1, generation: 2 } });
     await observeAliases(rebuilt.generation, rebuilt.discovery.generation, 2, ids);
     console.info('Search shard cutover successors verified');
-    const oldCursor = await send(old.next!);
-    expect([oldCursor.status, oldCursor.body.code]).toEqual([409, 'search_restart_required']);
-    expect(oldCursor.body.hits).toBeUndefined();
+    // The shared alias can switch before the independently published Book view.
+    function expectRestart(result: Awaited<ReturnType<typeof send>>) {
+      expect(result.serving.filter(({ stage }) => stage === 'allocation')).toEqual([
+        expect.objectContaining({ result: 'book-view', generation: rebuilt.discovery.generation }),
+      ]);
+      expect([result.status, result.body.code]).toEqual([409, 'search_restart_required']);
+      expect(result.body.hits).toBeUndefined();
+      expect(result.body.next).toBeUndefined();
+    }
+    const transition = await send(held.body.next!);
+    const allocation = transition.serving.filter(({ stage }) => stage === 'allocation');
+    if (allocation[0]?.generation === rebuilt.discovery.previous) {
+      expect(allocation).toEqual([expect.objectContaining({ result: 'book-view' })]);
+      expect(transition.status).toBe(200);
+      expect(transition.serving).toContainEqual(
+        expect.objectContaining({ stage: 'final', result: 'finished', generation: rebuilt.discovery.previous }),
+      );
+      expect(transition.body.bookDisclosureChecked).toBe(true);
+      expect(transition.body.hits).toHaveLength(1);
+      expect(transition.body.hits?.[0]).toMatchObject({
+        key: { owner: 'semantic', kind: 'schema:Book', id: ids[1] },
+        summary: { kind: 'subject', value: { type: 'schema:Book', id: ids[1] } },
+        matchEvidence: { state: 'current', source: { id: ids[1] } },
+      });
+      expect(transition.body.next).toBeNull();
+    } else expectRestart(transition);
+
+    const target = await readDiscoveryPhysicalIdentity(
+      engine,
+      discoveryIndexName(prefix, rebuilt.discovery.generation),
+      discoveryAlias(prefix),
+    );
+    if (!target?.incarnation) throw new Error('Missing Discovery successor identity');
+    const bookDeadline = Date.now() + 180_000;
+    for (;;) {
+      const { rowCount } = await fixture.inspect(
+        `SELECT 1 FROM search.discovery_book_view
+         WHERE partition_no=0 AND prefix=$1 AND generation=$2 AND release_digest=$3
+           AND index_uuid=$4 AND incarnation=$5`,
+        [prefix, rebuilt.discovery.generation, fixture.release.digest, target.uuid, target.incarnation],
+      );
+      if (rowCount === 1) break;
+      if (Date.now() >= bookDeadline) throw new Error('Book view did not select the two-shard successor');
+      await Bun.sleep(250);
+    }
+    expectRestart(await send(old.next!));
     const first = await firstPage(ids.slice(0, 1));
     expect(typeof first.next).toBe('string');
     const second = await send(first.next!);
