@@ -4497,8 +4497,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         if (handoff?.status !== 'released' && !retired) {
           if (config.discoveryPreparation === 'enrollment' && retained.bootstrap.coveragePublication)
             return m.unavailable('source_pending');
-          if (mixedPage)
-            mixedPage.captureWitness = {
+          if (page)
+            page.captureWitness = {
               stage: retained.bootstrap.coveragePublication ? 'published-coverage' : 'retained-population-bootstrap',
             };
           // Keep the original job addressable if another reader requested a different snapshot.
@@ -4624,8 +4624,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       }
       if (config.discoveryPreparation === 'enrollment' && begun.bootstrap.coveragePublication)
         return m.unavailable('source_pending');
-      if (mixedPage)
-        mixedPage.captureWitness = {
+      if (page)
+        page.captureWitness = {
           stage: begun.bootstrap.coveragePublication ? 'published-coverage' : 'population-bootstrap',
         };
       if (

@@ -56,6 +56,7 @@ type ReadStage = {
   status?: string;
   reason?: string;
   sourceReason?: string;
+  coverage?: string;
   job?: string;
   repair?: PublicFilterConsumerJob;
   inputKeys?: number;
@@ -191,6 +192,7 @@ export function observeComposedReads(runtime: DefaultPublicFilterRuntime): Defau
       const operations = { ...bound.operations };
       installPublicFilterCoveragePage(operations, (context, initial) => {
         const page = openPublicFilterCoveragePage(bound.operations, context, initial);
+        trace.coverage = page.captureWitness?.()?.stage;
         return {
           ...page,
           async finish() {

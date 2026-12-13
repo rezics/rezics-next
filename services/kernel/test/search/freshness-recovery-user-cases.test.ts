@@ -4,6 +4,7 @@ import { PublicFigureSchema } from '../../src/rating/public-figure-http.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { parseText } from '../../src/search/text.ts';
 import { type CreatedSubject, type ReleasedDiscoveryFixture } from '../support/released-discovery.ts';
+import { observeComposedWarmup } from './support/composed-page-cost.ts';
 import type { ReleasedNativeBoundRequest } from './support/released-discovery-runtime.ts';
 
 import assert from 'node:assert/strict';
@@ -1325,25 +1326,6 @@ async function exactCollectionPages(id: string, filter: FilterDocument, expected
   }
 }
 
-// Count native bootstrap attachments after the timed visit. Title convergence alone cannot
-// establish whether the filtered query reused an active catalogue or opened its own enrollment.
-async function catalogueCoverage() {
-  const {
-    rows: [result],
-  } = await fixture.inspect<{ shared: number; independent: number }>(
-    `SELECT count(*) FILTER (WHERE b.coverage_publication = j.job)::int AS shared,
-            count(*) FILTER (WHERE b.coverage_publication IS NULL)::int AS independent
-       FROM search.generation_publication j
-       JOIN search.public_filter_registration r ON r.partition_no=0 AND r.physical_target=j.physical_target
-       JOIN semantic.public_filter_bootstrap b ON b.partition_no=0 AND b.consumer=r.consumer
-      WHERE j.partition_no=0 AND j.family='subjects' AND j.prefix=$1 AND j.phase='active'
-        AND b.publication_job IS NULL`,
-    [fixture.search!.indexPrefix],
-  );
-  assert(result);
-  return result;
-}
-
 // Each cell calls its actual owner HTTP consumer. Catalogue matching is never used as a substitute.
 for (let jobIndex = 0; jobIndex < 4; jobIndex++) {
   const title = [
@@ -1355,21 +1337,52 @@ for (let jobIndex = 0; jobIndex < 4; jobIndex++) {
   test(`original catalogue baseline: ${title} has full ordered pages and exact exhaustion`, async () => {
     const { jobs } = await catalogueInputForRead();
     const job = jobs[jobIndex]!;
-    const before = await catalogueCoverage();
+    const {
+      rows: [parent],
+    } = await fixture.inspect<{ properties: string[] }>(
+      `SELECT ARRAY(SELECT k->>'property' FROM jsonb_array_elements(d.dependency_keys) k
+                     WHERE k->>'kind'='property' ORDER BY 1) AS properties
+       FROM search.generation_publication j
+       JOIN semantic.public_filter_read_definition d ON d.partition_no=0 AND d.read_definition=(j.consumer->>'readDefinition')::uuid
+       WHERE j.partition_no=0 AND j.family='subjects' AND j.prefix=$1 AND j.phase='active'`,
+      [fixture.search!.indexPrefix],
+    );
+    assert(parent);
+    let coverage: string | undefined;
     const started = performance.now();
     const ids: string[] = [];
     const cursors = new Set<string>();
     let cursor: string | undefined;
     do {
-      const page = searchPage(
-        await population.request('anonymous', 'POST', '/v1/subjects:search', {
+      const { value, stages } = await observeComposedWarmup(() =>
+        population.request('anonymous', 'POST', '/v1/subjects:search', {
           filter: job.filter,
           sort: 'id',
           limit: 2,
           ...(cursor ? { cursor } : {}),
         }),
-        2,
       );
+      coverage ??= stages[0]?.coverage;
+      if (value.status !== 200)
+        console.info(
+          'Catalogue interruption',
+          JSON.stringify({
+            jobIndex,
+            pages: cursors.size,
+            properties: parent.properties,
+            coverage,
+            stages: stages.map(({ stage, status, reason, sourceReason, inputKeys, candidates, frontierWrites }) => ({
+              stage,
+              status,
+              reason,
+              sourceReason,
+              inputKeys,
+              candidates,
+              frontierWrites,
+            })),
+          }),
+        );
+      const page = searchPage(value, 2);
       ids.push(...page.ids);
       expect(new Set(ids).size).toBe(ids.length);
       expect(ids).toEqual(job.ids.slice(0, ids.length));
@@ -1383,7 +1396,6 @@ for (let jobIndex = 0; jobIndex < 4; jobIndex++) {
     } while (cursor);
     const elapsedMs = Math.round(performance.now() - started);
     expect(ids).toEqual(job.ids);
-    const after = await catalogueCoverage();
     console.info(
       'Catalogue visit',
       JSON.stringify({
@@ -1391,8 +1403,8 @@ for (let jobIndex = 0; jobIndex < 4; jobIndex++) {
         pages: cursors.size + 1,
         results: ids.length,
         elapsedMs,
-        shared: after.shared - before.shared,
-        independent: after.independent - before.independent,
+        properties: parent.properties,
+        coverage,
       }),
     );
   }, 180_000);
