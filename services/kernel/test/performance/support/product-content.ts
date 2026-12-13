@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto';
 import { fromPlainText, serializeDocument, type DocumentSnapshot } from '@rezics/document';
 import type { Account, CommunityDriver, Fixture, Realm } from '../../../../../specs/community-driver.ts';
 import { GLOBAL_CONTEXT } from '../../../src/semantic/contract/global-context.ts';
+import { password } from '../../access/native-account-bindings-fixture.ts';
+import { registerNativeContentAccount } from '../../content/support/native-system.ts';
 import { communityFixtureRuntime } from '../../community/community-driver.ts';
 import { settleJourneyEffects } from './settle-journey-effects.ts';
 import { sharedSubjectClient } from './shared-subject.ts';
@@ -28,8 +30,19 @@ async function voters(fixture: Fixture) {
   const accounts = [fixture.member, fixture.outsider];
   const { system } = communityFixtureRuntime();
   while (accounts.length < 10) {
-    const { actor, bearer } = await system.auth.registerOrdinary('reader-' + accounts.length);
-    accounts.push({ id: actor.accountId, bearer });
+    const name = 'reader-' + accounts.length;
+    const { accountId } = await registerNativeContentAccount(system, {
+      key: name,
+      handle: name,
+      email: name + '@content.test',
+      password,
+    });
+    const { bearer } = await system.auth.issue({
+      accountId,
+      clientId: system.auth.ordinaryClient.id,
+      scopes: system.auth.ordinaryScopes,
+    });
+    accounts.push({ id: accountId, bearer });
   }
   if (new Set(accounts.map((account) => account.id)).size !== 10) throw new Error('Expected ten independent readers');
   return accounts;

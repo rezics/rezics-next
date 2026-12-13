@@ -61,8 +61,6 @@ export interface ContentSystem {
   readonly tokenKeys: KeyRing;
   readonly actors: ContentActors;
   readonly auth: {
-    /** Register and sign in a new reader with the same consent as the ordinary fixture actors. */
-    registerOrdinary(name: string): Promise<ContentCredential>;
     readonly ordinaryClient: ContentAuthClient;
     readonly ordinaryScopes: readonly string[];
     readonly websiteClient: ContentAuthClient;
@@ -312,7 +310,6 @@ export async function createContentSystemWithOrdinaryScopes(
       tokenKeys: native.tokenKeys,
       actors: { ...native.actors, worker, otherWorker },
       auth: {
-        registerOrdinary: native.auth.registerOrdinary,
         ordinaryClient: native.auth.ordinaryClient,
         ordinaryScopes: native.auth.ordinaryScopes,
         websiteClient,

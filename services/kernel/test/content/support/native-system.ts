@@ -45,8 +45,9 @@ export type NativeContentSystem = Omit<ContentSystem, 'actors' | 'auth' | 'close
 };
 
 type NativeRegistration = { key: string; handle: string; email: string; password: string };
+// Wrapping a native system adds website credentials but preserves its database owner.
 const nativeRegistrations = new WeakMap<
-  NativeContentSystem,
+  ContentSystem['database'],
   (input: NativeRegistration) => Promise<{ accountId: string }>
 >();
 const nativeOperators = new WeakMap<NativeContentSystem, ContentCredential>();
@@ -76,10 +77,10 @@ export function nativeGrantor(system: NativeContentSystem): ContentCredential {
 
 /** Register a test persona through the ordinary native Auth workflow. */
 export async function registerNativeContentAccount(
-  system: NativeContentSystem,
+  system: NativeContentSystem | ContentSystem,
   input: NativeRegistration,
 ): Promise<{ accountId: string }> {
-  const register = nativeRegistrations.get(system);
+  const register = nativeRegistrations.get(system.database);
   if (!register) throw new TypeError('Native content system has no account registration workflow');
   return register(input);
 }
@@ -644,7 +645,6 @@ async function createNativeContentSystemWithOptions(
       tokenKeys,
       actors: { anonymous: null, author, other, moderator, suspended },
       auth: {
-        registerOrdinary: person,
         ordinaryClient,
         ordinaryScopes: registeredOrdinaryScopes,
         issue,
@@ -662,7 +662,7 @@ async function createNativeContentSystemWithOptions(
       transport: { capture },
       close,
     };
-    nativeRegistrations.set(system, (input) => host!.workflows.register(input));
+    nativeRegistrations.set(system.database, (input) => host!.workflows.register(input));
     nativeOperators.set(system, governance);
     nativeGrantors.set(system, grantor);
     nativeAuthHandlers.set(system, (request) => host!.handler(request));

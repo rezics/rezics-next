@@ -35,13 +35,7 @@ test('actual ordinary lifecycle provisioning, Auth JWKS, Access and bootstrap co
   try {
     expect(system.actions).toEqual(actionCatalogue(system.kernel));
     expect(Object.keys(system.actors).sort()).toEqual(['anonymous', 'author', 'moderator', 'other', 'suspended']);
-    expect(Object.keys(system.auth).sort()).toEqual([
-      'issue',
-      'ordinaryClient',
-      'ordinaryScopes',
-      'refresh',
-      'registerOrdinary',
-    ]);
+    expect(Object.keys(system.auth).sort()).toEqual(['issue', 'ordinaryClient', 'ordinaryScopes', 'refresh']);
     expect(system.actors.anonymous).toBeNull();
     const { author } = system.actors;
     const route = routeOf(author.actor.accountId);
