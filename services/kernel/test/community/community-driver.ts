@@ -69,6 +69,7 @@ const workerIdentities = new WeakMap<ContentSystem, string>();
 async function startWorker(
   system: ContentSystem,
   phase: 'initial' | 'restart',
+  search?: { url: string; prefix: string },
 ): Promise<{
   child: Bun.Subprocess;
   failure(): string | undefined;
@@ -112,7 +113,8 @@ async function startWorker(
       CONTENT_R2_SECRET_ACCESS_KEY: 'private-secret',
       CONTENT_SOURCE_HOSTS: 'images.example.org',
       ...consent.env,
-      OPENSEARCH_URL: '',
+      OPENSEARCH_URL: search?.url ?? '',
+      ...(search && { KERNEL_SEARCH_PREFIX: search.prefix, KERNEL_SEARCH_PRIMARY_SHARDS: '1' }),
     }),
     stdin: 'ignore',
     stdout: 'pipe',
@@ -246,10 +248,10 @@ export const worker = {
 };
 
 /** Resume native workflows, preserving the worker handle held by existing drivers. */
-export async function restartWorker(): Promise<void> {
+export async function restartWorker(search?: { url: string; prefix: string }): Promise<void> {
   if (!shared) throw new Error('Community driver is not open');
   if (!shared.worker.stopped()) throw new Error('Community worker is still running');
-  Object.assign(shared.worker, await startWorker(shared.system, 'restart'));
+  Object.assign(shared.worker, await startWorker(shared.system, 'restart', search));
 }
 
 async function buildShared(

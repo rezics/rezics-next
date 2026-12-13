@@ -234,7 +234,7 @@ async function observe(db, { origin, prefix, consumers }, write, request, native
   };
 }
 
-async function audit(db, before, report, { key, actorId, origin, prefix, consumers }) {
+export async function audit(db, before, report, { key, actorId, origin, prefix, consumers }) {
   const censusSql = sql('mixed-publication-births').trimEnd().replace(/;$/, '') + '\nLIMIT 16385';
   const census = await capturePublicationBirths(db, before, undefined, censusSql, Date.now, 4096);
   const { bookBirthCount, birthEvidenceSha256, positionsChecked, eventsChecked } = census;

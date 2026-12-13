@@ -227,7 +227,7 @@ export function proveFreshBirths(acks, nativeRows, before, after, report) {
   };
 }
 
-async function cut(db, capture) {
+export async function cut(db, capture) {
   const readStartedMs = Date.now();
   const {
     rows: [identity],

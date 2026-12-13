@@ -257,7 +257,7 @@ function actions(origin, { blockId, accounts, thread, posts, chapter, books }, o
   };
 }
 
-async function prepareBlock(origin, fixture, rate) {
+export async function prepareBlock(origin, fixture, rate) {
   requireResult(
     /^http:\/\/127\.0\.0\.1:\d+$/.test(origin) && new URL(origin).origin === origin,
     'Use a local isolated Kernel',
@@ -268,14 +268,14 @@ async function prepareBlock(origin, fixture, rate) {
   const overviews = characterOverviews(fixture.wiki);
   const evidence = { bookWrite: null, wikiVisits: [] };
   const visits = actions(origin, fixture, overviews, evidence);
-  return { openBook: visits.openBook, run: () => executeBlock(rate, visits, evidence) };
+  return { openBook: visits.openBook, run: () => executeBlock(rate, visits, evidence, overviews) };
 }
 
 export async function runProductBlock(origin, fixture, rate) {
   return (await prepareBlock(origin, fixture, rate)).run();
 }
 
-async function executeBlock(rate, visits, evidence) {
+async function executeBlock(rate, visits, evidence, overviews) {
   const stages = [];
   const plan = productArrivals().map(({ name, ordinal }, index) => {
     const marks = {};
