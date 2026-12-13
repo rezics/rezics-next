@@ -189,7 +189,10 @@ export interface ReleasedDiscoveryFixture {
   ): Promise<void>;
   scoped(persona: 'alice' | 'bob', scopes: readonly string[]): Promise<DiscoveryScopedTransport>;
   signIn(persona: DiscoveryAccountName | 'suspended'): Promise<HttpResponse>;
-  renewCredential(persona: 'alice' | 'editor' | 'acceptor' | 'steward', minimumLifetimeMs?: number): Promise<void>;
+  renewCredential(
+    persona: 'alice' | 'bob' | 'outsider' | 'editor' | 'acceptor' | 'steward',
+    minimumLifetimeMs?: number,
+  ): Promise<void>;
   /** Trusted test SQL on the owned kernel database, within the existing native read-only transaction. */
   inspect<Row extends QueryResultRow = QueryResultRow>(
     sql: string,
@@ -697,7 +700,11 @@ export async function createReleasedDiscoveryFixture(
       },
       async renewCredential(persona, minimumLifetimeMs) {
         requireOpen();
-        const account = persona === 'alice' ? personas.alice : await driver.fixtures.person(persona);
+        // Discovery's outsider and the Semantic driver's outsider are different accounts.
+        const account =
+          persona === 'alice' || persona === 'bob' || persona === 'outsider'
+            ? personas[persona]
+            : await driver.fixtures.person(persona);
         await driver.fixtures.renewCredential(account, minimumLifetimeMs);
       },
       async reviewedCatalogueOperator(persona) {

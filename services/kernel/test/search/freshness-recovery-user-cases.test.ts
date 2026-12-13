@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { afterAll, beforeAll, beforeEach, expect, test } from 'bun:test';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { parseText } from '../../src/search/text.ts';
 import { type CreatedSubject, type ReleasedDiscoveryFixture } from '../support/released-discovery.ts';
@@ -58,6 +58,12 @@ beforeAll(async () => {
   witness = await fixture.createSubject('schema:Book', timingMarker);
   await native.converge([witness]);
 }, setupMs);
+beforeEach(async () => {
+  // The real five-minute lag outlasts an access token. Cover the longest authenticated
+  // case before its first request and leave the suspended actor's original bearer intact.
+  const participants = ['editor', 'acceptor', 'alice', 'bob', 'outsider', 'steward'] as const;
+  await Promise.all(participants.map((persona) => fixture.renewCredential(persona, 180_000)));
+}, 30_000);
 afterAll(async () => {
   await population?.close();
 }, 180_000);
