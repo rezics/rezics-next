@@ -191,6 +191,10 @@ test('search is configured by OPENSEARCH_URL and KERNEL_SEARCH_PREFIX', () => {
     readConfig({ ...env, OPENSEARCH_URL: 'https://search.internal:9200', KERNEL_SEARCH_PREFIX: 'staging-' }).search,
   ).toEqual({ url: 'https://search.internal:9200', prefix: 'staging-' });
   const url = 'http://127.0.0.1:59200';
+  const catalogue = (value: string) => ({ OPENSEARCH_URL: url, KERNEL_SEARCH_CATALOGUE_BOOK_PROPERTIES: value });
+  expect(readSearchConfig(catalogue('0'))).toEqual({ url, prefix: 'rezics-' });
+  expect(readSearchConfig(catalogue('1'))).toEqual({ url, prefix: 'rezics-', catalogueBookProperties: true });
+  refusal(catalogue('2'), 'KERNEL_SEARCH_CATALOGUE_BOOK_PROPERTIES');
   expect(readSearchConfig({ OPENSEARCH_URL: url, KERNEL_SEARCH_SUBJECT_SUBSCRIPTION_PROTOCOL: '0' })).toEqual({
     url,
     prefix: 'rezics-',

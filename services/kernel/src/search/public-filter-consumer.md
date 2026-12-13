@@ -44,9 +44,10 @@ records remain in native execution custody. Only Source settle can certify its o
 actual Search custody for the old cut/execution; a refresh, callback or successful write cannot publish an ACK.
 Settled repair is a maintenance diagnostic; changed-since-start continues to block disclosure of the old
 execution through query/status. Complete Source projections with unresolved scalar facts can reach the native
-writer for the retained unfiltered Subject ID publication and for mixed population preparation restricted to
-type, kind and ordinary catalogue text. These captures need neither scalar statement nor credited creator
-matches. The native writer uses its own current Source read and exact winner proof. Unresolved facts remain
+writer for a Subject ID publication without property enrollment and for mixed population preparation restricted
+to type, kind and ordinary catalogue text. When the [catalogue enrolls Book properties](../semantic/public-filter-coverage-baseline.md#serving-from-published-catalogue-coverage),
+the writer must establish the identity of every unresolved fact and refuse repair if any concerns keyword or
+word count. The native writer uses its own current Source read and exact winner proof. Unresolved facts remain
 `not_proven` for matcher coverage, including under negation. Partial builds and unresolved owner work cannot
 authorize a replacement.
 

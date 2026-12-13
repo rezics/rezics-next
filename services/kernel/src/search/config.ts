@@ -11,6 +11,7 @@ export type SearchConfig = {
   primaryShards?: number;
   subjectAckProtocol?: 1;
   subjectSubscriptionProtocol?: 1;
+  catalogueBookProperties?: true;
   discoveryShardCheckpoint?: true;
   provisionBookRank?: true;
   homeOrderedView?: true;
@@ -44,6 +45,7 @@ export function readSearchConfig(env: SearchEnvironment): SearchConfig | undefin
     prefix,
     ...(primaryShards === undefined ? {} : { primaryShards }),
     ...((primaryShards ?? 1) === 1 && readBookRankReceiverKeys(env) && { provisionBookRank: true }),
+    ...(enabled('KERNEL_SEARCH_CATALOGUE_BOOK_PROPERTIES') ? { catalogueBookProperties: true } : {}),
     ...(enabled('KERNEL_SEARCH_SUBJECT_ACK_PROTOCOL') ? { subjectAckProtocol: 1 } : {}),
     ...(enabled('KERNEL_SEARCH_SUBJECT_SUBSCRIPTION_PROTOCOL') ? { subjectSubscriptionProtocol: 1 } : {}),
     ...(enabled('KERNEL_SEARCH_DISCOVERY_SHARD_CHECKPOINT') ? { discoveryShardCheckpoint: true } : {}),

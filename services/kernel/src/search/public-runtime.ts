@@ -89,6 +89,7 @@ export type DefaultPublicFilterRuntimeConfig = Readonly<{
   creditSearch?: CreditSearchSource;
   subjectAckProtocol?: 1;
   subjectSubscriptionProtocol?: 1;
+  catalogueBookProperties?: true;
   discoveryProducers?: DiscoveryProducerEntry;
   /** Composition-bound Access observation; omitted fixtures keep throwing through. */
   facetAccess?: FacetAccessObservationPort;
@@ -969,7 +970,8 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
               size: 1,
               catalogueCoverage: true,
               catalogueNameSort: true,
-              ...(relationFacetProperty(current.release, 'schema:keywords') &&
+              ...(config.catalogueBookProperties &&
+              relationFacetProperty(current.release, 'schema:keywords') &&
               current.release.properties['schema:wordCount']?.datatype === 'quantity'
                 ? { catalogueBookProperties: true as const }
                 : {}),

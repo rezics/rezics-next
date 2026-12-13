@@ -87,14 +87,14 @@ The native two-home fixture measured the following PostgreSQL user-table tuple v
 with seven compiler keys. Each operation below is one SQL call. The write count excludes row locks,
 index maintenance and WAL. Tuple visits exclude empty seeks and system catalogs. The guarded outbox update includes its local retention trigger.
 
-| Operation | Tuple visits | Row writes |
-| --- | ---: | ---: |
-| Open membership / resolve original on retry | 16 / 16 | 9 / 0 |
-| Capture two homes / recover original page | 25 / 29 | 1 / 0 |
-| Issue permit before membership birth | 7 | 1 |
-| Request permit for unresolved home | 8 | 0 |
-| Issue permit at saved base / repeat | 10 / 11 | 1 / 0 |
-| Minimize one permitted / held outbox slot | 23 / 7 | 1 / 0 |
+| Operation                                   | Tuple visits | Row writes |
+| ------------------------------------------- | -----------: | ---------: |
+| Open membership / resolve original on retry |      16 / 16 |      9 / 0 |
+| Capture two homes / recover original page   |      25 / 29 |      1 / 0 |
+| Issue permit before membership birth        |            7 |          1 |
+| Request permit for unresolved home          |            8 |          0 |
+| Issue permit at saved base / repeat         |      10 / 11 |      1 / 0 |
+| Minimize one permitted / held outbox slot   |       23 / 7 |      1 / 0 |
 
 The ordinary create and hide each appended two original event slots and one write basis. Hide added one
 privacy-log entry. Both commands recorded zero scans and zero writes on the retention tables. The added
@@ -160,20 +160,20 @@ The statement count includes Source transaction control. PostgreSQL user-table t
 include the fixture’s native verification of each writer obligation during the cursor handoff. A rolled-back
 in-flight Account update, stale compiler closure and deliberately torn outbox group exercise refusal separately.
 
-| Phase | Statements | Tuple visits | Row writes |
-| --- | ---: | ---: | ---: |
-| Open membership and reserve Source bootstrap | 6 | 28 | 11 |
-| Capture the two-home page | 1 | 54 | 2 |
-| Scan original keys | 7 | 59 | 1 |
-| Resolve original membership and bootstrap | 4 | 19 | 0 |
-| Resolve original page | 1 | 54 | 0 |
-| Recover inventory after disconnect | 5 | 61 | 0 |
-| Advance Source cursor after inventory handoff | 7 | 124 | 1 |
-| Save both finite creation ends | 6 | 61 | 1 |
-| Recover finite ends after a later append | 5 | 71 | 0 |
-| Advance Source cursor after window handoff | 6 | 65 | 1 |
-| Replay four creation and visibility slots | 6 | 91 | 1 |
-| Advance Source cursor after event handoff | 6 | 151 | 1 |
+| Phase                                         | Statements | Tuple visits | Row writes |
+| --------------------------------------------- | ---------: | -----------: | ---------: |
+| Open membership and reserve Source bootstrap  |          6 |           28 |         11 |
+| Capture the two-home page                     |          1 |           54 |          2 |
+| Scan original keys                            |          7 |           59 |          1 |
+| Resolve original membership and bootstrap     |          4 |           19 |          0 |
+| Resolve original page                         |          1 |           54 |          0 |
+| Recover inventory after disconnect            |          5 |           61 |          0 |
+| Advance Source cursor after inventory handoff |          7 |          124 |          1 |
+| Save both finite creation ends                |          6 |           61 |          1 |
+| Recover finite ends after a later append      |          5 |           71 |          0 |
+| Advance Source cursor after window handoff    |          6 |           65 |          1 |
+| Replay four creation and visibility slots     |          6 |           91 |          1 |
+| Advance Source cursor after event handoff     |          6 |          151 |          1 |
 
 ### Shared Subject receiver pages
 
@@ -344,8 +344,16 @@ Later loss of the parent prevents the attached read from completing. The first a
 single preparation segment within the existing prepared-page allowance. An unfinished build uses the ordinary
 worker; recovery identifies the original observation by bootstrap and snapshot kind.
 
-New catalogue publications also enroll the physical `name_sort` field. A first-public name-ordered Book TypeList
-can attach after up to eight direct Subject withdrawals. Its predicate uses the original’s type and its order uses
+Catalogue publication enrolls the physical `name_sort` field. The worker experiment
+`KERNEL_SEARCH_CATALOGUE_BOOK_PROPERTIES=1` is off by default. For releases with a keyword relation facet and
+quantity word count, the [Subject publisher](../search/public-runtime.ts) also enrolls `schema:keywords` and
+`schema:wordCount`. The marker belongs to the immutable definition. It changes neither the population nor the
+query. A filtered reader must still match the active parent's release, generation and dependency subset.
+An old catalogue, a missing property or an additional dependency can still require independent enrollment.
+The shared receiver now owes both properties even for a text-only reader attached to that parent. A pending
+change can delay that reader until the receiver settles.
+
+A first-public name-ordered Book TypeList can attach after up to eight direct Subject withdrawals. Its predicate uses the original’s type and its order uses
 that original’s labels and ID. Source checks the entire outstanding privacy interval against the moderation commands
 and the ordinary writer’s refresh-visible settlements on the published incarnation. The PIT pins the withdrawn IDs
 and receiver generation. Start and final recheck their current owners and visibility, and refuse any withdrawn ID
@@ -372,8 +380,9 @@ Each group takes Core, Account and Source locks in order. A retained pin or rece
 up to three independent Access checkouts. Subject receipts omit Account and claim revisions.
 
 With seven compiler keys for the cold Subject catalogue, the planner reserves 56 inputs per home including the
-eight-input group probe. The 872-input maximum Search offer and five shared inputs admit at most 15 homes, so
-4,096 homes take at least 274 enrollment turns. Each adopted page writes two durable cursors.
+eight-input group probe. With the two Book properties the reservation rises to 60 inputs. The 872-input maximum
+Search offer and five shared inputs admit at most 15 and 14 homes respectively. Covering 4,096 homes therefore
+takes at least 274 or 293 enrollment turns. Each adopted page writes two durable cursors.
 
 A default Search preparation delivery can claim exact ready revisions inline while Source advances and time remains
 in the delivery's deadline. During cold Subject publication, one revision can enroll up to 32 Source pages under
