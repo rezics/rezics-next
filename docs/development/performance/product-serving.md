@@ -198,6 +198,50 @@ experience, without identifying server capacity or distinguishing a late client 
 client. Later diagnostics distinguish both conditions and report individual forum checks without
 logging private responses.
 
+A separate 20/s shared block at `3c53f0c9b1507` on C dispatched all 100 originals. It completed 98
+and verified the extra reader across publication. Both failures were signed forum 503s explicitly
+reporting a changed page during hydration. Only 10 of 35 forums met 150 ms. This message can arise
+from the [activity confirmation](../../../services/kernel/src/content/application/reading-page-activity.ts)
+or the [final page comparison](../../../services/kernel/src/content/reading-page.ts). It cannot
+distinguish them or explain earlier unclassified 503s. Retain the refusal and the original arrival.
+Even an instant fix for both failures would leave 23 other late forum visits in this block.
+
+## Filtered catalogue and recovery
+
+The separate [Book dependency experiment](../../../services/kernel/src/semantic/public-filter-coverage-baseline.md#serving-from-published-catalogue-coverage)
+adds word count and keyword coverage to the parent Subject publisher for eligible releases.
+This can remove independent enrollment for queries covered by the parent. It also increases the
+minimum cold enrollment from 274 to 293 turns across 4,096 homes. The parent must settle both
+properties, including for other readers sharing its progress. A repair with unknown relevance cannot
+prove coverage.
+
+At `3c53f0c9b1507` on A with the experiment enabled, three of six selected native cases passed.
+Both healthy edits became filterable within 60 seconds. The Book query over one million words
+returned its exact ordered set and terminated. Three cases returned 503 `index_not_ready`.
+Two added literary form, with and without word count, and one required vegetarian diet and cooking
+time. Each needs properties outside the additional pair. These results do not establish why the
+independent paths were unavailable. Do not infer general catalogue readiness from text convergence.
+
+The catalogue now prepares its own public subjects. The previous setup at `ad40127964690`
+failed while recording personal progress (409) before any of those catalogue queries ran.
+Keep the full Library sources and duplicate occurrences mandatory for the curated and Zone cases.
+The 409 remains unresolved.
+
+Keep `KERNEL_SEARCH_CATALOGUE_BOOK_PROPERTIES` **off by default**. In the
+[withdrawal case](../../../services/kernel/test/search/freshness-recovery-user-cases.test.ts)
+at `ebb0bdf579b06`, a hide after the engine response blocked disclosure. After the worker resumed,
+the query missed its 60-second recovery bound (60,027 ms). Later text probes did not converge.
+Scenarios that failed common setup supply no independent withdrawal evidence. In the separate
+`891ad28a78d61` run the two healthy edits passed, but sparse continuation returned a restart and
+the initial privacy query returned zero of two expected results.
+
+Keep the retained preparation, crash and expiry checks open. At `149bfd5156650` the capture charged
+13 frontier writes against a limit of one. Establish the cost per delivery as well as the aggregate
+before drawing a conclusion about the cause. At `44ae1e7f54611` the status read was unavailable
+before the planned kill and the expiry case stopped at `source_pending`. Neither observation proves
+recovery. A same-owner Library state or label change still needs prompt work on the active generation
+and evidence of progress on the next read. An unavailable response cannot count as retained work.
+
 ## Decisions after the trials
 
 * **Stop the fixed 8/24 split as a capacity proposal.** Keep the shared default. The split fails even
