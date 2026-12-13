@@ -3,7 +3,6 @@ import { fromPlainText, serializeDocument, type DocumentSnapshot } from '@rezics
 import type { Account, CommunityDriver, Fixture, Realm } from '../../../../../specs/community-driver.ts';
 import { GLOBAL_CONTEXT } from '../../../src/semantic/contract/global-context.ts';
 import { communityFixtureRuntime } from '../../community/community-driver.ts';
-import { accountDeletionRuntime } from '../../support/account-deletion.ts';
 import { settleJourneyEffects } from './settle-journey-effects.ts';
 import { sharedSubjectClient } from './shared-subject.ts';
 
@@ -28,15 +27,9 @@ async function voters(fixture: Fixture) {
   // The ordinary member already holds the fixture's Global Book creation grant.
   const accounts = [fixture.member, fixture.outsider];
   const { system } = communityFixtureRuntime();
-  const registration = accountDeletionRuntime(system);
   while (accounts.length < 10) {
-    const { accountId } = await registration.person();
-    const { bearer } = await system.auth.issue({
-      accountId,
-      clientId: system.auth.ordinaryClient.id,
-      scopes: system.auth.ordinaryScopes,
-    });
-    accounts.push({ id: accountId, bearer });
+    const { actor, bearer } = await system.auth.registerOrdinary('reader-' + accounts.length);
+    accounts.push({ id: actor.accountId, bearer });
   }
   if (new Set(accounts.map((account) => account.id)).size !== 10) throw new Error('Expected ten independent readers');
   return accounts;

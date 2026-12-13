@@ -214,6 +214,7 @@ type SharedCommunity = {
   previousRankRefreshAt: Date | undefined;
   /** Suspensions end the fixture's accounts for good, so the next test builds a new base. */
   retired: boolean;
+  clientsClosing?: Promise<void>;
   closing: Promise<void> | undefined;
 };
 
@@ -261,10 +262,10 @@ export const worker = {
 };
 
 /** Resume native workflows, preserving the worker handle held by existing drivers. */
-export async function restartWorker(search?: { url: string; prefix: string }): Promise<void> {
+export async function restartWorker(): Promise<void> {
   if (!shared) throw new Error('Community driver is not open');
   if (!shared.worker.stopped()) throw new Error('Community worker is still running');
-  Object.assign(shared.worker, await startWorker(shared.system, 'restart', search));
+  Object.assign(shared.worker, await startWorker(shared.system, 'restart'));
 }
 
 /**
@@ -281,16 +282,8 @@ export async function freezeCommunityTemplate() {
   const source = new URL(address);
   base.retired = true;
 
-  // The native fixture will end this pool again when dropping its owned databases.
-  const end = pool.end.bind(pool);
-  let ending: Promise<void> | undefined;
-  pool.end = () => (ending ??= end());
-  await closeDatabaseResources(
-    () => base.observer.close(),
-    () => base.worker.stop(),
-    () => base.work.close(),
-    () => pool.end(),
-  );
+  await closeCommunityClients(base);
+  await base.system.database.closeAppPool();
 
   // Pool.end can resolve before PostgreSQL has retired the last socket.
   const database = decodeURIComponent(source.pathname.slice(1));
@@ -401,25 +394,21 @@ async function buildShared(
   }
 }
 
-/** Ends each part of the base exactly once, in the order the parts depend on one another. */
+function closeCommunityClients(base: SharedCommunity) {
+  return (base.clientsClosing ??= closeDatabaseResources(
+    () => base.observer.close(),
+    () => base.worker.stop(),
+    () => base.work.close(),
+  ));
+}
+
+/** Even a failed client drain must release both owned databases. */
 function closeShared(base: SharedCommunity): Promise<void> {
-  return (base.closing ??= (async () => {
-    if (shared === base) shared = undefined;
-    const errors: unknown[] = [];
-    for (const release of [
-      () => base.observer.close(),
-      () => base.worker.stop(),
-      () => base.work.close(),
-      () => base.system.close(),
-    ]) {
-      try {
-        await release();
-      } catch (error) {
-        errors.push(error);
-      }
-    }
-    if (errors.length) throw new AggregateError(errors, 'Community driver cleanup failed');
-  })());
+  if (shared === base) shared = undefined;
+  return (base.closing ??= closeDatabaseResources(
+    () => closeCommunityClients(base),
+    () => base.system.close(),
+  ));
 }
 
 /** A test file builds its system and worker once; each test gets its own driver state over them. */

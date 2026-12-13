@@ -1,11 +1,15 @@
+import type { Pool, QueryResultRow } from 'pg';
 import { queryCommunityDatabase } from '../../community/community-driver.ts';
 
 // Only the effects and links cursors and their user work must drain between phases.
 // Ordinary scheduled maintenance keeps running. Count it independently, including failures.
-export async function settleJourneyEffects() {
+export async function settleJourneyEffects(pool?: Pool) {
+  const query = pool
+    ? async <T extends QueryResultRow>(sql: string) => (await pool.query<T>(sql)).rows
+    : queryCommunityDatabase;
   const until = Date.now() + 90_000;
   for (;;) {
-    const [status] = await queryCommunityDatabase<{
+    const [status] = await query<{
       behind: number;
       pending: number;
       maintenance: number;

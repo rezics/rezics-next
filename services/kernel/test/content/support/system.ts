@@ -49,6 +49,8 @@ export interface ContentSystem {
   readonly database: {
     /** Isolated migrated application database used by Kernel and Access. */
     readonly pool: Pool;
+    /** Drain application clients for cloning while Auth continues serving this fixture. */
+    closeAppPool(): Promise<void>;
     /** Administrative connection used only for fixture namespace lifecycle/setup. */
     readonly admin: Pool;
     /** Isolated migrated Auth database. */
@@ -61,6 +63,8 @@ export interface ContentSystem {
   readonly tokenKeys: KeyRing;
   readonly actors: ContentActors;
   readonly auth: {
+    /** Register and sign in a new reader with the same consent as the ordinary fixture actors. */
+    registerOrdinary(name: string): Promise<ContentCredential>;
     readonly ordinaryClient: ContentAuthClient;
     readonly ordinaryScopes: readonly string[];
     readonly websiteClient: ContentAuthClient;
@@ -310,6 +314,7 @@ export async function createContentSystemWithOrdinaryScopes(
       tokenKeys: native.tokenKeys,
       actors: { ...native.actors, worker, otherWorker },
       auth: {
+        registerOrdinary: native.auth.registerOrdinary,
         ordinaryClient: native.auth.ordinaryClient,
         ordinaryScopes: native.auth.ordinaryScopes,
         websiteClient,
