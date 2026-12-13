@@ -133,7 +133,8 @@ async function keywordBasis(
   if (scope.state !== 'ready' || scope.terminal !== keyword.id || scope.count !== 1) return;
   const { rows } = await client.query<{ id: string; release: string | null; body: unknown; native: boolean }>(
     `WITH input AS (SELECT * FROM unnest($1::integer[], $2::uuid[]) AS i(route,id))
-     SELECT i.id,t.release,CASE WHEN octet_length(t.body::text)<=8192 THEN t.body END AS body,t.source IS NULL AS native
+     SELECT i.id,t.release,CASE WHEN octet_length(t.body::text)<=8192 THEN t.body END AS body,
+            (t.source IS NULL OR t.source='null'::jsonb) AS native
      FROM input i
      JOIN semantic.search_subject s ON (s.route,s.subject_id)=(i.route,i.id) AND s.visibility='visible'
        AND s.type=CASE WHEN i.id=$3 THEN 'skos:Concept' ELSE 'schema:Book' END
