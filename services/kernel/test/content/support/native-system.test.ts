@@ -98,7 +98,7 @@ test('real human credentials and issue preserve registered ordinary client scope
       expect(routeOf(credential.actor.accountId)).not.toBeNull();
       expect(credential.actor.clientId).toBe(system.auth.ordinaryClient.id);
       expect(credential.actor.scopes).not.toContain('media:complete');
-      expect([...credential.actor.scopes].sort()).toEqual(system.auth.ordinaryScopes);
+      expect([...credential.actor.scopes].sort()).toEqual([...system.auth.ordinaryScopes]);
       expect(decodeJwt(credential.bearer)).toMatchObject({
         sub: credential.actor.accountId,
         client_id: credential.actor.clientId,

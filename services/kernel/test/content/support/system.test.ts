@@ -40,7 +40,7 @@ test('the isolated content system uses real ordinary and website identities thro
       const credential = system.actors[name];
       expect(credential.actor.clientId).toBe(system.auth.ordinaryClient.id);
       expect(credential.actor.scopes).not.toContain('media:complete');
-      expect([...credential.actor.scopes].sort()).toEqual(system.auth.ordinaryScopes);
+      expect([...credential.actor.scopes].sort()).toEqual([...system.auth.ordinaryScopes]);
       expect(decodeJwt(credential.bearer)).toMatchObject({
         sub: credential.actor.accountId,
         client_id: system.auth.ordinaryClient.id,
