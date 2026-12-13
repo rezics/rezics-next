@@ -222,6 +222,8 @@ export async function checkHits<NativeHit extends Hit>(
     allowDefiniteRelationNonmatches?: true;
     /** Resolve both polarities over a complete intrinsic keyword window. */
     requireLiveKeyword?: true;
+    /** A changed opening invalidates a prepared result, including its end marker. */
+    requireStablePage?: true;
     /** Re-evaluate a stale indexed text hint against the current native Subject projection. */
     currentText?: (subject: IndexedSubject) => Promise<RelationFacetMatch>;
     /** Admit the current text of a qualified window in bounded physical analyzer groups. */
@@ -545,18 +547,19 @@ export async function checkHits<NativeHit extends Hit>(
               // also need this: bounded uncertainty cannot certify final exhaustion.
               relationRejected:
                 match !== true &&
-                values.some((value, leaf) => {
-                  const clause = plan.leaves[leaf]!;
-                  if (value === 'not_proven') return true;
-                  if (match === false && options?.allowDefiniteRelationNonmatches) return false;
-                  const sensitive =
-                    plan.positive.has(leaf) ||
-                    (clause.facet === 'statement' &&
-                      (!!clause.qualifiers?.length ||
-                        options?.spoilerThreshold !== undefined ||
-                        ('values' in clause && clause.inverse === true)));
-                  return Array.isArray(value) && sensitive;
-                }),
+                ((options?.requireLiveKeyword && match === 'not_proven') ||
+                  values.some((value, leaf) => {
+                    const clause = plan.leaves[leaf]!;
+                    if (value === 'not_proven') return true;
+                    if (match === false && options?.allowDefiniteRelationNonmatches) return false;
+                    const sensitive =
+                      plan.positive.has(leaf) ||
+                      (clause.facet === 'statement' &&
+                        (!!clause.qualifiers?.length ||
+                          options?.spoilerThreshold !== undefined ||
+                          ('values' in clause && clause.inverse === true)));
+                    return Array.isArray(value) && sensitive;
+                  })),
             };
           });
           continue;
@@ -791,13 +794,15 @@ export async function checkHits<NativeHit extends Hit>(
     sourceChanged ||
     (retained && !(await retained.revalidate())) ||
     (!bookKeywordClose && !(await revalidateCurrent()))
-  )
+  ) {
+    if (options?.requireStablePage) throw new SearchOperationError('index_not_ready');
     return {
       passed: [],
       dropped: hits.length,
       ...(outcomes ? { outcomes: hits.map(() => 'not_proven' as const) } : {}),
       relationRejected: true,
     };
+  }
   const passed = checked.filter((entry) => entry !== undefined);
   return {
     passed,

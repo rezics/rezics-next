@@ -122,6 +122,7 @@ import {
   validateFacetCursorRelease,
 } from './facet-discovery-runtime.ts';
 import type { FacetDiscovery200Response } from './facet-discovery-contract.ts';
+import { preparedCataloguePlan } from './prepared-catalogue.ts';
 import { terminalKeywordOperand } from '../semantic/index.ts';
 import { ownSubjectRequest } from './service-request.ts';
 import { readRealmRatingOrder } from './realm-rating-order.ts';
@@ -1533,6 +1534,18 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         ...(overflowProperties.length ? { overflowProperties } : {}),
         sort,
       };
+      const taggedCatalogue =
+        !preparedScope &&
+        !geo &&
+        !rating &&
+        !readContext?.savedCollection &&
+        preparedCataloguePlan({
+          ...plan,
+          text,
+          filterDocument: admitted as FilterDocument | undefined,
+          size: limit,
+          pageSize: limit,
+        });
       const kindAfter =
         request.kindCursor === undefined
           ? undefined
@@ -1566,7 +1579,8 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
               count: (partition) => source.count(partition),
               ...(directKeyword &&
                 source.prepareBookKeywords && { prepareBookKeywords: source.prepareBookKeywords.bind(source) }),
-              ...(directKeyword && source.readAnchors && { readAnchors: source.readAnchors.bind(source) }),
+              ...((directKeyword || taggedCatalogue) &&
+                source.readAnchors && { readAnchors: source.readAnchors.bind(source) }),
               ...(source.prepareRelationFacets
                 ? { prepareRelationFacets: source.prepareRelationFacets.bind(source) }
                 : {}),
@@ -1645,6 +1659,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
           disclosure.checkHits(disclosureSource, hits, clauses, {
             ...(directKeyword && { includeOutcomes: true, allowDefiniteRelationNonmatches: true }),
             ...(completeKeywords && { requireLiveKeyword: true }),
+            ...(taggedCatalogue && { requireStablePage: true }),
             ...((rankTypes || text || (admitted && 'type' in admitted)) &&
             !hitOptions.properties &&
             !preparedScope &&
