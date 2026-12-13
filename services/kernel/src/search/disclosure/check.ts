@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import {
   FilterError,
   parseFilter,
@@ -391,7 +392,10 @@ export async function checkHits<NativeHit extends Hit>(
             (options?.requireStablePage || options?.requireLiveKeyword) &&
             termIds.length <= REQUEST_SOURCE_KEYS &&
             snapshot.epoch !== undefined &&
-            chunk.every((id) => subjects.get(id)?.type === 'schema:Book')
+            chunk.every((id) => {
+              const type = subjects.get(id)?.type;
+              return type === 'schema:Book' || (options?.requireStablePage && type === 'schema:Recipe');
+            })
           )
             openings.set(partition, { epoch: snapshot.epoch, position: snapshot.position });
           return { position: snapshot.position, subjects };
@@ -653,12 +657,38 @@ export async function checkHits<NativeHit extends Hit>(
               };
             });
             if (!read.ok) return;
-            const originalBookPosition = relationAnchors.has(partition) ? anchorPositions?.get(partition) : undefined;
+            const closing = relationAnchors.get(partition);
+            const opening = closing ? anchorPositions?.get(partition) : undefined;
+            // A pending locator is never a completed delivery. A prepared catalogue
+            // can instead take one full, fresh observation at the closing position.
+            // Every subject, including the rejected rows, must still agree. The
+            // retained relation owner and the page's privacy FINAL still run below.
+            let observedAgain = false;
+            if (
+              options?.requireStablePage &&
+              anchorPositions === openings &&
+              opening &&
+              closing &&
+              closing.epoch === opening.epoch &&
+              closing.position > opening.position &&
+              closing.bookUnchangedSince !== opening.position
+            ) {
+              const current = await lifetime.start(async () => {
+                const snapshot = await source.read(partition, chunk);
+                return (
+                  snapshot.epoch === closing.epoch &&
+                  snapshot.position === closing.position &&
+                  isDeepStrictEqual(subjects, validateRequestSourceSnapshot(snapshot, partition, chunk))
+                );
+              });
+              if (!current.ok) return;
+              observedAgain = current.value;
+            }
             for (const id of chunk) {
               const before = subjects.get(id);
               const after = read.value.subjects.get(id);
               if (
-                !matchesSourceAnchorPosition(read.value, positions.get(id), originalBookPosition) ||
+                (!observedAgain && !matchesSourceAnchorPosition(read.value, positions.get(id), opening)) ||
                 after?.visibility !== before?.visibility ||
                 after?.redirect !== before?.redirect ||
                 after?.type !== before?.type ||
