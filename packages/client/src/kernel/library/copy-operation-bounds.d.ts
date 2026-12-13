@@ -50,6 +50,7 @@ type CopyFilteredPageInput = CopyPageInput & {
     subject_id?: string;
     kind?: string;
     status?: string;
+    platform_id?: string;
     location?: string;
 };
 type CopyPageResult = Awaited<ReturnType<typeof copyPage.run>>;
@@ -59,7 +60,7 @@ type CopyPagePlan = Readonly<{
     run(client: Parameters<typeof copyPage.run>[0]): Promise<CopyPageResult>;
 }>;
 /** Select the same closed SQL branch as EntryStore.pageCopies and retain its raw key frontier. */
-export declare function copyPageStatementPlan(input: CopyPageInput, subjectId: string | null, kind: string | null, status: string | null, location?: string | null): CopyPagePlan;
+export declare function copyPageStatementPlan(input: CopyPageInput, subjectId: string | null, kind: string | null, status: string | null, location?: string | null, platformId?: string): CopyPagePlan;
 type InventoryOptionsInput = {
     route: number;
     account_id: string;
@@ -103,6 +104,9 @@ export declare function copyInsertStatementPlan(input: Parameters<typeof copyIns
         kind?: string | null;
         media_condition?: import("reylo").Json;
         packaging_condition?: import("reylo").Json;
+        platform_id?: string | null;
+        external_item_id?: string | null;
+        platform_account?: string | null;
     }>;
     bound: Bound;
     run(client: import("reylo").PostgresClient): Promise<{
@@ -114,6 +118,9 @@ export declare function copyInsertStatementPlan(input: Parameters<typeof copyIns
         status: string;
         location: string | null;
         source: string | null;
+        platformId: string | null;
+        externalItemId: string | null;
+        platformAccount: string | null;
         acquiredOn: string | null;
         disposedOn: string | null;
         note: string | null;
@@ -140,6 +147,9 @@ export declare function copyReadStatementPlan(input: Parameters<typeof copyRead.
         status: string;
         location: string | null;
         source: string | null;
+        platformId: string | null;
+        externalItemId: string | null;
+        platformAccount: string | null;
         acquiredOn: string | null;
         disposedOn: string | null;
         note: string | null;
@@ -159,6 +169,9 @@ export declare function copyUpdateStatementPlan(input: Parameters<typeof copyUpd
         status: string;
         location?: string | null;
         source?: string | null;
+        platform_id?: string | null;
+        external_item_id?: string | null;
+        platform_account?: string | null;
         acquired_on?: string | null;
         disposed_on?: string | null;
         note?: string | null;
@@ -181,6 +194,9 @@ export declare function copyUpdateStatementPlan(input: Parameters<typeof copyUpd
         status: string;
         location: string | null;
         source: string | null;
+        platformId: string | null;
+        externalItemId: string | null;
+        platformAccount: string | null;
         acquiredOn: string | null;
         disposedOn: string | null;
         note: string | null;
@@ -211,6 +227,9 @@ export declare function copyDeleteStatementPlan(input: Parameters<typeof copyDel
         status: string;
         location: string | null;
         source: string | null;
+        platformId: string | null;
+        externalItemId: string | null;
+        platformAccount: string | null;
         acquiredOn: string | null;
         disposedOn: string | null;
         note: string | null;
@@ -236,6 +255,9 @@ export declare function copyDetailReadStatementPlan(input: Parameters<typeof cop
         status: string;
         location: string | null;
         source: string | null;
+        platformId: string | null;
+        externalItemId: string | null;
+        platformAccount: string | null;
         acquiredOn: string | null;
         disposedOn: string | null;
         note: string | null;
@@ -267,6 +289,9 @@ export declare function copyRetentionReadStatementPlan(input: Parameters<typeof 
         status: string;
         location: string | null;
         source: string | null;
+        platformId: string | null;
+        externalItemId: string | null;
+        platformAccount: string | null;
         acquiredOn: string | null;
         disposedOn: string | null;
         note: string | null;

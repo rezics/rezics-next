@@ -27,6 +27,8 @@ export type PublicFilterConsumerCaptureInput = Readonly<SearchPlan & {
     catalogueCoverage?: true;
     /** Enroll the physical name_sort field on new catalogue publications. */
     catalogueNameSort?: true;
+    /** Enroll the fixed Book statement dependencies in a fresh catalogue cut. */
+    catalogueBookProperties?: true;
     /** Exact public Book type/name page, without advanced Search projections. */
     bookTypeList?: true;
 }>;

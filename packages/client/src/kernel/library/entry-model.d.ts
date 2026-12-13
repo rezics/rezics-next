@@ -41,6 +41,9 @@ export type CopyRow = {
     accountId: string;
     subjectId: string;
     status: string;
+    platformId?: string | null;
+    externalItemId?: string | null;
+    platformAccount?: string | null;
     location: string | null;
     source: string | null;
     acquiredOn: string | null;
@@ -62,6 +65,9 @@ export type CopyDraft = {
     accountId: string;
     subjectId: string;
     status: CopyStatus;
+    platformId?: string | null;
+    externalItemId?: string | null;
+    platformAccount?: string | null;
     location: string | null;
     source: string | null;
     acquiredOn: string | null;

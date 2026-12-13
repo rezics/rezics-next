@@ -14,6 +14,13 @@ export declare function subjectId(value: unknown): string;
 export declare function vocabularyValue(value: unknown, field: string): string;
 export declare function copyLocationValue(value: unknown): string | null;
 export declare function revisionValue(value: unknown): number;
+declare function platformFields(value: Record<string, unknown>): Pick<CopyPatch, "externalItemId" | "platformAccount" | "platformId">;
+/** An item or account belongs to the selected platform. Never carry it to a different platform. */
+export declare function mergeCopyPlatform(current: ReturnType<typeof platformFields>, patch: ReturnType<typeof platformFields>): {
+    platformId: string | null;
+    externalItemId: string | null;
+    platformAccount: string | null;
+};
 export declare function parseCreate(input: unknown): CopyInput;
 export declare function parseUpdate(input: unknown): CopyPatch;
 export declare function parseCopyRestore(copyId: string, input: unknown): {
@@ -21,3 +28,4 @@ export declare function parseCopyRestore(copyId: string, input: unknown): {
     deletionId: string;
     revision: number;
 };
+export {};

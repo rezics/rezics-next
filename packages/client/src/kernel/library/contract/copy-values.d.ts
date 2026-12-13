@@ -48,6 +48,7 @@ export type CopyPageOptions = {
     cursor?: string;
     limit?: number;
     subjectId?: string;
+    platformId?: string;
     kind?: string;
     status?: string;
     /** Omitted selects any location. Null selects only copies with no saved location. */
@@ -55,6 +56,9 @@ export type CopyPageOptions = {
 };
 export type CopyFields = {
     status: string;
+    platformId?: string | null;
+    externalItemId?: string | null;
+    platformAccount?: string | null;
     location: string | null;
     source: string | null;
     acquiredOn: string | null;

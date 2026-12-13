@@ -13,6 +13,7 @@ export declare function withSubjectStatementReader<T>(readAs: (<V>(read: () => P
 export declare function refreshStatementReaderAuthorization(): Promise<void>;
 /** Restrict disclosure throughout nested hydration without changing caller authority. */
 export declare function withPublicStatementReader<T>(fn: () => T): T;
+export declare function inPublicStatementScope(): boolean;
 /** Request-scoped audience; relays, exports and background work always use the public view. */
 export declare function withStatementReader<T>(reader: StatementReader, read: () => T): T;
 export declare function readStatementAs<T>(pool: Pool, access: Access, actor: Actor, deadline: number, read: (refreshAuthorization: () => Promise<void>) => Promise<T>): Promise<T>;

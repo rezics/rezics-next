@@ -92,13 +92,17 @@ export declare function prepareStockBookRankWindow(prefix: string, read: BookRan
             creditEvidence?: readonly import('./credit-search.ts').CreditSearchWitness[];
             sort: readonly (string | number | null)[];
         }>[];
+        copies: string;
         keywordPruning: Readonly<{
             keyword: string;
             basis: string;
         }> | undefined;
     } | undefined;
 } | undefined;
-export declare function stockBookRankWindowProof(prefix: string, read: BookRankWindowCursor | StockBookRankBorrow, capture: string, previous: StockRankRow, cut: Readonly<Record<string, unknown>>, deadline: number): {
+export declare function stockBookRankWindowProof(prefix: string, read: BookRankWindowCursor | StockBookRankBorrow, capture: string, stock: Readonly<{
+    row: StockRankRow;
+    copies: string;
+}>, cut: Readonly<Record<string, unknown>> | undefined, deadline: number): {
     text: string;
     values: (string | number | boolean | null)[];
 } | undefined;

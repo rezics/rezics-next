@@ -29,6 +29,7 @@ type AdmissionYieldOptions<T> = {
 export type AdmissionYield = <T>(wait: () => Promise<T>, options?: AdmissionYieldOptions<T>) => Promise<T>;
 export declare function requireLiveJob(context: JobContext): void;
 export declare class Admission {
+    readonly search?: Admission | undefined;
     private readonly limits;
     private readonly active;
     private readonly queues;
@@ -39,7 +40,7 @@ export declare class Admission {
     private normalFollowersWaiting;
     private readonly normalJobs;
     private reservedNormalReturns;
-    constructor(limits?: Limits);
+    constructor(limits?: Limits, search?: Admission | undefined);
     get running(): Readonly<Record<AdmissionWork, number>>;
     get waiting(): number;
     get waitingNormal(): number;

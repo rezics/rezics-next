@@ -39,6 +39,7 @@ export type OwnerFilterNativeFact = OwnerFilterEntryFact | (NativeFactBase & {
     kind: 'holding';
     copyId: string;
     copyKind: string | null;
+    platformId?: string | null;
     status: string;
     pin: LibraryProfilePin | null;
 });

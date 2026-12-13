@@ -11,6 +11,9 @@ export type Row = {
     status: string;
     location: string | null;
     source: string | null;
+    platformId: string | null;
+    externalItemId: string | null;
+    platformAccount: string | null;
     acquiredOn: string | null;
     disposedOn: string | null;
     note: string | null;
@@ -26,12 +29,13 @@ export type Row = {
     packagingCondition: Json;
 };
 export type QueryError = import("reylo").QueryError<"postgres">;
-export declare const sql: "SELECT route, copy_id AS id, account_id AS \"accountId\", subject_id AS \"subjectId\", status, location, source,\n       acquired_on::text AS \"acquiredOn\", disposed_on::text AS \"disposedOn\", note, revision,\n       created_at::text AS \"createdAt\", updated_at::text AS \"updatedAt\", transaction_id AS \"transactionId\",\n       kind, COALESCE(status_profile_pin, library_profile_pin) AS \"libraryProfilePin\",\n       media_condition AS \"mediaCondition\", packaging_condition AS \"packagingCondition\"\nFROM library.copy\nWHERE deletion_id IS NULL AND route = $1 AND copy_id = $2;";
-export declare const raw: "SELECT route, copy_id AS id, account_id AS \"accountId\", subject_id AS \"subjectId\", status, location, source,\n       acquired_on::text AS \"acquiredOn\", disposed_on::text AS \"disposedOn\", note, revision,\n       created_at::text AS \"createdAt\", updated_at::text AS \"updatedAt\", transaction_id AS \"transactionId\",\n       kind, COALESCE(status_profile_pin, library_profile_pin) AS \"libraryProfilePin\",\n       media_condition AS \"mediaCondition\", packaging_condition AS \"packagingCondition\"\nFROM library.copy\nWHERE deletion_id IS NULL AND route = :route AND copy_id = :copy_id;\n";
+export declare const sql: "SELECT route, copy_id AS id, account_id AS \"accountId\", subject_id AS \"subjectId\", status, location, source,\n       platform_id AS \"platformId\", external_item_id AS \"externalItemId\", platform_account AS \"platformAccount\",\n       acquired_on::text AS \"acquiredOn\", disposed_on::text AS \"disposedOn\", note, revision,\n       created_at::text AS \"createdAt\", updated_at::text AS \"updatedAt\", transaction_id AS \"transactionId\",\n       kind, COALESCE(status_profile_pin, library_profile_pin) AS \"libraryProfilePin\",\n       media_condition AS \"mediaCondition\", packaging_condition AS \"packagingCondition\"\nFROM library.copy\nWHERE deletion_id IS NULL AND route = $1 AND copy_id = $2;";
+export declare const raw: "SELECT route, copy_id AS id, account_id AS \"accountId\", subject_id AS \"subjectId\", status, location, source,\n       platform_id AS \"platformId\", external_item_id AS \"externalItemId\", platform_account AS \"platformAccount\",\n       acquired_on::text AS \"acquiredOn\", disposed_on::text AS \"disposedOn\", note, revision,\n       created_at::text AS \"createdAt\", updated_at::text AS \"updatedAt\", transaction_id AS \"transactionId\",\n       kind, COALESCE(status_profile_pin, library_profile_pin) AS \"libraryProfilePin\",\n       media_condition AS \"mediaCondition\", packaging_condition AS \"packagingCondition\"\nFROM library.copy\nWHERE deletion_id IS NULL AND route = :route AND copy_id = :copy_id;\n";
 export declare const params: readonly ["route", "copy_id"];
 /**
  * ```sql
  * SELECT route, copy_id AS id, account_id AS "accountId", subject_id AS "subjectId", status, location, source,
+ *        platform_id AS "platformId", external_item_id AS "externalItemId", platform_account AS "platformAccount",
  *        acquired_on::text AS "acquiredOn", disposed_on::text AS "disposedOn", note, revision,
  *        created_at::text AS "createdAt", updated_at::text AS "updatedAt", transaction_id AS "transactionId",
  *        kind, COALESCE(status_profile_pin, library_profile_pin) AS "libraryProfilePin",
@@ -51,6 +55,9 @@ declare const query: Query<{
     status: string;
     location: string | null;
     source: string | null;
+    platformId: string | null;
+    externalItemId: string | null;
+    platformAccount: string | null;
     acquiredOn: string | null;
     disposedOn: string | null;
     note: string | null;

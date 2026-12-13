@@ -10548,6 +10548,9 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
         copies: {
             post: {
                 body: {
+                    platformId?: string | null;
+                    externalItemId?: string | null;
+                    platformAccount?: string | null;
                     location?: string | null;
                     source?: string | null;
                     acquiredOn?: string | null;
@@ -10570,6 +10573,9 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                             id: string;
                             subjectId: string;
                             kind?: string | null;
+                            platformId?: string;
+                            externalItemId?: string | null;
+                            platformAccount?: string | null;
                             status: string;
                             revision: number;
                             location: string | null;
@@ -10581,6 +10587,9 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                     };
                     201: {
                         copy: {
+                            platformId?: string | null;
+                            externalItemId?: string | null;
+                            platformAccount?: string | null;
                             id: string;
                             subjectId: string;
                             kind?: string | null;
@@ -10688,6 +10697,7 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                     subjectId?: string;
                     kind?: string;
                     status?: string;
+                    platformId?: string;
                     location?: string;
                     locationState?: "unassigned";
                 };
@@ -10735,6 +10745,9 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                                 type: string;
                                 label: string;
                             } | null;
+                            platformId?: string | null;
+                            externalItemId?: string | null;
+                            platformAccount?: string | null;
                             id: string;
                             subjectId: string;
                             kind?: string | null;
@@ -10745,6 +10758,7 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                             acquiredOn: string | null;
                             disposedOn: string | null;
                             note: string | null;
+                            platformLabel?: string;
                             context?: {
                                 state: "available";
                                 work: {
@@ -10969,6 +10983,9 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                                     type: string;
                                     label: string;
                                 } | null;
+                                platformId?: string | null;
+                                externalItemId?: string | null;
+                                platformAccount?: string | null;
                                 id: string;
                                 subjectId: string;
                                 kind?: string | null;
@@ -11122,6 +11139,9 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
             ":copyId": {
                 patch: {
                     body: {
+                        platformId?: string | null;
+                        externalItemId?: string | null;
+                        platformAccount?: string | null;
                         status?: string;
                         location?: string | null;
                         source?: string | null;
@@ -11142,6 +11162,9 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                     response: {
                         200: {
                             copy: {
+                                platformId?: string | null;
+                                externalItemId?: string | null;
+                                platformAccount?: string | null;
                                 id: string;
                                 subjectId: string;
                                 kind?: string | null;
@@ -11357,6 +11380,9 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                         response: {
                             200: {
                                 copy: {
+                                    platformId?: string | null;
+                                    externalItemId?: string | null;
+                                    platformAccount?: string | null;
                                     id: string;
                                     subjectId: string;
                                     kind?: string | null;

@@ -25,6 +25,9 @@ export type ArchivedHolding = {
     library_profile_pin: LibraryProfilePin | null;
     kind_profile_pin: LibraryProfilePin | null;
     status_profile_pin: LibraryProfilePin | null;
+    platform_id?: string | null;
+    external_item_id?: string | null;
+    platform_account?: string | null;
     location: string | null;
     source: string | null;
     acquired_on: string | null;

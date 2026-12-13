@@ -15,6 +15,7 @@ import type { KeyRing } from '../tokens/seal.ts';
 import type { Anchored, AnchoredPosition, BoardId, BoardRecord as BoardView, ErasedPlaceholder, ItemView as StoredItemView, Page, PostId, ReadContext, RevisionId, RevisionView as StoredRevisionView, ThreadId, ThreadView as StoredThreadView, Visibility } from './model.ts';
 import { REACTION_KINDS } from './events.ts';
 import { type NativePostRevisionPage } from './history-page.ts';
+import readBoardBatch from './read-board-batch.sql.d.ts';
 declare const subjectReactionKinds: readonly ["upvote", "downvote", "like", "love", "laugh", "insightful", "sad"];
 export type RealmDisclosureScope = {
     realmId?: string | null;
@@ -154,6 +155,7 @@ type Row = {
     first_post_id: string | null;
     thread_kind: 'discussion' | 'review' | null;
     board_purpose: 'discussion' | 'reviews' | null;
+    pin_revision?: (typeof readBoardBatch)['~reylo']['element']['pin_revision'];
     vote_citation: StoredReviewCitations;
     title: string | null;
     visibility: Visibility;
@@ -217,7 +219,7 @@ type ScopedOpening = RevisionDisclosureReaderGate | ProtectedWorkOpening;
 /** @internal Shared post-read resources: every domain operand uses the evaluator's principal. */
 export declare function readResource(row: Row, evidence: object, tombstone?: boolean, placeholder?: boolean, withheldReference?: boolean, opening?: ScopedOpening, revisionPubliclyWithheld?: boolean, postBenefit?: ContentPostBenefit): Resource;
 export declare function readBoard(dependencies: ContentReadDependencies, boardId: BoardId, context: ReadContext): Promise<Anchored<import('./model.ts').BoardView | null>>;
-export declare function readBoardPageCandidateSnapshot<T>(dependencies: ContentReadDependencies, boardId: BoardId, context: ReadContext, decisions: ReadDecisions, candidatePage: (client: AccessClient, partition: Partition) => Promise<T>, snapshotClient?: AccessClient): Promise<Readonly<{
+export declare function readBoardPageCandidateSnapshot<T>(dependencies: ContentReadDependencies, boardId: BoardId, context: ReadContext, decisions: ReadDecisions, candidatePage: (client: AccessClient, partition: Partition, pinRevision: string) => Promise<T>, snapshotClient?: AccessClient): Promise<Readonly<{
     board: BoardView;
     anchor: Anchored<BoardView>;
     candidate: T;
