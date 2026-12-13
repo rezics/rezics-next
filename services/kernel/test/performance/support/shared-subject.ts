@@ -151,7 +151,7 @@ export function sharedSubjectClient(driver: CommunityDriver, people: Fixture) {
         });
         expect(hidden.resume).not.toHaveProperty('document');
       };
-      return { read, save, resume, withdraw };
+      return { address, read, save, resume, withdraw };
     }
     return { publish };
   }
@@ -200,5 +200,5 @@ export function sharedSubjectClient(driver: CommunityDriver, people: Fixture) {
     await separateReading.resume();
     return { primary, other, article, parallel, foreign, discussion, first, next, unrelated, separateReading };
   }
-  return { prepare, get, send, author };
+  return { prepare, prepareChapter, get, send, author };
 }
