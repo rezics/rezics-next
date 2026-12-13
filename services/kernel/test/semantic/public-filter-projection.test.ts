@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { releaseDigest } from '@rezics/definitions';
+import { bundledRelease } from '@rezics/definitions/bundled';
 import { parseText } from '@rezics/search-text';
 import { nativePolicyCatalogueForAccess } from '../../src/access/policy-core.ts';
 import anonymousPermissionRead from '../../src/access/permission-check-anonymous.sql';
@@ -65,7 +66,10 @@ import readRelationSubjects from '../../src/semantic/search-source-subjects.sql'
 import readSelectedProbes from '../../src/semantic/search-selected-probe-batch.sql';
 import writeSelectedProgress from '../../src/semantic/search-selected-progress.sql';
 import rebuildSelection from '../../src/semantic/search-selected-rebuild.sql';
-import { retainedPublicFilterProjectionDependenciesCurrent } from '../../src/semantic/public-filter-projection.ts';
+import {
+  hasOnlyDirectKeywordDependency,
+  retainedPublicFilterProjectionDependenciesCurrent,
+} from '../../src/semantic/public-filter-projection.ts';
 import {
   capturedStep,
   complete,
@@ -76,6 +80,23 @@ import {
   snak,
   statement,
 } from './support/public-filter-source.ts';
+
+test('a withdrawal cannot stand in for a foreign qualifier or citation on the selected keyword', () => {
+  const tag = Bun.randomUUIDv7();
+  const value = (content: string) => ({ type: 'value', content });
+  const body = {
+    value: value(tag),
+    references: [{ parts: [{ property: 'schema:url', value: value('https://example.org/work') }] }],
+  };
+  const eligible = (row: unknown) => hasOnlyDirectKeywordDependency(row, bundledRelease, tag);
+  expect(eligible(body)).toBe(true);
+  const foreign = { property: 'schema:keywords', value: value(Bun.randomUUIDv7()) };
+  expect(eligible({ ...body, qualifiers: [foreign] })).toBe(false);
+  expect(eligible({ ...body, references: [{ parts: [foreign] }] })).toBe(false);
+  expect(eligible({ ...body, references: [{ parts: [{ ...foreign, property: 'unknown:property' }] }] })).toBe(false);
+  expect(eligible({ ...body, value: foreign.value })).toBe(false);
+  expect(eligible(null)).toBe(false);
+});
 
 test('the first fresh Book keyword probe sees a restored selected witness', async () => {
   const f = await fixture({ isolated: true });

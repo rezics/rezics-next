@@ -103,6 +103,39 @@ test('a single ranked reader survives concurrent refresh, binds every examined r
     const missingPlan = { ...plan, text: parseText('UnindexedWord') };
     const empty = await prepareTerminalSubjectWindow(native, prefix, target, missingPlan, Date.now() + 5000);
     expect(empty).toBeUndefined();
+    // This document has no indexed tag. Both polarities must still nominate it for the
+    // live matcher, and a zero-frequency hint must run a real search before returning EOF.
+    const tag = { statement: { property: 'schema:keywords', in: [newId(route)] } };
+    const byKeyword = (value: string, sort: 'name' | 'id') => {
+      const text = parseText(value);
+      return {
+        ...plan,
+        text,
+        query: compileText(text, { field: 'search_text', prefix: 't' }).query,
+        boost: value,
+        sort,
+        filterDocument: sort === 'id' ? tag : { not: tag },
+        overflowProperties: ['schema:keywords'],
+      };
+    };
+    for (const sort of ['id', 'name'] as const) {
+      const literal = byKeyword('Lucent', sort);
+      const window = await prepareTerminalSubjectWindow(native, prefix, target, literal, Date.now() + 5000);
+      const verified = await window?.execute(start);
+      expect(verified?.hits.map((hit) => hit.id)).toEqual([first]);
+      expect(verified?.hits[0]?.sort.at(-1)).toBe(first);
+      expect(
+        readTerminalSubjectWindow(verified!.receipt, start, target, window!.incarnation, literal)?.map((row) => row.id),
+      ).toEqual([first]);
+      const missing = await prepareTerminalSubjectWindow(
+        native,
+        prefix,
+        target,
+        byKeyword('UnindexedWord', sort),
+        Date.now() + 5000,
+      );
+      expect((await missing?.execute(start))?.hits).toEqual([]);
+    }
     const published = newId(route);
     await put(published, ['UnindexedWord']);
     const current = await prepareTerminalSubjectWindow(native, prefix, target, missingPlan, Date.now() + 5000);

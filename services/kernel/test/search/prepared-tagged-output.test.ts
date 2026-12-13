@@ -16,10 +16,10 @@ import { appendPayload } from '../../src/search/public-filter-preparation-segmen
 import { admitTaggedWorkPlan, taggedWorkEngineWindow, taggedWorkRawBound } from '../../src/search/tagged-work-plan.ts';
 
 test('a prepared Book conjunction removes only revalidated absences and keeps raw positions past the page limit', async () => {
-  const keyword = randomUUID();
+  const keyword = Bun.randomUUIDv7();
   const required = { statement: { property: 'schema:keywords', in: [keyword] } };
   const type = { type: { in: ['schema:Book'] } };
-  const group = { statement: { property: 'schema:keywords', in: [randomUUID()] } };
+  const group = { statement: { property: 'schema:keywords', in: [Bun.randomUUIDv7()] } };
   const plan = { sort: 'id', size: 5, pageSize: 2, text: undefined } as const;
   const filterDocument = { and: [{ and: [type, required] }, group] };
   expect(preparedCataloguePlan({ ...plan, filterDocument })).toEqual({ slots: 2, keyword });
@@ -31,7 +31,7 @@ test('a prepared Book conjunction removes only revalidated absences and keeps ra
     preparedCataloguePlan({ ...plan, filterDocument: { and: [{ type: { in: ['schema:Recipe'] } }, group] } }),
   ).toEqual({ slots: 2, keyword: undefined });
 
-  const hits = Array.from({ length: 8 }, () => ({ id: randomUUID() }));
+  const hits = Array.from({ length: 8 }, () => ({ id: Bun.randomUUIDv7() }));
   const positions = [0, 2, 3, 4, 5, 6, 7];
   const select = (stable: boolean) =>
     preparedBookPositions(
