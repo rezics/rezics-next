@@ -124,6 +124,7 @@ import { bulkLines, type IndexAction, type SubjectDocument } from './document.ts
 import { prepareBoundedSortKeys } from './bounded-sort-keys.ts';
 import { BookAnchorSelectionPending, subjectPartition } from './source.ts';
 import { writeIndexActions } from './write-actions.ts';
+import { preparedBookPositions, preparedCataloguePlan } from './prepared-catalogue.ts';
 import { createPreparedDiscoveryOutputSegment } from './prepared-discovery-output.ts';
 import type { PublicFilterConsumerContext, PublicFilterQueriedObservation } from './public-filter-consumer-contract.ts';
 import { observationIsDisclosableFromUnknown } from './query-privacy-observation.ts';
@@ -3450,11 +3451,17 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       const direct = page && inlinePublishedPreparation && work.bootstrap.coveragePublication;
       if (page && !direct) return { status: 'preparing', repair: job, cost: m.cost };
       const plan = recovery.bootstrap.definition.capture;
+      const legacy = Array.isArray(work.prepared) && Array.isArray(work.preparedRows);
+      const catalogue =
+        !legacy && !publication && work.bootstrap.coveragePublication && config.source.readPublicFilterSubjectIdentities
+          ? preparedCataloguePlan(plan)
+          : undefined;
+      // A single durable append can retain more raw overflow candidates than the
+      // ready reader can inspect. Its two reads and 2s+2 serving budget stay intact.
       const batchSize =
-        direct && 'pageSize' in plan && plan.pageSize !== undefined
+        direct && !catalogue && 'pageSize' in plan && plan.pageSize !== undefined
           ? Math.min(PUBLIC_FILTER_PREPARATION_BATCH_SIZE, 2 * plan.pageSize + 2)
           : PUBLIC_FILTER_PREPARATION_BATCH_SIZE;
-      const legacy = Array.isArray(work.prepared) && Array.isArray(work.preparedRows);
       if (!legacy && (work.prepared !== undefined || work.preparedRows !== undefined))
         throw new ConsumerFailure('observation_lost');
       if (legacy) {
@@ -3638,7 +3645,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                       raw as readonly SearchResult['hits'][number][],
                       m,
                       context,
-                      false,
+                      catalogue !== undefined,
                       priorTerminals && { work, rawCount, priorTerminals },
                     );
             } catch (error) {
@@ -3688,7 +3695,29 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
               nextRawCount = segment.rawCount;
               nextOutputOrdinal = segment.outputCount;
             } else {
-              const accepted = new Set(checked.accepted);
+              let positions: readonly number[] = checked.accepted;
+              if (catalogue?.keyword && positions.length > 2 * catalogue.slots + 2) {
+                const origin = publicFilterSourceOrigin(config.source);
+                const keywords =
+                  origin?.pool === config.pool
+                    ? createRatedSubjectSource(m.pool, origin.routeKey, config.creditSearch).source.prepareBookKeywords
+                    : undefined;
+                if (keywords) {
+                  // Charge the opening, match and closing probes on the same step.
+                  // The metered pool also accounts for every native statement and reply.
+                  m.cost.inputKeys += 3 * positions.length;
+                  m.cost.dependencyPoints += positions.length;
+                  m.check();
+                  positions = await preparedBookPositions(
+                    raw as SearchResult['hits'],
+                    positions,
+                    catalogue.keyword,
+                    keywords,
+                    context.deadline,
+                  );
+                }
+              }
+              const accepted = new Set(positions);
               entries = raw.map((hit, index) => {
                 const outputOrdinal = accepted.has(index) ? nextOutputOrdinal++ : null;
                 return {
@@ -5318,11 +5347,19 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           !('representation' in plan) &&
           !('purpose' in plan) &&
           (rankedBookCapture(plan) || isNameOrderedTypeCapture(plan));
+        // A clean attached catalogue still checks all current predicates after
+        // nomination. Re-read every original/terminal pair, including lookahead.
+        const preparedCatalogue =
+          page !== undefined &&
+          q.snapshot.kind === 'prepared' &&
+          work.bootstrap.coveragePublication !== undefined &&
+          preparedCataloguePlan(plan) !== undefined;
         const checked = await ownRows(
           raw as SearchResult['hits'],
           m,
           context,
-          q.snapshot.kind === 'pit' && (directPage || ('bookTypeList' in plan && plan.bookTypeList === true)),
+          preparedCatalogue ||
+            (q.snapshot.kind === 'pit' && (directPage || ('bookTypeList' in plan && plan.bookTypeList === true))),
         );
         rows = checked.rows;
         positions = checked.accepted;

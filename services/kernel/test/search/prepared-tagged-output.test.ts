@@ -10,9 +10,45 @@ import type { DiscoveryEngineHit, DiscoveryReadContext } from '../../src/search/
 import { checkHits, type Hit } from '../../src/search/disclosure/check.ts';
 import { selectCurrentPredicatePage } from '../../src/search/current-predicate.ts';
 import type { SubjectSummary } from '../../src/semantic/index.ts';
+import { preparedBookPositions, preparedCataloguePlan } from '../../src/search/prepared-catalogue.ts';
 import { createPreparedDiscoveryOutputSegment } from '../../src/search/prepared-discovery-output.ts';
 import { appendPayload } from '../../src/search/public-filter-preparation-segment.ts';
 import { admitTaggedWorkPlan, taggedWorkEngineWindow, taggedWorkRawBound } from '../../src/search/tagged-work-plan.ts';
+
+test('a prepared Book conjunction removes only revalidated absences and keeps raw positions past the page limit', async () => {
+  const keyword = randomUUID();
+  const required = { statement: { property: 'schema:keywords', in: [keyword] } };
+  const type = { type: { in: ['schema:Book'] } };
+  const group = { statement: { property: 'schema:keywords', in: [randomUUID()] } };
+  const plan = { sort: 'id', size: 5, pageSize: 2, text: undefined } as const;
+  const filterDocument = { and: [{ and: [type, required] }, group] };
+  expect(preparedCataloguePlan({ ...plan, filterDocument })).toEqual({ slots: 2, keyword });
+  expect(preparedCataloguePlan({ ...plan, filterDocument: { and: [type, { not: required }] } })).toBeUndefined();
+  expect(
+    preparedCataloguePlan({ ...plan, filterDocument: { and: [type, { or: [group, required] }] } }),
+  ).toBeUndefined();
+  expect(
+    preparedCataloguePlan({ ...plan, filterDocument: { and: [{ type: { in: ['schema:Recipe'] } }, group] } }),
+  ).toEqual({ slots: 2, keyword: undefined });
+
+  const hits = Array.from({ length: 8 }, () => ({ id: randomUUID() }));
+  const positions = [0, 2, 3, 4, 5, 6, 7];
+  const select = (stable: boolean) =>
+    preparedBookPositions(
+      hits,
+      positions,
+      keyword,
+      async (ids, values, deadline) => {
+        expect(ids).toEqual(positions.map((position) => hits[position]!.id));
+        expect(values).toEqual([keyword]);
+        expect(deadline).toBe(1234);
+        return { matches: [false, 'not_proven', false, true, false, true, true], revalidate: async () => stable };
+      },
+      1234,
+    );
+  expect(await select(true)).toEqual([2, 4, 6, 7]);
+  expect(await select(false)).toEqual(positions);
+});
 
 const RAW = 670;
 const REJECTED = 650;
