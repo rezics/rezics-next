@@ -49,8 +49,6 @@ export interface ContentSystem {
   readonly database: {
     /** Isolated migrated application database used by Kernel and Access. */
     readonly pool: Pool;
-    /** Drain application clients for cloning while Auth continues serving this fixture. */
-    closeAppPool(): Promise<void>;
     /** Administrative connection used only for fixture namespace lifecycle/setup. */
     readonly admin: Pool;
     /** Isolated migrated Auth database. */

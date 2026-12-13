@@ -44,6 +44,7 @@ import { TEST_REQUEST_DEADLINE_MS } from '../support/test-kernel.ts';
 import { configureTestReceiptKeys, testReceiptKeys } from '../support/receipt-keys.ts';
 import { workerTestEnv } from '../support/worker-env.ts';
 import { closeDatabaseResources } from '../support/drop-test-database.ts';
+import { openIsolatedDatabase } from '../support/isolated-database.ts';
 import { productionActions } from '../support/production-actions.ts';
 import { installIdentityGrants } from '../support/trusted-grants.ts';
 import { startConsentServer } from './membership-fixture.ts';
@@ -212,8 +213,9 @@ type SharedCommunity = {
   contextModerators: Set<string>;
   /** Latest scheduled rank refresh time shared by every driver in this file. */
   previousRankRefreshAt: Date | undefined;
-  /** Suspensions end the fixture's accounts for good, so the next test builds a new base. */
+  /** A suspension or a frozen population requires a fresh base for the next driver. */
   retired: boolean;
+  template?: Awaited<ReturnType<typeof openIsolatedDatabase>>;
   clientsClosing?: Promise<void>;
   closing: Promise<void> | undefined;
 };
@@ -269,9 +271,9 @@ export async function restartWorker(): Promise<void> {
 }
 
 /**
- * Release all clients of the populated Kernel database before PostgreSQL copies it.
- * The fixture keeps its separate Auth host for JWKS and live consent. The caller
- * closes both original databases with closeCommunityDrivers after the last copy.
+ * Clone the settled population once. Auth can still consult the original Kernel
+ * accounts on later sign-ins, while every arm copies the same sealed database.
+ * closeCommunityDrivers releases the template and both original databases.
  */
 export async function freezeCommunityTemplate() {
   if (!shared || shared.retired) throw new Error('Community driver is not available for cloning');
@@ -283,12 +285,16 @@ export async function freezeCommunityTemplate() {
   base.retired = true;
 
   await closeCommunityClients(base);
-  await base.system.database.closeAppPool();
 
-  // Pool.end can resolve before PostgreSQL has retired the last socket.
+  // Auth's trusted Access reader retains this Pool. Retire idle sockets without
+  // ending the pool, and wait for PostgreSQL to finish closing the last client.
   const database = decodeURIComponent(source.pathname.slice(1));
   const deadline = Date.now() + 10_000;
   for (;;) {
+    for (let idle = pool.idleCount; idle > 0; idle--) {
+      const client = await pool.connect();
+      client.release(true);
+    }
     const connections = await admin.query(
       "SELECT 1 FROM pg_stat_activity WHERE datname = $1 AND backend_type = 'client backend' LIMIT 1",
       [database],
@@ -297,8 +303,9 @@ export async function freezeCommunityTemplate() {
     if (Date.now() >= deadline) throw new Error('Community template still has connected clients');
     await Bun.sleep(50);
   }
+  base.template = await openIsolatedDatabase(source, { templateOnly: true });
   return {
-    source,
+    source: new URL(base.template.url),
     startWorker: (databaseUrl: string, search: { url: string; prefix: string }) =>
       startWorker(base.system, 'restart', search, databaseUrl),
   };
@@ -402,11 +409,12 @@ function closeCommunityClients(base: SharedCommunity) {
   ));
 }
 
-/** Even a failed client drain must release both owned databases. */
+/** Even a failed client drain must release every owned database. */
 function closeShared(base: SharedCommunity): Promise<void> {
   if (shared === base) shared = undefined;
   return (base.closing ??= closeDatabaseResources(
     () => closeCommunityClients(base),
+    () => base.template?.close(),
     () => base.system.close(),
   ));
 }

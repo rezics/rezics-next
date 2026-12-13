@@ -138,8 +138,6 @@ async function createNativeContentSystemWithOptions(
   // eviction has left an ended pg client registered and prevented the drain.
   const pool = new Pool({ connectionString: connection(appName), idleTimeoutMillis: 0 });
   configureTestReceiptKeys(pool);
-  let ending: Promise<void> | undefined;
-  const closeAppPool = () => (ending ??= pool.end());
   let closeAuthPool: (() => Promise<void>) | undefined;
   let appCreated = false;
   let authCreated = false;
@@ -150,7 +148,7 @@ async function createNativeContentSystemWithOptions(
       const phases: NativeContentClosePhase[] = [];
       if (host) phases.push(['Auth host stop', () => host!.stop()]);
       if (closeAuthPool) phases.push(['Auth pool end', closeAuthPool]);
-      phases.push(['app pool end', closeAppPool]);
+      phases.push(['app pool end', () => pool.end()]);
       // Only these randomly named databases were created by this invocation.
       // Do not terminate sessions or remove any caller-owned namespace.
       if (authCreated) phases.push(['owned Auth database drop', () => dropTestDatabase(authAdmin, authName)]);
@@ -640,7 +638,7 @@ async function createNativeContentSystemWithOptions(
       },
     };
     const system: NativeContentSystem = {
-      database: { pool, closeAppPool, admin, authPool, authAdmin },
+      database: { pool, admin, authPool, authAdmin },
       kernel,
       routeKey,
       tokenKeys,

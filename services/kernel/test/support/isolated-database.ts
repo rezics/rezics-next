@@ -2,7 +2,10 @@ import { Pool } from 'pg';
 import { dropTestDatabase } from './drop-test-database.ts';
 
 /** Clone the migrated fixture without connecting to its source or leaving a live session on it. */
-export async function openIsolatedDatabase(source: 'DATABASE_URL' | 'GEO_TEST_DATABASE_URL' | URL = 'DATABASE_URL') {
+export async function openIsolatedDatabase(
+  source: 'DATABASE_URL' | 'GEO_TEST_DATABASE_URL' | URL = 'DATABASE_URL',
+  options: { templateOnly?: true } = {},
+) {
   const label = typeof source === 'string' ? source : 'Fixture URL';
   const address = typeof source === 'string' ? process.env[source] : source.href;
   if (!address) throw new Error(`${label} must name the test database template`);
@@ -14,7 +17,8 @@ export async function openIsolatedDatabase(source: 'DATABASE_URL' | 'GEO_TEST_DA
   postgres.pathname = '/postgres';
   const admin = new Pool({ connectionString: postgres.href, max: 1 });
   try {
-    await admin.query(`CREATE DATABASE "${name}" TEMPLATE "${template.replaceAll('"', '""')}"`);
+    const access = options.templateOnly ? ' ALLOW_CONNECTIONS false' : '';
+    await admin.query(`CREATE DATABASE "${name}" TEMPLATE "${template.replaceAll('"', '""')}"${access}`);
   } catch (error) {
     await admin.end();
     throw error;
