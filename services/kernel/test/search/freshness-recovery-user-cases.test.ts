@@ -125,7 +125,7 @@ async function searchableWithin60Seconds(
   text: string,
   filter: FilterDocument,
   expected: string[],
-  recovery = false,
+  recovery?: { byName: string[] },
 ) {
   let captures = 0;
   for (;;) {
@@ -161,6 +161,35 @@ async function searchableWithin60Seconds(
         expect(page.next).toBeNull();
         if (recovery) {
           console.info('Withdrawal recovery', JSON.stringify({ elapsed, captures, stage: stages[0]?.stage }));
+          if (process.env.KERNEL_SEARCH_CATALOGUE_PROPERTIES?.split(',').includes('schema:keywords')) {
+            expect(captures).toBe(0);
+            expect(stages.map(({ stage }) => stage)).toEqual(['terminal']);
+            // Re-use the same withdrawal and deadline across all four independent queries.
+            // A new retained capture on a retry still counts, even if its storage was later reclaimed.
+            for (const [sort, predicate, ids] of [
+              ['name', filter, recovery.byName],
+              ['id', { not: filter }, []],
+              ['name', { not: filter }, []],
+            ] as const) {
+              const visit = await observeComposedWarmup(() =>
+                population.request('anonymous', 'POST', '/v1/subjects:search', {
+                  text,
+                  filter: predicate,
+                  sort,
+                  limit: 2,
+                }),
+              );
+              expect(searchPage(visit.value, 2)).toEqual({ ids, next: null });
+              expect(visit.stages.map(({ stage }) => stage)).toEqual(['terminal']);
+              expect(visit.stages[0]!.candidates).toBe(expected.length);
+            }
+            const totalMs = Math.round(performance.now() - started);
+            console.info(
+              'Withdrawal visits',
+              JSON.stringify({ totalMs, queries: 4, captures, candidates: expected.length }),
+            );
+            expect(totalMs).toBeLessThanOrEqual(60_000);
+          }
         }
         return;
       }
@@ -449,7 +478,7 @@ test('privacy reduction has no ordinary freshness grace for positive negative or
       .slice(0, 2)
       .map(({ id }) => id)
       .sort(),
-    true,
+    { byName: subjects.slice(0, 2).map(({ id }) => id) },
   );
 }, 120_000);
 
@@ -819,7 +848,7 @@ test('a native privacy reduction after the actual engine response blocks final H
     text,
     { statement: { property: 'schema:keywords', in: [harem.id] } },
     [],
-    true,
+    { byName: [] },
   );
 }, 120_000);
 
