@@ -5,7 +5,9 @@ import { applyBoardCandidate } from '../../src/content/board-projection.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { actionCatalogue, SESSION_HEADER } from '../../src/http/request.ts';
-import { newId, routeOf } from '../../src/route/route.ts';
+import { authoritativeTimeValue, runCommand } from '../../src/command/command.ts';
+import { bindRealmDiscoveryCommand } from '../../src/community/discovery-source.ts';
+import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { standingFixture } from '../access/standing-fixture.ts';
 import { checkGrowth, openGrowthDatabase } from '../support/growth.ts';
 import type { NativeDiscussionPlace } from './support/native-board-host.ts';
@@ -81,11 +83,22 @@ async function invalid(url: string, token?: string) {
   const result = await get(url, token);
   expect(result.response.status).toBe(400);
   expect(result.response.headers.get('content-type')).toContain('application/problem+json');
-  const code = new URL(url, 'http://kernel.test').searchParams.has('cursor') ? 'invalid_cursor' : 'invalid_request';
+  const params = new URL(url, 'http://kernel.test').searchParams;
+  const code = params.has('cursor') ? 'invalid_cursor' : 'invalid_request';
   expect(result.body).toMatchObject({ code, effect_status: 'not_applicable' });
-  expect(Object.keys(result.body).sort()).toEqual(
-    ['type', 'title', 'status', 'code', 'retryable', 'effect_status', 'request_id'].sort(),
-  );
+  const fields = ['type', 'title', 'status', 'code', 'retryable', 'effect_status', 'request_id'];
+  // Parameter validation can identify the rejected field. Cursor refusal must not reveal its contents.
+  if (code === 'invalid_request' && 'errors' in result.body) {
+    const sort = params.has('sort');
+    expect(result.body.errors).toEqual([
+      {
+        pointer: sort ? '/sort' : '/limit',
+        code: sort ? 'invalid_format' : params.get('limit') === '1.5' ? 'invalid_type' : 'out_of_range',
+      },
+    ]);
+    fields.push('errors');
+  }
+  expect(Object.keys(result.body).sort()).toEqual(fields.sort());
   expect(result.response.headers.get(SESSION_HEADER)).toBeNull();
 }
 
@@ -197,12 +210,36 @@ test('every returned candidate passes current thread root and Realm disclosure w
     }
     await state(kind, target, 'published');
   }
-  await db.admin.query(
-    `UPDATE community.realm SET state='removed',removed_at=transaction_timestamp(),removed_by=$3,
-       remover_role='owner',removal_reason='Discussion fixture',lifecycle_version=lifecycle_version+1
-     WHERE route=$1 AND realm_id=$2`,
-    [boardRoute, place.realmId, fixture.actor],
-  );
+  // Preserve the native change and event while the board projection stays paused.
+  await runCommand(db.pool, { partition: partitionOf(boardRoute) }, async (tx, command) => {
+    bindRealmDiscoveryCommand(tx);
+    const {
+      rows: [removed],
+    } = await tx.query<{ head_revision_id: string; version: string }>(
+      `UPDATE community.realm SET state='removed',removed_at=$4,removed_by=$3,
+         remover_role='owner',removal_reason='Discussion fixture',lifecycle_version=lifecycle_version+1
+       WHERE route=$1 AND realm_id=$2 RETURNING head_revision_id,lifecycle_version::text AS version`,
+      [boardRoute, place.realmId, fixture.actor, authoritativeTimeValue(command.time)],
+    );
+    if (!removed) throw new Error('Missing Realm at removal');
+    return {
+      value: null,
+      events: [
+        {
+          type: 'com.rezics.community.realm.removed.v1',
+          subject: place.realmId,
+          data: {
+            kind: 'realm',
+            id: place.realmId,
+            state: 'removed',
+            headRevisionId: removed.head_revision_id,
+            version: removed.version,
+            at: authoritativeTimeValue(command.time),
+          },
+        },
+      ],
+    };
+  });
   for (const url of [`/v1/realms/${place.realmId}`, path(place)]) expect((await get(url)).response.status).toBe(404);
 });
 

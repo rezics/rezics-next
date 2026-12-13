@@ -80,7 +80,7 @@ import {
 } from '../community/declaration.ts';
 import { readFollowingRealmTargets } from '../community/following-realm-targets.ts';
 import { readRealmCategoryById } from '../community/realm-category-identity.ts';
-import { readRealm } from '../community/realm-read.ts';
+import { allowRealmRead, readRealm } from '../community/realm-read.ts';
 import { accessRoutes } from '../access/routes.ts';
 import { erasureStatusRoutes } from '../access/erasure-status-route.ts';
 import { exposureRoutes } from '../access/gates/routes.ts';
@@ -418,9 +418,15 @@ export function realmAwareContentAccess(access: Access): Access {
         if (!(await associationCheck)) return false;
       }
       if (proof.association.realmId === null) return true;
-      if (!proof.realmResource) return false;
+      const { realmResource } = proof;
+      if (!realmResource) return false;
       if (scope?.accessCheck) return scope.accessCheck;
-      const accessCheck = access.authorize(client, actor, 'realm:read', proof.realmResource, proof.realmEvidence, time);
+      // A withdrawn parent denies the candidate. The caller owns item concealment or list omission.
+      const accessCheck = allowRealmRead(
+        (db, at) => access.authorize(db, actor, 'realm:read', realmResource, proof.realmEvidence, at),
+        client,
+        time,
+      );
       if (scope) scope.accessCheck = accessCheck;
       return accessCheck;
     },

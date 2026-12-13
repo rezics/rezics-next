@@ -26,8 +26,8 @@ import {
 import type { ContentCredential } from './support/system.ts';
 
 const hour = 3_600_000;
-const at = Date.parse('2030-01-08T12:00:00.000Z');
-const setupAt = at - 11 * 24 * hour;
+let setupAt: number;
+let at: number;
 const sorts = ['hot', 'active', 'newest'] as const;
 type Sort = (typeof sorts)[number];
 type Persona = ContentCredential | null;
@@ -36,7 +36,7 @@ type RankedThread = Thread & { createdAt: number; activityAt: number; score: num
 type Page = { placeId: string; threads: Thread[]; next: string | null };
 let system: NativeContentSystem;
 let kernel: NativeContentSystem['kernel'];
-let instant = setupAt;
+let instant: number;
 let bearer = async (actor: ContentCredential) => actor.bearer;
 let banned: ContentCredential;
 const writeRateOverrides = JSON.stringify({
@@ -81,6 +81,10 @@ beforeAll(async () => {
     clientId: system.auth.ordinaryClient.id,
     scopes: system.actors.author.actor.scopes,
   });
+  // Anonymous Access observes the database clock. Create the Realm before moving the ranking clock.
+  setupAt = Date.now();
+  instant = setupAt;
+  at = setupAt + 11 * 24 * hour;
   // The test issuer keeps JWT verification on wall time while the kernel clock moves between ranking samples.
   const pair = await generateKeyPair('ES256', { extractable: true });
   const jwk = { ...(await exportJWK(pair.publicKey)), kid: 'ranking', alg: 'ES256', use: 'sig' };

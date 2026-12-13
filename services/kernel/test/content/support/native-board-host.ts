@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import { GLOBAL_CONTEXT } from '../../../src/semantic/definitions.ts';
-import { routeOf } from '../../../src/route/route.ts';
+import { newId, routeOf } from '../../../src/route/route.ts';
 import { readPublicationPolicy } from '../../../src/content/publication-policy.ts';
 
 export type NativeHttpKernel = { handle(request: Request): Promise<Response> };
@@ -99,7 +99,7 @@ export async function grantAccountActions(
 
 /** Realm and subject creation on the Global Context. Fixture creators that provision native
  * sources receive these as ordinary receipts, the same way the media fixtures grant them. */
-export const NATIVE_CREATION_ACTIONS = [ 'realm:create', 'subject:create'] as const;
+export const NATIVE_CREATION_ACTIONS = ['realm:create', 'subject:create'] as const;
 
 export async function grantNativeCreationAuthority(
   kernel: NativeHttpKernel,
@@ -167,7 +167,8 @@ export async function installRealmMember(
   const realmRoute = routeOf(realmId);
   const accountRoute = routeOf(accountId);
   if (realmRoute === null || accountRoute === null) throw new TypeError('Realm membership ids must be routed');
-  const reservationId = randomUUID();
+  // A later Realm ban must be able to enqueue removal for this exact account home.
+  const reservationId = newId(accountRoute);
   const transactionId = randomUUID();
   await pool.query(
     `INSERT INTO community.realm_member

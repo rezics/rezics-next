@@ -2,9 +2,7 @@ import { GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
 import { accessCheck } from './access-port.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { AccessCheck, Actor } from '../request/access.ts';
-import { readPartition } from '../partition/partition.ts';
-import { partitionOf, routeOf } from '../route/route.ts';
-import { decodeCursor, encodeCursor, type CursorBinding } from '../tokens/cursor.ts';
+import { routeOf } from '../route/route.ts';
 import { allowRealmRead, realmReadEligibility } from '../community/realm.ts';
 import { readBoardPins, readBoardPinRevision } from './board-projection.ts';
 import {
@@ -29,7 +27,6 @@ import {
   discloseThreads,
   withBoardDisclosure,
   readBoard,
-  readBoards,
   type ContentReadDependencies,
   type ThreadView,
 } from './reads.ts';
