@@ -110,6 +110,45 @@ test('a live negative keyword needs proved absence even when no indexed tag or o
           requireStablePage: true,
         }),
       ).rejects.toThrow('index_not_ready');
+      for (const epoch of [3, 4]) {
+        let closed = false;
+        const anchored: SubjectSource = {
+          ...source,
+          async read(partition) {
+            return { partition, position: 1n, epoch: 3, subjects: [book] };
+          },
+          async prepareRelationFacets() {
+            return { bounds: [], match: async () => [false], revalidate: async () => true };
+          },
+          async readAnchors(ids, _, opening) {
+            expect(ids).toEqual([id]);
+            expect(opening?.get(hit.partition)).toEqual({ position: 1n, epoch: 3 });
+            closed = true;
+            return new Map([
+              [
+                hit.partition,
+                {
+                  partition: hit.partition,
+                  position: 2n,
+                  epoch,
+                  bookUnchangedSince: 1n,
+                  subjects: [book],
+                },
+              ],
+            ]);
+          },
+        };
+        const page = checkHits(anchored, [hit], new Map(), {
+          filter: { not: { statement: { property: 'schema:keywords', in: [keyword] } } },
+          relationProperties: ['schema:keywords'],
+          allowDefiniteRelationNonmatches: true,
+          requireLiveKeyword: true,
+          requireStablePage: true,
+        });
+        if (epoch === 3) expect((await page).passed.map(({ hit }) => hit.id)).toEqual([id]);
+        else await expect(page).rejects.toThrow('index_not_ready');
+        expect(closed).toBe(true);
+      }
     }
   }
 });

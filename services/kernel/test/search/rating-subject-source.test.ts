@@ -72,7 +72,7 @@ test('a rating-enriched snapshot never labels old subject state with a newer fig
     position: 6n,
     subjects: [{ ...subject(), labels: [{ language: 'en', value: 'Old body' }] }],
   });
-  const current = freeze({ partition, position: 7n, subjects: [subject()] });
+  const current = freeze({ partition, position: 7n, epoch: 3, subjects: [subject()] });
   const figures = freeze({ partition, position: 7n, figures: new Map([[id(), figure()]]) });
   source.read.mockResolvedValueOnce(old).mockResolvedValue(current);
   ratings.read.mockResolvedValue(figures);
