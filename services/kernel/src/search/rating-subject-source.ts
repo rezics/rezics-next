@@ -95,7 +95,12 @@ export function withPublicRatings(
             subjects.push(publicRating === undefined ? body : { ...body, publicRating });
           }
         }
-        return { partition, position, subjects };
+        const epoch = semantic[0]!.epoch;
+        if (semantic.some((batch) => batch.epoch !== epoch)) {
+          mismatch = 'semantic owner changed during the rating read';
+          continue;
+        }
+        return { partition, position, ...(epoch !== undefined && { epoch }), subjects };
       }
       throw new SearchUnavailableError(`Public rating snapshot mismatch after ${MAX_ATTEMPTS} attempts: ${mismatch}`);
     },

@@ -366,6 +366,10 @@ export async function checkHits<NativeHit extends Hit>(
       subjects: ReadonlyMap<string, SubjectAnchor & { statements?: IndexedSubject['statements'] }>;
     }
   >();
+  // Retain the opening epoch from the actual predicate read. The native anchor
+  // reader can then prove the complete intervening suffix for this Book set.
+  const openings = new Map<number, { epoch: number; position: bigint }>();
+  let anchorPositions = options?.bookSourcePositions;
   const dispatches: (() => Promise<void>)[] = [];
   let dispatchSource = source;
   let next = 0;
@@ -382,7 +386,15 @@ export async function checkHits<NativeHit extends Hit>(
         const chunk = ids.slice(offset, offset + REQUEST_SOURCE_KEYS);
         const read = await lifetime.start(async () => {
           const snapshot = termSnapshots?.get(partition) ?? (await source.read(partition, chunk));
-          return { position: snapshot.position, subjects: validateRequestSourceSnapshot(snapshot, partition, chunk) };
+          const subjects = validateRequestSourceSnapshot(snapshot, partition, chunk);
+          if (
+            (options?.requireStablePage || options?.requireLiveKeyword) &&
+            termIds.length <= REQUEST_SOURCE_KEYS &&
+            snapshot.epoch !== undefined &&
+            chunk.every((id) => subjects.get(id)?.type === 'schema:Book')
+          )
+            openings.set(partition, { epoch: snapshot.epoch, position: snapshot.position });
+          return { position: snapshot.position, subjects };
         });
         if (!read.ok) return;
         for (const id of chunk) positions.set(id, read.value.position);
@@ -641,9 +653,7 @@ export async function checkHits<NativeHit extends Hit>(
               };
             });
             if (!read.ok) return;
-            const originalBookPosition = relationAnchors.has(partition)
-              ? options?.bookSourcePositions?.get(partition)
-              : undefined;
+            const originalBookPosition = relationAnchors.has(partition) ? anchorPositions?.get(partition) : undefined;
             for (const id of chunk) {
               const before = subjects.get(id);
               const after = read.value.subjects.get(id);
@@ -747,7 +757,8 @@ export async function checkHits<NativeHit extends Hit>(
     !hasInverse &&
     termIds.length <= REQUEST_SOURCE_KEYS
   ) {
-    const current = await source.readAnchors(termIds, options?.candidateTermsDeadline, options?.bookSourcePositions);
+    if (!anchorPositions && openings.size === groups.size) anchorPositions = openings;
+    const current = await source.readAnchors(termIds, options?.candidateTermsDeadline, anchorPositions);
     if (current.size !== groups.size) throw new Error('Incomplete relation candidate anchors');
     for (const [partition, group] of groups) {
       const snapshot = current.get(partition);

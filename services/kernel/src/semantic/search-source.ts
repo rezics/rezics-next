@@ -636,6 +636,7 @@ export function subjectSource(
           return {
             partition,
             position,
+            ...(positionRow.writeState === 'active' && { epoch: positionRow.epoch }),
             subjects,
             relation,
             rememberTerms,
@@ -667,7 +668,12 @@ export function subjectSource(
       requireAccessDeadline(deadline);
       for (const subject of snapshot.subjects) appendSearchSourceRelations(subject, relation.get(subject.id));
       requireAccessDeadline(deadline);
-      return { partition: snapshot.partition, position: snapshot.position, subjects: snapshot.subjects };
+      return {
+        partition: snapshot.partition,
+        position: snapshot.position,
+        ...('epoch' in snapshot && snapshot.epoch !== undefined && { epoch: snapshot.epoch }),
+        subjects: snapshot.subjects,
+      };
     },
 
     matchRelationFacets: relations.match,

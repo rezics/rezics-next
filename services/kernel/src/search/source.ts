@@ -164,7 +164,7 @@ export type IndexedSubject = {
 export type SubjectSnapshot = {
   partition: number;
   position: bigint;
-  /** Active home epoch retained by the published Book terms reader. */
+  /** Active home epoch on the same snapshot as the observed position. */
   epoch?: number;
   subjects: IndexedSubject[];
   /** Complete creator projections are attached only by the private index-input read. */
