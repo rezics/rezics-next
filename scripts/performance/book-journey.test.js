@@ -204,6 +204,20 @@ test('reference capture cannot bless a different order or a partial Detail repre
   );
 });
 
+test('product refusals distinguish changed pages without copying arbitrary problem fields', async () => {
+  const { productHttpFailure } = await import('./product-journeys.mjs');
+  const problem = (code, detail) => Buffer.from(JSON.stringify({ code, detail, instance: 'private' }));
+  const changed = problem('dependency_unavailable', 'The reading page changed during hydration');
+  assert.equal(productHttpFailure(503, changed), 'HTTP 503 changed reading page');
+  assert.equal(
+    productHttpFailure(503, problem('dependency_unavailable', 'private')),
+    'HTTP 503 dependency_unavailable',
+  );
+  assert.equal(productHttpFailure(503, problem('private', 'private')), 'HTTP 503');
+  assert.equal(productHttpFailure(503, Buffer.from('private')), 'HTTP 503');
+  assert.equal(productHttpFailure(409, changed), 'HTTP 409');
+});
+
 test('a fast first page cannot hide a failed second page or a lost arrival in the product mix', async () => {
   const { scoreProductBlock } = await import('./product-journeys.mjs');
   const search = { name: 'search', dueMs: 10, dispatchedMs: 25, completedMs: 500, budgetMs: 5000 };

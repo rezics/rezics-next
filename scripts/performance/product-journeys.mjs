@@ -21,6 +21,30 @@ function requireResult(valid, reason) {
   if (!valid) throw new OutcomeError(reason);
 }
 
+// Aggregate fixed classes only. A Problem can include private ids or a user-supplied detail.
+export function productHttpFailure(status, bytes) {
+  const label = 'HTTP ' + status;
+  if (status !== 503) return label;
+  let problem;
+  try {
+    problem = JSON.parse(bytes.toString('utf8'));
+  } catch {
+    return label;
+  }
+  if (problem?.code === 'dependency_unavailable' && problem.detail === 'The reading page changed during hydration')
+    return label + ' changed reading page';
+  const code = problem?.code;
+  return [
+    'overloaded',
+    'deadline_exceeded',
+    'dependency_unavailable',
+    'index_not_ready',
+    'semantic_not_ready',
+  ].includes(code)
+    ? label + ' ' + code
+    : label;
+}
+
 function validate({ blockId, accounts, thread, posts, chapter, books }) {
   requireResult(uuid(blockId), 'Need a block UUID');
   requireResult(
@@ -81,7 +105,7 @@ function actions(origin, { blockId, accounts, thread, posts, chapter, books }, o
       body: body && JSON.stringify(body),
     });
     const bytes = Buffer.from(await response.arrayBuffer());
-    requireResult(response.status === status, 'HTTP ' + response.status);
+    if (response.status !== status) throw new OutcomeError(productHttpFailure(response.status, bytes));
     return { value: JSON.parse(bytes.toString('utf8')), bytes, headers: response.headers };
   };
   const detail = async (id, type, expected, credit) => {
@@ -121,14 +145,17 @@ function actions(origin, { blockId, accounts, thread, posts, chapter, books }, o
       requireResult(
         value.target.threadId === thread &&
           value.viewer.id === actor.id &&
-          headers.get('cache-control') === 'private, no-store' &&
-          page.length === posts.length &&
-          page.every((post, index) => matchesPost(post, posts[index], thread)) &&
-          value.actions.reply.state === 'available' &&
-          value.watch.state === 'current' &&
-          ['authors', 'actions', 'reactions', 'slowMode'].every((key) => value.currentness[key] === 'current'),
-        'thread',
+          headers.get('cache-control') === 'private, no-store',
+        'thread viewer',
       );
+      requireResult(
+        page.length === posts.length && page.every((post, index) => matchesPost(post, posts[index], thread)),
+        'thread content',
+      );
+      requireResult(value.actions.reply.state === 'available', 'thread reply');
+      requireResult(value.watch.state === 'current', 'thread watch');
+      for (const key of ['authors', 'actions', 'reactions', 'slowMode'])
+        requireResult(value.currentness[key] === 'current', 'thread ' + key);
     },
     async wiki(i) {
       const visit = overviews[i % overviews.length];
