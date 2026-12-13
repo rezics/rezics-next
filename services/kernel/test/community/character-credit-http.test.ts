@@ -13,7 +13,13 @@ import readRelated from '../../src/semantic/read-subject-related-states.sql';
 import { bootstrapProfile } from '../../src/presentation/profiles.ts';
 import { platformProfile } from '../../src/presentation/setup.ts';
 import { settleJourneyEffects } from '../performance/support/settle-journey-effects.ts';
-import { closeCommunityDrivers, communityFixtureRuntime, createCommunityDriver, worker } from './community-driver.ts';
+import {
+  closeCommunityDrivers,
+  communityFixtureRuntime,
+  createCommunityDriver,
+  restartWorker,
+  worker,
+} from './community-driver.ts';
 import { characterRequest, createCharacterWork } from './character-journey.ts';
 
 afterAll(closeCommunityDrivers);
@@ -91,10 +97,14 @@ test('readers browse a Character’s linked works in both directions and immedia
           expect(lists.filter((item) => item.body!.links!.length === 0 && item.body!.next === null)).toHaveLength(4);
           expect(lists.find((item) => item.body!.links!.length)?.body?.links).toEqual(direct.links);
           expect(
-            calls.filter(({ statement }) => statement === emptyPeers.sql || statement === emptyPeers['~standard'].query.text),
+            calls.filter(
+              ({ statement }) => statement === emptyPeers.sql || statement === emptyPeers['~standard'].query.text,
+            ),
           ).toHaveLength(1);
           expect(
-            calls.filter(({ statement }) => statement === globalRanges.sql || statement === globalRanges['~standard'].query.text),
+            calls.filter(
+              ({ statement }) => statement === globalRanges.sql || statement === globalRanges['~standard'].query.text,
+            ),
           ).toHaveLength(2);
           const statements = observer.records.slice(offset, pageOffset);
           samples.push([
@@ -162,26 +172,30 @@ test('readers browse a Character’s linked works in both directions and immedia
   }
   // Keep the link projection stale throughout the removal and the next visit.
   await worker.stop();
-  await characterRequest(driver, {
-    actor: subjectOwner,
-    method: 'POST',
-    path: `${path(withdrawn)}:takedown`,
-    body: { notice: { complaint: 'Withdrawn Character credit', received_at: new Date().toISOString() } },
-  });
-  for (const [actor, language] of [
-    [null, 'zh-Hant'],
-    [outsider, 'en'],
-  ] as const) {
-    const wire = JSON.stringify(await open(actor, language));
-    expect(wire).not.toContain(withdrawn);
-    expect(wire).not.toContain(title(3, language));
-    await browse(
-      actor,
-      language,
-      ids.filter((id) => id !== withdrawn),
-      withdrawn,
-    );
-    await characterRequest(driver, { actor, method: 'GET', path: path(withdrawn) }, 404);
+  try {
+    await characterRequest(driver, {
+      actor: subjectOwner,
+      method: 'POST',
+      path: `${path(withdrawn)}:takedown`,
+      body: { notice: { complaint: 'Withdrawn Character credit', received_at: new Date().toISOString() } },
+    });
+    for (const [actor, language] of [
+      [null, 'zh-Hant'],
+      [outsider, 'en'],
+    ] as const) {
+      const wire = JSON.stringify(await open(actor, language));
+      expect(wire).not.toContain(withdrawn);
+      expect(wire).not.toContain(title(3, language));
+      await browse(
+        actor,
+        language,
+        ids.filter((id) => id !== withdrawn),
+        withdrawn,
+      );
+      await characterRequest(driver, { actor, method: 'GET', path: path(withdrawn) }, 404);
+    }
+  } finally {
+    await restartWorker();
   }
 }, 180_000);
 
@@ -228,17 +242,16 @@ test('each property needs its own native Global proof and the page still needs a
     });
     const grouped = ['empty', 'detached', 'changed'].includes(mode);
     expect(calls).toHaveLength(grouped ? 1 : 4);
-    const probes = observer.records.slice(offset).filter(
-      ({ statement }) => statement === emptyPeers.sql || statement === emptyPeers['~standard'].query.text,
-    );
+    const probes = observer.records
+      .slice(offset)
+      .filter(({ statement }) => statement === emptyPeers.sql || statement === emptyPeers['~standard'].query.text);
     expect(probes).toHaveLength(grouped || mode === 'populated' ? 1 : 0);
     expect(budget.reads).toBe(4);
     expect(budget.cost).toBe(48);
     expect(page.results.alias).toBe(page.results.g0);
     expect(page.results.g0!.status).toBe(mode === 'denied' ? 404 : 200);
     expect(page.results.g3!.status).toBe(mode === 'missing' ? 400 : 200);
-    if (mode === 'populated')
-      expect(page.results.g3!.body).toMatchObject({ links: [{ subject: workId }], next: null });
+    if (mode === 'populated') expect(page.results.g3!.body).toMatchObject({ links: [{ subject: workId }], next: null });
     if (!grouped) {
       expect(visit.complete()).toBe(mode !== 'credential');
       continue;
@@ -287,7 +300,9 @@ test('each property needs its own native Global proof and the page still needs a
     const signed = { ring: system.tokenKeys, scope: `account:${actor.accountId}` };
     let calls = 0;
     const page = await readPage({
-      incoming: request, session: signed, reads,
+      incoming: request,
+      session: signed,
+      reads,
       inverse: { visit, unlikely: () => true },
       async dispatch(child) {
         calls++;
