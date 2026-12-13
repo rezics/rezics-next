@@ -110,6 +110,15 @@ The ready reader retains its two reads and `2s + 2` candidate ceiling. It checks
 identities again, then applies the full current predicate and disclosure rules. Charge preparation and
 serving to the visit, including discarded work. An attached capture alone proves no cost bound.
 
+An active Book or Recipe candidate carries the original owner epoch through rating enrichment.
+For a moved home the [disclosure reader](disclosure/check.ts) first uses the existing bounded
+anchor proof where available. When that proof is unavailable it may read the full current
+projection once for all candidates in that home. This fallback requires one bounded opening
+batch, the same active epoch, exactly the closing position and identical projected contents
+for every original. It still checks headers, relations, visibility and the original privacy
+observation. An incomplete erasure delivery remains incomplete. Charge the extra source read
+to the same visit. A second advance or a changed projection withholds the page.
+
 ## Terminal lexical Subject reads
 
 An intrinsic first-page relevance query can finish without creating a registration, observation, PIT or cursor.

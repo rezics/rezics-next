@@ -273,14 +273,95 @@ enrollment from completion. It does not show whether verification had reached it
 or why the ACK had not advanced. Four later cases shared one failed setup and add no independent
 evidence.
 
-**Stop widening the catalogue as a capacity proposal.** Keep the experiment disabled.
-A design that repeats enrollment per query after a single withdrawal has not removed the
-critical work. Do not raise the turn budget or enable a general PIT shortcut on this evidence.
-The next candidate must maintain the changed homes once per publication, including all
-affected foreign references. Compare several distinct filters at the same withdrawal. Require
-current refusal while paused, recovery within 60 seconds after resumption, complete ordered
-pages for both fresh and continued visits and a measured bound on additional work per filter.
-Any unproved dependency must still withhold the result. Do not extrapolate from warm text reads.
+### Bounded catalogue and withdrawal experiment
+
+**Retest the unit of work.** An overflow marker can nominate every Book for a tag. The
+[prepared reader](../../../services/kernel/src/search/public-filter-consumer-contract.md#attached-catalogue-preparation)
+checks the raw identities in one batch and keeps raw ordinals even for rejected Books.
+A foreground append for two slots is limited to 15 candidates. The ready reader can still examine
+at most six. Both parts count towards the visit.
+
+At `8da8bd36cf8e9` on C, five of the six clean cases passed. The Recipe query delivered four
+ordered results across two pages. The light-novel and harem query emitted an incorrect empty
+page. A separate diagnostic on C found ten raw Books, six after a necessary tag, and five
+on the first serving read. Two matches survived the individual checks, but one changed opening
+retired the entire batch. At `cb233b340245a` an observed advance from 132 to 133 led to a 503.
+The unchanged type, visibility and security revision could not explain the intervening event.
+The capture reported 15 candidates and eight frontier writes. A successful page alone cannot
+qualify the preparation budget. The reader now carries the original owner epoch through the
+rating read and requires the [existing native proof](../../../services/kernel/src/semantic/search-candidate-page.ts)
+for an advance.
+
+At `09b414ec28d9d` on C the Book conjunction still failed. In a diagnostic run at
+`d92f498245af0` the same Book visit completed in two pages but the Recipe visit stopped at
+the first page. Another trace found both locator scheduling and advancement in the intervening
+[erasure work](../../../services/kernel/src/semantic/erasure-locator-receipt.ts). A scheduled
+locator does not establish completion. To avoid using it as evidence, the new prepared reader
+can reobserve all original rows in a moving home once. It compares their full current contents
+at the exact closing epoch and position. Any change, second advance, lost relation or failed
+final check still withholds the page.
+
+Two independent clean publications on C passed all six cases at `c0296c62d7678` and
+`bb77863df5fca`. Both healthy edits became searchable within 60 seconds in each run. All four
+visits attached to published coverage and reached exact exhaustion. Elapsed times include
+continuations. These observations do not estimate a latency distribution.
+
+| Catalogue query | Ordered results | Pages | First run | Repeat |
+| --- | ---: | ---: | ---: | ---: |
+| Over one million words | 1 | 1 | 378 ms | 204 ms |
+| Light novel and harem | 3 | 2 | 750 ms | 637 ms |
+| Over one million words, light novel and harem | 1 | 1 | 214 ms | 187 ms |
+| Vegetarian cooking within thirty minutes | 4 | 2 | 470 ms | 459 ms |
+
+**Withdrawal**
+
+At `d5f986dee4b5d` on B the two healthy edits passed. The three-Book test
+obtained the first page and blocked the paused reads, including both principals’ continuations.
+The fresh visit still missed 60 seconds and all four subsequent catalogue queries returned 503.
+A separate trace found two live matches before FINAL. The final check classified native JSON null
+provenance as an import. It now recognizes exactly the two null representations used by the
+[Subject reader](../../../services/kernel/src/semantic/read-subject.sql).
+
+At `afdce3d151525` on C, each independent case below checked one withdrawal. Both used the
+same five published keys. Each recovery run requested a keyword and its negation ordered by
+ID and by name, with two slots and one shared 60-second deadline after resumption.
+
+| First blocked response | First exact positive ID | Four complete requests including recovery | Retained bind attempts during recovery |
+| --- | ---: | ---: | ---: |
+| Anonymous and editor fresh and continued reads while paused, two surviving titles | 514 ms | 1,475 ms | 0 |
+| Hide between the native engine response and HTTP disclosure, no surviving title | 429 ms | 936 ms | 0 |
+
+All eight responses used a complete terminal window and returned the expected ordered IDs
+and end marker. Each negative query rechecked the same raw text hits as its positive query.
+The [observer](../../../services/kernel/test/search/support/composed-page-cost.ts) counts calls to
+bind a retained request, including attempts before a retry. It does not count publisher CPU,
+pending retries without a bind, background work or a read's SQL cost. Zero binds removes a
+private 4,096-home enrollment from each of these fresh visits. The publisher still owes its
+original ACK. These are individual observations on different runs from the 60-second miss.
+A separate A run stopped at initial publication before the withdrawal and supplies no recovery
+measurement.
+
+The mixed sequence at `d92f498245af0` on C passed three of seven cases. Both healthy edits passed
+and the four withdrawal queries completed together in 820 ms with zero retained binds. The first
+positive ID request succeeded after 284 ms. All four subsequent non-text catalogue visits stopped
+before page one with 503. Each reported a preparing capture with one frontier write and 823 or
+853 input keys. This is evidence of work on those requests. It does not establish how long they
+would take to finish. This sequence preceded the additional confirmation for a moving home.
+Those failures occurred before a candidate was read, so the clean runs provide no evidence
+of recovery for that sequence.
+
+**Keep the limited proof and stop its expansion.** Leave extra publication properties off by
+default. The complete text set gives a finite list of identities to check again. A compound
+catalogue query can exclude a candidate before that list exists. Do not extend the text
+exception to such queries. Further availability work belongs with the receiver that maintains
+the shared publication. Process each changed home and all affected foreign references once
+for that publication. Do not widen the per-request preparation budget.
+
+Before rollout, withdraw once and keep that same generation for both keyword orders and all
+four catalogue filters. Require refusal while paused and a settled shared ACK with recovery
+within 60 seconds of resumption. Verify complete, ordered fresh and continued visits, restart
+and expiry. Account separately for the shared maintenance and the additional work per filter,
+including discarded candidates and repeat reads. Withhold results for every unproved dependency.
 
 Keep the retained preparation, crash and expiry checks open. At `149bfd5156650` the capture charged
 13 frontier writes against a limit of one. Establish the cost per delivery as well as the aggregate
