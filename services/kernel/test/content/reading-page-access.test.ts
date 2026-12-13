@@ -3,10 +3,12 @@ import type { Pool } from 'pg';
 import { createNativeAccessReadingPorts } from '../../src/access/adapters/index.ts';
 import { composeContentReading } from '../../src/composition/content.ts';
 import { readingPageCapabilities } from '../../src/content/adapters/reading-page-bind.ts';
+import { newId } from '../../src/route/route.ts';
 
-const live = '00000000-0000-4000-8000-000000000001';
-const deleted = '00000000-0000-4000-8000-000000000002';
-const unknown = '00000000-0000-4000-8000-000000000003';
+const route = 0x1234;
+const live = newId(route);
+const deleted = newId(route);
+const unknown = newId(route);
 
 test('ordinary composition uses the supplied pool for a real bounded Access projection', async () => {
   const queries: unknown[] = [];
