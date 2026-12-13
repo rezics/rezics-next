@@ -715,6 +715,39 @@ From the models directory run `python3 -B character_reach.py character-reach.jso
 the private ledger, choosing `audit`, `visits`, `reach`, `costs`, `updates` or `exposure`.
 Keep the audit with any subset. A partial sweep cannot establish reach.
 
+### Sharing the Character Overview
+
+Use the current [Global choice and local overlay](../../../services/kernel/src/semantic/README.md#shared-scalar-display)
+as the reader's source. One new Global head already changes every inheritor. Read the current choices
+together before retrieving selected statement bytes. Do not duplicate the corrected credit across
+communities. A Search hit lacks the display history, Context decisions and current disclosure evidence
+that this page needs. The [verified release](../../../services/kernel/src/presentation/README.md#selected-subject-pages-and-continuation)
+alone can answer which Character fields exist. Localize their labels on each visit.
+
+For one holder snapshot with N expanded inherited scalar slots, suppose each has one correction and
+one rejected original. Keep all visible and assume no local rejection. The previous scoped reader
+used a shared head call and, per slot, two adoption reads, one selection, one history, two current
+local decisions and one visibility read. The new path submits five queries for up to 128 such slots.
+The combined head query includes both choices. The next four load selections, history, local decisions
+and visibility. At N = 1 the comparison is 8 to 5. At N = 16 it is 113 to 5. These are examples of
+submission counts. They exclude source collection, target reads and the rest of the page. Count index
+seeks, payload bytes and leased connection time as well. A sparse page might gain very little.
+
+For a [four-section empty group](../../../services/kernel/src/presentation/README.md#aggregate-execution-admission)
+on a Realm page, pay two additional coverage queries and two sets of four range seeks in two queries.
+That saves three nested requests only when the proof succeeds. At 64 eligible Realm visits the ceiling
+is 192 avoided requests for 256 additional submissions inside the retained requests. The cost of the
+skipped requests is unknown. Charge the partial proof even if local rows force independent dispatch.
+The Global path already groups its four sections.
+
+The historical 314 ms selected-page p95 across all widths would need a 68% reduction to reach 100 ms.
+No subquery saving predicts that result. Compare [complete visits](../../../scripts/performance/README.md#character-overview)
+by scope and keep the same first and final authority checks. Repeat the correction sweep with pins,
+language fallback, local-only relations, pending work and source withdrawal while the worker is stopped.
+Reject a stale citation, changed local selection, cross-viewer disclosure or hidden failure in any child.
+Stop pursuing this as the primary capacity change if even removing the measured affected work cannot
+cover the limiting resource deficit. The new path has no measured speed or capacity result.
+
 ### Eight Realms on the same selected fact
 
 A `mxk4mz4m-4df9710d` paired the original authorization sequence with a receiver read

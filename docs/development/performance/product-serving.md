@@ -16,14 +16,15 @@ specific change to the complete journey and a reason it can close the measured g
 | J2 · Select a Book during publication | One query, current first page, authenticated cursor, live Source and visibility, exact linked Detail | For [complete ranks](../../../services/kernel/src/search/README.md#complete-book-continuations), replace comparing unrelated changes on Next with point reads of the original members. Retire the settled delta GiST index. | An unrelated published Book alone forces restart, a changed original escapes validation, or a new visit misses an eligible winner after publication |
 | F2 · Read and reply | Current Thread, Realm, ancestors, account, viewer actions, exact private choice and durable reply | [Decide the unrestricted page](../../../services/kernel/src/content/README.md#current-thread-reading-page) as a set on each side of hydration. A purchase cannot change the public floor. | A denial or changed parent leaks bytes or controls, a protected Post loses its purchase check, or the ordinary signed page still visits Commerce per Post |
 | M1 · Read while others search | Total admission limits, health, authorization, deadlines, preferred returns and durable write retry | Compare a [fixed Search allocation](../../../services/kernel/README.md) with the shared scheduler. A linked Detail still uses ordinary admission. | The split raises total limits, loses recoveries, starves either side or merely transfers failures from readers to searches |
-| W1/W2 · Follow and correct a Character | Global identity, released facts, evidence, independent Realm choices and exact old citations | Prototype shared Global display components plus keyed local overrides. Keep private actions out of the public body. | Selection synchronously visits adopters, pins change on inheritance updates, a withdrawn source survives, or rebuilding costs more than it saves |
-| J5/J6 · Save and discover | PostgreSQL command, receipt, events, generation-specific Search acknowledgements | Keep derived work off the durable reply path. Collect replay, first eligible read and both publisher ages independently. | Lost-response retry duplicates a change, delayed replay wins, or backlog grows through steady offers |
-| R1/J4/C2 · Retain personal history | One current choice per voter and target, exact saved revision and conflict handling, erasure | Price compact current records and immutable history separately, with independent Search and body placement | Removing a copy destroys recovery, privacy or erasure, or peak bytes exceed the declared placement |
+| W1/W2 · Follow and correct a Character | Global identity, released facts, evidence, independent Realm choices and exact old citations | Use [shared Global selection, local choices and grouped empty relations](character-journeys.md#sharing-the-character-overview). Reuse only immutable release admission across visits. | Selection synchronously visits adopters, pins change on inheritance updates, a withdrawn source survives, or rebuilding costs more than it saves |
+| J5/J6 · Save and discover | PostgreSQL command, receipt, events, generation-specific Search acknowledgements | Keep derived work off the durable reply path. [Reconcile the birth](../../../scripts/performance/product-publication.md) with both publishers and three independent public reads. | Lost-response retry duplicates a change, delayed replay wins, or backlog grows through steady offers |
+| R1/J4/C2 · Retain personal history | One current choice per voter and target, exact saved revision and conflict handling, erasure | Keep decisions on routed homes. [Price all immutable bodies and Search separately](shared-placement.md#separating-current-state-from-immutable-bodies). | Removing a copy destroys recovery, privacy or erasure, or peak bytes exceed the declared placement |
 
-The first three changes have source implementations. The [100-action block](../../../scripts/performance/README.md#product-journeys)
-also exercises the existing Wiki, chapter, reaction and write paths. Shared Wiki display, additional budget
-splits for writes, reactions, publishers and rebuilds, and physical relocation remain design decisions pending
-their own evidence. No production latency, throughput or freshness improvement is established here.
+Search, discussion, admission and Wiki have source implementations. The [100-action block](../../../scripts/performance/README.md#product-journeys)
+now reads 25 complete Character Overviews alongside the other six families. Score Global, inheriting
+and pinned visits separately. The publication audit runs after the block. No measured improvement is
+established for these changes. Further budget splits, full rendered page copies and physical relocation
+remain unapproved.
 
 ## Why these boundaries
 
@@ -50,6 +51,13 @@ continuation, the new copy proof has four lane comparisons and at most 32 primar
 of publication volume. There is no additional candidate fetch. This may cost more on a quiet catalogue.
 Price the common unchanged case as well as the busy case. Keep expired observations, first-page failures,
 changed members, pending identity work and lost history visible as separate outcomes.
+
+**Publication.** In a separate [search window](../../../scripts/performance/product-publication.md#hold-a-filtered-page-across-a-new-book),
+hold an existing filtered result open. Publish a Book without those filter facts. Prove that the
+new Book is discoverable before using the original cursor once and opening the chosen Detail. A mixed
+run with no demonstrated crossing cannot settle this question. Report the save, replay and publication
+separately even on a lost response. A single probe within 15 seconds can bound a positive observation.
+It cannot establish first eligibility, steady backlog or recovery.
 
 **Discussion.** On the [21-item signed example](posts-and-reactions.md#a-comparison-with-the-full-current-actions),
 the baseline had 642 SQL submissions. Two passes over 21 selected Posts took 42 individual purchase observations.
@@ -81,13 +89,17 @@ pays B rebuilds with up to A affected bodies per change. Sharing wins on a resou
 `B × rebuild cost > E × shared update cost + reads/s × extra lookup cost + repair cost/s`.
 Measure each term at 0, 1, 8 and 64 adoptions, then increase readers independently. Use a Global correction,
 a local pin equal to the previous value, a language fallback and a source withdrawal with the worker paused.
-A stale fragment may never authorize itself. Keep the current exact reader until the candidate meets this test.
+A stale fragment may never authorize itself. Keep current evidence and access on the request path.
+The [cost comparison](character-journeys.md#sharing-the-character-overview) counts the work the
+shared selection can avoid without assuming a gain on the complete page.
 
 **Storage.** [Current row and primary key floors](shared-placement.md#cost-of-the-current-rows) alone reach
 1.46 TB at 3B objects and 4.86 TB at 10B. Reject one TiB for those populations. Even the proposed
 [packed scenario](models/placement_budget.csv) at 1B needs about 819 GB at peak and about 926 GB with larger
-indexes, crossing an 80% budget of 880 GB. Price hot metadata and current interactions on their routed homes,
-immutable bodies and compressed history separately, and both search generations including old PIT segments.
+indexes, crossing an 80% budget of 880 GB. With [separate tiers](shared-placement.md#separating-current-state-from-immutable-bodies)
+and explicit costs for votes, saves and locators, moving only historical bodies still leaves 913 GB hot
+at 1B. Reject that option. Moving all immutable bodies gives an optimistic hot limit of 1.333B objects.
+Both native vote prices and sampled Book journal prices individually break the 1B budget.
 Require exact revision retrieval, authorized erasure, replay and rebuild overlap before adopting a layout.
 
 ## Decision sequence
