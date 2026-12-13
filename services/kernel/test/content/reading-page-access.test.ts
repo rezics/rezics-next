@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { Pool } from 'pg';
+import type { Pool, QueryConfig } from 'pg';
 import { createNativeAccessReadingPorts } from '../../src/access/adapters/index.ts';
 import { composeContentReading } from '../../src/composition/content.ts';
 import { readingPageCapabilities } from '../../src/content/adapters/reading-page-bind.ts';
@@ -11,9 +11,15 @@ const deleted = newId(route);
 const unknown = newId(route);
 
 test('ordinary composition uses the supplied pool for a real bounded Access projection', async () => {
-  const queries: unknown[] = [];
+  const queries: QueryConfig[] = [];
+  let catalogProbes = 0;
   const pool = {
-    query: async (query: unknown) => {
+    query: async (query: QueryConfig) => {
+      // Reylo may check schema freshness before the first identity read.
+      if (query.text.includes('AS fresh_table')) {
+        catalogProbes++;
+        throw Object.assign(new Error('test catalog unavailable'), { code: '42501', severity: 'ERROR' });
+      }
       queries.push(query);
       return {
         rows: [
@@ -34,7 +40,10 @@ test('ordinary composition uses the supplied pool for a real bounded Access proj
     },
     Date.now() + 10_000,
   );
+  expect(catalogProbes).toBeLessThanOrEqual(1);
   expect(queries).toHaveLength(1);
+  expect(queries[0]?.text).toContain('FROM access.account');
+  expect(queries[0]?.values).toContain(route);
   expect(value).toEqual({
     state: 'current',
     retryable: false,
