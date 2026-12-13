@@ -1,4 +1,6 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from 'bun:test';
+import { Value } from 'typebox/value';
+import { PublicFigureSchema } from '../../src/rating/public-figure-http.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { parseText } from '../../src/search/text.ts';
 import { type CreatedSubject, type ReleasedDiscoveryFixture } from '../support/released-discovery.ts';
@@ -76,6 +78,9 @@ function status(response: HttpResponse, expected: number) {
 function noCounts(value: unknown): void {
   if (value === null || typeof value !== 'object') return;
   for (const [key, child] of Object.entries(value)) {
+    // The mounted Book hit includes the public rating's voter count. Only the
+    // closed rating schema can carry that field. Reject list counts at every depth.
+    if (key === 'figure' && Value.Check(PublicFigureSchema, child)) continue;
     expect(['count', 'total', 'estimate']).not.toContain(key);
     noCounts(child);
   }
