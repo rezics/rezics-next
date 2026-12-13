@@ -129,6 +129,90 @@ scheduled visit and one second for each of three release actions. These runs inc
 the same host. Keep the contention case and its original deadlines. The two observations cannot price
 an individual change or substitute for the seven-family mix.
 
+## Restored mixed visits
+
+The [native block](../../../scripts/performance/README.md#native-diagnostic) ran on C at
+`01c2ec9d6f7da`. Each arm used one listener, 32 Normal permits and 40 data connections.
+Each rate restored the same sealed population in the order shared, 8 Search, 8 Search, shared.
+A separate client schedules 100 originals per arm with up to 32 in flight and a one-interval dispatch
+window. Each rate uses a new seed. The file failed and the runner repeated it in isolation. Keep the
+two attempts separate, excluding duplicated output from the failure report. Neither uses the later
+experimental Subject property enrollment.
+
+Each row combines the two arms of one policy at one rate. All 200 originals count. **Complete**
+requires a correct result by five seconds from the planned arrival, including any required follow-up
+reads and replay. **Milestones** count the earlier forum, Wiki, chapter, first Search page and reply
+acknowledgement deadlines of 150, 100, 300, 250 and 300 ms. **Wiki** splits those timely views into
+Global, inherited and pinned. **Crossings** count extra readers with verified publication and the
+original continuation through Detail, out of two.
+
+| Attempt | Offered/s | Search permits | Issued | Complete | Milestones out of 70/50/30/20/8 | Wiki out of 18/16/16 | Crossings |
+| --- | ---: | --- | ---: | ---: | --- | --- | ---: |
+| 1 | 20 | shared | 200 | 189 | 8/5/16/11/4 | 4/0/1 | 2 |
+| 1 | 20 | 8 | 200 | 188 | 4/3/12/7/3 | 3/0/0 | 1 |
+| 1 | 60 | shared | 89 | 70 | 0/0/0/0/0 | 0/0/0 | 2 |
+| 1 | 60 | 8 | 89 | 66 | 0/0/0/0/0 | 0/0/0 | 1 |
+| 1 | 120 | shared | 70 | 54 | 0/0/0/0/0 | 0/0/0 | 2 |
+| 1 | 120 | 8 | 71 | 53 | 0/0/0/0/0 | 0/0/0 | 2 |
+| 2 | 20 | shared | 200 | 190 | 4/3/12/6/2 | 3/0/0 | 2 |
+| 2 | 20 | 8 | 200 | 194 | 5/4/28/18/6 | 4/0/0 | 2 |
+| 2 | 60 | shared | 87 | 67 | 0/0/0/0/0 | 0/0/0 | 2 |
+| 2 | 60 | 8 | 95 | 84 | 0/0/1/0/0 | 0/0/0 | 2 |
+| 2 | 120 | shared | 69 | 47 | 0/0/0/0/0 | 0/0/0 | 2 |
+| 2 | 120 | 8 | 72 | 52 | 0/0/0/0/0 | 0/0/0 | 1 |
+
+The first attempt dispatched 719 of 1,200 originals and completed 620. Of the 99 issued failures, 90 were forum
+503s, three were signed thread check failures and six were Wiki 503s. All 69 issued two-page
+searches passed. The 20/s blocks lost no dispatches, yet only 12 of 140 forums and eight of 100
+Character visits met their first deadlines. At 60 and 120/s no first milestone met its target.
+All 12 births had verified receipts and both generation proofs. All held readers opened the next
+page and Detail. Discovery returned 503 to the separate guest in the second arm at both 20 and 60/s.
+Those two blocks also took 28.1 and 28.8 seconds to drain residual effects and links. The other ten
+drained within 0.55 seconds. Scheduled maintenance remained active with 3–17 outstanding items at
+the final observations. These samples cannot establish the cause of the stalls or a steady backlog.
+
+The second attempt dispatched 723 of 1,200 originals and completed 634. Of 89 issued failures, 84 were
+forum 503s, three failed the signed thread checks and one ordinary search returned 409.
+One Global Character Overview failed its discussion check despite a 200 response for that child. At 20/s only nine forums and seven Global views met their first deadlines.
+No inherited or pinned visit met 100 ms. Across the two higher rates only one chapter met an
+early milestone. All 12 receipts, both publisher proofs per birth and all 12 continuations through
+Detail succeeded. The separate Discovery guest received 503 on the third arm at 120/s. Its block
+drained in 27.4 seconds. The other eleven drained within 0.35 seconds.
+
+At 60/s the split changed complete visits from 70 to 66 in the first attempt, then from 67 to 84
+in the second. At 120/s just 141 of 400 arrivals started in each attempt. Even making every issued
+response correct at the observed dispatch times would leave 259 originals missing in each.
+Neither comparison varies the Book reader. Attribute no speedup to that reader from these results.
+
+A sustained offer of R originals/s with 32 active clients requires a mean in-flight time no greater
+than `32/R` seconds to dispatch every arrival. This is 533 ms at 60/s, 267 ms at 120/s and 32 ms at
+1,000/s. The short blocks include startup and drain. Their missing arrivals bound the delivered
+experience, without identifying server capacity or distinguishing a late client wake-up from a full
+client. Later diagnostics distinguish both conditions and report individual forum checks without
+logging private responses.
+
+## Decisions after the trials
+
+* **Stop the fixed 8/24 split as a capacity proposal.** Keep the shared default. The split fails even
+  at the lowest offer. Changing only admission cannot make an already admitted incorrect page correct.
+  Require attributable permit occupancy and a sustained mixed result before proposing another split.
+* **Revise F2.** Keep the unrestricted purchase shortcut and both disclosure decisions. Measure a stable
+  ordered interval separately from the live activity, watch, voter and reply decisions. Any change to
+  the selected interval, authorization or an ancestor must still block stale disclosure. Attribute a
+  refusal before attempting to reuse any part of the signed page.
+* **Keep the bounded J2 reader for eligible ranks.** Require a verified crossing, current authorization
+  and a restart when the underlying Book view actually changes. A successful held reader cannot
+  compensate for other search failures. A pair of books provides no evidence about large ranks.
+* **Revise W1/W2.** Keep the shared selection and independent evidence checks. The first run met only
+  one of 64 inherited or pinned deadlines at 20/s. Measure which shared correction work survives on
+  each Realm visit before adding more caches.
+* **Keep J5/J6 verification separate from the durable command.** A verified birth and two covered
+  positions can coexist with a failed guest query. Retain the publisher and guest gates, including
+  under recovery. A single probe measures neither first eligibility nor sustained maintenance.
+* **Stop the one-TiB placement proposals above their modeled limits.** No storage move or launch
+  qualification follows from these fixtures. The original [acceptance gates](../../goals/performance.md#acceptance)
+  still apply.
+
 ## Decision sequence
 
 Limit one review cycle to eleven working days of effort. Allow one day for contracts, up to two for

@@ -9,7 +9,9 @@ Each result belongs to its cited revision and workload. All 17 areas still have 
 [acceptance requirements](../../goals/performance.md#workloads-and-scoring). A passing substep
 does not qualify the whole path. Times are milliseconds unless specified. The 250 ms action and
 500/1,000 ms reading budgets belong to their recorded trials. Use the [current product targets](../../goals/performance.md#product-experience-and-freshness)
-and [decision sequence](product-serving.md#decision-sequence) for new comparisons.
+and [decision sequence](product-serving.md#decision-sequence) for new comparisons. The
+[restored mixed visits](product-serving.md#restored-mixed-visits) compare shared and reserved Search
+admission with all seven families active.
 
 | Journey | Strongest completed evidence | Remaining user-visible gap | Next evidence for acceptance |
 | --- | --- | --- | --- |

@@ -34,7 +34,13 @@ originals correct within five seconds each, one verified publication with three 
 and the same cursor through Detail. The stricter experience targets are separate. The single publication
 sample begins no earlier than eight seconds after the attempt and never retries a missing result. The
 last drain measures residual effects and links after observation. The runner may repeat a failed file
-in isolation. Keep each distinct attempt separate and count identical echoed failure logs only once. A zero residual cannot bound peak lag.
+in isolation. Keep each distinct attempt separate and count identical echoed failure logs only once.
+A zero residual cannot bound peak lag.
+
+For unissued arrivals, record a full client (`concurrency`), a missed interval (`window`), or `both`.
+Count each original once. A forum response must pass separate viewer, content, reply, watch and
+currentness checks. Distinguish a changed reading page from other 503 responses using fixed
+[error classes](product-journeys.mjs). Keep raw problems, bodies and identities out of the report.
 These cases use the test database settings and a small, repeated population. They do not qualify
 durability or deployment capacity.
 
