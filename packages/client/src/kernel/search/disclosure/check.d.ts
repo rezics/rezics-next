@@ -47,6 +47,10 @@ export declare function checkHits<NativeHit extends Hit>(source: SubjectSource, 
     includeUnprovenCandidates?: true;
     /** A ranked candidate superset can consume an authoritatively false predicate. */
     allowDefiniteRelationNonmatches?: true;
+    /** Resolve both polarities over a complete intrinsic keyword window. */
+    requireLiveKeyword?: true;
+    /** A changed opening invalidates a prepared result, including its end marker. */
+    requireStablePage?: true;
     /** Re-evaluate a stale indexed text hint against the current native Subject projection. */
     currentText?: (subject: IndexedSubject) => Promise<RelationFacetMatch>;
     /** Admit the current text of a qualified window in bounded physical analyzer groups. */

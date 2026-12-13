@@ -21,11 +21,11 @@ export declare function readBookDiscoveryScope(pool: Pool, prefix: string, deadl
         state: string;
         capability: import("./generations.ts").DiscoveryCapabilityBinding | null;
         bookRetained?: boolean;
+        metadataKinds: DiscoveryMetadataKind[];
         prefix: string;
         generation: number;
         uuid: string;
         incarnation: string;
-        metadataKinds: DiscoveryMetadataKind[];
     } | undefined;
     release: import("@rezics/definitions").Release;
     digest: string;
@@ -37,11 +37,11 @@ export declare function readDiscoveryPreparationScope(pool: Pool, prefix: string
         state: string;
         capability: import("./generations.ts").DiscoveryCapabilityBinding | null;
         bookRetained?: boolean;
+        metadataKinds: DiscoveryMetadataKind[];
         prefix: string;
         generation: number;
         uuid: string;
         incarnation: string;
-        metadataKinds: DiscoveryMetadataKind[];
     } | undefined;
     release: import("@rezics/definitions").Release;
     digest: string;
@@ -57,11 +57,11 @@ export declare function readActiveDiscoveryDirectoryScope(pool: Pool, prefix: st
         state: string;
         capability: import("./generations.ts").DiscoveryCapabilityBinding | null;
         bookRetained?: boolean;
+        metadataKinds: DiscoveryMetadataKind[];
         prefix: string;
         generation: number;
         uuid: string;
         incarnation: string;
-        metadataKinds: DiscoveryMetadataKind[];
     };
 } | undefined>;
 type DiscoveryOwners = Pick<DiscoveryProducerEntry, 'ownerAdapters' | 'metadataProducers'>;
