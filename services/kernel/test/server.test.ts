@@ -516,7 +516,7 @@ test('the production API admits trusted content and leaves effects to the native
       }),
     );
     expect(DBOS.isInitialized()).toBe(dbosBeforeApi);
-    worker = await nativeWorker(apiDatabaseUrl.href);
+    worker = await nativeWorker(apiDatabaseUrl.href, runtimeEnv.KERNEL_ROUTE_KEY);
 
     const reportCounts = await system.database.pool.query<{ reports: string; receipts: string }>(`
       SELECT (SELECT count(*)::text FROM content.report) AS reports,
@@ -643,18 +643,30 @@ test('the production API admits trusted content and leaves effects to the native
   }
 }, 180_000);
 
-async function nativeWorker(databaseUrl: string) {
+async function nativeWorker(databaseUrl: string, routeKey: string) {
   const workerEntry = new URL('../src/worker.ts', import.meta.url).href;
   const relayEntry = new URL('../src/content/relays.ts', import.meta.url).href;
+  const links = new URL('../src/semantic/links.ts', import.meta.url).href;
+  const relays = new URL('../src/events/relays.ts', import.meta.url).href;
   const identityReaderEntry = new URL('./content/realm-identity-reader.ts', import.meta.url).href;
   const source = `
     import { startWorker } from ${JSON.stringify(workerEntry)};
     import { contentEffects } from ${JSON.stringify(relayEntry)};
+    import { linkProjection, contextRelationRepair } from ${JSON.stringify(links)};
+    import { startRelays, relayConcurrencyForPool } from ${JSON.stringify(relays)};
     import { readTestRealmSubjectIdentityMappings } from ${JSON.stringify(identityReaderEntry)};
     console.log('starting');
     const worker = await startWorker(
       { databaseUrl: process.env.DATABASE_URL, executorId: 'server-content-test', poolSize: 5 },
-      [{ name: 'content-effects', register(context) { context.addEffects(contentEffects(context.pool, context.client, readTestRealmSubjectIdentityMappings)); } }],
+      [{ name: 'content-effects', register(context) {
+        const { pool, client } = context;
+        context.addEffects(contentEffects(pool, client, readTestRealmSubjectIdentityMappings));
+        // The Semantic module now owns the independent inbound link relay.
+        const routeKey = Buffer.from(process.env.KERNEL_ROUTE_KEY, 'base64url');
+        context.addService(async () => startRelays(pool, [
+          linkProjection(pool, contextRelationRepair(pool, routeKey), { repairSteps: 8 }),
+        ], { concurrency: relayConcurrencyForPool(pool) }));
+      } }],
     );
     console.log('ready');
     for await (const line of console) {
@@ -662,7 +674,12 @@ async function nativeWorker(databaseUrl: string) {
     }
   `;
   const child = Bun.spawn([process.execPath, '-e', source], {
-    env: { ...process.env, DATABASE_URL: databaseUrl, KERNEL_RECEIPT_KEYS: env.KERNEL_RECEIPT_KEYS },
+    env: {
+      ...process.env,
+      DATABASE_URL: databaseUrl,
+      KERNEL_ROUTE_KEY: routeKey,
+      KERNEL_RECEIPT_KEYS: env.KERNEL_RECEIPT_KEYS,
+    },
     stdin: 'pipe',
     stdout: 'pipe',
     stderr: 'pipe',
