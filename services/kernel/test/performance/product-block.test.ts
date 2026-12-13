@@ -11,7 +11,7 @@ import {
   createCommunityDriver,
 } from '../community/community-driver.ts';
 import { productWiki } from './support/product-wiki.ts';
-import { productContent } from './support/product-content.ts';
+import { productContent, signInReaders } from './support/product-content.ts';
 import { captureProductBooks, seedProductBooks } from './support/product-books.ts';
 import { settleJourneyEffects } from './support/settle-journey-effects.ts';
 
@@ -97,7 +97,7 @@ for (const rate of (offer ?? '0').split(',').map(Number))
             });
             const books = await captureProductBooks(origin, reference ?? expected);
             reference ??= books;
-            const input = { ...content, wiki, books, blockId };
+            const input = { ...content, accounts: await signInReaders(content.accounts), wiki, books, blockId };
             const before = await settleJourneyEffects(arm.pool);
             const started = performance.now();
             const module = new URL('../../../../scripts/performance/product-native.mjs', import.meta.url);
@@ -135,5 +135,5 @@ for (const rate of (offer ?? '0').split(',').map(Number))
         await closeCommunityDrivers();
       }
     },
-    900_000,
+    process.env.REZICS_PRODUCT_SEARCH_PERMITS === 'paired' ? 2_400_000 : 720_000,
   );

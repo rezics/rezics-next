@@ -8,6 +8,35 @@ population for each block. Keep normal Auth, publication, rate limits and backgr
 for the two serving indexes and public reaction counts to be ready. Never point a local proxy at a shared
 deployment. Compare identical inputs in both orders following the [decision sequence](../../docs/development/performance/product-serving.md#decision-sequence).
 
+### Native diagnostic
+
+The opt-in [Kernel test](../../services/kernel/test/performance/product-block.test.ts) prepares an isolated
+population with ordinary registered readers. On an approved check host run the following from the repository
+root. Omit the second variable for a single run with shared admission. Use a single rate to isolate one cell.
+
+```sh
+REZICS_PRODUCT_RATE=20,60,120 REZICS_PRODUCT_SEARCH_PERMITS=paired KERNEL_CHECK_CONCURRENCY=1 \
+  bun run --cwd services/kernel check --tests-only test/performance/product-block.test.ts
+```
+
+Each rate has its own seed. Within that rate, run shared, eight reserved Search permits, eight again,
+then shared. Restore a fresh database copy, start the ordinary publisher on a new one-shard Search
+prefix and open a loopback listener for each arm. Hold the identities, signed readers, submitted
+documents and command keys fixed. The two qualifying Books and four negative controls establish
+the expected order before the first query. Require the same evidence and Detail bytes on every restore.
+The fixture's Auth host remains live and serves the verifier's public keys in process.
+
+A separate client thread runs the [held reader](product-publication.md#hold-a-filtered-page-across-a-new-book)
+and scheduled arrivals. Keep the logged scores even when the test fails. The assertion requires all 100
+originals correct within five seconds each, one verified publication with three timely guest observations,
+and the same cursor through Detail. The stricter experience targets are separate. The single publication
+sample begins no earlier than eight seconds after the attempt and never retries a missing result. The
+last drain measures residual effects and links after observation. A zero residual cannot bound peak lag.
+These cases use the test database settings and a small, repeated population. They do not qualify
+durability or deployment capacity.
+
+### Externally provisioned population
+
 Prepare one private JSON object in the primary checkout's `.temp/.vault/` with mode 0600. Freeze IDs,
 expected order and lowercase SHA-256 digests independently of the candidate.
 
