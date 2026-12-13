@@ -41,7 +41,7 @@ function object(value: unknown): value is Record<string, unknown> {
 function count(value: unknown, limit: number): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= limit;
 }
-function valid(value: unknown): value is PrivateFileInput {
+function valid(value: unknown): value is PrivateFileInput & Record<string, unknown> {
   return (
     object(value) &&
     matches(value.snapshotId, uuid) &&
@@ -56,7 +56,6 @@ function valid(value: unknown): value is PrivateFileInput {
 }
 function snapshot(value: unknown): PrivateFileSnapshot {
   if (
-    !object(value) ||
     !valid(value) ||
     Object.keys(value).length !== 11 ||
     !count(value.generation, 2147483647) ||
