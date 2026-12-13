@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { afterAll, expect, test } from 'bun:test';
-import { fromPlainText, serializeDocument } from '@rezics/document';
+import { documentText, fromPlainText, parseDocument, serializeDocument } from '@rezics/document';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { applyBoardCandidate } from '../../src/content/board-projection.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
@@ -305,6 +305,13 @@ test('board pages under newest, oldest, active and hot, with their disclosure pa
   const place = await seedDiscussionPlace(db.admin, boardRoute, authorId, 'protected');
   const at = '2026-10-01T00:00:00.000Z';
   const opening = await recordDiscussionPost(db.pool, place, { route: threadRoute, author: authorId, text, at });
+  // The protected post has its own paragraph IDs, independent of the growth population.
+  const seeded = await db.admin.query<{ body: Buffer }>(
+    'SELECT body FROM content.revision WHERE route=$1 AND thread_id=$2 AND post_id=$3 AND revision_id=$4',
+    [threadRoute, opening.id, opening.post, opening.revision],
+  );
+  const openingDocument = parseDocument(JSON.parse(seeded.rows[0]!.body.toString('utf8')));
+  expect(documentText(openingDocument)).toBe(text);
   await applyBoardCandidate(db.pool, {
     id: opening.id,
     boardId: place.policyId,
@@ -367,6 +374,6 @@ test('board pages under newest, oldest, active and hot, with their disclosure pa
     threads: { id: string; firstPost: { body: unknown } }[];
   };
   expect(grantedPage.threads.map(({ id }) => id)).toEqual([opening.id]);
-  expect(grantedPage.threads[0]!.firstPost.body).toEqual(document);
+  expect(grantedPage.threads[0]!.firstPost.body).toEqual(openingDocument);
   expect(costOf(measured.capture).statements).toBeLessThanOrEqual(38);
 }, 600_000);
