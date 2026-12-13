@@ -16,7 +16,7 @@ test('only the explicitly enrolled Subject catalogue covers Book filter properti
   expect(enrolled.capture.catalogueBookProperties).toBe(true);
   const adapter = createSearchSourceBindingAdapter();
   for (const property of ['schema:wordCount', 'schema:keywords']) {
-    const key = { kind: 'property', property };
+    const key = { kind: 'property', property } as const;
     expect(ordinary.dependencyKeys).not.toContainEqual(key);
     expect(enrolled.dependencyKeys).toContainEqual(key);
     expect(adapter.deriveDependencyKeys(meaning, enrolled.capture)).toContainEqual(key);
