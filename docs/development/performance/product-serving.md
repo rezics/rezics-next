@@ -102,6 +102,33 @@ at 1B. Reject that option. Moving all immutable bodies gives an optimistic hot l
 Both native vote prices and sampled Book journal prices individually break the 1B budget.
 Require exact revision retrieval, authorized erasure, replay and rebuild overlap before adopting a layout.
 
+## Native reader checks
+
+Two independent Kernel runs on B, at `8e788dcce08a0` and `48b9939810613`, exercised the
+[ranked Book reader](../../../services/kernel/test/search/book-word-filter-http.test.ts). The six
+seeded Books and selected physical Book view took 59.33 and 52.41 seconds to become observable.
+Keep that cold cost separate from an edit on a running publisher. The following elapsed times
+include the visitor probes and any wait between them. They are single observations in milliseconds.
+
+| First exact public result | First run | Second run |
+| --- | ---: | ---: |
+| Newly published Book | 169 | 224 |
+| Existing Book now meeting the filter | 535 | 519 |
+| Remaining results after withdrawal | 733 | 970 |
+| Editor query after withdrawal | 271 | 318 |
+
+Both files passed their held-order, current evidence, replacement and withdrawal assertions.
+Requiring one native Book proof before capturing the reference matters. A generic HTTP 200 during
+initial publication can lack the mandatory disclosure confirmation. Retain the check on every page.
+
+In the separate [shared Subject test](../../../services/kernel/test/performance/shared-subject-http.test.ts)
+all 51 originals completed correctly in each release arm. With shared targets, 48 and 40 met the
+case deadlines. With independent targets, 51 and 48 did. Four chapter reads, five vote visits, one
+Following read and one correction were late in the second shared arm. The case allows 250 ms per
+scheduled visit and one second for each of three release actions. These runs included other tests on
+the same host. Keep the contention case and its original deadlines. The two observations cannot price
+an individual change or substitute for the seven-family mix.
+
 ## Decision sequence
 
 Limit one review cycle to eleven working days of effort. Allow one day for contracts, up to two for
