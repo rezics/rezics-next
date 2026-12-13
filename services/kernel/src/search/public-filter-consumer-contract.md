@@ -95,6 +95,21 @@ After the registration transfer commits, closing the opening request's factory m
 observation available to its repair worker. An unsuccessful transfer cannot release local ownership.
 The matching reader takes ownership after the registration pointer clears.
 
+## Attached catalogue preparation
+
+A positive single-type conjunction with a literal keyword and ID order can use
+[batched preparation](prepared-catalogue.ts) when it has no text, inverse, Concept expansion or qualifiers.
+It requires a matching publication. The engine can nominate every Book with a relation overflow marker.
+For a request of `s` slots, the foreground can append one durable segment of at most `min(100, 6s + 3)`
+raw candidates. The segment binds original and canonical IDs together. If it would overfill a ready read,
+the Book matcher can eliminate a necessary tag only on a definitive current absence followed by successful
+revalidation. All raw positions stay in custody, including rejects. A full segment without end evidence
+still needs preparation.
+
+The ready reader retains its two reads and `2s + 2` candidate ceiling. It checks the original and terminal
+identities again, then applies the full current predicate and disclosure rules. Charge preparation and
+serving to the visit, including discarded work. An attached capture alone proves no cost bound.
+
 ## Terminal lexical Subject reads
 
 An intrinsic first-page relevance query can finish without creating a registration, observation, PIT or cursor.
@@ -106,6 +121,14 @@ including rejects, to a private one-use Source START.
 Source checks the active publication, release, original baseline, receiver ranges and pending inputs. It verifies the
 original and canonical identities before hydration and again in a fresh FINAL snapshot. An empty response requires
 the same population proof. Queries outside the finite bound and signed hit continuations use retained custody.
+
+For a single term with one direct positive or negated keyword, ID or name order can use the
+[withdrawal proof](../semantic/public-filter-coverage-baseline.md#serving-from-published-catalogue-coverage).
+Search removes the indexed tag condition from nomination. It asks for at most one more text hit than
+the page holds. A zero posting estimate still requires the complete native search. A larger text set
+needs retained custody even when the tag would eliminate most candidates. On an exhausted set, check the
+live predicate for both polarities on every candidate and repeat the result comparison before FINAL.
+An unresolved predicate cannot produce an empty page. The next visit has no borrowed cursor or ACK.
 
 ## Terminal lexical Discovery reads
 

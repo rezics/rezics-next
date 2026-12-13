@@ -354,7 +354,7 @@ attempt to add it to a filtered capture. A change to the setting does not alter 
 Readers still have their own predicate, snapshot, order and disclosure checks. Only a matching release, generation
 and complete dependency subset can attach. A missing property can require independent enrollment. Every added
 key widens the receiver's obligations. A pending change to any enrolled key can delay a text-only reader sharing
-that parent. The additional properties do not extend the withdrawal exception below.
+that parent. Property enrollment alone cannot clear a withdrawal.
 
 A first-public name-ordered Book TypeList can attach after up to eight direct Subject withdrawals. Its predicate uses the original’s type and its order uses
 that original’s labels and ID. Source checks the entire outstanding privacy interval against the moderation commands
@@ -363,12 +363,22 @@ and receiver generation. Start and final recheck their current owners and visibi
 in the raw candidate window. A Subject born at an already advanced privacy position requires its original creation
 command. Other reductions keep ordinary preparation and the catalogue receiver keeps its outstanding obligations.
 
-A [complete Books window](../search/zone-book-window.ts) has no retained snapshot. Only the exhaustive
+A [complete Books window](../search/zone-book-window.ts) has no retained snapshot. The exhaustive
 type-only NAME read can prove one direct Book withdrawal. Its [opening and final observations](public-filter-terminal-population.ts)
 check the same generation, complete original keys, one-step privacy interval and refresh-visible physical
 settlement. The withdrawn key must be absent from the rank and the matching raw hits. A second outstanding
 position, another home, an unproved writer or a changed proof prevents release. Zone refinements use the
 surviving originals under current access. The receiver still owes the catalogue ACK.
+
+An [exhaustive lexical Subject window](../search/public-filter-consumer-contract.md#terminal-lexical-subject-reads)
+can reuse that one-step withdrawal proof for intrinsic relevance. A single-term ID or name query with one
+keyword additionally requires that the active publication enrolled that property. Its literal must be a
+visible singleton Concept. The original keys include the literal and every raw hit, even a rejected hit.
+Each hit must be a visible direct Book identity. Source checks the same release and ready selection in a
+fresh snapshot. A keyed read of up to two selected tags per Book distinguishes absence, one native direct
+assertion and an unsupported set. Extra item dependencies, imports, qualifiers or ambiguous identity
+prevent release. Neither the empty case nor negation can bypass the literal checks. A pending writer
+refuses disclosure. These proofs leave the receiver's generation and outstanding maintenance unchanged.
 
 ## Preparation cost
 
