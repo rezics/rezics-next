@@ -29,6 +29,7 @@ import {
 } from '../../src/search/book-rank-window.ts';
 import { discoveryConsumer } from '../../src/search/consumer-name.ts';
 import { readBookDiscoveryScope } from '../../src/search/discovery-owner-registry.ts';
+import { SECOND_SCOPE_PUBLIC_METADATA_KINDS } from '../../src/search/discovery-readiness.ts';
 import { retainDiscoveryCopyIntent } from '../../src/search/discovery-copy-intent.ts';
 import { lockDiscoveryGenerationTransaction } from '../../src/search/discovery-physical-admission.ts';
 import type { DiscoveryEngineHit } from '../../src/search/discovery.ts';
@@ -524,24 +525,25 @@ test('migration backfills permanent erasure history before admitting a first gra
   const isolated = await openIsolatedDatabase();
   const pool = new Pool({ connectionString: isolated.url });
   try {
-    const migration = await Bun.file(grantMigration).text();
-    const [up, down] = migration.split('-- migrate:down');
-    const birth = await Bun.file(
-      new URL('../../db/search/migrations/20261205120000_discovery_rank_clean_birth.sql', import.meta.url),
-    ).text();
-    const [birthUp, birthDown] = birth.split('-- migrate:down');
-    const readiness = await Bun.file(
-      new URL('../../db/search/migrations/20261205130000_discovery_rank_mixed_settlement.sql', import.meta.url),
-    ).text();
-    const [readinessUp, readinessDown] = readiness.split('-- migrate:down');
-    const retry = await Bun.file(
-      new URL('../../db/search/migrations/20261205140000_retry_discovery_rank_readiness.sql', import.meta.url),
-    ).text();
-    const [retryUp, retryDown] = retry.split('-- migrate:down');
-    await pool.query(`BEGIN;\n${retryDown}\n${readinessDown}\n${birthDown}\n${down}\nCOMMIT;`);
+    // Retained windows reference grants. Unwind the dependent schema before recreating the pre-grant history.
+    const migrations = await Promise.all(
+      [
+        grantMigration,
+        new URL('./20261205120000_discovery_rank_clean_birth.sql', grantMigration),
+        new URL('./20261205130000_discovery_rank_mixed_settlement.sql', grantMigration),
+        new URL('./20261205140000_retry_discovery_rank_readiness.sql', grantMigration),
+        new URL('./20261205150000_book_rank_windows.sql', grantMigration),
+        new URL('./20261205160000_batch_book_rank_window_writes.sql', grantMigration),
+      ].map(async (path) => {
+        const [up, down] = (await Bun.file(path).text()).split('-- migrate:down');
+        if (!up || !down) throw new Error('Expected a reversible Book rank migration');
+        return { up, down };
+      }),
+    );
+    await pool.query(['BEGIN;', ...migrations.toReversed().map(({ down }) => down), 'COMMIT;'].join('\n'));
     const account = await erasedAccount(pool);
     await tombstone(pool, account);
-    await pool.query(`BEGIN;\n${up}\n${birthUp}\n${readinessUp}\n${retryUp}\nCOMMIT;`);
+    await pool.query(['BEGIN;', ...migrations.map(({ up }) => up), 'COMMIT;'].join('\n'));
     expect((await pool.query('SELECT erasure_revision FROM search.book_rank_admission')).rows).toEqual([
       { erasure_revision: '1' },
     ]);
@@ -649,7 +651,7 @@ test('post-erasure Book rank requires the same settled mixed primary and a curre
     const state = (next: 'active' | 'reconciling') =>
       pool.query('UPDATE search.discovery_generation SET state=$2 WHERE prefix=$1', [target.prefix, next]);
     await checkpoint(0);
-    await finish(['accounts', 'semantic', 'collection', 'review', 'space']);
+    await finish(['accounts', 'semantic', ...SECOND_SCOPE_PUBLIC_METADATA_KINDS]);
 
     // The alternate activator can make all checkpoint rows look ready without the ordinary native pass.
     await state('active');
@@ -671,12 +673,15 @@ test('post-erasure Book rank requires the same settled mixed primary and a curre
     await olderWriter.query('ROLLBACK');
     // Stock activation proceeds after the optional miss. Only the background retry certifies it.
     await state('active');
-    await pool.query(
-      "DELETE FROM search.discovery_population WHERE (partition_no,prefix,generation,owner)=(0,$1,1,'space')",
-      [target.prefix],
-    );
-    expect(await ready()).toBe(false);
-    await finish(['space'], 0);
+    for (const owner of ['realm', 'template']) {
+      const removed = await pool.query(
+        'DELETE FROM search.discovery_population WHERE (partition_no,prefix,generation,owner)=(0,$1,1,$2)',
+        [target.prefix, owner],
+      );
+      expect(removed.rowCount).toBe(1);
+      expect(await ready()).toBe(false);
+      await finish([owner], 0);
+    }
     await pool.query('DELETE FROM core.consumer_checkpoint WHERE (partition_no,consumer)=(0,$1)', [consumer]);
     expect(await ready()).toBe(false);
     await checkpoint(0);
@@ -710,7 +715,7 @@ test('post-erasure Book rank requires the same settled mixed primary and a curre
     };
     await expect(reserve('different-primary')).rejects.toBeInstanceOf(SearchUnavailableError);
     await pool.query(
-      "INSERT INTO search.discovery_copy(route,source_id,prefix,generation,kind) VALUES ($1,$2,$3,1,'space')",
+      "INSERT INTO search.discovery_copy(route,source_id,prefix,generation,kind) VALUES ($1,$2,$3,1,'realm')",
       [accountRoute, newId(accountRoute), target.prefix],
     );
     await expect(reserve(history)).rejects.toBeInstanceOf(SearchUnavailableError);
@@ -859,8 +864,8 @@ test('published Book recovers the committed grant and refills from authenticated
     );
     await pool.query(
       `INSERT INTO search.discovery_population(partition_no,prefix,generation,owner)
-       SELECT 0,$1,1,owner FROM unnest(ARRAY['collection','review','space']) owner`,
-      [target.prefix],
+       SELECT 0,$1,1,owner FROM unnest($2::text[]) owner`,
+      [target.prefix, SECOND_SCOPE_PUBLIC_METADATA_KINDS],
     );
     const lifetime = randomUUID() + ':812:9';
     let scorer = scorerFor(selection, 'native-history', lifetime);
