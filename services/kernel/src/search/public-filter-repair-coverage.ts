@@ -1,6 +1,7 @@
 import type { DiscoveryFilterDocument } from '@rezics/filter';
 import type { PublicFilterProjectionRecord } from '../semantic/public-filter-source-contract.ts';
 import type { PublicCanonicalCaptureInput } from './public-filter-consumer-contract.ts';
+import { catalogueBookProperties } from './public-filter-capture-dependencies.ts';
 import { bookFilterPredicate } from './book-filter-predicate.ts';
 
 export type RepairCoverageScope = Readonly<{
@@ -64,6 +65,14 @@ export function hasDispatchableRepairCoverage(
     capture.filter === undefined &&
     capture.query === undefined &&
     capture.boost === undefined &&
-    capture.after === undefined
+    capture.after === undefined &&
+    (!capture.catalogueBookProperties ||
+      records.every(
+        ({ indexed, statement }) =>
+          indexed !== null ||
+          (typeof statement?.property?.id === 'string' &&
+            !!statement.property.id &&
+            catalogueBookProperties.every((property) => property !== statement.property.id)),
+      ))
   );
 }

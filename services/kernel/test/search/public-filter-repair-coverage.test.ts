@@ -46,6 +46,15 @@ test('all-key Subject publication can dispatch repair while a negated predicate 
   } as const;
   expect(hasDispatchableRepairCoverage(records, scope)).toBe(true);
   expect(hasDispatchableRepairCoverage(records, { ...scope, subjectPublication: false })).toBe(false);
+  const enrolled = {
+    ...scope,
+    capture: { ...scope.capture, catalogueCoverage: true, catalogueBookProperties: true },
+  } as const;
+  const unresolved = (id: string) => ({ indexed: null, statement: { property: { id } } });
+  expect(hasDispatchableRepairCoverage(records, enrolled)).toBe(false);
+  expect(hasDispatchableRepairCoverage([unresolved('schema:author')], enrolled)).toBe(true);
+  for (const property of ['schema:keywords', 'schema:wordCount'])
+    expect(hasDispatchableRepairCoverage([unresolved(property)], enrolled)).toBe(false);
 
   const filterDocument = {
     not: { statement: { property: 'schema:author', in: ['018f0000-0000-7000-8000-00a000000009'] } },

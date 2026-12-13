@@ -5,6 +5,24 @@ import { parseText } from '../../src/search/text.ts';
 import { createSearchSourceBindingAdapter } from '../../src/search/source-binding-adapter.ts';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 
+test('only the explicitly enrolled Subject catalogue covers Book filter properties before a query', () => {
+  const meaning = { release: bundledRelease, digest: bundledDigest };
+  const base = { sort: 'id', size: 1, filterDocument: undefined, text: undefined } as const;
+  const compile = (options: { catalogueCoverage?: true; catalogueBookProperties?: true }) =>
+    compilePublicFilterConsumerCapture({ ...base, ...options }, meaning);
+  expect(() => compile({ catalogueBookProperties: true })).toThrow();
+  const ordinary = compile({ catalogueCoverage: true });
+  const enrolled = compile({ catalogueCoverage: true, catalogueBookProperties: true });
+  expect(enrolled.capture.catalogueBookProperties).toBe(true);
+  const adapter = createSearchSourceBindingAdapter();
+  for (const property of ['schema:wordCount', 'schema:keywords']) {
+    const key = { kind: 'property', property };
+    expect(ordinary.dependencyKeys).not.toContainEqual(key);
+    expect(enrolled.dependencyKeys).toContainEqual(key);
+    expect(adapter.deriveDependencyKeys(meaning, enrolled.capture)).toContainEqual(key);
+  }
+});
+
 test('maximum public page admits a bounded 200-candidate capture', () => {
   const compile = (size: number, pageSize: number) =>
     compilePublicFilterConsumerCapture(

@@ -1,3 +1,4 @@
+import { relationFacetProperty } from '@rezics/filter';
 import { prepareScopedSuggestionWindow, prepareTerminalSuggestionWindow } from './terminal-suggestion-window.ts';
 import { prepareTerminalSubjectWindow } from './terminal-subject-window.ts';
 import { takeCatalogueOpening, type CatalogueOpening } from './catalogue-opening.ts';
@@ -968,6 +969,10 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
               size: 1,
               catalogueCoverage: true,
               catalogueNameSort: true,
+              ...(relationFacetProperty(current.release, 'schema:keywords') &&
+              current.release.properties['schema:wordCount']?.datatype === 'quantity'
+                ? { catalogueBookProperties: true as const }
+                : {}),
             },
           },
           context,

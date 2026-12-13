@@ -319,6 +319,7 @@ export function compilePublicFilterConsumerCapture(
     ...(copied.pageSize === undefined ? {} : { pageSize: copied.pageSize }),
     ...(copied.bookTypeList === true ? { bookTypeList: true } : {}),
     ...(copied.catalogueNameSort === true ? { catalogueNameSort: true } : {}),
+    ...(copied.catalogueBookProperties === true ? { catalogueBookProperties: true } : {}),
     ...(copied.catalogueCoverage === true ? { catalogueCoverage: true } : {}),
     // Engine DSL is optional equality evidence. Retained capture is the admitted tree;
     // attaching derived query/filter/boost makes the binder recompile and reject any
