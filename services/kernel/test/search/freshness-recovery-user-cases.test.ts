@@ -113,29 +113,6 @@ function grantModeration() {
   return (moderationGrant ??= fixture.grant('editor', ['moderation:hide'], GLOBAL_CONTEXT));
 }
 
-// catchUp observes only the quoted title. Enroll the exact filtered plan before establishing
-// the HTTP baseline. The edit and every subsequent disclosure still use the ordinary worker.
-async function prepareFilteredSearch(text: string, filter: FilterDocument, sort: 'id' | 'name') {
-  const native = fixture.search!;
-  const context = { deadline: Date.now() + 15_000 };
-  const plan = { filterDocument: filter, text: parseText(text), sort, size: 5, pageSize: 2 };
-  const request = { plan, snapshot: 'prepared' as const };
-  const bound = await native.bindRequest(request, context);
-  try {
-    let capture = bound.capture;
-    while (capture.status === 'preparing') {
-      assert(Date.now() < context.deadline, 'Filtered Search setup did not finish');
-      const result = await native.repair(capture.repair, context);
-      expect(['progress', 'settled']).toContain(result.status);
-      capture = await bound.operations.capture(request, context);
-    }
-    if (capture.status !== 'captured') throw new Error(`Filtered Search setup failed: ${capture.reason}`);
-    await bound.operations.closeObservation(capture.queried, context);
-  } finally {
-    await bound.operations.close();
-  }
-}
-
 // Elapsed time measures the public outcome; it never supplies an owner timestamp or clock.
 async function searchableWithin60Seconds(started: number, text: string, filter: FilterDocument, expected: string[]) {
   for (;;) {
@@ -164,7 +141,6 @@ test('healthy public word-count edit becomes filterable within sixty seconds thr
   const text = marker('Wordfreshness');
   const subject = await population.base.createSubject('schema:Book', text);
   await population.base.catchUp([subject]);
-  await prepareFilteredSearch(text, words, 'id');
   const before = searchPage(
     await population.request('anonymous', 'POST', '/v1/subjects:search', {
       text,
@@ -193,7 +169,6 @@ test('healthy public harem-tag edit becomes filterable within sixty seconds usin
     and: [{ type: { in: ['schema:Book'] } }, { statement: { property: 'schema:keywords', in: [harem.id] } }],
   };
   await population.base.catchUp([subject]);
-  await prepareFilteredSearch(text, filter, 'id');
   expect(
     searchPage(
       await population.request('anonymous', 'POST', '/v1/subjects:search', {
@@ -384,7 +359,6 @@ test('privacy reduction has no ordinary freshness grace for positive negative or
   }
   await population.base.catchUp(subjects);
   const positive: FilterDocument = { statement: { property: 'schema:keywords', in: [harem.id] } };
-  await prepareFilteredSearch(text, positive, 'name');
   const cursors = new Map<DiscoveryPersona, string>();
   for (const persona of ['anonymous', 'editor'] as const) {
     const first = searchPage(
@@ -755,7 +729,11 @@ test('a native privacy reduction after the actual engine response blocks final H
   await native.indexing('paused');
   // This is the real PIT transport path used by the native consumer, including
   // prepared-result materialization. The barrier changes only delivery timing.
-  const barrier = native.barrier({ phase: 'response', method: 'POST', path: '/_search' });
+  const barrier = native.barrier({
+    phase: 'response',
+    method: 'POST',
+    path: '/_search?allow_partial_search_results=false',
+  });
   const pending = population.request('anonymous', 'POST', '/v1/subjects:search', {
     text,
     filter: { statement: { property: 'schema:keywords', in: [harem.id] } },
