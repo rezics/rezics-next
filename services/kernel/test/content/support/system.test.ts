@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { decodeJwt } from 'jose';
 import { Pool } from 'pg';
 import { readAccount } from '../../../src/access/account-data.ts';
+import { LIFECYCLE_ACTIONS } from '../../../src/access/lifecycle.ts';
 import { routeOf } from '../../../src/route/route.ts';
 import { createContentSystem } from './system.ts';
 
@@ -32,11 +33,14 @@ test('the isolated content system uses real ordinary and website identities thro
     expect(system.auth.ordinaryClient).toMatchObject({ kind: 'first-party' });
     expect(system.auth.websiteClient).toEqual({ id: 'rezics-website', kind: 'confidential' });
 
+    const ordinaryScopes = new Set([...system.actions.keys(), ...LIFECYCLE_ACTIONS.keys()]);
+    ordinaryScopes.delete('media:complete');
+    expect(system.auth.ordinaryScopes).toEqual([...ordinaryScopes].sort());
     for (const name of ['author', 'other', 'moderator', 'suspended'] as const) {
       const credential = system.actors[name];
       expect(credential.actor.clientId).toBe(system.auth.ordinaryClient.id);
       expect(credential.actor.scopes).not.toContain('media:complete');
-      for (const scope of credential.actor.scopes) expect(system.actions.has(scope)).toBe(true);
+      expect([...credential.actor.scopes].sort()).toEqual(system.auth.ordinaryScopes);
       expect(decodeJwt(credential.bearer)).toMatchObject({
         sub: credential.actor.accountId,
         client_id: system.auth.ordinaryClient.id,

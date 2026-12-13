@@ -35,7 +35,10 @@ test('ordinary actors retain account identity and scopes without website or Work
   }>();
   expectTypeOf<Extract<keyof NativeContentSystem['actors'], 'worker' | 'otherWorker'>>().toEqualTypeOf<never>();
   expectTypeOf<keyof NativeContentSystem['auth']>().toEqualTypeOf<
-    'ordinaryClient' | 'ordinaryScopes' | 'issue' | 'refresh'
+    'ordinaryClient' | 'ordinaryScopes' | 'issue' | 'refresh' | 'registerOrdinary'
+  >();
+  expectTypeOf<NativeContentSystem['auth']['registerOrdinary']>().toEqualTypeOf<
+    (name: string) => Promise<ContentCredential>
   >();
   expectTypeOf<NativeContentSystem['auth']['ordinaryScopes']>().toEqualTypeOf<readonly string[]>();
   expectTypeOf<NativeContentSystem['auth']['ordinaryScopes']>().toEqualTypeOf<

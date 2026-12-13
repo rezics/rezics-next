@@ -3,11 +3,13 @@ import { decodeJwt, importJWK, jwtVerify } from 'jose';
 import { Pool } from 'pg';
 import { bootstrapGovernance, PLATFORM_RESOURCE } from '../../../src/access/bootstrap-governance.ts';
 import { readAccount } from '../../../src/access/account-data.ts';
+import { LIFECYCLE_ACTIONS } from '../../../src/access/lifecycle.ts';
 import { createKernel } from '../../../src/http/kernel.ts';
 import { actionCatalogue } from '../../../src/http/request.ts';
 import { routeOf } from '../../../src/route/route.ts';
 import { createNativeContentSystem } from './native-system.ts';
 import { dropTestDatabase } from '../../support/drop-test-database.ts';
+import { testReceiptKeys } from '../../support/receipt-keys.ts';
 
 const databaseUrl = process.env.DATABASE_URL!;
 if (!databaseUrl) throw new Error('DATABASE_URL must name a migrated application template');
@@ -15,7 +17,11 @@ if (!databaseUrl) throw new Error('DATABASE_URL must name a migrated application
 test('native public grant commands can use the actual mounted kernel action catalogue', async () => {
   const pool = new Pool({ connectionString: databaseUrl });
   try {
-    const kernel = createKernel({ pool, routeKey: crypto.getRandomValues(new Uint8Array(32)) });
+    const kernel = createKernel({
+      pool,
+      routeKey: crypto.getRandomValues(new Uint8Array(32)),
+      receiptKeys: testReceiptKeys(),
+    });
     // The bootstrap role alone cannot authorize a subsequent grant when its
     // management action is absent from the installed production catalogue.
     expect([...actionCatalogue(kernel).keys()]).toContain('access:grant');
@@ -29,7 +35,13 @@ test('actual ordinary lifecycle provisioning, Auth JWKS, Access and bootstrap co
   try {
     expect(system.actions).toEqual(actionCatalogue(system.kernel));
     expect(Object.keys(system.actors).sort()).toEqual(['anonymous', 'author', 'moderator', 'other', 'suspended']);
-    expect(Object.keys(system.auth).sort()).toEqual(['issue', 'ordinaryClient', 'refresh']);
+    expect(Object.keys(system.auth).sort()).toEqual([
+      'issue',
+      'ordinaryClient',
+      'ordinaryScopes',
+      'refresh',
+      'registerOrdinary',
+    ]);
     expect(system.actors.anonymous).toBeNull();
     const { author } = system.actors;
     const route = routeOf(author.actor.accountId);
@@ -83,13 +95,16 @@ test('real human credentials and issue preserve registered ordinary client scope
   const system = await createNativeContentSystem({ databaseUrl });
   try {
     const identities = [];
+    const ordinaryScopes = new Set([...system.actions.keys(), ...LIFECYCLE_ACTIONS.keys()]);
+    ordinaryScopes.delete('media:complete');
+    expect(system.auth.ordinaryScopes).toEqual([...ordinaryScopes].sort());
     for (const name of ['author', 'other', 'moderator', 'suspended'] as const) {
       const credential = system.actors[name];
       identities.push(credential.actor.accountId);
       expect(routeOf(credential.actor.accountId)).not.toBeNull();
       expect(credential.actor.clientId).toBe(system.auth.ordinaryClient.id);
       expect(credential.actor.scopes).not.toContain('media:complete');
-      for (const scope of credential.actor.scopes) expect(system.actions.has(scope)).toBe(true);
+      expect([...credential.actor.scopes].sort()).toEqual(system.auth.ordinaryScopes);
       expect(decodeJwt(credential.bearer)).toMatchObject({
         sub: credential.actor.accountId,
         client_id: credential.actor.clientId,
