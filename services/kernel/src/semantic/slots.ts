@@ -26,6 +26,7 @@ import readGlobalRejections from './slots-read-global-rejections.sql';
 import readHiddenCandidates from './slots-read-hidden.sql';
 import readSlotOperation from './slots-read-operation.sql';
 import readSlotOperations from './slots-read-operations.sql';
+import readInheritedRejections from './slots-read-inherited-rejections.sql';
 import readRejectedCandidates from './slots-read-rejected.sql';
 import readSelectionFacts from './slots-read-selection.sql';
 import lockReviewedSelection from './reviewed-person-identity-lock-selection.sql';
@@ -337,22 +338,17 @@ export async function propertySlotViews(
     const [views] = await globalPropertySlotViews(tx, [{ subject, properties }]);
     return views!;
   }
-  const views: PropertySlotViews = new Map();
-  if (!properties.length) return views;
-  const slots = properties.map((property) => ({ property, slot: slotId(subject, property) }));
-  const rows = await readSlotOperations.run(tx, {
-    route: routeOf(subject)!,
-    subject_id: subject,
-    slot_ids: slots.map(({ slot }) => slot),
-  });
-  const heads = new Map(rows.map((row) => [row.slot_id, row]));
-  for (const { property, slot } of slots) {
-    views.set(
-      property,
-      await disclosedSlotView(tx, subject, property, context, defaults, slot, heads.get(slot) ?? null, 'display'),
-    );
-  }
-  return views;
+  const display = await selectedSlotFactsBatch(
+    tx,
+    properties.map((property) => ({ subject, property })),
+    { kind: 'display', overlay: { subject, context, defaults } },
+  );
+  return new Map<string, SlotView>(
+    properties.map((property, index) => {
+      const { facts, resolution } = display[index]!;
+      return [property, resolution ? { facts, resolution } : { facts }] as const;
+    }),
+  );
 }
 
 type PropertySlots = { subject: string; properties: readonly string[] };
@@ -361,10 +357,10 @@ async function globalPropertySlotViews(
   tx: CommandTransaction,
   groups: readonly PropertySlots[],
 ): Promise<PropertySlotViews[]> {
-  const display = await globalSlotFactsBatch(
+  const display = await selectedSlotFactsBatch(
     tx,
     groups.flatMap(({ subject, properties }) => properties.map((property) => ({ subject, property }))),
-    true,
+    { kind: 'display' },
   );
   let index = 0;
   return groups.map(
@@ -449,7 +445,7 @@ export async function effectiveGlobalSlotFacts(
 }
 
 type GlobalSlot = { subject: string; property: string; slot?: string | undefined };
-type GlobalSlotView = { facts: FactRow[]; basis: Candidate[] | Adoption | null };
+type SelectedSlotView = SlotView & { basis: Candidate[] | Adoption | null };
 
 type GlobalHeadRows = Awaited<ReturnType<typeof readGlobalHeads.run>>;
 type SlotAddresses = ReturnType<typeof globalSlotAddresses>;
@@ -575,16 +571,51 @@ export async function effectiveGlobalSlotFactsBatch(
   slots: readonly GlobalSlot[],
   prepared?: ListPageHeads,
 ) {
-  return globalSlotFactsBatch(tx, slots, false, prepared);
+  return selectedSlotFactsBatch(tx, slots, { kind: 'effective', prepared });
 }
 
-async function globalSlotFactsBatch(
+type DisplayOverlay = {
+  subject: string;
+  context: string;
+  defaults: Readonly<Record<string, 'inherit' | 'suppress'>>;
+};
+
+/** Reject inherited candidates before visibility. A hidden survivor is distinct from rejecting every candidate. */
+async function filterInheritedDisplay(
+  tx: CommandTransaction,
+  overlay: DisplayOverlay,
+  inherited: SlotAddresses,
+  views: SelectedSlotView[],
+) {
+  const ids = inherited.flatMap(({ idx }) => views[idx]!.facts.map((fact) => fact.statement_id!));
+  const rejected = new Set<string>();
+  for (let start = 0; start < ids.length; start += 256) {
+    const rows = await readInheritedRejections.run(tx, {
+      route: routeOf(overlay.subject)!,
+      subject_id: overlay.subject,
+      context_id: overlay.context,
+      candidate_ids: ids.slice(start, start + 256),
+    });
+    for (const row of rows) rejected.add(row.candidate_id);
+  }
+  if (!rejected.size) return;
+  for (const { idx } of inherited) {
+    const view = views[idx]!;
+    if (!view.facts.length) continue;
+    view.facts = view.facts.filter((fact) => !rejected.has(fact.statement_id!));
+    if (!view.facts.length) view.resolution = 'unresolved';
+  }
+}
+
+/** One physical Global choice feeds every inheritor. Apply the local choice before loading statement bytes. */
+async function selectedSlotFactsBatch(
   tx: CommandTransaction,
   slots: readonly GlobalSlot[],
-  includeRejected: boolean,
-  prepared?: ListPageHeads,
+  read: { kind: 'display'; overlay?: DisplayOverlay } | { kind: 'effective'; prepared: ListPageHeads | undefined },
 ) {
-  const views: GlobalSlotView[] = slots.map(() => ({ facts: [], basis: [] }));
+  const prepared = read.kind === 'effective' ? read.prepared : undefined;
+  const overlay = read.kind === 'display' ? read.overlay : undefined;
+  const views: SelectedSlotView[] = slots.map(() => ({ facts: [], basis: [] }));
   for (let offset = 0; offset < slots.length; offset += 256) {
     const same =
       offset === 0 &&
@@ -597,21 +628,38 @@ async function globalSlotFactsBatch(
           s.slot === prepared.slots[i]!.slot,
       );
     const addresses = same ? prepared!.addresses : globalSlotAddresses(slots.slice(offset, offset + 256), offset);
-    const heads = same
-      ? prepared!.rows
-      : await readGlobalHeads.run(tx, { slots: jsonParameter(addresses), context_id: GLOBAL_CONTEXT });
+    const heads = overlay
+      ? await readSlotOperations.run(tx, {
+          slots: jsonParameter(
+            addresses.map((address) => ({
+              ...address,
+              fallback: overlay.defaults[slots[address.idx]!.property] ?? 'inherit',
+            })),
+          ),
+          context_id: overlay.context,
+          global_context: GLOBAL_CONTEXT,
+        })
+      : same
+        ? prepared!.rows
+        : await readGlobalHeads.run(tx, { slots: jsonParameter(addresses), context_id: GLOBAL_CONTEXT });
     const compact = [];
     const candidates = [];
-    const expanded = [];
+    const expanded: SlotAddresses = [];
     for (const head of heads) {
       const address = addresses[head.idx - offset]!;
+      const mode = 'mode' in head ? head.mode : 'inherit';
+      if (mode === 'suppress') {
+        views[head.idx]!.resolution = 'suppressed';
+        continue;
+      }
+      if (head.operation === null) continue;
       if (head.operation !== 'expand') {
         compact.push(address);
         continue;
       }
       const adoption = head.adoption as Adoption | null;
       views[head.idx]!.basis = adoption;
-      if (includeRejected) expanded.push(address);
+      if (read.kind === 'display' && mode === 'inherit') expanded.push(address);
       if (adoption?.mode === 'replace') {
         for (const [ordinal, entry] of adoption.selection.entries())
           candidates.push({ ...address, ordinal, candidate_id: entry.candidate, rank: entry.rank });
@@ -634,7 +682,7 @@ async function globalSlotFactsBatch(
       const page = candidates.slice(start, start + 256);
       const rows = await readGlobalCandidates.run(tx, { candidates: jsonParameter(page) });
       // Every requested occurrence has exactly one current row, including repeated input slots.
-      if (!includeRejected && rows.length !== page.length) throw new AccessUnavailableError('contention');
+      if (read.kind === 'effective' && rows.length !== page.length) throw new AccessUnavailableError('contention');
       for (const row of rows) {
         views[row.idx]!.facts.push(
           candidateFact(slots[row.idx]!.property, row as Candidate, row.adopted_rank as Statement['rank']),
@@ -657,6 +705,7 @@ async function globalSlotFactsBatch(
         for (const row of rejected)
           views[row.idx]!.facts.push(candidateFact(slots[row.idx]!.property, row as Candidate, 'deprecated'));
       }
+      if (overlay) await filterInheritedDisplay(tx, overlay, expanded, views);
     }
     const entries = addresses.flatMap(({ idx, route, subject_id }) =>
       views[idx]!.facts.map((fact) => ({ route, subject_id, candidate_id: fact.statement_id! })),

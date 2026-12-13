@@ -1770,6 +1770,30 @@ a credit and rejects the original, a club that rejects the correction can still 
 in history while its effective credit is unresolved. An empty input stays empty. Both reads apply
 visibility after this decision and collect source evidence only for disclosed facts.
 
+### Shared scalar display
+
+For Subject detail and the opening and closing reads of a Wiki Overview, [the display reader](slots.ts)
+addresses the effective release's scalar slots on the authorized holder snapshot. It uses the existing
+ordered Global adoption as the shared choice. [A sparse Context overlay](slots-read-operations.sql) resolves
+each expanded slot to the current local replacement, suppression or Global head before fetching bodies.
+An explicit inherit wins over a suppress default. Only inherited expanded slots add Global rejection history
+and then [apply current local rejections](slots-read-inherited-rejections.sql). Empty or compact slots still
+respect defaults. The effective reader, ordered relation previews and editorial history retain their own rules.
+
+Group at most 256 slot addresses. For each address seek one latest fact and, only on expansion, one local
+head and at most one Global head. Load compact histories in one batch with at most 32 rows per slot. For
+S selected occurrences use ceil(S/256) candidate batches. Fill available display space with one bounded
+Global rejection query. For I inherited expanded occurrences including history, use ceil(I/256) local
+decision batches. Check the remaining V candidates against current viewer, lifecycle, retraction and
+moderation in ceil(V/256) visibility batches. None of these limits charges a suppressed slot for body
+hydration. Preserve original ordering and rank, revision, release and citations. The existing Source,
+target, consent and final publication checks remain mandatory. No reader result, private payload or
+permission survives the snapshot. This adds no writer work or per-adopter materialization.
+
+[Slot comparisons](../../test/semantic/slots.test.ts) use the independent single-slot reader through
+suppression, correction, local rejection, missing selections and hiding. The [mounted correction](../../test/community/character-correction-reach-http.test.ts)
+keeps pins independent of the Global selection through the same Subject and page endpoints.
+
 ### Qualified relation display
 
 `/links` may include `assertion` and `related` for a qualified statement; `/relations` keeps its native

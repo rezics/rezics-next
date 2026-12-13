@@ -136,8 +136,12 @@ test('expansion preserves multiple compact revisions, view order, provenance and
     expect(views.get(property)!.facts.map((fact) => fact.statement_id)).toContain(candidate);
     const effective = await effectiveGlobalSlotFactsBatch(client, [{ subject: subject, property: property }]);
     expect(effective[0]!.facts.map((fact) => fact.statement_id)).not.toContain(candidate);
-    expect(queries.filter((sql) => sql.includes('semantic.acceptance_current') && sql.includes('jsonb_to_recordset'))).toHaveLength(1);
-    expect(queries.filter((sql) => sql.startsWith('SELECT mode, head, selection, revision FROM semantic.adoption'))).toHaveLength(0);
+    expect(
+      queries.filter((sql) => sql.includes('semantic.acceptance_current') && sql.includes('jsonb_to_recordset')),
+    ).toHaveLength(1);
+    expect(
+      queries.filter((sql) => sql.startsWith('SELECT mode, head, selection, revision FROM semantic.adoption')),
+    ).toHaveLength(0);
 
     for (const table of immutableTables) {
       for (const sql of [
@@ -176,9 +180,23 @@ test('Context rejection can leave display history while the effective selection 
     const corrected = statements[1]?.statement_id;
     if (!original || !corrected) throw new Error('Expected both compact statement IDs');
     const defaults = { [property]: 'suppress' } as const;
-    const display = () => slotView(client, subject, property, context, defaults);
+    const display = async (laterPacket = false) => {
+      const single = await slotView(client, subject, property, context, defaults);
+      // Exercise a later packet and a suppressed slot with no underlying fact.
+      const absent = 'schema:isbn';
+      const properties = laterPacket
+        ? [...Array.from({ length: 255 }, (_, i) => 'test:absent' + i), absent, property]
+        : [absent, property];
+      const page = await propertySlotViews(client, subject, properties, context, { ...defaults, [absent]: 'suppress' });
+      expect(page.get(absent)).toEqual({ facts: [], resolution: 'suppressed' });
+      expect(page.get(property)).toEqual(single);
+      return single;
+    };
     const effective = () => effectiveSlotFacts(client, subject, property, context, defaults);
     const suppressed = { facts: [], resolution: 'suppressed' as const };
+    expect((await propertySlotViews(client, subject, [property], context, {})).get(property)).toEqual(
+      await slotView(client, subject, property, context),
+    );
     expect(await display()).toEqual(suppressed);
     expect(await effective()).toEqual(suppressed);
 
@@ -192,7 +210,7 @@ test('Context rejection can leave display history while the effective selection 
     await insertAdoption(client, subject, property, context, null, 'inherit', [], 3);
     const current = { statement_id: corrected, body: { rank: 'preferred' }, fact_revision: 2 };
     const history = { statement_id: original, body: { rank: 'deprecated' }, fact_revision: 1 };
-    const displayed = await display();
+    const displayed = await display(true);
     expect(displayed.facts).toMatchObject([current, history]);
     const [selected] = displayed.facts;
     if (!selected) throw new Error('Expected the corrected fact before rejected history');
@@ -206,8 +224,10 @@ test('Context rejection can leave display history while the effective selection 
     const rejected = await display();
     expect(rejected.resolution).toBeUndefined();
     expect(rejected.facts).toMatchObject([history]);
-    const views = await propertySlotViews(client, subject, [property], context, defaults);
-    expect(views.get(property)).toEqual(rejected);
+    // Rejecting the entire combined selection is unresolved before hidden rows are removed.
+    await insertAcceptance(client, subject, original, context, null, 'reject', 3, slot);
+    expect(await display()).toEqual({ facts: [], resolution: 'unresolved' });
+    await insertAcceptance(client, subject, original, context, 1, 'accept', 3, slot);
     expect(await effective()).toEqual({ facts: [], resolution: 'unresolved' });
     await insertAcceptance(client, subject, corrected, context, 1, 'accept', 3, slot);
     expect(await effective()).toEqual(inherited);
@@ -225,7 +245,6 @@ test('Context rejection can leave display history while the effective selection 
       reason: 'contention',
     });
 
-    await insertAcceptance(client, subject, original, context, null, 'accept', 3, slot);
     const local = [{ candidate: original, rank: 'normal' as const }];
     await insertAdoption(client, subject, property, context, 1, 'replace', local, 3);
     const replacement = await display();
@@ -241,6 +260,7 @@ test('Context rejection can leave display history while the effective selection 
     expect(await effective()).toEqual({ facts: [] });
     await insertAdoption(client, subject, property, context, 2, 'suppress', [], 3);
     expect(await slotView(client, subject, property, context)).toEqual(suppressed);
+    expect((await propertySlotViews(client, subject, [property], context, {})).get(property)).toEqual(suppressed);
     expect(await effectiveSlotFacts(client, subject, property, context)).toEqual(suppressed);
   } finally {
     await client.query('ROLLBACK');
