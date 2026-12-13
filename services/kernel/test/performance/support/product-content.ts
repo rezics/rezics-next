@@ -3,8 +3,6 @@ import { fromPlainText, serializeDocument, type DocumentSnapshot } from '@rezics
 import type { Account, CommunityDriver, Fixture, Realm } from '../../../../../specs/community-driver.ts';
 import { GLOBAL_CONTEXT } from '../../../src/semantic/contract/global-context.ts';
 import { communityFixtureRuntime } from '../../community/community-driver.ts';
-import { cookies, password } from '../../access/native-account-bindings-fixture.ts';
-import { accountDeletionRuntime } from '../../support/account-deletion.ts';
 import { settleJourneyEffects } from './settle-journey-effects.ts';
 import { sharedSubjectClient } from './shared-subject.ts';
 
@@ -41,19 +39,14 @@ async function voters(fixture: Fixture) {
 // Keep the same principals and consent. Sign in before scheduling arrivals.
 export async function signInReaders(accounts: Account[]) {
   const { system } = communityFixtureRuntime();
-  const { auth } = accountDeletionRuntime(system);
-  const readers = [];
+  const readers: Account[] = [];
   for (const { id } of accounts) {
-    const signed = await auth.request('/signin', {
-      account_id: id,
-      password,
-      client_id: system.auth.ordinaryClient.id,
-      scope: system.auth.ordinaryScopes,
+    const { actor, bearer } = await system.auth.issue({
+      accountId: id,
+      clientId: system.auth.ordinaryClient.id,
+      scopes: system.auth.ordinaryScopes,
     });
-    if (!signed.ok) throw new Error('Reader sign-in failed: ' + signed.status);
-    const response = await auth.request('/token', {}, cookies(signed));
-    if (!response.ok) throw new Error('Reader token failed: ' + response.status);
-    const { access_token: bearer } = (await response.json()) as { access_token: string };
+    if (actor.accountId !== id) throw new Error('Reader identity changed during restoration');
     readers.push({ id, bearer });
   }
   return readers;
