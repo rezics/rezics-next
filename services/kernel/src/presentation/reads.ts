@@ -764,8 +764,7 @@ function inverseGroup(reads: readonly PreparedRead[], { visit, unlikely }: Publi
   if (
     reads.some(
       ({ descriptor: d }) =>
-        (d.kind !== 'links' && d.kind !== 'subjectThreads' && d.kind !== 'collections') ||
-        d.id !== visit.subject,
+        (d.kind !== 'links' && d.kind !== 'subjectThreads' && d.kind !== 'collections') || d.id !== visit.subject,
     )
   )
     return;

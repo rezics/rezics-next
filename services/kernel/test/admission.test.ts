@@ -298,10 +298,8 @@ test('Search and ordinary reads keep independent capacity under pressure', async
     search.run('bearer', later(), () => busy.opened),
   ];
   const app = searchRoutes(
-    createApp({ pool, admission }).get(
-      '/probe/read',
-      { detail: { hide: true } },
-      ({ admission: lanes, job }) => lanes.run('normal', job, () => ({ ok: true })),
+    createApp({ pool, admission }).get('/probe/read', { detail: { hide: true } }, ({ admission: lanes, job }) =>
+      lanes.run('normal', job, () => ({ ok: true })),
     ),
     { pool, routeKey: new Uint8Array(32).fill(13) },
   );

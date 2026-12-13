@@ -38,7 +38,7 @@ New metadata kinds do not create endpoints or client-side federated searches.
 | Public Collection     | Existing Collection UUID                       | Text, kind, and `collectionDirectory` when the ready adapter advertises it | Default owner adapter     |
 | Public review         | Existing thread UUID plus review discriminator | Text and kind; ordinary discussions are outside this slice                 | Default owner adapter     |
 | Realm                 | Realm UUID                                     | Text and kind                                                              | Default owner adapter     |
-| Public template       | Template UUID with kind `template`               | Text over the selected title, description and tags, plus exact kind         | Default owner adapter     |
+| Public template       | Template UUID with kind `template`             | Text over the selected title, description and tags, plus exact kind        | Default owner adapter     |
 | Account               | Account UUID                                   | Text and kind                                                              | Registered                |
 
 The default registry adds Collection, review, Realm and template only when each native current-reader adapter is ready. Its

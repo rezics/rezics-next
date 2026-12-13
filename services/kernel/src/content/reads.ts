@@ -1694,7 +1694,9 @@ export async function readReplyClosures(
   return {
     closed: value,
     anchors: [...anchors.values()].map((partition) => ({
-      partition, epoch: partition.epoch, position: partition.position,
+      partition,
+      epoch: partition.epoch,
+      position: partition.position,
     })),
   };
 }
@@ -1804,11 +1806,14 @@ async function readBoardActions(
     return {
       createThread: boardCreate[boardIds[0]!]?.allowed === true,
       threads: new Map(
-        threadIds.map((id) => [id, {
-          reply: !closed.has(id) && reply[id]?.allowed === true,
-          react: react[id]?.allowed === true,
-          ...(closed.has(id) ? { locked: true } : {}),
-        }]),
+        threadIds.map((id) => [
+          id,
+          {
+            reply: !closed.has(id) && reply[id]?.allowed === true,
+            react: react[id]?.allowed === true,
+            ...(closed.has(id) ? { locked: true } : {}),
+          },
+        ]),
       ),
     };
   });
@@ -2213,8 +2218,7 @@ async function disclose(
   const finish = (qualify?: (client: AccessClient) => Promise<void>, selected?: OpeningCheck) =>
     realmDisclosure.run({}, () =>
       withReadChecks(async (checks) => {
-        if (selected?.beforeEnrichment)
-          await dependencies.disclosureBarrier?.({ threadId, postId: selected.row.id });
+        if (selected?.beforeEnrichment) await dependencies.disclosureBarrier?.({ threadId, postId: selected.row.id });
         let final = await snapshot(dependencies, threadId, context, async (client) => {
           const value = await discloseCurrent(client, checks, false, exactBody !== undefined, selected);
           if (value) await qualify?.(client);
@@ -3541,7 +3545,9 @@ async function publishedPostPage(
               prepareCheck(source.get(id)!.posts[0]!, contentPostBenefitForPost(id)),
             );
           const checks =
-            readingPagePlans.getStore() && !context.work ? await withPostListingBuyerPlan(time, siblings) : await siblings();
+            readingPagePlans.getStore() && !context.work
+              ? await withPostListingBuyerPlan(time, siblings)
+              : await siblings();
           for (const [index, id] of selected.entries()) targets.set(id, checks[index]!);
         } else if (!pageDecisions) {
           for (const id of selected) {
@@ -3768,7 +3774,9 @@ async function list(
         batch.entries.length === keys.length &&
         batch.entries.every(
           (entry, i) =>
-            entry.id === keys[i]!.id && entry.availability === 'available' && readCitationDisclosure(entry) === 'absent',
+            entry.id === keys[i]!.id &&
+            entry.availability === 'available' &&
+            readCitationDisclosure(entry) === 'absent',
         )
       ) {
         completeWindow = batch.entries;
@@ -3834,10 +3842,7 @@ async function list(
     anchor,
     nextCursor: more && after ? await encodeThreadPostsCursor(dependencies, binding, anchor.epoch, after) : null,
   };
-  threadPostSelectionWitnesses.set(
-    page,
-    JSON.stringify([root.anchor.epoch, anchor.epoch, selectedKeys, after, more]),
-  );
+  threadPostSelectionWitnesses.set(page, JSON.stringify([root.anchor.epoch, anchor.epoch, selectedKeys, after, more]));
   return page;
 }
 

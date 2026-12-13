@@ -1869,7 +1869,7 @@ export async function listSubjectLinks(
         }
         emptyPeers = false;
         if (peers && !refreshAuthorization && caughtUp && !rows.length && options.property !== null) {
-          const emptyLayer = async (layer: string, properties: readonly string[]) => {
+          const emptyLayer = async (layer: string, properties: string[]) => {
             const empty = await globalEmptyInversePeers.run(client, {
               route,
               subject_id: options.subject,
@@ -1880,7 +1880,9 @@ export async function listSubjectLinks(
               after_statement: afterStatement,
               properties,
             });
-            return empty.length === properties.length && properties.every((p) => empty.some((row) => row.property === p));
+            return (
+              empty.length === properties.length && properties.every((p) => empty.some((row) => row.property === p))
+            );
           };
           if (context === GLOBAL_CONTEXT) {
             emptyPeers = await emptyLayer(GLOBAL_CONTEXT, peers.peers);
@@ -2035,7 +2037,12 @@ export async function listSubjectLinks(
     deadline,
     range,
     emptyPeers && context !== GLOBAL_CONTEXT
-      ? { ranges: peerRanges, invalidate: () => { emptyPeers = false; } }
+      ? {
+          ranges: peerRanges,
+          invalidate: () => {
+            emptyPeers = false;
+          },
+        }
       : undefined,
   );
   const includeLabels = options.includeLabels ?? options.property !== null;

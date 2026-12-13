@@ -175,21 +175,20 @@ test('a reply page rechecks its off-page ancestors and exact buyer evidence befo
       const totals = listing.records.findIndex(({ statement }) => statement === counts.sql);
       expect(totals).toBeGreaterThan(0);
       const decisions = listing.records.flatMap((record, index) => {
-        if (
-          record.statement !== revisions.sql ||
-          record.parameters[revisions.params.indexOf('include_body')] !== true
-        )
+        if (record.statement !== revisions.sql || record.parameters[revisions.params.indexOf('include_body')] !== true)
           return [];
         const previous = listing.records.slice(0, index);
         const metadata = previous.findLastIndex(({ statement }) => statement === revisions.sql);
         expect(metadata).toBeGreaterThan(0);
-        const page = previous.slice(metadata + 1).filter(
-          (row) =>
-            row.connectionId === record.connectionId &&
-            (row.statement === permission.sql || row.statement === permission['~standard'].query.text) &&
-            row.parameters[permission.params.indexOf('action')] === 'post:read' &&
-            row.parameters[permission.params.indexOf('actor_id')] === world.other.accountId,
-        );
+        const page = previous
+          .slice(metadata + 1)
+          .filter(
+            (row) =>
+              row.connectionId === record.connectionId &&
+              (row.statement === permission.sql || row.statement === permission['~standard'].query.text) &&
+              row.parameters[permission.params.indexOf('action')] === 'post:read' &&
+              row.parameters[permission.params.indexOf('actor_id')] === world.other.accountId,
+          );
         expect(page).toHaveLength(1);
         expect(permissionResourceIds(page[0]!, permission.params)).toEqual([openingId, top.id]);
         return page;
