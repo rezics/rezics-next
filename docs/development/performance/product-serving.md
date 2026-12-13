@@ -208,26 +208,33 @@ Even an instant fix for both failures would leave 23 other late forum visits in 
 
 ## Filtered catalogue and recovery
 
-The separate [Book dependency experiment](../../../services/kernel/src/semantic/public-filter-coverage-baseline.md#serving-from-published-catalogue-coverage)
-adds word count and keyword coverage to the parent Subject publisher for eligible releases.
-This can remove independent enrollment for queries covered by the parent. It also increases the
-minimum cold enrollment from 274 to 293 turns across 4,096 homes. The parent must settle both
-properties, including for other readers sharing its progress. A repair with unknown relevance cannot
-prove coverage.
+The [Subject publication experiment](../../../services/kernel/src/semantic/public-filter-coverage-baseline.md#serving-from-published-catalogue-coverage)
+asks whether new filter combinations can share one generation's enrollment across 4,096 homes.
+Sharing removes that enrollment from an attached capture. It leaves per-query materialization,
+candidate checks, retention, continuation and disclosure work. The publication must now maintain
+every additional dependency, including for readers that use only a subset.
 
-At `3c53f0c9b1507` on A with the experiment enabled, three of six selected native cases passed.
+At `3c53f0c9b1507` on A with word count and keywords enrolled, three of six native cases passed.
 Both healthy edits became filterable within 60 seconds. The Book query over one million words
 returned its exact ordered set and terminated. Three cases returned 503 `index_not_ready`.
 Two added literary form, with and without word count, and one required vegetarian diet and cooking
 time. Each needs properties outside the additional pair. These results do not establish why the
 independent paths were unavailable. Do not infer general catalogue readiness from text convergence.
 
+The five-property trial sets
+`KERNEL_SEARCH_CATALOGUE_PROPERTIES=schema:keywords,schema:wordCount,wdt:P7937,schema:suitableForDiet,schema:cookTime`
+on the worker before the first publication. This raises the minimum number of cold enrollment
+turns from 274 without additional properties to 316, up from 293 with two. An independent
+enrollment needs at least 256 turns at 16 homes per turn. Avoiding even one such enrollment can
+pay for the extra cold turns by count. The turns have different costs. This comparison excludes
+ongoing updates and cannot establish a net saving of CPU or connection time.
+
 The catalogue now prepares its own public subjects. The previous setup at `ad40127964690`
 failed while recording personal progress (409) before any of those catalogue queries ran.
 Keep the full Library sources and duplicate occurrences mandatory for the curated and Zone cases.
 The 409 remains unresolved.
 
-Keep `KERNEL_SEARCH_CATALOGUE_BOOK_PROPERTIES` **off by default**. In the
+Keep extra properties **off by default**. In the
 [withdrawal case](../../../services/kernel/test/search/freshness-recovery-user-cases.test.ts)
 at `ebb0bdf579b06`, a hide after the engine response blocked disclosure. After the worker resumed,
 the query missed its 60-second recovery bound (60,027 ms). Later text probes did not converge.

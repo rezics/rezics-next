@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { RELEASE_FORMAT, releaseDigest, type Release } from '@rezics/definitions';
+import { publishedCatalogueProperties } from '../../src/search/catalogue-properties.ts';
 import { compilePublicFilterConsumerCapture } from '../../src/search/public-filter-consumer.ts';
 import { parseText } from '../../src/search/text.ts';
 import { createSearchSourceBindingAdapter } from '../../src/search/source-binding-adapter.ts';
@@ -17,7 +18,18 @@ test('published property coverage belongs to the exact catalogue release and cap
     'schema:wordCount',
     'wdt:P7937',
   ];
+  // A newly added setting must not make an absent operand a published dependency.
+  expect(publishedCatalogueProperties(bundledRelease, ['schema:wordCount', 'unknown:missing'])).toEqual([
+    'schema:wordCount',
+  ]);
+  expect(publishedCatalogueProperties(bundledRelease, ['unknown:missing'])).toEqual([]);
   expect(() => compile({ catalogueProperties })).toThrow();
+  expect(() =>
+    compilePublicFilterConsumerCapture(
+      { ...base, catalogueCoverage: true, catalogueProperties, filterDocument: { type: { in: ['schema:Book'] } } },
+      meaning,
+    ),
+  ).toThrow();
   const ordinary = compile({ catalogueCoverage: true });
   const enrolled = compile({ catalogueCoverage: true, catalogueProperties });
   expect(enrolled.capture.catalogueProperties).toEqual(catalogueProperties);
