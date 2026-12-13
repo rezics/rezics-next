@@ -51,8 +51,8 @@ export async function captureForegroundEngineRequests<T>(
 type ReadStage = {
   filter: PublicFilterConsumerCaptureInput['filterDocument'];
   slots: number;
-  snapshot: Parameters<DefaultPublicFilterRuntime['bindRequest']>[0]['snapshot'];
-  stage: 'bind' | 'capture' | 'query' | 'consume' | 'finish';
+  snapshot: Parameters<DefaultPublicFilterRuntime['bindRequest']>[0]['snapshot'] | 'terminal';
+  stage: 'terminal' | 'bind' | 'capture' | 'query' | 'consume' | 'finish';
   status?: string;
   reason?: string;
   sourceReason?: string;
@@ -163,6 +163,23 @@ export function observeComposedReads(runtime: DefaultPublicFilterRuntime): Defau
   if (!sample && !stages) return runtime;
   return {
     ...runtime,
+    ...(runtime.readTerminalSubject && {
+      readTerminalSubject: async (
+        ...args: Parameters<NonNullable<DefaultPublicFilterRuntime['readTerminalSubject']>>
+      ) => {
+        const result = await runtime.readTerminalSubject!(...args);
+        if (result)
+          stages?.push({
+            stage: 'terminal',
+            slots: args[0].pageSize!,
+            snapshot: 'terminal',
+            filter: args[0].filterDocument,
+            candidates: result.hits.length,
+            status: 'exhausted',
+          });
+        return result;
+      },
+    }),
     async bindRequest(...args) {
       const slots = args[0].plan.pageSize;
       assert(slots !== undefined);

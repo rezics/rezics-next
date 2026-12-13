@@ -1,22 +1,29 @@
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
+import type { Release } from '@rezics/definitions';
+import { ProblemError } from '../http/problem-error.ts';
+import { routeOf } from '../route/route.ts';
+import { readIdentitySubjectScope } from './identity-subject-scope.ts';
+import { currentReadSnapshot, withReadTransaction } from './read.ts';
+import { hasOnlyDirectKeywordDependency } from './public-filter-projection.ts';
 import { identityStructuralHistorySql } from './identity-adapters/search-basis-sql.ts';
 import { isDeepStrictEqual } from 'node:util';
 import { withBoundedReadConnection } from '../database/pool.ts';
 import { PUBLIC_FILTER_CATALOGUE_TEXT_KEYS, publicFilterCoverageKeys } from './public-filter-coverage-pending.ts';
 import type { PublicFilterDependencyKey } from './public-filter-source-contract.ts';
 
-// The complete NAME window has no retained PIT. Admit at most one change,
+// An exhaustive intrinsic window has no retained PIT. Admit at most one change,
 // proving its entire privacy interval, command and physical writer on both reads.
-// The same key must be absent from the exhausted rank and hence the raw NAME hits.
+// The withdrawn key must be absent from all raw hits, including those rejected by a live predicate.
 // This read never advances or discharges the publication's catalogue ACK.
 const bookWithdrawal = `, dirty AS MATERIALIZED (
   SELECT h.* FROM population p
   CROSS JOIN LATERAL semantic.public_filter_effective_homes(p.registration,p.bootstrap,NULL,2) h
 ), withdrawal AS MATERIALIZED (
-  SELECT NULL::jsonb AS proof WHERE NOT EXISTS (SELECT FROM dirty)
+  SELECT NULL::jsonb AS proof, true AS settled WHERE NOT EXISTS (SELECT FROM dirty)
   UNION ALL
   SELECT jsonb_build_array(h.source_home,h.source_epoch,l.position,s.route,s.subject_id,
-    s.visibility,s.security_revision,b.position,w.source_position,w.settled_transaction_id,w.settled_position)
+    s.visibility,s.security_revision,b.position,w.source_position,w.settled_transaction_id,w.settled_position),
+    w.source_position IS NOT NULL
   FROM (SELECT * FROM dirty WHERE (SELECT count(*) FROM dirty)=1 LIMIT 1) h
   CROSS JOIN population p CROSS JOIN input i
   JOIN LATERAL search.public_filter_original_home(0,p.registration,p.bootstrap,h.source_home) base ON true
@@ -33,7 +40,7 @@ const bookWithdrawal = `, dirty AS MATERIALIZED (
     AND s.route/16=h.source_home AND s.subject_id::text=e.subject AND s.type='schema:Book'
     AND s.visibility IN ('hidden','taken_down') AND s.visibility=e.data->>'visibility'
     AND s.security_revision::text=e.data->>'security_revision'
-  JOIN search.identity_writer w ON (w.partition_no,w.physical_target,w.original_id)=(h.source_home,i.target,s.subject_id)
+  LEFT JOIN search.identity_writer w ON (w.partition_no,w.physical_target,w.original_id)=(h.source_home,i.target,s.subject_id)
     AND w.incarnation=i.incarnation AND w.owner_epoch=h.source_epoch AND w.writer_token IS NULL
     AND w.closed_job IS NULL AND w.dispatch_state='settled' AND w.source_position>=b.position
     AND w.visible_transaction_id=w.settled_transaction_id AND w.visible_position=w.settled_position
@@ -47,7 +54,7 @@ const bookWithdrawal = `, dirty AS MATERIALIZED (
 
 /** The publication proves all homes. Each terminal request still observes the enrolled native reduction
  * ranges and its actual original and canonical keys, even when the engine returned no keys. */
-const populationSql = (books: boolean) => `/* semantic.terminal-population */
+const populationSql = (books: boolean, keyword = false) => `/* semantic.terminal-population */
 WITH input AS (SELECT $1::text AS target,$2::text AS incarnation,$3::text AS digest,$4::text AS route_digest,
   $5::text[] AS required,$6::text[] AS catalogue_text,$7::uuid[] AS ids,$8::bigint AS since),
 publication AS MATERIALIZED (
@@ -81,10 +88,12 @@ publication AS MATERIALIZED (
 SELECT p.job,p.bootstrap,p.registration,p.generation::text,p.covered_generation::text,p.coverage_root,p.source_id,
   p.configuration,p.owner_epoch,p.release_head,identity.structural AS identity_history
   ${books ? ', withdrawal.proof::text' : ''}
+  ${keyword ? ', (NOT withdrawal.settled OR EXISTS (SELECT 1 FROM semantic.public_filter_privacy_pending WHERE live AND input_key=ANY(p.pending_keys))) AS pending' : ''}
 FROM population p CROSS JOIN input i CROSS JOIN (${identityStructuralHistorySql}) identity
   ${books ? 'CROSS JOIN withdrawal' : ''}
 WHERE (SELECT count(*) FROM population)=1
-  AND NOT EXISTS (SELECT 1 FROM semantic.public_filter_privacy_pending WHERE live AND input_key=ANY(p.pending_keys))
+  ${keyword ? '' : 'AND NOT EXISTS (SELECT 1 FROM semantic.public_filter_privacy_pending WHERE live AND input_key=ANY(p.pending_keys))'}
+  ${books && !keyword ? 'AND withdrawal.settled' : ''}
   AND NOT EXISTS (SELECT 1 FROM semantic.public_filter_privacy_head WHERE population_fenced)
   ${books ? '' : 'AND NOT EXISTS (SELECT 1 FROM semantic.public_filter_effective_homes(p.registration,p.bootstrap,NULL,1))'}
   AND NOT EXISTS (SELECT 1 FROM search.public_filter_first_change_v1(p.registration,coalesce(i.since,p.generation)))
@@ -103,14 +112,56 @@ type Population = Readonly<{
   routeDigest: string;
   dependencies: readonly PublicFilterDependencyKey[];
   purpose: 'search' | 'suggest';
+  keyword?: Readonly<{ id: string; release: Release }>;
+  intrinsicText?: true;
   deadline: number;
 }>;
 
 const terminal = populationSql(false);
 const books = populationSql(true);
+const keywordPopulation = populationSql(true, true);
+
+// No indexed tag can exclude a candidate. Recheck the target and all raw originals,
+// including rejected candidates. An imported assertion or extra dependency cannot qualify.
+async function keywordBasis(
+  client: PoolClient,
+  keyword: NonNullable<Population['keyword']>,
+  digest: string,
+  ids: readonly string[],
+) {
+  const scope = await readIdentitySubjectScope(client, keyword.id);
+  if (scope.state !== 'ready' || scope.terminal !== keyword.id || scope.count !== 1) return;
+  const { rows } = await client.query<{ id: string; release: string | null; body: unknown; native: boolean }>(
+    `WITH input AS (SELECT * FROM unnest($1::integer[], $2::uuid[]) AS i(route,id))
+     SELECT i.id,t.release,CASE WHEN octet_length(t.body::text)<=8192 THEN t.body END AS body,t.source IS NULL AS native
+     FROM input i
+     JOIN semantic.search_subject s ON (s.route,s.subject_id)=(i.route,i.id) AND s.visibility='visible'
+       AND s.type=CASE WHEN i.id=$3 THEN 'skos:Concept' ELSE 'schema:Book' END
+     JOIN semantic.search_selection_state h ON (h.route,h.subject_id)=(i.route,i.id) AND h.ready
+     LEFT JOIN LATERAL (
+       SELECT x.body,x.source,x.release FROM semantic.search_selected x
+       WHERE i.id<>$3 AND (x.route,x.subject_id,x.property)=(i.route,i.id,'schema:keywords') AND x.active
+       ORDER BY x.slot_id,x.candidate_id LIMIT 2
+     ) t ON true`,
+    [ids.map((id) => routeOf(id)), ids, keyword.id],
+  );
+  if (
+    rows.length !== ids.length ||
+    new Set(rows.map((row) => row.id)).size !== ids.length ||
+    rows.some(
+      (row) =>
+        row.release !== null &&
+        (!row.native ||
+          row.release !== digest ||
+          !hasOnlyDirectKeywordDependency(row.body, keyword.release, keyword.id)),
+    )
+  )
+    return;
+  return scope.basis;
+}
 
 export function beginTerminalSubjectPopulation(pool: Pool, scope: Population) {
-  return beginPopulation(pool, scope);
+  return beginPopulation(pool, scope, undefined, !!scope.keyword || scope.intrinsicText === true);
 }
 
 // An exhaustive Edition window pays for all of its keys in both phases.
@@ -141,21 +192,36 @@ async function beginPopulation(
   ];
   async function read(ids: readonly string[], since: string | null) {
     if (Date.now() >= scope.deadline) return;
-    const found = await withBoundedReadConnection(
-      pool,
-      scope.deadline,
-      (client) =>
-        client.query<{ generation: string }>({
-          name: allowBookWithdrawal
-            ? 'semantic_terminal_book_population_v1'
+    const keyword = scope.keyword;
+    if (keyword && currentReadSnapshot(pool)) return;
+    const keys = keyword ? [...new Set([...ids, keyword.id])] : ids;
+    const query = (client: PoolClient) =>
+      client.query<{ generation: string; proof?: string | null; pending?: boolean }>({
+        name: keyword
+          ? 'semantic_terminal_keyword_population_v1'
+          : allowBookWithdrawal
+            ? 'semantic_terminal_book_population_v2'
             : scope.purpose === 'suggest'
               ? 'semantic_terminal_suggestion_population_v1'
               : 'semantic_terminal_population_v1',
-          text: allowBookWithdrawal ? books : terminal,
-          values: [...parameters, ids, since],
-        }),
-      { discardOnExpiry: true },
-    );
+        text: keyword ? keywordPopulation : allowBookWithdrawal ? books : terminal,
+        values: [...parameters, keys, since],
+      });
+    if (keyword)
+      return withReadTransaction(
+        pool,
+        async (client) => {
+          const found = await query(client);
+          const row = found.rows[0];
+          if (!row || found.rowCount !== 1) return;
+          if (row.pending) throw new ProblemError('semantic_not_ready', { headers: { 'retry-after': '1' } });
+          if (!row.proof) return;
+          const identity = await keywordBasis(client, keyword, scope.digest, keys);
+          if (identity && Date.now() < scope.deadline) return { ...row, identity };
+        },
+        scope.deadline,
+      );
+    const found = await withBoundedReadConnection(pool, scope.deadline, query, { discardOnExpiry: true });
     if (Date.now() < scope.deadline && found.rowCount === 1) return found.rows[0];
   }
   const original = await read(originals ?? [], null);

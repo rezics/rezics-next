@@ -120,14 +120,24 @@ function grantModeration() {
 }
 
 // Elapsed time measures the public outcome; it never supplies an owner timestamp or clock.
-async function searchableWithin60Seconds(started: number, text: string, filter: FilterDocument, expected: string[]) {
+async function searchableWithin60Seconds(
+  started: number,
+  text: string,
+  filter: FilterDocument,
+  expected: string[],
+  recovery = false,
+) {
+  let captures = 0;
   for (;;) {
-    const response = await population.request('anonymous', 'POST', '/v1/subjects:search', {
-      text,
-      filter,
-      sort: 'id',
-      limit: 2,
-    });
+    const { value: response, stages } = await observeComposedWarmup(() =>
+      population.request('anonymous', 'POST', '/v1/subjects:search', {
+        text,
+        filter,
+        sort: 'id',
+        limit: 2,
+      }),
+    );
+    captures += stages.filter((stage) => stage.stage !== 'terminal').length;
     const elapsed = performance.now() - started;
     if (elapsed > 60_000) {
       const { rows } = await fixture.inspect(
@@ -149,6 +159,9 @@ async function searchableWithin60Seconds(started: number, text: string, filter: 
       const page = searchPage(response, 2);
       if (JSON.stringify(page.ids) === JSON.stringify(expected)) {
         expect(page.next).toBeNull();
+        if (recovery) {
+          console.info('Withdrawal recovery', JSON.stringify({ elapsed, captures, stage: stages[0]?.stage }));
+        }
         return;
       }
     } else readiness(response);
@@ -436,6 +449,7 @@ test('privacy reduction has no ordinary freshness grace for positive negative or
       .slice(0, 2)
       .map(({ id }) => id)
       .sort(),
+    true,
   );
 }, 120_000);
 
@@ -805,6 +819,7 @@ test('a native privacy reduction after the actual engine response blocks final H
     text,
     { statement: { property: 'schema:keywords', in: [harem.id] } },
     [],
+    true,
   );
 }, 120_000);
 

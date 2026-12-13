@@ -122,6 +122,7 @@ import {
   validateFacetCursorRelease,
 } from './facet-discovery-runtime.ts';
 import type { FacetDiscovery200Response } from './facet-discovery-contract.ts';
+import { terminalKeywordOperand } from '../semantic/index.ts';
 import { ownSubjectRequest } from './service-request.ts';
 import { readRealmRatingOrder } from './realm-rating-order.ts';
 import { executeScopedSuggestions } from './scoped-suggestion.ts';
@@ -1467,6 +1468,20 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         admitted && containsCalendarRange(admitted)
           ? await indexRequest(() => readSubjectCalendarQueryFormat(client, prefix, generation))
           : undefined;
+      const directKeyword = terminalKeywordOperand(admitted as FilterDocument | undefined);
+      const terminalKeyword =
+        text?.kind === 'term' &&
+        (sort === 'id' || sort === 'name') &&
+        !hitOptions.properties &&
+        !hitOptions.descriptions &&
+        spoilerThreshold === undefined &&
+        !request.cursor &&
+        !geo &&
+        !readContext?.savedCollection &&
+        !preparedScope &&
+        !rating
+          ? directKeyword
+          : undefined;
       const canReadTerminal =
         !geo &&
         !request.cursor &&
@@ -1474,7 +1489,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         !preparedScope &&
         !rating &&
         text &&
-        sort === 'relevance';
+        (sort === 'relevance' || !!terminalKeyword);
       const shareTerminalMapping = canReadTerminal && publicFilters && !bookPage && !formats;
       let sortFormatAdmitted = false;
       const assertSortFormat = async () => {
@@ -1550,6 +1565,9 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
                 return snapshot;
               },
               count: (partition) => source.count(partition),
+              ...(directKeyword &&
+                source.prepareBookKeywords && { prepareBookKeywords: source.prepareBookKeywords.bind(source) }),
+              ...(directKeyword && source.readAnchors && { readAnchors: source.readAnchors.bind(source) }),
               ...(source.prepareRelationFacets
                 ? { prepareRelationFacets: source.prepareRelationFacets.bind(source) }
                 : {}),
@@ -1600,6 +1618,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
       const checkCandidates = async (
         hits: readonly NativeSearchHit[],
         readCanonical = resolveCanonicalKeyset<IndexedSubject>,
+        completeKeywords = false,
       ) => {
         if (bookPage && admitted && 'type' in admitted && !hitOptions.descriptions && !hitOptions.properties) {
           const batch = composedBookCandidates({
@@ -1623,8 +1642,10 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         const currentTextDisclosure = text
           ? (retainedText?.matcher ?? (requestText ??= disclosure.currentText(physicalTarget)))
           : undefined;
-        const { passed, relationRejected } = await sourceRequest(() =>
+        const { passed, relationRejected, textRejected, outcomes } = await sourceRequest(() =>
           disclosure.checkHits(disclosureSource, hits, clauses, {
+            ...(directKeyword && { includeOutcomes: true, allowDefiniteRelationNonmatches: true }),
+            ...(completeKeywords && { requireLiveKeyword: true }),
             ...((rankTypes || text || (admitted && 'type' in admitted)) &&
             !hitOptions.properties &&
             !preparedScope &&
@@ -1652,6 +1673,15 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
               : {}),
           }),
         );
+        if (
+          completeKeywords &&
+          (textRejected ||
+            relationRejected ||
+            !outcomes ||
+            outcomes.length !== hits.length ||
+            outcomes.some((match) => match !== true && match !== false))
+        )
+          throw indexNotReady();
         if (geo && relationRejected) throw indexNotReady();
         inexact ||= relationRejected === true;
         const ratingAccepted = rating ? await ratingCandidates([...hits], rating, sourcePositions) : undefined;
@@ -1926,7 +1956,9 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
             : undefined;
         if (shareTerminalMapping && !sortFormatAdmitted) await assertSortFormat();
         if (terminal && text) retainedText = currentTextForIncarnation(physicalTarget, terminal.incarnation);
-        const terminalCandidates = terminal ? await checkCandidates(terminal.hits) : undefined;
+        const terminalCandidates = terminal
+          ? await checkCandidates(terminal.hits, undefined, !!terminalKeyword)
+          : undefined;
         if (runtime && !rankPage && !terminal) {
           if (retained) {
             if (indexedTypeList && retained.queried.snapshot.kind === 'pit' && !(await hasNameOrder()))
@@ -2387,7 +2419,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
             throw new ProblemError('search_restart_required');
         }
         if (terminal && terminalCandidates) {
-          const current = await checkCandidates(terminal.hits);
+          const current = await checkCandidates(terminal.hits, undefined, !!terminalKeyword);
           if (
             current.size !== terminalCandidates.size ||
             terminal.hits.some((hit) => !isDeepStrictEqual(current.get(hit), terminalCandidates.get(hit)))

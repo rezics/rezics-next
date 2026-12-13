@@ -574,7 +574,24 @@ function sourceDependency(route: number, subject: string): PublicFilterDependenc
   return { kind: 'subject', route, subject };
 }
 
-function statementIds(row: SelectedRow, release: Release): { ids: string[]; complete: boolean } {
+export function hasOnlyDirectKeywordDependency(body: unknown, release: Release, keyword: string): boolean {
+  const target = statementIds({ property: 'schema:keywords', body }, release);
+  return (
+    target.complete &&
+    target.ids.length === 1 &&
+    target.ids[0] === keyword &&
+    object(body) &&
+    (body.qualifiers === undefined || (Array.isArray(body.qualifiers) && body.qualifiers.length === 0)) &&
+    object(body.value) &&
+    body.value.type === 'value' &&
+    body.value.content === keyword
+  );
+}
+
+function statementIds(
+  row: Pick<SelectedRow, 'property' | 'body'>,
+  release: Release,
+): { ids: string[]; complete: boolean } {
   if (!object(row.body)) return { ids: [], complete: false };
   const ids: string[] = [];
   const add = (datatype: unknown, raw: unknown) => {
@@ -1221,7 +1238,7 @@ export async function readPublicFilterSubjectIdentityWindows(
         );
     }
     requireAccessDeadline(deadline);
-    return members.map(({ subjects, window: { observed, cost } }) => {
+    return members.map(({ subjects, window: { observed, cost } }, index) => {
       if (!observed.complete) return unready('dependency_pending', cost);
       const rows = [];
       for (const subject of subjects) {
@@ -1230,12 +1247,15 @@ export async function readPublicFilterSubjectIdentityWindows(
           return unready('metadata_missing', cost);
         const partition = partitionOf(row.route);
         if (!observed.heads.has(partition)) return unready('owner_pending', cost);
+        const identity = resolveIdentity(subject, observed.states);
+        if (requests[index]!.requireVisibleOriginals && (!identity.visible || identity.terminal !== subject))
+          return unready('identity_pending', cost);
         rows.push({
           subject,
           partition,
           securityRevision: row.securityRevision,
           currentRelease: row.currentRelease,
-          terminal: resolveIdentity(subject, observed.states).terminal,
+          terminal: identity.terminal,
         });
       }
       return { status: 'observed', rows, ...(bookTerms === undefined ? {} : { bookTerms }), cost };

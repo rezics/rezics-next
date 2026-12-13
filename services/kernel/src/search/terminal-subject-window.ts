@@ -1,4 +1,4 @@
-import { terminalSubjectCandidateLimit } from '../semantic/index.ts';
+import { terminalKeywordOperand, terminalSubjectCandidateLimit } from '../semantic/index.ts';
 import { isDeepStrictEqual } from 'node:util';
 import type { PublicFilterConsumerCaptureInput } from './public-filter-consumer-contract.ts';
 import type { OpenSearch } from './opensearch.ts';
@@ -65,6 +65,11 @@ export async function prepareTerminalSubjectWindow(
 ) {
   const capture = structuredClone(input);
   const slots = capture.pageSize;
+  const sort = capture.sort;
+  const keyword =
+    (sort === 'id' || sort === 'name') && capture.text?.kind === 'term'
+      ? terminalKeywordOperand(capture.filterDocument)
+      : undefined;
   if (
     !capture.text ||
     !slots ||
@@ -72,9 +77,11 @@ export async function prepareTerminalSubjectWindow(
     slots < 1 ||
     slots > 100 ||
     capture.after ||
-    capture.sort !== 'relevance' ||
+    (sort !== 'relevance' && !keyword) ||
     capture.rating ||
-    capture.overflowProperties?.length
+    (keyword
+      ? capture.overflowProperties?.some((key) => key !== 'schema:keywords')
+      : capture.overflowProperties?.length)
   )
     return;
   const domain = terminalSubjectCandidateLimit(slots);
@@ -90,14 +97,18 @@ export async function prepareTerminalSubjectWindow(
         admitSortFormat();
         return field;
       }),
+    keyword !== undefined,
   );
   if (!posting) return;
 
   const text = compileText(capture.text, { field: 'search_text', prefix: 't' });
   const evidence = compileMatchEvidence(text);
-  const filter =
-    capture.filter ??
-    (capture.filterDocument && compileFilter(capture.filterDocument, { prefix: 'f', relationOverflow: true }).query);
+  // The terminal keyword reader must cover every possible positive AND negative.
+  // The engine must never discard an original on the basis of its old tag projection.
+  const filter = keyword
+    ? undefined
+    : (capture.filter ??
+      (capture.filterDocument && compileFilter(capture.filterDocument, { prefix: 'f', relationOverflow: true }).query));
   const size = domain + 1;
   const ranked = {
     bool: {
@@ -127,7 +138,13 @@ export async function prepareTerminalSubjectWindow(
           highlight: evidence.highlight,
           _source: ['partition', 'security_revision'],
           size,
-          sort: [{ _score: 'desc' }, { id: 'asc' }],
+          sort:
+            sort === 'id'
+              ? [{ id: 'asc' }]
+              : sort === 'name'
+                ? [{ name_sort: 'asc' }, { id: 'asc' }]
+                : [{ _score: 'desc' }, { id: 'asc' }],
+          ...(keyword && { track_scores: true }),
           track_total_hits: false,
           profile: true,
         },
@@ -140,15 +157,18 @@ export async function prepareTerminalSubjectWindow(
         throw new SearchUnavailableError('Terminal posting work exceeded its request allowance');
       admitHitPayload(
         response.body,
-        { sort: 'relevance', size, ...(capture.generation !== undefined && { generation: capture.generation }) },
+        { sort, size, ...(capture.generation !== undefined && { generation: capture.generation }) },
         prefix,
       );
       const raw = response.body.hits.hits;
-      if (raw.some((hit) => hit._index !== target || hit._score !== hit.sort[0]) || !(await posting.close()))
+      if (
+        raw.some((hit) => hit._index !== target || (sort === 'relevance' && hit._score !== hit.sort[0])) ||
+        !(await posting.close())
+      )
         throw new SearchUnavailableError('Terminal reader changed');
       if (raw.length > domain) return;
       const selected = raw.flatMap(terminalMatchedHit);
-      if (selected.length > slots) return;
+      if (selected.length > slots || (keyword && selected.length !== raw.length)) return;
       const matches = readSubjectMatchEvidencePage(selected, evidence);
       const hits: SearchHit[] = selected.map((hit, i) => ({
         id: hit._id,

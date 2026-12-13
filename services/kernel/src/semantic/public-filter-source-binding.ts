@@ -158,7 +158,11 @@ import {
   DISCOVERY_BOOK_RANK_SCOPED_KEYS,
 } from './source-binding-port.ts';
 import { sourceBindingApplication } from './source-binding-application.ts';
-import { hasPublicFilterMeaningShape, terminalSubjectCandidateLimit } from './public-filter-source-contract.ts';
+import {
+  hasPublicFilterMeaningShape,
+  terminalSubjectCandidateLimit,
+  terminalKeywordOperand,
+} from './public-filter-source-contract.ts';
 /** Internal native receipt, resolved from the original independently verified
  * home/window chain. Never accepted by a public callable or a caller ACK setter.
  */
@@ -3580,9 +3584,28 @@ export function createNativePublicFilterSourceBinding(
     const slots = 'purpose' in capture ? capture.size : (capture.pageSize ?? 0);
     const { deadline } = context;
     const dependencies = ports.search.deriveDependencyKeys(meaning, capture);
-    // Own-row identity is complete for intrinsic fields, type and intrinsic orders. Other
-    // predicates retain their original projected property/foreign-dependency custody.
-    if (dependencies.some((key) => key.kind !== 'field' && key.kind !== 'type' && key.kind !== 'order')) return;
+    // Only an exhaustive text reader can delegate its single tag to the live matcher.
+    // Every raw original (including rejected candidates) and the tag remain Source keys.
+    const keyword =
+      !('allocation' in request) &&
+      !('purpose' in capture) &&
+      !('representation' in capture) &&
+      (capture.sort === 'id' || capture.sort === 'name') &&
+      capture.text?.kind === 'term'
+        ? terminalKeywordOperand(capture.filterDocument)
+        : undefined;
+    if (keyword && (routeOf(keyword) === null || release.properties['schema:keywords']?.datatype !== 'wikibase-item'))
+      return;
+    if (
+      dependencies.some(
+        (key) =>
+          key.kind !== 'field' &&
+          key.kind !== 'type' &&
+          key.kind !== 'order' &&
+          !(keyword && key.kind === 'property' && key.property === 'schema:keywords'),
+      )
+    )
+      return;
     const scopedSuggestion = 'scopedSuggestion' in request && request.scopedSuggestion === true;
     if (scopedSuggestion && (!('purpose' in capture) || slots < 3 || slots > 21 || slots % 2 !== 1)) return;
     const scope = { target, incarnation, digest: meaning.digest, routeDigest, dependencies, deadline };
@@ -3598,6 +3621,11 @@ export function createNativePublicFilterSourceBinding(
       const validate = await beginTerminalSubjectPopulation(pool, {
         ...scope,
         purpose: 'purpose' in capture ? 'suggest' : 'search',
+        ...(keyword && { keyword: { id: keyword, release } }),
+        ...(!('purpose' in capture) &&
+          'sort' in capture &&
+          capture.sort === 'relevance' &&
+          capture.text && { intrinsicText: true as const }),
       });
       if (validate) return { validate, directory: undefined };
     });
@@ -3632,10 +3660,13 @@ export function createNativePublicFilterSourceBinding(
         if (!observedRows || observedRows.length > limit) return;
         const rows = observedRows;
         const ids = [...new Set(rows.map(({ id }) => id))];
+        if (keyword && ids.includes(keyword)) return;
+        if (keyword) ids.push(keyword);
         const readIdentities = identities.bind(source);
         async function ownRows() {
-          if (!rows.length) return [];
+          if (!ids.length) return [];
           const current = await readIdentities({
+            ...(keyword && { requireVisibleOriginals: true as const }),
             subjects: ids,
             meaning,
             inputLimit: Math.min(600, 6 * slots + 3),
@@ -3649,6 +3680,7 @@ export function createNativePublicFilterSourceBinding(
             if (
               !own ||
               own.partition !== row.partition ||
+              (keyword && own.terminal !== row.id) ||
               own.securityRevision !== String(row.securityRevision) ||
               own.currentRelease !== meaning.digest
             )

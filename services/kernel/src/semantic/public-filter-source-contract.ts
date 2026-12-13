@@ -7,7 +7,7 @@ import type { SourceFenceTuple } from '../content/index.ts';
 import type { Partition } from '../partition/partition.ts';
 import type { Access, AccessContext } from '../access/index.ts';
 import type { KernelClock } from '../clock.ts';
-import type { FilterStatement, NumericFilterRange } from '@rezics/filter';
+import type { FilterDocument, FilterStatement, NumericFilterRange } from '@rezics/filter';
 import type { IndexedStatement, SearchPlan } from '../search/index.ts';
 import type { Statement } from './item.ts';
 import type { PublicFilterQueriedObservation } from './source-binding-port.ts';
@@ -19,6 +19,27 @@ export type { PublicFilterQueriedObservation } from './source-binding-port.ts';
  */
 export function terminalSubjectCandidateLimit(slots: number): number {
   return Math.min(100, 4 * (slots + 1));
+}
+
+/**
+ * One literal permits a bounded live predicate over a complete intrinsic text window.
+ * Source independently verifies the literal, raw candidates and foreign dependencies.
+ */
+export function terminalKeywordOperand(filter: FilterDocument | undefined): string | undefined {
+  if (!filter) return;
+  const node = 'not' in filter ? filter.not : filter;
+  if (!('statement' in node)) return;
+  const leaf = node.statement;
+  if (
+    leaf.property !== 'schema:keywords' ||
+    !('in' in leaf) ||
+    leaf.in.length !== 1 ||
+    leaf.qualifiers ||
+    leaf.inverse ||
+    leaf.concept
+  )
+    return;
+  return leaf.in[0];
 }
 
 /** Shared native source contract. Its implementation remains local to Semantic and grants no permission. */
@@ -121,6 +142,8 @@ export type PublicFilterSubjectIdentityRequest = Readonly<{
   meaning: PublicFilterProjectionMeaning;
   inputLimit: number;
   context: PublicFilterReadContext;
+  /** Require current public Access and a direct identity for every requested key. */
+  requireVisibleOriginals?: true;
   bookTerms?: true;
   /** Prepare the exact single-tag witness alongside the current terms when possible. */
   bookKeyword?: PublicFilterBookKeyword;

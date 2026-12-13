@@ -128,7 +128,7 @@ type Vectors = {
     };
   }[];
 };
-function sparseTerm(vectors: Vectors, target: string, inputs: number, slots: number) {
+function sparseTerm(vectors: Vectors, target: string, inputs: number, slots: number, allowAbsent: boolean) {
   if (!Array.isArray(vectors.docs) || vectors.docs.length !== inputs) return;
   let selected: { count: number; input: number } | undefined;
   for (const [input, vector] of vectors.docs.entries()) {
@@ -153,7 +153,7 @@ function sparseTerm(vectors: Vectors, target: string, inputs: number, slots: num
     for (const term of terms)
       if (
         Number.isSafeInteger(term.doc_freq) &&
-        term.doc_freq! > 0 &&
+        (term.doc_freq! > 0 || (allowAbsent && term.doc_freq === 0)) &&
         term.doc_freq! <= slots &&
         (!selected || term.doc_freq! < selected.count)
       )
@@ -188,6 +188,7 @@ export async function prepareTerminalPostings(
     work: SearchRequestWork,
     opening: PhysicalPrimary,
   ) => Promise<unknown> = readPhysicalTextField,
+  allowAbsent = false,
 ): Promise<TerminalPostings | undefined> {
   const operands = mandatoryOperands(ast).slice(0, 8);
   if (!operands.length) return;
@@ -235,7 +236,13 @@ export async function prepareTerminalPostings(
   if (response.status !== 200) return;
   // Frequencies only nominate a cheap mandatory filter. Complete exhaustion is
   // checked against the actual reader that also executes the original ranking.
-  const bound = sparseTerm(response.body, target, operands.length, operands.length > 1 ? 2 * slots : slots);
+  const bound = sparseTerm(
+    response.body,
+    target,
+    operands.length,
+    operands.length > 1 ? 2 * slots : slots,
+    allowAbsent,
+  );
   if (!bound) return;
   const operand = operands[bound.input]!;
   // Only the outer anchor is evidence. Named operands would repeat their

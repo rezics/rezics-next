@@ -220,6 +220,8 @@ export async function checkHits<NativeHit extends Hit>(
     includeUnprovenCandidates?: true;
     /** A ranked candidate superset can consume an authoritatively false predicate. */
     allowDefiniteRelationNonmatches?: true;
+    /** Resolve both polarities over a complete intrinsic keyword window. */
+    requireLiveKeyword?: true;
     /** Re-evaluate a stale indexed text hint against the current native Subject projection. */
     currentText?: (subject: IndexedSubject) => Promise<RelationFacetMatch>;
     /** Admit the current text of a qualified window in bounded physical analyzer groups. */
@@ -453,7 +455,10 @@ export async function checkHits<NativeHit extends Hit>(
             const live =
               clause.facet === 'statement' &&
               relationProperties.has(clause.property) &&
-              (plan.positive.has(leaf) || !!clause.qualifiers?.length || options?.spoilerThreshold !== undefined);
+              (plan.positive.has(leaf) ||
+                (options?.requireLiveKeyword && clause.property === 'schema:keywords') ||
+                !!clause.qualifiers?.length ||
+                options?.spoilerThreshold !== undefined);
             const inverse = clause.facet === 'statement' && 'values' in clause && clause.inverse;
             if (clause.facet !== 'statement' || !('values' in clause) || !(overflow || live || inverse)) {
               values[leaf] =
@@ -472,7 +477,7 @@ export async function checkHits<NativeHit extends Hit>(
                 ...(options?.allowDefiniteRelationNonmatches &&
                   subject.type === 'schema:Book' &&
                   clause.property === 'schema:keywords' &&
-                  plan.positive.has(leaf) &&
+                  (plan.positive.has(leaf) || options.requireLiveKeyword) &&
                   !inverse &&
                   !clause.qualifiers &&
                   options.spoilerThreshold === undefined && { proveAbsence: true }),
