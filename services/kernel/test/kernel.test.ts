@@ -5,7 +5,8 @@ import { createPool } from '../src/database/pool.ts';
 import { createKernel, type Kernel } from '../src/http/kernel.ts';
 import { openApiDocument } from '../src/http/openapi.ts';
 import { actionCatalogue } from '../src/http/request.ts';
-import { bootstrapRelease } from '../src/semantic/definitions.ts';
+import { bootstrapRelease, GLOBAL_CONTEXT } from '../src/semantic/definitions.ts';
+import { createRealAccess } from './semantic/real-access.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
@@ -1088,30 +1089,16 @@ test('known-order reconciliation declares its exact own-account action and ordin
 });
 
 test('subject HTTP refuses an unlicensed document and any media value before attempting storage', async () => {
+  // Structurally valid requests require current creation authority before checking for an earlier receipt.
+  const writer = '019a1b2c-3d4e-7f00-8a00-5b0000000061';
+  const authority = await createRealAccess(pool, { writer }, ['subject:create']);
+  await authority.grant({ route: 0, id: GLOBAL_CONTEXT }, 'writer', 'subject:create');
   const kernel = createKernel({
     receiptKeys: testReceiptKeys(),
     pool,
     routeKey: new Uint8Array(32),
-    writeRate: {
-      async spend() {
-        return { allowed: true as const };
-      },
-    },
-    access: {
-      async authenticate() {
-        return {
-          kind: 'account',
-          accountId: '019a1b2c-3d4e-7f00-8a00-5b0000000061',
-          clientId: 'web',
-          scopes: ['subject:create'],
-          requestedBy: null,
-          authnEpoch: 1,
-        };
-      },
-      async authorize() {
-        throw new Error('Invalid contents must be refused before a command runs');
-      },
-    },
+    writeRate: authority.writeRate,
+    access: authority.access,
   });
   for (const [property, content, expectedError] of [
     [
@@ -1136,7 +1123,7 @@ test('subject HTTP refuses an unlicensed document and any media value before att
       new Request('http://kernel.test/v1/subjects', {
         method: 'POST',
         headers: {
-          authorization: 'Bearer writer',
+          authorization: `Bearer ${authority.bearer('writer')}`,
           'idempotency-key': '"content-refused"',
           'content-type': 'application/json',
         },
@@ -1152,9 +1139,15 @@ test('subject HTTP refuses an unlicensed document and any media value before att
     expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject({
       code: 'invalid_request',
+      effect_status: 'not_applied',
       errors: [expectedError],
     });
   }
+  const receipts = await pool.query(
+    "SELECT 1 FROM core.receipt WHERE principal_kind='account' AND principal_id=$1 AND command_kind='subject.create' LIMIT 1",
+    [writer],
+  );
+  expect(receipts.rows).toEqual([]);
 });
 
 test('trending Search keeps the adopted Search exposure group', () => {
