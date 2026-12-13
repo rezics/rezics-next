@@ -242,6 +242,11 @@ export function characterWorkIdentityOverlay(
   locale: string,
 ): CharacterWorkIdentityOverlay | undefined {
   if (type !== characterWorkType) return;
+  return localizedCharacterOverlay(release, locale, characterAdmission(release));
+}
+
+/** The immutable release owns admission. Neither a Subject nor a language participates in this decision. */
+function characterAdmission(release: Pick<Release, 'types' | 'properties'>) {
   const appearance = release.properties[appearanceProperty];
   const unavailable: CharacterWorkIdentityOverlay['unavailable'] = [];
   const ageAdmitted =
@@ -264,6 +269,28 @@ export function characterWorkIdentityOverlay(
     );
   });
   if (!relationships) unavailable.push({ id: 'character-relationship', admitted: false });
+  return unavailable;
+}
+
+export function createCharacterWorkIdentityReader(verified: (release: Release, digest: string) => boolean) {
+  const admissions = new WeakMap<Release, CharacterWorkIdentityOverlay['unavailable']>();
+  return (release: Release, digest: string, type: string, locale: string) => {
+    if (type !== characterWorkType) return;
+    if (!verified(release, digest)) return characterWorkIdentityOverlay(release, type, locale);
+    let unavailable = admissions.get(release);
+    if (!unavailable) {
+      unavailable = characterAdmission(release);
+      admissions.set(release, unavailable);
+    }
+    return localizedCharacterOverlay(release, locale, unavailable.length ? structuredClone(unavailable) : []);
+  };
+}
+
+function localizedCharacterOverlay(
+  release: Pick<Release, 'properties'>,
+  locale: string,
+  unavailable: CharacterWorkIdentityOverlay['unavailable'],
+): CharacterWorkIdentityOverlay {
   const meanings: CharacterWorkIdentityOverlay['meanings'] = {};
   for (const id of [
     appearanceProperty,
@@ -452,7 +479,7 @@ export type PageApplication = Readonly<{
   quotationPageDocuments: typeof quotationPageDocuments;
   quotationTypeAdmitted: typeof quotationTypeAdmitted;
   recipeTypeAdmitted: typeof recipeTypeAdmitted;
-  characterWorkIdentityOverlay: typeof characterWorkIdentityOverlay;
+  characterWorkIdentityOverlay: ReturnType<typeof createCharacterWorkIdentityReader>;
   copyWorkDisclosureOverlay: typeof copyWorkDisclosureOverlay;
   semanticPageView: typeof semanticPageView;
   pageViewerActions: typeof pageViewerActions;
@@ -1416,8 +1443,12 @@ async function readConfiguredPage(
     : undefined;
   const identityOverlay =
     subject && definitionRelease?.release
-      ? (application.characterWorkIdentityOverlay(definitionRelease.release, subject.type, languages?.[0] ?? 'en') ??
-        application.copyWorkDisclosureOverlay(definitionRelease.release, subject.type, languages?.[0] ?? 'en'))
+      ? (application.characterWorkIdentityOverlay(
+          definitionRelease.release,
+          definitionRelease.digest,
+          subject.type,
+          languages?.[0] ?? 'en',
+        ) ?? application.copyWorkDisclosureOverlay(definitionRelease.release, subject.type, languages?.[0] ?? 'en'))
       : undefined;
   const pageViewer =
     pageCatalogue?.state === 'released' || identityOverlay
@@ -1555,7 +1586,7 @@ export function createPageApplication(ports: PageApplicationPorts): PageApplicat
     quotationPageDocuments,
     quotationTypeAdmitted,
     recipeTypeAdmitted,
-    characterWorkIdentityOverlay,
+    characterWorkIdentityOverlay: createCharacterWorkIdentityReader(ports.semantic.hasVerifiedReleaseDigest),
     copyWorkDisclosureOverlay,
     semanticPageView,
     pageViewerActions,

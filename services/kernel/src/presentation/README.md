@@ -244,6 +244,12 @@ retained projection uses a detached copy. Neither the selected Subject nor its f
 visibility, language or viewer state enters these two slots. A changed or unverified release
 always computes its own projection. Repeated requests still pay to clone the returned closure.
 
+For a Character, [page assembly](page-application.ts) shares the three release-level admission decisions
+for appearance age, identity and relationships across communities. Each read verifies the selected
+release and digest before reuse. Only that immutable object keys the weak map. A visit gets its own
+unavailable list and fresh labels for its requested language. Unverified definitions are evaluated
+directly. No credits, citations, access decisions or rendered pages enter the map.
+
 `pages.read` accepts `target.realm` only with a subject target. The native Realm, publication
 and Context readers select one Context for every factual subject/link/relation descriptor.
 A genuine null publication selects independently authorized Global facts and exposes only

@@ -2,6 +2,7 @@ export {
   appearanceAgeProperty,
   appearanceProperty,
   characterWorkIdentityOverlay,
+  createCharacterWorkIdentityReader,
   characterWorkType,
   copyWorkDisclosureOverlay,
   copyWorkProperty,

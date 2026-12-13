@@ -6,6 +6,7 @@ import {
   appearanceAgeProperty,
   appearanceProperty,
   characterWorkIdentityOverlay,
+  createCharacterWorkIdentityReader,
   characterWorkType,
   identityProperty,
 } from '../../src/presentation/semantic-page.ts';
@@ -116,6 +117,16 @@ test('a reader follows a Character identity and work appearance ages through nat
       ?.unavailable.map((item) => item.id)
       .sort(),
   ).toEqual(['age-at-appearance', 'character-relationship', 'main-character-linkage']);
+
+  const read = createCharacterWorkIdentityReader((release, digest) => release === stripped && digest === 'current');
+  const english = read(stripped, 'current', characterWorkType, 'en')!;
+  english.unavailable[0]!.id = 'character-relationship';
+  delete english.meanings[appearanceProperty];
+  expect(read(stripped, 'current', characterWorkType, 'zh-Hant')).toEqual(
+    characterWorkIdentityOverlay(stripped, characterWorkType, 'zh-Hant'),
+  );
+  expect(read(bundledRelease, 'current', characterWorkType, 'en')?.unavailable).toEqual([]);
+  expect(read(stripped, 'current', 'schema:Book', 'en')).toBeUndefined();
 
   const alice = await create(characterWorkType, 'Alice');
   const twin = await create(characterWorkType, 'Twin');
