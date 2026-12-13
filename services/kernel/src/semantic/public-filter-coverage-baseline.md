@@ -344,14 +344,17 @@ Later loss of the parent prevents the attached read from completing. The first a
 single preparation segment within the existing prepared-page allowance. An unfinished build uses the ordinary
 worker; recovery identifies the original observation by bootstrap and snapshot kind.
 
-Catalogue publication enrolls the physical `name_sort` field. The worker experiment
-`KERNEL_SEARCH_CATALOGUE_BOOK_PROPERTIES=1` is off by default. For releases with a keyword relation facet and
-quantity word count, the [Subject publisher](../search/public-runtime.ts) also enrolls `schema:keywords` and
-`schema:wordCount`. The marker belongs to the immutable definition. It changes neither the population nor the
-query. A filtered reader must still match the active parent's release, generation and dependency subset.
-An old catalogue, a missing property or an additional dependency can still require independent enrollment.
-The shared receiver now owes both properties even for a text-only reader attached to that parent. A pending
-change can delay that reader until the receiver settles.
+Catalogue publication enrolls the physical `name_sort` field. The experimental worker setting
+`KERNEL_SEARCH_CATALOGUE_PROPERTIES` is absent by default. It accepts one to eight distinct comma-separated
+property IDs. The [Subject publisher](../search/public-runtime.ts) sorts this set and admits only quantities and
+relation facets supported by the current release. The resulting list belongs to the immutable publication
+definition. The compiler and Source binding both reject an unsupported, duplicate or unordered list, or an
+attempt to add it to a filtered capture. A change to the setting does not alter an active publication.
+
+Readers still have their own predicate, snapshot, order and disclosure checks. Only a matching release, generation
+and complete dependency subset can attach. A missing property can require independent enrollment. Every added
+key widens the receiver's obligations. A pending change to any enrolled key can delay a text-only reader sharing
+that parent. The additional properties do not extend the withdrawal exception below.
 
 A first-public name-ordered Book TypeList can attach after up to eight direct Subject withdrawals. Its predicate uses the original’s type and its order uses
 that original’s labels and ID. Source checks the entire outstanding privacy interval against the moderation commands
@@ -379,10 +382,17 @@ Full Subject publication and mixed Discovery can enroll fresh complete key closu
 Each group takes Core, Account and Source locks in order. A retained pin or receipt uses the single-home path with
 up to three independent Access checkouts. Subject receipts omit Account and claim revisions.
 
-With seven compiler keys for the cold Subject catalogue, the planner reserves 56 inputs per home including the
-eight-input group probe. With the two Book properties the reservation rises to 60 inputs. The 872-input maximum
-Search offer and five shared inputs admit at most 15 and 14 homes respectively. Covering 4,096 homes therefore
-takes at least 274 or 293 enrollment turns. Each adopted page writes two durable cursors.
+The cold Subject catalogue starts with seven compiler keys. With P additional properties the planner reserves
+`56 + 2P` inputs per home including the eight-input group probe. The 872-input maximum Search offer leaves 867
+after the five shared inputs. Each adopted page writes two durable cursors. These lower bounds exclude repair,
+replay, lock waits and writer work.
+
+| Additional properties | Inputs per home | Maximum homes per offer | Minimum turns across 4,096 homes |
+| ---: | ---: | ---: | ---: |
+| 0 | 56 | 15 | 274 |
+| 2 | 60 | 14 | 293 |
+| 5 | 66 | 13 | 316 |
+| 8 | 72 | 12 | 342 |
 
 A default Search preparation delivery can claim exact ready revisions inline while Source advances and time remains
 in the delivery's deadline. During cold Subject publication, one revision can enroll up to 32 Source pages under

@@ -45,9 +45,9 @@ actual Search custody for the old cut/execution; a refresh, callback or successf
 Settled repair is a maintenance diagnostic; changed-since-start continues to block disclosure of the old
 execution through query/status. Complete Source projections with unresolved scalar facts can reach the native
 writer for a Subject ID publication without property enrollment and for mixed population preparation restricted
-to type, kind and ordinary catalogue text. When the [catalogue enrolls Book properties](../semantic/public-filter-coverage-baseline.md#serving-from-published-catalogue-coverage),
-the writer must establish the identity of every unresolved fact and refuse repair if any concerns keyword or
-word count. The native writer uses its own current Source read and exact winner proof. Unresolved facts remain
+to type, kind and ordinary catalogue text. When the [catalogue enrolls additional properties](../semantic/public-filter-coverage-baseline.md#serving-from-published-catalogue-coverage),
+the writer must establish the property of every unresolved fact and refuse repair for an unknown or enrolled
+property. The native writer uses its own current Source read and exact winner proof. Unresolved facts remain
 `not_proven` for matcher coverage, including under negation. Partial builds and unresolved owner work cannot
 authorize a replacement.
 

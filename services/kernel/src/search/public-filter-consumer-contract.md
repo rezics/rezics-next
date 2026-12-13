@@ -80,9 +80,10 @@ replace final `readStatus` authorization. No raw frontier or new authority is pu
 A signed Subject continuation that has spent its original allowance can start a prepared capture at its retained
 keyset and rating phase. A prepared continuation with fewer remaining candidate slots than the requested page
 also takes this path before dispatch. A partial read could advance the only usable execution without delivering
-a page. A sufficient remainder still uses the original observation. The successor has its own observation and allowance. Search can change the read-definition
-and corresponding projection generation only after Source resolves the predecessor and verifies the same source,
-meaning, dependencies, predicate and order. The physical target, incarnation and consumer generation must match.
+a page. A sufficient remainder still uses the original observation. The successor has its own observation and
+allowance. Search can change the read definition and corresponding projection generation only after Source resolves
+the predecessor and verifies the same source, meaning, dependencies, predicate and order. The physical target,
+incarnation and consumer generation must match.
 
 If an unpublished Subject observation has adopted its original Source cut while receiver
 acknowledgments are pending, Search moves its repair work to that observation and retains the
