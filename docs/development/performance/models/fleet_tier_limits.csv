@@ -1,0 +1,5 @@
+case,hot_billion,cold_billion,search_billion,hot_if_only_history_moves_billion
+split,1.3332,3.1874,6.327,0.9623
+native_votes,0.784,3.1874,6.327,0.6392
+sample_journal,0.4768,3.1874,6.327,0.419
+double_index,1.3332,3.1874,3.1632,0.9623

@@ -221,6 +221,68 @@ during compaction, crash recovery and additional indexes. Reject this placement 
 a bounded representation pays for all of them. An active-pair count does not bound
 the number of accepted command keys.
 
+## Separating current state from immutable bodies
+
+**Decision for R1, J4 and C2.** Keep the authoritative vote, checkpoint, command and erasure records
+on their routed homes. Prototype independent storage for immutable revision bytes and for Search.
+Moving just the ten historical Post bodies per basket leaves **913.21 GB** on the hot device at 1B,
+even with the compact design. Reject that layout. No existing codec or deployment has passed this screen.
+
+Give each tier a separate one-TiB primary with 20% free. Each tier shows peak decimal GB.
+The last column rounds each tier up to whole TiB devices, then adds one independent mirror of each.
+These are minimum byte budgets with perfect placement. Additional devices can back one database.
+They confer no independent transaction authority on the routed homes.
+
+| Objects | Hot state | Immutable bodies | Search | Devices with mirrors |
+| --- | ---: | ---: | ---: | ---: |
+| 1B | 665.40 | 275.97 | 142.70 | 6 |
+| 3B | 1,951.32 | 827.90 | 419.37 | 10 |
+| 10B | 6,447.00 | 2,759.68 | 1,387.72 | 28 |
+
+Run `python3 -B fleet_placement.py --tiers` in [models](models/fleet_placement.py) for the
+[prices](models/fleet_tiers.csv) and [break-even populations](models/fleet_tier_limits.csv).
+Hold the mix and the parent WAL assumptions fixed. For tier peaks P1 and P3 in GB at 1B and 3B,
+the limit in billions is `1 + 2 × (879.61 − P1) / (P3 − P1)`. Hot storage fills first at **1.333B**,
+bodies at **3.187B** and Search at **6.327B**. The hot crossing precedes saturation of the Book
+seals. At 3B even removing the full modeled vote charge cannot fund the hot tier.
+
+* **Hot state.** Start with the [packed](models/placement_budget.csv) metadata, inventory, owners,
+  History and journal. Keep locator and seal evidence hot. Replace the 48 B vote slot with
+  [183.57 B per pair](#retaining-the-result-of-a-vote), including the compact journal. Repeat the
+  one-billion-object cohort price, including its dictionary overhead, for larger populations.
+  Keep the separate 48 B History allowance. Add 48 B for a version ID and digest per immutable
+  body and two [Discovery locator sets](#can-more-search-shards-carry-a-rebuild).
+  Include 10% maintenance, 15 minutes of WAL and 8 GiB temporary space.
+* **Resume.** Replace each hot 96 B checkpoint with a [selected native cost](../../../services/kernel/db/library/schema.sql#L5204-L5265)
+  of 657 B. The mandatory checkpoint and fence fields take 124 + 44 B. One target UUID, digest,
+  36-byte block ID, offset and two-byte language add 93 B with short headers. Heap overhead and
+  primary keys cost 160 B. The [activity index](../../../services/kernel/db/library/schema.sql#L10904)
+  adds a 236 B leaf. Charge one [save](../../../services/kernel/src/library/hosted-reading.ts#L444-L510)
+  at the packed 256 B receipt and 96 B event prices. Extra accepted keys and clears need their own space.
+* **Bodies.** Charge all 34 Post revisions at 256 B and two chapters at 8 KiB per basket plus
+  10% for bounded rewrites. At 1B, current payloads occupy 225.28 GB before scratch. Hot space
+  permits at most 194.74 GB of those bytes alongside the other commitments. Keeping them all
+  local would exhaust the device at 0.962B. At 3B the cold tier permits a mean 8,975 B per chapter
+  with Post prices fixed.
+* **Search.** Charge 2.75 times the paired [segment sample](#calibration-and-what-could-fit) for
+  both generations, reader pins and merges, plus 4 GiB translogs. Doubling the segment price brings
+  the crossing to 3.163B. Separately enforce per-shard document limits, skew and retirement time.
+
+**Stop before deployment.** At 1B change one price at a time. The vote budget is 670.41 B per pair.
+Substituting the 1,207 B native spread raises hot storage to 1,115.71 GB. The Book journal budget is
+5,565.60 B per Book. Applying the [observed allocation deltas](models/placement_relation_totals.csv)
+per live receipt, event and consumer row to the packed 1/18/21 counts costs 19,816.81 B per Book,
+raising hot storage to 1,820.19 GB. Page allocation in short windows can distort this estimate.
+A negative allowance means the other costs already exceed capacity. Keep a candidate only if measured
+peaks fit with write fences, retries, actual WAL from all writers, inverse access, compaction and copy repair.
+
+Stage and verify the immutable version before committing its reference. Reject a design that loses a
+confirmed vote on replay, revives a cleared checkpoint, substitutes a newer chapter or discloses bytes
+without current owner and purchase checks. Exercise a lost reply, crash before activation, mirror loss
+and concurrent withdrawal during rebuild. Keep unconfirmed copies fenced and inventoried through
+[erasure](../../deletion.md#account-erasure) and [reference-safe reclamation](../../architecture.md#release-selection-and-retention).
+Price cold reads, repair and backlog drain alongside ordinary traffic before moving any live data.
+
 ## Can more Search shards carry a rebuild?
 
 Keep one authoritative PostgreSQL database for this comparison. The [command fence](../../../services/kernel/src/command/fence.sql)

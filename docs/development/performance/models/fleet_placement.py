@@ -4,6 +4,8 @@ import csv
 from math import ceil
 from pathlib import Path
 
+from physical_placement import leaf, usable
+
 HERE = Path(__file__).resolve().parent
 GB, GIB, TIB = 10**9, 2**30, 2**40
 PAGE, CACHE = 8192, 8 * GIB
@@ -23,6 +25,62 @@ def save(name, rows):
         writer.writeheader()
         for row in rows:
             writer.writerow({k: round(v, 4) if isinstance(v, float) else v for k, v in row.items()})
+
+
+def tiers(folder):
+    """Price the split without changing the original single-device or native scenarios."""
+    cases = {(int(r["objects"]), r["case"]): r for r in load(folder, "placement_budget")}
+    vote = {r["case"]: float(r["other_vote_B"]) for r in load(folder, "vote_compact")}
+    # One target UUID, SHA-256, 36-byte block, offset and two-byte language in heap and activity leaf.
+    address = 16 + 33 + 37 + 4 + 3
+    checkpoint = 124 + 44 + address + 2 * (28 + leaf(36)) + leaf(124 + address)
+    save_command = 256 + 96
+    variants = ("split", "native_votes", "sample_journal", "double_index")
+    rows = []
+    for n in sorted({n for n, _ in cases}):
+        packed = cases[n, "packed"]
+        books, votes, saves = 6 * n // 100, 40 * n // 100, 12 * n // 100
+        sources = 36 * n // 100
+        roots = n // 10 + CONTEXT
+        # Keep the parent's entire History and inverse inventory hot, including the 48 B per non-Book.
+        hot = sum(float(packed[k]) for k in ("source_and_paths", "book_inventory", "history", "account_space_allowance"))
+        hot += 2 * roots * COPY + sources * (16 + 32) + saves * (checkpoint + save_command - 96)
+        bodies = float(packed["unique_payloads"])
+        current = bodies - 10 * (n // 100) * 256
+        for case in variants:
+            journal_case = "proxy_compound" if case == "sample_journal" else "packed"
+            journal = float(cases[n, journal_case]["durable_journal"])
+            price = vote["native_spread" if case == "native_votes" else "spread_single"]
+            primary = hot + journal + votes * (price - 48)
+            foreground = 1.10 * primary + float(packed["wal"]) + float(packed["temp"])
+            cold = 1.10 * bodies
+            active = float(packed["subjects"]) + float(packed["discovery"])
+            search = 2.75 * active * (2 if case == "double_index" else 1) + float(packed["translog"])
+            margin = (usable - foreground) / 1.10
+            rows.append(dict(objects=n, case=case, hot_gb=foreground/GB, cold_gb=cold/GB, search_gb=search/GB,
+                             hot_if_only_history_moves_gb=(foreground + 1.10*current)/GB,
+                             max_current_payload_on_hot_gb=margin/GB,
+                             max_vote_bytes=price + margin/votes, max_book_journal_bytes=(journal + margin)/books,
+                             max_chapter_bytes=8192 + (usable - cold)/(1.10 * n * .02),
+                             max_index_factor=(usable - float(packed["translog"]))/(2.75 * active),
+                             mirrored_raw_tib=2 * (foreground + cold + search) / usable,
+                             mirrored_devices=2 * sum(ceil(size / usable) for size in (foreground, cold, search))))
+    save("tiers", rows)
+
+    # The packed seal count stops growing above 4096 * 100,000 Books. Never extrapolate hot beyond that.
+    limits = []
+    for case in variants:
+        one, three = (row for row in rows if row["case"] == case and row["objects"] in (10**9, 3*10**9))
+        crossings = {}
+        for tier in ("hot", "cold", "search", "hot_if_only_history_moves"):
+            first = one[tier + "_gb"]
+            slope = (three[tier + "_gb"] - first) / 2
+            limit = 1 + (usable / GB - first) / slope
+            if tier.startswith("hot") and limit * 60_000_000 > 4096 * 100_000:
+                raise ValueError("Price the sealed population separately")
+            crossings[tier + "_billion"] = limit
+        limits.append(dict(case=case, **crossings))
+    save("tier_limits", limits)
 
 
 def model(folder):
@@ -108,4 +166,9 @@ def model(folder):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--inputs", type=Path, default=HERE)
-    model(parser.parse_args().inputs)
+    parser.add_argument("--tiers", action="store_true", help="Only derive the hot, immutable and Search split")
+    args = parser.parse_args()
+    if args.tiers:
+        tiers(args.inputs)
+    else:
+        model(args.inputs)
