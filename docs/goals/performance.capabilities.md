@@ -35,12 +35,16 @@ recalibrate from observed use. One original can issue several HTTP requests.
 | Share per 100 actions | Product family | First [diagnostic](../../scripts/performance/README.md#product-journeys) |
 | ---: | --- | --- |
 | 35 | Feeds, threads and replies | Signed reader opens the same discussion with twenty replies |
-| 25 | Wiki, Character and work pages | Exact public Character with a citation |
+| 25 | Wiki, Character and work pages | [Cited Character Overview](../../scripts/performance/README.md#character-overview) with 9 Global, 8 inheriting and 8 locally pinned visits |
 | 15 | Books and chapters | Specific published chapter, language, revision and canonical bytes |
 | 10 | Search | Two ordered Book pages with current evidence, then the chosen Detail |
 | 10 | Votes, saves and follows | Distinct voters change and read back a private choice |
 | 4 | Posts and replies | Publish, read as author, read as another member and replay |
 | 1 | Catalogue and Wiki changes | Create a Book, read as author and replay the same command |
+
+Score the complete Overview once per visit, including each mounted child. Preserve the expected closed
+Collections result by scope. A successful page status cannot erase an unavailable discussion or a lost
+work credit. Keep direct Detail, correction propagation and withdrawal as separate W1 evidence.
 
 Compare the same originals on restored populations with default workers. Report first usable results,
 complete journeys, admission, background debt and [freshness](performance.md#product-experience-and-freshness)

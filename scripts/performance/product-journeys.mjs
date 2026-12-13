@@ -12,6 +12,7 @@ import {
   validateBookJourneyFixture,
 } from './book-journey.js';
 
+const wikiBudgetMs = 100;
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const uuid = (v) => typeof v === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(v);
 const hash = (v) => typeof v === 'string' && /^[a-f0-9]{64}$/.test(v);
@@ -20,7 +21,7 @@ function requireResult(valid, reason) {
   if (!valid) throw new OutcomeError(reason);
 }
 
-function validate({ blockId, accounts, thread, posts, wiki, chapter, books }) {
+function validate({ blockId, accounts, thread, posts, chapter, books }) {
   requireResult(uuid(blockId), 'Need a block UUID');
   requireResult(
     Array.isArray(accounts) &&
@@ -38,7 +39,6 @@ function validate({ blockId, accounts, thread, posts, wiki, chapter, books }) {
       new Set(posts.map((p) => p.id)).size === posts.length,
     'Need the opening and twenty ordered replies',
   );
-  requireResult(uuid(wiki.id) && hash(wiki.detailSha256), 'Invalid Character reference');
   requireResult(
     [chapter.catalogue, chapter.occurrence, chapter.publication, chapter.post, chapter.revision].every(uuid) &&
       hash(chapter.sha256) &&
@@ -60,9 +60,12 @@ function matchesPost(post, expected, thread) {
   );
 }
 
-function actions(origin, { blockId, accounts, thread, posts, wiki, chapter, books }) {
-  // Restored arms see the same write bodies and command keys even when a prior dispatch is lost.
-  const commandKey = (operation, i) => digest([blockId, operation, i].join('/')).slice(0, 32);
+// Restored arms see the same write bodies and command keys even when a prior dispatch is lost.
+export function productCommandKey(blockId, operation, i) {
+  return digest([blockId, operation, i].join('/')).slice(0, 32);
+}
+
+function actions(origin, { blockId, accounts, thread, posts, chapter, books }, overviews, evidence) {
   const admission = 'X-Rezics-Book-Detail-Admission';
   const call = async (path, { method = 'GET', actor, body, key, headers, status = 200 } = {}) => {
     const response = await fetch(origin + path, {
@@ -105,7 +108,13 @@ function actions(origin, { blockId, accounts, thread, posts, wiki, chapter, book
         'thread',
       );
     },
-    wiki: () => detail(wiki.id, 'wd:Q95074', wiki.detailSha256),
+    async wiki(i) {
+      const visit = overviews[i % overviews.length];
+      const { value, headers } = await call('/v1/pages:read', { method: 'POST', body: visit.body });
+      const { valid, children } = visit.observe(value);
+      evidence.wikiVisits[i].children = children;
+      requireResult(valid && headers.get('cache-control') === 'private, no-store', 'Character Overview');
+    },
     async chapter() {
       const query = new URLSearchParams({
         kind: 'publication',
@@ -151,7 +160,7 @@ function actions(origin, { blockId, accounts, thread, posts, wiki, chapter, book
       const { value } = await call(postPath + '/reaction', {
         method: 'PUT',
         actor,
-        key: commandKey('vote', i),
+        key: productCommandKey(blockId, 'vote', i),
         body: { kind: 'upvote' },
       });
       requireResult(value.kind === 'upvote', 'choice');
@@ -165,7 +174,7 @@ function actions(origin, { blockId, accounts, thread, posts, wiki, chapter, book
       );
     },
     async reply(i, mark) {
-      const key = commandKey('reply', i);
+      const key = productCommandKey(blockId, 'reply', i);
       const body = normalizeDocument({
         version: documentVersion,
         profile: 'text',
@@ -204,7 +213,7 @@ function actions(origin, { blockId, accounts, thread, posts, wiki, chapter, book
       requireResult(isDeepStrictEqual((await write()).value, receipt), 'reply replay');
     },
     async create(i, mark) {
-      const key = commandKey('create', i);
+      const key = productCommandKey(blockId, 'create', i);
       const write = () =>
         call('/v1/subjects', {
           method: 'POST',
@@ -213,6 +222,8 @@ function actions(origin, { blockId, accounts, thread, posts, wiki, chapter, book
           key,
           body: { type: 'schema:Book', labels: { en: key } },
         });
+      const trace = { keySha256: digest(key), startedAtMs: Date.now() };
+      evidence.bookWrite = trace;
       const { value: receipt, headers } = await write();
       const { subject } = receipt;
       requireResult(
@@ -224,6 +235,8 @@ function actions(origin, { blockId, accounts, thread, posts, wiki, chapter, book
         'birth',
       );
       mark('ack');
+      trace.acknowledgedAtMs = Date.now();
+      trace.subjectSha256 = digest(subject.id);
       const { value } = await call('/v1/subjects/' + subject.id, { actor: accounts[i] });
       requireResult(value.subject.id === subject.id && value.subject.labels.en === key, 'writer');
       mark('writer');
@@ -243,11 +256,16 @@ export async function runProductBlock(origin, fixture, rate) {
   );
   requireResult(Number.isSafeInteger(rate) && rate >= 1 && rate <= 1000, 'Invalid offer');
   validate(fixture);
-  const visits = actions(origin, fixture);
+  const { characterOverviews } = await import('./character-journey.mjs');
+  const overviews = characterOverviews(fixture.wiki);
+  const evidence = { bookWrite: null, wikiVisits: [] };
+  const visits = actions(origin, fixture, overviews, evidence);
   const stages = [];
   const plan = productArrivals().map(({ name, ordinal }, index) => {
     const marks = {};
     stages.push(marks);
+    if (name === 'wiki')
+      evidence.wikiVisits[ordinal] = { index, scope: overviews[ordinal % overviews.length].name, children: null };
     return {
       name,
       dueMs: (1000 * index) / rate,
@@ -266,7 +284,10 @@ export async function runProductBlock(origin, fixture, rate) {
     };
   });
   const rows = await replayJourneys(plan, 1000 / rate, 32);
-  return { rate, ...scoreProductBlock(rows, stages), rows, stages };
+  const wikiViews = scoreJourneys(
+    evidence.wikiVisits.map(({ index, scope }) => ({ ...rows[index], name: scope, budgetMs: wikiBudgetMs })),
+  );
+  return { rate, ...scoreProductBlock(rows, stages), rows, stages, wikiViews, ...evidence };
 }
 
 // A failed continuation loses the complete journey while preserving a verified first page.
@@ -276,7 +297,7 @@ export function scoreProductBlock(rows, stages) {
       const [step, budgetMs] =
         {
           forum: [null, 150],
-          wiki: [null, 100],
+          wiki: [null, wikiBudgetMs],
           chapter: [null, 300],
           search: ['first', 250],
           reply: ['ack', 300],
@@ -292,12 +313,13 @@ export function scoreProductBlock(rows, stages) {
 
 if (import.meta.main) {
   const file = process.env.PRODUCT_FIXTURE;
-  requireResult(file && (statSync(file).mode & 0o077) === 0, 'Use a private PRODUCT_FIXTURE');
   let fixture;
   try {
+    const info = statSync(file);
+    if (!info.isFile() || (info.mode & 0o077) !== 0) throw new Error();
     fixture = JSON.parse(readFileSync(file, 'utf8'));
   } catch {
-    throw new Error('Unreadable private product fixture');
+    throw new Error('Use a readable private PRODUCT_FIXTURE');
   }
   const result = await runProductBlock(process.env.KERNEL_URL, fixture, Number(process.env.PRODUCT_RATE ?? 20));
   console.log(JSON.stringify(result));

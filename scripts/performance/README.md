@@ -16,7 +16,7 @@ expected order and lowercase SHA-256 digests independently of the candidate.
 | `blockId` | A UUID for a fresh block. Reuse it across restored arms to repeat exact command keys, reply blocks and Book labels. Reusing the same database would measure existing receipts. |
 | `accounts` | At least ten distinct native `{id, bearer}` pairs with access to reply and watch. The first ten can vote and start without an upvote on the opening Post. The first four publish replies, the first can also create a Global Book. |
 | `thread`, `posts` | Published unrestricted discussion ID and 21 ordered `{id, revisionId, sha256}` entries. Start with the opening followed by twenty plain published replies. Hash each canonical document. Disable slow mode on this fixture. |
-| `wiki` | `{id, detailSha256}` for a cited public Character (`wd:Q95074`). Hash the complete anonymous `GET /v1/subjects/{id}` body with `Accept-Language: zh-Hant,en`. |
+| `wiki` | [Character Overview](#character-overview) inputs `{id, workId, creditId, statementId, candidate, inherited, pinned}` from the same restored population. |
 | `chapter` | `{catalogue, occurrence, publication, post, revision, language, sha256}` for a public chapter. Use the catalogue publication revision in `publication`, the selected Post revision in `revision` and the digest of the decoded canonical bytes. |
 | `books` | Complete [reference fixture](book-journey-fixture.mjs) for anonymous two-page Book searches. Include ordered IDs, match evidence digests and the first selection on page two with its full Detail digest. |
 
@@ -31,13 +31,54 @@ successful block issues 144 HTTP calls including independent reads and idempoten
 times out after five seconds. The process exits nonzero on any missing, incorrect or late complete journey
 using a five-second diagnostic cutoff per original. This cutoff cannot qualify a product latency target.
 
-The JSON report keeps per-arrival `rows` and verified `stages` in milliseconds from dispatch. Compare
-`complete` with `milestones` for the [provisional API budgets](../../docs/goals/performance.md#product-experience-and-freshness).
+The JSON report keeps per-arrival `rows` relative to block start and verified `stages` in milliseconds
+from each dispatch. Compare `complete` with `milestones` for the
+[provisional API budgets](../../docs/goals/performance.md#product-experience-and-freshness).
 A fast first page still earns its own time when Next fails. The complete search then fails. Missing
 observations stay in the denominator of `arrivalMs`, so a percentile can be null. `correctServiceMs`
 covers successful dispatches only. Use vote and creation acknowledgement offsets separately. The driver
 samples one other reader after a reply. Prove publication lag, withdrawal, restart, drain and browser
 feedback independently.
+
+For [Book publication checks](product-publication.md), run
+`node scripts/performance/mixed-create-receipts.mjs before product >before.json` before dispatch.
+Save the block output as `report.json` and immediately run
+`bun scripts/performance/product-publication.mjs before.json report.json`, even on a nonzero block exit.
+Keep both files private and use the same `PRODUCT_FIXTURE`, `KERNEL_URL`, `KERNEL_SEARCH_PREFIX` and
+`PG*` settings throughout. `bookWrite` is null if the create was never dispatched. Otherwise it records
+the key digest and wall-clock start in Unix milliseconds. A valid first receipt adds its acknowledgement
+time and Subject ID digest. A later read or replay failure keeps that evidence and fails the journey.
+
+### Character Overview
+
+Prepare the public Jia Baoyu and Dream of the Red Chamber pair once, before cloning the population.
+Use the [W1 helpers](../../services/kernel/test/community/character-journey.ts) and
+[Realm publication](../../services/kernel/test/community/character-realm.ts) with the shipped platform
+profile and bundled release. Keep command results in memory and copy only the listed values to the
+private fixture.
+
+1. Use `createCharacterWork(driver, subjectOwner)` with its default pair. Save `characterId` as `id`,
+   `workId` and the original Baoyu alias's `statementId`. Take `creditId` from the Book's
+   `statements['schema:character'][0].id` with `readCharacter(driver, workId)`.
+2. Use `adoptCharacter` twice with distinct public Realms. For each, keep the returned Realm's
+   `{realmId, contextId, title}` as `inherited` or `pinned`. Leave discussions empty with public reading
+   and ordinary sign-in advice. Only in the pinned Context, use `selectStatement` on `statementId`.
+3. Follow the [Global correction](../../services/kernel/test/community/character-reuse-http.test.ts)
+   with `grantCharacterContribution` and `correctCharacter(driver, id, owner, subjectOwner)`.
+   Save its returned ID as `candidate`. Wait for publication and inverse links to settle. The inherited
+   Context follows Global to Jia Baoyu. The pinned Context retains Baoyu with the same Wikisource citation.
+
+Each original sends one anonymous `POST /v1/pages:read` with the Web language order. Global supplies
+the canonical address. A selected Realm supplies its ID. The [matcher](character-journey.mjs) requires
+the shipped template, selected Context, anonymous action advice, cited alias, single cited work credit,
+four empty relation lists and current discussion entry. Only Collections has an expected closed result,
+a Global 403 `platform_closed` or the Realm's explicit 503 `dependency_unavailable`. A failed discussion, stale
+credit, unexpected fallback or incomplete child fails the original even on HTTP 200. No child is retried.
+
+`wikiVisits` links each planned scope and its child statuses and verdicts to the zero-based `rows`
+index. Children remain null without a decoded page. `wikiViews` splits the same 25 arrivals by scope
+at the 100 ms budget, including unissued visits. Direct Character Detail remains a separate
+[diagnostic](../../docs/development/performance/character-journeys.md).
 
 ## Mixed record placement
 

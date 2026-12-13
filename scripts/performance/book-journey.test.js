@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'bun:test';
 import { createHash } from 'node:crypto';
+import { bundledDigest } from '@rezics/definitions/bundled';
+import { PAGE_GLOBAL_CONTEXT, profileDigest, resolveView } from '../../packages/composition/src/index.ts';
+import platform from '../../packages/composition/profiles/platform.json' with { type: 'json' };
+import classics from '../../fixtures/literature/classics.json' with { type: 'json' };
+import { characterOverviews } from './character-journey.mjs';
 import { captureBookJourneyFixture } from './book-journey-fixture.mjs';
 import {
   bookJourneyCreateStatements,
@@ -213,5 +218,109 @@ test('a fast first page cannot hide a failed second page or a lost arrival in th
   for (const group of [result.milestones, result.complete]) {
     assert.equal(group.search.unissued, 1);
     assert.equal(group.search.arrivalMs.p95, null);
+  }
+});
+
+test('one Character Overview fails on a hidden discussion 503, stale local selection or lost credit evidence', () => {
+  const source = classics.works.find(({ key }) => key === 'dream-of-the-red-chamber').source;
+  const realm = (title) => ({ realmId: crypto.randomUUID(), contextId: crypto.randomUUID(), title });
+  const wiki = {
+    id: first,
+    workId: second,
+    statementId: crypto.randomUUID(),
+    candidate: crypto.randomUUID(),
+    creditId: crypto.randomUUID(),
+    inherited: realm('Inheriting'),
+    pinned: realm('Pinned'),
+  };
+  assert.throws(() => characterOverviews({ ...wiki, candidate: wiki.statementId }), /distinct selected facts/);
+  const visits = characterOverviews(wiki);
+  assert.deepEqual(visits.map(({ name }) => name), ['global', 'inherited', 'pinned']);
+  const type = 'wd:Q95074';
+  const { scope, key, document } = resolveView(platform, { type }, 'overview');
+  const fact = (id, property, content) => ({
+    id,
+    property: { id: property },
+    value: { type: 'value', content },
+    references: [{ parts: [{ property: { id: 'schema:url' }, value: { type: 'value', content: source } }] }],
+  });
+  const ok = (body) => ({ status: 200, body });
+  const links = (...items) => ok({ links: items, next: null, freshness: { caught_up: true } });
+  for (const visit of visits) {
+    const selected = wiki[visit.name];
+    const pinned = visit.name === 'pinned';
+    const context = selected?.contextId ?? PAGE_GLOBAL_CONTEXT;
+    const placeId = selected?.realmId ?? PAGE_GLOBAL_CONTEXT;
+    assert.deepEqual(visit.body.target, { subject: first, ...(selected && { realm: placeId }) });
+    assert.deepEqual(visit.body.languages, ['zh-Hant', 'zh', 'zh-Hans']);
+    assert.equal(visit.body.overviewAddress?.slug, selected ? undefined : '賈寶玉');
+    const alias = fact(pinned ? wiki.statementId : wiki.candidate, 'schema:alternateName', {
+      language: 'en',
+      text: pinned ? 'Baoyu' : 'Jia Baoyu',
+    });
+    const labels = { 'zh-Hant': '賈寶玉' };
+    const credit = {
+      subject: second,
+      type: 'schema:Book',
+      label: '紅樓夢',
+      property: 'schema:character',
+      statement: wiki.creditId,
+      assertion: fact(wiki.creditId, 'schema:character', first),
+    };
+    const place = selected ? { id: placeId, kind: 'realm', title: selected.title } : { id: placeId, kind: 'global' };
+    const page = {
+      subject: first,
+      profile: profileDigest(platform),
+      template: { scope, key },
+      document,
+      ...(selected ? { context: { id: context, population: place } } : { overviewAddress: { id: first, labels } }),
+      viewer: { state: 'anonymous', context, actions: { statementPropose: 'denied' } },
+      actions: { status: 'ready', viewerActions: [] },
+      catalogue: { state: 'released', type, digest: bundledDigest, definitions: { types: { [type]: {} } } },
+      unavailable: [],
+      reads: {
+        r0: ok({
+          account: null,
+          related: {},
+          subject: { id: first, type, labels, context, statements: { 'schema:alternateName': [alias] } },
+        }),
+        r1: links(credit),
+        r2: links(),
+        r3: links(),
+        r4: links(),
+        r5: links(),
+        r6: ok({
+          threads: [],
+          next: null,
+          context: { subject: { id: first }, place, kind: 'discussion' },
+          entry: {
+            state: 'current',
+            request: { subjectId: first, placeId, kind: 'discussion' },
+            actions: { createThread: 'sign-in' },
+          },
+        }),
+        r7: selected
+          ? { status: 503, body: { code: 'dependency_unavailable' } }
+          : { status: 403, body: { code: 'platform_closed' } },
+      },
+    };
+    assert.equal(visit.observe(page).valid, true);
+    const broken = (reads) => visit.observe({ ...page, reads: { ...page.reads, ...reads } });
+    const failure = broken({ r6: { status: 503, body: { code: 'dependency_unavailable' } } });
+    assert.equal(failure.valid, false);
+    assert.deepEqual(failure.children.threads, { status: 503, valid: false });
+    assert.equal(failure.children.lists.valid, true);
+    assert.equal(broken({ r7: { status: 503, body: { code: 'timeout' } } }).valid, false);
+    assert.equal(broken({ r3: undefined }).valid, false);
+    assert.equal(broken({ r1: links(), r2: links(credit) }).valid, false);
+    const fallback = { id: PAGE_GLOBAL_CONTEXT, population: { kind: 'global' } };
+    assert.equal(visit.observe({ ...page, context: fallback }).valid, false);
+    assert.equal(visit.observe({ ...page, actions: { status: 'unavailable' } }).valid, false);
+    alias.id = pinned ? wiki.candidate : wiki.statementId;
+    assert.equal(visit.observe(page).valid, false);
+    alias.id = pinned ? wiki.statementId : wiki.candidate;
+    credit.assertion.references = [];
+    assert.equal(visit.observe(page).valid, false);
+    assert.equal(JSON.stringify(failure).includes(first), false);
   }
 });
