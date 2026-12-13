@@ -66,6 +66,8 @@ for (const rate of (offer ?? '0').split(',').map(Number))
             const env = workerTestEnv({
               DATABASE_URL: databaseUrl,
               KERNEL_PORT: '0',
+              KERNEL_HTTP_PERMITS: '32',
+              KERNEL_HTTP_POOL_SIZE: '40',
               KERNEL_HOSTNAME: '127.0.0.1',
               KERNEL_SESSION_KEYS: [...system.tokenKeys.keys]
                 .map(([id, key]) => id + ':' + Buffer.from(key).toString('base64url'))
@@ -93,6 +95,8 @@ for (const rate of (offer ?? '0').split(',').map(Number))
             const origin = server.url.origin;
             console.info('Product setup: reference pages', {
               rate,
+              permits: config.httpPermits,
+              connections: config.httpPoolSize,
               searchPermits: config.httpSearchPermits ?? 'shared',
             });
             const books = await captureProductBooks(origin, reference ?? expected);

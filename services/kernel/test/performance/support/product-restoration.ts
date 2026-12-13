@@ -1,4 +1,5 @@
 import { Pool } from 'pg';
+import { subjectConsumer } from '../../../src/search/consumer-name.ts';
 import { readBookReadiness } from '../../../src/search/book-readiness.ts';
 import { createOpenSearch, type OpenSearch } from '../../../src/search/opensearch.ts';
 import { freezeCommunityTemplate } from '../../community/community-driver.ts';
@@ -21,14 +22,38 @@ async function deleteProductIndices(search: OpenSearch, prefix: string) {
   );
 }
 
+// Setup only. Verify the initial publication before measuring the single new birth.
+async function caughtUp(pool: Pool, consumer: string) {
+  const result = await pool.query(
+    `SELECT 1 FROM core.partition h
+     LEFT JOIN core.consumer_checkpoint c ON c.partition_no=h.partition_no AND c.consumer=$1
+     WHERE h.position>0 AND (c.epoch IS DISTINCT FROM h.epoch OR c.position IS DISTINCT FROM h.position)
+     LIMIT 1`,
+    [consumer],
+  );
+  return result.rowCount === 0;
+}
+
 // Generic Discovery can return 200 before the named Book cut can certify a reader.
 async function waitForBookView(pool: Pool, search: OpenSearch, prefix: string) {
   const started = Date.now();
   let reportAt = started;
   for (;;) {
     const state = await readBookReadiness(pool, search, prefix, Date.now() + 5000);
+    const {
+      rows: [job],
+    } = await pool.query<{ generation: number; phase: string; fenced: boolean }>(
+      `SELECT generation::float8,phase,fence IS NOT NULL AS fenced FROM search.generation_publication
+       WHERE partition_no=0 AND prefix=$1 AND family='subjects' ORDER BY generation DESC LIMIT 1`,
+      [prefix],
+    );
     const elapsedMs = Date.now() - started;
-    if (state.status === 'ready') {
+    if (
+      state.status === 'ready' &&
+      job?.phase === 'active' &&
+      !job.fenced &&
+      (await caughtUp(pool, subjectConsumer(prefix, job.generation)))
+    ) {
       console.info('Product Book ready', { generation: state.generation, elapsedMs });
       return;
     }
@@ -38,11 +63,17 @@ async function waitForBookView(pool: Pool, search: OpenSearch, prefix: string) {
       );
       console.info(
         'Product Book preparation',
-        JSON.stringify({ elapsedMs, reason: state.reason, homes: rows.map((row) => row.after_home) }),
+        JSON.stringify({
+          elapsedMs,
+          subject: job?.phase,
+          reason: state.status === 'ready' ? 'subject' : state.reason,
+          homes: rows.map((row) => row.after_home),
+        }),
       );
       reportAt = Date.now() + 30000;
     }
-    if (elapsedMs >= 360000) throw new Error('Book view unavailable: ' + state.reason);
+    if (elapsedMs >= 360000)
+      throw new Error('Publisher preparation failed: ' + (state.status === 'ready' ? 'subject' : state.reason));
     await Bun.sleep(500);
   }
 }

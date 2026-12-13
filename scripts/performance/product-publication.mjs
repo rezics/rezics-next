@@ -146,10 +146,8 @@ async function targets(db, prefix, { subjectConsumer, discoveryConsumer }) {
     [d] = copies;
   return {
     subject:
-      subjects.length === 1 &&
-      s.indexName === prefix + 'subjects-g' + s.generation &&
-      s.consumer === subjectConsumer(prefix, s.generation)
-        ? s
+      subjects.length === 1 && s.indexName === prefix + 'subjects-g' + s.generation && s.uuid && s.job && s.pass
+        ? { ...s, consumer: subjectConsumer(prefix, s.generation) }
         : null,
     discovery: copies.length === 1 && d.uuid ? { ...d, consumer: discoveryConsumer(prefix, d.generation) } : null,
   };
