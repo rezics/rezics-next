@@ -1201,10 +1201,16 @@ test(
 // These are query/assertion helpers over population.base, never another fixture or authority.
 // A real public keyword isolates the original catalogue population from the preceding edit controls.
 let catalogueInput: Promise<Awaited<ReturnType<typeof originalCatalogueInput>>> | undefined;
-async function originalCatalogueInput() {
+async function publicCuratedSource() {
   const sources = await population.sources();
   const curated = sources.sources.find(({ source }) => source.visibility === 'public');
   assert(curated, 'The current producer must supply its actual public curated Collection');
+  return curated;
+}
+
+// Catalogue queries require the released subjects, independent of private Library session writes.
+// Collection and Zone readers still require all the original curated occurrences and controls.
+async function originalCatalogueInput() {
   const books = await fixture.books();
   const recipes = await fixture.recipes();
   const filters = fixture.filters(await fixture.classification(), await fixture.diet());
@@ -1244,7 +1250,7 @@ async function originalCatalogueInput() {
     },
   ];
   const jobs = cases.map((job) => ({ ...job, ids: [...job.byName].sort() }));
-  return { sources, curated, books, recipes, subjects, jobs };
+  return { books, recipes, subjects, jobs };
 }
 const catalogueInputForRead = () => (catalogueInput ??= originalCatalogueInput());
 
@@ -1336,7 +1342,8 @@ for (let jobIndex = 0; jobIndex < 4; jobIndex++) {
   }, 180_000);
 
   test(`public curated freshness consumer: ${title} preserves native occurrence identity and useful pages`, async () => {
-    const { curated, jobs, books } = await catalogueInputForRead();
+    const { jobs, books } = await catalogueInputForRead();
+    const curated = await publicCuratedSource();
     const job = jobs[jobIndex]!;
     await exactCollectionPages(curated.source.id, job.filter, job.ids, 'anonymous');
     const duplicates = curated.occurrences.filter(({ member }) => member.subjectId === books.subjects['B-long'].id);
@@ -1522,7 +1529,8 @@ for (let jobIndex = 0; jobIndex < 4; jobIndex++) {
     'vegetarian cooking within thirty minutes',
   ][jobIndex]!;
   test(`public mounted Zone freshness consumer: ${title} unions overlapping actual sources without duplicates`, async () => {
-    const { curated, jobs } = await catalogueInputForRead();
+    const { jobs } = await catalogueInputForRead();
+    const curated = await publicCuratedSource();
     const job = jobs[jobIndex]!;
     const current = status(await population.request('alice', 'GET', `/v1/collections/${curated.source.id}`), 200);
     expect((current.body.collection as CollectionView).revision).toBeGreaterThan(curated.source.revision);
