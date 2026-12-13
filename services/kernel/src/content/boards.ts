@@ -252,9 +252,7 @@ async function listBoardThreadsFromSource(
     boardId,
     context,
     decisions,
-    async (client, partition) => {
-      // Pins, revision and the ordinary range share one board-home observation.
-      const pinRevision = await readBoardPinRevision(client, boardId);
+    async (client, partition, pinRevision) => {
       // A public status needs a native Post disclosure. Keep a filtered search to
       // its first candidate round and leave the rest of the range to its cursor.
       const candidateLimit = openingPage ? limit + 1 : questionStatus === undefined ? 200 : boardCandidateRound(limit);
@@ -265,7 +263,7 @@ async function listBoardThreadsFromSource(
         ...(questionsOnly === undefined ? {} : { questionsOnly }),
         ...(questionStatus === undefined ? {} : { questionStatus }),
         viewer: context.actor,
-        pinRevision: pinRevision ?? '0',
+        pinRevision,
       };
       let after: BoardPageAfter | null = null;
       let invalidCursor = false;
@@ -353,7 +351,6 @@ async function listBoardThreadsFromSource(
   const boardAnchor = candidateSnapshot.anchor.anchor;
   const selected = candidateSnapshot.candidate;
   const binding = selected.binding;
-  if (selected.pinRevision === null) throw new ContentNotFoundError();
   if (selected.invalidCursor) throw new InvalidPublicationCursorError();
   if (selected.epoch !== boardAnchor.epoch) throw new InvalidPublicationCursorError();
   const candidates: readonly ListedBoardCandidate[] = selected.candidates;
@@ -500,7 +497,7 @@ async function listBoardThreadsFromSource(
     boardId,
     context,
     replies?.decisions ?? decisions,
-    (client) => readBoardPinRevision(client, boardId),
+    async (_client, _partition, pinRevision) => pinRevision,
   );
   if (!finalObservation) throw new ContentNotFoundError();
   if (

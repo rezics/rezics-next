@@ -67,6 +67,7 @@ import { partitionOf, routeOf } from '../route/route.ts';
 import { withReadTransaction } from '../semantic/read.ts';
 import { decodeListCursor, encodeListCursor, type ListCursorBinding } from '../tokens/list-cursor.ts';
 import type { KeyRing } from '../tokens/seal.ts';
+import { isBoardPinRevision } from './core/index.ts';
 import { isErasedPlaceholder } from './model.ts';
 import { GLOBAL_CONTEXT } from '../semantic/definitions.ts';
 import currentBan from '../community/ban-current.sql';
@@ -264,6 +265,7 @@ type Row = {
   first_post_id: string | null;
   thread_kind: 'discussion' | 'review' | null;
   board_purpose: 'discussion' | 'reviews' | null;
+  pin_revision?: (typeof readBoardBatch)['~reylo']['element']['pin_revision'];
   vote_citation: StoredReviewCitations;
   title: string | null;
   visibility: Visibility;
@@ -1218,7 +1220,7 @@ export async function readBoardPageCandidateSnapshot<T>(
   boardId: BoardId,
   context: ReadContext,
   decisions: ReadDecisions,
-  candidatePage: (client: AccessClient, partition: Partition) => Promise<T>,
+  candidatePage: (client: AccessClient, partition: Partition, pinRevision: string) => Promise<T>,
   snapshotClient?: AccessClient,
 ): Promise<Readonly<{ board: BoardView; anchor: Anchored<BoardView>; candidate: T }> | null> {
   const observed = await batchSnapshot(
@@ -1228,12 +1230,14 @@ export async function readBoardPageCandidateSnapshot<T>(
     async (client, anchors) => {
       const partition = anchors.get(partitionOf(route(boardId)))!;
       const boards = await batchRows(client, 'board', [batchKey(boardId)]);
-      const row = boards[0] ?? null;
-      const realms = row?.realm_id ? await batchRealms(client, [row.realm_id]) : [];
+      const row = boards[0];
+      // Bind pins and the candidate range to this snapshot's policy revision.
+      if (!row || !isBoardPinRevision(row.pin_revision) || BigInt(row.pin_revision) > 9_223_372_036_854_775_807n)
+        return null;
+      const realms = row.realm_id ? await batchRealms(client, [row.realm_id]) : [];
       // Candidate identities are inert. Read the range before evaluating the two
       // parent decisions, then discard it when either parent is hidden.
-      const candidate = await candidatePage(client, partition);
-      if (!row) return null;
+      const candidate = await candidatePage(client, partition, row.pin_revision);
       const checked = await decideBoardAndRealms(client, decisions, context.actor, [row], realms);
       const realmAllowed = !row.realm_id || checked.realms.get(row.realm_id) === true;
       if (!checked.boards.get(row.id) || !realmAllowed) return null;

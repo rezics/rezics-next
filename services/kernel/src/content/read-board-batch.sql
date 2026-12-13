@@ -7,6 +7,7 @@ SELECT 'board'::text AS kind, b.board_id AS id, NULL::uuid AS thread_id,
        NULL::uuid AS board_id, NULL::uuid AS parent_id, NULL::uuid AS author_id,
        NULL::uuid AS head_id, NULL::uuid AS first_post_id, b.title AS title,
        b.visibility AS visibility, b.security_revision::text AS security_revision,
+       b.pin_revision::text AS pin_revision,
        'available'::text AS availability, b.created_at AS created_at,
        NULL::timestamptz AS revised_at, NULL::text AS licence,
        NULL::uuid[] AS subject_ids, NULL::uuid[] AS media_ids,
@@ -17,7 +18,7 @@ SELECT 'board'::text AS kind, b.board_id AS id, NULL::uuid AS thread_id,
        NULL::boolean AS matches
 FROM input i
 CROSS JOIN LATERAL (
-  SELECT b.board_id, b.title, b.visibility, b.security_revision, b.created_at, b.purpose, b.realm_id
+  SELECT b.board_id, b.title, b.visibility, b.security_revision, b.pin_revision, b.created_at, b.purpose, b.realm_id
   FROM content.publication_policy b
   WHERE b.route = i.route AND b.board_id = i.id
   LIMIT 1

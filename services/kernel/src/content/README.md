@@ -4016,9 +4016,10 @@ check uses scales [256, 1024, 4096] with the series rule.
 
 #### Initial section and ordinary continuation
 
-- **Touches:** One indexed range of at most five pins in the candidate snapshot; one board revision point read there
-  and another in a released final board/Realm snapshot. Initial pages disclose at most five pin candidates;
-  continuations disclose none. Ordinary work retains its fixed 200-candidate, two-round limit and exact sort key.
+- **Touches** — The candidate snapshot reads at most five pins through the slot index. Each publication policy
+  read also supplies the pin revision. After disclosure, a fresh board and Realm snapshot confirms the revision
+  and home epoch. Initial pages disclose at most five pin candidates and continuations disclose none. Ordinary
+  work retains its fixed 200-candidate, two-round limit and exact sort key.
 - **Bound:** Constant rows/statements beyond existing disclosure/Access costs, logarithmic indexed probes; no
   pinned-content cache, unlimited refill or other index. Cursors carry one encrypted key and authenticate one counter.
 - **Growth check:** Structural fixed-window bound; focused sparse continuation beyond 200 raw rows and four-sort
