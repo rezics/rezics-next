@@ -152,7 +152,23 @@ async function searchableWithin60Seconds(
           GROUP BY b.bootstrap,b.state,b.coverage_after LIMIT 8`,
         [fixture.search!.indexPrefix + 'subjects-g%'],
       );
-      console.info('Catalogue recovery', JSON.stringify({ elapsed, rows }));
+      console.info(
+        'Catalogue recovery',
+        JSON.stringify({
+          elapsed,
+          rows,
+          captures,
+          status: response.status,
+          code: response.body.code,
+          stages: stages.map(({ stage, candidates, status, reason, sourceReason }) => ({
+            stage,
+            candidates,
+            status,
+            reason,
+            sourceReason,
+          })),
+        }),
+      );
     }
     expect(elapsed).toBeLessThanOrEqual(60_000);
     if (response.status === 200) {
@@ -181,7 +197,7 @@ async function searchableWithin60Seconds(
                   limit: 2,
                 }),
               );
-              expect(searchPage(visit.value, 2)).toEqual({ ids, next: null });
+              expect(searchPage(visit.value, 2)).toEqual({ ids: [...ids], next: null });
               expect(visit.stages.map(({ stage }) => stage)).toEqual(['terminal']);
               expect(visit.stages[0]!.candidates).toBe(expected.length);
             }
