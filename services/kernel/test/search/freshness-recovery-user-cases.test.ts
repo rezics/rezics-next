@@ -34,13 +34,30 @@ import {
 import { discoveryKey, discoveryStatement, type DiscoveryPersona } from '../support/released-discovery.ts';
 
 let population: ReleasedLibraryPopulation;
+const setupMs = 120_000;
 beforeAll(async () => {
+  const until = Date.now() + setupMs;
   population = await createReleasedLibraryPopulation({ version: 1, search: 'native' });
   fixture = population.base;
-  await population.base.setup.openFeatures(['search', 'search_advanced', 'personal_library']);
+  const native = fixture.search!;
+  // Worker startup precedes first publication. Keep the new Book's full 15-second check inside setup.
+  for (;;) {
+    const {
+      rows: [job],
+    } = await fixture.inspect<{ phase: string; home: number; fenced: boolean }>(
+      `SELECT phase,home,fence IS NOT NULL AS fenced FROM search.generation_publication
+       WHERE partition_no=0 AND prefix=$1 AND family='subjects' ORDER BY generation DESC LIMIT 1`,
+      [native.indexPrefix],
+    );
+    const behind = job?.phase === 'active' && !job.fenced ? (await native.freshness()).behind : null;
+    if (behind === 0) break;
+    if (Date.now() >= until - 15_000)
+      throw new Error(`Initial Subject publication did not settle: ${JSON.stringify({ job, behind })}`);
+    await Bun.sleep(250);
+  }
   witness = await fixture.createSubject('schema:Book', timingMarker);
-  await fixture.search!.converge([witness]);
-}, 120_000);
+  await native.converge([witness]);
+}, setupMs);
 afterAll(async () => {
   await population?.close();
 }, 180_000);
