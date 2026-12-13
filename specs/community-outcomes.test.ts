@@ -350,7 +350,7 @@ test('hot ranks use Realm vote weights after refresh and signed cursors page eac
   const read = await get(realmPath(c.realm));
   const head = JSON.stringify(c.realm.headRevisionId);
   expect(read.headers.get('etag')).toBe(head);
-  const votes = { upvote: -1, downvote: 1 };
+  const votes = { upvote: -1, downvote: 1 } satisfies Realm['votes'];
   const { realm: updated } = await json<{ realm: Realm }>(
     await send('PATCH', realmPath(c.realm), { votes }, fixture.owner, head),
   );

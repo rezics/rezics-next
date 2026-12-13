@@ -211,7 +211,14 @@ test('board pages under newest, oldest, active and hot, with their disclosure pa
         expect(response.status).toBe(200);
         expect(page.placeId).toBe(place.realmId);
         expect(visible).toHaveLength(pageSize + 1);
-        const ordered = scenario === 'query' ? visible : orders[sort].map((index) => visible[index]);
+        const ordered =
+          scenario === 'query'
+            ? visible
+            : orders[sort].map((index) => {
+                const id = visible[index];
+                if (id === undefined) throw new Error(`Missing visible thread at index ${index} for ${sort}`);
+                return id;
+              });
         expect(page.threads.map(({ id }) => id)).toEqual(ordered.slice(0, pageSize));
         for (const thread of page.threads) {
           expect(thread.boardId).toBe(place.policyId);
