@@ -1004,6 +1004,16 @@ test('a genuine explicit retain expiry releases native work without claiming the
         ),
       );
     }
+    // Retain the actual pre-reduction executions. A new population START after the
+    // withdrawal may already be fenced and cannot establish what a prior reader saw.
+    const executions = new Map<ReleasedNativeBoundRequest, string>();
+    for (const request of bound) {
+      if (request.capture.status !== 'captured') continue;
+      const result = await request.operations.query(request.capture.queried, timingContext());
+      assert(result.status === 'queried', result.status);
+      expect(result.result.hits.map(({ id }) => id)).toEqual([expirySubject.id]);
+      executions.set(request, result.execution);
+    }
     status(
       await population.request(
         'editor',
@@ -1016,8 +1026,13 @@ test('a genuine explicit retain expiry releases native work without claiming the
     );
     for (const request of bound) {
       if (request.capture.status === 'captured') {
-        const pending = await request.operations.readStatus({ queried: request.capture.queried }, timingContext());
-        expect(pending.status).toBe('observed');
+        const execution = executions.get(request);
+        assert(execution);
+        const pending = await request.operations.readStatus(
+          { queried: request.capture.queried, execution },
+          timingContext(),
+        );
+        expect(pending.status, pending.status === 'unavailable' ? pending.reason : undefined).toBe('observed');
         assert(pending.status === 'observed');
         expect(pending.pending.length).toBeGreaterThan(0);
         expect(pending.blocking.length).toBeGreaterThan(0);
