@@ -38,8 +38,8 @@ async function measure(pool, prefix, origin, fixture, rate) {
   const window = await readAcrossPublication(block.openBook, async () => {
     report = await block.run();
     // Keep the foreground measurements even if the separate database or Search probes fail.
-    const failures = report.rows.flatMap(({ name, error, dispatchedMs }, index) =>
-      error || dispatchedMs === null ? [{ index, name, error: error ?? 'unissued' }] : [],
+    const failures = report.rows.flatMap(({ name, error, dispatchedMs, unissued }, index) =>
+      error || dispatchedMs === null ? [{ index, name, error: error ?? 'unissued', unissued }] : [],
     );
     console.info(
       'Product arrivals',

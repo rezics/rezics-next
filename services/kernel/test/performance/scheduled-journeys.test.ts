@@ -26,6 +26,7 @@ test('an overloaded reader cannot improve the score by losing slow arrivals', as
       },
     },
   );
+  expect(rows.map((row) => row.unissued)).toEqual([undefined, 'concurrency', 'window', undefined]);
   expect(rows.map((r) => [r.dispatchedMs, r.completedMs, r.error])).toEqual([
     [0, 26, undefined],
     [null, null, undefined],

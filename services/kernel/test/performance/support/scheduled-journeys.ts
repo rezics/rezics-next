@@ -13,6 +13,7 @@ export type Observation = {
   dispatchedMs: number | null;
   completedMs: number | null;
   error?: string;
+  unissued?: 'concurrency' | 'window' | 'both';
 };
 
 function percentiles(sorted: number[], trials: number) {
@@ -83,7 +84,12 @@ export async function replayJourneys(
     rows.push(row);
     while (now() < dueMs) await timer.wait(Math.ceil(dueMs - now()));
     const issued = now();
-    if (pending.size >= concurrency || issued >= dueMs + dispatchWindowMs) continue;
+    const full = pending.size >= concurrency;
+    const missed = issued >= dueMs + dispatchWindowMs;
+    if (full || missed) {
+      row.unissued = full && missed ? 'both' : full ? 'concurrency' : 'window';
+      continue;
+    }
     row.dispatchedMs = issued;
     const result = (async () => {
       try {
