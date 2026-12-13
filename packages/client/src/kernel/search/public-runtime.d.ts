@@ -28,7 +28,7 @@ export type DefaultPublicFilterRuntimeConfig = Readonly<{
     creditSearch?: CreditSearchSource;
     subjectAckProtocol?: 1;
     subjectSubscriptionProtocol?: 1;
-    catalogueBookProperties?: true;
+    catalogueProperties?: readonly string[];
     discoveryProducers?: DiscoveryProducerEntry;
     /** Composition-bound Access observation; omitted fixtures keep throwing through. */
     facetAccess?: FacetAccessObservationPort;
