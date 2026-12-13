@@ -43,6 +43,7 @@ import { openGrowthDatabase, seed, type GrowthDatabase, type Population } from '
 import { TEST_REQUEST_DEADLINE_MS } from '../support/test-kernel.ts';
 import { configureTestReceiptKeys, testReceiptKeys } from '../support/receipt-keys.ts';
 import { workerTestEnv } from '../support/worker-env.ts';
+import { closeDatabaseResources } from '../support/drop-test-database.ts';
 import { productionActions } from '../support/production-actions.ts';
 import { installIdentityGrants } from '../support/trusted-grants.ts';
 import { startConsentServer } from './membership-fixture.ts';
@@ -70,6 +71,7 @@ async function startWorker(
   system: ContentSystem,
   phase: 'initial' | 'restart',
   search?: { url: string; prefix: string },
+  databaseUrl = system.database.pool.options.connectionString,
 ): Promise<{
   child: Bun.Subprocess;
   failure(): string | undefined;
@@ -79,7 +81,6 @@ async function startWorker(
 }> {
   const executorId = workerIdentities.get(system) ?? `community-${crypto.randomUUID()}`;
   workerIdentities.set(system, executorId);
-  const databaseUrl = system.database.pool.options.connectionString;
   if (!databaseUrl) throw new Error('Content fixture database URL is missing');
   const routeKey = Buffer.from(system.routeKey).toString('base64url');
   const sessionKeys = [...system.tokenKeys.keys]
@@ -90,7 +91,7 @@ async function startWorker(
   const consent = await startConsentServer(
     async (input) => (await consentReader.readCurrentConsent(input))?.scopes ?? null,
   );
-  const child = Bun.spawn(['bun', 'src/worker.ts'], {
+  const options = {
     cwd: resolve(import.meta.dir, '../..'),
     env: workerTestEnv({
       ...process.env,
@@ -98,7 +99,7 @@ async function startWorker(
       KERNEL_ROUTE_KEY: routeKey,
       KERNEL_SESSION_KEYS: sessionKeys,
       KERNEL_EXECUTOR_ID: executorId,
-      KERNEL_WORKER_POOL_SIZE: '6',
+      KERNEL_WORKER_POOL_SIZE: search ? undefined : '6',
       KERNEL_RATING_COUNTER_SECRET: Buffer.alloc(32, 43).toString('base64url'),
       AUTH_ISSUER: 'https://community-worker.auth.test',
       AUTH_AUDIENCE: AUDIENCE,
@@ -119,7 +120,14 @@ async function startWorker(
     stdin: 'ignore',
     stdout: 'pipe',
     stderr: 'pipe',
-  });
+  } as const;
+  let child: Bun.Subprocess;
+  try {
+    child = Bun.spawn(['bun', 'src/worker.ts'], options);
+  } catch (error) {
+    await consent.close();
+    throw error;
+  }
   let output = '';
   let workerFailure: string | undefined;
   const pump = async (stream: ReadableStream<Uint8Array>) => {
@@ -131,6 +139,15 @@ async function startWorker(
     output += decoder.decode();
   };
   const diagnostics = Promise.all([pump(workerStream(child.stdout)), pump(workerStream(child.stderr))]);
+  const shutdown = () =>
+    closeDatabaseResources(
+      async () => {
+        if (child.exitCode === null) child.kill();
+        await child.exited;
+      },
+      () => diagnostics,
+      () => consent.close(),
+    );
   const deadline = Date.now() + 90_000;
   try {
     for (;;) {
@@ -142,11 +159,10 @@ async function startWorker(
       await Bun.sleep(20);
     }
   } catch (error) {
-    if (child.exitCode === null) child.kill();
-    await child.exited;
-    await diagnostics;
-    await consent.close();
-    throw new Error(`Community worker startup failed: ${output}`, { cause: error });
+    await shutdown();
+    throw new Error(search ? 'Product worker startup failed' : `Community worker startup failed: ${output}`, {
+      cause: error,
+    });
   }
   let stopping: Promise<void> | undefined;
   let stopped = false;
@@ -157,10 +173,7 @@ async function startWorker(
     stopped: () => stopped,
     stop: () =>
       (stopping ??= (async () => {
-        if (child.exitCode === null) child.kill();
-        await child.exited;
-        await diagnostics;
-        await consent.close();
+        await shutdown();
         stopped = true;
       })()),
   };
@@ -252,6 +265,50 @@ export async function restartWorker(search?: { url: string; prefix: string }): P
   if (!shared) throw new Error('Community driver is not open');
   if (!shared.worker.stopped()) throw new Error('Community worker is still running');
   Object.assign(shared.worker, await startWorker(shared.system, 'restart', search));
+}
+
+/**
+ * Release all clients of the populated Kernel database before PostgreSQL copies it.
+ * The fixture keeps its separate Auth host for JWKS and live consent. The caller
+ * closes both original databases with closeCommunityDrivers after the last copy.
+ */
+export async function freezeCommunityTemplate() {
+  if (!shared || shared.retired) throw new Error('Community driver is not available for cloning');
+  const base = shared;
+  const { pool, admin } = base.system.database;
+  const address = pool.options.connectionString;
+  if (!address) throw new Error('Content fixture database URL is missing');
+  const source = new URL(address);
+  base.retired = true;
+
+  // The native fixture will end this pool again when dropping its owned databases.
+  const end = pool.end.bind(pool);
+  let ending: Promise<void> | undefined;
+  pool.end = () => (ending ??= end());
+  await closeDatabaseResources(
+    () => base.observer.close(),
+    () => base.worker.stop(),
+    () => base.work.close(),
+    () => pool.end(),
+  );
+
+  // Pool.end can resolve before PostgreSQL has retired the last socket.
+  const database = decodeURIComponent(source.pathname.slice(1));
+  const deadline = Date.now() + 10_000;
+  for (;;) {
+    const connections = await admin.query(
+      "SELECT 1 FROM pg_stat_activity WHERE datname = $1 AND backend_type = 'client backend' LIMIT 1",
+      [database],
+    );
+    if (!connections.rowCount) break;
+    if (Date.now() >= deadline) throw new Error('Community template still has connected clients');
+    await Bun.sleep(50);
+  }
+  return {
+    source,
+    startWorker: (databaseUrl: string, search: { url: string; prefix: string }) =>
+      startWorker(base.system, 'restart', search, databaseUrl),
+  };
 }
 
 async function buildShared(
