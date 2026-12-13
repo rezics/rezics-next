@@ -1,7 +1,7 @@
 // One bounded, destructive diagnostic on a restored private population. Never print fixture or response data.
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
-import { readFileSync, statSync } from 'node:fs';
+import { closeSync, openSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { documentVersion, normalizeDocument, serializeDocument } from '@rezics/document';
 import { replayJourneys, scoreJourneys } from '../../services/kernel/test/performance/support/scheduled-journeys.ts';
 import { productArrivals } from './arrival-budget.js';
@@ -90,6 +90,28 @@ function actions(origin, { blockId, accounts, thread, posts, chapter, books }, o
     });
     requireResult(value.subject?.id === id && value.subject.type === type && digest(bytes) === expected, 'detail');
   };
+  const openBook = async (i) => {
+    const row = books.cases[i % books.cases.length];
+    const page = async (ids, cursor) => {
+      const result = await call('/v1/subjects:search', {
+        method: 'POST',
+        body: bookJourneySearchBody(row, row.text, row.first.length, cursor),
+      });
+      requireResult(
+        matchesBookJourneyPage(result.value, ids, cursor !== undefined) &&
+          result.value.hits.every((hit) => digest(bookJourneyEvidenceText(hit)) === row.evidenceSha256[hit.key.id]),
+        'rank',
+      );
+      return result;
+    };
+    const first = await page(row.first);
+    const cursor = first.value.next;
+    return async (selected) => {
+      const second = await page(row.second, cursor);
+      selected();
+      await detail(row.second[0], 'schema:Book', row.detailSha256, second.headers.get(admission));
+    };
+  };
   const postPath = '/v1/posts/' + posts[0].id;
   return {
     async forum(i) {
@@ -135,25 +157,11 @@ function actions(origin, { blockId, accounts, thread, posts, chapter, books }, o
         'chapter',
       );
     },
+    openBook,
     async search(i, mark) {
-      const row = books.cases[i % books.cases.length];
-      const page = async (ids, cursor) => {
-        const result = await call('/v1/subjects:search', {
-          method: 'POST',
-          body: bookJourneySearchBody(row, row.text, row.first.length, cursor),
-        });
-        requireResult(
-          matchesBookJourneyPage(result.value, ids, cursor !== undefined) &&
-            result.value.hits.every((hit) => digest(bookJourneyEvidenceText(hit)) === row.evidenceSha256[hit.key.id]),
-          'rank',
-        );
-        return result;
-      };
-      const first = await page(row.first);
+      const next = await openBook(i);
       mark('first');
-      const second = await page(row.second, first.value.next);
-      mark('second');
-      await detail(row.second[0], 'schema:Book', row.detailSha256, second.headers.get(admission));
+      await next(() => mark('second'));
     },
     async vote(i, mark) {
       const actor = accounts[i];
@@ -249,7 +257,7 @@ function actions(origin, { blockId, accounts, thread, posts, chapter, books }, o
   };
 }
 
-export async function runProductBlock(origin, fixture, rate) {
+async function prepareBlock(origin, fixture, rate) {
   requireResult(
     /^http:\/\/127\.0\.0\.1:\d+$/.test(origin) && new URL(origin).origin === origin,
     'Use a local isolated Kernel',
@@ -260,6 +268,14 @@ export async function runProductBlock(origin, fixture, rate) {
   const overviews = characterOverviews(fixture.wiki);
   const evidence = { bookWrite: null, wikiVisits: [] };
   const visits = actions(origin, fixture, overviews, evidence);
+  return { openBook: visits.openBook, run: () => executeBlock(rate, visits, evidence) };
+}
+
+export async function runProductBlock(origin, fixture, rate) {
+  return (await prepareBlock(origin, fixture, rate)).run();
+}
+
+async function executeBlock(rate, visits, evidence) {
   const stages = [];
   const plan = productArrivals().map(({ name, ordinal }, index) => {
     const marks = {};
@@ -311,7 +327,48 @@ export function scoreProductBlock(rows, stages) {
   return { complete: scoreJourneys(rows), milestones: scoreJourneys(milestones) };
 }
 
-if (import.meta.main) {
+// This extra reader is outside the 100 originals. Never persist its cursor or retry its page.
+export async function readAcrossPublication(openBook, runAndObserve) {
+  const started = performance.now();
+  const evidence = {};
+  const failure = (error) => (error instanceof OutcomeError ? error.message : 'invalid or unavailable');
+  let next;
+  try {
+    next = await openBook(0);
+    evidence.firstMs = performance.now() - started;
+  } catch (error) {
+    evidence.firstError = failure(error);
+  }
+  // Even a failed first page must leave all the offered originals in the denominator.
+  const publication = await runAndObserve();
+  const published =
+    publication.receipt === 'verified' &&
+    publication.publishers?.discovery?.state === 'confirmed' &&
+    publication.publicReads?.discovery?.result === 'visible';
+  if (next) {
+    const resume = performance.now();
+    evidence.heldMs = resume - started - evidence.firstMs;
+    try {
+      await next(() => {
+        evidence.secondMs = performance.now() - resume;
+      });
+      evidence.throughDetailMs = performance.now() - resume;
+    } catch (error) {
+      if (evidence.secondMs === undefined) evidence.nextError = failure(error);
+      else evidence.detailError = failure(error);
+    }
+  }
+  return {
+    publication,
+    searchWindow: {
+      ...evidence,
+      publishedBetweenPages: !!next && published,
+      complete: published && evidence.secondMs !== undefined && evidence.throughDetailMs !== undefined,
+    },
+  };
+}
+
+async function main(args) {
   const file = process.env.PRODUCT_FIXTURE;
   let fixture;
   try {
@@ -319,9 +376,45 @@ if (import.meta.main) {
     if (!info.isFile() || (info.mode & 0o077) !== 0) throw new Error();
     fixture = JSON.parse(readFileSync(file, 'utf8'));
   } catch {
-    throw new Error('Use a readable private PRODUCT_FIXTURE');
+    throw new OutcomeError('Use a readable private PRODUCT_FIXTURE');
   }
-  const result = await runProductBlock(process.env.KERNEL_URL, fixture, Number(process.env.PRODUCT_RATE ?? 20));
-  console.log(JSON.stringify(result));
-  if (Object.values(result.complete).some((row) => row.offered !== row.timely)) process.exitCode = 1;
+  const origin = process.env.KERNEL_URL;
+  const rate = Number(process.env.PRODUCT_RATE ?? 20);
+  const incomplete = (report) => Object.values(report.complete).some((row) => row.offered !== row.timely);
+  if (!args.length) {
+    const result = await runProductBlock(origin, fixture, rate);
+    console.log(JSON.stringify(result));
+    if (incomplete(result)) process.exitCode = 1;
+    return;
+  }
+  requireResult(args.length === 3 && args[0] === '--search-window', 'Use --search-window before.json new-report.json');
+  const { preparePublicationAudit } = await import('./product-publication.mjs');
+  const block = await prepareBlock(origin, fixture, rate);
+  const observe = await preparePublicationAudit(args[1], origin, fixture, productCommandKey);
+  // Refuse to replace an existing block or start its writes without a report destination.
+  const fd = openSync(args[2], 'wx', 0o600);
+  try {
+    const evidence = await readAcrossPublication(block.openBook, async () => {
+      const result = await block.run();
+      const report = JSON.stringify(result) + '\n';
+      writeFileSync(fd, report);
+      if (incomplete(result)) process.exitCode = 1;
+      return observe(report);
+    });
+    console.log(JSON.stringify(evidence));
+    if (!evidence.publication.complete || !evidence.searchWindow.complete) process.exitCode = 1;
+  } finally {
+    closeSync(fd);
+  }
+}
+
+if (import.meta.main) {
+  await main(process.argv.slice(2)).catch((error) => {
+    console.error(
+      error instanceof OutcomeError
+        ? error.message
+        : 'Product diagnostic unavailable. Check the private inputs and report destination.',
+    );
+    process.exitCode = 1;
+  });
 }

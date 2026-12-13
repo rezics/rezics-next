@@ -18,6 +18,40 @@ generation switches or resets. Capture the original report even if a visit fails
 )
 ```
 
+## Hold a filtered page across a new Book
+
+On a separate restored population, use this variant **instead of** the commands above. It writes one full
+product block. The explicit mode adds a reader before the first arrival and resumes that reader after
+the same guest probes and native observations. It can change warmup and resource occupancy. Compare
+like runs and keep this reader out of the 100-action score.
+
+```sh
+(
+  umask 077
+  dir=$(mktemp -d .temp/search-window.XXXXXXXX) || exit 1
+  node scripts/performance/mixed-create-receipts.mjs before product > "$dir/before.json" || exit 1
+  bun scripts/performance/product-journeys.mjs --search-window "$dir/before.json" "$dir/report.json" > "$dir/window.json"
+)
+```
+
+Use the first frozen Book case. Check the original ordered first page and keep its opaque cursor in
+memory. Write the ordinary report to a new file before auditing. A failed first page leaves every
+original scheduled. After the audit use that cursor exactly once, check the full second page and
+match evidence, then open its first Detail with the offered admission credit. Never reopen on a 409.
+A completed window adds three reader calls and three publication probes to the ordinary 144 calls.
+There is no extra create or background polling.
+
+`searchWindow` reports time through the first verified page, the hold, and time from resumption to
+Next and through Detail. Keep HTTP errors on their own stage. The new Book lacks both filter facts.
+Count a demonstrated crossing only with a verified birth, confirmed Discovery consumer and copy,
+a fresh positive guest Discovery result before Next, and the correct continuation and Detail. Without
+that evidence report the visits but leave the crossing unproved. An unavailable audit can abort the
+window after the ordinary report has been written. The exit code also requires the independent block
+and publication criteria. A single crossing gives no evidence about a new matching winner, many
+simultaneous births, changed access, expiry or a stable backlog.
+
+## Reading publication evidence
+
 After verifying the receipt, the final command issues one anonymous Subject search, one generic Discovery search
 and one suggestion request in parallel. It creates no additional subjects. Keep all files private. The report
 uses digests for input files, Book, receipt, birth evidence and publisher targets. Do not publish request logs.

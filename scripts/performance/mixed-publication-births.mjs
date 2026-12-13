@@ -17,7 +17,7 @@ function requireEvidence(condition, message) {
   if (!condition) throw new Error(message);
 }
 
-function headMap(snapshot) {
+export function publicationHeadMap(snapshot) {
   requireEvidence(
     matches(captureId, snapshot?.capture) &&
       identityFields.every((field) => typeof snapshot[field] === 'string' && snapshot[field].length) &&
@@ -52,8 +52,8 @@ function headMap(snapshot) {
 }
 
 export function changedRanges(before, after) {
-  const lower = headMap(before);
-  const upper = headMap(after);
+  const lower = publicationHeadMap(before);
+  const upper = publicationHeadMap(after);
   requireEvidence(
     before.capture === after.capture && identityFields.every((field) => before[field] === after[field]),
     'Native capture or database identity changed',
@@ -152,8 +152,8 @@ export function gradePublicationBirths(ranges, rows) {
 }
 
 function verifyExpectedClosingCut(expected, native) {
-  const expectedHomes = headMap(expected);
-  const nativeHomes = headMap(native);
+  const expectedHomes = publicationHeadMap(expected);
+  const nativeHomes = publicationHeadMap(native);
   requireEvidence(
     expected.capture === native.capture &&
       identityFields.every((field) => expected[field] === native[field]) &&
@@ -168,7 +168,7 @@ function verifyExpectedClosingCut(expected, native) {
 
 // The identity, closing heads and event rows are all read after BEGIN on the same client.
 export async function capturePublicationBirths(db, before, expected, sql, clock = Date.now, maxPositions) {
-  headMap(before);
+  publicationHeadMap(before);
   await db.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
   try {
     const readStartedMs = clock();

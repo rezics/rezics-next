@@ -221,6 +221,47 @@ test('a fast first page cannot hide a failed second page or a lost arrival in th
   }
 });
 
+test('a continuation only demonstrates stability after the intervening Book is publicly discoverable', async () => {
+  const { readAcrossPublication } = await import('./product-journeys.mjs');
+  const calls = [];
+  const run = async (result, fail) => {
+    calls.length = 0;
+    const visit = await readAcrossPublication(
+      async () => {
+        calls.push('first');
+        if (fail === 'first') throw new Error('private cursor');
+        return async (selected) => {
+          calls.push('next');
+          if (fail === 'next') throw new Error('private cursor');
+          selected();
+          calls.push('detail');
+          if (fail === 'detail') throw new Error('private detail');
+        };
+      },
+      async () => {
+        calls.push('block and audit');
+        return {
+          receipt: 'verified',
+          publishers: { discovery: { state: 'confirmed' } },
+          publicReads: { discovery: { result } },
+        };
+      },
+    );
+    assert.ok(!JSON.stringify(visit).includes('private'));
+    return visit.searchWindow;
+  };
+  assert.equal((await run('visible')).complete, true);
+  assert.deepEqual(calls, ['first', 'block and audit', 'next', 'detail']);
+  assert.equal((await run('missing')).complete, false);
+  assert.equal((await run('visible', 'first')).publishedBetweenPages, false);
+  assert.deepEqual(calls, ['first', 'block and audit']);
+  assert.equal((await run('visible', 'next')).complete, false);
+  assert.deepEqual(calls, ['first', 'block and audit', 'next']);
+  const failed = await run('visible', 'detail');
+  assert.equal(failed.complete, false);
+  assert.ok(failed.secondMs >= 0 && failed.detailError);
+});
+
 test('one Character Overview fails on a hidden discussion 503, stale local selection or lost credit evidence', () => {
   const source = classics.works.find(({ key }) => key === 'dream-of-the-red-chamber').source;
   const realm = (title) => ({ realmId: crypto.randomUUID(), contextId: crypto.randomUUID(), title });
@@ -235,7 +276,10 @@ test('one Character Overview fails on a hidden discussion 503, stale local selec
   };
   assert.throws(() => characterOverviews({ ...wiki, candidate: wiki.statementId }), /distinct selected facts/);
   const visits = characterOverviews(wiki);
-  assert.deepEqual(visits.map(({ name }) => name), ['global', 'inherited', 'pinned']);
+  assert.deepEqual(
+    visits.map(({ name }) => name),
+    ['global', 'inherited', 'pinned'],
+  );
   const type = 'wd:Q95074';
   const { scope, key, document } = resolveView(platform, { type }, 'overview');
   const fact = (id, property, content) => ({

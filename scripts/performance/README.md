@@ -48,6 +48,9 @@ Keep both files private and use the same `PRODUCT_FIXTURE`, `KERNEL_URL`, `KERNE
 `PG*` settings throughout. `bookWrite` is null if the create was never dispatched. Otherwise it records
 the key digest and wall-clock start in Unix milliseconds. A valid first receipt adds its acknowledgement
 time and Subject ID digest. A later read or replay failure keeps that evidence and fails the journey.
+For a separate [continuation through publication](product-publication.md#hold-a-filtered-page-across-a-new-book),
+the optional `--search-window` mode holds a first page in memory from before this block through public
+discovery of the new Book. It scores the extra reader independently.
 
 ### Character Overview
 

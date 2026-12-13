@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { isDeepStrictEqual } from 'node:util';
 import { productArrivals } from './arrival-budget.js';
 import { requireBookReceipt } from './mixed-create-receipts.mjs';
-import { capturePublicationBirths } from './mixed-publication-births.mjs';
+import { capturePublicationBirths, publicationHeadMap } from './mixed-publication-births.mjs';
 import { hasCurrentSubjectEvidence } from './search-evidence.js';
 
 const sha256 = (data) => createHash('sha256').update(data).digest('hex');
@@ -267,12 +267,9 @@ async function audit(db, before, report, { key, actorId, origin, prefix, consume
   };
 }
 
-async function main([beforePath, reportPath, ...extra]) {
-  const { PRODUCT_FIXTURE: file, KERNEL_URL: origin, KERNEL_SEARCH_PREFIX: prefix } = process.env;
-  const { productCommandKey } = await import('./product-journeys.mjs');
+export async function preparePublicationAudit(beforePath, origin, { blockId, accounts }, commandKey) {
+  const prefix = process.env.KERNEL_SEARCH_PREFIX;
   const consumers = await import('../../services/kernel/src/search/consumer-name.ts');
-  check(beforePath && reportPath && !extra.length, 'use product-publication.mjs before.json report.json');
-  check(file && !(statSync(file).mode & 0o077), 'private fixture required');
   check(
     /^http:\/\/127\.0\.0\.1:\d+$/.test(origin) &&
       new URL(origin).origin === origin &&
@@ -280,31 +277,49 @@ async function main([beforePath, reportPath, ...extra]) {
       consumers.isAdmittedSearchPrefix(prefix),
     'local Kernel and Search prefix required',
   );
-  const { blockId, accounts } = JSON.parse(readFileSync(file, 'utf8'));
-  const key = productCommandKey(blockId, 'create', 0);
-  const before = readFileSync(beforePath),
-    report = readFileSync(reportPath);
+  const key = commandKey(blockId, 'create', 0);
+  const before = readFileSync(beforePath);
+  const cut = JSON.parse(before);
+  publicationHeadMap(cut);
+  check(cut.readFinishedMs <= Date.now(), 'invalid opening cut');
   const { Client } = createRequire(new URL('../../services/kernel/package.json', import.meta.url))('pg');
-  const db = new Client({
-    application_name: 'product-publication',
-    options: '-c default_transaction_read_only=on',
-    statement_timeout: 3000,
-    connectionTimeoutMillis: 3000,
-  });
-  await db.connect();
-  try {
-    const result = await audit(db, JSON.parse(before), JSON.parse(report), {
-      key,
-      actorId: accounts[0].id,
-      origin,
-      prefix,
-      consumers,
+  return async (report) => {
+    const db = new Client({
+      application_name: 'product-publication',
+      options: '-c default_transaction_read_only=on',
+      statement_timeout: 3000,
+      connectionTimeoutMillis: 3000,
     });
-    console.log(JSON.stringify({ beforeSha256: sha256(before), reportSha256: sha256(report), ...result }));
-    if (!result.complete) process.exitCode = 1;
-  } finally {
-    await db.end();
-  }
+    await db.connect();
+    try {
+      const result = await audit(db, cut, JSON.parse(report), {
+        key,
+        actorId: accounts[0].id,
+        origin,
+        prefix,
+        consumers,
+      });
+      return { beforeSha256: sha256(before), reportSha256: sha256(report), ...result };
+    } finally {
+      await db.end();
+    }
+  };
+}
+
+async function main([beforePath, reportPath, ...extra]) {
+  const { PRODUCT_FIXTURE: file, KERNEL_URL: origin } = process.env;
+  const { productCommandKey } = await import('./product-journeys.mjs');
+  check(beforePath && reportPath && !extra.length, 'use product-publication.mjs before.json report.json');
+  check(file && !(statSync(file).mode & 0o077), 'private fixture required');
+  const observe = await preparePublicationAudit(
+    beforePath,
+    origin,
+    JSON.parse(readFileSync(file, 'utf8')),
+    productCommandKey,
+  );
+  const result = await observe(readFileSync(reportPath));
+  console.log(JSON.stringify(result));
+  if (!result.complete) process.exitCode = 1;
 }
 
 if (import.meta.main) {
