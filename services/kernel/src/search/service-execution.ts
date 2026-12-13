@@ -1468,20 +1468,19 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         admitted && containsCalendarRange(admitted)
           ? await indexRequest(() => readSubjectCalendarQueryFormat(client, prefix, generation))
           : undefined;
-      const directKeyword = terminalKeywordOperand(admitted as FilterDocument | undefined);
-      const terminalKeyword =
+      const directKeyword =
         text?.kind === 'term' &&
         (sort === 'id' || sort === 'name') &&
         !hitOptions.properties &&
         !hitOptions.descriptions &&
         spoilerThreshold === undefined &&
-        !request.cursor &&
         !geo &&
         !readContext?.savedCollection &&
         !preparedScope &&
         !rating
-          ? directKeyword
+          ? terminalKeywordOperand(admitted as FilterDocument | undefined)
           : undefined;
+      const terminalKeyword = !request.cursor && directKeyword;
       const canReadTerminal =
         !geo &&
         !request.cursor &&
@@ -1674,7 +1673,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
           }),
         );
         if (
-          completeKeywords &&
+          directKeyword &&
           (textRejected ||
             relationRejected ||
             !outcomes ||

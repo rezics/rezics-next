@@ -109,7 +109,9 @@ export async function prepareTerminalSubjectWindow(
     ? undefined
     : (capture.filter ??
       (capture.filterDocument && compileFilter(capture.filterDocument, { prefix: 'f', relationOverflow: true }).query));
-  const size = domain + 1;
+  // A tag window has to recheck all originals, so the first excess hit already
+  // rules out this path. Leave larger windows with retained preparation.
+  const size = (keyword ? slots : domain) + 1;
   const ranked = {
     bool: {
       must: evidence.query,
@@ -166,7 +168,7 @@ export async function prepareTerminalSubjectWindow(
         !(await posting.close())
       )
         throw new SearchUnavailableError('Terminal reader changed');
-      if (raw.length > domain) return;
+      if (raw.length >= size) return;
       const selected = raw.flatMap(terminalMatchedHit);
       if (selected.length > slots || (keyword && selected.length !== raw.length)) return;
       const matches = readSubjectMatchEvidencePage(selected, evidence);

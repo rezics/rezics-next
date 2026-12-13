@@ -170,7 +170,7 @@ export function beginTerminalEditionPopulation(pool: Pool, scope: Population, or
   return beginPopulation(pool, scope, originals);
 }
 
-/** Only Search's complete, independently anchored Book NAME window may prove a settled withdrawal. */
+/** Search supplies every independently anchored Book NAME key on both observations. */
 export function beginTerminalBookPopulation(pool: Pool, scope: Population, originals: readonly string[]) {
   if (originals.length > 32 || scope.purpose !== 'search') return;
   return beginPopulation(pool, scope, originals, true);

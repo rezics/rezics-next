@@ -18,7 +18,7 @@ export function preparedCataloguePlan(plan: PublicCanonicalCaptureInput) {
     return;
   let type: string | undefined;
   let keyword: string | undefined;
-  let predicate = false;
+
   for (const node of walkFilter(plan.filterDocument)) {
     if ('and' in node) continue;
     if ('type' in node) {
@@ -27,7 +27,7 @@ export function preparedCataloguePlan(plan: PublicCanonicalCaptureInput) {
       continue;
     }
     if (!('statement' in node) || node.statement.qualifiers) return;
-    predicate = true;
+
     const leaf = node.statement;
     if ('in' in leaf) {
       if (leaf.inverse || leaf.concept) return;
@@ -35,7 +35,7 @@ export function preparedCataloguePlan(plan: PublicCanonicalCaptureInput) {
         keyword ??= leaf.in[0];
     }
   }
-  if (!type || !predicate) return;
+  if (!type || !keyword) return;
   return { slots: plan.pageSize, keyword: type === 'schema:Book' ? keyword : undefined };
 }
 

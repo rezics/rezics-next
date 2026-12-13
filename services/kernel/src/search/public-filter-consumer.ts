@@ -3456,11 +3456,11 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         !legacy && !publication && work.bootstrap.coveragePublication && config.source.readPublicFilterSubjectIdentities
           ? preparedCataloguePlan(plan)
           : undefined;
-      // A single durable append can retain more raw overflow candidates than the
-      // ready reader can inspect. Its two reads and 2s+2 serving budget stay intact.
+      // Cap the single foreground append at the direct candidate allowance even
+      // when a background step could absorb more. Serving still has its own 2s+2 cap.
       const batchSize =
-        direct && !catalogue && 'pageSize' in plan && plan.pageSize !== undefined
-          ? Math.min(PUBLIC_FILTER_PREPARATION_BATCH_SIZE, 2 * plan.pageSize + 2)
+        direct && 'pageSize' in plan && plan.pageSize !== undefined
+          ? Math.min(PUBLIC_FILTER_PREPARATION_BATCH_SIZE, catalogue ? 6 * plan.pageSize + 3 : 2 * plan.pageSize + 2)
           : PUBLIC_FILTER_PREPARATION_BATCH_SIZE;
       if (!legacy && (work.prepared !== undefined || work.preparedRows !== undefined))
         throw new ConsumerFailure('observation_lost');
