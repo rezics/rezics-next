@@ -157,6 +157,8 @@ async function searchableWithin60Seconds(
     expect(elapsed).toBeLessThanOrEqual(60_000);
     if (response.status === 200) {
       const page = searchPage(response, 2);
+      // Only additions have a freshness grace. A successful stale page after a hide is a breach.
+      if (recovery) expect(page.ids).toEqual(expected);
       if (JSON.stringify(page.ids) === JSON.stringify(expected)) {
         expect(page.next).toBeNull();
         if (recovery) {

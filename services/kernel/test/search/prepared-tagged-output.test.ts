@@ -50,6 +50,51 @@ test('a prepared Book conjunction removes only revalidated absences and keeps ra
   expect(await select(false)).toEqual(positions);
 });
 
+test('a live negative keyword needs proved absence even when no indexed tag or overflow marker exists', async () => {
+  const id = Bun.randomUUIDv7();
+  const keyword = Bun.randomUUIDv7();
+  const hit: Hit = { id, partition: partitionOf(routeOf(id)!), securityRevision: 1, matched: [] };
+  const book: IndexedSubject = {
+    id,
+    type: 'schema:Book',
+    visibility: 'visible',
+    redirect: null,
+    securityRevision: 1,
+    labels: [],
+    aliases: [],
+    descriptions: [],
+    statements: [],
+  };
+  for (const answer of [true, false, 'not_proven'] as const) {
+    let probes = 0;
+    const source: SubjectSource = {
+      async read(partition) {
+        return { partition, position: 1n, subjects: [book] };
+      },
+      async count() {
+        return { position: 1n, count: 1 };
+      },
+      async matchRelationFacets(partition, requests) {
+        expect(partition).toBe(hit.partition);
+        expect(requests).toEqual([{ subject: id, property: 'schema:keywords', value: keyword, proveAbsence: true }]);
+        probes++;
+        return [answer];
+      },
+    };
+    const result = await checkHits(source, [hit], new Map(), {
+      filter: { not: { statement: { property: 'schema:keywords', in: [keyword] } } },
+      relationProperties: ['schema:keywords'],
+      includeOutcomes: true,
+      allowDefiniteRelationNonmatches: true,
+      requireLiveKeyword: true,
+    });
+    expect(probes).toBe(1);
+    expect(result.passed.map(({ hit }) => hit.id)).toEqual(answer === false ? [id] : []);
+    expect(result.outcomes).toEqual([answer === 'not_proven' ? 'not_proven' : !answer]);
+    expect(!!result.relationRejected).toBe(answer === 'not_proven');
+  }
+});
+
 const RAW = 670;
 const REJECTED = 650;
 const PAGE = 20;
