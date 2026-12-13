@@ -91,6 +91,26 @@ test('a live negative keyword needs proved absence even when no indexed tag or o
     expect(result.passed.map(({ hit }) => hit.id)).toEqual(answer === false ? [id] : []);
     expect(result.outcomes).toEqual([answer === 'not_proven' ? 'not_proven' : !answer]);
     expect(!!result.relationRejected).toBe(answer === 'not_proven');
+    if (answer === false) {
+      // A proved absence matches the negative. Losing its source position before
+      // the second read must reject the page, never return an empty collection.
+      let position = 1n;
+      const changing = {
+        ...source,
+        async read(partition: number) {
+          return { partition, position: position++, subjects: [book] };
+        },
+      };
+      await expect(
+        checkHits(changing, [hit], new Map(), {
+          filter: { not: { statement: { property: 'schema:keywords', in: [keyword] } } },
+          relationProperties: ['schema:keywords'],
+          allowDefiniteRelationNonmatches: true,
+          requireLiveKeyword: true,
+          requireStablePage: true,
+        }),
+      ).rejects.toThrow('index_not_ready');
+    }
   }
 });
 
