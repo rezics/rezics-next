@@ -6,6 +6,7 @@ import {
   listPrivateFiles,
   uploadPrivateFileChunk,
   type PrivateFileInput,
+  type PrivateFileSnapshot,
 } from '../src/index.ts';
 import { recordingClient } from './recording-client.ts';
 
@@ -19,7 +20,13 @@ const input: PrivateFileInput = {
   bytes: 3,
   sha256: 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
 };
-const current = { ...input, generation: 2, createdAt: '2026-12-01T01:02:03Z', state: 'complete', nextChunk: 1 };
+const current: PrivateFileSnapshot = {
+  ...input,
+  generation: 2,
+  createdAt: '2026-12-01T01:02:03Z',
+  state: 'complete',
+  nextChunk: 1,
+};
 const path = `https://kernel.test/v1/accounts/${account}/private-files/${input.snapshotId}`;
 
 function fixture(replies: unknown[]) {
@@ -91,7 +98,9 @@ test('local saves round-trip in mixed inventory and cannot carry a world ID', as
     inventory,
     { ...inventory, snapshots: [{ ...copy, worldId: 'unexpected' }, current] },
   ]);
-  await expect(beginPrivateFile(client, account, { ...local, worldId: 'world' })).rejects.toMatchObject({ status: 400 });
+  await expect(beginPrivateFile(client, account, { ...local, worldId: 'world' })).rejects.toMatchObject({
+    status: 400,
+  });
   expect(requests).toHaveLength(0);
   expect(await beginPrivateFile(client, account, local)).toEqual(copy);
   expect(await listPrivateFiles(client, account)).toEqual(inventory);
