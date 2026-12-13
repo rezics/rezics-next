@@ -134,10 +134,11 @@ an individual change or substitute for the seven-family mix.
 The [native block](../../../scripts/performance/README.md#native-diagnostic) ran on C at
 `01c2ec9d6f7da`. Each arm used one listener, 32 Normal permits and 40 data connections.
 Each rate restored the same sealed population in the order shared, 8 Search, 8 Search, shared.
-A separate client schedules 100 originals per arm with up to 32 in flight and a one-interval dispatch
-window. Each rate uses a new seed. The file failed and the runner repeated it in isolation. Keep the
-two attempts separate, excluding duplicated output from the failure report. Neither uses the later
-experimental Subject property enrollment.
+A separate client scheduled 100 originals per arm with up to 32 in flight and a one-interval dispatch
+window. Each rate used a new seed. The file failed and the runner repeated it in isolation. The
+[24 individual blocks](models/product_blocks.csv) exclude echoed failure reports and preserve arm
+order, completions by family, issued failures, milestones, maintenance and drain. Neither attempt
+used the later experimental Subject property enrollment.
 
 Each row combines the two arms of one policy at one rate. All 200 originals count. **Complete**
 requires a correct result by five seconds from the planned arrival, including any required follow-up
@@ -173,11 +174,17 @@ the final observations. These samples cannot establish the cause of the stalls o
 
 The second attempt dispatched 723 of 1,200 originals and completed 634. Of 89 issued failures, 84 were
 forum 503s, three failed the signed thread checks and one ordinary search returned 409.
-One Global Character Overview failed its discussion check despite a 200 response for that child. At 20/s only nine forums and seven Global views met their first deadlines.
+One Global Character Overview failed its discussion check despite a 200 response for that child.
+At 20/s only nine forums and seven Global views met their first deadlines.
 No inherited or pinned visit met 100 ms. Across the two higher rates only one chapter met an
 early milestone. All 12 receipts, both publisher proofs per birth and all 12 continuations through
 Detail succeeded. The separate Discovery guest received 503 on the third arm at 120/s. Its block
 drained in 27.4 seconds. The other eleven drained within 0.35 seconds.
+
+Across both attempts, the guest Discovery response arrived 8,111–8,188 ms after the write attempt.
+The held readers waited 8,420–9,764 ms after the first page, then took 52–112 ms from resumption
+through Detail. Three visits lacked independent confirmation of discovery between pages. Count
+21 of 24 verified crossings even though all 24 returned the expected second page and Detail.
 
 At 60/s the split changed complete visits from 70 to 66 in the first attempt, then from 67 to 84
 in the second. At 120/s just 141 of 400 arrivals started in each attempt. Even making every issued
