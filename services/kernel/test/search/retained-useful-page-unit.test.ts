@@ -422,54 +422,60 @@ test('a continuation spends the remaining root allowance without resetting round
   expect(page.rounds).toBe(2);
 });
 
-test('a spent continuation reads only an actual captured prepared replacement', async () => {
-  const replacement: PublicFilterQueriedObservation = {
-    consumer: { ...consumer, readDefinition: 'successor-definition', projectionGeneration: 'successor-definition' },
-    snapshot: { kind: 'prepared', observation: 'replacement', build: 'replacement-build', generation: 2n },
-  };
-  const requests: unknown[] = [];
-  const base = operations();
-  const native = operations({
-    capture: async ({ plan: captured, snapshot, predecessor }) => {
-      expect(snapshot).toBe('prepared');
-      expect(captured.after).toEqual([4]);
-      expect(predecessor).toEqual(consumer);
-      return { status: 'captured', queried: replacement, predecessor: predecessor!, repair, cost };
-    },
-    query: async (observation, ctx, refill) => {
-      requests.push({ observation, refill });
-      const result = await base.query(observation, ctx, refill);
-      if (result.status !== 'queried') throw new Error('Test query was unavailable');
-      return { ...result, queried: replacement };
-    },
-    readStatus: async () => ({
-      status: 'observed',
-      queried: replacement,
-      covered: { observation: 'replacement-cut' },
-      pending: [],
-      changed: [],
-      blocking: [],
-      cost,
-    }),
-  });
-  const read = await readPublicSearchPage({
-    operations: native,
-    plan: { ...plan, after: [4] },
-    context: context(),
-    check,
-    canonicalId: (id) => id,
-    continuation: {
-      queried,
-      repair,
-      window: { execution: 'spent', consumed: 1 },
-      work: { candidates: 4, rounds: 2 },
-      frontier: { after: [4] },
-    },
-  });
-  expect(read.page.status).toBe('exhausted');
-  expect(requests).toEqual([{ observation: replacement, refill: undefined }]);
-  await read.finalize();
-});
+test.each([
+  { pageSize: 1, candidates: 4, rounds: 2 },
+  { pageSize: 2, candidates: 5, rounds: 1 },
+])(
+  'a prepared continuation with no full page budget uses a bound replacement (%o)',
+  async ({ pageSize, candidates, rounds }) => {
+    const replacement: PublicFilterQueriedObservation = {
+      consumer: { ...consumer, readDefinition: 'successor-definition', projectionGeneration: 'successor-definition' },
+      snapshot: { kind: 'prepared', observation: 'replacement', build: 'replacement-build', generation: 2n },
+    };
+    const requests: unknown[] = [];
+    const base = operations();
+    const native = operations({
+      capture: async ({ plan: captured, snapshot, predecessor }) => {
+        expect(snapshot).toBe('prepared');
+        expect(captured.after).toEqual([4]);
+        expect(predecessor).toEqual(consumer);
+        return { status: 'captured', queried: replacement, predecessor: predecessor!, repair, cost };
+      },
+      query: async (observation, ctx, refill) => {
+        requests.push({ observation, refill });
+        const result = await base.query(observation, ctx, refill);
+        if (result.status !== 'queried') throw new Error('Test query was unavailable');
+        return { ...result, queried: replacement };
+      },
+      readStatus: async () => ({
+        status: 'observed',
+        queried: replacement,
+        covered: { observation: 'replacement-cut' },
+        pending: [],
+        changed: [],
+        blocking: [],
+        cost,
+      }),
+    });
+    const read = await readPublicSearchPage({
+      operations: native,
+      plan: { ...plan, after: [4], pageSize, size: 2 * pageSize + 1 },
+      context: context(),
+      check,
+      canonicalId: (id) => id,
+      continuation: {
+        queried,
+        repair,
+        window: { execution: 'spent', consumed: pageSize },
+        work: { candidates, rounds },
+        frontier: { after: [4] },
+      },
+    });
+    expect(read.page.status).toBe('exhausted');
+    expect(requests).toEqual([{ observation: replacement, refill: undefined }]);
+    await read.finalize();
+  },
+);
 
 test('a spent root rejects a changed frontier before capture and an unbound successor before query', async () => {
   const continuation = {

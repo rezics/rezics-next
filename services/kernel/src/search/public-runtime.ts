@@ -1426,7 +1426,10 @@ export async function readPublicSearchPage<T>(options: {
       previous.work.candidates > candidateLimit
     )
       throw new RangeError('Invalid retained Search allowance');
-    if (previous.work.rounds === roundLimit || previous.work.candidates === candidateLimit) {
+    // A partial prepared refill would consume the last usable execution without enough
+    // slots to fill this page or prove EOF. Reserve the signed successor before dispatch.
+    const remaining = candidateLimit - previous.work.candidates;
+    if (previous.work.rounds === roundLimit || !remaining || (prepared && remaining < limit)) {
       // No current root or dispatch exists yet. A spent prior continuation can
       // select only an actual prepared replacement, with its own native enrollment;
       // it cannot reset a live root or rewrite the previous observation's cut.

@@ -128,6 +128,21 @@ async function searchableWithin60Seconds(started: number, text: string, filter: 
       limit: 2,
     });
     const elapsed = performance.now() - started;
+    if (elapsed > 60_000) {
+      const { rows } = await fixture.inspect(
+        `SELECT b.state, b.coverage_after AS enrolled, count(s.step)::integer AS steps,
+                max(s.verified_ordinal) AS verified, max(s.ack_after) AS acknowledged
+           FROM search.public_filter_registration r
+           JOIN semantic.public_filter_bootstrap b ON (b.partition_no,b.bootstrap)=
+             (r.partition_no,substring(r.consumer_bootstrap from 3)::uuid)
+           LEFT JOIN semantic.public_filter_repair_step s ON (s.partition_no,s.bootstrap)=(b.partition_no,b.bootstrap)
+          WHERE r.partition_no=0 AND r.physical_target LIKE $1 AND r.state='active'
+            AND b.publication_job IS NULL AND b.coverage_publication IS NULL
+          GROUP BY b.bootstrap,b.state,b.coverage_after LIMIT 8`,
+        [fixture.search!.indexPrefix + 'subjects-g%'],
+      );
+      console.info('Catalogue recovery', JSON.stringify({ elapsed, rows }));
+    }
     expect(elapsed).toBeLessThanOrEqual(60_000);
     if (response.status === 200) {
       const page = searchPage(response, 2);
@@ -363,6 +378,13 @@ test('privacy reduction has no ordinary freshness grace for positive negative or
     subjects.push(subject);
   }
   await population.base.catchUp(subjects);
+  // A matching title can predate the keyword adoption. Check the actual publisher
+  // before requiring the two ordinary positive pages that precede withdrawal.
+  const readyBy = Date.now() + 60_000;
+  while ((await fixture.search!.freshness()).behind !== 0) {
+    assert(Date.now() < readyBy, 'Keyword adoptions did not reach the active Subject index');
+    await Bun.sleep(100);
+  }
   const positive: FilterDocument = { statement: { property: 'schema:keywords', in: [harem.id] } };
   const cursors = new Map<DiscoveryPersona, string>();
   for (const persona of ['anonymous', 'editor'] as const) {

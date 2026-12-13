@@ -78,7 +78,9 @@ continuation retains the actual execution/consumed locator within its existing b
 replace final `readStatus` authorization. No raw frontier or new authority is public.
 
 A signed Subject continuation that has spent its original allowance can start a prepared capture at its retained
-keyset and rating phase. The successor has its own observation and allowance. Search can change the read-definition
+keyset and rating phase. A prepared continuation with fewer remaining candidate slots than the requested page
+also takes this path before dispatch. A partial read could advance the only usable execution without delivering
+a page. A sufficient remainder still uses the original observation. The successor has its own observation and allowance. Search can change the read-definition
 and corresponding projection generation only after Source resolves the predecessor and verifies the same source,
 meaning, dependencies, predicate and order. The physical target, incarnation and consumer generation must match.
 
