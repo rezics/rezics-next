@@ -153,6 +153,65 @@ test('a live negative keyword needs proved absence even when no indexed tag or o
   }
 });
 
+test('a current catalogue can confirm a moved home only at the same owner, closing position and full contents', async () => {
+  const id = Bun.randomUUIDv7();
+  const tag = Bun.randomUUIDv7();
+  const partition = partitionOf(routeOf(id)!);
+  const hit: Hit = { id, partition, securityRevision: 1, matched: [] };
+  const book: IndexedSubject = {
+    id,
+    type: 'schema:Recipe',
+    visibility: 'visible',
+    redirect: null,
+    securityRevision: 1,
+    labels: [],
+    aliases: [],
+    descriptions: [],
+    statements: [],
+  };
+  for (const change of ['progress', 'fact', 'owner', 'position', 'relation'] as const) {
+    let reads = 0;
+    let closed = false;
+    const source: SubjectSource = {
+      async read() {
+        reads++;
+        if (reads === 1) return { partition, position: 1n, epoch: 3, subjects: [book] };
+        return {
+          partition,
+          position: change === 'position' ? 3n : 2n,
+          epoch: change === 'owner' ? 4 : 3,
+          subjects: [change === 'fact' ? { ...book, labels: [{ language: 'en', value: 'Changed' }] } : book],
+        };
+      },
+      async count() {
+        return { position: 1n, count: 1 };
+      },
+      async prepareRelationFacets() {
+        return {
+          bounds: [],
+          match: async () => [true],
+          revalidate: async () => {
+            closed = true;
+            return change !== 'relation';
+          },
+        };
+      },
+      async readAnchors() {
+        return new Map([[partition, { partition, position: 2n, epoch: 3, subjects: [book] }]]);
+      },
+    };
+    const result = checkHits(source, [hit], new Map(), {
+      filter: { statement: { property: 'schema:keywords', in: [tag] } },
+      relationProperties: ['schema:keywords'],
+      requireStablePage: true,
+    });
+    if (change === 'progress') expect((await result).passed.map(({ hit }) => hit.id)).toEqual([id]);
+    else await expect(result).rejects.toThrow('index_not_ready');
+    if (change === 'progress' || change === 'relation') expect(closed).toBe(true);
+    expect(reads).toBe(2);
+  }
+});
+
 const RAW = 670;
 const REJECTED = 650;
 const PAGE = 20;
