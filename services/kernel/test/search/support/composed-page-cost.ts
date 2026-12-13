@@ -192,7 +192,8 @@ export function observeComposedReads(runtime: DefaultPublicFilterRuntime): Defau
       const operations = { ...bound.operations };
       installPublicFilterCoveragePage(operations, (context, initial) => {
         const page = openPublicFilterCoveragePage(bound.operations, context, initial);
-        trace.coverage = page.captureWitness?.()?.stage;
+        const witness = page.captureWitness?.();
+        if (witness) trace.coverage = witness.stage;
         return {
           ...page,
           async finish() {

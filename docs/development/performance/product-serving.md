@@ -229,6 +229,29 @@ enrollment needs at least 256 turns at 16 homes per turn. Avoiding even one such
 pay for the extra cold turns by count. The turns have different costs. This comparison excludes
 ongoing updates and cannot establish a net saving of CPU or connection time.
 
+At `6c4481b33c3b9` on C and `84663a8d96fd9` on B, the five-property trial passed four of
+the same six cases in each run. The two healthy edits passed. Both successful catalogue visits
+fit on one page. The B run checked the active publication's five keys and observed the native
+capture before cleanup. Counting surviving bootstraps after exhaustion had missed both attachments.
+
+| Original anonymous query, two slots | B first capture | Completed result |
+| --- | --- | --- |
+| Over one million words | Published coverage | One exact result and EOF in 311 ms |
+| Light novel and harem | Preparing | 503 before page one |
+| Over one million words, light novel and harem | Published coverage | One exact result and EOF in 297 ms |
+| Vegetarian cooking within thirty minutes | Preparing | 503 before page one |
+
+The change from three to four passes across revisions and hosts is descriptive. Neither run
+estimates a latency distribution. Both multi-page visits failed before a cursor existed. The five
+keys were present, but the two unfinished captures do not establish whether they attached.
+Adding more keys would not remove their need for a usable first page.
+
+Separately, the prepared [continuation](../../../services/kernel/src/search/public-filter-consumer-contract.md)
+at `1f21ab9254127` on A kept its consumed prefix when fewer than two candidate slots remained.
+The 71-Subject sparse case returned all seven matches on four ordered pages without restarting.
+The withdrawal case still returned zero of two expected results **before** the hide, even after
+reported publisher lag reached zero. This supplies no post-hide cursor evidence.
+
 The catalogue now prepares its own public subjects. The previous setup at `ad40127964690`
 failed while recording personal progress (409) before any of those catalogue queries ran.
 Keep the full Library sources and duplicate occurrences mandatory for the curated and Zone cases.
@@ -241,6 +264,23 @@ the query missed its 60-second recovery bound (60,027 ms). Later text probes did
 Scenarios that failed common setup supply no independent withdrawal evidence. In the separate
 `891ad28a78d61` run the two healthy edits passed, but sparse continuation returned a restart and
 the initial privacy query returned zero of two expected results.
+
+In the five-property [withdrawal case](../../../services/kernel/test/search/freshness-recovery-user-cases.test.ts)
+at `d9b1e0bf4910a` on C, the server correctly withheld the in-flight response after the hide. At 60,014 ms the
+new visit still had no usable page. The private bootstrap had enrolled 4,096 homes and reached
+verified ordinal 202 across 202 steps. Its largest ACK prefix was zero. This snapshot distinguishes
+enrollment from completion. It does not show whether verification had reached its terminal step
+or why the ACK had not advanced. Four later cases shared one failed setup and add no independent
+evidence.
+
+**Stop widening the catalogue as a capacity proposal.** Keep the experiment disabled.
+A design that repeats enrollment per query after a single withdrawal has not removed the
+critical work. Do not raise the turn budget or enable a general PIT shortcut on this evidence.
+The next candidate must maintain the changed homes once per publication, including all
+affected foreign references. Compare several distinct filters at the same withdrawal. Require
+current refusal while paused, recovery within 60 seconds after resumption, complete ordered
+pages for both fresh and continued visits and a measured bound on additional work per filter.
+Any unproved dependency must still withhold the result. Do not extrapolate from warm text reads.
 
 Keep the retained preparation, crash and expiry checks open. At `149bfd5156650` the capture charged
 13 frontier writes against a limit of one. Establish the cost per delivery as well as the aggregate
