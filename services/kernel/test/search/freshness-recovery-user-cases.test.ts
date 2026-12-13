@@ -827,8 +827,9 @@ test('SIGKILL preserves the same retained native prepared results consumed front
     // cannot pass this case, nor can a diagnostic settled job stand in for it.
     expect(bound.capture.status).toBe('captured');
     assert(bound.capture.status === 'captured');
-    preparationCost(bound.capture.cost);
     const captured = bound.capture;
+    // Preserve the original capture charge even after the child restarts.
+    const captureCost = { ...captured.cost };
     expect(captured.queried.snapshot.kind).toBe('prepared');
     const first = await bound.operations.query(captured.queried, context());
     expect(first.status).toBe('queried');
@@ -945,6 +946,8 @@ test('SIGKILL preserves the same retained native prepared results consumed front
       await Bun.sleep(25);
     }
     await resumed.closeObservation(first.queried, context());
+    // An over-budget capture must still fail, after exercising actual crash recovery.
+    preparationCost(captureCost);
   } finally {
     await resumed?.close();
     await operations?.close();
