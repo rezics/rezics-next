@@ -148,8 +148,7 @@ function discussionPath(realmId: string, sort: Sort, limit = 1, cursor?: string)
 async function listing(realm: Realm, sort: Sort, actor: Account | null, cursor?: string) {
   const page = await json<DiscussionPage>(await get(discussionPath(realm.realmId, sort, 1, cursor), actor));
   expect(page.placeId).toBe(realm.realmId);
-  for (const thread of page.threads)
-    expect(thread).toMatchObject({ placeId: realm.realmId, kind: 'discussion' });
+  for (const thread of page.threads) expect(thread).toMatchObject({ placeId: realm.realmId, kind: 'discussion' });
   expect(page.next === null || typeof page.next === 'string').toBe(true);
   expect(page.threads.length).toBeLessThanOrEqual(1);
   if (sort === 'active' || sort === 'hot') {
