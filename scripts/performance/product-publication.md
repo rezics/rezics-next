@@ -62,7 +62,11 @@ uses digests for input files, Book, receipt, birth evidence and publisher target
   restore a failed user visit. An unissued write, absent birth or unmatched receipt leaves publication unproved.
   The collector refuses incomplete ranges, competing Book births, more than 4,096 positions or 16,384 events.
 * **Publishers.** Require the same single qualified native registration around the guest reads for each family.
-  The closing snapshot reports Subject writer and Discovery copy settlement separately from each consumer's
+  For Subject, pin the active unfenced publication job, pass, physical index and native incarnation.
+  Require the registration's target and incarnation to agree, then derive the checkpoint name with the
+  worker's consumer function. The default publisher does not issue legacy index coverage certificates.
+  For Discovery, pin the active generation, index UUID and allocation. The closing snapshot reports
+  Subject writer and Discovery copy settlement separately from each consumer's
   coverage of the birth. `oldestPendingMs` is the age of the first retained event after that consumer's
   checkpoint on this one home. It may concern another item. Null supplies no pending age. The time brackets
   measure observation age from the receipt statement and the client acknowledgement, when available.

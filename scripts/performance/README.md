@@ -19,10 +19,12 @@ REZICS_PRODUCT_RATE=20,60,120 REZICS_PRODUCT_SEARCH_PERMITS=paired KERNEL_CHECK_
   bun run --cwd services/kernel check --tests-only test/performance/product-block.test.ts
 ```
 
-Each rate has its own seed. Within that rate, run shared, eight reserved Search permits, eight again,
-then shared. Restore a fresh database copy, start the ordinary publisher on a new one-shard Search
-prefix and open a loopback listener for each arm. Hold the identities, signed readers, submitted
-documents and command keys fixed. The two qualifying Books and four negative controls establish
+Each rate has its own seed. Each arm uses one listener, 40 data connections and 32 Normal permits.
+Run shared, eight dedicated to Search, eight again, then shared. Leave bearer and health limits unchanged.
+Restore the sealed database, then let the ordinary worker publish fresh one-shard indexes under a
+new prefix. Wait for the named Book proof, an active unfenced Subject job and current consumer
+checkpoints before capturing the reference. Issue new credentials for the same ten accounts through
+ordinary Auth. Keep the submitted documents and command keys fixed. The two qualifying Books and four negative controls establish
 the expected order before the first query. Require the same evidence and Detail bytes on every restore.
 The fixture's Auth host remains live and serves the verifier's public keys in process.
 
@@ -31,7 +33,8 @@ and scheduled arrivals. Keep the logged scores even when the test fails. The ass
 originals correct within five seconds each, one verified publication with three timely guest observations,
 and the same cursor through Detail. The stricter experience targets are separate. The single publication
 sample begins no earlier than eight seconds after the attempt and never retries a missing result. The
-last drain measures residual effects and links after observation. A zero residual cannot bound peak lag.
+last drain measures residual effects and links after observation. The runner may repeat a failed file
+in isolation. Keep each distinct attempt separate and count identical echoed failure logs only once. A zero residual cannot bound peak lag.
 These cases use the test database settings and a small, repeated population. They do not qualify
 durability or deployment capacity.
 
