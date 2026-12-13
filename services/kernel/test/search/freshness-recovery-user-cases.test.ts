@@ -102,6 +102,34 @@ const words: FilterDocument = {
   ],
 };
 
+let moderationGrant: Promise<void> | undefined;
+function grantModeration() {
+  return (moderationGrant ??= fixture.grant('editor', ['moderation:hide'], GLOBAL_CONTEXT));
+}
+
+// catchUp observes only the quoted title. Enroll the exact filtered plan before establishing
+// the HTTP baseline. The edit and every subsequent disclosure still use the ordinary worker.
+async function prepareFilteredSearch(text: string, filter: FilterDocument, sort: 'id' | 'name') {
+  const native = fixture.search!;
+  const context = { deadline: Date.now() + 15_000 };
+  const plan = { filterDocument: filter, text: parseText(text), sort, size: 5, pageSize: 2 };
+  const request = { plan, snapshot: 'prepared' as const };
+  const bound = await native.bindRequest(request, context);
+  try {
+    let capture = bound.capture;
+    while (capture.status === 'preparing') {
+      assert(Date.now() < context.deadline, 'Filtered Search setup did not finish');
+      const result = await native.repair(capture.repair, context);
+      expect(['progress', 'settled']).toContain(result.status);
+      capture = await bound.operations.capture(request, context);
+    }
+    if (capture.status !== 'captured') throw new Error(`Filtered Search setup failed: ${capture.reason}`);
+    await bound.operations.closeObservation(capture.queried, context);
+  } finally {
+    await bound.operations.close();
+  }
+}
+
 // Elapsed time measures the public outcome; it never supplies an owner timestamp or clock.
 async function searchableWithin60Seconds(started: number, text: string, filter: FilterDocument, expected: string[]) {
   for (;;) {
@@ -130,6 +158,7 @@ test('healthy public word-count edit becomes filterable within sixty seconds thr
   const text = marker('Wordfreshness');
   const subject = await population.base.createSubject('schema:Book', text);
   await population.base.catchUp([subject]);
+  await prepareFilteredSearch(text, words, 'id');
   const before = searchPage(
     await population.request('anonymous', 'POST', '/v1/subjects:search', {
       text,
@@ -158,6 +187,7 @@ test('healthy public harem-tag edit becomes filterable within sixty seconds usin
     and: [{ type: { in: ['schema:Book'] } }, { statement: { property: 'schema:keywords', in: [harem.id] } }],
   };
   await population.base.catchUp([subject]);
+  await prepareFilteredSearch(text, filter, 'id');
   expect(
     searchPage(
       await population.request('anonymous', 'POST', '/v1/subjects:search', {
@@ -217,6 +247,8 @@ async function finishOwnerPage(id: string, expected: string[], first: HttpRespon
 }
 
 test('Alice committed state is reflected on her next OWN read without waiting for public indexing', async () => {
+  // Establish the empty owner's current index before the state commit, never between commit and read.
+  await fixture.prepareOwnerIndex('alice');
   const id = await everything();
   const state = await population.state();
   const read = status(await population.request('alice', 'GET', `/v1/libraryEntries/${state.subject.id}`), 200);
@@ -236,8 +268,9 @@ test('Alice committed state is reflected on her next OWN read without waiting fo
 }, 120_000);
 
 test('Alice label-only support and its removal affect the next OWN read without fabricated state or another owner authority', async () => {
-  const id = await everything();
   const state = await population.state();
+  await fixture.prepareOwnerIndex('alice');
+  const id = await everything();
   const subject = await population.base.createSubject('schema:Book', marker('Supportfreshness'));
   const created = status(
     await population.request('alice', 'POST', '/v1/libraryLabels', { name: 'Fresh support' }, discoveryKey()),
@@ -345,6 +378,7 @@ test('privacy reduction has no ordinary freshness grace for positive negative or
   }
   await population.base.catchUp(subjects);
   const positive: FilterDocument = { statement: { property: 'schema:keywords', in: [harem.id] } };
+  await prepareFilteredSearch(text, positive, 'name');
   const cursors = new Map<DiscoveryPersona, string>();
   for (const persona of ['anonymous', 'editor'] as const) {
     const first = searchPage(
@@ -360,7 +394,7 @@ test('privacy reduction has no ordinary freshness grace for positive negative or
     assert(first.next !== null);
     cursors.set(persona, first.next);
   }
-  await population.base.grant('editor', ['moderation:hide'], GLOBAL_CONTEXT);
+  await grantModeration();
   await population.base.search!.indexing('paused');
   try {
     status(
@@ -398,6 +432,7 @@ test('privacy reduction has no ordinary freshness grace for positive negative or
 }, 120_000);
 
 test('native suspended old bearer remains invalid credentials with invalid-token challenge on freshness consumers', async () => {
+  await fixture.prepareOwnerIndex('alice');
   const own = await everything();
   for (const [method, path, body] of [
     ['POST', '/v1/subjects:search', { filter: words, sort: 'id', limit: 2 }],
@@ -459,6 +494,7 @@ test('public curated membership reflects a healthy released word edit within six
     201,
   );
   await population.base.catchUp([subject]);
+  await fixture.prepareCollectionSource('alice', collection.id);
   const path = `/v1/collections/${collection.id}/members?${new URLSearchParams({
     filter: JSON.stringify(words),
     sort: 'id',
@@ -511,6 +547,7 @@ test('accepted-state filtered owner views reflect the next committed state or tr
     await population.request('alice', 'PUT', `/v1/libraryEntries/${subject.id}`, { state: active.id }, discoveryKey()),
     201,
   );
+  await fixture.prepareOwnerIndex('alice');
   const builtins = status(
     await population.request(
       'alice',
@@ -582,6 +619,15 @@ test('accepted-state filtered owner views reflect the next committed state or tr
   }
 }, 120_000);
 
+let presentationGrant: Promise<void> | undefined;
+function grantPresentation() {
+  return (presentationGrant ??= fixture.grant(
+    'steward',
+    ['presentation:publish', 'presentation:activate'],
+    GLOBAL_CONTEXT,
+  ));
+}
+
 test('configured TypeList uses the native search consumer and exposes a healthy released tag edit within sixty seconds', async () => {
   const { harem } = await population.base.classification();
   const subject = await population.base.createSubject('schema:Book', marker('TypeListfreshness'));
@@ -606,13 +652,13 @@ test('configured TypeList uses the native search consumer and exposes a healthy 
           title: { en: 'Freshness books' },
           types: ['schema:Book'],
           filter,
-          sort: 'id',
+          sort: 'name',
           limit: 2,
         },
       },
     ],
   };
-  await population.base.grant('steward', ['presentation:publish', 'presentation:activate'], GLOBAL_CONTEXT);
+  await grantPresentation();
   const published = status(
     await population.request(
       'steward',
@@ -699,7 +745,7 @@ test('a native privacy reduction after the actual engine response blocks final H
   const subject = await population.base.createSubject('schema:Book', text);
   await population.base.adopt(subject, discoveryStatement('schema:keywords', harem.id));
   await population.base.catchUp([subject]);
-  await population.base.grant('editor', ['moderation:hide'], GLOBAL_CONTEXT);
+  await grantModeration();
   await native.indexing('paused');
   // This is the real PIT transport path used by the native consumer, including
   // prepared-result materialization. The barrier changes only delivery timing.
@@ -956,7 +1002,7 @@ test('a genuine explicit retain expiry releases native work without claiming the
   const expiryText = marker('Retainexpiry');
   const expirySubject = await fixture.createSubject('schema:Book', expiryText);
   await fixture.catchUp([expirySubject]);
-  await fixture.grant('editor', ['moderation:hide'], GLOBAL_CONTEXT);
+  await grantModeration();
   await native.indexing('paused');
   // Different admitted plans produce distinct native jobs; re-retaining one key must not rewrite its expiry.
   try {
@@ -1162,36 +1208,35 @@ async function originalCatalogueInput() {
   const within = (filter: FilterDocument): FilterDocument => ({
     and: [filter, { statement: { property: 'schema:keywords', in: [group.id] } }],
   });
-  const jobs = [
+  // Released labels start with the fixture names. TypeList orders by name, while the
+  // catalogue and Collection requests below explicitly order by ID.
+  const cases = [
     {
       name: 'word count over one million',
       type: 'schema:Book',
       filter: within(filters.words),
-      ids: [books.subjects['B-long'].id],
+      byName: [books.subjects['B-long'].id],
     },
     {
       name: 'light-novel form and harem',
       type: 'schema:Book',
       filter: within(filters.formHarem),
-      ids: ['B-long', 'B-edge', 'B-characters']
-        .map((name) => books.subjects[name as keyof typeof books.subjects].id)
-        .sort(),
+      byName: (['B-characters', 'B-edge', 'B-long'] as const).map((name) => books.subjects[name].id),
     },
     {
       name: 'combined words form and harem',
       type: 'schema:Book',
       filter: within(filters.combined),
-      ids: [books.subjects['B-long'].id],
+      byName: [books.subjects['B-long'].id],
     },
     {
       name: 'vegetarian cooking within thirty minutes',
       type: 'schema:Recipe',
       filter: within(filters.dietTime),
-      ids: ['R-quick', 'R-edge', 'R-cooked', 'R-other-cooked']
-        .map((name) => recipes.subjects[name as keyof typeof recipes.subjects].id)
-        .sort(),
+      byName: (['R-cooked', 'R-edge', 'R-other-cooked', 'R-quick'] as const).map((name) => recipes.subjects[name].id),
     },
   ];
+  const jobs = cases.map((job) => ({ ...job, ids: [...job.byName].sort() }));
   return { sources, curated, books, recipes, subjects, jobs };
 }
 const catalogueInputForRead = () => (catalogueInput ??= originalCatalogueInput());
@@ -1436,6 +1481,13 @@ for (let jobIndex = 0; jobIndex < 4; jobIndex++) {
   }, 120_000);
 }
 
+let zoneSetup: Promise<void> | undefined;
+function enableZoneSources() {
+  return (zoneSetup ??= fixture
+    .grant('editor', ['zone:create'], GLOBAL_CONTEXT)
+    .then(() => fixture.setup.openFeatures(['zone_sources'])));
+}
+
 function originalListDocument(filter: FilterDocument, type: string): CompositionDocument {
   return {
     root: { props: {} },
@@ -1447,7 +1499,7 @@ function originalListDocument(filter: FilterDocument, type: string): Composition
           title: { en: 'Original discovery outcome' },
           types: [type],
           filter,
-          sort: 'id',
+          sort: 'name',
           limit: 2,
         },
       },
@@ -1472,8 +1524,7 @@ for (let jobIndex = 0; jobIndex < 4; jobIndex++) {
     const configuration = structuredClone(bookZone) as ZoneStarter;
     expect(configuration.scope).toContain('book/all');
     configuration.pages = [{ route: '', document }];
-    await fixture.grant('editor', ['zone:create'], GLOBAL_CONTEXT);
-    await fixture.setup.openFeatures(['zone_sources']);
+    await enableZoneSources();
     const created = status(
       await population.request(
         'editor',
@@ -1531,11 +1582,11 @@ for (let jobIndex = 0; jobIndex < 4; jobIndex++) {
       assert(Array.isArray(result.body.subjects));
       ids.push(...result.body.subjects.map((row: { id: string }) => row.id));
       expect(new Set(ids).size).toBe(ids.length);
-      expect(ids).toEqual(job.ids.slice(0, ids.length));
-      expect(ids.length).toBeLessThanOrEqual(job.ids.length);
+      expect(ids).toEqual(job.byName.slice(0, ids.length));
+      expect(ids.length).toBeLessThanOrEqual(job.byName.length);
       assert(result.body.next === null || typeof result.body.next === 'string');
       if (result.body.next === null) {
-        expect(ids).toEqual(job.ids);
+        expect(ids).toEqual(job.byName);
         break;
       }
       expect(result.body.subjects).toHaveLength(2);
@@ -1552,7 +1603,7 @@ for (let jobIndex = 0; jobIndex < 4; jobIndex++) {
     const { jobs, subjects, recipes } = await catalogueInputForRead();
     const job = jobs[jobIndex]!;
     const document = originalListDocument(job.filter, job.type);
-    await fixture.grant('steward', ['presentation:publish', 'presentation:activate'], GLOBAL_CONTEXT);
+    await grantPresentation();
     const published = status(
       await population.request(
         'steward',
@@ -1602,15 +1653,15 @@ for (let jobIndex = 0; jobIndex < 4; jobIndex++) {
       if (result.body.next !== null) expect(result.body.subjects).toHaveLength(2);
       ids.push(...result.body.subjects.map((row: { id: string }) => row.id));
       expect(new Set(ids).size).toBe(ids.length);
-      expect(ids).toEqual(job.ids.slice(0, ids.length));
-      expect(ids.length).toBeLessThanOrEqual(job.ids.length);
+      expect(ids).toEqual(job.byName.slice(0, ids.length));
+      expect(ids.length).toBeLessThanOrEqual(job.byName.length);
       cursor = (result.body.next as string | null) ?? undefined;
       if (cursor) {
         expect(seen.has(cursor)).toBe(false);
         seen.add(cursor);
       }
     } while (cursor);
-    expect(ids).toEqual(job.ids);
+    expect(ids).toEqual(job.byName);
     for (const subject of subjects.filter(({ id }) => job.ids.includes(id))) {
       const disclosed = status(await fixture.read(subject), 200).body.subject as Subject;
       expect(disclosed).toMatchObject({ id: subject.id, type: job.type, release: subject.release });
