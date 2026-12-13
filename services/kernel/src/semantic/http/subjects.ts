@@ -1600,8 +1600,7 @@ function subjectRoutes(
         for (const anchor of result.anchors) session.record(anchor);
         set.headers.etag = `"${result.revision}"`;
         set.headers['cache-control'] = result.private ? 'private, no-store' : 'no-cache';
-        if (pendingDetails && !ordinary && query.context === undefined)
-          closePublicInverseVisit(request, actor, params.id);
+        if (pendingDetails && !ordinary) closePublicInverseVisit(request, actor, params.id, query.context);
         return result.answer as SubjectReadResponse;
       },
     )
@@ -3058,7 +3057,6 @@ function subjectRoutes(
         const inverse =
           pendingDetails &&
           query.property !== undefined &&
-          query.context === undefined &&
           query.cursor === undefined &&
           query.language === undefined &&
           query.filter === undefined &&
@@ -3072,6 +3070,7 @@ function subjectRoutes(
                 query.property,
                 query.limit ?? 20,
                 active.release.properties,
+                query.context,
               )
             : undefined;
         const resource = { route, id: params.id };

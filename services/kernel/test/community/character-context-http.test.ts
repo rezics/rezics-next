@@ -1,4 +1,6 @@
 import { afterAll, expect, test } from 'bun:test';
+import { publicInverseVisit, readPage, type PageRead } from '../../src/presentation/reads.ts';
+import { SESSION_HEADER } from '../../src/http/request.ts';
 import type { Subject } from '../../../../specs/semantic-driver.ts';
 import { ensureAccountAgent } from '../../src/semantic/account-agents.ts';
 import listOutboundLinks from '../../src/semantic/list-outbound-links-by-property.sql';
@@ -22,7 +24,7 @@ afterAll(closeCommunityDrivers);
 test('a fandom can add a local Character relation while another reader has an empty preview open', async () => {
   const driver = await createCommunityDriver();
   const { owner, subjectOwner } = await driver.provision();
-  const { observer } = communityFixtureRuntime();
+  const { observer, system, kernel } = communityFixtureRuntime();
   const { characterId, statementId } = await createCharacterWork(driver, subjectOwner);
   const context = (await adoptCharacter(driver, owner, characterId, 'Community readings')).realm.contextId;
   await selectStatement(driver, characterId, owner, context, statementId);
@@ -119,6 +121,51 @@ test('a fandom can add a local Character relation while another reader has an em
   });
   await settleJourneyEffects();
 
+  // A local-only credit must defeat a group that is still entirely empty on Global.
+  const incomingLinks = async (closingContext?: string) => {
+    const incoming = new Request('https://content.test/v1/pages:read');
+    const visit = publicInverseVisit(target, { kind: 'anonymous' }, incoming, context);
+    const session = { ring: system.tokenKeys, scope: 'anonymous' };
+    const reads: Record<string, PageRead> = {};
+    const properties = ['rezics:sideStoryOf', 'wdt:P144', 'rezics:alternativeVersion', property];
+    for (const [index, name] of properties.entries())
+      reads[name === property ? 'local' : 'peer' + index] = {
+        kind: 'links',
+        id: target,
+        property: name,
+        context,
+        limit: 12,
+      };
+    let calls = 0;
+    const page = await readPage({
+      incoming,
+      session,
+      reads,
+      inverse: { visit, unlikely: () => true },
+      async dispatch(request) {
+        calls++;
+        return kernel.handle(request);
+      },
+    });
+    if (calls === 1) {
+      expect(visit.complete()).toBeFalse();
+      const guard = new Request(incoming);
+      guard.headers.set(SESSION_HEADER, page.session!);
+      const closed = await readPage({
+        incoming: guard,
+        session,
+        reads: { guard: { kind: 'subject', id: target, ...(closingContext && { context: closingContext }) } },
+        dispatch: (request) => visit.dispatch(request, async (child) => kernel.handle(child)),
+      });
+      expect(closed.results.guard!.status).toBe(200);
+      expect(visit.complete()).toBe(closingContext === context);
+    }
+    return { calls, local: page.results.local };
+  };
+  expect(await incomingLinks(context)).toMatchObject({ calls: 1, local: { status: 200, body: { links: [] } } });
+  // The same authorized Subject in Global cannot close a community observation.
+  expect((await incomingLinks()).calls).toBe(1);
+
   // The holder and its relation checks must agree on one authorized snapshot.
   const barrier = observer.hold({ statement: readSlots['~standard'].query.text }, 'after');
   const pending = readCharacter(driver, characterId, null, context);
@@ -147,6 +194,10 @@ test('a fandom can add a local Character relation while another reader has an em
   }
   expect((await pending).statements[property] ?? []).toEqual([]);
   await settleJourneyEffects();
+  expect(await incomingLinks(context)).toMatchObject({
+    calls: 4,
+    local: { status: 200, body: { links: [{ subject: characterId, statement: candidate }] } },
+  });
   for (const actor of [null, owner]) {
     const entry = await readCharacter(driver, characterId, actor, context);
     expect(entry.statements[property]?.map(({ id }) => id)).toEqual([candidate]);

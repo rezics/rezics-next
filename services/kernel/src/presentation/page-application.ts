@@ -933,10 +933,10 @@ async function answerPage(
     !input.stream &&
     !input.draft &&
     !input.account &&
-    !input.context &&
+    (!input.context || input.context.population.kind === 'realm') &&
     !input.board
       ? {
-          visit: publicInverseVisit(input.subject, input.execution.actor, input.execution.request),
+          visit: publicInverseVisit(input.subject, input.execution.actor, input.execution.request, input.context?.id),
           // A type mismatch only predicts an inexpensive probe. Historical
           // inbound keys remain authoritative, even for unexpected targets.
           unlikely(property: string) {

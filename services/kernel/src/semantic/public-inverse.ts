@@ -1,12 +1,14 @@
 import { accessRoot } from '../access/derived-access.ts';
 import { nativePolicyCatalogueForAccess } from '../access/policy-core.ts';
 import { snapshotReadActor, type Access, type Actor } from '../request/access.ts';
+import { GLOBAL_SUBJECT_CONTEXT } from './contract/subject-values.ts';
 import { inPublicStatementScope } from './statement-disclosure.ts';
 
 type Dispatch = (request: Request) => Promise<Response>;
 type Selection = { properties: readonly string[]; limit: number };
 type Offer = {
   subject: string;
+  context: string | undefined;
   selection?: Selection;
   current: (actor: Actor) => boolean;
   observe: () => void;
@@ -29,7 +31,7 @@ function sameViewer(a: Actor, b: Actor): boolean {
 
 /** No header or query parameter can join this operation. Only the exact nested
  * GET and the configured page's separate closing GET can take their own offer. */
-export function publicInverseVisit(subject: string, actor: Actor, incoming: Request) {
+export function publicInverseVisit(subject: string, actor: Actor, incoming: Request, context?: string) {
   const expected = snapshotReadActor(actor);
   const bearer = incoming.headers.get('authorization');
   let changed = false;
@@ -54,6 +56,7 @@ export function publicInverseVisit(subject: string, actor: Actor, incoming: Requ
       [...request.headers.keys()].every((k) => headers.has(k));
     const offer: Offer = {
       subject,
+      context,
       ...(selection
         ? { selection: { limit: selection.limit, properties: Object.freeze([...selection.properties]) } }
         : {}),
@@ -77,6 +80,7 @@ export function publicInverseVisit(subject: string, actor: Actor, incoming: Requ
   };
   return {
     subject,
+    context,
     dispatch,
     use() {
       if (used || changed || !proved) return false;
@@ -85,7 +89,10 @@ export function publicInverseVisit(subject: string, actor: Actor, incoming: Requ
     },
     complete: () =>
       !started ||
-      (!changed && (!used || closed) && sameViewer(expected, actor) && incoming.headers.get('authorization') === bearer),
+      (!changed &&
+        (!used || closed) &&
+        sameViewer(expected, actor) &&
+        incoming.headers.get('authorization') === bearer),
   };
 }
 export type PublicInverseVisit = ReturnType<typeof publicInverseVisit>;
@@ -98,6 +105,7 @@ export function claimPublicInverseSet(
   property: string,
   limit: number,
   definitions: object,
+  context?: string,
 ): Offer | undefined {
   const offer = mounted.get(request);
   if (!offer?.selection) return;
@@ -107,6 +115,7 @@ export function claimPublicInverseSet(
     !offer.current(actor) ||
     !inPublicStatementScope() ||
     offer.subject !== subject ||
+    offer.context !== context ||
     offer.selection.limit !== limit ||
     properties[0] !== property ||
     properties.length !== 4 ||
@@ -120,12 +129,13 @@ export function claimPublicInverseSet(
   return offer;
 }
 
-export function takePublicInverseSet(offer: Offer, subject: string, property: string, limit: number) {
+export function takePublicInverseSet(offer: Offer, subject: string, property: string, limit: number, context: string) {
   const selection = claims.get(offer);
   claims.delete(offer);
   if (
     inPublicStatementScope() &&
     offer.subject === subject &&
+    (offer.context ?? GLOBAL_SUBJECT_CONTEXT) === context &&
     selection?.limit === limit &&
     selection.properties[0] === property
   )
@@ -133,9 +143,10 @@ export function takePublicInverseSet(offer: Offer, subject: string, property: st
 }
 
 /** Called only on native Subject success, after its fresh authorization. */
-export function closePublicInverseVisit(request: Request, actor: Actor, subject: string): void {
+export function closePublicInverseVisit(request: Request, actor: Actor, subject: string, context?: string): void {
   const offer = mounted.get(request);
   if (!offer || offer.selection) return;
   mounted.delete(request);
-  if (offer.subject === subject && inPublicStatementScope() && offer.current(actor)) offer.observe();
+  if (offer.subject === subject && offer.context === context && inPublicStatementScope() && offer.current(actor))
+    offer.observe();
 }

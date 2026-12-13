@@ -96,13 +96,17 @@ for subject, reaction or account identity, and the validated native limit for li
 plan before any dispatch. Dispatch still runs at most four reads at once, forwards only authorization and session
 credentials, retains public statement hydration, and merges all observed session tokens with the caller's token.
 
-A Global Subject Overview already requiring a separate closing Subject read may predeclare four distinct,
+A Global or Realm Subject Overview already requiring a separate closing Subject read may predeclare four distinct,
 equal-size, unfiltered initial inverse properties in one mounted public `subject:read`. The Subject, credentials,
 language, session minimum and deadline are fixed before that operation starts. The operation authenticates,
 resolves every property on the current effective release and waits for coverage before preparing its own check.
-The first raw page and three [ordered range proofs](../semantic/global-empty-inverse-peers.sql) use that same
-authorized snapshot. Only a complete, covered empty set can discharge the four admitted reads. The original
-closing Subject GET checks the same authenticated viewer, current authority and identical body before publication.
+For Global, the first raw page and three [ordered range proofs](../semantic/global-empty-inverse-peers.sql)
+use that same authorized snapshot. For a selected Realm bind the exact Context to all four descriptors,
+the grouped request and the closing Subject. Probe all four ranges on **both** Global and the local layer,
+including suppressed rows that the ordered merge could skip. Observe pending receiver work for the other
+three properties at both native Context checks. A pending peer keeps its own dispatch and failure result.
+Only a complete, covered empty set can discharge the four admitted reads. The original closing Subject GET
+checks the same authenticated viewer, current authority and identical body before publication.
 A type declaration predicts cost only. A present key, missing proof or non-empty response leaves the other
 descriptors on fresh native dispatches. All slots, aliases, session forwarding and absolute deadlines remain.
 

@@ -77,6 +77,7 @@ import listInboundLinksByProperty from './list-inbound-links-by-property.sql';
 import listInboundLinks from './list-inbound-links.sql';
 import { PageCursorError } from './page.ts';
 import {
+  pendingRelationRanges,
   relationReceiverMemberships,
   requireCurrentRelationReceiver,
   requireRelationRanges,
@@ -1464,6 +1465,7 @@ async function currentRelationStatements(
   routeKey: Uint8Array,
   deadline: number,
   range: RelationRange,
+  emptyGroup?: { ranges: readonly RelationRange[]; invalidate: () => void },
 ): Promise<Map<string, Statement>> {
   if (entries.length === 0 && context === GLOBAL_CONTEXT) return new Map();
   const homes = new Set(entries.map((entry) => partitionOf(routeOf(entry.subject)!)));
@@ -1472,6 +1474,9 @@ async function currentRelationStatements(
     async (client) => {
       const { defaults, assertReady } = await relationContext(client, context, range);
       if (assertReady) await assertReady();
+      // Keep each peer's second receiver observation. Pending work invalidates
+      // only the shortcut, leaving the first property's own outcome intact.
+      if (emptyGroup && (await pendingRelationRanges(client, emptyGroup.ranges)).length) emptyGroup.invalidate();
       if (entries.length === 0) return [];
       // Bind every addressed source home on one snapshot before probing current native facts.
       await partitionReadClients(client, [...homes]);
@@ -1755,7 +1760,6 @@ export async function listSubjectLinks(
   }
   const peers =
     options.inverse &&
-    context === GLOBAL_CONTEXT &&
     options.property !== null &&
     options.caughtUp !== undefined &&
     !cursor &&
@@ -1764,8 +1768,9 @@ export async function listSubjectLinks(
     options.type === undefined &&
     !currentReadSnapshot(pool) &&
     !hasQueryAccounting(pool)
-      ? takePublicInverseSet(options.inverse, options.subject, options.property, options.limit)
+      ? takePublicInverseSet(options.inverse, options.subject, options.property, options.limit, context)
       : undefined;
+  const peerRanges = peers?.peers.map((property) => ({ ...range, property })) ?? [];
   let emptyPeers = false;
   let coverage = options.caughtUp ?? (await waitForRelatedSubjectLinks(pool, options.seen, options.subject, deadline));
   const readPage = async (refreshAuthorization = true) => {
@@ -1818,22 +1823,6 @@ export async function listSubjectLinks(
             after_statement: afterStatement,
             page_limit: (options.type ? 4 * options.limit : options.limit) + 1,
           });
-          if (peers && !refreshAuthorization && caughtUp && rows.length === 0) {
-            // The first raw range and each of its predeclared peers are empty
-            // on the same authorized snapshot. Never infer this from display rows.
-            const empty = await globalEmptyInversePeers.run(client, {
-              route,
-              subject_id: options.subject,
-              context_id: GLOBAL_CONTEXT,
-              filter_value: NIL_UUID,
-              after_order: '',
-              after_source: afterSource,
-              after_statement: afterStatement,
-              properties: peers.peers,
-            });
-            emptyPeers =
-              empty.length === peers.peers.length && peers.peers.every((p) => empty.some((row) => row.property === p));
-          }
         } else {
           const projected = (await listInboundLinksByProperty.run(client, {
             context_id: context,
@@ -1877,6 +1866,33 @@ export async function listSubjectLinks(
                   },
                 ],
           );
+        }
+        emptyPeers = false;
+        if (peers && !refreshAuthorization && caughtUp && !rows.length && options.property !== null) {
+          const emptyLayer = async (layer: string, properties: readonly string[]) => {
+            const empty = await globalEmptyInversePeers.run(client, {
+              route,
+              subject_id: options.subject,
+              context_id: layer,
+              filter_value: NIL_UUID,
+              after_order: '',
+              after_source: afterSource,
+              after_statement: afterStatement,
+              properties,
+            });
+            return empty.length === properties.length && properties.every((p) => empty.some((row) => row.property === p));
+          };
+          if (context === GLOBAL_CONTEXT) {
+            emptyPeers = await emptyLayer(GLOBAL_CONTEXT, peers.peers);
+          } else {
+            // The scoped merge can consume suppressed keys and return nothing.
+            // Require physical absence on BOTH layers, even for the first key.
+            const properties = [options.property, ...peers.peers];
+            emptyPeers =
+              !(await pendingRelationRanges(client, peerRanges)).length &&
+              (await emptyLayer(GLOBAL_CONTEXT, properties)) &&
+              (await emptyLayer(context, properties));
+          }
         }
         const privateRows = options.qualifier
           ? []
@@ -2011,7 +2027,17 @@ export async function listSubjectLinks(
     pendingMembers = await pendingMergeSources(pool, snapshot.scannedMembers, deadline);
   }
   const page = snapshot.page;
-  const statements = await currentRelationStatements(pool, page.links, context, options.routeKey, deadline, range);
+  const statements = await currentRelationStatements(
+    pool,
+    page.links,
+    context,
+    options.routeKey,
+    deadline,
+    range,
+    emptyPeers && context !== GLOBAL_CONTEXT
+      ? { ranges: peerRanges, invalidate: () => { emptyPeers = false; } }
+      : undefined,
+  );
   const includeLabels = options.includeLabels ?? options.property !== null;
   const summaryRelease =
     includeLabels || options.type || options.authorizeSummary

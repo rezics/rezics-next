@@ -773,7 +773,7 @@ function inverseGroup(reads: readonly PreparedRead[], { visit, unlikely }: Publi
     ({ descriptor: d }) =>
       d.kind === 'links' &&
       d.id === visit.subject &&
-      d.context === undefined &&
+      d.context === visit.context &&
       d.type === undefined &&
       d.filter === undefined &&
       d.cursor === undefined &&
