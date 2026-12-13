@@ -167,7 +167,7 @@ function verifyExpectedClosingCut(expected, native) {
 }
 
 // The identity, closing heads and event rows are all read after BEGIN on the same client.
-export async function capturePublicationBirths(db, before, expected, sql, clock = Date.now) {
+export async function capturePublicationBirths(db, before, expected, sql, clock = Date.now, maxPositions) {
   headMap(before);
   await db.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
   try {
@@ -183,6 +183,10 @@ export async function capturePublicationBirths(db, before, expected, sql, clock 
     );
     const after = { capture: before.capture, ...identity, heads, readStartedMs, readFinishedMs: clock() };
     const ranges = changedRanges(before, after);
+    if (maxPositions !== undefined) {
+      const positions = ranges.reduce((n, { lo, hi }) => n + BigInt(hi) - BigInt(lo), 0n);
+      requireEvidence(positions <= BigInt(maxPositions), 'Native event range exceeds the diagnostic budget');
+    }
     if (expected) verifyExpectedClosingCut(expected, after);
     const { rows } = ranges.length ? await db.query(sql, [JSON.stringify(ranges)]) : { rows: [] };
     const census = gradePublicationBirths(ranges, rows);

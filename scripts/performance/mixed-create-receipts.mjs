@@ -112,6 +112,23 @@ function headMap(rows) {
   return result;
 }
 
+export function requireBookReceipt(a, b) {
+  requireEvidence(
+    b && a.subjectId === b.subjectId && a.actorId === b.actorId,
+    'Native identity mismatch at ordinal ' + a.ordinal,
+  );
+  requireEvidence(
+    uuid.test(b.transactionId) &&
+      b.matchedReceiptCount === 1 &&
+      b.createdEventCount === 1 &&
+      b.matchedCreatePayloadCount === 1 &&
+      b.positionCreateEventCount === 1 &&
+      typeof b.position === 'string' &&
+      /^[1-9]\d*$/.test(b.position),
+    'Incomplete native Book birth at ordinal ' + a.ordinal,
+  );
+}
+
 export function proveFreshBirths(acks, nativeRows, before, after, report) {
   requireEvidence(
     before.capture === report.createAckCapture &&
@@ -139,20 +156,7 @@ export function proveFreshBirths(acks, nativeRows, before, after, report) {
   );
   const births = acks.map((a) => {
     const b = byOrdinal.get(a.ordinal);
-    requireEvidence(
-      b && a.subjectId === b.subjectId && a.actorId === b.actorId,
-      'Native identity mismatch at ordinal ' + a.ordinal,
-    );
-    requireEvidence(
-      uuid.test(b.transactionId) &&
-        b.matchedReceiptCount === 1 &&
-        b.createdEventCount === 1 &&
-        b.matchedCreatePayloadCount === 1 &&
-        b.positionCreateEventCount === 1 &&
-        typeof b.position === 'string' &&
-        /^[1-9]\d*$/.test(b.position),
-      'Incomplete native Book birth at ordinal ' + a.ordinal,
-    );
+    requireBookReceipt(a, b);
     const lo = lower.get(b.partitionNo),
       hi = upper.get(b.partitionNo);
     requireEvidence(

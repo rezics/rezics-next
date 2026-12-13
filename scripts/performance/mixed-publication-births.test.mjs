@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import test from 'node:test';
+import { productArrivals } from './arrival-budget.js';
+import { bindBookReceipt, bookAttempt, bookOutcome, publisherEvidence } from './product-publication.mjs';
 import { capturePublicationBirths, changedRanges, gradePublicationBirths } from './mixed-publication-births.mjs';
 
 const native = {
@@ -145,4 +148,96 @@ test('refuses a provided postcut that differs, and never emits a partial census'
   );
   assert.equal(calls.at(-1)[0], 'ROLLBACK');
   assert.equal(calls.length, 4);
+});
+
+test('the product audit refuses an oversized position range before reading events', async () => {
+  const calls = [];
+  const replies = [{}, { rows: [native] }, { rows: after.heads }, {}];
+  const db = {
+    async query(sql) {
+      calls.push(sql);
+      return replies.shift();
+    },
+  };
+  await assert.rejects(
+    capturePublicationBirths(db, before, undefined, 'audit SQL', () => 301, 2),
+    /budget/,
+  );
+  assert.equal(calls.at(-1), 'ROLLBACK');
+  assert.ok(!calls.includes('audit SQL'));
+});
+
+test('recover a committed Book after a lost response without inventing an ACK or crediting another block', () => {
+  const digest = (str) => createHash('sha256').update(str).digest('hex');
+  const plan = productArrivals();
+  const index = plan.findIndex(({ name }) => name === 'create');
+  const key = '7'.repeat(32);
+  const report = {
+    rows: plan.map(({ name }) => ({ name, dispatchedMs: 12 })),
+    stages: plan.map(() => ({})),
+    bookWrite: { keySha256: digest(key), startedAtMs: 120 },
+  };
+  report.rows[index].error = 'invalid or unavailable';
+  const [book] = gradePublicationBirths(ranges, rows).births;
+  const request = { ordinal: 0, actorId: 'actor', subjectId: book.subjectId, expectedLabel: key };
+  const receipt = {
+    ...book,
+    ...request,
+    matchedReceiptCount: 1,
+    createdEventCount: 1,
+    matchedCreatePayloadCount: 1,
+    positionCreateEventCount: 1,
+    receiptCreatedUs: '130345',
+  };
+  const read = (key) => bookAttempt(report, key, before.readFinishedMs, after.readStartedMs);
+  const bind = (change = {}) =>
+    bindBookReceipt(read(key), book, request, { ...receipt, ...change }, after.readStartedMs);
+  assert.equal(read(key).acknowledgedAtMs, undefined);
+  assert.equal(bind(), 130);
+  assert.throws(() => read('other'), /unbound/);
+  assert.throws(() => bind({ position: '6' }), /identity/);
+  assert.throws(() => bind({ receiptCreatedUs: '119999' }), /timestamp/);
+  report.stages[index].ack = 20;
+  assert.throws(() => read(key), /acknowledgement/);
+  report.bookWrite.acknowledgedAtMs = 140;
+  report.bookWrite.subjectSha256 = digest('another Book');
+  assert.throws(() => bind(), /identity/);
+  report.bookWrite.subjectSha256 = digest(book.subjectId);
+  assert.equal(bind(), 130);
+  assert.throws(() => bind({ receiptCreatedUs: '141000' }), /timestamp/);
+});
+
+test('a covered publisher cannot replace the other copy, public title evidence or fresh suggestions', () => {
+  const registration = { generation: 2, uuid: 'a' };
+  const row = { lane: 'subject', settled: true, covered: true, oldestPendingMs: null };
+  const grade = (after, change = {}) => publisherEvidence('subject', registration, after, { ...row, ...change });
+  assert.equal(grade(registration).state, 'confirmed');
+  assert.equal(grade(null).state, 'unqualified');
+  assert.equal(grade({ ...registration, uuid: 'b' }).state, 'changed');
+  assert.equal(grade(registration, { settled: false }).state, 'incomplete');
+  assert.equal(grade(registration, { covered: false, oldestPendingMs: 22000 }).oldestPendingMs, 22000);
+  assert.throws(() => grade(registration, { lane: 'discovery' }), /publication receipt/);
+
+  const id = rows[0].subjectId;
+  const key = '7'.repeat(32);
+  const as_of = new Date(150).toISOString();
+  const hit = {
+    id,
+    type: 'schema:Book',
+    labels: { en: key },
+    matchEvidence: {
+      state: 'current',
+      source: { id, revision: 1 },
+      query: '0'.repeat(64),
+      reasons: [{ field: 'title', language: 'en', text: key, spans: [{ start: 0, end: 32 }] }],
+    },
+  };
+  const outcome = (lane, page) => bookOutcome(lane, { as_of, ...page }, id, key, 120, 180);
+  const found = { key: { kind: hit.type, owner: 'semantic', id }, matchEvidence: hit.matchEvidence };
+  assert.equal(outcome('subject', { subjects: [hit] }), 'visible');
+  assert.equal(outcome('discovery', { hits: [found] }), 'visible');
+  assert.equal(outcome('discovery', { hits: [{ ...found, matchEvidence: null }] }), 'unproven title');
+  assert.equal(outcome('discovery', { hits: [] }), 'missing');
+  assert.equal(outcome('suggest', { subjects: [hit], as_of: new Date(119).toISOString() }), 'stale as_of');
+  assert.equal(outcome('suggest', { subjects: [{ ...hit, labels: { en: 'different' } }] }), 'invalid');
 });
