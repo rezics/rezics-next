@@ -1,3 +1,4 @@
+import { isCataloguePropertyList } from './catalogue-properties.ts';
 import { timingSafeEqual } from 'node:crypto';
 import { ConfigError } from '../commerce/config.ts';
 import { isAdmittedSearchPrefix } from './consumer-name.ts';
@@ -11,7 +12,7 @@ export type SearchConfig = {
   primaryShards?: number;
   subjectAckProtocol?: 1;
   subjectSubscriptionProtocol?: 1;
-  catalogueBookProperties?: true;
+  catalogueProperties?: readonly string[];
   discoveryShardCheckpoint?: true;
   provisionBookRank?: true;
   homeOrderedView?: true;
@@ -35,6 +36,9 @@ export function readSearchConfig(env: SearchEnvironment): SearchConfig | undefin
   if (shardSetting !== undefined && (!/^[1-9][0-9]*$/.test(shardSetting) || !Number.isSafeInteger(primaryShards))) {
     throw new ConfigError('KERNEL_SEARCH_PRIMARY_SHARDS');
   }
+  const catalogueProperties = env.KERNEL_SEARCH_CATALOGUE_PROPERTIES?.split(',').sort();
+  if (catalogueProperties && !isCataloguePropertyList(catalogueProperties))
+    throw new ConfigError('KERNEL_SEARCH_CATALOGUE_PROPERTIES');
   function enabled(name: string) {
     const value = env[name];
     if (value !== undefined && value !== '0' && value !== '1') throw new ConfigError(name);
@@ -45,7 +49,7 @@ export function readSearchConfig(env: SearchEnvironment): SearchConfig | undefin
     prefix,
     ...(primaryShards === undefined ? {} : { primaryShards }),
     ...((primaryShards ?? 1) === 1 && readBookRankReceiverKeys(env) && { provisionBookRank: true }),
-    ...(enabled('KERNEL_SEARCH_CATALOGUE_BOOK_PROPERTIES') ? { catalogueBookProperties: true } : {}),
+    ...(catalogueProperties && { catalogueProperties }),
     ...(enabled('KERNEL_SEARCH_SUBJECT_ACK_PROTOCOL') ? { subjectAckProtocol: 1 } : {}),
     ...(enabled('KERNEL_SEARCH_SUBJECT_SUBSCRIPTION_PROTOCOL') ? { subjectSubscriptionProtocol: 1 } : {}),
     ...(enabled('KERNEL_SEARCH_DISCOVERY_SHARD_CHECKPOINT') ? { discoveryShardCheckpoint: true } : {}),

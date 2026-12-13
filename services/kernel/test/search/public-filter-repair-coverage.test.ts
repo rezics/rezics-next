@@ -48,7 +48,11 @@ test('all-key Subject publication can dispatch repair while a negated predicate 
   expect(hasDispatchableRepairCoverage(records, { ...scope, subjectPublication: false })).toBe(false);
   const enrolled = {
     ...scope,
-    capture: { ...scope.capture, catalogueCoverage: true, catalogueBookProperties: true },
+    capture: {
+      ...scope.capture,
+      catalogueCoverage: true,
+      catalogueProperties: ['schema:keywords', 'schema:wordCount'] as const,
+    },
   } as const;
   const unresolved = (id: string) => ({ indexed: null, statement: { property: { id } } });
   expect(hasDispatchableRepairCoverage(records, enrolled)).toBe(false);

@@ -5,17 +5,34 @@ import { parseText } from '../../src/search/text.ts';
 import { createSearchSourceBindingAdapter } from '../../src/search/source-binding-adapter.ts';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 
-test('only the explicitly enrolled Subject catalogue covers Book filter properties before a query', () => {
+test('published property coverage belongs to the exact catalogue release and capture', () => {
   const meaning = { release: bundledRelease, digest: bundledDigest };
   const base = { sort: 'id', size: 1, filterDocument: undefined, text: undefined } as const;
-  const compile = (options: { catalogueCoverage?: true; catalogueBookProperties?: true }) =>
+  const compile = (options: { catalogueCoverage?: true; catalogueProperties?: readonly string[] }) =>
     compilePublicFilterConsumerCapture({ ...base, ...options }, meaning);
-  expect(() => compile({ catalogueBookProperties: true })).toThrow();
+  const catalogueProperties = [
+    'schema:cookTime',
+    'schema:keywords',
+    'schema:suitableForDiet',
+    'schema:wordCount',
+    'wdt:P7937',
+  ];
+  expect(() => compile({ catalogueProperties })).toThrow();
   const ordinary = compile({ catalogueCoverage: true });
-  const enrolled = compile({ catalogueCoverage: true, catalogueBookProperties: true });
-  expect(enrolled.capture.catalogueBookProperties).toBe(true);
+  const enrolled = compile({ catalogueCoverage: true, catalogueProperties });
+  expect(enrolled.capture.catalogueProperties).toEqual(catalogueProperties);
   const adapter = createSearchSourceBindingAdapter();
-  for (const property of ['schema:wordCount', 'schema:keywords']) {
+  for (const invalid of [
+    [],
+    ['unknown:missing'],
+    ['schema:keywords', 'schema:keywords'],
+    [...catalogueProperties].reverse(),
+  ]) {
+    const input = { ...ordinary.capture, catalogueProperties: invalid };
+    expect(() => compile(input)).toThrow();
+    expect(() => adapter.deriveDependencyKeys(meaning, input)).toThrow();
+  }
+  for (const property of catalogueProperties) {
     const key = { kind: 'property', property } as const;
     expect(ordinary.dependencyKeys).not.toContainEqual(key);
     expect(enrolled.dependencyKeys).toContainEqual(key);

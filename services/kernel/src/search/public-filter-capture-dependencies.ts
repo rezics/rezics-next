@@ -2,14 +2,14 @@ import { hasPublicBookSearchShape } from './request.ts';
 import type { PublicFilterDependencyKey } from '../semantic/index.ts';
 import type { PublicFilterConsumerCaptureInput } from './public-filter-consumer-contract.ts';
 import type { compileFilter } from './filter.ts';
-
-export const catalogueBookProperties = ['schema:keywords', 'schema:wordCount'] as const;
+import type { FilterRelease } from '@rezics/filter';
+import { publishedCatalogueProperties } from './catalogue-properties.ts';
 
 /** One dependency closure for the canonical compiler and the native Source binding. */
 export function publicFilterCaptureDependencies(
   capture: Pick<
     PublicFilterConsumerCaptureInput,
-    'sort' | 'text' | 'overflowProperties' | 'catalogueNameSort' | 'catalogueBookProperties'
+    'sort' | 'text' | 'overflowProperties' | 'catalogueNameSort' | 'catalogueProperties'
   >,
   leaves: ReturnType<typeof compileFilter>['leaves'],
 ): PublicFilterDependencyKey[] {
@@ -20,7 +20,7 @@ export function publicFilterCaptureDependencies(
         : [],
     ),
   );
-  if (capture.catalogueBookProperties) for (const property of catalogueBookProperties) properties.add(property);
+  for (const property of capture.catalogueProperties ?? []) properties.add(property);
   for (const property of capture.overflowProperties ?? []) properties.add(property);
   const orders = new Set<PublicFilterConsumerCaptureInput['sort']>(['id', capture.sort]);
   if (capture.text !== undefined) {
@@ -37,12 +37,13 @@ export function publicFilterCaptureDependencies(
 }
 
 /** Only an unfiltered ID population can enroll the complete native catalogue. */
-export function validateCatalogueCoverage(input: PublicFilterConsumerCaptureInput): void {
+export function validateCatalogueCoverage(input: PublicFilterConsumerCaptureInput, release: FilterRelease): void {
   if (
-    input.catalogueBookProperties !== undefined &&
-    (input.catalogueBookProperties !== true || input.catalogueCoverage !== true)
+    input.catalogueProperties !== undefined &&
+    (input.catalogueCoverage !== true ||
+      publishedCatalogueProperties(release, input.catalogueProperties).length !== input.catalogueProperties.length)
   )
-    throw new TypeError('Book property enrollment requires the catalogue publication');
+    throw new TypeError('Property enrollment requires supported catalogue operands');
   if (input.catalogueNameSort !== undefined && (input.catalogueNameSort !== true || input.catalogueCoverage !== true))
     throw new TypeError('Name-sort enrollment requires the catalogue publication');
   if (

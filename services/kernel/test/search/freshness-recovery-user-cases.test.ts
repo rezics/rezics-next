@@ -1303,6 +1303,25 @@ async function exactCollectionPages(id: string, filter: FilterDocument, expected
   }
 }
 
+// Count native bootstrap attachments after the timed visit. Title convergence alone cannot
+// establish whether the filtered query reused an active catalogue or opened its own enrollment.
+async function catalogueCoverage() {
+  const {
+    rows: [result],
+  } = await fixture.inspect<{ shared: number; independent: number }>(
+    `SELECT count(*) FILTER (WHERE b.coverage_publication = j.job)::int AS shared,
+            count(*) FILTER (WHERE b.coverage_publication IS NULL)::int AS independent
+       FROM search.generation_publication j
+       JOIN search.public_filter_registration r ON r.partition_no=0 AND r.physical_target=j.physical_target
+       JOIN semantic.public_filter_bootstrap b ON b.partition_no=0 AND b.consumer=r.consumer
+      WHERE j.partition_no=0 AND j.family='subjects' AND j.prefix=$1 AND j.phase='active'
+        AND b.publication_job IS NULL`,
+    [fixture.search!.indexPrefix],
+  );
+  assert(result);
+  return result;
+}
+
 // Each cell calls its actual owner HTTP consumer. Catalogue matching is never used as a substitute.
 for (let jobIndex = 0; jobIndex < 4; jobIndex++) {
   const title = [
@@ -1314,6 +1333,8 @@ for (let jobIndex = 0; jobIndex < 4; jobIndex++) {
   test(`original catalogue baseline: ${title} has full ordered pages and exact exhaustion`, async () => {
     const { jobs } = await catalogueInputForRead();
     const job = jobs[jobIndex]!;
+    const before = await catalogueCoverage();
+    const started = performance.now();
     const ids: string[] = [];
     const cursors = new Set<string>();
     let cursor: string | undefined;
@@ -1338,7 +1359,20 @@ for (let jobIndex = 0; jobIndex < 4; jobIndex++) {
         expect(cursors.size).toBeLessThanOrEqual(Math.ceil(job.ids.length / 2));
       }
     } while (cursor);
+    const elapsedMs = Math.round(performance.now() - started);
     expect(ids).toEqual(job.ids);
+    const after = await catalogueCoverage();
+    console.info(
+      'Catalogue visit',
+      JSON.stringify({
+        jobIndex,
+        pages: cursors.size + 1,
+        results: ids.length,
+        elapsedMs,
+        shared: after.shared - before.shared,
+        independent: after.independent - before.independent,
+      }),
+    );
   }, 180_000);
 
   test(`public curated freshness consumer: ${title} preserves native occurrence identity and useful pages`, async () => {

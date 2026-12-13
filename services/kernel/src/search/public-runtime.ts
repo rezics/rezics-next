@@ -1,4 +1,4 @@
-import { relationFacetProperty } from '@rezics/filter';
+import { publishedCatalogueProperties } from './catalogue-properties.ts';
 import { prepareScopedSuggestionWindow, prepareTerminalSuggestionWindow } from './terminal-suggestion-window.ts';
 import { prepareTerminalSubjectWindow } from './terminal-subject-window.ts';
 import { takeCatalogueOpening, type CatalogueOpening } from './catalogue-opening.ts';
@@ -89,7 +89,7 @@ export type DefaultPublicFilterRuntimeConfig = Readonly<{
   creditSearch?: CreditSearchSource;
   subjectAckProtocol?: 1;
   subjectSubscriptionProtocol?: 1;
-  catalogueBookProperties?: true;
+  catalogueProperties?: readonly string[];
   discoveryProducers?: DiscoveryProducerEntry;
   /** Composition-bound Access observation; omitted fixtures keep throwing through. */
   facetAccess?: FacetAccessObservationPort;
@@ -959,6 +959,9 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
         checkDeadline(context);
         const current = await requestMeaning(context);
         if (!current) notReady();
+        const properties = config.catalogueProperties
+          ? publishedCatalogueProperties(current.release, config.catalogueProperties)
+          : [];
         const resolved = await binding.resolve(
           {
             source,
@@ -970,11 +973,7 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
               size: 1,
               catalogueCoverage: true,
               catalogueNameSort: true,
-              ...(config.catalogueBookProperties &&
-              relationFacetProperty(current.release, 'schema:keywords') &&
-              current.release.properties['schema:wordCount']?.datatype === 'quantity'
-                ? { catalogueBookProperties: true as const }
-                : {}),
+              ...(properties.length ? { catalogueProperties: properties } : {}),
             },
           },
           context,

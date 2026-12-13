@@ -56,7 +56,7 @@ function searchKeys(
     !['id', 'name', 'relevance', 'collections', 'rating'].includes(input.sort)
   )
     throw new TypeError('Complete capture input is required');
-  validateCatalogueCoverage(input);
+  validateCatalogueCoverage(input, meaning.release);
   if (input.sort !== 'rating') validateSearchAfter(input);
   if (input.filterDocument !== undefined) {
     for (const node of walkFilter(input.filterDocument))

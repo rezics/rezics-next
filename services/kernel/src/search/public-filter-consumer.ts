@@ -270,7 +270,7 @@ export function compilePublicFilterConsumerCapture(
   const meaning = nativePublicFilterMeaning(acceptedMeaning) ?? structuredClone(acceptedMeaning);
   if (!hasExactPublicFilterMeaning(meaning)) throw new TypeError('Capture requires an exact accepted release');
   validateOrder(copied);
-  validateCatalogueCoverage(copied);
+  validateCatalogueCoverage(copied, meaning.release);
 
   let filterDocument;
   if (copied.filterDocument !== undefined) {
@@ -319,7 +319,7 @@ export function compilePublicFilterConsumerCapture(
     ...(copied.pageSize === undefined ? {} : { pageSize: copied.pageSize }),
     ...(copied.bookTypeList === true ? { bookTypeList: true } : {}),
     ...(copied.catalogueNameSort === true ? { catalogueNameSort: true } : {}),
-    ...(copied.catalogueBookProperties === true ? { catalogueBookProperties: true } : {}),
+    ...(copied.catalogueProperties && { catalogueProperties: copied.catalogueProperties }),
     ...(copied.catalogueCoverage === true ? { catalogueCoverage: true } : {}),
     // Engine DSL is optional equality evidence. Retained capture is the admitted tree;
     // attaching derived query/filter/boost makes the binder recompile and reject any
