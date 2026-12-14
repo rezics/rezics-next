@@ -463,16 +463,20 @@ function boardWitness(board: NonNullable<Awaited<ReturnType<typeof readBoard>>['
   ]);
 }
 
-function slowModeWitness(value: Awaited<ReturnType<typeof readBoardSlowMode>>) {
-  return JSON.stringify([
-    value.intervalSeconds,
-    value.retryAt,
-    value.nextEligibleAt,
-    value.canChange,
-    value.exempt,
-    value.admissionState,
-    value.retryAfterSeconds,
-  ]);
+function sameAdmission(
+  first: Awaited<ReturnType<typeof readBoardSlowMode>>,
+  last: Awaited<ReturnType<typeof readBoardSlowMode>>,
+) {
+  // Pending advice is always one second from observation. Only an interval has
+  // an absolute eligibility boundary. A ticking countdown is not a policy change.
+  return (
+    first.admissionState === last.admissionState &&
+    first.intervalSeconds === last.intervalSeconds &&
+    first.canChange === last.canChange &&
+    first.exempt === last.exempt &&
+    (last.admissionState === 'pending' ||
+      (first.retryAt === last.retryAt && first.nextEligibleAt === last.nextEligibleAt))
+  );
 }
 
 function replyWitness(entries: readonly PostEntry[]) {
@@ -1698,8 +1702,9 @@ export async function readContentReadingPage(
   if (slowMode.state === 'current') {
     try {
       const finalSlowMode = await readBoardSlowMode(dependencies, actor, thread.boardId, thread.placeId, deadline);
-      if (slowModeWitness(finalSlowMode) !== slowModeWitness(slowMode))
-        slowMode = { state: 'unavailable', retryable: true };
+      slowMode = sameAdmission(slowMode, finalSlowMode)
+        ? { state: 'current', ...finalSlowMode }
+        : { state: 'unavailable', retryable: true };
     } catch (error) {
       if (classifyUnavailability(error) === undefined && !(error instanceof BoardSlowAdmissionUnavailableError))
         throw error;

@@ -4367,9 +4367,9 @@ same key returns its original result without resetting any author's timer. Curre
 state pass the existing command pipeline on every attempt, including receipt replay.
 `GET /v1/publication-places/{placeId}/slow-mode?kind=discussion|review` requires ordinary current board/Realm disclosure before and after reading.
 It returns `{ intervalSeconds, retryAt, nextEligibleAt, canChange, exempt, admissionState, retryAfterSeconds }`.
-`nextEligibleAt` and `canChange` preserve the delivered Web policy names; the other fields are additive. The retry
-timestamp describes only the actual actor. A pending reservation returns a one-second retry hint until recovery
-decides it. No response exposes the posting identity or another account's state.
+Only the actor sees their retry time. A reading page rechecks admission, exemption, policy and
+any fixed interval boundary. If stable, return the final countdown or pending one-second hint.
+Otherwise mark advice unavailable. Never expose posting identities.
 An early ordinary write returns HTTP 429 `board_slow_mode`, `effect_status=not_applied`, the current
 `intervalSeconds`, stable UTC `retryAt` and `Retry-After`. Changing the interval applies it to the last
 successful ordinary admission; disabling does not clear that timestamp. Exempt writes do not advance it. A

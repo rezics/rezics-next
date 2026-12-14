@@ -15,6 +15,37 @@ const key = () => crypto.randomUUID();
 
 const read = (actor: 'moderator' | 'other') =>
   actor === 'moderator' ? f.asModerator('GET', f.path) : f.call('GET', f.path, undefined, { other: true });
+
+// Advance the trusted clock between the two real checks of the reader's admission.
+async function readAcross(change: () => Promise<void>) {
+  const observer = observeSql(f.pool);
+  try {
+    await read('other');
+    const query = observer.records.find(
+      ({ statement }) =>
+        statement.includes('FROM content.publication_slow_actor') &&
+        statement.includes('FROM content.publication_slow_permit'),
+    );
+    if (!query) throw new Error('Missing admission read');
+    const hold = observer.hold({ statement: query.statement }, 'after');
+    const response = f.call('GET', `/v1/threads/${threads[0]!.id}/reading-page`, undefined, { other: true });
+    try {
+      await Promise.race([
+        hold.entered,
+        response.then(() => {
+          throw new Error('Reading page skipped admission');
+        }),
+      ]);
+      await change();
+    } finally {
+      hold.release();
+    }
+    return await response;
+  } finally {
+    await observer.close();
+  }
+}
+
 const post = (actor: 'moderator' | 'other', threadId: string) => {
   const url = `/v1/threads/${threadId}/posts`;
   const input = { body: fromPlainText('A slow-mode journey reply'), licence: 'MIT' };
@@ -166,6 +197,13 @@ test('complete policy journey, fresh pending classification and bounded retained
   expect((await f.set(300)).status).toBe(200);
   const later = await read('other');
   expect(Date.parse(later.value.nextEligibleAt)).toBe(eligibleAt + 300_000);
+  const ticking = await readAcross(() => f.system.clock.setCommandTime(new Date(eligibleAt + 1_100).toISOString()));
+  expect(ticking).toMatchObject({
+    status: 200,
+    value: {
+      slowMode: { state: 'current', admissionState: 'interval', retryAfterSeconds: 299, retryAt: later.value.retryAt },
+    },
+  });
 
   const reservationKey = actorKey(f.system.actors.author.actor.accountId);
   await addActor(reservationKey);
@@ -211,17 +249,27 @@ test('complete policy journey, fresh pending classification and bounded retained
   await addPermit(currentKey, 'reserved', 'fresh-current-key');
   await addPermit(legacyKey, 'reserved', 'fresh-legacy-key');
   expect((await read('other')).value.admissionState).toBe('pending');
+  const pending = await readAcross(() => f.system.clock.setCommandTime(new Date(eligibleAt + 1_200).toISOString()));
+  expect(pending).toMatchObject({
+    status: 200,
+    value: {
+      slowMode: { state: 'current', admissionState: 'pending', retryAt: new Date(eligibleAt + 2_200).toISOString() },
+    },
+  });
   await f.pool.query('DELETE FROM content.publication_slow_permit WHERE route=$1 AND board_id=$2 AND actor_key=$3', [
     routeOf(f.policyId),
     f.policyId,
     currentKey,
   ]);
   expect((await read('other')).value.admissionState).toBe('pending');
-  await f.pool.query('DELETE FROM content.publication_slow_permit WHERE route=$1 AND board_id=$2 AND actor_key=$3', [
-    routeOf(f.policyId),
-    f.policyId,
-    legacyKey,
-  ]);
+  const changed = await readAcross(async () => {
+    await f.pool.query('DELETE FROM content.publication_slow_permit WHERE route=$1 AND board_id=$2 AND actor_key=$3', [
+      routeOf(f.policyId),
+      f.policyId,
+      legacyKey,
+    ]);
+  });
+  expect(changed).toMatchObject({ status: 200, value: { slowMode: { state: 'unavailable', retryable: true } } });
   expect((await read('other')).value.admissionState).toBe('ready');
 
   async function measureStatus() {
