@@ -518,9 +518,9 @@ test('64 certified mixed Discovery homes distinguish changed native cuts before 
     // Advance a certified empty home with a private Search event. Hold the real replay until after repair.
     const empty = await pool.query<{ partition_no: number }>(
       `SELECT partition_no FROM search.discovery_population WHERE prefix=$1 AND generation=$2
-       GROUP BY partition_no HAVING bool_and(census=0 AND indexed=0) AND count(*)=5
+       GROUP BY partition_no HAVING bool_and(census=0 AND indexed=0) AND count(*)=$3
        ORDER BY partition_no<>44,partition_no LIMIT 1`,
-      [prefix, generation],
+      [prefix, generation, owners.length],
     );
     const home = empty.rows[0]!.partition_no;
     expect(earlyCertified.has(home)).toBe(true);
