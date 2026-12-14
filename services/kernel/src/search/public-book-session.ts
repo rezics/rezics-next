@@ -139,7 +139,8 @@ type Observation = {
   checkedAt: string;
   review: unknown;
   scope: Target[] | null;
-  rank: boolean;
+  stock: boolean;
+  parent: boolean;
   stamp: string | null;
   keyword: Parameters<ReturnType<typeof prepareDirectIdentitySubjectScope>['decode']>[0] | null;
 };
@@ -150,6 +151,9 @@ type Observation = {
 export class PublicBookSessions {
   private readonly starts = new PublicRepresentations<First>(limits);
   private readonly sessions = new PublicRepresentations<Complete>(limits);
+  // A new publication only moves the First locator. Each in-flight read
+  // and signed Next keeps its own immutable cut in the same bounded pool.
+  private readonly latest = new Map<string, string>();
   private runtime?: Runtime;
   constructor(private readonly pool: Pool) {}
 
@@ -232,28 +236,51 @@ export class PublicBookSessions {
         const encoded = publicPage(page, ids.slice(cursor.consumed));
         if (!encoded) return;
         self.starts.drop(entryKey, entry);
-        const session = self.sessions.set(key, { ...prior, rank: closing }, '[' + entry.encoded + ',' + encoded + ']', {
+        const id = keyOf(entryKey);
+        const latest = self.latest.get(key);
+        const current = latest && self.sessions.get(latest);
+        if (current && current.proof.openedAt.monotonic > prior.openedAt.monotonic) return;
+        const session = self.sessions.set(id, { ...prior, rank: closing }, '[' + entry.encoded + ',' + encoded + ']', {
           openedAtMs: prior.openedAt.wall,
         });
-        if (session)
-          self.runtime?.observe?.({
-            stage: 'book_rank',
-            generation: target.generation,
-            rankRole: 'next',
-            result: 'session_sealed',
-          });
+        if (!session) return;
+        self.latest.delete(key);
+        if (self.latest.size >= limits.maxEntries) self.latest.delete(self.latest.keys().next().value!);
+        self.latest.set(key, id);
+        self.runtime?.observe?.({
+          stage: 'book_rank',
+          generation: target.generation,
+          rankRole: 'next',
+          result: 'session_sealed',
+        });
       },
     };
   }
 
-  lookup(request: string, cursor: string | undefined, access: Access, actor: Actor, deadline: number, now: number) {
+  available(request: string, issued?: string) {
+    const key = keyOf(request);
+    const id = issued ?? this.latest.get(key);
+    return !!id && this.sessions.get(id)?.proof.key === key;
+  }
+
+  lookup(
+    request: string,
+    cursor: string | undefined,
+    issued: string | undefined,
+    access: Access,
+    actor: Actor,
+    deadline: number,
+    now: number,
+  ) {
     const runtime = this.runtime;
     if (!runtime?.open()) return;
     const key = keyOf(request);
-    const entry = this.sessions.get(key);
-    if (!entry) return;
+    const id = cursor === undefined ? this.latest.get(key) : issued;
+    if (!id) return;
+    const entry = this.sessions.get(id);
+    if (!entry || entry.proof.key !== key) return;
     const admitted = () =>
-      performance.now() < entry.proof.openedAt.monotonic + limits.ttlMs && this.sessions.get(key) === entry;
+      performance.now() < entry.proof.openedAt.monotonic + limits.ttlMs && this.sessions.get(id) === entry;
     if (!admitted()) return;
     const owners = publicBookOwners(this.pool, runtime.producers);
     const authorize = preparePublicSubjectObservation(access, actor, deadline);
@@ -266,7 +293,7 @@ export class PublicBookSessions {
     const identity = prepareDirectIdentitySubjectScope(keyword);
     const opening = cursor === undefined;
     const stock = publicStockRankProof(rank.held, opening, deadline);
-    const report = (result: 'session_changed' | 'session_reused') =>
+    const report = (result: Extract<DiscoveryServingObservation['result'], `session_${string}`>) =>
       runtime.observe?.({
         stage: 'book_rank',
         generation: target.generation,
@@ -283,13 +310,13 @@ export class PublicBookSessions {
       const text = `/* search:public-book-session */
         WITH parent AS MATERIALIZED (${bind({ text: singleStatementBookRankParentSql, values: rank.parentValues })}),
           stock AS MATERIALIZED (${bind(stock)}),
-          checked AS MATERIALIZED (SELECT (SELECT count(*)=1 FROM stock)
-            AND (SELECT covered AND examined=$${values.push(ids.length)}::integer FROM parent) AS current),
+          checked AS MATERIALIZED (SELECT (SELECT count(*)=1 FROM stock) AS stock_ok,
+            (SELECT covered AND examined=$${values.push(ids.length)}::integer FROM parent) AS parent_ok),
           source AS MATERIALIZED (SELECT (${bind(inputs)}) AS stamp,
             (SELECT row_to_json(tag) FROM (${bind(identity)}) tag) AS keyword
-            FROM checked WHERE current)
+            FROM checked WHERE stock_ok AND parent_ok)
         SELECT json_build_object(
-          'rank',(SELECT current FROM checked),
+          'stock',(SELECT stock_ok FROM checked),'parent',(SELECT parent_ok FROM checked),
           'stamp',(SELECT stamp FROM source),'keyword',(SELECT keyword FROM source),
           'review',(${bind(sample)}),
           'scope',(SELECT jsonb_agg(to_jsonb(g)) FROM (${bind({ text: publicBookScopeSql, values: [target.prefix] })}) g),
@@ -306,15 +333,15 @@ export class PublicBookSessions {
       const row = result.companion as Observation;
       const live = row.keyword && identity.decode(row.keyword);
       const scope = row.scope?.length === 1 ? row.scope[0] : undefined;
+      const identityCurrent =
+        live?.state === 'ready' && live.count === 1 && live.basis === rank.basis && live.terminal === keyword;
+      const scopeCurrent = scope && isDeepStrictEqual(scope, target);
       const current =
-        row.rank === true &&
+        row.stock === true &&
+        row.parent === true &&
         row.stamp === proof.stamp &&
-        live?.state === 'ready' &&
-        live.count === 1 &&
-        live.basis === rank.basis &&
-        live.terminal === keyword &&
-        scope &&
-        isDeepStrictEqual(scope, target) &&
+        identityCurrent &&
+        scopeCurrent &&
         Date.now() < sample.deadline &&
         sample.read(row.review) === 'ready' &&
         result.realm.state === 'ready' &&
@@ -324,11 +351,31 @@ export class PublicBookSessions {
         admitted();
       if (current) confirmed = authorize.close(client, originals, new Set(originals), row);
       if (!confirmed) {
-        this.sessions.drop(key, entry);
+        if (runtime.observe)
+          report(
+            !admitted()
+              ? 'session_lifetime'
+              : row.stock !== true
+                ? 'session_stock'
+                : row.parent !== true
+                  ? 'session_parent'
+                  : row.stamp !== proof.stamp
+                    ? 'session_inputs'
+                    : !identityCurrent
+                      ? 'session_identity'
+                      : !scopeCurrent
+                        ? 'session_scope'
+                        : !current
+                          ? 'session_owner'
+                          : 'session_access',
+          );
+        this.sessions.drop(id, entry);
+        if (this.latest.get(key) === id) this.latest.delete(key);
         report('session_changed');
       }
     };
     return {
+      id,
       close,
       async eligible() {
         if (

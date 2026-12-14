@@ -2660,6 +2660,21 @@ The provisional and complete pools each hold at most 64 entries, 4 MiB total and
 authorization verdicts or grants. Timeouts, capacity eviction and process loss return
 requests to ordinary custody.
 
+Each completed cut occupies its own slot. A bounded request digest directory points
+to the most recently opened complete cut for each predicate. Select it at admission,
+then keep that exact slot through live disclosure and signing. Another visitor can
+finish publishing a newer cut in parallel. That changes the choice for a later First
+without invalidating either the earlier proof or the original Next. Both the original
+five-second limit and pool membership still apply at return. A local continuation
+credit carries the exact slot digest for one attempt. It cannot substitute for the
+signed state or select a different PIT.
+
+On a failed current proof, retire only the checked slot. A fresh visitor releases
+its permit before entering the ordinary bounded opening group with the original
+request deadline. A held Next goes back to its own retained execution. Neither path
+can reuse another visitor's Access decision. The optional serving observer reports
+which proof failed before `session_changed`, without recording the digest or cursor.
+
 For a new visitor, admission opens the current exposure groups and Global Context.
 Its own anonymous Access decision observes current visibility on the same final
 statement as the native Realm witness, empty Review prefix, active release, selected

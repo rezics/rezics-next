@@ -987,10 +987,51 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       const crossed = page(await crossing, selected.generation);
       exactHits(crossed.hits, ordered.slice(0, 1));
       expect(crossed.next).toEqual(expect.any(String));
+      const older = await send(1);
+      const prior = page(older, selected.generation);
+      exactHits(prior.hits, ordered.slice(0, 1));
+      expect(prior.next).toEqual(expect.any(String));
       const pending = page(await send(1), selected.generation);
       exactHits(pending.hits, ordered.slice(0, 1));
       expect(pending.next).toEqual(expect.any(String));
-      exactHits(page(await send(1, pending.next!), selected.generation).hits, ordered.slice(1));
+      const seal = await send(1, prior.next!);
+      exactHits(page(seal, selected.generation).hits, ordered.slice(1));
+      expect(
+        seal.serving.some(({ result }) => result === 'session_sealed'),
+        seal.detail,
+      ).toBe(true);
+      // Hold a visitor between its opening and current policy observation.
+      // Another successful Next can publish a different valid cut meanwhile.
+      const overlap = { reached: Promise.withResolvers<void>(), released: Promise.withResolvers<void>() };
+      pauseOpening = overlap;
+      const firstDuringSeal = send(1);
+      try {
+        await reach(overlap.reached.promise, 'First did not open its public session', 2_000);
+        const replacement = await send(1, pending.next!);
+        exactHits(page(replacement, selected.generation).hits, ordered.slice(1));
+        expect(
+          replacement.serving.some(({ result }) => result === 'session_sealed'),
+          replacement.detail,
+        ).toBe(true);
+      } finally {
+        overlap.released.resolve();
+      }
+      const olderFirst = await firstDuringSeal;
+      expect(olderFirst.response.status, olderFirst.detail).toBe(200);
+      expect(olderFirst.serving.filter(({ result }) => result === 'session_reused')).toEqual([
+        expect.objectContaining({ rankRole: 'first' }),
+      ]);
+      expect(olderFirst.serving.some(({ result }) => result === 'session_changed')).toBe(false);
+      expect(olderFirst.body.as_of).toEqual(older.body.as_of);
+      exactHits(olderFirst.body.hits!, ordered.slice(0, 1));
+      expect(olderFirst.body.next).toEqual(expect.any(String));
+      const olderNext = await send(1, olderFirst.body.next!);
+      exactHits(page(olderNext, selected.generation).hits, ordered.slice(1));
+      expect(
+        olderNext.serving.some(({ result }) => result === 'session_reused'),
+        olderNext.detail,
+      ).toBe(true);
+      expect(olderNext.body.as_of).toEqual(older.body.as_of);
       const pendingVisit = await send(1);
       expect(
         pendingVisit.serving.some(({ result }) => result === 'session_reused'),
