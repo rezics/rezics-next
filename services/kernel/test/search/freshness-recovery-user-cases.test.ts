@@ -429,6 +429,19 @@ test('finite sparse native catalogue input yields full deep pages and genuine ex
   }
 }, 180_000);
 
+function captureSummary(stages: Awaited<ReturnType<typeof observeComposedWarmup>>['stages']) {
+  return stages.map(({ stage, coverage, status, reason, sourceReason, inputKeys, candidates, frontierWrites }) => ({
+    stage,
+    coverage,
+    status,
+    reason,
+    sourceReason,
+    inputKeys,
+    candidates,
+    frontierWrites,
+  }));
+}
+
 let recoveredCatalogue: { job: string; bootstrap: string } | undefined;
 
 async function receiverState(id: string) {
@@ -510,15 +523,23 @@ test('privacy reduction has no ordinary freshness grace for positive negative or
   const positive: FilterDocument = { statement: { property: 'schema:keywords', in: [harem.id] } };
   const cursors = new Map<DiscoveryPersona, string>();
   for (const persona of ['anonymous', 'editor'] as const) {
-    const first = searchPage(
-      await population.request(persona, 'POST', '/v1/subjects:search', {
+    const { value, stages } = await observeComposedWarmup(() =>
+      population.request(persona, 'POST', '/v1/subjects:search', {
         text,
         filter: positive,
         sort: 'name',
         limit: 2,
       }),
-      2,
     );
+    if (value.status !== 200)
+      console.info(
+        'Before withdrawal',
+        JSON.stringify({
+          persona,
+          stages: captureSummary(stages),
+        }),
+      );
+    const first = searchPage(value, 2);
     expect(first.ids).toEqual(subjects.slice(0, 2).map(({ id }) => id));
     assert(first.next !== null);
     cursors.set(persona, first.next);
@@ -1586,15 +1607,7 @@ for (let jobIndex = 0; jobIndex < 4; jobIndex++) {
             pages: cursors.size,
             properties: parent.properties,
             coverage,
-            stages: stages.map(({ stage, status, reason, sourceReason, inputKeys, candidates, frontierWrites }) => ({
-              stage,
-              status,
-              reason,
-              sourceReason,
-              inputKeys,
-              candidates,
-              frontierWrites,
-            })),
+            stages: captureSummary(stages),
           }),
         );
       const page = searchPage(value, 2);
