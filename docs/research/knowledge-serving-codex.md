@@ -98,3 +98,150 @@ had one more receipt and a matching acknowledgement. The privacy case passed. In
 took 10,048 ms. The first ID read succeeded by 10,567 ms, then a follow-up returned 503 at the final
 terminal check. The trace cannot distinguish a changed population from a lost identity, incarnation
 or deadline. Keep that refusal. The first-page failure before the hide remains a separate open issue.
+
+## Complex search
+
+The next comparison starts at `cb48bbd6e6f23`. The changes run in a working copy on C with
+the same shared admission and worker defaults. Coverage and withdrawal experiments use only
+the five named properties above. All results below are diagnostics on small, changing fixtures.
+
+**Same work, two directions.** A [three-candidate case](../../services/kernel/test/search/character-person-filter.test.ts)
+uses two homes and a repeated voice credit. The baseline made seven full reads. The retained
+reader uses two opening reads and one batched anchor read. It proves the shared physical credit
+once, while preserving a separate unknown inverse result when a role lacks evidence. Changing
+a home position, epoch, visibility, receipt or release withholds the page. A short vector fails.
+The [fallback](../../services/kernel/test/search/overflow-disclosure.test.ts) still reopens every
+home. At 257 candidates in one home the key batches are 256 and 1, twice. Two different credits
+cannot supply one joint witness. Neither observation prices a live high-degree search.
+
+**Published catalogue.** On C, all nine selected [native cases](../../services/kernel/test/search/freshness-recovery-user-cases.test.ts)
+passed with the interruption and withdrawal controls. Restart took 10,301 ms, the four post-hide
+visits finished by 11,703 ms and the receiver closed by 11,713 ms. In the independent barrier
+case the receiver committed its delete receipt while the engine response was held. The original
+keyword request completed against that exact deletion without a retry. Thirteen homes drained in
+4,214 ms. These checks do not identify the cause of the earlier intermittent pre-hide refusal.
+
+| Predicate in the common group | Pages | Subjects | Whole visit ms |
+| --- | ---: | ---: | ---: |
+| Book word count | 1 | 1 | 237 |
+| Book form and tag | 2 | 3 | 835 |
+| Book word count, form and tag | 1 | 1 | 181 |
+| Recipe diet and cooking duration | 2 | 4 | 551 |
+
+Whole visits include continuation and harness work. They cannot establish the first-page p95.
+
+**A mixed predicate.** The fifth case requires a common tag, accepts either the Book form and tag
+or the Recipe diet and duration and excludes Books over a million words. An initial run on A
+returned 503 before page one. The same run lost one post-hide name query before FINAL. The prior
+one-batch path on C still reported preparation for the mixed query even after the four single-kind
+queries passed. Its trace alone does not prove how many raw candidates remained.
+
+The [bounded ID reader](../../services/kernel/src/search/public-filter-consumer-contract.md#attached-catalogue-preparation)
+can now start from a retained point in time. On C the independent mixed visit returned the
+expected six Subjects over three two-slot pages in 1,032 ms, in exact ID order without duplicates
+or an extra cursor. Its first capture used published coverage, 172 input keys, four frontier writes
+and five candidates. Those counts cover the first capture only. The proof depends on the enrolled
+properties and does not qualify every predicate or enable new public filters.
+
+**After other writes.** Running the mixed visit after the edits and withdrawal found a second
+failure. The first page needed a refill and failed at FINAL. A repeat without restarting the
+worker reported 8 candidates, 2 engine searches, 711 input keys, 8 access points, 312 dependency
+points, 337 rows and 721,944 bytes. The deadline, 1,000 keys and 4 MiB were intact. At least 38
+funded inputs are needed for 320 points, compared with 18 for 337 rows. The consumer funds the
+larger of actual preparation inputs and examined candidates. The 711 keys include subsequent
+work and cannot all fund preparation. Keep the cumulative meter and the original refusal.
+
+With profiling moved to the [diagnostic transport](../../services/kernel/test/search/support/composed-page-cost.ts)
+the repeat with restart used 366,720 metered bytes. It still failed at the same point with the
+same key, point and row counts. A zero iterator count on a serving request without the diagnostic
+transport means unmeasured. The previous profiled query counted 5,046 iterator steps.
+
+**Reusing the original definition.** The [independent PIT](../../services/kernel/src/search/public-filter-consumer.ts)
+binds the published definition and its coverage once for the page. Refills keep that definition.
+The serving reader persists original and terminal rows, checks current predicates and closes the
+same execution under live coverage. No candidate, point or time allowance changed.
+
+On C the combined run included the earlier edits, a withdrawal, a forced restart and the five
+queries against the recovered publication. The worker returned in 10,549 ms, the four post-hide
+visits completed by 11,790 ms and the receiver closed by 11,797 ms. The separate thirteen-home
+backlog cleared in 4,247 ms. Every cursor led to a nonempty page. The final response had no cursor.
+
+| Predicate | First page ms | Visit ms | Pages | Subjects | First capture keys / writes | First page candidates |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Book word count | 203 | 204 | 1 | 1 | 356 / 8 | 4 |
+| Book form and tag | 364 | 631 | 2 | 3 | 402 / 8 | 17 |
+| Book word count, form and tag | 173 | 173 | 1 | 1 | 356 / 8 | 4 |
+| Recipe diet and duration | 294 | 477 | 2 | 4 | 360 / 8 | 11 |
+| Mixed predicate | 277 | 672 | 3 | 6 | 168 / 4 | 8 |
+
+Timing starts immediately before the first HTTP call and excludes fixture setup. Keys and writes
+are sampled on capture, candidates after query including preparation and refill. These are single
+visits under shared host load. Three first pages exceeded 250 ms. Repeat with increasing unrelated
+degree and rejection density before drawing conclusions about tail latency or scale.
+
+## Where client slots went
+
+`Product arrivals.occupancy` measures the client thread. For each family, `slotMs` sums actual
+dispatch-to-return time inside the offer, including failed actions. `tailMs` counts the remainder
+after the final dispatch interval. `meanActive` divides the in-window sum by the scheduled window.
+`full` counts arrivals refused with all 32 slots held, including missed intervals that also saw a
+full client. Each such arrival contributes 32 observations to `atFull`, one per occupant. Repeated
+observations describe concurrent waits. They cannot identify the limiting server resource. Keep
+the independent arrival scores and the extra publication reader separate.
+
+The [listener observation](../../scripts/performance/product-native.mjs) is a separate diagnostic.
+The worker sends start and finish markers around replay including the client drain. The listener
+samples its own counters every 10 ms, excluding publication audit time. Normal and bearer counts
+include any dedicated Search share, also reported separately for Normal. Waiting includes shared
+followers. Non-idle connections include connecting clients. Report the sample mean, peak and
+number of nonzero readings. A delayed timer or a short queue can hide pressure. Keep the maximum
+sampling gap and both clocks. Do not infer exact permit time, CPU service or SQL execution time.
+
+The next two runs used the same command as the earlier mixed visits, filtered to the seven
+journeys. The first measured the client. The second also sampled the listener. Each run and
+runner repeat restores its own fixture. Other checks overlapped on C, including installation.
+Retain these as failure observations. They cannot estimate an improvement from a specific change.
+
+| Client run | Offered/s | Issued | Complete | Mean active | Full | Forum and Wiki occupants at full | Tail slot-ms | Publication and continuation |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| First | 20 | 100 | 100 | 17.10 | 0 | — | 6,208 | Both |
+| First | 60 | 43 | 36 | 26.80 | 57 | 1,200 / 1,824 | 16,514 | Both |
+| Repeat | 20 | 95 | 73 | 25.16 | 5 | 100 / 160 | 14,572 | Both |
+| Repeat | 60 | 36 | 4 | 26.79 | 62 | 1,250 / 1,984 | 138,287 | Neither |
+
+All four missed every early milestone. In the first 20/s block, p95 from arrival reached
+1,461 ms for forum and 1,068 ms for Wiki. At 60/s the first block lost seven issued forum visits
+to deadlines. On repeat, 32 issued actions failed, two dispatch windows expired without a full
+client and one expired while full. The two 60/s blocks have similar mean occupancy during the
+offer but very different drain costs. Coverage of the original 100 and the tail both matter.
+
+**Reading work.** The [signed discussion](../../services/kernel/test/content/conversation-activity-native-source.test.ts)
+now loads one opening document and twenty replies on an eligible stable page. The former path
+loaded eight copies of the opening and forty reply documents across six point reads and two
+batches. Each current metadata and authorization round remains. The
+[edit and denial case](../../services/kernel/test/content/post-page-batch.test.ts) verifies a
+changed revision cannot inherit old bytes or controls. The next request reads the exact replacement.
+An [Overview](../../services/kernel/test/community/character-context-http.test.ts) can use a populated
+inverse list to prove individual empty ranges. Each unproved peer keeps its normal read. Count
+the extra first-key seeks as well as the eliminated requests.
+
+**Listener runs.** The first 20/s run delivered 99 correct actions. One forum visit lacked
+current slow-mode information. On repeat all 100 completed. Both missed all 35 forum and 25 Wiki
+milestones. Their arrival p95s were 1,577 / 1,083 ms and 1,803 / 1,289 ms respectively. The
+first 60/s run issued 43, completed 35 and saw a full client at the other 57 dispatches.
+The repeat issued 42, completed 36 and lost 58 to a full client. Forum and Wiki occupied
+1,157 of 1,824 and 1,173 of 1,856 slots observed at these refusals. All four held readers
+confirmed publication and continued to Detail.
+
+| Offer/s | Samples | Largest gap ms | Mean / peak Normal | Samples with Normal waiters | Peak non-idle data connections |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 20 | 452 | 237 | 16.08 / 24 | 0 | 25 |
+| 20 repeat | 439 | 261 | 19.01 / 29 | 0 | 30 |
+| 60 | 181 | 252 | 23.25 / 32 | 63 | 35 |
+| 60 repeat | 182 | 266 | 22.12 / 32 | 56 | 34 |
+
+No sample saw a data pool waiter. The gaps on the listener thread alone exceed the forum
+budget. They can reflect CPU contention on the host, scheduling or actual work on that thread.
+The counters cannot separate these. Raising connection limits has no support here. Compare
+elapsed time to process CPU on an isolated host, then price serialization, SQL and repeated
+authorization on the same slow visits. Preserve the independent offer clock.

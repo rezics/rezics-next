@@ -29,26 +29,20 @@ the link took 63–70% of measured phone time and 96% with fresh desktop sign-in
 | J5/J6 · Save and discover | PostgreSQL command, receipt, events, generation-specific Search acknowledgements | Keep derived work off the durable reply path. [Reconcile the birth](../../../scripts/performance/product-publication.md) with both publishers and three independent public reads. | Lost-response retry duplicates a change, delayed replay wins, or backlog grows through steady offers |
 | R1/J4/C2 · Retain personal history | One current choice per voter and target, exact saved revision and conflict handling, erasure | Keep decisions on routed homes. [Price all immutable bodies and Search separately](shared-placement.md#separating-current-state-from-immutable-bodies). | Removing a copy destroys recovery, privacy or erasure, or peak bytes exceed the declared placement |
 
-Search, discussion, admission and Wiki have source implementations. The [100-action block](../../../scripts/performance/README.md#product-journeys)
-now reads 25 complete Character Overviews alongside the other six families. Score Global, inheriting
-and pinned visits separately. The publication audit runs after the block. No measured improvement is
-established for these changes. Further budget splits, full rendered page copies and physical relocation
-remain unapproved.
+The [100-action block](../../../scripts/performance/README.md#product-journeys) includes 25 Character
+Overviews. Separate Global, inherited and pinned visits. Audit publication after the block.
+No result authorizes a new budget split, rendered page copies or physical relocation.
 
 ## Why these boundaries
 
-* [MediaWiki](https://www.mediawiki.org/wiki/Manual:Parser_cache) shares rendered revision output. For
-  REZICS, key reusable material by Subject, selection identity, release and language. Resolve current Source
-  metadata, withdrawal and viewer rights separately. An unchanged display string cannot prove unchanged evidence.
-* [Home Mixer](https://github.com/twitter/the-algorithm/blob/main/home-mixer/README.md) separates candidate
-  selection, filtering and hydration. Apply that split to the ordered discussion interval. Share the interval
-  and body inputs where possible, then evaluate the actual viewer. A feed candidate confers no access.
-* [Reddit's ingestion account](https://redditinc.com/news/the-search-for-better-search-at-reddit) separates new
-  posts from subsequent ranking signals. Keep personal confirmation independent of public totals and popularity.
-  A lagging public counter cannot be used to decide whether a vote committed.
-* [OpenSearch PIT](https://docs.opensearch.org/latest/search-plugins/searching-data/point-in-time/) preserves
-  a view across writes and retains old segments. Price pinned bytes and cleanup through expiry. Use REZICS's
-  already retained exhaustive order where available. A frozen index alone cannot authorize an item.
+* [MediaWiki](https://www.mediawiki.org/wiki/Manual:Parser_cache) shares revision output. Key shared material
+  by Subject, selection, release and language. Recheck Source, withdrawal and rights.
+* [Home Mixer](https://github.com/twitter/the-algorithm/blob/main/home-mixer/README.md) separates selection,
+  filtering and hydration. Reauthorize the actual viewer of each shared discussion interval.
+* [Reddit](https://redditinc.com/news/the-search-for-better-search-at-reddit) separates posts from ranking
+  signals. A voter needs a durable receipt before public totals converge.
+* [OpenSearch PIT](https://docs.opensearch.org/latest/search-plugins/searching-data/point-in-time/) retains
+  segments. Price cleanup and prefer existing exhaustive order with live authorization where available.
 
 ## Cost and stopping rules
 
@@ -449,45 +443,57 @@ one home per turn and backs off blocked homes independently. Discovery still rec
 wakes. Keep tracking and extra properties off by default. Require evidence for affected referrers
 and retirement of retained membership before a mixed trial.
 
+## Complex relationships and conditions
+
+Price a useful answer across kinds, languages and platforms. Keep the work, credits,
+classifications, reviews and citations useful after a listing disappears. Exercise the common
+[condition grammar](../../search-conditions.md#conditions-and-resource-meaning) before opening a new
+surface. Keep capability, public exposure and load qualification separate.
+
+* **Credits.** Find a performer from a work and the work from a performer. Require role and character
+  on the same credit. A dense filmography must cost in selected operands and examined witnesses. Vary
+  unrelated degree, repeated roles, hidden appearances and thresholds independently.
+* **Compound selection.** In one catalogue, combine a Book form and tag with an alternative Recipe
+  diet and duration. Exclude long Books. Keep typed units and the original nested AND, OR and NOT.
+  Verify exact ordering, exhaustion and linked identities. Repeat across expiry, withdrawal and replay.
+* **Execution.** Compile once. Bound raw candidates before pooling exact physical probes by source,
+  property, target, qualifiers, disclosure threshold and absence requirement. Map each answer back to
+  its direction. Missing inverse evidence stays unknown under negation. Reopen candidate homes, validate
+  retained witnesses and close the release. No sampled adjacency list proves absence.
+
+Count raw candidates, distinct probes, homes, frontier writes and user-visible pages separately.
+Compare sparse and dense cases alongside ordinary reading and publication. Fail on omitted branches,
+quietly shorter pages, cross-statement matches or any stale positive. A simple title query cannot
+qualify this path. [Executable controls and results](../../research/knowledge-serving-codex.md#complex-search)
+
 ## Decisions after the trials
 
-The [follow-up observations](../../research/knowledge-serving-codex.md) cover concurrent replies,
-scoped Wiki reads and a burst of withdrawals. Launch capacity remains open.
+[Measurements](../../research/knowledge-serving-codex.md) leave launch capacity open.
 
-* **Stop the fixed 8/24 split as a capacity proposal.** Keep the shared default. The split fails even
-  at the lowest offer. Changing only admission cannot make an already admitted incorrect page correct.
-  Require attributable permit occupancy and a sustained mixed result before proposing another split.
-* **Keep both F2 disclosure decisions.** A full signed opening can survive a later reply when the
-  ordered interval is unchanged. Reconfirm advancing activity. Keep ancestor, authorization, watch
-  and voter checks. Attribute the remaining latency across both passes.
-* **Keep the bounded J2 reader for eligible ranks.** Require a verified crossing, current authorization
-  and a restart when the underlying Book view actually changes. A successful held reader cannot
-  compensate for other search failures. A pair of books provides no evidence about large ranks.
-* **Revise W1/W2.** Joining release and custody reads preserves the live decision. Require evidence
-  of faster complete Realm visits and price nonempty inverse links before expanding this path.
-* **Keep J5/J6 verification separate from the durable command.** A verified birth and two covered
-  positions can coexist with a failed guest query. Retain the publisher and guest gates, including
-  under recovery. A single probe measures neither first eligibility nor sustained maintenance.
-* **Stop the one-TiB placement proposals above their modeled limits.** No storage move or launch
-  qualification follows from these fixtures. The original [acceptance gates](../../goals/performance.md#acceptance)
-  still apply.
+* **Stop** the fixed 8/24 split. Keep shared admission. At 1,000 originals/s, 80% of 32 permits
+  allows 25.6 permit-ms per original. The [18.7-slot design](unified-capacity.md) remains a hypothesis.
+  Measure client occupancy separately from permit, database, CPU, device and publication demand.
+* **Keep** both F2 decisions. Share immutable bytes within one opening. Require current ancestors,
+  permissions, purchases, private choices and unchanged ordered membership across a concurrent reply.
+* **Keep** bounded J2 continuation with live authorization. Require a verified publication crossing
+  and restart on a changed original. Track first-page failures independently.
+* **Revise** W1/W2 using independently proved peer ranges. Require faster complete Realm visits,
+  including populated lists and corrections, before expanding reuse.
+* **Keep** J5/J6 receipt, publisher and guest gates through recovery. One visit cannot measure backlog.
+* **Stop** one-TiB proposals above their modeled limits. Keep the [acceptance gates](../../goals/performance.md#acceptance).
 
 ## Decision sequence
 
-Limit one review cycle to eleven working days of effort. Allow one day for contracts, up to two for
-precedents, two for the model, five for prototypes and one for the decision. End each phase early when
-the result rules out a proposal. At the limit, record gaps and keep the existing serving path for any
-unproved replacement. These are effort ceilings. They do not schedule benchmarks or change release gates.
+Cap a review at eleven working days of effort. Allow one for contracts, two for attribution and
+precedents, two for modeling, five for prototypes and one for decisions. Stop disproved work early.
+At the limit record gaps and keep the existing path for unproved replacements.
 
-1. Freeze persona, revisions, workload and refusal semantics. Keep existing launch requirements. Preserve
-   the [earlier experimental results](journey-status.md) with their original denominators.
-2. First compare a fresh search and the same unexpired second page through a nonmatching birth, a new
-   matching winner, an original under repair and a source withdrawal. Include expiry, restart and cleanup.
-   Check the signed discussion before and after an ancestor denial and a protected purchase fault.
-3. Compare restored blocks at 20, 60 and 120 actions/s in both orders, separately varying the reader and
-   the admission split. Keep default workers and rate limits. Count issuance, complete user outcomes, first
-   milestones, per-class refusals, maintenance, publication ages and drain. A quiet-only gain is insufficient.
-4. For each candidate record **keep**, **revise** or **stop**. Reject any disclosure, durability or replay
-   defect. Stop a capacity proposal if eliminating its entire targeted cost cannot fit the measured limiting
-   resource. A useful isolated change may remain for its user outcome. Advance to full capacity qualification
-   only with plausible joint costs and the independent correctness evidence.
+1. Freeze persona, revisions, workload, refusals, launch gates and [earlier denominators](journey-status.md).
+2. Test fresh and continued Search across unrelated and winning births, repair, withdrawal, expiry,
+   restart and cleanup. Test signed discussions across ancestor denial and purchase failure.
+3. Compare restored blocks at 20, 60 and 120/s in both orders. Vary reader and admission independently.
+   Keep default workers and limits. Count issuance, completion, milestones, refusals by class, maintenance,
+   publication age and drain.
+4. Keep, revise or stop each proposal. Reject disclosure, durability and replay defects. Stop if removing
+   the entire target cost still misses the resource budget. Record isolated user benefits separately.
+   Qualify capacity only with plausible joint costs and independent correctness evidence.
