@@ -706,11 +706,13 @@ export function withPublicFilterRepairAllowance<T>(
 
 // Only the generation's maintenance call can receive a repair candidate from this read.
 // The candidate is invocation-local and never a successful settlement.
-const publicationRepair = new AsyncLocalStorage<{ job: string; writer?: SupersededSearchRepair }>();
+export type ComparedBookRepair = Readonly<{ ordinal: number; item: number; digest: string }>;
+type PublicationRepair = { job: string; writer?: SupersededSearchRepair; comparison?: ComparedBookRepair };
+const publicationRepair = new AsyncLocalStorage<PublicationRepair>();
 export async function readWithPublicationWriterRepair<T>(job: string, read: () => Promise<T>) {
-  const attempt: { job: string; writer?: SupersededSearchRepair } = { job };
+  const attempt: PublicationRepair = { job };
   const result = await publicationRepair.run(attempt, read);
-  return { result, writer: attempt.writer };
+  return { result, writer: attempt.writer, comparison: attempt.comparison };
 }
 
 /** The sole native guard: owner verification runs between released and freshly reopened local homes. */
@@ -1089,6 +1091,20 @@ export async function readPublicFilterRepairSettlement(
     };
     const remainingBytes = () => capacity().bytes;
     const coordinates = (page: RetainedRepairPage) => (page.account || page.subject ? 1 : page.repairs.length);
+    // A refusal can route one ordinary writer back to the original worker.
+    // Never call Source or dispatch under the receiver's verification locks.
+    const requireReplacement = (ordinal: number, page: RetainedRepairPage, item: number): never => {
+      const attempt = publicationRepair.getStore();
+      if (
+        attempt?.job === keys.execution &&
+        page.comparedBook &&
+        (subjectPublication || repairBootstrap(q) === initial.covered.observation) &&
+        item >= 1 &&
+        item <= page.repairs.length
+      )
+        attempt.comparison = { ordinal, item, digest: page.comparedBook };
+      throw new Failure('identity_pending');
+    };
     const comparisonSource = (page: RetainedRepairPage, ordinal: number, proof: ComparedBook) => {
       const source = originalBookPage(page, q);
       if (
@@ -1120,9 +1136,13 @@ export async function readPublicFilterRepairSettlement(
       const page = decode<RetainedRepairPage>(retained.intent);
       validatePage(page, ordinal, state.pages - 1);
       const end = Math.min(progress.item + 8, coordinates(page));
-      const items = [];
+      // A compared page reserves zero for immutable comparison evidence.
+      // Subsequent physical replacement uses every original locator in order.
+      const offset = page.comparedBook !== undefined ? 1 : 0;
+      const items: number[] = offset ? [0] : [];
       for (let item = progress.item; item < end; item++)
-        if (page.account || page.subject || page.repairs[item]!.projection.status === 'complete') items.push(item);
+        if (page.account || page.subject || page.repairs[item]!.projection.status === 'complete')
+          items.push(item + offset);
       meter.inputKeys += items.length;
       meter.dependencyPoints += items.length;
       const effects = items.length
@@ -1133,6 +1153,11 @@ export async function readPublicFilterRepairSettlement(
             bytes: Math.max(0, remainingBytes() - 128 * 1024),
           })
         : [];
+      if (offset) {
+        if (effects[0]?.item !== 0) throw new Failure('owner_unavailable');
+        comparisonSource(page, ordinal, decode<ComparedBook>(effects[0].receipt));
+      }
+      const replacing = offset && (progress.item > 0 || effects.length > 1);
       const values = new Map<string, RepairSubjectVerification>();
       let item = progress.item;
       for (; item < end; item++) {
@@ -1142,8 +1167,11 @@ export async function readPublicFilterRepairSettlement(
         const subject = account?.id ?? subjectSource!.subject;
         const partition_no = subjectPartition(subject);
         const source = subjectSource ? encode(subjectSource) : null;
-        const receipt = effects.find((effect) => effect.item === item);
+        const slot = replacing ? item + 1 : item;
+        const receipt = effects.find((effect) => effect.item === slot);
         const complete = !!account || !!page.subject || repair!.projection.status === 'complete';
+        if (replacing && complete && !receipt && item === progress.item && item > 0)
+          requireReplacement(ordinal, page, slot);
         if (complete && !receipt) break;
         meter.candidates++;
         meter.inputKeys++;
@@ -1185,6 +1213,7 @@ export async function readPublicFilterRepairSettlement(
         if ('kind' in writer) {
           const original = comparisonSource(page, ordinal, writer);
           if (
+            replacing ||
             item !== 0 ||
             effects.length !== 1 ||
             end !== coordinates(page) ||
@@ -1206,13 +1235,13 @@ export async function readPublicFilterRepairSettlement(
           break;
         }
         if (
-          page.comparedBook !== undefined ||
+          (offset && !replacing) ||
           writer.locator !==
             encode({
               observation: keys.observation,
               execution: keys.execution,
               page: ordinal,
-              item,
+              item: slot,
             }) ||
           writer.subject !== subject ||
           writer.partition !== (account?.head.partition ?? subjectSource!.partition) ||
@@ -1235,7 +1264,7 @@ export async function readPublicFilterRepairSettlement(
           ...previous,
           pending_source: account ? previous.pending_source : null,
           page: ordinal,
-          item,
+          item: slot,
           position: String(repairWriterPosition(writer)),
           completion: String(writer.completion.position),
         });
@@ -1291,6 +1320,10 @@ export async function readPublicFilterRepairSettlement(
         physical_target,
       });
       if (owner?.write_state !== 'active') throw new Failure('owner_unavailable');
+      const replacing =
+        coordinate?.item === 0 &&
+        writer?.repair_locator ===
+          encode({ observation: keys.observation, execution: keys.execution, page: coordinate.page, item: 1 });
       if (
         (gate &&
           (gate.incarnation !== physical.incarnation ||
@@ -1298,9 +1331,8 @@ export async function readPublicFilterRepairSettlement(
             gate.closed_token ||
             gate.owner_epoch !== owner.epoch)) ||
         (writer &&
-          (writer.writer_token ||
+          ((!replacing && (writer.writer_token || writer.dispatch_state !== 'settled')) ||
             writer.closed_job ||
-            writer.dispatch_state !== 'settled' ||
             writer.incarnation !== physical.incarnation ||
             writer.owner_epoch !== owner.epoch))
       )
@@ -1323,10 +1355,15 @@ export async function readPublicFilterRepairSettlement(
         if (!retained || coordinate.item !== 0) throw new Failure('binding_mismatch');
         const page = decode<RetainedRepairPage>(retained.intent);
         const source = comparisonSource(page, ordinal, proof);
-        if (subject !== source.subject || !(await reopenOriginalBook(db, search, q, source, physical, proof)))
+        if (subject !== source.subject || !isDeepStrictEqual(physical, proof.physical))
+          throw new Failure('binding_mismatch');
+        const replace = () => requireReplacement(ordinal, page, 1);
+        if (replacing) replace();
+        if (!(await reopenOriginalBook(db, search, q, source, physical, proof, replace)))
           throw new Failure('identity_pending');
         return;
       }
+      if (replacing) throw new Failure('identity_pending');
       let receipt = proof;
       if (
         q.snapshot.kind === 'prepared' &&

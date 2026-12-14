@@ -814,6 +814,7 @@ import {
   decodePublicFilterNativeState as decodeNative,
   readPublicFilterRepairSettlement,
   readWithPublicationWriterRepair,
+  type ComparedBookRepair,
   withDiscoveryRepairCustody,
   withPublicFilterRepairAllowance,
 } from './public-filter-custody.ts';
@@ -5910,7 +5911,12 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           if ((subjectPublication || mixedPreparation) && !intent.complete && !hasRepairs && !work.repairPage) {
             emptyPage = { ordinal: keys.ordinal, intent: body };
           } else {
-            const saved = await repairPageSave.run(m.pool, { ...keys, has_repairs: hasRepairs, intent: body });
+            const saved = await repairPageSave.run(m.pool, {
+              ...keys,
+              has_repairs: hasRepairs,
+              intent: body,
+              comparison: compared ? encodeNative(compared) : '',
+            });
             const retainedPage = saved ?? (await repairPageSql.run(m.pool, keys));
             if (retainedPage?.intent !== body) return m.unavailable('source_pending');
           }
@@ -5918,9 +5924,13 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           const savedIntent = decodeNative<RetainedRepairPage>(page.intent);
           intent = await verifyPublicFilterRepairSourcePage(binding, request, savedIntent, context, charge, offerScan);
           if (savedIntent.comparedBook !== undefined) {
-            compared = await compare(intent);
+            const effect = await repairEffectSql.run(m.pool, { ...keys, page: keys.ordinal, item: 0 });
+            if (!effect) return m.unavailable('source_pending');
+            compared = decodeNative<ComparedBook>(effect.receipt);
             if (
-              !compared ||
+              !(subjectPublication || mixedPreparation) ||
+              !originalBookPage(intent, q) ||
+              compared.kind !== 'compared-book' ||
               savedIntent.comparedBook !== bookComparisonDigest(q, keys.execution, keys.ordinal, intent, compared)
             )
               return m.unavailable('source_pending');
@@ -5950,12 +5960,10 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         if (intent.predecessor !== state.frontier || (intent.complete ? intent.frontier !== null : !intent.frontier))
           return m.unavailable('source_pending');
         if (compared) {
-          // This page has only one physical obligation. No staged command,
-          // synthetic dispatch or invented visibility position.
-          const effect = { ...keys, page: state.pages, item: 0 };
-          const body = encodeNative(compared);
-          await repairEffectSave.run(m.pool, { ...effect, receipt: body });
-          if ((await repairEffectSql.run(m.pool, effect))?.receipt !== body) return m.unavailable('source_pending');
+          // A durable comparison is an observation. The independent winner
+          // pass must still reopen it or obtain real replacement receipts.
+          if (work.repairPage || work.repair || work.dispatch || work.projectionSource || work.records.length)
+            return m.unavailable('source_pending');
         } else if (work.repairPage) {
           if (
             !isDeepStrictEqual(work.repairPage.repairs, intent.repairs) ||
@@ -6057,13 +6065,15 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       if (config.discoveryPreparation === 'repair' && binding.settleMixed) {
         // Source reads Search settlement on this same allowance before each receiver ACK.
         if (advanced > 0) return progress();
-        const result = m.take(
-          await binding.settleMixed(
-            { bootstrap: work.bootstrap.id, queried: q, execution: work.execution },
-            context,
-            spent(),
-          ),
+        const intent = { bootstrap: work.bootstrap.id, queried: q, execution: work.execution };
+        const settlement = await readWithPublicationWriterRepair(intent.execution, () =>
+          binding.settleMixed!(intent, context, spent()),
         );
+        const result = m.take(settlement.result);
+        if (result.status !== 'joined' && settlement.comparison) {
+          await replaceComparison(intent, settlement.comparison, m, context);
+          return progress();
+        }
         if (result.status !== 'joined')
           return 'advanced' in result && result.advanced ? progress() : m.unavailable('source_pending');
         if (!isDeepStrictEqual(result.covered, work.bootstrap.covered) || result.execution?.id !== work.execution)
@@ -6249,6 +6259,46 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       listing: subjectListingSource(m.pool),
     });
   }
+  async function replaceComparison(
+    original: { bootstrap: string; queried: PublicFilterQueriedObservation; execution: string },
+    replacement: ComparedBookRepair,
+    m: Meter,
+    context: PublicFilterConsumerContext,
+  ) {
+    const { queried: q, execution } = original;
+    const { ordinal, item, digest } = replacement;
+    const keys = { partition_no: locatorHome(q.snapshot.observation), observation: q.snapshot.observation, execution };
+    const retained = await repairPageSql.run(m.pool, { ...keys, ordinal });
+    const comparison = await repairEffectSql.run(m.pool, { ...keys, page: ordinal, item: 0 });
+    if (!retained || !comparison || !hasNativePublicFilterRepair(binding)) throw new ConsumerFailure('source_pending');
+    const page = decodeNative<RetainedRepairPage>(retained.intent);
+    const proof = decodeNative<ComparedBook>(comparison.receipt);
+    const source = originalBookPage(page, q);
+    if (
+      page.comparedBook !== digest ||
+      !source ||
+      proof.kind !== 'compared-book' ||
+      bookComparisonDigest(q, execution, ordinal, page, proof) !== digest ||
+      item < 1 ||
+      item > page.repairs.length ||
+      !isDeepStrictEqual(proof.physical, await readPublicFilterRepairPhysicalTarget(m.pool, m.native, target)) ||
+      (await repairEffectSql.run(m.pool, { ...keys, page: ordinal, item }))
+    )
+      throw new ConsumerFailure('source_pending');
+    await verifyPublicFilterRepairSourcePage(
+      binding,
+      { ...original, predecessor: page.predecessor },
+      page,
+      context,
+      (cost) => {
+        if (cost) m.add(cost);
+        m.check();
+      },
+    );
+    // The standard writer owns enrollment, version selection, dispatch,
+    // uncertain-commit recovery and visible completion for this exact item.
+    await applyRepairWriter(source, q, execution, ordinal, item, m, context, keys.partition_no);
+  }
   async function applyRepairWriter(
     source: NonNullable<RetainedRepairPage['subject']>,
     q: PublicFilterQueriedObservation,
@@ -6433,12 +6483,20 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     });
     try {
       if (!m.enrollmentOnly) {
-        const { result: original, writer } = await readWithPublicationWriterRepair(input.job, () =>
+        const {
+          result: original,
+          writer,
+          comparison,
+        } = await readWithPublicationWriterRepair(input.job, () =>
           readNativePublicFilterPublicationCompletion(binding, { job: input.job }, context, spent()),
         );
         m.add(original.cost);
         if ('publication' in original) {
           if (original.status === 'pending') {
+            if (comparison) {
+              await replaceComparison(original.publication, comparison, m, context);
+              return { ...original, advanced: true, cost: m.cost };
+            }
             if (writer) {
               m.cost.inputKeys++;
               m.cost.candidates++;
