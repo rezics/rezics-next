@@ -7,7 +7,8 @@ import { initializeRevisionAuthorship } from './authorship.ts';
 import { SubjectNotFoundError } from './contract/subject-errors.ts';
 import { SubjectAccessDeniedError, type SubjectComponent } from './subject.ts';
 import { fencedIds, sourceTuple, fenceKey } from './fences.ts';
-import { SUBJECT_REVISED } from './events.ts';
+import { LINK_KEYS_CHANGED, SUBJECT_REVISED } from './events.ts';
+import { labelOrderKey } from './link-keys.ts';
 import { publicState, recordSubjectPageTransition } from './subject-page-publication-store.ts';
 import { writeFacts, type StoredFact } from './write-facts.ts';
 import { declareCommandHistory } from '../history/application/index.ts';
@@ -317,6 +318,22 @@ export async function correctTerms(
           };
         }),
       });
+      // The same Subject can own forward edges and be named by other
+      // holders. Reuse the paged key walks without enumerating either here.
+      if (labelChanges && labelOrderKey(terms.labels) !== labelOrderKey(patched.terms.labels)) {
+        for (const direction of ['holder', 'target'] as const)
+          events.push({
+            type: LINK_KEYS_CHANGED,
+            subject: input.subject,
+            data: {
+              subject: input.subject,
+              direction,
+              revision,
+              security_revision: Number(state.security_revision),
+              cursor: [],
+            },
+          });
+      }
       await declareCommandHistory(tx, 'subject.terms', {
         response: { artifactType: 'command-receipt/v1', accounts: [] },
         events: events.map(() => ({ artifactType: 'outbox-event/v1', accounts: [] })),

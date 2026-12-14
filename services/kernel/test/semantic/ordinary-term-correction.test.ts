@@ -404,3 +404,87 @@ test('a native term fact-bound failure rolls back the command SourceSet allocati
     ).rows,
   ).toEqual([{ n: 0 }]);
 });
+
+test('a normalized label change reorders both name projections, preserves author position and emits no duplicate walk', async () => {
+  const person = await f.person('One author');
+  const concept = await f.call('POST', '/v1/subjects', 'owner', {
+    type: 'skos:Concept',
+    labels: { en: 'Initial tag' },
+  });
+  f.status(concept, 201);
+  const tag = concept.body.subject.id as string;
+  const created = await f.call('POST', '/v1/subjects', 'owner', {
+    type: 'schema:Book',
+    labels: { en: 'Initial book' },
+    statements: {
+      'schema:keywords': [f.snak('schema:keywords', tag)],
+      'schema:author': [f.snak('schema:author', person)],
+    },
+  });
+  f.status(created, 201);
+  const book = created.body.subject.id as string;
+  await f.caughtUp(book);
+  const pairs = async () =>
+    (
+      await f.admin.query(
+        `SELECT o.outbound_order,o.order_key AS forward,o.source_order_key AS holder,i.order_key AS inverse
+     FROM semantic.outbound_link o
+     JOIN semantic.inbound_link i ON (i.subject_id,i.context_id,i.property,i.source_subject_id,i.statement_id,i.filter_value)
+       =(o.target_subject_id,o.context_id,o.property,o.subject_id,o.statement_id,o.filter_value)
+     WHERE o.route=$1 AND o.subject_id=$2 AND o.present AND i.present ORDER BY o.property`,
+        [routeOf(book), book],
+      )
+    ).rows;
+  const keys = async (id: string) =>
+    (
+      await f.admin.query(
+        `SELECT data FROM core.outbox WHERE partition_no=$1 AND subject=$2
+       AND type='com.rezics.semantic.links.keys-changed.v1' ORDER BY position,event_seq`,
+        [partitionOf(routeOf(id)!), id],
+      )
+    ).rows.map((row) => row.data);
+  const initial = await pairs();
+  expect(initial).toHaveLength(2);
+  expect(initial[0].outbound_order).toBe('position');
+  expect(initial[1]).toEqual({
+    outbound_order: 'name',
+    forward: '0initial tag',
+    holder: '0initial book',
+    inverse: '0initial book',
+  });
+  const request = {
+    labels: { en: 'Updated book', fr: 'Livre' },
+    descriptions: { en: 'Change' },
+    aliases: { en: ['One'] },
+  };
+  const key = `"${randomUUID()}"`;
+  f.status(await patch(book, 1, request, key), 200);
+  f.status(await patch(tag, 1, { labels: { en: 'Updated tag' } }), 200);
+  f.status(await patch(person, 1, { labels: { en: 'Changed author' } }), 200);
+  for (const subject of [book, tag, person]) {
+    expect(await keys(subject)).toEqual(
+      ['holder', 'target'].map((direction) => ({
+        subject,
+        direction,
+        revision: 2,
+        security_revision: 0,
+        cursor: [],
+      })),
+    );
+    await f.caughtUp(subject);
+  }
+  const updated = await pairs();
+  expect(updated).toEqual([
+    initial[0],
+    { outbound_order: 'name', forward: '0updated tag', holder: '0updated book', inverse: '0updated book' },
+  ]);
+  const notices = await keys(book);
+  expect((await patch(book, 1, request, key)).body).toEqual({ subject: book, revision: 2 });
+  expect((await patch(book, 2, request)).body).toEqual({ subject: book, revision: 2 });
+  expect((await patch(book, 2, { aliases: { en: ['Two'] } })).body).toEqual({ subject: book, revision: 3 });
+  expect((await patch(book, 3, { descriptions: { en: 'Description' } })).body).toEqual({ subject: book, revision: 4 });
+  expect((await patch(book, 4, { labels: { en: 'UPDATED BOOK' } })).body).toEqual({ subject: book, revision: 5 });
+  expect(await keys(book)).toEqual(notices);
+  await f.caughtUp(book);
+  expect(await pairs()).toEqual(updated);
+}, 60_000);

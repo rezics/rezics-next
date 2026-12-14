@@ -269,7 +269,9 @@ destination homes. `events/relays.ts:startRelays` supplies existing lifecycle,
 retry and shutdown; no new kernel mechanism is needed.
 
 When Links and Page run under one scheduler, a grouped direct inverse may
-install its single matching version-one dependency at the same owner. The
+install its single matching version-one dependency at the same owner, even
+before the holder commands. An [inverse receipt](links-claim-initial-inverse.sql)
+only covers the Link copy. It never proves a Page obligation complete. The
 Page checkpoint must independently precede that exact birth. The Link receiver checks
 the source, relation and owner identities and passes the admitted event ID and
 original evidence. The store skips any previously changed owner. The ordinary Page

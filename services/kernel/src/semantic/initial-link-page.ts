@@ -1,5 +1,5 @@
 import type { Pool } from 'pg';
-import type { CommandOutcome } from '../command/command.ts';
+import type { CommandOutcome, CommandTransaction } from '../command/command.ts';
 import type { Envelope } from '../events/log.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { LINKS_CHANGED, SUBJECT_PAGE_DEPENDENCIES_CHANGED } from './events.ts';
@@ -8,9 +8,10 @@ import {
   mayHaveMinimizedRelationPublication,
   relationRelayFootprint,
 } from './link-projection-inputs.ts';
-import type { RelationSourceEvent } from './relation-publication.ts';
+import { RelationPublicationSourceUnavailableError, type RelationSourceEvent } from './relation-publication.ts';
 import type { ReceivedDependency } from './subject-page-publication-store.ts';
 import readHolders from './links-initial-holders.sql';
+import claimInverse from './links-claim-initial-inverse.sql';
 
 /** An entire ordered slice has exactly one holder and one inverse duty.
  * An unrelated maintenance tail is common after the holder has committed. */
@@ -83,7 +84,39 @@ function dependency(link: Initial): ReceivedDependency | undefined {
   return { ...delta, eventId: event.id };
 }
 
-export type InitialTarget = { id: string; order: string; type: string };
+export type InitialTarget =
+  | { id: string; order: string; type: string }
+  | { id: string; claim: (tx: CommandTransaction, transactionId: string) => Promise<ReceivedDependency[]> };
+
+/** Only the target has been written. Prove every original and its actual
+ * receiving row inside that transaction. No holder or checkpoint is lent. */
+function inverseFirst(links: Initial[]): InitialTarget {
+  const target = links[0]!.target;
+  const records = links.map(({ origin, route, subject, edge }) => ({
+    home: origin.partition,
+    epoch: origin.epoch,
+    pos: String(origin.position),
+    events: origin.events.map(({ id, type, data }) => ({ id, type, data })),
+    route,
+    holder: subject,
+    property: edge.property,
+    statement: edge.statement,
+    slot: edge.slot_id,
+  }));
+  return {
+    id: target,
+    async claim(tx, transactionId) {
+      const { rows } = await tx.query<{ partition_no: number; dependency_ready: boolean }>({
+        name: 'semantic_links_claim_initial_inverse_v1',
+        text: claimInverse.sql,
+        values: [JSON.stringify(records), routeOf(target), target, transactionId],
+      });
+      if (rows.length !== links.length) throw new RelationPublicationSourceUnavailableError();
+      const ready = new Set(rows.filter((row) => row.dependency_ready).map((row) => row.partition_no));
+      return links.flatMap((link) => (ready.has(link.origin.partition) ? (dependency(link) ?? []) : []));
+    },
+  };
+}
 type Holder = {
   partition_no: number;
   prepared: boolean;
@@ -98,11 +131,12 @@ type Group = {
   result?: Promise<Set<number>>;
 };
 
-/** Invitations can only split a normal ordered grant after its first page.
+/** Invitations can only split a normal ordered grant after its holder page.
  * They carry no authority. Loss or expiry leaves the native receipt path. */
 export function initialLinkPage(
   pool: Pool,
   receive: (target: InitialTarget, origins: Envelope[], dependencies: ReceivedDependency[]) => Promise<boolean>,
+  receivePageDependencies = false,
 ) {
   const invited = new Map<number, string>();
   const active = new Map<string, Group>();
@@ -144,12 +178,12 @@ export function initialLinkPage(
       (await receive(
         { id: prepared[0]!.target, order: sample.order_key, type: sample.target_type },
         prepared.map((i) => i.origin),
-        prepared.flatMap((i) => (states.get(i.origin.partition)?.dependency_ready ? dependency(i) ?? [] : [])),
+        prepared.flatMap((i) => (states.get(i.origin.partition)?.dependency_ready ? (dependency(i) ?? []) : [])),
       ))
     ) {
       for (const i of prepared) covered.add(i.origin.partition);
     }
-    return { pending, covered };
+    return { pending, covered, prepared: prepared.length };
   }
 
   // Close at the first committed holder. Every participant already has its
@@ -212,7 +246,24 @@ export function initialLinkPage(
       }
       const cohort = [...groups.values()].sort((a, b) => b.length - a.length)[0];
       if (!cohort || cohort.length < 2) return covered;
-      const { pending, covered: received } = await deliver(cohort);
+      const { pending, covered: received, prepared } = await deliver(cohort);
+      // A discovery grant already owns this complete, ordered source set.
+      // Take the target once here, instead of depending on the overlap of
+      // later scalar grants. Never grant a second receiver in the same turn.
+      if (receivePageDependencies && !priority && prepared < 2) {
+        const fresh = pending.filter((i) => i.origin.position === i.after + 1n && dependency(i));
+        if (
+          fresh.length >= 2 &&
+          (await receive(
+            inverseFirst(fresh),
+            fresh.map((i) => i.origin),
+            [],
+          ))
+        ) {
+          // Ordinary replay owes every holder, even after a lost commit reply.
+          return covered;
+        }
+      }
       // Never hold a singleton waiting for arrivals or defer a prepared page.
       if (pending.length >= 4) for (const i of pending) invited.set(i.origin.partition, i.eventId);
       return received;
