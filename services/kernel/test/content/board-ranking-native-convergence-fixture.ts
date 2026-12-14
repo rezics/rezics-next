@@ -369,6 +369,7 @@ async function composeRankingRuntime(
   databaseUrl: string,
   routeKey: Uint8Array,
   partitions: readonly number[],
+  progress?: (phase: string) => void,
 ) {
   const client = await createWorkClient(databaseUrl, pool);
   const effects: Effect[] = [];
@@ -410,6 +411,7 @@ async function composeRankingRuntime(
           if (envelope.position > previous) barriers.set(envelope.partition, envelope.position);
         }
         for (const [partition, position] of barriers) {
+          progress?.('relay');
           for (;;) {
             const result = await relay.run(partition);
             if (result.status !== 'read')
@@ -425,10 +427,12 @@ async function composeRankingRuntime(
         // A relay checkpoint is only dispatch evidence. Retrieve each actual consumer result before reading ranks.
         for (const envelope of envelopes)
           for (const [seq, event] of envelope.events.entries())
-            for (const effect of effects.filter(({ types }) => types.includes(event.type)))
+            for (const effect of effects.filter(({ types }) => types.includes(event.type))) {
+              progress?.(effect.name);
               await client
                 .retrieveWorkflow(effectWorkflowId(envelope, seq, effect.name))
                 .getResult({ pollingIntervalMs: 10 });
+            }
       },
       async replay(event) {
         const effect = effects.find(({ name }) => name === 'content_reaction_count')!;
@@ -519,10 +523,20 @@ export async function startRankingWorker(world: RankingWorld, partitions: readon
     await kill();
     throw new Error(`${String(error)}\n${output}\n${await stderr}`);
   }
+  let aborted = false;
   const send = async (command: string, payload?: unknown) => {
     const id = randomUUID();
     child.stdin.write(`${JSON.stringify({ id, command, payload })}\n`);
-    await until(() => output.includes(`ranking:${id}:`));
+    try {
+      await until(() => output.includes(`ranking:${id}:`));
+    } catch (error) {
+      // A stuck command cannot consume a subsequent stop. Preserve the original
+      // failure and identify the last phase without printing worker inputs.
+      aborted = true;
+      await kill();
+      const phase = output.match(/ranking-phase:[a-z_0-9]+/g)?.at(-1);
+      throw new Error(`Board ranking ${command} failed (${phase ?? 'no phase'})`, { cause: error });
+    }
     const result = output.slice(output.indexOf(`ranking:${id}:`) + `ranking:${id}:`.length).split('\n')[0];
     if (result !== 'ok') throw new Error(`Board ranking ${command}: ${result}`);
   };
@@ -536,6 +550,7 @@ export async function startRankingWorker(world: RankingWorld, partitions: readon
     replay: (event) => send('replay', event),
     refresh: (at) => send('refresh', at),
     async stop() {
+      if (aborted) return;
       try {
         await send('stop');
         child.stdin.end();
@@ -559,6 +574,7 @@ async function worker(): Promise<void> {
       process.env.DATABASE_URL!,
       Buffer.from(process.env.RANKING_ROUTE_KEY!, 'base64url'),
       process.env.RANKING_PARTITIONS!.split(',').map(Number),
+      (phase) => console.log(`ranking-phase:${phase}`),
     );
     runtime = activeRuntime;
     console.log('ranking-ready');
