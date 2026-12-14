@@ -139,6 +139,12 @@ needs retained custody even when the tag would eliminate most candidates. On an 
 live predicate for both polarities on every candidate and repeat the result comparison before FINAL.
 An unresolved predicate cannot produce an empty page. The next visit has no borrowed cursor or ACK.
 
+After a [catalogue receiver](../semantic/public-filter-coverage-baseline.md#incremental-catalogue-withdrawal-on-a-new-store)
+settles a deletion on this publication, the same exhaustive keyword path can start against its clean
+generation. A receipt selects the path. The active publication, current dependencies, literal, identities,
+live predicate and complete window must still agree at both observations. The changed receiver generation
+also separates new Subject captures from earlier request keys. No earlier signed continuation is revived.
+
 ## Terminal lexical Discovery reads
 
 An ordinary mixed relevance query can use terminal execution when its mandatory posting is bounded and every

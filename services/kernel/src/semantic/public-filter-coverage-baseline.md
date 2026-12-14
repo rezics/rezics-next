@@ -380,6 +380,66 @@ assertion and an unsupported set. Extra item dependencies, imports, qualifiers o
 prevent release. Neither the empty case nor negation can bypass the literal checks. A pending writer
 refuses disclosure. These proofs leave the receiver's generation and outstanding maintenance unchanged.
 
+### Incremental catalogue withdrawal on a new store
+
+The [Search receiver](../search/catalogue-receiver.ts) handles one verified deletion at a time
+on an active Subject publication with both subscription and ACK protocols at zero. The
+original preparation, observation, execution, coverage root and physical index remain the
+same. A new visit captures the current receiver generation. Its request key includes that
+generation. Completing the work never resets the recorded change or a captured start.
+
+This is an opt-in experiment for a co-located installation. Before any statement, candidate,
+redirect or coverage preparation, call `semantic.enable_catalogue_withdrawals()` offline on a
+fresh store. It installs synchronous tracking on the original inputs, enrollment and writer.
+Leave the triggers disabled for an ordinary installation. The Search worker also needs
+[additional properties](#serving-from-published-catalogue-coverage) on initial publication.
+The released fixture's `KERNEL_SEARCH_CATALOGUE_WITHDRAWALS=1` requests the offline setup
+on its private database. Setting an environment variable on a worker cannot upgrade an old cut.
+
+The receiver uses the following evidence.
+
+1. Before the first home, retain the original preparation key, definition, root, placement
+   generation, registration authority, restore generation and physical store. Any placement
+   rotation invalidates this proof for all homes. Verify the first predecessor, the changed
+   home's enrollment and creation checkpoint, original execution, closed settlement,
+   Account tuple and predecessor ACK. No new enrollment or scan of all homes runs on a hide.
+2. Record membership by SHA-256 of the binary target UUID for every UUID-shaped content value
+   in native statements and proposals, including qualifiers and reference parts. Record
+   redirect targets too. This conservative set includes unselected and retracted records.
+   It cannot enumerate referrers. Even a false positive requires another repair path.
+   A reference racing a claim either wins the unique key first or fences the claiming
+   publication. Existing positive entries need no repeated write.
+3. Seek the next dirty home in registration order. Only its next contiguous privacy record
+   may advance. Require a matching single-Subject moderation event, active owner, current
+   visibility and revision, no redirect and no foreign target membership. A gap, unrelated
+   earlier event, pending delivery or different owner leaves the work outstanding.
+4. The ordinary writer consumes the exact delete intent and validated bulk item on the same
+   dispatch. Preserve the token only for that visible settlement. Compare physical UUID and
+   write alias around an independent engine winner read. Reopen the original and current
+   evidence with the registration and writer locked. Never hold a database connection across
+   an engine request.
+5. Commit the target claim, one receipt and one home ACK together. A later position remains
+   behind. Neither a locator nor a worker's in-memory cursor grants authority. A failed turn
+   or restart can find the work again on the existing behind index. The scheduler admits one
+   in-flight check for at most two seconds per discovery turn and permits the next home to
+   run after a refusal.
+
+The work grows with distinct referenced targets, claimed withdrawals and publications.
+The membership set retains neither source pairs nor statement bodies. Its fingerprints
+still need an approved retention and retirement policy before general use. Repeated
+withdrawals of a claimed target, referenced targets and non-moderation reductions require
+another verified cut or complete dependent repair. A later birth in a changed home still
+needs its own proof. None of these cases may borrow the new position as a blanket
+exemption. Keep the shared-subscription and manifest protocols separate.
+
+An eligible turn reads the scheduling cursor, opens the proof, sends two allocation reads
+and one winner search, then locks the receiver, repeats the proof and commits the change.
+The original delete and refresh still belong to the publisher. Price those separately.
+The membership set adds work on every enrolled input write. Resolving published coverage
+also consults the enrollment and receipt indexes, even on a store with tracking disabled.
+See the [serving decision](../../../../docs/development/performance/product-serving.md#incremental-catalogue-receiver)
+for the capacity limit.
+
 ## Preparation cost
 
 Each home reserves 15 Access inputs, three committed-receipt inputs, nine coverage adoption inputs and seven
