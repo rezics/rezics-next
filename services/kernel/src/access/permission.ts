@@ -1,5 +1,9 @@
 import { bookGlobalRead, checkBookGlobalRead, globalReadPreparation } from './global-read-preparation.ts';
-import { anonymousSubjectPolicy, installAnonymousSubjectRead } from './anonymous-subject-read.ts';
+import {
+  anonymousSubjectPolicy,
+  installAnonymousSubjectRead,
+  installPublicSubjectPolicy,
+} from './anonymous-subject-read.ts';
 import {
   bookDetailObservation,
   subjectDetailBatchPermissionTime,
@@ -2092,6 +2096,12 @@ export function createAccess(config: PermissionConfig): NativePermissionAccess {
       return allowed;
     },
   };
+  if (actions.get('subject:read')?.anonymous && config.clock)
+    installPublicSubjectPolicy(access, {
+      catalogue: policyCatalogue,
+      clock: config.clock,
+      ordinary: () => !compiledPermissionChecks.getStore() && !kindOriginalInvocation.getStore(),
+    });
   installPreparedAccessCheckWork(access, preparedCheckWork);
   installAccountStandingCheck(access, async ({ accountId, action, target, context }) => {
     const page = 'ids' in target ? resourcePage(target) : undefined;

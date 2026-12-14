@@ -1,6 +1,6 @@
 import { ACCOUNT_AUTHENTICATOR_GATE } from '@rezics/auth-contract';
 import { directViewerReader, installDirectViewerReader } from './direct-viewer-policy.ts';
-import { forwardAnonymousSubjectRead } from './anonymous-subject-read.ts';
+import { bindPublicSubjectPolicy, forwardAnonymousSubjectRead } from './anonymous-subject-read.ts';
 import { bindGlobalReadPreparation, installBookGlobalAuthorizer } from './global-read-preparation.ts';
 import { platformGateChecks, preparedReadTimes } from './read-bindings.ts';
 
@@ -794,6 +794,7 @@ export function createAccess(config: AccessConfig): Access {
       ).allowed;
     },
   };
+  bindPublicSubjectPolicy(access, permissions);
   installBookGlobalAuthorizer(access.authorize);
   installPreparedAccessCheckWork(access, (actor, action, resource, evidence, dispatch) =>
     nativePreparedAccessCheckWork(permissions, actor, action, resource, evidence, dispatch),

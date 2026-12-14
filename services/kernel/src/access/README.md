@@ -1818,6 +1818,16 @@ The evidence deadline guards elapsed time on the database clock only. That time 
 
 Permission preparation keeps its database-time observation. The final anonymous read with a configured clock uses the current ACL formula to check the database deadline. The formula's cost is covered by `test/access/growth-permission.test.ts`.
 
+For a single unmetered statement observing public Subject inputs, the native
+[anonymous reader](anonymous-subject-read.ts) can bind preparation and disclosure to the
+same database observation. The exact app must own the ordinary callbacks and a configured
+clock. Each visit takes its own short evidence budget before checkout, checks wall time
+and PostgreSQL elapsed time through materialization, then consumes its decision once.
+The public floor comes from the visited Subjects in that statement. Re-evaluate policy
+for every visit. Signed actors, commands, compiled plans and substituted callbacks cannot
+use that observation. [Interval coverage](../../test/access/subject-read-interval-currentness.test.ts)
+also exercises a hidden Subject with a live authenticated grant.
+
 ### Resource pages
 
 `resourceAuthorizationPage({access, actor, action, context, anchor})` authorizes one action for
