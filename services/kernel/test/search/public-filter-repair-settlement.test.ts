@@ -1,7 +1,6 @@
 import { expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { systemClock } from '../../src/clock.ts';
-import { withQueryAccounting } from '../../src/database/pool.ts';
 import { createPublicFilterConsumerOperations } from '../../src/search/public-filter-consumer.ts';
 import { createOpenSearch } from '../../src/search/opensearch.ts';
 import { subjectConsumer } from '../../src/search/runner.ts';
@@ -407,22 +406,9 @@ test('zero repair effects require a retained complete Source window and native f
     const before = await proof();
     expect(before.progress).not.toBeNull();
     await n.f.db.pool.query("SELECT search.advance_public_filter_repair_authority('@source',0)");
-    let links = 0;
-    const readAgain = () =>
-      withQueryAccounting(
-        {
-          connection: (dispatch) => dispatch(),
-          query(sql, _values, dispatch) {
-            if (sql.includes('SELECT ordinal,has_repairs,intent::jsonb AS tree')) links++;
-            return dispatch();
-          },
-        },
-        () => n.read(query.queried, query.execution),
-      );
-    const moved = await readAgain();
+    const moved = await n.read(query.queried, query.execution);
     expect(moved.status).toBe('settled');
     expect(moved.cost.engineRequests).toBeGreaterThan(0);
-    expect(links).toBe(0);
     const after = await proof();
     expect(after.revision).toBeGreaterThan(before.revision);
     expect(after.evidence_revision).toBe(before.evidence_revision);
@@ -435,12 +421,23 @@ test('zero repair effects require a retained complete Source window and native f
     const invalidated = await proof();
     expect(invalidated.evidence_revision).toBeGreaterThan(after.evidence_revision);
     expect(invalidated.progress).toBeNull();
-    await readAgain();
-    expect(links).toBeGreaterThan(0);
+    // Custody meters its own connection. A full replay writes exactly
+    // one extra link frontier for each group of up to 32 retained pages.
+    const pages = (
+      await n.f.db.pool.query(
+        'SELECT count(*)::int AS n FROM search.public_filter_repair_page WHERE (partition_no,observation,execution)=($1,$2,$3)',
+        verificationKey,
+      )
+    ).rows[0]!.n;
+    expect(pages).toBeGreaterThan(0);
+    let writes = 0;
     for (let turns = 0; turns < 128; turns++) {
-      if ((await n.read(query.queried, query.execution)).status === 'settled') break;
+      const reread = await n.read(query.queried, query.execution);
+      writes += reread.cost.frontierWrites;
+      if (reread.status === 'settled') break;
       if (turns === 127) throw new Error('Rewritten page did not recover');
     }
+    expect(writes - moved.cost.frontierWrites).toBe(Math.ceil(pages / 32));
     // A genuinely newer capture cannot replace the old immutable bootstrap cut.
     const newer = await n.capture();
     expect(newer.queried.snapshot.observation).not.toBe(query.queried.snapshot.observation);
