@@ -1082,15 +1082,17 @@ $_$;
 
 
 --
--- Name: discovery_book_pit_open_excludes(text, text, jsonb, jsonb, text); Type: FUNCTION; Schema: search; Owner: -
+-- Name: discovery_book_pit_open_excludes(text, text, jsonb, jsonb, text, uuid); Type: FUNCTION; Schema: search; Owner: -
 --
 
-CREATE FUNCTION search.discovery_book_pit_open_excludes(target text, consumer text, original jsonb, terminal jsonb, request_capture text) RETURNS boolean
+CREATE FUNCTION search.discovery_book_pit_open_excludes(target text, consumer text, original jsonb, terminal jsonb, request_capture text, request_bootstrap uuid DEFAULT NULL::uuid) RETURNS boolean
     LANGUAGE sql STABLE
     AS $_$
 WITH comparable AS MATERIALIZED (
   SELECT CASE WHEN $5::text IS NULL THEN search.book_rank_registered_predicate($2)
-    ELSE (SELECT shape.rank_predicate FROM semantic.discovery_book_view_shape($5, true) shape) END AS predicate
+    ELSE coalesce((SELECT b.book_rank_predicate FROM semantic.public_filter_bootstrap b
+      WHERE (b.partition_no,b.bootstrap,b.book_request_capture)=(0,$6,$5)),
+      (SELECT shape.rank_predicate FROM semantic.discovery_book_view_shape($5, true) shape)) END AS predicate
   WHERE ($3->'demand') IS NOT DISTINCT FROM ($4->'demand')
     AND ($3->'demand' IS NULL OR search.book_rank_term_demand_valid($3->'demand',$5))
     AND $3->>'allocation'=$4->>'allocation' AND $3->>'lineage'=$4->>'lineage'
@@ -1199,10 +1201,10 @@ $_$;
 
 
 --
--- Name: discovery_book_rank_registered_cut(text, text, text, text, jsonb); Type: FUNCTION; Schema: search; Owner: -
+-- Name: discovery_book_rank_registered_cut(text, text, text, text, jsonb, uuid); Type: FUNCTION; Schema: search; Owner: -
 --
 
-CREATE FUNCTION search.discovery_book_rank_registered_cut(target text, index_uuid text, consumer text, request_capture text, demand jsonb DEFAULT NULL::jsonb) RETURNS jsonb
+CREATE FUNCTION search.discovery_book_rank_registered_cut(target text, index_uuid text, consumer text, request_capture text, demand jsonb DEFAULT NULL::jsonb, request_bootstrap uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE sql STABLE
     AS $_$
 WITH name(parts) AS (SELECT regexp_match($1,'^(.+)discovery-g([1-9][0-9]*)$')),
@@ -1217,7 +1219,9 @@ allocation AS MATERIALIZED (
     AND NOT EXISTS (SELECT FROM search.identity_receiving_native_pending p WHERE p.physical_target=$1)
 ), scope AS MATERIALIZED (
   SELECT a.prefix,a.generation,CASE WHEN $4::text IS NULL THEN search.book_rank_registered_predicate($3)
-    ELSE (SELECT shape.rank_predicate FROM semantic.discovery_book_view_shape($4, true) shape) END AS predicate
+    ELSE coalesce((SELECT b.book_rank_predicate FROM semantic.public_filter_bootstrap b
+      WHERE (b.partition_no,b.bootstrap,b.book_request_capture)=(0,$6,$4)),
+      (SELECT shape.rank_predicate FROM semantic.discovery_book_view_shape($4, true) shape)) END AS predicate
   FROM allocation a WHERE EXISTS (
     SELECT FROM search.discovery_copy c WHERE (c.prefix,c.generation,c.kind)=(a.prefix,a.generation,'schema:Book')
       AND NOT c.settled AND NOT (search.book_rank_filter_excludes(c.book_rank_previous_filter)
@@ -2006,7 +2010,7 @@ WITH eligible AS MATERIALIZED (
       r.physical_target,t.incarnation,r.id,b.read_definition,b.coverage_publication))
   FOR UPDATE OF c
 ), qualified AS MATERIALIZED (
-  SELECT *,CASE WHEN $8 THEN search.discovery_book_rank_registered_cut(physical_target,incarnation,consumer,book_request_capture,$9)
+  SELECT *,CASE WHEN $8 THEN search.discovery_book_rank_registered_cut(physical_target,incarnation,consumer,book_request_capture,$9,bootstrap)
       ELSE search.discovery_book_rank_copy_cut(physical_target,incarnation) END AS cut FROM eligible
   WHERE deadline>floor(extract(epoch FROM clock_timestamp())*1000)::bigint
 ), opened AS (
@@ -3259,7 +3263,7 @@ BEGIN
   ), ranked AS MATERIALIZED (
     SELECT r.*,CASE
       WHEN r.book_rank_copy_cut->'scope'='true'::jsonb
-        THEN search.discovery_book_rank_registered_cut(input.physical,input.incarnation,r.consumer,r.retained_capture,r.book_rank_copy_cut->'demand')
+        THEN search.discovery_book_rank_registered_cut(input.physical,input.incarnation,r.consumer,r.retained_capture,r.book_rank_copy_cut->'demand',r.bootstrap)
       WHEN r.book_rank_copy_cut IS NOT NULL THEN (SELECT cut FROM current_book_rank)
     END AS current_rank
     FROM registered r CROSS JOIN input
@@ -3267,13 +3271,13 @@ BEGIN
     SELECT r.*,CASE WHEN r.allow_rank_history AND r.book_rank_copy_cut IS NOT NULL
         AND r.book_rank_copy_cut IS DISTINCT FROM r.current_rank
       THEN CASE WHEN r.book_rank_copy_cut->'scope'='true'::jsonb THEN r.current_rank
-        ELSE search.discovery_book_rank_registered_cut(input.physical,input.incarnation,r.consumer,r.retained_capture,r.book_rank_copy_cut->'demand') END
+        ELSE search.discovery_book_rank_registered_cut(input.physical,input.incarnation,r.consumer,r.retained_capture,r.book_rank_copy_cut->'demand',r.bootstrap) END
     END AS terminal_rank
     FROM ranked r CROSS JOIN input
   ), qualified AS MATERIALIZED (
     SELECT r.*,CASE WHEN r.book_rank_copy_cut=r.current_rank THEN r.current_rank
       WHEN r.terminal_rank IS NOT NULL AND search.discovery_book_pit_open_excludes(
-        input.physical,r.consumer,r.book_rank_copy_cut,r.terminal_rank,r.retained_capture
+        input.physical,r.consumer,r.book_rank_copy_cut,r.terminal_rank,r.retained_capture,r.bootstrap
       ) THEN r.terminal_rank
     END AS retained_rank
     FROM changed r CROSS JOIN input

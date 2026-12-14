@@ -26,7 +26,10 @@ const globalCut = 'search.discovery_book_rank_copy_cut(i.physical,i.index_uuid)'
 const scopedCut = 'search.discovery_book_rank_registered_cut(i.physical,i.index_uuid,r.consumer,';
 const scopedStatement = {
   name: 'search_discovery_book_rank_delta_scoped_v3',
-  text: statement.text.replace(globalCut, scopedCut + "b.book_request_capture,o.book_rank_copy_cut->'demand')"),
+  text: statement.text.replace(
+    globalCut,
+    scopedCut + "b.book_request_capture,o.book_rank_copy_cut->'demand',b.bootstrap)",
+  ),
 };
 
 const maximumChangedBooks = 24;

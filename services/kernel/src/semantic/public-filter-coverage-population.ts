@@ -134,14 +134,14 @@ export const discoveryPopulationFinal = discoveryRankFinal(
   `(o.book_rank_copy_cut IS NOT NULL AND i.execution_id IS NOT NULL) AS book_rank_checked,
     CASE WHEN i.rank_original IS NOT NULL OR i.rank_current IS NOT NULL
       THEN (o.book_rank_copy_cut=i.rank_original
-        AND semantic.discovery_book_view_capture(coalesce(b.book_request_capture,d.capture))
+        AND (b.book_rank_predicate IS NOT NULL OR semantic.discovery_book_view_capture(coalesce(b.book_request_capture,d.capture)))
         AND (CASE WHEN i.rank_current->'scope'='true'::jsonb
-          THEN search.discovery_book_rank_registered_cut(r.physical_target,t.incarnation,r.consumer,b.book_request_capture,o.book_rank_copy_cut->'demand')
+          THEN search.discovery_book_rank_registered_cut(r.physical_target,t.incarnation,r.consumer,b.book_request_capture,o.book_rank_copy_cut->'demand',b.bootstrap)
           ELSE search.discovery_book_rank_copy_cut(r.physical_target,t.incarnation) END)=i.rank_current) IS TRUE
       WHEN o.book_rank_copy_cut IS NOT NULL AND i.execution_id IS NOT NULL
-      THEN (semantic.discovery_book_view_capture(coalesce(b.book_request_capture,d.capture))
+      THEN ((b.book_rank_predicate IS NOT NULL OR semantic.discovery_book_view_capture(coalesce(b.book_request_capture,d.capture)))
         AND (CASE WHEN o.book_rank_copy_cut->'scope'='true'::jsonb
-          THEN search.discovery_book_rank_registered_cut(r.physical_target,t.incarnation,r.consumer,b.book_request_capture,o.book_rank_copy_cut->'demand')
+          THEN search.discovery_book_rank_registered_cut(r.physical_target,t.incarnation,r.consumer,b.book_request_capture,o.book_rank_copy_cut->'demand',b.bootstrap)
           ELSE search.discovery_book_rank_copy_cut(r.physical_target,t.incarnation) END)=o.book_rank_copy_cut) IS TRUE
       ELSE true END AS book_rank_verified,`,
 );
@@ -152,7 +152,7 @@ const stableBookRankProof = `false AS book_rank_checked,
       AND (pg.id,pg.tail,pg.state)=(i.rank_seal_page,i.execution_id,'sealed')
       AND pg.id=i.start_id AND b.snapshot_kind='pit'
       AND o.book_rank_copy_cut=i.rank_original
-      AND semantic.discovery_book_view_capture(coalesce(b.book_request_capture,d.capture))) IS TRUE AS book_rank_verified,`;
+      AND (b.book_rank_predicate IS NOT NULL OR semantic.discovery_book_view_capture(coalesce(b.book_request_capture,d.capture)))) IS TRUE AS book_rank_verified,`;
 const stableBookPopulationFinal = discoveryRankFinal(stableBookRankOperands, stableBookRankProof);
 const cleanDiscoveryPopulation = statement
   .replace(attachedCoverage, () => `SELECT proof.* ${mixedAttachment} ${discoveryTarget}`)

@@ -996,6 +996,52 @@ async function exerciseMixedCoverage(
       0,
     );
     await q('SAVEPOINT before_visitor_pending_copy');
+    const expectedPredicate = { keywords: [unrelatedTag], wordCount: { unit: '1', gte: 100 } };
+    assert.deepEqual(
+      (
+        await q(
+          'SELECT book_rank_predicate FROM semantic.public_filter_bootstrap WHERE (partition_no,bootstrap)=(0,$1)',
+          requestAttempt,
+        )
+      ).rows,
+      [{ book_rank_predicate: expectedPredicate }],
+    );
+    await q('SAVEPOINT visitor_proof');
+    await assert.rejects(
+      q(
+        "UPDATE semantic.public_filter_bootstrap SET book_rank_predicate='{}' WHERE partition_no=0 AND bootstrap=$1",
+        requestAttempt,
+      ),
+      { code: '23514' },
+    );
+    await q('ROLLBACK TO visitor_proof');
+    assert.deepEqual(
+      (
+        await q(
+          `UPDATE semantic.public_filter_bootstrap SET state='aborted' WHERE partition_no=0 AND bootstrap=$1
+           RETURNING book_rank_predicate,book_request_capture`,
+          requestAttempt,
+        )
+      ).rows,
+      [{ book_rank_predicate: null, book_request_capture: null }],
+    );
+    await q('ROLLBACK TO visitor_proof');
+    const alternateAttempt = uid();
+    const alternateCapture = define('shore atlas', true, 1, [tagged]);
+    assert.equal(
+      (
+        await q(
+          'SELECT * FROM semantic.attach_discovery_book_request($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',
+          ...targetArgs,
+          alternateCapture,
+          '[]',
+          keys,
+          alternateAttempt,
+          requestDeadline,
+        )
+      ).rowCount,
+      1,
+    );
     await q(
       `INSERT INTO search.discovery_copy
         (route,source_id,prefix,generation,kind,position,revision,deleted,settled,book_rank_filter,book_rank_previous_filter)
@@ -1028,6 +1074,32 @@ async function exerciseMixedCoverage(
         target.uuid,
         'opening-shared',
       );
+    const rankCut = async (capture: string, locator: string) =>
+      (
+        await q(
+          'SELECT search.discovery_book_rank_registered_cut($1,$2,$3,$4,NULL,$5) AS cut',
+          physicalTarget,
+          target.uuid,
+          clauses(namedId),
+          capture,
+          locator,
+        )
+      ).rows[0]?.cut;
+    // The same parent has concurrent visitors whose predicates disagree on
+    // this pending intent. A misplaced locator cannot substitute its predicate.
+    await q(
+      `INSERT INTO search.discovery_copy
+        (route,source_id,prefix,generation,kind,position,revision,deleted,settled,book_rank_filter,book_rank_previous_filter)
+       SELECT 0,id,$2,$3,'schema:Book',1,1,false,false,$4,$5 FROM unnest($1::uuid[]) AS more(id)`,
+      Array.from({ length: 32 }, () => newId(0)),
+      target.prefix,
+      target.generation,
+      { keywords: [unrelatedTag], wordCount: [150, 150] },
+      { keywords: [] },
+    );
+    assert.equal((await rankCut(alternateCapture, alternateAttempt)).scope, true);
+    assert.equal(await rankCut(visitorCapture, alternateAttempt), null);
+    assert.equal(await rankCut(visitorCapture, requestAttempt), null);
     assert.deepEqual((await openShared()).rows, [{ consumer: null, cut: null }]);
     await q('ROLLBACK TO before_visitor_pending_copy');
     await q(
@@ -1043,6 +1115,25 @@ async function exerciseMixedCoverage(
     const opened = (await openShared()).rows[0];
     assert.equal(opened?.consumer, clauses(namedId));
     assert.equal(opened.cut.scope, true);
+    assert.deepEqual(await rankCut(visitorCapture, requestAttempt), opened.cut);
+    await q('SAVEPOINT changed_meaning');
+    const replacement = 'sha256:' + uid().replaceAll('-', '').repeat(2);
+    await q(
+      'INSERT INTO semantic.definition_release(route,digest,body,recorded_transaction_id) VALUES(0,$1,$2,$3)',
+      replacement,
+      releaseBody,
+      transaction,
+    );
+    await q(
+      'INSERT INTO semantic.definition_activation(route,head,digest,recorded_transaction_id) VALUES(0,$1,$2,$3)',
+      releaseHead + 1,
+      replacement,
+      transaction,
+    );
+    assert.deepEqual((await openParent(visitorCapture)).rows, []);
+    assert.deepEqual((await closeParent(legacyParent)).rows, []);
+    await q('ROLLBACK TO changed_meaning');
+    await q('RELEASE changed_meaning');
     if (isolation === 'READ COMMITTED') {
       const requestedObservation = '0:' + requestAttempt;
       const reference = uid();

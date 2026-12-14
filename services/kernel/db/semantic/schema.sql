@@ -7328,13 +7328,26 @@ CREATE FUNCTION semantic.retain_public_filter_publication_coverage() RETURNS tri
     LANGUAGE plpgsql
     AS $$
 BEGIN
-  IF NEW.coverage_publication IS DISTINCT FROM OLD.coverage_publication
+  IF TG_OP='INSERT' THEN
+    IF NEW.book_rank_predicate IS NOT NULL THEN
+      RAISE EXCEPTION 'Book rank predicates must be derived on attachment' USING ERRCODE='23514';
+    END IF;
+    IF NEW.book_request_capture IS NOT NULL AND octet_length(NEW.book_request_capture)<=1048576 THEN
+      SELECT shape.rank_predicate INTO NEW.book_rank_predicate
+      FROM semantic.discovery_book_view_shape(NEW.book_request_capture,true) shape
+      WHERE pg_column_size(shape.rank_predicate)<=4096;
+    END IF;
+  ELSIF NEW.coverage_publication IS DISTINCT FROM OLD.coverage_publication
+    OR NEW.book_rank_predicate IS DISTINCT FROM OLD.book_rank_predicate
     OR NEW.book_withdrawals IS DISTINCT FROM OLD.book_withdrawals
     OR NEW.book_request_capture IS DISTINCT FROM OLD.book_request_capture THEN
     RAISE EXCEPTION 'Original publication coverage binding is immutable' USING ERRCODE='23514';
   END IF;
   -- A closed attempt keeps its terminal marker without retaining visitor literals.
-  IF NEW.state='aborted' THEN NEW.book_request_capture := NULL; END IF;
+  IF NEW.state='aborted' THEN
+    NEW.book_request_capture := NULL;
+    NEW.book_rank_predicate := NULL;
+  END IF;
   RETURN NEW;
 END $$;
 
@@ -9029,6 +9042,7 @@ CREATE TABLE semantic.public_filter_bootstrap (
     book_withdrawals jsonb,
     subscription_protocol smallint DEFAULT 0 NOT NULL,
     book_request_capture text,
+    book_rank_predicate jsonb,
     CONSTRAINT public_filter_book_request_capture_check CHECK (((book_request_capture IS NULL) OR ((partition_no = 0) AND (snapshot_kind = 'pit'::text) AND (coverage_publication IS NOT NULL) AND (publication_job IS NULL) AND (book_withdrawals IS NULL) AND (octet_length(book_request_capture) <= 1048576)))),
     CONSTRAINT public_filter_book_withdrawals_check CHECK (((book_withdrawals IS NULL) OR ((coverage_publication IS NOT NULL) AND (snapshot_kind = 'pit'::text) AND (jsonb_typeof(book_withdrawals) = 'array'::text) AND ((jsonb_array_length(book_withdrawals) >= 1) AND (jsonb_array_length(book_withdrawals) <= 8))))),
     CONSTRAINT public_filter_bootstrap_account_after_check CHECK (((account_after >= 0) AND (account_after <= 4096))),
@@ -20761,7 +20775,7 @@ CREATE TRIGGER public_filter_bootstrap_baseline_seal BEFORE UPDATE ON semantic.p
 -- Name: public_filter_bootstrap public_filter_bootstrap_publication_coverage_immutable; Type: TRIGGER; Schema: semantic; Owner: -
 --
 
-CREATE TRIGGER public_filter_bootstrap_publication_coverage_immutable BEFORE UPDATE ON semantic.public_filter_bootstrap FOR EACH ROW EXECUTE FUNCTION semantic.retain_public_filter_publication_coverage();
+CREATE TRIGGER public_filter_bootstrap_publication_coverage_immutable BEFORE INSERT OR UPDATE ON semantic.public_filter_bootstrap FOR EACH ROW EXECUTE FUNCTION semantic.retain_public_filter_publication_coverage();
 
 
 --
