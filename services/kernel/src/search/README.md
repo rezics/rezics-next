@@ -2814,6 +2814,15 @@ or below that lane's opening tip. A same-version repair receives a new stamp. Mi
 original, custody loss or an unknown writer prevents disclosure. Keep current Source parent, identity,
 privacy, Access, membership, presentation and capability checks. A pending owner can still refuse a page.
 
+When a Book home moves between its opening and FINAL, the [anchor reader](../semantic/search-candidate-page.ts)
+can prove unchanged Book inputs across a complete same-epoch command suffix. In particular, a single
+subjectless Subject page work notice can describe bootstrap, subject, fanout, dependency, owner or
+delivery progress for that home. These steps maintain the separate page publication and its reverse
+dependencies. They cannot certify ranking, disclosures, erasure receipts or canonical generation.
+Require a current header for every requested Book and validate every envelope within the existing
+64-event bound. A different home, unknown role, extra event or incomplete suffix prevents this
+proof. [Projection and withdrawal controls](../../test/semantic/public-filter-projection.test.ts)
+
 The [HTTP case](../../test/search/book-word-filter-http.test.ts) opens a cursor, publishes a matching
 Book, then compares the new first search and old continuation. The [grant case](../../test/search/book-rank-grant-custody.test.ts)
 covers pending and settled copies beyond the old change budget, an original under repair and lost history.
