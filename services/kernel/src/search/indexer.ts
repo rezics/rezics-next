@@ -16,7 +16,8 @@ import { awaitRelayTransport } from '../events/relay-transport.ts';
 import { prepareBoundedSortKeys } from './bounded-sort-keys.ts';
 import { documentActions, validateIndexObservation } from './document.ts';
 import { SEARCH_IDENTITY_WRITER_CHUNK } from './writer-limits.ts';
-import { type SearchWriterGuard } from './writer-guard.ts';
+import type { SearchWriterGuard } from './writer-guard.ts';
+import type { SubjectBirthObservation } from './subject-birth-custody.ts';
 import type { OpenSearch } from './opensearch.ts';
 import { subjectPartition, type SubjectListingSource, type SubjectSource } from './source.ts';
 import { writeIndexActions } from './write-actions.ts';
@@ -58,6 +59,17 @@ function subjectChanged(event: Envelope['events'][number]): boolean {
     event.data.kind === 'candidate' &&
     event.data.subject === event.subject
   );
+}
+
+// Only this parsed batch can offer custody to its own scheduled writer.
+// A copied observation, adapter or direct invocation retains positioned admission.
+// PostgreSQL independently confirms the exact pending slots in both transactions.
+const issuedBirths = new WeakMap<SubjectBirthObservation, SearchWriterGuard>();
+
+export function claimSubjectBirth(writer: SearchWriterGuard, observation?: SubjectBirthObservation) {
+  if (!observation || issuedBirths.get(observation) !== writer) return undefined;
+  issuedBirths.delete(observation);
+  return observation;
 }
 
 function subjectBirth(event: Envelope['events'][number]): boolean {
@@ -164,8 +176,35 @@ export function createSubjectIndexer(options: {
               id &&
               isScheduledRelay(options.pool) &&
               envelopes.some(({ events }) => events.some((event) => event.subject === id && subjectBirth(event)))
-            )
-              return options.writer.writeBornSubject(partition, id, obligation);
+            ) {
+              const first = envelopes[0]!;
+              const [birth] = first.events;
+              const singleton =
+                envelopes.length === 1 &&
+                first.partition === partition &&
+                first.events.length <= 16 &&
+                birth?.subject === id &&
+                subjectBirth(birth) &&
+                first.events.every(
+                  (event, n) =>
+                    n === 0 ||
+                    (event.type !== 'com.rezics.subject.created.v1' &&
+                      event.type !== 'com.rezics.history.minimized.v1'),
+                );
+              if (!singleton) return options.writer.writeBornSubject(partition, id, obligation);
+              const observation = Object.freeze({
+                epoch: first.epoch,
+                position: String(first.position),
+                ids: Object.freeze(first.events.map((event) => event.id)),
+              });
+              issuedBirths.set(observation, options.writer);
+              try {
+                await options.writer.writeBornSubject(partition, id, obligation, observation);
+              } finally {
+                issuedBirths.delete(observation);
+              }
+              return;
+            }
             for (let offset = 0; offset < ids.length; offset += 1000)
               await applySubjectKeys(options, partition, ids.slice(offset, offset + 1000), obligation);
           };

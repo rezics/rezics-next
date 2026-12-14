@@ -1,5 +1,13 @@
+import { claimSubjectBirth } from './indexer.ts';
 import { bindWriterGenerationReader, readSearchWriterGenerationEvidence } from './fenced-writer-proof.ts';
-import { dispatchBookBirth, enrollSubjectBirth, type SettleBookBirth } from './subject-birth-custody.ts';
+import {
+  dispatchBookBirth,
+  enrollSubjectBirth,
+  enrollmentCut,
+  type WriterEnrollment,
+  type SettleBookBirth,
+  type SubjectBirthObservation,
+} from './subject-birth-custody.ts';
 import { createSubjectAllocationReader, createSubjectBirthWindow } from './subject-birth-window.ts';
 import { retainTypeCollectionRankActions, TypeCollectionRankReadbackRequired } from './type-collection-rank-intake.ts';
 import { createHash } from 'node:crypto';
@@ -1003,12 +1011,17 @@ export type SearchRetainedCopy = Readonly<{
   original: string;
   sourcePosition: bigint | null;
   visible: IdentityNativeReceipt | null;
-  enrollment: IdentityNativeReceipt | null;
+  enrollment: WriterEnrollment | null;
   state: 'enrolled' | 'dispatched' | 'settled' | 'cancelled';
 }>;
 export type SearchWriterGuard = Readonly<{
   write(partition: number, ids: readonly string[], obligation: bigint): Promise<void>;
-  writeBornSubject?(partition: number, id: string, obligation: bigint): Promise<void>;
+  writeBornSubject?(
+    partition: number,
+    id: string,
+    obligation: bigint,
+    observation?: SubjectBirthObservation,
+  ): Promise<void>;
 }>;
 export type SearchIdentityWriterAdmission = Readonly<{
   incarnation: string;
@@ -1203,12 +1216,20 @@ type CopyRow = {
   visible_position: string | null;
   writer_transaction_id: string | null;
   writer_position: string | null;
+  reservation_origin: string | null;
 };
+
+function activeEnrollment(partition: number, row: CopyRow): WriterEnrollment | null {
+  if (!row.writer_token) return null;
+  const owner = { partition, epoch: row.owner_epoch, transactionId: row.writer_transaction_id! };
+  const cut = BigInt(row.writer_position!);
+  return row.reservation_origin ? { ...owner, kind: 'reservation', through: cut } : { ...owner, position: cut };
+}
 
 // Each join uses its native primary key. Preserve a missing copy separately from a missing or moved barrier.
 export const readRetainedWriterCopySql = `SELECT g.incarnation AS gate_incarnation,g.owner_epoch AS gate_epoch,
   w.original_id::text,w.source_position,w.visible_transaction_id,w.visible_position,
-  w.writer_transaction_id,w.writer_position,w.writer_token,w.dispatch_state,w.owner_epoch,w.incarnation
+  w.writer_transaction_id,w.writer_position,w.reservation_origin,w.writer_token,w.dispatch_state,w.owner_epoch,w.incarnation
  FROM core.partition p
  JOIN search.identity_writer_gate g ON g.partition_no=p.partition_no AND g.physical_target=$2
  LEFT JOIN search.identity_writer w ON (w.partition_no,w.physical_target,w.original_id)=(g.partition_no,g.physical_target,$5)
@@ -1277,10 +1298,7 @@ export function createSearchWriterGuard(options: {
       state: row.dispatch_state,
       sourcePosition: row.source_position === null ? null : BigInt(row.source_position),
       visible: point(partition, row.owner_epoch, row.visible_transaction_id, row.visible_position),
-      enrollment:
-        row.writer_token === null
-          ? null
-          : point(partition, row.owner_epoch, row.writer_transaction_id, row.writer_position),
+      enrollment: activeEnrollment(partition, row),
     };
   }
   async function gate(
@@ -2021,7 +2039,7 @@ export function createSearchWriterGuard(options: {
 
     async function submit(
       token: string,
-      receipt: IdentityNativeReceipt,
+      enrollment: Readonly<{ epoch: number; transactionId: string; cut: bigint }>,
       actions: readonly IndexAction[],
       {
         transport = options.search,
@@ -2069,7 +2087,7 @@ export function createSearchWriterGuard(options: {
       );
       if (retained.length) {
         const save = async (tx: CommandTransaction, hold: IdentityNativeReceipt) => {
-          if (hold.epoch !== receipt.epoch) throw unavailable('Search writer owner changed before bulk retention');
+          if (hold.epoch !== enrollment.epoch) throw unavailable('Search writer owner changed before bulk retention');
           // A positive initial ACK can settle the exact dispatch after a replay claims it.
           return tx.query(
             `UPDATE search.identity_writer AS w SET
@@ -2090,10 +2108,10 @@ export function createSearchWriterGuard(options: {
               partition,
               options.index,
               incarnation,
-              receipt.epoch,
+              enrollment.epoch,
               token,
-              receipt.transactionId,
-              String(receipt.position),
+              enrollment.transactionId,
+              String(enrollment.cut),
               retained.map(({ id }) => id),
               retained.map(({ item }) => item),
               outcomes.kind === 'not_sent',
@@ -2106,7 +2124,7 @@ export function createSearchWriterGuard(options: {
         const retain = async () => {
           const retention = await runCommand(options.pool, commandOptions, async (tx, context) => {
             const hold = await native(tx, context.transactionId);
-            if (hold.epoch !== receipt.epoch) throw unavailable('Search writer owner changed before bulk retention');
+            if (hold.epoch !== enrollment.epoch) throw unavailable('Search writer owner changed before bulk retention');
             await gate(tx, hold, incarnation, writeAlias, false);
             const saved = await save(tx, hold);
             const complete = saved.rowCount === retained.length;
@@ -2149,10 +2167,10 @@ export function createSearchWriterGuard(options: {
                   partition,
                   options.index,
                   book!.id,
-                  receipt.epoch,
+                  enrollment.epoch,
                   incarnation,
-                  receipt.transactionId,
-                  String(receipt.position),
+                  enrollment.transactionId,
+                  String(enrollment.cut),
                   attempted.transactionId,
                   String(attempted.position),
                   String(book!.version),
@@ -2176,16 +2194,15 @@ export function createSearchWriterGuard(options: {
 
     async function resolveReady(row: ReadyRelayDispatch, obligation: bigint) {
       const action = decodeSubjectRelayReady(row.relay_rejected_action);
-      const receipt = {
-        partition,
+      const enrollment = {
         epoch: row.owner_epoch,
         transactionId: row.writer_transaction_id,
-        position: BigInt(row.writer_position),
+        cut: BigInt(row.writer_position),
       };
       if (
         action.id !== row.original_id ||
         subjectRelayIntent(action) !== row.relay_intent ||
-        action.version < receipt.position
+        action.version < enrollment.cut
       )
         throw pending;
 
@@ -2197,7 +2214,7 @@ export function createSearchWriterGuard(options: {
         !matchSubjectRelayReplay(observed.actions[0]!, action.version, row.relay_intent, null);
       const resolution = await runCommand(options.pool, commandOptions, async (tx, context) => {
         const own = await native(tx, context.transactionId);
-        if (own.epoch !== receipt.epoch || own.position <= action.version)
+        if (own.epoch !== enrollment.epoch || own.position <= action.version)
           return noEffect<'claimed' | 'cancelled' | null>(null);
         await lockWriterPublicationAdmission(tx, options.index);
         const fence = await tx.query(readPublicationFence, [options.index]);
@@ -2223,9 +2240,9 @@ export function createSearchWriterGuard(options: {
             options.index,
             row.original_id,
             incarnation,
-            receipt.epoch,
+            enrollment.epoch,
             row.writer_token,
-            receipt.transactionId,
+            enrollment.transactionId,
             row.writer_position,
             row.relay_intent,
             row.relay_rejected_action,
@@ -2239,7 +2256,7 @@ export function createSearchWriterGuard(options: {
         if (!accepted) return noEffect(null);
         return { value: accepted.cancelled ? ('cancelled' as const) : ('claimed' as const), events: changed() };
       });
-      return { status: resolution.value, action, receipt };
+      return { status: resolution.value, action, enrollment };
     }
 
     async function recoverReady(obligation: bigint) {
@@ -2257,7 +2274,7 @@ export function createSearchWriterGuard(options: {
       if (!row) return null;
       const result = await resolveReady(row, obligation);
       if (result.status === 'claimed')
-        await submit(row.writer_token, result.receipt, [result.action], { initialIntents: [row.relay_intent] });
+        await submit(row.writer_token, result.enrollment, [result.action], { initialIntents: [row.relay_intent] });
       return result.status;
     }
 
@@ -2297,16 +2314,15 @@ export function createSearchWriterGuard(options: {
       // A second rejection must leave the checkpoint held without stranding a confirmed sibling.
       if (row.confirmed_siblings) await recoverRelay('confirmed');
       const action = decodeRejectedSubjectRelay(row.relay_rejected_action);
-      const receipt = {
-        partition,
+      const enrollment = {
         epoch: row.owner_epoch,
         transactionId: row.writer_transaction_id,
-        position: BigInt(row.writer_position),
+        cut: BigInt(row.writer_position),
       };
       if (
         action.id !== row.original_id ||
         subjectRelayIntent(action) !== row.relay_intent ||
-        action.version < receipt.position
+        action.version < enrollment.cut
       )
         throw pending;
       let cancel = false;
@@ -2320,7 +2336,7 @@ export function createSearchWriterGuard(options: {
       const retryAction = !cancel && action.op === 'index' ? retainSubjectRelayRetry(action) : null;
       const updated = await runCommand(options.pool, commandOptions, async (tx, context) => {
         const own = await native(tx, context.transactionId);
-        if (own.epoch !== receipt.epoch || action.version >= own.position) throw pending;
+        if (own.epoch !== enrollment.epoch || action.version >= own.position) throw pending;
         await publicationAdmission(tx);
         const target = await gate(tx, own, incarnation, writeAlias, false);
         if (target.closed_token) throw pending;
@@ -2343,7 +2359,7 @@ export function createSearchWriterGuard(options: {
             incarnation,
             own.epoch,
             row.writer_token,
-            receipt.transactionId,
+            enrollment.transactionId,
             row.writer_position,
             row.relay_intent,
             row.relay_rejected_action,
@@ -2359,7 +2375,7 @@ export function createSearchWriterGuard(options: {
       if (!updated.value) return;
       if (cancel) return 'cancelled';
       // Index claims go through the live engine and current Source checks in ordinary recovery.
-      if (retryAction === null) await submit(row.writer_token, receipt, [action]);
+      if (retryAction === null) await submit(row.writer_token, enrollment, [action]);
     }
     async function retryReceiptlessIndex(candidates: readonly string[]) {
       const { rows: originals } = await options.pool.query<RelayDispatch>(
@@ -2452,10 +2468,9 @@ export function createSearchWriterGuard(options: {
       await submit(
         original.writer_token,
         {
-          partition,
           epoch: original.owner_epoch,
           transactionId: original.writer_transaction_id,
-          position,
+          cut: position,
         },
         [action],
         { retryAction },
@@ -2754,6 +2769,7 @@ export function createSearchWriterGuard(options: {
         obligation: bigint,
         renewal?: Readonly<{ input: SupersededSearchRepair; context: PublicFilterConsumerContext }>,
         bookSource?: BookIndexSourceAdmission,
+        observation?: SubjectBirthObservation,
       ): Promise<void>;
     } = {
     ...publication,
@@ -3029,7 +3045,7 @@ export function createSearchWriterGuard(options: {
         const rows = (
           await tx.query<CopyRow>(
             `SELECT original_id::text,source_position,visible_transaction_id,
-          visible_position,writer_transaction_id,writer_position,writer_token,dispatch_state,owner_epoch,incarnation
+          visible_position,writer_transaction_id,writer_position,reservation_origin,writer_token,dispatch_state,owner_epoch,incarnation
           FROM search.identity_writer WHERE partition_no=$1 AND physical_target=$2
           ${frontier} ORDER BY original_id LIMIT 100`,
             parameters,
@@ -3329,12 +3345,12 @@ export function createSearchWriterGuard(options: {
       if (!inspected || !('superseded' in inspected)) throw unavailable('Search publication writer is not superseded');
       await guard.write(receipt.partition, [receipt.subject], BigInt(writer.settled_position!), { input, context });
     },
-    async writeBornSubject(partition, id, obligation) {
+    async writeBornSubject(partition, id, obligation, observation) {
       if (!options.recoverRelayEnrollment || !options.source.readBookIndexCohort)
         return guard.write(partition, [id], obligation);
       const source = admitBookIndexSource(partition, id);
       try {
-        await guard.write(partition, [id], obligation, undefined, source);
+        await guard.write(partition, [id], obligation, undefined, source, claimSubjectBirth(guard, observation));
       } finally {
         source.skip();
       }
@@ -3345,6 +3361,7 @@ export function createSearchWriterGuard(options: {
       obligation,
       renewal?: Readonly<{ input: SupersededSearchRepair; context: PublicFilterConsumerContext }>,
       bookSource?: BookIndexSourceAdmission,
+      observation?: SubjectBirthObservation,
     ) {
       if (typeof obligation !== 'bigint' || obligation < 0n)
         throw new TypeError('Search writer requires a native nonnegative obligation');
@@ -3415,6 +3432,7 @@ export function createSearchWriterGuard(options: {
               alias: writeAlias,
               original: ids[0]!,
               token,
+              ...(observation?.position === String(obligation) && { observation }),
             })
           : undefined;
       const enrollment =
@@ -3431,6 +3449,7 @@ export function createSearchWriterGuard(options: {
         }));
       if (!enrollment) return;
       const receipt = enrollment.value;
+      const cut = enrollmentCut(receipt);
       let mayCancel = true;
       let sourcePosition: bigint | null = null;
       let visibleActions: readonly IndexAction[] = [];
@@ -3446,7 +3465,7 @@ export function createSearchWriterGuard(options: {
             receipt.epoch,
             token,
             receipt.transactionId,
-            receipt.position.toString(),
+            cut.toString(),
             ids,
             completion.transactionId,
             completion.position.toString(),
@@ -3467,6 +3486,7 @@ export function createSearchWriterGuard(options: {
           if (sourcePosition !== null)
             await retainTypeCollectionRankActions(tx, options.index, incarnation, completion.epoch, visibleActions);
           if (renewal && renewedEffect) {
+            if ('through' in receipt) throw unavailable('Repair requires a command enrollment');
             const fresh: SearchRepairWriterReceipt = {
               ...renewal.input.receipt,
               action: renewedEffect.action,
@@ -3487,7 +3507,7 @@ export function createSearchWriterGuard(options: {
         });
       };
       try {
-        const floor = receipt.position > obligation ? receipt.position : obligation;
+        const floor = cut > obligation ? cut : obligation;
         const { actions, position } = await prepareActions(
           partition,
           ids,
@@ -3510,6 +3530,13 @@ export function createSearchWriterGuard(options: {
           actions.length === 1 &&
           singleton?.op === 'index' &&
           singleton.document.type === 'schema:Book';
+        // A registered Subject creation need not still project a visible Book.
+        // Retire an unsent reservation before re-entering the ordinary writer.
+        if ('through' in receipt && !settleBook) {
+          mayCancel = false;
+          await release();
+          return guard.write(partition, ids, obligation);
+        }
         // Native CAS makes pre-dispatch recovery revoke a delayed continuation before external I/O.
         let settleBirth: SettleBookBirth | undefined;
         if (initial && settleBook && intents) {
@@ -3529,7 +3556,7 @@ export function createSearchWriterGuard(options: {
                      AND w.writer_token=$5 AND w.original_id=input.id AND w.dispatch_state='enrolled'
                      AND w.writer_transaction_id=$8 AND w.writer_position=$9
                    RETURNING w.original_id`,
-                  [...parameters, intents, receipt.transactionId, String(receipt.position), ready],
+                  [...parameters, intents, receipt.transactionId, String(cut), ready],
                 )
               : await tx.query(dispatchSql.sql, parameters);
             if (result.rowCount !== ids.length) {
@@ -3546,7 +3573,7 @@ export function createSearchWriterGuard(options: {
               owner_epoch: receipt.epoch,
               writer_token: token,
               writer_transaction_id: receipt.transactionId,
-              writer_position: String(receipt.position),
+              writer_position: String(cut),
               relay_intent: intents![0]!,
               relay_rejected_action: ready,
             },
@@ -3570,15 +3597,20 @@ export function createSearchWriterGuard(options: {
               }
             : options.search;
         if (intents) {
-          const settled = await submit(token, receipt, actions, {
-            transport,
-            initialIntents: intents,
-            onBirth: () => {
-              mayCancel = false;
+          const settled = await submit(
+            token,
+            { epoch: receipt.epoch, transactionId: receipt.transactionId, cut },
+            actions,
+            {
+              transport,
+              initialIntents: intents,
+              onBirth: () => {
+                mayCancel = false;
+              },
+              settleBook,
+              ...(settleBirth && { settleBirth }),
             },
-            settleBook,
-            ...(settleBirth && { settleBirth }),
-          });
+          );
           if (!settled) await settleRelay(token, 'all', actions);
           return;
         }
@@ -3674,7 +3706,7 @@ export function createSearchWriterGuard(options: {
 export type SearchIdentityWriterFence = Readonly<{
   state: 'draining' | 'closed';
   gate: IdentityNativeReceipt;
-  writer: IdentityNativeReceipt | null;
+  writer: WriterEnrollment | null;
   settlement: IdentityNativeReceipt | null;
   sourcePosition: bigint | null;
 }>;
@@ -3711,7 +3743,7 @@ export async function fenceSearchIdentityWriter(
     const decode = (row: typeof previous): SearchIdentityWriterFence => ({
       state: row.writer_token === null ? 'closed' : 'draining',
       gate: point(row.closed_transaction_id, row.closed_position)!,
-      writer: row.writer_token === null ? null : point(row.writer_transaction_id, row.writer_position),
+      writer: activeEnrollment(partition, row),
       settlement: point(row.settled_transaction_id, row.settled_position),
       sourcePosition: row.source_position === null ? null : BigInt(row.source_position),
     });
@@ -3739,7 +3771,7 @@ export async function fenceSearchIdentityWriter(
       value: {
         state: previous?.writer_token ? ('draining' as const) : ('closed' as const),
         gate: receipt,
-        writer: previous?.writer_token ? point(previous.writer_transaction_id, previous.writer_position) : null,
+        writer: previous ? activeEnrollment(partition, previous) : null,
         settlement: previous ? point(previous.settled_transaction_id, previous.settled_position) : null,
         sourcePosition: previous?.source_position == null ? null : BigInt(previous.source_position),
       },

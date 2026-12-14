@@ -23,7 +23,13 @@ import type { Actor } from '../request/access.ts';
 import { AccessUnavailableError, classifyUnavailability, CommandUnavailableError } from '../access/unavailable.ts';
 export { CommandUnavailableError } from '../access/unavailable.ts';
 import fenceStatement from './fence.sql';
-import { projectionPlan, type ProjectionInput, type ProjectionReceipt } from './projection.ts';
+import {
+  projectionPlan,
+  reservationPlan,
+  type ProjectionInput,
+  type ProjectionReceipt,
+  type ReservationInput,
+} from './projection.ts';
 export { isProjectionCommandDeclined } from './projection.ts';
 import noEffectFenceStatement from './no-effect-fence.sql';
 import { claimPublisherCoordination } from './publisher-coordination.ts';
@@ -826,6 +832,29 @@ export async function runProjectionCommand(pool: Pool, input: ProjectionInput): 
   }
 }
 
+/** Internal writer custody with no feed effect. A committed cut is not a
+ * native command receipt. A lost COMMIT reply grants no dispatch authority. */
+export async function runProjectionReservation(pool: Pool, input: ReservationInput) {
+  const { partition } = input;
+  const projection = reservationPlan(input);
+  const result = await runCommandLifetime(
+    pool,
+    { partition },
+    async () => ({ value: undefined, events: projection.events }),
+    false,
+    undefined,
+    projection,
+  );
+  if (result === receiptNotFound) throw new Error('Unexpected reservation receipt lookup');
+  return {
+    kind: 'reservation' as const,
+    partition,
+    epoch: result.epoch,
+    through: result.position,
+    transactionId: result.transactionId,
+  };
+}
+
 async function runCommandLifetime<T>(
   pool: Pool,
   input: LegacyCommandOptions | PrincipalCommandInput,
@@ -1194,7 +1223,7 @@ async function executeCommand<T>(
           const noEffect = response.events.length === 0 && noEffectResults.has(response);
           if (publisher && (noEffect || response.events.length))
             throw new TypeError('Publisher coordination changes require an eventless coordination fence');
-          if (response.events.length === 0 && !noEffect && !publisher)
+          if (response.events.length === 0 && !noEffect && !publisher && !projection?.reservation)
             throw new TypeError('A command must emit at least one event');
           if (response.events.length > MAX_COMMAND_EVENTS)
             throw new TooManyEventsError(partition, response.events.length);
@@ -1277,7 +1306,7 @@ async function executeCommand<T>(
           const eventFence = () => {
             if (projection) {
               if (Date.now() >= deadline) throw new CommandUnavailableError('deadline', partition);
-              return projection.run(client, partition, transactionId, events[0]!.id);
+              return projection.run(client, partition, transactionId, events[0]?.id);
             }
             const parameters: (typeof fenceStatement)['~reylo']['input'] = {
               partition_no: partition,
@@ -1382,7 +1411,7 @@ async function executeCommand<T>(
           }
           // The remaining Source and History checks can still roll back until COMMIT is sent.
           if (coordinatesBirth && !noEffect && !install) await client.query('SET CONSTRAINTS ALL IMMEDIATE');
-          if (projection)
+          if (projection && !projection.reservation)
             projection.attempted = Object.freeze({
               transactionId,
               epoch: row[0]!.epoch,

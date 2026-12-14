@@ -16,7 +16,7 @@ The guard exposes these operations (the exact exported types live beside the fac
 - `write(partition,ids,obligation): Promise<void>` enrolls one through 100 raw unique original keys, then reads
   fresh Source and actual Library listing counts. No saved document, permission bit or caller version is accepted.
 - `fenceOriginal(job,original): Promise<SearchIdentityWriterFence>` uses real structural `admitHomeEffect` and
-  serializes first absence with enrollment on the same native key. Its native gate, writer and settlement receipts
+  serializes first absence with enrollment on the same native key. Its gate and settlement receipts and live writer locator
   bind transaction ID, partition, owner epoch and component. The lower-level `fenceSearchIdentityWriter` export is
   this same operation, with explicit trusted pool/index/search composition; it is not a second guard.
 - `closeGeneration(partition): Promise<SearchWriterBarrier>` irreversibly closes the home-local generation gate,
@@ -26,11 +26,11 @@ The guard exposes these operations (the exact exported types live beside the fac
   retained native state and verifies current owner, consumer, generation gate, actual physical UUID/alias and
   indexed ordinary drain. The token is not a certificate, and caller diagnostic fields are never adopted.
 - `readRetainedCopies(locator,after)` pages at most 100 native operational key/copy rows in primary-key order.
-  The returned `next` is a single original or null. Exact last-visible and active enrollment native receipts and
+  The returned `next` is a single original or null. The last-visible receipt, active enrollment locator and
   source component remain available across later cancelled attempts. No Source body or support fact is mirrored.
 - `readRetainedCopy(locator,original,deadline)` resolves one original through the same active barrier and writer
   keys. Receiving preparation uses this lookup and charges its owner, gate and writer points to the current
-  maintenance frame. It preserves live enrollment and last-visible receipts independently.
+  maintenance frame. It preserves active custody and last-visible receipts independently.
 - `recoverInterrupted(locator,after)` examines at most 100 pending keys through a partition-leading partial index.
   It revokes only still-enrolled attempts under the same locks as native dispatch. A delayed continuation then
   loses its dispatch CAS before any mutation. Dispatched or ambiguous requests remain counted as uncertain.
@@ -48,16 +48,26 @@ physical name. Enrollment increments the native generation under that gate's loc
 absence. Native dispatch commits before the transport call, and recovery cannot revoke a dispatched attempt.
 Each home is released before Source or engine work; no connection spans external I/O.
 
+A first writer on a validated singleton Subject birth may retain a reservation instead of an enrollment
+event. The active locator has `kind: 'reservation'`, its own transaction ID, partition and owner epoch, and
+`through` for the active home cut. In storage, `reservation_origin` distinguishes this meaning of
+`writer_position` from a positioned enrollment. The opening event ID, original position, reset revision
+and native reservation time survive process loss. The original checkpoint stays behind the birth through
+Source, launch and transport. A reset or revoked token before launch invalidates that launch. A confirmed
+positive settlement still emits a real writer event and retains the real visible receipt.
+
 On live Subject outbox replay, enrollment can replace an ordinary still-enrolled token without a repair
-locator in the same home, owner epoch and physical incarnation. It uses the original enrollment's keyed outbox
-position and allows 30 seconds for a concurrent writer to make progress. The open publication and home gates,
+locator in the same home, owner epoch and physical incarnation. Allow 30 seconds from the reservation's
+`reserved_at`, or from the keyed enrollment event for a positioned writer. The time of the creation or
+an unrelated event at the admission cut cannot age a reservation. Ordinary re-enrollment and subsequent
+positioned identity dispatch both clear the former reservation's provenance. The open publication and home gates,
 structural close check and atomic token replacement serialize recovery with dispatch. The previous visible
 receipt and Source position survive until the replacement settles. The worker resumes from the existing
 checkpoint on its normal relay scan, re-reads current Source and advances only after refresh-visible settlement.
 
 The original live relay can cancel its own enrollment when it knows it never called the bulk transport,
 including after PostgreSQL committed the dispatch marker and its response was lost. The cancellation command
-uses the caller's deadline. It matches every original key, token, enrollment transaction and position under the same
+uses the caller's deadline. It matches every original key, token, enrollment transaction and cut under the same
 owner epoch and physical incarnation, requires an empty relay receipt, and preserves the visible receipt and Source position.
 Calling bulk ends this cancellation authority, even if the call fails. A later process needs durable evidence
 to resolve an uncertain dispatch.

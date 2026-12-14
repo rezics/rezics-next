@@ -248,9 +248,8 @@ Test barriers observe and control timing; they never replace native receipt, que
 
 ## Projection commands
 
-The three [Subject custody operations](projection.ts) are receipt-free mechanical
-commands. Each advances exactly one owned position and appends one independently
-validated, non-personal writer event. The operation list and statement names are
+Each [positioned Subject custody command](projection.ts) advances exactly one
+owned position and appends one independently validated, non-personal writer event. The operation list and statement names are
 fixed. The caller supplies a JSON object of at most 256 KiB. A projection cannot
 carry an actor, user receipt, authorization callback, association, work reservation
 or publisher capability. The [executor](command.ts) retains its actual home gate,
@@ -261,9 +260,19 @@ An attempt uses three client submissions. Begin with both local timeouts and the
 authoritative transaction clock. Run the owning native function on the current
 active home and conditionally advance **that same** epoch and position and append
 the event. Then send the explicit commit. A miss at the fence rolls everything back.
+
+Two fixed [operational reservations](../search/subject-birth-custody.ts) share
+that executor. A pending singleton creation can acquire its first writer token
+and subsequently commit its exact dispatch intent. Each takes a shared row lock
+on the identical active home, epoch and position after its owner checks and holds
+it to commit. Neither operation advances the home or acknowledges the original.
+Both change durable writer custody. Neither accepts events or issues a command
+receipt. An uncertain commit supplies no position or authority to continue.
+Settlement remains a positioned command.
+
 The Search functions own generation, dispatch and settlement checks. Each phase
 has a separate durable outcome. Count every native statement, trigger and retry in
-addition to these three submissions. A lost final reply supplies only the attempted
+addition to these three submissions. A lost settlement reply supplies only the attempted
 native coordinate. Verify the actual writer before continuing. Only a definite
 decline during enrollment permits the ordinary path to start from the beginning.
 See [projection tests](../../test/command/projection.test.ts) and the
