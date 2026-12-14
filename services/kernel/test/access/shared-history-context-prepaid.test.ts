@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import { createDeletionFixture } from '../semantic/support/deletion-fixture.ts';
 import { createWorkClient, type WorkClient } from '../../src/work/client.ts';
-import { newId, routeOf } from '../../src/route/route.ts';
+import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { noEffect, runCommand } from '../../src/command/command.ts';
 import { admitSharedHistory } from '../../src/access/shared-history.ts';
 import { HistoryRegistry } from '../../src/history/contract/registry.ts';
@@ -34,8 +34,6 @@ import {
 } from '../../src/history/adapters/agent-identity-inventory-work.ts';
 import { identitySourceConsumerLibraryWork } from '../../src/semantic/identity-source-consumer-maintenance.ts';
 
-// These are native integration oracles, deliberately UNRUN in the source-only delivery.
-// They do not install missing owner declarations, a receiving adapter or fake SDK receipts.
 const f = await createDeletionFixture();
 let client: Awaited<ReturnType<typeof createWorkClient>>;
 beforeAll(async () => {
@@ -60,10 +58,15 @@ async function selected<T>(
   ) => Promise<T>,
 ) {
   const account = newId(0);
+  const route = routeOf(account)!;
   const job = randomUUID();
   const registry = new HistoryRegistry();
+  await f.admin.query(
+    "INSERT INTO access.account(route,account_id,kind,state,transaction_id) VALUES($1,$2,'actor','deleted',$2)",
+    [route, account],
+  );
   await f.admin.query('INSERT INTO access.erasure(route,account_id,version,at) VALUES($1,$2,1,now())', [
-    routeOf(account),
+    route,
     account,
   ]);
   const generation = (
@@ -74,7 +77,9 @@ async function selected<T>(
       [registry.digest()],
     )
   ).rows[0]!.generation;
-  await runCommand(f.pool, { partition: 0 }, async (tx) => noEffect(await admitSharedHistory(tx, account, job)));
+  await runCommand(f.pool, { partition: partitionOf(route) }, async (tx) =>
+    noEffect(await admitSharedHistory(tx, account, job)),
+  );
   await f.admin.query(
     `UPDATE core.preference_history_job SET registry_digest=$2,registry_generation=$3,next_run='-infinity' WHERE job_id=$1`,
     [job, registry.digest(), generation],
