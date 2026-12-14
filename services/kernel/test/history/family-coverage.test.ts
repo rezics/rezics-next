@@ -14,7 +14,10 @@ import {
   recordHistoryReceivingProof,
 } from '../../src/history/adapters/receiving.ts';
 import { minimizeHistoryReceipt } from '../../src/history/adapters/receipt.ts';
-import { decodeLocator } from '../../src/history/contract/locator.ts';
+import { lookupEventType } from '../../src/events/catalogue.ts';
+import { readCommittedProjectionEnvelope } from '../../src/events/log.ts';
+import { classifyEvent } from '../../src/history/contract/contracts.ts';
+import { decodeLocator, encodeLocator } from '../../src/history/contract/locator.ts';
 import { custodyFixture, scope, type CustodyFixture } from './command-custody-fixture.ts';
 import { type HistoryOwnerCoverage } from '../../src/history/contract/receiving-types.ts';
 
@@ -244,7 +247,15 @@ test('historical copied native role union requires actual receiving custody and 
 
   const home = partitionOf(route);
   const { accountId, barrier, row, locator } = await prepare(home);
-  await final(barrier, async (tx) => {
+  async function head() {
+    const { rows } = await f.db.admin.query<{ epoch: number; position: string }>(
+      'SELECT epoch,position FROM core.partition WHERE partition_no=$1',
+      [home],
+    );
+    return { partition: home, epoch: rows[0]!.epoch, position: BigInt(rows[0]!.position) };
+  }
+  const before = await head();
+  await runCommand(f.db.pool, { partition: home, deadline: Date.now() + 30_000 }, async (tx) => {
     expect(
       await minimizeHistoryReceipt(
         tx,
@@ -255,8 +266,39 @@ test('historical copied native role union requires actual receiving custody and 
       ),
     ).toBeNull();
     expect(await recordHistoryReceivingProof(tx, barrier, home, locator)).toBeNull();
+    return { value: null, events: [{ type: 'com.rezics.history.minimized.v1', data: {} }] };
   });
+  const minimized = await head();
+  expect(minimized.position).toBe(before.position + 1n);
   const proof = await complete(barrier);
+  const advanced = await head();
+  expect(advanced.position).toBe(minimized.position + 1n);
+  const marker = 'com.rezics.history.family-coverage-advanced.v1';
+  const envelope = await readCommittedProjectionEnvelope(f.db.pool, advanced, 1);
+  expect(envelope?.events).toHaveLength(1);
+  expect(envelope?.events[0]).toMatchObject({ type: marker, data: {} });
+  expect(envelope?.events[0]).not.toHaveProperty('subject');
+  expect(lookupEventType(marker)?.Check({ accountId })).toBe(false);
+  expect(classifyEvent(marker)).toEqual({ kind: 'non-personal', roles: [] });
+  const markerKey = Buffer.from(
+    encodeLocator({
+      artifactType: 'outbox-event/v1',
+      partitionNo: home,
+      position: advanced.position,
+      eventSeq: 0,
+    }),
+  );
+  const checkMarker = async () => {
+    const rows = await f.db.admin.query(
+      `SELECT 1 FROM core.history_locator WHERE partition_no=$1 AND artifact_type='outbox-event/v1' AND locator=$2
+       UNION ALL SELECT 1 FROM core.history_family_watch WHERE partition_no=$1 AND artifact_type='outbox-event/v1' AND locator=$2
+       UNION ALL SELECT 1 FROM core.history_event_consumer WHERE partition_no=$1 AND position=$3 AND event_seq=0`,
+      [home, markerKey, String(advanced.position)],
+    );
+    expect(rows.rowCount).toBe(0);
+  };
+  await checkMarker();
+  expect(await drive(barrier)).toEqual({ state: 'complete' });
   const union = (
     await f.db.admin.query(
       `SELECT account_id,roles FROM core.history_locator WHERE partition_no=$2 AND artifact_type='command-receipt/v1'
@@ -267,6 +309,8 @@ test('historical copied native role union requires actual receiving custody and 
   expect(union.some((ref) => ref.account_id === accountId && ref.roles === 32)).toBe(true);
   expect(union.some((ref) => ref.account_id === producer.accountId && ref.roles > 0)).toBe(true);
   expect((await final(barrier, (tx) => verifyHistoryOwnerCoverage(tx, barrier, 'access', proof))).value).toBe(true);
+  expect(await head()).toEqual(advanced);
+  await checkMarker();
   const receivingAccount = await account();
   await expect(
     final(barrier, async (tx) => {

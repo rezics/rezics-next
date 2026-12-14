@@ -106,6 +106,14 @@ export declare const EVENT_CLASSIFICATIONS: Readonly<{
         kind: 'non-personal';
         roles: readonly [];
     }>;
+    'com.rezics.history.family-coverage-advanced.v1': Readonly<{
+        kind: 'non-personal';
+        roles: readonly [];
+    }>;
+    'com.rezics.history.minimized.v1': Readonly<{
+        kind: 'non-personal';
+        roles: readonly [];
+    }>;
     'com.rezics.access.account-updated.v1': EventClassification;
     'com.rezics.access.account.rate-tier-set.v1': EventClassification;
     'com.rezics.access.account.reinstated.v1': EventClassification;

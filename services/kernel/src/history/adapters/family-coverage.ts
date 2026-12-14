@@ -54,6 +54,7 @@ export async function installHistoryFamilyDefinitions(
   }
 }
 
+type Step = { progress: HistoryFamilyProgress; checkpointed: boolean };
 const needsReceivingCommand = Symbol('family receiving command');
 
 /** Owner input is native enrollment, not a callback: every current/former producer, each
@@ -71,7 +72,7 @@ export async function advanceHistoryFamilyCoverage(
       await tx.query("SET LOCAL lock_timeout='200ms'");
       const next = await advanceLocked(tx, barrier, family);
       await tx.query(next === needsReceivingCommand ? 'ROLLBACK' : 'COMMIT');
-      return next;
+      return next === needsReceivingCommand ? next : next.progress;
     } catch (error) {
       await tx.query('ROLLBACK');
       throw error;
@@ -89,7 +90,10 @@ export async function advanceHistoryFamilyCoverage(
     async (tx) => {
       const next = await advanceLocked(tx, barrier, family);
       if (next === needsReceivingCommand) throw new TypeError('History receiving command unavailable');
-      return noEffect(next);
+      if (!next.checkpointed) return noEffect(next.progress);
+      // A receiving watch or a pending checkpoint is a durable change, even
+      // when the caller has no account payload to disclose.
+      return { value: next.progress, events: [{ type: 'com.rezics.history.family-coverage-advanced.v1', data: {} }] };
     },
   );
   return result.value;
@@ -99,7 +103,7 @@ async function advanceLocked(
   tx: CommandTransaction,
   barrier: HistoryBarrier,
   family: HistoryProducerFamily,
-): Promise<HistoryFamilyProgress | typeof needsReceivingCommand> {
+): Promise<Step | typeof needsReceivingCommand> {
   const domain = (
     await tx.query<{ generation: string }>(
       'SELECT generation FROM core.history_family_domain WHERE singleton FOR SHARE',
@@ -113,9 +117,12 @@ async function advanceLocked(
     )
   ).rows[0];
   if (!definition) {
-    return { state: 'pending', gap: `${family}:native-producer-inventory-unavailable` };
+    return {
+      progress: { state: 'pending', gap: `${family}:native-producer-inventory-unavailable` },
+      checkpointed: false,
+    };
   }
-  await tx.query(
+  const fenceInsert = await tx.query(
     `INSERT INTO core.history_family_fence(account_route,account_id) VALUES($1,$2) ON CONFLICT DO NOTHING`,
     [barrier.accountRoute, barrier.accountId],
   );
@@ -168,7 +175,7 @@ async function advanceLocked(
   else if (registry.digest !== definition.registry_digest)
     answer = { state: 'pending', gap: `${family}:native-producer-inventory-unavailable` };
   else if (job.phase === 'complete') {
-    return { state: 'complete' };
+    return { progress: { state: 'complete' }, checkpointed: fenceInsert.rowCount !== 0 };
   } else if (job.phase === 'pending') answer = { state: 'pending', gap: job.gap! };
   else {
     const next = await segment(tx, barrier, family, definition, job);
@@ -188,7 +195,7 @@ async function advanceLocked(
       answer.state === 'complete' ? Bun.randomUUIDv7() : null,
     ],
   );
-  return answer;
+  return { progress: answer, checkpointed: true };
 }
 
 async function segment(

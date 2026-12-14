@@ -171,6 +171,8 @@ export const EVENT_CLASSIFICATIONS = Object.freeze({
   'com.rezics.access.account-handle-published.v1': personal('subject'),
   'com.rezics.access.account-tombstoned.v1': personal('subject', 'operator'),
   'com.rezics.history.erasure-acknowledged.v1': nonPersonal,
+  'com.rezics.history.family-coverage-advanced.v1': nonPersonal,
+  'com.rezics.history.minimized.v1': nonPersonal,
   'com.rezics.access.account-updated.v1': personal('subject'),
   'com.rezics.access.account.rate-tier-set.v1': personal('subject'),
   'com.rezics.access.account.reinstated.v1': personal('subject'),
