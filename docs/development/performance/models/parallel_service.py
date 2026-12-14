@@ -1,0 +1,109 @@
+"""Reduce closed signed command trials or open relay occupancy, keeping each clock explicit."""
+import csv
+import json
+import math
+import sys
+from collections import Counter
+from pathlib import Path
+
+from publication_work import snapshots
+from window_service import read, score
+
+WIDTHS = (1, 2, 4, 8)
+MODES = ('expanded', 'envelope')
+STATES = ('active', 'page', 'transport', 'ready', 'visibility', 'readmit')
+
+
+def command_trials(series, records):
+    """Reject a partial reversal, mixed populations or unsupported charge boundaries."""
+    expected = [(i, w, m) for i, widths in enumerate((WIDTHS, WIDTHS[::-1]))
+                for w in widths for m in (MODES[::-1] if i else MODES)]
+    if [(r['round'], r['width'], r['mode']) for r in records] != expected:
+        raise ValueError('Missing, duplicate or misordered trial')
+    if len({(r['count'], r.get('background', 0), 'cpuUs' in r) for r in records}) != 1:
+        raise ValueError('Unequal trial controls')
+    for r in records:
+        n = r['committed']
+        service = r.get('cpuUs', {})
+        if (n <= 0 or n + r['failed'] != r['count'] or r['elapsedMs'] <= 0
+                or any(r[k] < 0 for k in ('retries', 'failed', 'wal', 'p50', 'p95'))
+                or r['p95'] < r['p50'] or ('cpuUs' in r and set(service) != {'total', 'application', 'postgres'})
+                or any(v < 0 or not math.isfinite(v) for v in (*service.values(), *r['phaseMs'].values()))):
+            raise ValueError('Invalid command measurements')
+        row = dict(series=series, background=r.get('background', 0), mode=r['mode'], width=r['width'],
+                   order=r['round'], attempted=r['count'], committed=n, failed=r['failed'], retries=r['retries'],
+                   elapsed_ms=round(r['elapsedMs'], 3), committed_s=round(1000 * n / r['elapsedMs'], 3),
+                   p50=round(r['p50'], 3), p95=round(r['p95'], 3), wal=r['wal'])
+        for metric in ('total', 'application', 'postgres'):
+            row[metric + '_cpu_ms'] = round(service[metric] / 1000, 3) if service else ''
+        row.update({k + '_ms': round(v, 3) for k, v in r['phaseMs'].items()})
+        yield row
+
+
+def command(series, path):
+    with path.open(encoding='utf-8') as raw:
+        lines = list(raw)
+    if not any(l.startswith('test/performance/creation-model.test.ts: PASS') for l in lines):
+        raise ValueError('Unconfirmed native trial')
+    prefix = 'Creation model '
+    yield from command_trials(series, [json.loads(l[len(prefix):]) for l in lines if l.startswith(prefix)])
+
+
+def occupied(points, start, end):
+    """Each sample integrates the preceding interval, including unfinished waits."""
+    a, b = [min(range(len(points)), key=lambda i: abs(points[i]['time'] - t)) for t in (start, end)]
+    left, right = points[a]['time'], points[b]['time']
+    if a >= b or max(abs(left - start), abs(right - end)) > 2100:
+        raise ValueError('Unobserved relay interval')
+    totals = Counter()
+    for before, sample in zip(points[a:b], points[a+1:b+1]):
+        duration = sample['time'] - before['time']
+        values = sample['grants']
+        if duration <= 0 or before['grants'].keys() - values.keys():
+            raise ValueError('Lost relay interval')
+        for key, row in values.items():
+            owner, state = key.split('/')
+            if owner not in ('subject', 'discovery', 'semantic_links', 'semantic_subject_page_publication'):
+                owner = 'other'
+            k = owner, state
+            prev = before['grants'].get(key, {}).get('count', 0)
+            if (state not in STATES or row['ms'] < 0 or not math.isfinite(row['ms'])
+                    or not 0 <= row['count'] <= row['peak'] or not 0 <= prev <= row['peak']
+                    or row['entered'] < 0 or row['peak'] > prev + row['entered']):
+                raise ValueError('Invalid relay state transition')
+            totals[k] += row['ms']
+    if not totals:
+        raise ValueError('No relay observations')
+    for owner in sorted({owner for owner, _ in totals}):
+        row = dict(owner=owner, start_error_ms=left-start, end_error_ms=right-end, span_ms=right-left)
+        row.update({state: round(totals[owner, state] / (right - left), 5) for state in STATES})
+        yield row
+
+
+def relay(series, path):
+    points = snapshots(path / 'publisher.ndjson')
+    arms = sorted((score(series, p.parent), p.parent) for p in path.glob('book-*/proof.json'))
+    if not arms:
+        raise ValueError('No native arms')
+    for number, ((start, arm), directory) in enumerate(arms):
+        close = start + arm['seconds'] * 1000
+        last = read(directory / 'samples.json')[-1]['time']
+        for period, stop in (('offer', close), ('through', last)):
+            for row in occupied(points, start, stop):
+                yield dict(series=series, arm=number, rate=arm['rate'], profile=arm['profile'], period=period, **row)
+
+
+def main(mode, inputs):
+    reduce = {'commands': command, 'relays': relay}[mode]
+    writer = None
+    for arg in inputs:
+        series, path = arg.split('=', 1)
+        for row in reduce(series, Path(path)):
+            if writer is None:
+                writer = csv.DictWriter(sys.stdout, row.keys(), lineterminator='\n')
+                writer.writeheader()
+            writer.writerow(row)
+
+
+if __name__ == '__main__':
+    main(sys.argv[1], sys.argv[2:])

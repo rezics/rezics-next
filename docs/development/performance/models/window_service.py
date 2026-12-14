@@ -96,8 +96,15 @@ def score(label, path):
     policy = proof.get('poolPolicy', 'unrecorded')
     if policy not in ('shared', 'separate', 'unrecorded') or (policy == 'separate' and sessions < 4 * proof['listeners']):
         raise ValueError('Invalid HTTP pool policy')
+    worker = proof.get('workerSessions')
+    if worker is not None and (type(worker) is not int or not 3 <= worker <= 100):
+        raise ValueError('Invalid worker session count')
+    writers = report['accounts']
+    if type(writers) is not int or not 1 <= writers <= 400:
+        raise ValueError('Invalid signed writer count')
     row = dict(
         series=label, profile=proof['profile'], listeners=proof['listeners'], sessions=sessions, pool_policy=policy,
+        worker_sessions=worker or 'unrecorded', writers=writers,
         buffers=proof['settings']['shared_buffers'], statements=int(proof['statements']),
         rate=proof['rate'], seconds=seconds, on_time=rate(sum(timely.values()), seconds),
         missed=report['missedArrivals'], failed=report['failed'], late=report['successfulAfterWindow'],

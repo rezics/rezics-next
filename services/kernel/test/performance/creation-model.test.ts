@@ -29,13 +29,22 @@ import { CREATE_SUBJECT, createSubject, subjectTarget } from '../../src/semantic
 import { matchesTarget } from '../../src/semantic/targets.ts';
 import { createSemanticDriver } from '../semantic/outcome-driver.ts';
 import { discoveryKey, discoveryStatement } from '../support/released-discovery.ts';
+import { seedSignedBookPopulation } from './support/signed-book-population.ts';
 
 // Measure a counterfactual on a disposable, unpublished database. The small
 // writer deliberately omits identity, erasure, Page, projection and repair.
 // No worker or application may consume these experimental originals.
 type Mode = 'expanded' | 'envelope';
 type Writer = { accountId: string; bearer: string };
-type Host = { access: Access; pool: Pool; routeKey: Uint8Array; keyword: string };
+type Cpu = { total: number; application: number; postgres: number };
+type Host = {
+  access: Access;
+  pool: Pool;
+  routeKey: Uint8Array;
+  keyword: string;
+  background: number;
+  service?: () => { cpuUs: Cpu };
+};
 function item(key: string, keyword: string) {
   return {
     type: 'schema:Book',
@@ -169,6 +178,7 @@ async function trial(host: Host, actors: Writer[], mode: Mode, width: number, co
   const phaseMs: Record<string, number> = {};
   let retries = 0;
   let next = 0;
+  const before = host.service?.().cpuUs;
   const start = performance.now();
   const failures: string[] = [];
   const attempts = Array.from({ length: width }, async () => {
@@ -200,6 +210,7 @@ async function trial(host: Host, actors: Writer[], mode: Mode, width: number, co
   });
   const finished = await Promise.allSettled(attempts);
   const elapsedMs = performance.now() - start;
+  const after = host.service?.().cpuUs;
   for (const result of finished) if (result.status === 'rejected') throw result.reason;
   const { rows } = await host.pool.query('SELECT pg_wal_lsn_diff(pg_current_wal_insert_lsn(),$1)::float8 AS wal', [
     startWal,
@@ -216,6 +227,15 @@ async function trial(host: Host, actors: Writer[], mode: Mode, width: number, co
       width,
       round,
       count,
+      background: host.background,
+      ...(before &&
+        after && {
+          cpuUs: {
+            total: after.total - before.total,
+            application: after.application - before.application,
+            postgres: after.postgres - before.postgres,
+          },
+        }),
       committed: successful.length,
       failed: failures.length,
       retries,
@@ -233,6 +253,9 @@ test.skipIf(!process.env.REZICS_CREATION_STUDY)(
   'price a durable single-image original against full native creation before publication',
   async () => {
     const count = Number(process.env.REZICS_CREATION_STUDY);
+    const background = Number(process.env.REZICS_CREATION_BACKGROUND ?? 0);
+    if (!Number.isSafeInteger(background) || background < 0 || background > 10000)
+      throw new Error('Invalid signed background population');
     if (!Number.isSafeInteger(count) || count < 8 || count > 512 || process.env.KERNEL_CHECK_DURABLE_DATABASE !== '1')
       throw new Error('Use 8 to 512 signed originals per arm on a durable test database');
     let access!: Access;
@@ -279,11 +302,40 @@ test.skipIf(!process.env.REZICS_CREATION_STUDY)(
         await fixtures.renewCredential(writer, 180_000);
         actors.push(writer);
       }
-      const host = {
+      const keyword = (tag.body.subject as { id: string }).id;
+      if (background) {
+        const writers = [...actors];
+        while (writers.length < 100) {
+          const base = writers.length;
+          writers.push(
+            ...(await Promise.all(
+              Array.from({ length: Math.min(6, 100 - base) }, async (_, i) => {
+                const writer = await fixtures.person('modelwriter' + (base + i));
+                await fixtures.grantAccount(writer, ['subject:create'], GLOBAL_CONTEXT);
+                return writer;
+              }),
+            )),
+          );
+        }
+        const seeded = await seedSignedBookPopulation(driver, {
+          writers,
+          count: background,
+          keyPrefix: 'creation-background',
+          keywordId: keyword,
+        });
+        expect(seeded.ids.length).toBe(background);
+        console.info('Creation background', background, seeded.writeMs, seeded.analyzeMs);
+      }
+      for (const actor of actors) await fixtures.renewCredential(actor, 60_000);
+      const mod = new URL('../../../../scripts/performance/native-capacity.mjs', import.meta.url);
+      const { capacityService } = await import(mod.href);
+      const host: Host = {
         pool,
         access,
         routeKey: Buffer.from(fixtures.runtime.routeKey, 'base64url'),
-        keyword: (tag.body.subject as { id: string }).id,
+        keyword,
+        background,
+        service: capacityService(),
       };
       await pool.query(`CREATE SCHEMA creation_model;
       CREATE TABLE creation_model.original (
@@ -318,5 +370,5 @@ test.skipIf(!process.env.REZICS_CREATION_STUDY)(
       await driver.close();
     }
   },
-  600_000,
+  1_200_000,
 );

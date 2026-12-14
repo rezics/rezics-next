@@ -5,6 +5,9 @@ The first prices actual visits around a shared Subject. The second asks what a f
 would cost on A. An admissible budget is a candidate for engineering. Only a measured run can establish
 [acceptance](../../goals/performance.md#acceptance).
 
+Use [parallel work on shared knowledge](parallel-creation.md) to distinguish
+the critical path, physical conflicts and the held capacity of each stage.
+
 ## From product actions to work
 
 A person may open a Character before any Realm exists, follow a credit, read a discussion or return to

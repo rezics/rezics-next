@@ -12,6 +12,7 @@ import capacity_service
 import discovery_scope
 import native_screen
 import offer_screen
+import parallel_service
 import publication_work
 import shared_demand
 import window_service
@@ -24,6 +25,35 @@ from unified_capacity import (
 
 
 class TestDemand(unittest.TestCase):
+    def test_relay_occupancy_includes_unfinished_grants_and_excludes_parked_time(self):
+        def sample(t, active, entered, ms):
+            return dict(time=t, grants={
+                'subject/active': dict(count=active, peak=1, entered=entered, ms=ms),
+                'subject/transport': dict(count=1-active, peak=1, entered=1, ms=1000-ms),
+            })
+        series = [sample(0, 1, 1, 0), sample(1000, 1, 0, 1000), sample(2000, 0, 0, 500)]
+        row, = parallel_service.occupied(series, 11, 1983)
+        self.assertEqual((row['active'], row['transport'], row['span_ms']), (.75, .25, 2000))
+        series[-1]['grants']['subject/active']['peak'] = 2
+        with self.assertRaises(ValueError):
+            list(parallel_service.occupied(series, 0, 2000))
+        del series[-1]['grants']['subject/active']
+        with self.assertRaises(ValueError):
+            list(parallel_service.occupied(series, 0, 2000))
+
+    def test_parallel_command_rate_uses_commits_and_requires_the_reverse(self):
+        rows = [dict(mode=m, round=i, width=w, count=10, committed=9, failed=1, retries=12,
+                     elapsedMs=500, p50=5, p95=20, wal=7000, phaseMs=dict(commit=100))
+                for i in (0, 1) for w in ((1, 2, 4, 8) if not i else (8, 4, 2, 1))
+                for m in (('expanded', 'envelope') if not i else ('envelope', 'expanded'))]
+        result = list(parallel_service.command_trials('trial', rows))
+        self.assertEqual((len(result), result[0]['committed_s'], result[0]['total_cpu_ms']), (16, 18, ''))
+        with self.assertRaises(ValueError):
+            list(parallel_service.command_trials('trial', rows[:-1]))
+        rows[-1]['background'] = 1
+        with self.assertRaises(ValueError):
+            list(parallel_service.command_trials('trial', rows))
+
     def test_pressure_separates_file_reclaim_from_stall_and_rejects_a_reset(self):
         def sample(i, count):
             memory = dict(anon=2**21, file=(3 - i) * 2**20, kernel=0, pgscan=count,
@@ -46,7 +76,8 @@ class TestDemand(unittest.TestCase):
 
     def test_write_screen_uses_all_commits_and_each_drain_in_the_same_series(self):
         def row(offer, n, ms, cpu):
-            return dict(series='combined', listeners=2, sessions=40, pool_policy='shared', buffers='256MB', statements=0,
+            return dict(series='combined', listeners=2, sessions=40, pool_policy='shared', worker_sessions=10,
+                        writers=100, buffers='256MB', statements=0,
                         seconds=20, collector='inline', profile='create-only', drained=1,
                         stable=1, births=n, units=n, through_ms=ms, rate=offer, total_cpu_ms=cpu,
                         application_cpu_ms=cpu / 4, postgres_cpu_ms=cpu / 2, remaining_cpu_ms=cpu / 4)
@@ -59,7 +90,7 @@ class TestDemand(unittest.TestCase):
         self.assertEqual(sum(c['cores_at_100'] for c in (app, db, other)), 6)
         for changed in (dict(series='wrong'), dict(profile='book-journey'), dict(drained=0),
                         dict(units=1199), dict(stable=0), dict(sessions=16), dict(pool_policy='separate'),
-                        dict(through_ms=120000)):
+                        dict(writers=240), dict(worker_sessions=16), dict(through_ms=120000)):
             with self.assertRaises(ValueError):
                 list(capacity_service.write_screen(a, {**b, **changed}))
 

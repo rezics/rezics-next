@@ -19,6 +19,8 @@ const arms =
 const seconds = Number(process.env.REZICS_CAPACITY_SECONDS ?? 20);
 const listeners = Number(process.env.REZICS_CAPACITY_LISTENERS ?? 1);
 const sessions = Number(process.env.REZICS_CAPACITY_SESSIONS ?? 40);
+const writers = Number(process.env.REZICS_CAPACITY_WRITERS ?? 100);
+const workerSessions = Number(process.env.KERNEL_WORKER_POOL_SIZE ?? 10);
 const label = process.env.REZICS_CAPACITY_RUN;
 const population = Number(process.env.REZICS_CAPACITY_POPULATION ?? 0);
 const preparationMs = population ? 4500000 : 720000;
@@ -81,6 +83,9 @@ test.skipIf(!process.env.REZICS_CAPACITY_RATE)(
       !Number.isSafeInteger(sessions) ||
       sessions < listeners ||
       sessions > 40 ||
+      !Number.isSafeInteger(writers) ||
+      writers < 1 ||
+      writers > 400 ||
       population < 0 ||
       population > 10000 ||
       rates.length > 5 ||
@@ -141,10 +146,10 @@ test.skipIf(!process.env.REZICS_CAPACITY_RATE)(
       const expected = await seed(driver);
       console.info('Capacity seed', expected.detailIds.length);
       const actors: Awaited<ReturnType<typeof fixtures.person>>[] = [];
-      for (let first = 0; first < 100; first += 6) {
+      for (let first = 0; first < writers; first += 6) {
         actors.push(
           ...(await Promise.all(
-            Array.from({ length: Math.min(6, 100 - first) }, async (_, i) => {
+            Array.from({ length: Math.min(6, writers - first) }, async (_, i) => {
               const actor = await fixtures.person('capacitywriter' + (first + i));
               await fixtures.grantAccount(actor, ['subject:create'], GLOBAL_CONTEXT);
               return actor;
@@ -254,6 +259,7 @@ test.skipIf(!process.env.REZICS_CAPACITY_RATE)(
           listeners,
           sessions,
           poolPolicy,
+          workerSessions,
           pid: cli.pid,
           settings,
         });

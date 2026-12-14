@@ -13,7 +13,7 @@ const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
 // Read the verified run's cumulative service, including exited children.
 // A listener's process ticks omit the issuer, workers and both databases.
-function capacityService() {
+export function capacityService() {
   const database = process.env.KERNEL_DATABASE_CONTAINER;
   if (!/^[a-f0-9]{64}$/.test(database ?? '')) return;
   const current = readFileSync('/proc/self/cgroup', 'utf8').trim();
@@ -172,6 +172,7 @@ export async function nativeCapacity({
   listeners,
   sessions,
   poolPolicy,
+  workerSessions,
   run,
   pid,
   settings,
@@ -263,7 +264,7 @@ export async function nativeCapacity({
   await sample();
   const before = await snapshot(pool, capture);
   observer = await publicationObserver({ pool, search, prefix, consumers, before, lanes });
-  console.info('Capacity offer', { rate, seconds, listeners, sessions, poolPolicy });
+  console.info('Capacity offer', { rate, seconds, listeners, sessions, poolPolicy, workerSessions });
   let sampling;
   let error;
   const timer = setInterval(() => {
@@ -358,6 +359,7 @@ export async function nativeCapacity({
     listeners,
     sessions,
     poolPolicy,
+    workerSessions,
     statements,
     run,
     scheduled: report.planned,

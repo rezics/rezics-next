@@ -522,6 +522,13 @@ Set `KERNEL_HTTP_POOL_POLICY=separate` to reserve a quarter of each listener's s
 write work and a quarter for search. The default is `shared`. Keep this setting and the
 aggregate session count fixed across the two write controls. Older traces leave the policy
 unrecorded, including the isolated listener prototype.
+The default fixture has 100 signed writers. Set `REZICS_CAPACITY_WRITERS` from 1 to 400
+to size the contributor population independently of the HTTP session budget. A sustained
+105 writes/s over 60 s would cost each of 100 new accounts 63 writes, above its
+[30 per minute budget](../../services/kernel/src/access/write-rate-budgets.ts).
+Use at least 210 writers plus headroom for setup and adjacent arms when testing
+that rate. Preserve ordinary rate enforcement. Record any change in population
+and `KERNEL_WORKER_POOL_SIZE` as independent controls.
 For each issued Create, `visits.json` also records the request's disjoint command phases
 and listener-local session numbers in checkout order. A session number is local to this
 diagnostic. The command clock includes admission before the first attempt. Compute phase
