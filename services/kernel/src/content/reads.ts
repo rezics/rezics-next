@@ -103,6 +103,7 @@ import pageSubjectReactionCounts from './subject-reaction-count-page.sql';
 import readBoardBatch from './read-board-batch.sql';
 import readChainBatch from './read-chain-batch.sql';
 import readPostBatch from './read-post-batch.sql';
+import discussionHeads from './read-discussion-heads.sql';
 import readRevisionBatch from './read-revision-batch.sql';
 import readRealmBatch from './read-realm-batch.sql';
 import banCurrentManyBatch from './ban-current-many-batch.sql';
@@ -851,15 +852,35 @@ type ErasedReadProof = { explicit: boolean };
 
 // A fresh published discussion pass owns this evidence. Map original row
 // objects to their exact reopened counterparts, never to a permission result.
-const currentPostRows = new WeakMap<
+const currentDiscussionRows = new WeakMap<
   object,
   {
     actor: Actor;
-    time: AuthoritativeTime;
     owns: (client: AccessClient) => boolean;
     rows: ReadonlyMap<Row, Row>;
-  }
+  } & ({ kind: 'ordinary' } | { kind: 'buyer'; time: AuthoritativeTime })
 >();
+
+// Ordinary membership checks consume only metadata from the very same
+// transaction. Access still owns the live time, principal, Realm and grants.
+async function withOrdinaryRows(
+  client: AccessClient,
+  actor: Actor,
+  evidence: object,
+  original: Row,
+  reopened: Row,
+  decide: () => Promise<boolean>,
+): Promise<boolean> {
+  return withDeadlineClientOrigin(client, async (owns) => {
+    const rows = new Map([[original, reopened]]);
+    currentDiscussionRows.set(evidence, { kind: 'ordinary', actor, owns, rows });
+    try {
+      return await decide();
+    } finally {
+      currentDiscussionRows.delete(evidence);
+    }
+  });
+}
 
 /** @internal Shared post-read resources: every domain operand uses the evaluator's principal. */
 export function readResource(
@@ -890,11 +911,14 @@ export function readResource(
       async verify(context) {
         const { client, actor, at } = context;
         const pass =
-          row.kind === 'post' && !context.work && context.evidence === evidence
-            ? currentPostRows.get(evidence)
+          (row.kind === 'post' || row.kind === 'thread') && !context.work && context.evidence === evidence
+            ? currentDiscussionRows.get(evidence)
             : undefined;
         const observed =
-          pass && pass.actor === actor && pass.time === context.time && pass.owns(client)
+          pass &&
+          pass.actor === actor &&
+          pass.owns(client) &&
+          (pass.kind === 'ordinary' ? !postBenefit && !opening : row.kind === 'post' && pass.time === context.time)
             ? pass.rows.get(row)
             : undefined;
         const current =
@@ -1956,6 +1980,21 @@ async function disclose(
   const rows = initial ? [initial.thread, ...initial.posts] : [];
   const erasedProof = erased ? { explicit: false } : undefined;
   const withheld = threadReference && !erased && !!initial?.posts[0] && isCommittedWithheldReference(initial.posts[0]);
+  const memberOpening =
+    threadDetail &&
+    !erased &&
+    !withheld &&
+    !opening &&
+    readingPagePlans.getStore()?.context === context &&
+    initial?.thread.thread_kind === 'discussion' &&
+    initial.thread.visibility === 'published' &&
+    initial.thread.availability === 'available' &&
+    initial.posts.length === 1 &&
+    initial.posts[0]!.visibility === 'published' &&
+    initial.posts[0]!.availability === 'available' &&
+    initial.revision?.revision_restriction === null
+      ? { observed, publication }
+      : undefined;
   // Each selected Post benefit shares an owned native T with its Access checks.
   // Retained observations prepare a fresh round without replacing the original source baseline.
   const withReadChecks = async <T>(
@@ -1992,7 +2031,7 @@ async function disclose(
             dependencies,
             row,
             context,
-            { observed, publication },
+            memberOpening ?? { observed, publication },
             erasureRead,
             placeholder,
             row === initial?.posts[0] ? erasedProof : undefined,
@@ -2063,10 +2102,15 @@ async function disclose(
             (threadReference && isCommittedWithheldReference(rows[index]!)),
           opening,
           rows[index] === current.posts[0] ? current.revision?.revision_restriction : null,
-        ) ||
-        !(await measureHistory('access_check', () => checks[index]!(client)))
+        )
       )
         return null;
+      const decide = () => measureHistory('access_check', () => checks[index]!(client));
+      if (memberOpening && !selected) {
+        const reopened = index === 0 ? current.thread : current.posts[index - 1]!;
+        if (!(await withOrdinaryRows(client, context.actor, memberOpening, rows[index]!, reopened, decide)))
+          return null;
+      } else if (!(await decide())) return null;
     }
     if (selected) {
       const buyer = selected.buyer;
@@ -3403,9 +3447,24 @@ async function publishedPostChains(
   client: AccessClient,
   threadId: string,
   ids: readonly string[],
+  together = false,
 ): Promise<Map<string, PublishedPostChain>> {
   const result = new Map<string, PublishedPostChain>();
-  const [thread] = await batchRows(client, 'thread', [batchKey(threadId)]);
+  if (!ids.length || ids.length > publishedPageLimit) return result;
+  let window: Row[] | undefined;
+  if (together) {
+    const input = { route: route(threadId), thread_id: threadId, post_ids: ids };
+    const values = discussionHeads.params.map((name) => input[name as keyof typeof input]);
+    const { rows } = await client.query<Row>({
+      name: 'content_reading_discussion_heads_v1',
+      text: discussionHeads.sql,
+      values,
+    });
+    window = rows;
+  }
+  const thread = window
+    ? window.find((row) => row.kind === 'thread' && row.id === threadId)
+    : (await batchRows(client, 'thread', [batchKey(threadId)]))[0];
   if (
     !thread ||
     thread.thread_kind !== 'discussion' ||
@@ -3417,11 +3476,14 @@ async function publishedPostChains(
   let frontier = [...ids];
   for (let depth = 0; frontier.length && depth < 33; depth++) {
     if (posts.size + frontier.length > 100) return result;
-    const rows = await batchRows(
-      client,
-      'post',
-      frontier.map((id) => batchKey(id, threadId)),
-    );
+    const rows =
+      depth === 0 && window
+        ? window.filter((row) => row.kind === 'post')
+        : await batchRows(
+            client,
+            'post',
+            frontier.map((id) => batchKey(id, threadId)),
+          );
     const parents = new Set<string>();
     for (const row of rows) {
       if (
@@ -3438,14 +3500,16 @@ async function publishedPostChains(
     }
     frontier = [...parents].filter((parent) => !posts.has(parent));
   }
-  const heads = await batchRows(
-    client,
-    'revision',
-    ids.flatMap((id) => {
-      const head = posts.get(id)?.head_id;
-      return head ? [batchKey(head, threadId)] : [];
-    }),
-  );
+  const heads = window
+    ? window.filter((row) => row.kind === 'revision')
+    : await batchRows(
+        client,
+        'revision',
+        ids.flatMap((id) => {
+          const head = posts.get(id)?.head_id;
+          return head ? [batchKey(head, threadId)] : [];
+        }),
+      );
   const revisions = new Map(heads.map((row) => [row.id, row]));
   for (const id of ids) {
     const entry = posts.get(id);
@@ -3547,12 +3611,13 @@ async function publishedPostPage(
   keys: readonly Key[],
   owner: 'reading-page' | 'list',
   opening?: OpeningEntry['source'],
+  captured?: Anchored<Map<string, PublishedPostChain>>,
 ) {
   if (keys.length < 2 || keys.length > publishedPageLimit || context.work) return null;
   const ids = keys.map(({ id }) => id);
-  const observed = await snapshot(dependencies, threadId, context, (client) =>
-    publishedPostChains(client, threadId, ids),
-  );
+  const observed =
+    captured ??
+    (await snapshot(dependencies, threadId, context, (client) => publishedPostChains(client, threadId, ids)));
   const source = observed.value;
   if (source.size !== ids.length) return null;
   const witnesses = new Map(ids.map((id) => [id, fingerprint(source.get(id)!)!]));
@@ -3654,7 +3719,7 @@ async function publishedPostPage(
         if (pageDecisions && time && context.actor.kind === 'account')
           await requirePublishedPageViewer(dependencies, context.actor, context.deadline, time);
         const current = await snapshot(dependencies, threadId, context, async (client) => {
-          const reopened = await publishedPostChains(client, threadId, selected);
+          const reopened = await publishedPostChains(client, threadId, selected, captured !== undefined);
           const chains = selected.flatMap((id) => {
             const chain = reopened.get(id);
             return chain && fingerprint(chain) === witnesses.get(id) ? [chain] : [];
@@ -3667,7 +3732,10 @@ async function publishedPostPage(
             : [];
           // Check the Thread and containing Realm after the Post set, before
           // loading any document. A partial interval cannot supply this close.
-          if (closeTogether && !(await evaluate(root))) return [];
+          if (closeTogether) {
+            const check = () => evaluate(root);
+            if (!(await withOrdinaryRows(client, context.actor, evidence, thread, chains[0]!.thread, check))) return [];
+          }
           if (!pageDecisions) {
             const checkPosts = async () => {
               const allowed = new Map<string, boolean>();
@@ -3694,11 +3762,11 @@ async function publishedPostPage(
                   const original = source.get(posts[0]!.id)!.posts;
                   for (const [index, row] of posts.entries()) rows.set(original[index]!, row);
                 }
-                currentPostRows.set(evidence, { actor: context.actor, time, owns, rows });
+                currentDiscussionRows.set(evidence, { kind: 'buyer', actor: context.actor, time, owns, rows });
                 try {
                   await checkPosts();
                 } finally {
-                  currentPostRows.delete(evidence);
+                  currentDiscussionRows.delete(evidence);
                 }
               });
           }
@@ -3832,11 +3900,29 @@ async function list(
   const selectedKeys: Key[] = [];
   let scanned = 0;
   let more = false;
+  const publishedDiscussion =
+    root.value.kind === 'discussion' &&
+    root.value.visibility === 'published' &&
+    root.value.availability === 'available';
+  const capture = publishedDiscussion && owner === 'reading-page' && readingPagePlans.getStore()?.context === context;
   while (scanned < 200 && entries.length < limit) {
     const remaining = Math.min(limit - entries.length, 200 - scanned);
-    const selected = await snapshot(dependencies, threadId, context, (client) =>
-      pagePostCandidates(client, { threadId, after, limit: remaining }),
-    );
+    // Keep the seek and its exact initial heads on one Thread snapshot.
+    // Preparation still releases this connection before any foreign work.
+    const selected = await snapshot(dependencies, threadId, context, async (client) => {
+      const page = await pagePostCandidates(client, { threadId, after, limit: remaining });
+      const keys = page.candidates;
+      const chains =
+        capture && keys.length >= 2 && keys.length <= publishedPageLimit
+          ? await publishedPostChains(
+              client,
+              threadId,
+              keys.map(({ id }) => id),
+              true,
+            )
+          : undefined;
+      return { ...page, chains };
+    });
     more = selected.value.nextKey !== null;
     const keys = selected.value.candidates;
     if (
@@ -3858,19 +3944,17 @@ async function list(
       }
       break;
     }
-    const batch =
-      root.value.kind === 'discussion' &&
-      root.value.visibility === 'published' &&
-      root.value.availability === 'available'
-        ? await publishedPostPage(
-            dependencies,
-            context,
-            threadId,
-            keys,
-            owner,
-            !after && !beforeFinal && (!more || keys.length === limit) ? openingEntry?.source : undefined,
-          )
-        : null;
+    const batch = publishedDiscussion
+      ? await publishedPostPage(
+          dependencies,
+          context,
+          threadId,
+          keys,
+          owner,
+          !after && !beforeFinal && (!more || keys.length === limit) ? openingEntry?.source : undefined,
+          selected.value.chains ? { value: selected.value.chains, anchor: selected.anchor } : undefined,
+        )
+      : null;
     if (batch) {
       selectedKeys.push(...keys);
       after = keys.at(-1)!;

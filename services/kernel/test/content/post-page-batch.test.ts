@@ -13,6 +13,8 @@ import {
 } from '../../src/content/reads.ts';
 import chain from '../../src/content/read-chain.sql';
 import posts from '../../src/content/read-post-batch.sql';
+import range from '../../src/content/page-posts.sql';
+import discussionHeads from '../../src/content/read-discussion-heads.sql';
 import revisions from '../../src/content/read-revision-batch.sql';
 import { createReactionRelayBase, type ReactionRelayBase } from './reaction-relay-convergence-fixture.ts';
 import { seedResourceDenial } from './support/disclosure-fixtures.ts';
@@ -174,15 +176,29 @@ test('a reply page rechecks its off-page ancestors and exact buyer evidence befo
       // even though document bytes are fetched only before personal hydration.
       const totals = listing.records.findIndex(({ statement }) => statement === counts.sql);
       expect(totals).toBeGreaterThan(0);
+      const heads = listing.records.filter(({ statement }) => statement === discussionHeads.sql);
+      expect(heads).toHaveLength(4);
+      const ranges = listing.records.filter(({ statement }) => statement === range.sql);
+      expect(ranges).toHaveLength(2);
+      for (const [i, row] of heads.entries()) {
+        expect(row.parameters[discussionHeads.params.indexOf('thread_id')]).toBe(threadId);
+        expect(row.parameters[discussionHeads.params.indexOf('post_ids')]).toEqual([openingId, top.id]);
+        const position = listing.records.indexOf(row);
+        if (i % 2 === 0) {
+          // One transaction owns the ordered IDs and their exact source rows.
+          expect(listing.records[position - 1]).toBe(ranges[i / 2]!);
+          expect(row.connectionId).toBe(ranges[i / 2]!.connectionId);
+        } else {
+          // Each later disclosure must independently reopen after Access preparation.
+          const previous = listing.records.indexOf(heads[i - 1]!);
+          const between = listing.records.slice(previous + 1, position);
+          expect(between.some(({ statement }) => /^COMMIT/.test(statement))).toBeTrue();
+        }
+      }
       const revisionsRead = listing.records.filter(({ statement }) => statement === revisions.sql);
-      expect(revisionsRead.map((row) => row.parameters[revisions.params.indexOf('include_body')])).toEqual([
-        false,
-        false,
-        true,
-        false,
-        false,
-      ]);
-      const fetched = revisionsRead[2]!;
+      expect(revisionsRead).toHaveLength(1);
+      const fetched = revisionsRead[0]!;
+      expect(fetched.parameters[revisions.params.indexOf('include_body')]).toBeTrue();
       const keys = JSON.parse(String(fetched.parameters[revisions.params.indexOf('keys')]));
       expect(keys.map((key: { id: string }) => key.id)).toEqual([result.value!.replies.items[0].revisionId]);
       const openings = listing.records.filter(
@@ -192,17 +208,34 @@ test('a reply page rechecks its off-page ancestors and exact buyer evidence befo
       expect(openings.map((row) => row.parameters[chain.params.indexOf('id')])).toEqual([revisionId]);
       // Each half opens the Thread and reopens it across author erasure. The
       // fully authorized interval must also close it without a third point read.
-      expect(
-        listing.records.filter(
-          ({ statement, parameters }) =>
-            statement === chain.sql &&
-            parameters[chain.params.indexOf('kind')] === 'thread_post' &&
-            parameters[chain.params.indexOf('id')] === openingId,
-        ),
-      ).toHaveLength(4);
+      const linked = listing.records.filter(
+        ({ statement, parameters }) =>
+          statement === chain.sql &&
+          parameters[chain.params.indexOf('kind')] === 'thread_post' &&
+          parameters[chain.params.indexOf('id')] === openingId,
+      );
+      expect(linked).toHaveLength(4);
+      // Eligibility may use a matched row only inside the checkout that
+      // reopened it. Neither side of hydration should select that row twice.
+      for (const current of [...linked, heads[1]!, heads[3]!]) {
+        const following = listing.records
+          .slice(listing.records.indexOf(current) + 1)
+          .filter((row) => row.connectionId === current.connectionId);
+        const commit = following.findIndex(({ statement }) => statement === 'COMMIT');
+        expect(commit).toBeGreaterThan(0);
+        const redundant = following
+          .slice(0, commit)
+          .filter(
+            ({ statement, parameters }) =>
+              statement === chain.sql &&
+              ['thread', 'post'].includes(String(parameters[chain.params.indexOf('kind')])) &&
+              [threadId, openingId].includes(String(parameters[chain.params.indexOf('id')])),
+          );
+        expect(redundant).toHaveLength(0);
+      }
       // Hydration can authorize the same pair independently. Bind each page
       // decision to the reopened metadata and its own connection.
-      const decisions = [revisionsRead[1]!, revisionsRead[4]!].map((metadata, index) => {
+      const decisions = [heads[1]!, heads[3]!].map((metadata, index) => {
         const start = listing.records.indexOf(metadata);
         const end = index === 0 ? listing.records.indexOf(fetched) : listing.records.length;
         const page = listing.records
@@ -281,7 +314,10 @@ test('a reply page rechecks its off-page ancestors and exact buyer evidence befo
       );
       const observation = observeSql(pool);
       // Revoke the Thread after selection but before the new interval snapshot.
-      const paused = observation.hold({ statement: change === 'thread denial' ? revisions.sql : counts.sql }, 'after');
+      const paused = observation.hold(
+        { statement: change === 'thread denial' ? discussionHeads.sql : counts.sql },
+        'after',
+      );
       const pending = world.call('GET', `/v1/threads/${separate.threadId}/reading-page`, signed ? member : {});
       try {
         await Promise.race([

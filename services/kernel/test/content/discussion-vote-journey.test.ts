@@ -177,7 +177,9 @@ test('readers can find an edited reply and confirm a vote before a paused relay 
           }
           expect(plans.size).toBeLessThanOrEqual(5);
           if (op === 'reading-member' || op === 'reading-guest') {
-            expect(plans.has('content_reading_post_batch_v1')).toBeTrue();
+            const metadata =
+              op === 'reading-member' ? 'content_reading_discussion_heads_v1' : 'content_reading_post_batch_v1';
+            expect(plans.has(metadata)).toBeTrue();
             expect(plans.has('content_reading_revision_batch_v1')).toBeTrue();
           }
           const openingReads = selected.filter(

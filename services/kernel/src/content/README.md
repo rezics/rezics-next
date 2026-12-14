@@ -5079,8 +5079,8 @@ security revision, and each available post action reference carries the exact di
 The mounted `thread.reading_page` composer is `readContentReadingPage(dependencies, threadId, actor, deadline, cursor?)`;
 Web consumes its generated response. Native/rendered acceptance stays with the controller.
 
-For an unmetered reading page, the driver names the fixed chain statement and the four
-kind-specific batch statements on each physical connection. Only the SQL plan stays on
+For an unmetered reading page, the driver names the fixed chain statement, the four
+kind-specific batch statements and the signed discussion query on each physical connection. Only the SQL plan stays on
 the connection. Each read still sends its own parameters, reads current rows and pays for
 each authorization. Inside each Content repeatable-read snapshot, a signed direct reader can
 verify a containing Realm's current head and lifecycle in one eligibility statement. The
@@ -5244,6 +5244,13 @@ authentication fence and epoch. Reopen the Thread and verify Realm, access and c
 An ineligible ancestor blocks dependents. Any failed required read stops disclosure. Purchases cannot
 grant ancestors or Threads. Keep individual checks for signed lists, delegation and other compositions.
 
+For a direct member, select the ordered range and its [exact current heads](read-discussion-heads.sql)
+in one Thread snapshot. Reopen the same IDs after Access preparation. Each set query returns one Thread
+and up to 21 Post and revision pairs without bodies. A single visit to each current revision proves
+both the head and its restriction. Keep off-page ancestor batches. Within one disclosure, ordinary
+eligibility can consume the reopened Thread or opening row only on that live checkout with matching
+actor and evidence. Recheck the signature and run the full formula. Discard the binding on exit.
+
 Check erasure, policy and Thread before and after hydration. In each round a direct member's
 complete first interval can close the Thread in its Post snapshot. Require the exact uncited
 opening, chain, publication place and both home epochs. Decide every Post, check the Thread
@@ -5285,7 +5292,9 @@ run separately.
   (partition and account) and one [Access decision](../access/README.md#read-decisions-prepare)
   over at most 100 Posts per phase. An unchanged, uncited signed opening with 20 unrestricted
   replies uses two decisions including the opening, no Commerce probes, one opening body,
-  four point reopens across two erasure checks and one batch of 20 reply bodies. A full continuation
+  four point reopens across two erasure checks and one batch of 20 reply bodies. Its two range seeks
+  and four metadata sets require four Thread snapshots. The sets read 84 selected heads and check
+  their restrictions once each. Charge any off-page ancestors separately. A full continuation
   loads its own opening and 20 replies. Charge fallback metadata, exact reads and buyer facts.
   Count Accounts, Semantic/citations, watch, slow-mode, action and reaction reads on their own homes.
   Charge one activity selection and at most two confirmations of one Thread and policy under the same
