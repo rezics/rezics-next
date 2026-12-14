@@ -2713,6 +2713,10 @@ Bind evidence at the original holder and the actual Summary and reference
 observations. A later probe alone could attach new evidence to old labels. Retain only
 public bytes and input identities, for at most 60 seconds from opening, 1,024 entries,
 64 KiB each and 8 MiB total including keys and proof. Never retain a decision or session.
+Retain the bytes only after the mounted response codec finishes. The invocation that
+observed the proof must return public JSON with the same ETag. Discard ambiguous,
+private, aborted, oversized or failed captures. A cache miss uses the ordinary
+response codec once, including all nested field normalization.
 
 One fresh [statement](book-detail-proof.ts) admits at most 16 ready visits, 32 distinct
 Subject points. Require matching store and restore lineage, active release and home,

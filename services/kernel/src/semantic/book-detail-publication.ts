@@ -2,7 +2,7 @@ import type { Pool, PoolClient } from 'pg';
 import { preparePublicSubjectObservation } from '../access/anonymous-subject-read.ts';
 import { AccessUnavailableError, requireAccessDeadline } from '../access/unavailable.ts';
 import { hasPretransactionReadSession, hasQueryAccounting } from '../database/pool.ts';
-import { PublicRepresentations, type PublicRepresentation } from '../http/public-representation.ts';
+import { observePublicBody, PublicRepresentations, type PublicRepresentation } from '../http/public-representation.ts';
 import type { Access, Actor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { publicActivationSql, publicStoreLineageSql, publicSubjectPointSql } from './book-detail-proof.ts';
@@ -13,7 +13,7 @@ import {
   type PublicStamp,
 } from './book-presentation-inputs.ts';
 import { currentReadSnapshot, withBookDetailObservation } from './read.ts';
-import type { SubjectReadingPageAnswer, SubjectReadingPageResult } from './subject-reading-application.ts';
+import type { SubjectReadingPageResult } from './subject-reading-application.ts';
 import type { SubjectComponent } from './contract/subject-values.ts';
 
 type Copy = PublicRepresentation<BookPresentationBasis>;
@@ -105,12 +105,7 @@ export class PublicBookDetails {
     );
   }
 
-  retain(
-    key: string,
-    openedAtMs: number,
-    result: SubjectReadingPageResult,
-    encode: (body: SubjectReadingPageAnswer) => string,
-  ) {
+  retain(key: string, openedAtMs: number, result: SubjectReadingPageResult, request: Request) {
     if (result.kind !== 'answer' || result.private || result.anchors.length !== 1 || result.revision !== 1) return;
     const { subject, account, summary, related } = result.answer;
     const proof = publicPresentationOf(subject);
@@ -124,7 +119,9 @@ export class PublicBookDetails {
       (proof.target && related[proof.target.id]?.type !== 'skos:Concept')
     )
       return;
-    this.bodies.set(key, proof, encode(result.answer), { openedAtMs });
+    observePublicBody(request, `"${result.revision}"`, (encoded) => {
+      this.bodies.set(key, proof, encoded, { openedAtMs });
+    });
   }
 
   lookup(key: string, original: string, access: Access, actor: Actor, deadline: number) {

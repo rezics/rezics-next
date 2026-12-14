@@ -2,6 +2,7 @@ import { memoizedValue } from '../memoized.ts';
 import { Elysia, t, ValidationError } from 'elysia';
 import { classifyUnavailability, throwAccessUnavailable } from '../access/unavailable.ts';
 import { DEFAULT_REQUEST_DEADLINE_MS } from '../command/command.ts';
+import { withPublicBodyObservation } from './public-representation.ts';
 import { randomBytes } from 'node:crypto';
 import type { Pool } from 'pg';
 import type { TSchema } from 'typebox';
@@ -493,9 +494,8 @@ export function createApp({
     }
     return (request) =>
       observeKernelRequest(request, () => {
-        const pending = handleTimedRequest(request);
-        if (request.method !== 'GET') return pending;
-        return pending.then((response) => {
+        if (request.method !== 'GET') return handleTimedRequest(request);
+        return withPublicBodyObservation(request, () => handleTimedRequest(request)).then((response) => {
           // Elysia short-circuits aborted routes with an empty 200, even after
           // a read rejected. Preserve the failed attempt for in-process callers
           // and HTTP telemetry without reentering the route or changing writes.

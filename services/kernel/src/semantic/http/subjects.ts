@@ -22,7 +22,6 @@ import {
 } from '../statement-disclosure.ts';
 import type {
   SubjectReadingApplication,
-  SubjectReadingPageAnswer,
   SubjectSummaryBatchAuthorizer,
 } from '../subject-reading-application.ts';
 import { isInstalledSubjectReadingApplication, nativeSubjectReadingApplication } from '../adapters/subject-reading.ts';
@@ -39,7 +38,7 @@ import { SubjectRedirectError } from '../contract/subject-errors.ts';
 import { IdentityEpochStoreError } from '../contract/identity-errors.ts';
 import { withHeaders } from '@elysia/openapi';
 import canonicalize from 'canonicalize';
-import { t, TypeBoxValidator } from 'elysia';
+import { t } from 'elysia';
 import type { Static } from 'typebox';
 import type { KeyRing } from '../../tokens/seal.ts';
 import { adoptCandidates } from '../candidate-adoption.ts';
@@ -770,16 +769,6 @@ function subjectRoutes(
   const pendingDetails = isInstalledSubjectReadingApplication(subjectReading) ? new PendingSubjectDetails() : undefined;
 
   const bookPages = new WeakMap<Access, PublicBookDetails>();
-  // Preserve the mounted response schema's normalization, including the
-  // order of nested statement metadata. The domain object alone differs.
-  let publicDetailSchema: TypeBoxValidator<ReturnType<typeof readResponse>> | undefined;
-  const encodePublicBody = (body: SubjectReadingPageAnswer) =>
-    JSON.stringify(
-      (publicDetailSchema ??= new TypeBoxValidator(readResponse(), { slot: 'response:200' })).EncodeFrom(
-        body as SubjectReadResponse,
-        'response',
-      ),
-    );
 
   // Prepare the same Subject read policy once for the visible candidate set.
   // Each native summary snapshot still verifies its own IDs and current grants.
@@ -1608,7 +1597,7 @@ function subjectRoutes(
             ...(query.includeDocuments ? { includeDocuments: true } : {}),
             ...(bindings ? { viewerActionBindings: bindings } : {}),
           });
-          publicPage?.retain(key, startedAt, page, encodePublicBody);
+          publicPage?.retain(key, startedAt, page, request);
           return page;
         };
         const result = open
