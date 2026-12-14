@@ -1,5 +1,12 @@
 import type { Pool } from 'pg';
-import { CommandUnavailableError, type CommandTransaction } from '../../command/command.ts';
+import {
+  CommandUnavailableError,
+  currentCommand,
+  hasLiveCommandTransaction,
+  noEffect,
+  runCommand,
+  type CommandTransaction,
+} from '../../command/command.ts';
 import { withConnection } from '../../database/pool.ts';
 import { partitionOf } from '../../route/route.ts';
 import { sealHistoryAccount } from './gates.ts';
@@ -47,6 +54,8 @@ export async function installHistoryFamilyDefinitions(
   }
 }
 
+const needsReceivingCommand = Symbol('family receiving command');
+
 /** Owner input is native enrollment, not a callback: every current/former producer, each
  * configured physical home, original erasure root, source cut/version, and a sealed role prefix.
  * No enrollment is manufactured by this worker, including for empty physical prefixes. */
@@ -55,104 +64,131 @@ export async function advanceHistoryFamilyCoverage(
   barrier: HistoryBarrier,
   family: HistoryProducerFamily,
 ): Promise<HistoryFamilyProgress> {
-  return withConnection(deps.pool, async (tx) => {
+  const first = await withConnection<HistoryFamilyProgress | typeof needsReceivingCommand>(deps.pool, async (tx) => {
     await tx.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
     try {
       await tx.query("SET LOCAL statement_timeout='2s'");
       await tx.query("SET LOCAL lock_timeout='200ms'");
-      const domain = (
-        await tx.query<{ generation: string }>(
-          'SELECT generation FROM core.history_family_domain WHERE singleton FOR SHARE',
-        )
-      ).rows[0]!;
-      if (!(await lockHistoryBarrier(tx, barrier))) throw new TypeError('History barrier mismatch');
-      const definition = (
-        await tx.query<{ digest: string; registry_digest: string; sources: HistoryFamilySource[] }>(
-          'SELECT digest,registry_digest,sources FROM core.history_family_definition WHERE family=$1 FOR SHARE',
-          [family],
-        )
-      ).rows[0];
-      if (!definition) {
-        await tx.query('COMMIT');
-        return { state: 'pending', gap: `${family}:native-producer-inventory-unavailable` };
-      }
-      await tx.query(
-        `INSERT INTO core.history_family_fence(account_route,account_id) VALUES($1,$2) ON CONFLICT DO NOTHING`,
-        [barrier.accountRoute, barrier.accountId],
-      );
-      const fence = (
-        await tx.query<{ revision: string }>(
-          'SELECT revision FROM core.history_family_fence WHERE account_route=$1 AND account_id=$2 FOR UPDATE',
-          [barrier.accountRoute, barrier.accountId],
-        )
-      ).rows[0]!;
-      const key = [family, barrier.accountRoute, barrier.accountId];
-      await tx.query(
-        `INSERT INTO core.history_family_coverage(family,account_route,account_id,barrier_version,barrier_at,
-          definition_digest,domain_generation,fence_revision) VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING`,
-        [...key, barrier.version, barrier.at, definition.digest, domain.generation, fence.revision],
-      );
-      const job = (
-        await tx.query<Progress>(
-          'SELECT * FROM core.history_family_coverage WHERE family=$1 AND account_route=$2 AND account_id=$3 FOR UPDATE',
-          key,
-        )
-      ).rows[0]!;
-      if (job.barrier_version !== barrier.version || job.barrier_at !== barrier.at)
-        throw new TypeError('History family immutable root mismatch');
-      if (
-        job.domain_generation !== domain.generation ||
-        job.fence_revision !== fence.revision ||
-        job.definition_digest !== definition.digest
-      ) {
-        await tx.query(
-          `UPDATE core.history_family_coverage SET partition_cursor=-1,current_partition=NULL,artifact_type=NULL,
-            locator=NULL,phase='scan',gap=NULL,proof_id=NULL,definition_digest=$4,domain_generation=$5,fence_revision=$6
-           WHERE family=$1 AND account_route=$2 AND account_id=$3`,
-          [...key, definition.digest, domain.generation, fence.revision],
-        );
-        job.partition_cursor = -1;
-        job.current_partition = null;
-        job.artifact_type = null;
-        job.locator = null;
-        job.phase = 'scan';
-        job.gap = null;
-      }
-      let answer: HistoryFamilyProgress;
-      const registry = (
-        await tx.query<{ gaps: string[]; digest: string }>(
-          'SELECT gaps,digest FROM core.history_registry WHERE singleton FOR SHARE',
-        )
-      ).rows[0];
-      const gap = registry?.gaps.find((entry) => entry.startsWith(`${family}:`));
-      if (!registry || gap) answer = { state: 'pending', gap: gap ?? 'producer-registry-unavailable' };
-      else if (registry.digest !== definition.registry_digest)
-        answer = { state: 'pending', gap: `${family}:native-producer-inventory-unavailable` };
-      else if (job.phase === 'complete') {
-        await tx.query('COMMIT');
-        return { state: 'complete' };
-      } else if (job.phase === 'pending') answer = { state: 'pending', gap: job.gap! };
-      else answer = await segment(tx, barrier, family, definition, job);
-      // Our own seal changes have the same native invalidation as any other writer. Only this
-      // transaction holds the account's exclusive fence; adopt those changes with its checkpoint.
-      await tx.query(
-        `UPDATE core.history_family_coverage SET phase=$4,gap=$5,proof_id=$6,
-          fence_revision=(SELECT revision FROM core.history_family_fence WHERE account_route=$2 AND account_id=$3),
-          next_run=now() WHERE family=$1 AND account_route=$2 AND account_id=$3`,
-        [
-          ...key,
-          answer.state === 'more' ? 'scan' : answer.state,
-          answer.gap ?? null,
-          answer.state === 'complete' ? Bun.randomUUIDv7() : null,
-        ],
-      );
-      await tx.query('COMMIT');
-      return answer;
+      const next = await advanceLocked(tx, barrier, family);
+      await tx.query(next === needsReceivingCommand ? 'ROLLBACK' : 'COMMIT');
+      return next;
     } catch (error) {
       await tx.query('ROLLBACK');
       throw error;
     }
   });
+  if (first !== needsReceivingCommand) return first;
+  // A plain cursor cannot authorize receiving. Release it before admission
+  // and reread the root, fence, inventory, current page and custody together.
+  const result = await runCommand(
+    deps.pool,
+    {
+      partition: partitionOf(barrier.accountRoute),
+      deadline: Date.now() + 2_000,
+    },
+    async (tx) => {
+      const next = await advanceLocked(tx, barrier, family);
+      if (next === needsReceivingCommand) throw new TypeError('History receiving command unavailable');
+      return noEffect(next);
+    },
+  );
+  return result.value;
+}
+
+async function advanceLocked(
+  tx: CommandTransaction,
+  barrier: HistoryBarrier,
+  family: HistoryProducerFamily,
+): Promise<HistoryFamilyProgress | typeof needsReceivingCommand> {
+  const domain = (
+    await tx.query<{ generation: string }>(
+      'SELECT generation FROM core.history_family_domain WHERE singleton FOR SHARE',
+    )
+  ).rows[0]!;
+  if (!(await lockHistoryBarrier(tx, barrier))) throw new TypeError('History barrier mismatch');
+  const definition = (
+    await tx.query<{ digest: string; registry_digest: string; sources: HistoryFamilySource[] }>(
+      'SELECT digest,registry_digest,sources FROM core.history_family_definition WHERE family=$1 FOR SHARE',
+      [family],
+    )
+  ).rows[0];
+  if (!definition) {
+    return { state: 'pending', gap: `${family}:native-producer-inventory-unavailable` };
+  }
+  await tx.query(
+    `INSERT INTO core.history_family_fence(account_route,account_id) VALUES($1,$2) ON CONFLICT DO NOTHING`,
+    [barrier.accountRoute, barrier.accountId],
+  );
+  const fence = (
+    await tx.query<{ revision: string }>(
+      'SELECT revision FROM core.history_family_fence WHERE account_route=$1 AND account_id=$2 FOR UPDATE',
+      [barrier.accountRoute, barrier.accountId],
+    )
+  ).rows[0]!;
+  const key = [family, barrier.accountRoute, barrier.accountId];
+  await tx.query(
+    `INSERT INTO core.history_family_coverage(family,account_route,account_id,barrier_version,barrier_at,
+          definition_digest,domain_generation,fence_revision) VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING`,
+    [...key, barrier.version, barrier.at, definition.digest, domain.generation, fence.revision],
+  );
+  const job = (
+    await tx.query<Progress>(
+      'SELECT * FROM core.history_family_coverage WHERE family=$1 AND account_route=$2 AND account_id=$3 FOR UPDATE',
+      key,
+    )
+  ).rows[0]!;
+  if (job.barrier_version !== barrier.version || job.barrier_at !== barrier.at)
+    throw new TypeError('History family immutable root mismatch');
+  if (
+    job.domain_generation !== domain.generation ||
+    job.fence_revision !== fence.revision ||
+    job.definition_digest !== definition.digest
+  ) {
+    await tx.query(
+      `UPDATE core.history_family_coverage SET partition_cursor=-1,current_partition=NULL,artifact_type=NULL,
+            locator=NULL,phase='scan',gap=NULL,proof_id=NULL,definition_digest=$4,domain_generation=$5,fence_revision=$6
+           WHERE family=$1 AND account_route=$2 AND account_id=$3`,
+      [...key, definition.digest, domain.generation, fence.revision],
+    );
+    job.partition_cursor = -1;
+    job.current_partition = null;
+    job.artifact_type = null;
+    job.locator = null;
+    job.phase = 'scan';
+    job.gap = null;
+  }
+  let answer: HistoryFamilyProgress;
+  const registry = (
+    await tx.query<{ gaps: string[]; digest: string }>(
+      'SELECT gaps,digest FROM core.history_registry WHERE singleton FOR SHARE',
+    )
+  ).rows[0];
+  const gap = registry?.gaps.find((entry) => entry.startsWith(`${family}:`));
+  if (!registry || gap) answer = { state: 'pending', gap: gap ?? 'producer-registry-unavailable' };
+  else if (registry.digest !== definition.registry_digest)
+    answer = { state: 'pending', gap: `${family}:native-producer-inventory-unavailable` };
+  else if (job.phase === 'complete') {
+    return { state: 'complete' };
+  } else if (job.phase === 'pending') answer = { state: 'pending', gap: job.gap! };
+  else {
+    const next = await segment(tx, barrier, family, definition, job);
+    if (next === needsReceivingCommand) return next;
+    answer = next;
+  }
+  // Our own seal changes have the same native invalidation as any other writer. Only this
+  // transaction holds the account's exclusive fence; adopt those changes with its checkpoint.
+  await tx.query(
+    `UPDATE core.history_family_coverage SET phase=$4,gap=$5,proof_id=$6,
+          fence_revision=(SELECT revision FROM core.history_family_fence WHERE account_route=$2 AND account_id=$3),
+          next_run=now() WHERE family=$1 AND account_route=$2 AND account_id=$3`,
+    [
+      ...key,
+      answer.state === 'more' ? 'scan' : answer.state,
+      answer.gap ?? null,
+      answer.state === 'complete' ? Bun.randomUUIDv7() : null,
+    ],
+  );
+  return answer;
 }
 
 async function segment(
@@ -161,7 +197,7 @@ async function segment(
   family: HistoryProducerFamily,
   definition: { digest: string; sources: HistoryFamilySource[] },
   job: Progress,
-): Promise<HistoryFamilyProgress> {
+): Promise<HistoryFamilyProgress | typeof needsReceivingCommand> {
   const key = [family, barrier.accountRoute, barrier.accountId];
   const home = (
     await tx.query<{ partition_no: number; epoch: number; write_state: string }>(
@@ -182,6 +218,9 @@ async function segment(
     return { state: 'complete' };
   }
   if (home.write_state !== 'active') throw new CommandUnavailableError('moved', home.partition_no);
+  // Another worker may have advanced the cursor before command admission.
+  // Leave any different home for the next ordinary cursor step.
+  if (hasLiveCommandTransaction(tx) && currentCommand(tx).partition !== home.partition_no) return { state: 'more' };
   await sealHistoryAccount(tx, home.partition_no, barrier.accountRoute, barrier.accountId);
   const enrolled = (
     await tx.query<{
@@ -230,6 +269,8 @@ async function segment(
       ],
     )
   ).rows;
+  if (page.length && home.partition_no === partitionOf(barrier.accountRoute) && !hasLiveCommandTransaction(tx))
+    return needsReceivingCommand;
   for (const row of page) {
     const locator = decodeLocator(row.artifact_type, row.locator);
     const producer =
