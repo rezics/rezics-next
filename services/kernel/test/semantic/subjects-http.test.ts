@@ -153,6 +153,104 @@ test('a Book create replays the same acknowledgement bytes for a quantity statem
   expect(replay.bytes).toBe(original.bytes);
 });
 
+test('signed Book creation keeps a single lease through current Global authorization and rechecks it before replay', async () => {
+  const isolated = createPool(databaseUrl!, { max: 1, pipeline: true });
+  const writer = newId(0x6012);
+  const signed = await createRealAccess(admin, { writer }, ['subject:create']);
+  const parent = { route: 0, id: GLOBAL_CONTEXT };
+  await signed.grant(parent, 'writer', 'subject:create');
+  const app = createKernel({
+    pool: isolated,
+    access: (config) => createAccess({ ...config, auth: signed.auth }),
+    writeRate: signed.writeRate,
+    tokens,
+    receiptKeys,
+    routeKey,
+  });
+  const key = JSON.stringify(randomUUID());
+  const property = 'schema:wordCount';
+  const body = JSON.stringify({
+    type: 'schema:Book',
+    labels: { en: 'One signed writer' },
+    statements: {
+      [property]: [{ property: { id: property }, value: { type: 'value', content: { amount: '+257', unit: '1' } } }],
+    },
+  });
+  const post = () =>
+    app.handle(
+      new Request('http://kernel.test/v1/subjects', {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${signed.bearer('writer')}`,
+          'content-type': 'application/json',
+          'idempotency-key': key,
+        },
+        body,
+      }),
+    );
+  const observer = observeSql(isolated, true);
+  const entries: number[] = [];
+  isolated.on('acquire', () => entries.push(observer.records.length));
+  try {
+    const initial = await post();
+    expect(initial.status, await initial.clone().text()).toBe(201);
+    const bytes = await initial.text();
+    const records = observer.records;
+    const at = records.findLastIndex(({ statement }) => statement.startsWith('SET TRANSACTION READ ONLY;'));
+    const decision = records.findLastIndex(({ preparedName }) => preparedName === 'access_subject_creation_point_v1');
+    const begin = records.findLastIndex(({ statement }) => statement === 'BEGIN ISOLATION LEVEL SERIALIZABLE');
+    const commit = records.findLastIndex(({ statement }) => statement === 'COMMIT');
+    expect(at).toBeGreaterThan(-1);
+    expect(decision).toBeGreaterThan(at);
+    expect(begin).toBeGreaterThan(decision);
+    expect(commit).toBeGreaterThan(begin);
+    expect(entries.filter((index) => index >= at && index <= commit)).toEqual([at]);
+
+    // Change authority after account observation but before the actual grant query.
+    const barrier = observer.hold({ statement: records[decision]!.statement }, 'before');
+    const replay = post();
+    try {
+      await Promise.race([
+        barrier.entered,
+        replay.then(() => {
+          throw new Error('Replay missed the grant check');
+        }),
+      ]);
+      await signed.revoke(parent, 'writer', 'subject:create');
+    } finally {
+      barrier.release();
+    }
+    expect((await replay).status).toBe(403);
+    expect(records.slice(commit + 1).some(({ statement }) => statement.startsWith('BEGIN ISOLATION'))).toBe(false);
+    await signed.grant(parent, 'writer', 'subject:create');
+    const restored = await post();
+    expect(restored.status).toBe(201);
+    expect(await restored.text()).toBe(bytes);
+
+    // A candidate group requires the released preparation on the same one-slot pool.
+    await admin.query(
+      `INSERT INTO access.membership_inverse(route,account_id,kind,group_id,reservation_id,transaction_id)
+       VALUES ($1,$2,'organization',$3,$4,$4)`,
+      [routeOf(writer), writer, newId(0x6333), randomUUID()],
+    );
+    const start = records.length;
+    const expanded = await post();
+    expect(expanded.status).toBe(201);
+    expect(await expanded.text()).toBe(bytes);
+    const fallback = records.slice(start).map(({ preparedName }) => preparedName);
+    expect(fallback).toContain('access_permission_formula_v1');
+    expect(fallback).not.toContain('access_subject_creation_point_v1');
+    await admin.query('UPDATE access.account SET membership_inverse_complete=false WHERE route=$1 AND account_id=$2', [
+      routeOf(writer),
+      writer,
+    ]);
+    expect((await post()).status).toBe(403);
+  } finally {
+    await observer.close();
+    await isolated.end();
+  }
+}, 30_000);
+
 test('a create is 201 with its location and session token, and its key replays it', async () => {
   const key = `"${randomUUID()}"`;
   const book = { type: 'schema:Book', labels: { en: 'Botchan', ja: '坊っちゃん' } };

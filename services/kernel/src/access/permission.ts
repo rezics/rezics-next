@@ -710,8 +710,19 @@ async function checkPreparedPermission(
     // supply grant keys. The current snapshot still decides all three grant operands.
     // An ordinary root or Realm sampled its own permission time and verified its
     // floor above. Keep the same instant and check each exact resource separately.
-    const discussionPoint =
-      (discussionRoot() || (time !== undefined && (action === 'post:read' || action === 'thread:read'))) &&
+    const subjectPoint =
+      action === 'subject:create' &&
+      actor.kind === 'account' &&
+      time !== undefined &&
+      facts.time === time &&
+      !facts.buyerEvidence &&
+      !floor &&
+      isPlatformResource(resource) &&
+      admittedSubjectObservation(time, actor)?.retained === true;
+    const directPoint =
+      (subjectPoint ||
+        discussionRoot() ||
+        (time !== undefined && (action === 'post:read' || action === 'thread:read'))) &&
       actor.kind === 'account' &&
       actor.requestedBy === null &&
       !facts.anonymous &&
@@ -720,7 +731,7 @@ async function checkPreparedPermission(
       facts.roles.length === 0 &&
       !facts.ownAccount &&
       !formula.input.include_global &&
-      !isPlatformResource(resource) &&
+      (subjectPoint || !isPlatformResource(resource)) &&
       !facts.grantRoles.includes('semantic.subject.classification_ballot_standing') &&
       !page &&
       !includeExplicit &&
@@ -737,12 +748,12 @@ async function checkPreparedPermission(
       !facts.work &&
       !includeExplicit;
     const rows = await accessNativeWork(facts.work, 'formula', formula.input, formula.shape, () => {
-      if (discussionPoint)
+      if (directPoint)
         return discussionPermissionRead.run(
           preparedStatementClient(
             source,
             discussionPermissionRead['~standard'].query.text,
-            'access_discussion_point_v1',
+            subjectPoint ? 'access_subject_creation_point_v1' : 'access_discussion_point_v1',
           ),
           formula.input,
         );

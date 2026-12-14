@@ -17,6 +17,10 @@ export function bindSubjectOpening(body: object, plan: Plan) {
   plans.set(body, plan);
 }
 
+export function hasSubjectOpening(body: object) {
+  return plans.has(body);
+}
+
 export function subjectOpening(body: object, tx: CommandTransaction, storageKey: string) {
   return plans.get(body)?.(tx, storageKey);
 }
