@@ -435,6 +435,11 @@ attempt. Never price incomplete visits or a failed publication crossing as a che
   `G + k × U` within the target at `k = 1, 1/2, 1/4, 1/8, 0`. Require HTTP 200 and no pending
   query. Use the independently validated arrival score for acceptance. Parallel work, callback
   scheduling and queueing can all change under intervention.
+  Each dispatch also contributes one fixed operation label. Count the first transaction
+  command, otherwise the first recognised relation, otherwise a clock or settings reference
+  or an unclassified operation. A combined BEGIN and SET counts once. These labels and
+  schema groups are two separate cuts through the same calls. Their totals must agree.
+  Neither attributes the cost of a join or isolates time spent in the database.
 * Use `REZICS_PRODUCT_PROFILE=1` in a separate run for the [listener stack sampler](../../scripts/performance/product-native.mjs).
   It requests a 1 ms interval. The first source with a location and the first recognized Kernel
   module along the same stack provide two classifications. Keep unclassified samples in both

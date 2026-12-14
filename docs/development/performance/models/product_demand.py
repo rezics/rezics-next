@@ -14,6 +14,17 @@ MODULES = set("access command content database http presentation search semantic
 OWNERS = MODULES | set("pg httpLibrary otherDependency runtime package other".split())
 GROUPS = set("access account auth content reaction semantic route rating community realm presentation "
              "identity taxonomy social transaction other".split())
+CONTROLS = set("begin commit rollback set savepoint release".split())
+OPERATIONS = CONTROLS | set("""
+    core.partition access.account access.erasure access.membership access.resource_role_grant
+    access.resource_grant access.role access.session access.lifecycle_coordination community.realm
+    community.realm_revision community.ban community.membership content.post content.thread
+    content.revision content.publication_policy content.reaction content.watch content.board
+    semantic.subject semantic.revision semantic.fact semantic.candidate semantic.redirect
+    semantic.adoption semantic.outbound_link semantic.inbound_link semantic.retraction
+    semantic.record_lifecycle semantic.statement_disclosure semantic.hidden_candidate
+    clock settings unclassified
+""".split())
 
 
 def require(condition, reason):
@@ -86,6 +97,13 @@ def extract(path):
                 require(read["finished"] <= read["started"] <= MIX[lane], "extra or duplicated request")
                 result[lane]["groups"] = counts(read["groups"], GROUPS)
                 result[lane]["calls"] = sum(read["groups"].values())
+                if "operations" in read:
+                    # Two views of the same submissions. A combined BEGIN and SET is one dispatch.
+                    operations = counts(read["operations"], OPERATIONS)
+                    require(sum(operations.values()) == result[lane]["calls"], "missing dispatch classification")
+                    require(sum(operations.get(k, 0) for k in CONTROLS) == read["groups"].get("transaction", 0),
+                            "misclassified transaction control")
+                    result[lane]["operations"] = operations
                 result[lane]["finished"] = read["finished"]
                 result[lane]["pendingAtReturn"] = read["pendingAtReturn"]
                 result[lane]["calls50"] = read["calls"][0] if read["calls"] else None
