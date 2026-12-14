@@ -966,6 +966,19 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       exactHits(pending.hits, ordered.slice(0, 1));
       expect(pending.next).toEqual(expect.any(String));
       exactHits(page(await send(1, pending.next!), selected.generation).hits, ordered.slice(1));
+      const pendingVisit = await send(1);
+      expect(
+        pendingVisit.serving.some(({ result }) => result === 'session_reused'),
+        pendingVisit.detail,
+      ).toBe(true);
+      const stillPending = page(pendingVisit, selected.generation);
+      exactHits(stillPending.hits, ordered.slice(0, 1));
+      const returnVisit = await send(1, stillPending.next!);
+      expect(
+        returnVisit.serving.some(({ result }) => result === 'session_reused'),
+        returnVisit.detail,
+      ).toBe(true);
+      exactHits(page(returnVisit, selected.generation).hits, ordered.slice(1));
     } finally {
       earlierPit.release();
       pendingBulk.release();
