@@ -106,7 +106,10 @@ export async function recoverBookReadiness(
     }
     let result: Awaited<ReturnType<typeof publishBookViewAtCheckpoint>>;
     try {
-      result = await publishBookViewAtCheckpoint(pool, search, selected, selected, deadline, selected);
+      result = await publishBookViewAtCheckpoint(pool, search, selected, selected, deadline, {
+        ...selected,
+        restoreReceiverReceipt: selected.receiverReceipt,
+      });
     } catch (error) {
       if (error instanceof SearchUnavailableError || error instanceof OpenSearchError) continue;
       if (error instanceof ProblemError && error.code === 'deadline_exceeded') break;
@@ -117,7 +120,7 @@ export async function recoverBookReadiness(
       return { status: 'waiting', reason: 'repair-queued' } as const;
     }
     if (result.published) return readBookReadiness(pool, search, prefix, deadline);
-    if (result.superseded) break;
+    if (result.superseded) return { status: 'waiting', reason: 'view-changed' } as const;
   }
   return { status: 'waiting', reason: 'current-proof' } as const;
 }

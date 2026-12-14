@@ -19,7 +19,7 @@ import type { PublicFilterConsumerJob } from './public-filter-consumer-contract.
 
 type ReplacementCopy = Pick<DiscoveryGeneration, 'prefix' | 'generation' | 'uuid' | 'incarnation'>;
 type BookViewRenewal = { releaseHead: number; releaseDigest: string; bootstrap: string };
-type BookViewPublicationPin = BookViewRenewal & { settledRegistration?: string };
+type BookViewPublicationPin = BookViewRenewal & { settledRegistration?: string; restoreReceiverReceipt?: string };
 type BookViewWrite = 'waiting' | 'rank-writer-busy' | 'superseded' | 'current' | 'changed';
 type BookViewPublishedProof = NonNullable<Awaited<ReturnType<typeof readDiscoveryCandidateCoverage>>>;
 export type BookRankPublicationProof = Pick<
@@ -219,6 +219,10 @@ export async function publishDiscoveryBookView(
        FROM search.discovery_book_view b WHERE b.prefix=$1`,
     [target.prefix],
   );
+  // Restore can lose publisher custody after re-reading its pin. Recheck
+  // under the alias lock before observing or repairing any physical copy.
+  if (pin?.restoreReceiverReceipt !== undefined && previous?.receiver_receipt !== pin.restoreReceiverReceipt)
+    return 'superseded';
   if (!target.uuid || (previous && previous.generation > target.generation)) return obsolete;
   if (
     previous?.generation === target.generation &&
