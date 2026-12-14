@@ -121,6 +121,15 @@ export function createSubjectPagePublicationRelay({
                 const { deltas } = event.data as { deltas: Delta[] };
                 for (const delta of deltas)
                   await runCommand(pool, { partition: partitionOf(delta.owner.route), clock }, async (tx) => {
+                    if (deltas.length === 1) {
+                      // A paired inverse may already have installed this exact
+                      // event. Replay the owner's CAS before acknowledging it.
+                      const { installed, outbox } = await applySubjectPageDependencyPage(tx, [
+                        { ...delta, eventId: event.id },
+                      ]);
+                      if (!installed) return noEffect(null);
+                      return { value: null, events: outbox.length ? outbox : await dependencyProgress(tx) };
+                    }
                     const outbox: CommandEvent[] = [];
                     // Retain the admitted envelope identity for replay of this exact membership version.
                     await applySubjectPageDependencyDelta(tx, { ...delta, eventId: event.id, outbox });

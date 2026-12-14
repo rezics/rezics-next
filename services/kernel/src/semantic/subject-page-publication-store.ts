@@ -812,7 +812,11 @@ export type ReceivedDependency = Omit<DependencyDelta, 'changeId'>;
 
 /** One mutation per key at a single destination. A delayed arrival observes
  * the pending owner change under exactly the same fence as scalar delivery. */
-export async function applySubjectPageDependencyPage(tx: CommandTransaction, inputs: readonly ReceivedDependency[]) {
+export async function applySubjectPageDependencyPage(
+  tx: CommandTransaction,
+  inputs: readonly ReceivedDependency[],
+  { unchangedOwnersOnly = false } = {},
+) {
   bounded(inputs.length, 32);
   const events = new Map(inputs.map((input) => [input.eventId, input]));
   const keys = new Set<string>();
@@ -842,9 +846,9 @@ export async function applySubjectPageDependencyPage(tx: CommandTransaction, inp
     effective_at: string | null;
     evidence: string;
   }>({
-    name: 'semantic_dependency_page_v1',
+    name: 'semantic_dependency_page_v2',
     text: ownerPage.sql,
-    values: [JSON.stringify(records)],
+    values: [JSON.stringify(records), unchangedOwnersOnly],
   });
   const outbox: CommandEvent[] = [];
   for (const prior of rows) {

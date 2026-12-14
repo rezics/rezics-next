@@ -209,7 +209,11 @@ export function createSemanticWorkModule(
         return startRelays(
           context.pool,
           [
-            linkProjection(context.pool, contextRelationRepair(context.pool, config.routeKey), { repairSteps: 8 }),
+            // Both consumers drain under this same pause and stop boundary.
+            linkProjection(context.pool, contextRelationRepair(context.pool, config.routeKey), {
+              repairSteps: 8,
+              receivePageDependencies: true,
+            }),
             providerReviewProjection(context.pool),
             relay,
           ],
