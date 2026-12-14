@@ -2694,6 +2694,16 @@ must authenticate the exact original state and recheck all originals. Only its
 membership interval is fixed. A matching birth joins a fresh opening. A withdrawal
 can invalidate both pages even if the first page already passed that Book.
 
+For a published pair, the signed window's `publication` field carries the original
+UTC ranking time and public freshness state. Only anonymous complete PIT continuations
+accept it. An oversized locator skips publication and keeps its ordinary cursor.
+A receiving listener without the issuing listener's local credit
+must open the original retained execution, verify the selected physical identity
+and obtain current freshness and disclosure evidence. It returns the authenticated
+ranking time. Neither a change of listener nor replay restarts the clock, creates
+a third page or extends the signed lifetime. The original observation grants
+no permission to disclose a Book.
+
 For an independent opening the live registered cut checks pending images first.
 The [four lanes](../../db/search/migrations/20261214164500_book_rank_term_frontier.sql)
 each store seven integers on the existing authority row. Beside the certified tip,

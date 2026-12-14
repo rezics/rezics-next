@@ -376,6 +376,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       limit: number,
       cursor?: string,
       form: 'facets' | 'editor' | 'distinct' | 'originals' = 'facets',
+      listener = origin,
     ) {
       const submitted =
         form === 'editor'
@@ -387,7 +388,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
               : request;
       const before = observations.length;
       const start = performance.now();
-      const response = await fetch(new URL('/v1/subjects:search', origin), {
+      const response = await fetch(new URL('/v1/subjects:search', listener), {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ ...submitted, limit, ...(cursor ? { cursor } : {}) }),
@@ -398,6 +399,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
         code?: string;
         bookDisclosureChecked?: true;
         as_of?: string;
+        freshness?: { state: string };
       } = await response.json();
       const ms = performance.now() - start;
       const timing = observations.slice(before);
@@ -1157,9 +1159,25 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       JSON.stringify({ elapsedMs: performance.now() - acknowledged }),
     );
     // A new matching Book joins a fresh search, never an already ranked visit.
-    const heldAfterBirth = page(await send(1, heldBeforeBirth.next!), selected.generation);
-    exactHits(heldAfterBirth.hits, ordered.slice(1));
-    expect(heldAfterBirth.next).toBeNull();
+    const receiver = await native.startDefaultSearchServer(
+      (observation) => observations.push({ observation, observedAt: performance.now() }),
+      { httpPermits: 1, normalQueueLimit: 8 },
+    );
+    expect(receiver.origin).not.toBe(origin.origin);
+    // The receiving listener has never seen the First or its local credit.
+    // Replaying the identical token cannot move the rank or refresh its clock.
+    for (const listener of [receiver, origin, receiver]) {
+      const resumed = await send(1, heldBeforeBirth.next!, 'facets', listener);
+      const heldAfterBirth = page(resumed, selected.generation);
+      exactHits(heldAfterBirth.hits, ordered.slice(1));
+      expect(heldAfterBirth.next).toBeNull();
+      expect(resumed.body.as_of).toBe(heldVisit.body.as_of!);
+      expect(resumed.body.freshness).toEqual(heldVisit.body.freshness!);
+      if (listener === receiver) {
+        expect(resumed.serving.some(({ result }) => result === 'session_reused')).toBe(false);
+        expect(resumed.serving.some(({ result }) => result === 'opening_ready')).toBe(true);
+      }
+    }
     const freshVisit = await send(1);
     expect(
       freshVisit.serving.some(({ result }) => result === 'session_reused'),
@@ -1277,14 +1295,16 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       const evidence = await withdrawalEvidence();
       expect(evidence.status).not.toBe('settled');
       expect(evidence.withdrawals).toEqual([]);
-      const withdrawnPair = await send(1, retainedPair.body.next!, 'originals');
-      expect(withdrawnPair.serving.some(({ result }) => result === 'session_reused')).toBe(false);
-      expect([
-        [409, 'search_restart_required'],
-        [503, 'index_not_ready'],
-      ]).toContainEqual([withdrawnPair.response.status, withdrawnPair.body.code ?? '']);
-      expect(withdrawnPair.body.hits).toBeUndefined();
-      expect(withdrawnPair.body.next).toBeUndefined();
+      for (const listener of [receiver, origin]) {
+        const withdrawnPair = await send(1, retainedPair.body.next!, 'originals', listener);
+        expect(withdrawnPair.serving.some(({ result }) => result === 'session_reused')).toBe(false);
+        expect([
+          [409, 'search_restart_required'],
+          [503, 'index_not_ready'],
+        ]).toContainEqual([withdrawnPair.response.status, withdrawnPair.body.code ?? '']);
+        expect(withdrawnPair.body.hits).toBeUndefined();
+        expect(withdrawnPair.body.next).toBeUndefined();
+      }
       const current = await send(10);
       if (current.response.status === 200) {
         exactHits(page(current, selected.generation).hits, survivors);

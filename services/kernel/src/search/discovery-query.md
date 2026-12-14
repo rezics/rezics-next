@@ -122,6 +122,8 @@ rows. A changed holder or tag, a possible new winner, an uncertain exclusion or 
 prevents sharing an opening. The ordinary path handles that request. A continuation issued from
 the publication remains bound to the original authenticated rank and expiry. Other queries,
 including non-exhaustive results, keep their ordinary scoring and publication rules.
+If a visitor changes listeners, the signed continuation still names the original rank
+and carries its `as_of` and freshness. Replaying it checks current disclosure again.
 [Public Book rank publication](README.md#public-book-rank-publication)
 
 Kind counts are never inferred from a producer census, engine bucket, index row count or page length. The initial
