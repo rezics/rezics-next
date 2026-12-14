@@ -27,6 +27,7 @@ import type { DataType, Release } from '@rezics/definitions';
 import type { Pool, PoolClient } from 'pg';
 import {
   currentCommand,
+  currentCommandReceipt,
   currentCommandResources,
   preflightCommandReceipt,
   principalCommandIdentity,
@@ -332,6 +333,7 @@ async function writeSubjectNative(
     await initializeRevisionAuthorship(tx, {
       subject: subjectId,
       revision: 1,
+      birthReceipt: ordinaryCreate ? currentCommandReceipt(tx).storageKey : undefined,
       batchInitialGrants: ordinaryCreate !== undefined && type === 'schema:Book',
     });
   if (domain) await domain.subjects.initializeIdentity(tx, subjectId);

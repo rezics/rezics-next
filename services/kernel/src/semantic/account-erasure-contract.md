@@ -29,11 +29,26 @@ initiator. Exact replay is immutable/no-effect; a conflicting outcome is refused
 an ACK. Observe the real record with `readErasureStatus(client, accountId)`, not an invented HTTP route; the value
 is `participants.semantic = { outcome: 'pending', retained: [] }` until actual acknowledgement.
 
-Before an account fence closes, the locator effect can register up to 16 consecutive roles (24 on a
-Subject birth's first page) from one source
-position for the same account in one account-home command. Every native inbox row keeps its original home,
-store, key, role and delivery position. The source checkpoint transaction reads the next 17 source keys in
-index order and advances only past the contiguous confirmed prefix. It emits the terminal event on exhaustion
+A direct account-authored Subject original can finish local enrollment in its own serializable commit.
+A deferred check follows Source-set sealing and the native role captures. It binds the executor's actual
+`subject.create` receipt, write basis, event zero, original Subject, Source commit, home, epoch and position.
+The transaction-local receipt key is only an address. The ordered page must contain the creator's exact
+actor and operator roles for every covered key, the independent actor basis, and their immutable native
+images. A sentinel excludes overflow. No existing cleanup home or Source seal can be crossed.
+The resulting `erasure_delivery` row carries `original_transaction_id` and `original_epoch` and is permanent.
+It needs neither an account inbox copy nor a second source checkpoint or terminal event. A replacement
+gets a new position. Appending a role to the completed original is forbidden.
+
+Every new actor sweep closes the account fence before walking the 4,096 homes. In each home, local
+discovery records the individual late obligation before minimizing its payload. The home gate serializes
+enrollment against the final pending-role check and Source seal, including when a commit races the sweep.
+The original receipt certifies only that the roles are durably discoverable. It never certifies cleanup,
+custody, account closure or completion of a foreign copy.
+
+Without that proof, the locator effect registers up to 16 consecutive roles from one source position for
+the same account in one open-fence account-home command. An initial Subject event admits 24. Every native
+inbox row keeps its original home, store, key, role and delivery position. The source checkpoint transaction
+reads one extra key in index order and advances only past the contiguous confirmed prefix. It emits the terminal event on exhaustion
 or one continuation for the remaining work. A replay after a lost checkpoint reuses the committed inbox rows.
 A closed account fence processes one late role with its existing child and minimization receipts.
 

@@ -423,7 +423,15 @@ test('authored Book birth confirms one native name and captures its full erasure
         { sealed: true, members: 3, receipts: 1, events: expect.any(Number), exact_positions: true },
       ]);
       const committed = await admin.query(
-        `SELECT (SELECT sum(w.visible)::int FROM public.book_birth_partition_writes w
+        `SELECT EXISTS(
+                  SELECT FROM semantic.erasure_delivery d JOIN semantic.erasure_source_commit c
+                   ON (c.partition_no,c.transaction_id,c.position,c.epoch)=
+                      (d.partition_no,d.original_transaction_id,d.source_position,d.original_epoch)
+                  WHERE (d.partition_no,d.source_position,d.original_transaction_id,d.original_epoch)=
+                        (r.partition_no,r.position,r.transaction_id,r.epoch)
+                    AND d.complete AND d.after_account=r.principal_id AND d.xmin=r.xmin AND c.xmin=r.xmin
+                ) AS enrolled,
+                (SELECT sum(w.visible)::int FROM public.book_birth_partition_writes w
                  WHERE w.home_no=b.route/16 AND w.xmin=b.xmin) AS counted,
                 (SELECT count(*)::int FROM public.book_birth_partition_writes w
                  WHERE w.home_no=b.route/16 AND w.xmin=b.xmin) AS home_writes,
@@ -440,6 +448,7 @@ test('authored Book birth confirms one native name and captures its full erasure
         [route, id],
       );
       expect(committed.rows[0]).toMatchObject({
+        enrolled: true,
         counted: 1,
         home_writes: 1,
         population: 1,
