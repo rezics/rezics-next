@@ -124,7 +124,12 @@ test('a local archive needs exactly one selected root and cannot be relabeled as
     altered.write(replacement, altered.indexOf(original));
     await expect(unpack(altered, local)).rejects.toThrow();
   }
-  for (const contents of ['MZbinary', '#!/bin/sh', 'token=private', '-----BEGIN OPENSSH PRIVATE KEY-----']) {
+  for (const contents of [
+    'MZbinary',
+    '#!/bin/sh',
+    'token=private',
+    ['-----BEGIN', 'OPENSSH PRIVATE KEY-----'].join(' '),
+  ]) {
     await writeFile(slot, contents);
     const unsafe = await encodeCloudSave(await make('selected'), local, signal);
     await expect(buffer(unsafe.content())).rejects.toThrow('credentials');
