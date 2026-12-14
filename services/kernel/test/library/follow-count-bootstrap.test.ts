@@ -16,9 +16,24 @@ test('native bootstrap persists finite 100-key coverage and preserves a newer ne
   const deps = { pool: world.native.pool, client: world.native.workClient };
   const targets = [];
   for (let i = 0; i < 101; i++) targets.push(await driver.additionalOutgoing(fixture.follower));
+  await driver.requireOwnerBootstrap(fixture.follower);
+  const args = [routeOf(fixture.follower.accountId), fixture.follower.accountId];
+  const first = targets.toSorted((a, b) => a.targetId.localeCompare(b.targetId))[0]!;
+  // Model one previously unseeded live edge among 100 captured rows. A page
+  // that blindly counts input or only advances over inserts would be wrong.
+  const gap = await world.native.pool.query(
+    `WITH missing AS (
+       DELETE FROM library.follow_count_source
+         WHERE route=$1 AND account_id=$2 AND target_id=$3 AND revision=1 AND source_following
+         RETURNING route, account_id
+     )
+     UPDATE library.follow_count_owner o SET observed_live_count=o.observed_live_count-1
+     FROM missing m WHERE (o.route,o.account_id)=(m.route,m.account_id)`,
+    [...args, first.targetId],
+  );
+  expect(gap.rowCount).toBe(1);
   const page = await bootstrapFollowCountOwner(deps, fixture.follower.accountId);
   expect(page).toEqual({ examined: 100, complete: false });
-  const args = [routeOf(fixture.follower.accountId), fixture.follower.accountId];
   const checkpoint = (
     await world.native.reader.query(
       'SELECT bootstrap_upper,bootstrap_after,bootstrap_complete FROM library.follow_count_owner WHERE route=$1 AND account_id=$2',
@@ -27,7 +42,6 @@ test('native bootstrap persists finite 100-key coverage and preserves a newer ne
   ).rows[0];
   expect(checkpoint.bootstrap_complete).toBe(false);
   expect(checkpoint.bootstrap_after).not.toBeNull();
-  const first = targets.toSorted((a, b) => a.targetId.localeCompare(b.targetId))[0]!;
   const response = await driver.request(fixture.follower.credential, `/v1/follows/${first.targetId}`, {
     method: 'DELETE',
     headers: { 'Idempotency-Key': JSON.stringify(crypto.randomUUID()) },

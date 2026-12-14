@@ -268,6 +268,14 @@ boundary. Initialize new targets' totals in their native transaction. Install a 
 topology as unready before accepting count-affecting writes. The runtime uses the installed native partition topology, a fan-out-16 depth-three health tree and indexed
 source/account pending probes. No queue heartbeat alone supplies readiness.
 
+The [native bootstrap page](../services/kernel/src/library/adapters/follow-count-source.ts) locks one owner,
+captures a finite upper key and reads at most 100 originals in order. One statement inserts missing source
+rows, increments the counter by newly inserted positives and advances through the last examined key even
+when every insert conflicts. It never overwrites a newer replacement. The operational step commits a
+read-only clock observation and then the serializable page with any continuation. The
+[growth check](../services/kernel/test/library/follow-count-bootstrap-growth.test.ts) charges both commits
+at 128, 512 and 2,048 stored keys.
+
 ## Cost bounds and operational limits
 
 Let `A` be a follower's own stored follow rows, `E` pairs of affected originals, `D <= 4096` installed physical

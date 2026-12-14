@@ -143,7 +143,11 @@ export type GrowthCheck = {
     readonly databases: readonly { readonly name: string; readonly capture: Capture }[];
   };
   /** Number of logical top-level transaction commands in each measured run. Enables attempt-based bounds. */
-  readonly attempts?: { readonly commands: number };
+  readonly attempts?: {
+    readonly commands: number;
+    /** Exact budgets in commit order for distinct serial phases on one backend. */
+    readonly serialStatements?: readonly number[];
+  };
   readonly repetitions?: number; // measured runs per scale, default 5; the sample is their medianCost
   /**
    * Unmeasured runs per scale, after `grow` and before the measured runs, default 1. Calls `warmup` when given,
@@ -297,6 +301,9 @@ function attemptLedgerFailure(
   onRetryReview?: (payload: Readonly<Record<string, unknown>>) => void,
 ): Error | undefined {
   if (!check.attempts) return undefined;
+  const phases = check.attempts.serialStatements;
+  if (phases && (phases.length !== check.attempts.commands || phases.some((n) => !Number.isSafeInteger(n) || n < 1)))
+    throw new TypeError('Expected a positive statement count for every serial phase');
   const ledgerText = samples
     .map(({ scale, attempts }) => `scale ${scale}: ${JSON.stringify(attempts?.repetitions)}`)
     .join('\n');
@@ -325,7 +332,21 @@ function attemptLedgerFailure(
           `attempts declared ${check.attempts.commands} commands at scale ${scale}, repetition ${repetition}, but observed ${committed.length} committed attempts`,
         );
       const occurrenceIndex = runs[repetition]?.byIndex;
+      let phase = 0;
       for (const [index, attempt] of run.ledger.entries()) {
+        if (phases) {
+          if (attempt.backend !== committed[0]?.backend || phase >= phases.length)
+            return boundFailure(
+              `serial phases require one backend and no trailing attempts at scale ${scale}, repetition ${repetition}`,
+            );
+          const budget = phases[phase]!;
+          if (attempt.statements > budget || (attempt.outcome === 'committed' && attempt.statements !== budget))
+            return boundFailure(
+              `serial phase ${phase} (${attempt.outcome}) at scale ${scale}, repetition ${repetition} expected ${budget} statements, got ${attempt.statements}`,
+            );
+          if (attempt.outcome === 'committed') phase++;
+          continue;
+        }
         if (attempt.outcome !== 'committed') continue;
         const statements = attempt.occurrences.map(
           (occurrence) => occurrenceIndex?.get(occurrence)?.statement ?? `occurrence ${occurrence} (SQL unavailable)`,
@@ -345,7 +366,7 @@ function attemptLedgerFailure(
   for (const { attempts, scale } of indexedSamples)
     for (const [repetition, run] of attempts.repetitions.entries())
       for (const [index, attempt] of run.ledger.entries())
-        if (attempt.outcome !== 'committed' && attempt.statements > committedCount!)
+        if (!phases && attempt.outcome !== 'committed' && attempt.statements > committedCount!)
           return boundFailure(
             `aborted attempt ${index} (${attempt.outcome}) at scale ${scale}, repetition ${repetition} ran ${attempt.statements} statements, exceeding committed attempt count ${committedCount}`,
           );

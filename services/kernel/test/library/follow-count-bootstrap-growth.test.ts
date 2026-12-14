@@ -3,6 +3,7 @@ import type { Principal } from '../../../../specs/follow-counts-driver.ts';
 import { bootstrapFollowCountOwner } from '../../src/library/follow-count-source.ts';
 import { routeOf } from '../../src/route/route.ts';
 import { assertGrowthAccessPaths, checkGrowth } from '../support/growth.ts';
+import { COLD_BACKEND_DISCARD_LIMIT } from '../support/growth-config.ts';
 import { createFollowCountsDriver } from './support/follow-counts-driver.ts';
 
 test('native bootstrap first pages retain bounded work and durable continuation at 128 times 1/4/16 keys', async () => {
@@ -11,16 +12,34 @@ test('native bootstrap first pages retain bounded work and durable continuation 
     const fixture = await driver.fixture('collection');
     const { world } = driver;
     const targets: string[] = [];
+    const owners: Principal[] = [];
+    const warmups = 1;
+    const repetitions = 5;
     let prepared: Principal | undefined;
-    async function preparePage(scale: number) {
+    async function seedOwner(scale: number) {
       const as = await world.native.principal(3840);
       for (const id of targets.slice(0, 128 * scale)) {
-        const response = await driver.request(as.credential, `/v1/follows/${id}`, {
-          method: 'PUT',
-          headers: { 'Idempotency-Key': JSON.stringify(crypto.randomUUID()) },
-        });
+        // These administrative seeds precede measurement. A lost response
+        // must reuse the exact principal, receipt key and request.
+        const headers = { 'Idempotency-Key': JSON.stringify(crypto.randomUUID()) };
+        const seed = () =>
+          driver.request(as.credential, `/v1/follows/${id}`, {
+            method: 'PUT',
+            headers,
+          });
+        let response = await seed();
+        if (response.status === 503) {
+          await response.arrayBuffer();
+          response = await seed();
+        }
         expect(response.status).toBe(200);
       }
+      owners.push(as);
+    }
+    async function preparePage() {
+      const as = owners.shift();
+      if (!as) throw new Error('Missing seeded bootstrap owner');
+      await driver.requireOwnerBootstrap(as);
       return as;
     }
     async function page(as: Principal) {
@@ -44,9 +63,13 @@ test('native bootstrap first pages retain bounded work and durable continuation 
     const report = await checkGrowth(world.native.growth, {
       name: 'Follow native bounded bootstrap first page and same-client continuation',
       scales: [1, 4, 16],
+      warmups,
+      repetitions,
       bounds: { statements: 'constant', rows: 'constant', blocks: 'logarithmic' },
       includeBackends: true,
-      attempts: { commands: 1 },
+      // runOperationalTransaction commits the read-only authority clock first,
+      // then one serializable owner page with its continuation on the same client.
+      attempts: { commands: 2, serialStatements: [1, 9] },
       async grow(_db, scale) {
         while (targets.length < 128 * scale) {
           const response = await driver.request(fixture.manager.credential, '/v1/collections', {
@@ -57,12 +80,16 @@ test('native bootstrap first pages retain bounded work and durable continuation 
           expect(response.status).toBe(201);
           targets.push((await response.json()).collection.id);
         }
+        // Thousands of signed PUTs are seeding, outside every capture. Keep a
+        // fresh owner for each possible run, including discarded cold backends.
+        owners.length = 0;
+        for (let index = 0; index < warmups + repetitions + COLD_BACKEND_DISCARD_LIMIT; index++) await seedOwner(scale);
       },
-      async warmup(_db, scale) {
-        return page(await preparePage(scale));
+      async warmup() {
+        return page(await preparePage());
       },
-      async prepare(_db, scale) {
-        prepared = await preparePage(scale);
+      async prepare() {
+        prepared = await preparePage();
       },
       async operation() {
         if (!prepared) throw new Error('Native bootstrap page was not prepared');
@@ -77,9 +104,9 @@ test('native bootstrap first pages retain bounded work and durable continuation 
     ]);
     for (const sample of report.samples) {
       expect(sample.cost.plans).toBeGreaterThan(0);
-      expect(sample.attempts?.commands).toBe(1);
+      expect(sample.attempts?.commands).toBe(2);
     }
   } finally {
     await driver.close();
   }
-}, 240_000);
+}, 2_400_000);

@@ -31,7 +31,7 @@ export type GrowthCheckConfiguration = {
   readonly indexProbes?: number;
   readonly counted?: CountedCheck;
   readonly captureMode?: 'raw' | 'cost-folded';
-  readonly attempts?: { readonly commands: number };
+  readonly attempts?: { readonly commands: number; readonly serialStatements?: readonly number[] };
   readonly repetitions?: number;
   readonly warmups?: number;
 };
@@ -46,7 +46,7 @@ export type AdmittedGrowthCheck = {
   readonly indexProbes?: number;
   readonly counted?: CountedCheck;
   readonly captureMode?: 'raw' | 'cost-folded';
-  readonly attempts?: { readonly commands: number };
+  readonly attempts?: { readonly commands: number; readonly serialStatements?: readonly number[] };
   readonly repetitions: number;
   readonly warmups: number;
 };
@@ -77,6 +77,9 @@ export function admitGrowthCheck(check: GrowthCheckConfiguration): AdmittedGrowt
   if (check.attempts) {
     if (!Number.isSafeInteger(check.attempts.commands) || check.attempts.commands <= 0)
       throw new TypeError(`${check.name}: attempts.commands must be a positive safe integer`);
+    const phases = check.attempts.serialStatements;
+    if (phases && (phases.length !== check.attempts.commands || phases.some((n) => !Number.isSafeInteger(n) || n < 1)))
+      throw new TypeError(`${check.name}: expected one positive statement count per serial phase`);
   }
   if (check.indexProbes !== undefined) {
     if (!Number.isSafeInteger(check.indexProbes) || check.indexProbes <= 0)
@@ -198,7 +201,16 @@ export function admitGrowthCheck(check: GrowthCheckConfiguration): AdmittedGrowt
                 }),
           }),
         }),
-    ...(check.attempts === undefined ? {} : { attempts: Object.freeze({ commands: check.attempts.commands }) }),
+    ...(check.attempts === undefined
+      ? {}
+      : {
+          attempts: Object.freeze({
+            commands: check.attempts.commands,
+            ...(check.attempts.serialStatements && {
+              serialStatements: Object.freeze([...check.attempts.serialStatements]),
+            }),
+          }),
+        }),
     ...(check.captureMode === undefined ? {} : { captureMode: check.captureMode }),
   });
 }

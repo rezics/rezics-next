@@ -64,49 +64,40 @@ export async function bootstrapFollowCountOwner(deps: CountRuntime, accountId: s
         [owner.route, accountId, upper],
       );
     }
-    const rows =
-      upper === null
-        ? []
-        : (
-            await tx.query<{ target_id: string; target_type: FollowTargetType; state: string }>(
-              `SELECT target_id,target_type,state FROM library.follow WHERE route=$1 AND account_id=$2
-       AND target_id>$3 AND target_id<=$4 ORDER BY target_id LIMIT 100`,
-              [owner.route, accountId, coverage.bootstrap_after ?? ZERO_COUNT_KEY, upper],
-            )
-          ).rows;
-    for (const row of rows) {
-      const inserted = await tx.query(
-        `INSERT INTO library.follow_count_source
-        (route,account_id,target_type,target_id,revision,source_following,desired_eligible,pending_since)
-        VALUES($1,$2,$3,$4,1,$5,$6,statement_timestamp()) ON CONFLICT DO NOTHING RETURNING source_following`,
-        [
-          owner.route,
-          accountId,
-          row.target_type,
-          row.target_id,
-          row.state === 'following',
-          owner.active && row.state === 'following',
-        ],
-      );
-      if (inserted.rowCount && row.state === 'following')
-        await tx.query(
-          'UPDATE library.follow_count_owner SET observed_live_count=observed_live_count+1 WHERE route=$1 AND account_id=$2',
-          [owner.route, accountId],
-        );
-    }
-    const complete = rows.length < 100;
-    await tx.query(
-      `UPDATE library.follow_count_owner SET bootstrap_complete=$3,bootstrap_after=$4 WHERE route=$1 AND account_id=$2`,
-      [owner.route, accountId, complete, rows.at(-1)?.target_id ?? coverage.bootstrap_after],
+    // The cursor follows the input page, including conflicts. Count only
+    // inserted positives, so an older seed cannot overwrite a replacement.
+    const page = await tx.query<{ examined: number; complete: boolean; after_key: string | null }>(
+      `WITH page AS MATERIALIZED (
+          SELECT route,account_id,target_type,target_id,state='following' AS live
+          FROM library.follow WHERE route=$1 AND account_id=$2
+            AND target_id>$3 AND target_id<=$4 ORDER BY target_id LIMIT 100
+        ), seeded AS (
+          INSERT INTO library.follow_count_source
+            (route,account_id,target_type,target_id,revision,source_following,desired_eligible,pending_since)
+          SELECT route,account_id,target_type,target_id,1,live,$5::boolean AND live,statement_timestamp()
+          FROM page ORDER BY target_id
+          ON CONFLICT DO NOTHING RETURNING source_following
+        ), progress AS (
+          SELECT (SELECT count(*)::integer FROM page) AS examined,
+                 (SELECT target_id FROM page ORDER BY target_id DESC LIMIT 1) AS after_key,
+                 (SELECT count(*) FROM seeded WHERE source_following) AS positives
+        )
+        UPDATE library.follow_count_owner o
+           SET observed_live_count=o.observed_live_count+p.positives,
+               bootstrap_complete=p.examined<100,bootstrap_after=coalesce(p.after_key,o.bootstrap_after)
+          FROM progress p WHERE o.route=$1 AND o.account_id=$2
+        RETURNING p.examined,o.bootstrap_complete AS complete,o.bootstrap_after AS after_key`,
+      [owner.route, accountId, coverage.bootstrap_after ?? ZERO_COUNT_KEY, upper, owner.active],
     );
+    const { examined, complete, after_key } = page.rows[0]!;
     if (!complete)
       await enqueueIntent(tx, {
         queue: 'maintenance',
         workflowName: 'library.followCountBootstrapOwner',
-        workflowId: `library:follow-count:bootstrap:${accountId}:${upper}:${rows.at(-1)!.target_id}`,
+        workflowId: `library:follow-count:bootstrap:${accountId}:${upper}:${after_key}`,
         input: { accounts: [], accountId },
       });
-    return { examined: rows.length, complete };
+    return { examined, complete };
   });
 }
 

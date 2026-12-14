@@ -28,6 +28,7 @@ import { json, requestKey, setGate, unavailable, type NativeConformanceWorld } f
 export type NativeFollowCountsDriver = Omit<FollowCountsDriver, 'fault'> & {
   readonly world: NativeConformanceWorld;
   observeHealth(): Promise<void>;
+  requireOwnerBootstrap(as: Principal): Promise<void>;
   fault(
     state:
       | Parameters<FollowCountsDriver['fault']>[0]
@@ -136,6 +137,12 @@ export async function createFollowCountsDriver(): Promise<NativeFollowCountsDriv
     async function follow(as: Principal, target: CountTarget, live = true) {
       await json(await write(as, live ? 'PUT' : 'DELETE', `/v1/follows/${target.targetId}`));
     }
+    async function reconcileEdge(as: Principal, target: CountTarget) {
+      while (!(await bootstrapFollowCountOwner(deps, as.accountId)).complete) {
+        /* native bounded continuation */
+      }
+      await deliverFollowCount(deps, keyOf(as, target));
+    }
     async function releaseDependency() {
       if (!dependencyLock) return;
       const lock = dependencyLock;
@@ -171,6 +178,17 @@ export async function createFollowCountsDriver(): Promise<NativeFollowCountsDriv
     const driver: NativeFollowCountsDriver = {
       world,
       observeHealth,
+      async requireOwnerBootstrap(as) {
+        // New accounts start covered. Model a pre-existing owner while retaining
+        // every current edge, source revision, counter and pending delivery.
+        const change = await pool.query(
+          `UPDATE library.follow_count_owner SET bootstrap_started=false,bootstrap_complete=false
+           WHERE route=$1 AND account_id=$2 AND bootstrap_started AND bootstrap_complete
+             AND bootstrap_after IS NULL AND bootstrap_upper IS NULL`,
+          [route(as.accountId), as.accountId],
+        );
+        if (change.rowCount !== 1) throw new Error('Expected a newly covered Follow owner');
+      },
       request,
       async fixture(kind) {
         const [manager, granted, follower, other, noScopeAccount] = await Promise.all([
@@ -321,10 +339,7 @@ export async function createFollowCountsDriver(): Promise<NativeFollowCountsDriv
         await observeHealth();
       },
       async reconcile(as, target) {
-        while (!(await bootstrapFollowCountOwner(deps, as.accountId)).complete) {
-          /* native bounded continuation */
-        }
-        await deliverFollowCount(deps, keyOf(as, target));
+        await reconcileEdge(as, target);
         await observeHealth();
       },
       async accountSignal(accountId) {
@@ -399,8 +414,7 @@ export async function createFollowCountsDriver(): Promise<NativeFollowCountsDriv
                 throw new Error(`Invalid Library participant ${field} stats`);
             }
             // A local purge cannot acknowledge payloads still held by shared stores.
-            if (!('continuation' in result) || result.continuation === null)
-              return { pages, maxRows, complete: false };
+            if (!('continuation' in result) || result.continuation === null) return { pages, maxRows, complete: false };
             const next = result.continuation;
             if (typeof next !== 'object' || !('segment' in next) || typeof next.segment !== 'number')
               throw new Error('Invalid Library continuation');
@@ -591,21 +605,24 @@ export async function createFollowCountsDriver(): Promise<NativeFollowCountsDriv
           if (axis === 'target_followers') {
             const as = await principal();
             await follow(as, fixture.target);
-            await driver.reconcile(as, fixture.target);
+            await reconcileEdge(as, fixture.target);
           } else if (axis === 'unrelated_followers') {
             const as = await principal();
             const target = await collection(fixture.manager);
             await follow(as, target);
-            await driver.reconcile(as, target);
+            await reconcileEdge(as, target);
           } else {
             const target = await collection(fixture.manager);
             if (axis === 'history') {
               await follow(fixture.follower, target);
               await follow(fixture.follower, target, false);
-              await driver.reconcile(fixture.follower, target);
+              await reconcileEdge(fixture.follower, target);
             }
           }
         });
+        // The executor is process-wide. A concurrent seeder must not suspend
+        // it while another is waiting for a real health sweep to finish.
+        await observeHealth();
         axes.set(axis, scale);
       },
       async measure(read) {
