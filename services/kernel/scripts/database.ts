@@ -18,11 +18,12 @@ const port = Number(process.env.KERNEL_DATABASE_PORT ?? '54329');
 function command(
   program: string,
   args: string[],
-  options: { input?: string; env?: NodeJS.ProcessEnv; cwd?: string } = {},
+  options: { input?: string; env?: NodeJS.ProcessEnv; cwd?: string; maxBuffer?: number } = {},
 ): string {
   const result = spawnSync(program, args, {
     cwd: options.cwd ?? directory,
     encoding: 'utf8',
+    ...(options.maxBuffer === undefined ? {} : { maxBuffer: options.maxBuffer }),
     input: options.input,
     env: { ...process.env, ...options.env },
     stdio: ['pipe', 'pipe', 'pipe'],
@@ -159,15 +160,17 @@ export function migrate(url: string, root = directory): void {
 function schemaDumpWith(url: string, options: string[] = [], root = directory): string {
   const container = process.env.KERNEL_DATABASE_CONTAINER;
   const dumpArgs = ['pg_dump', '--schema-only', '--no-owner', '--no-privileges', ...options];
+  // A single module's schema can exceed spawnSync's 1 MiB default.
+  const dumpOptions = { cwd: root, maxBuffer: 8 * 1024 * 1024 };
   const database = new URL(url);
   database.hostname = '127.0.0.1';
   database.port = '5432';
   const dump = container
-    ? command('docker', ['exec', '-e', 'PGPASSWORD=rezics', container, ...dumpArgs, database.href], { cwd: root })
+    ? command('docker', ['exec', '-e', 'PGPASSWORD=rezics', container, ...dumpArgs, database.href], dumpOptions)
     : command(
         'docker',
         ['run', '--rm', '--network', 'host', '-e', 'PGPASSWORD=rezics', POSTGRES_IMAGE, ...dumpArgs, url],
-        { cwd: root },
+        dumpOptions,
       );
   return dump
     .split('\n')
