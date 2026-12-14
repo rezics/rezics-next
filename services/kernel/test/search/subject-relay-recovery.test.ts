@@ -21,6 +21,7 @@ import {
   subjectRelayIntent,
 } from '../../src/search/subject-relay-recovery.ts';
 import { IndexWriteError } from '../../src/search/write-actions.ts';
+import { createSubjectBirthWindow, SUBJECT_BIRTH_WINDOW } from '../../src/search/subject-birth-window.ts';
 
 const index = 'subjects';
 const action = { op: 'index', id: 'applied', version: 2n, document: { id: 'applied' } as SubjectDocument } as const;
@@ -279,6 +280,85 @@ function bulkReply(response: unknown) {
   };
   return { search, requests };
 }
+
+const book = (id: string) => ({ ...action, id, document: { id, type: 'schema:Book' } as SubjectDocument });
+
+test('one ordered visibility window returns only the exact receipts for thirty-two independent origins', async () => {
+  const ids = Array.from({ length: SUBJECT_BIRTH_WINDOW }, (_, i) => `subject-${i}`);
+  const items = ids.map((_id) => ({ index: { ...confirmed, _id } }));
+  const { search, requests } = bulkReply({ errors: false, items });
+  const send = createSubjectBirthWindow(search, index);
+  const replies = await Promise.all(ids.map((id, home) => send(home, writeAlias, book(id))));
+  expect(requests).toHaveLength(1);
+  expect(requests[0]![0]).toHaveLength(ids.length * 2);
+  expect(requests[0]![1]?.query).toEqual({ require_alias: true, wait_for_active_shards: 'all', refresh: 'wait_for' });
+  for (const [i, reply] of replies.entries()) {
+    expect(reply.kind).toBe('response');
+    expect(reply.failure).toBeUndefined();
+    expect(reply.items).toHaveLength(1);
+    expect(JSON.parse(reply.items[0]!)).toEqual({
+      op: 'index',
+      version: '2',
+      bulk: { errors: false, items: [items[i]] },
+    });
+  }
+});
+
+test('an ordered item conflict keeps only the failed owner pending, while a swapped reply rejects both', async () => {
+  for (const reverse of [false, true]) {
+    const { search, requests } = bulkReply({
+      errors: true,
+      items: reverse ? [failedItem, responseItem] : [responseItem, failedItem],
+    });
+    const send = createSubjectBirthWindow(search, index);
+    const results = await Promise.allSettled([
+      send(1, writeAlias, book(action.id)),
+      send(2, writeAlias, book(missing.id)),
+    ]);
+    expect(requests).toHaveLength(1);
+    if (reverse) {
+      expect(results.every((r) => r.status === 'rejected' && r.reason instanceof IndexWriteError)).toBe(true);
+      continue;
+    }
+    if (results[0].status !== 'fulfilled' || results[1].status !== 'fulfilled')
+      throw new Error('Lost individual outcomes');
+    expect(results[0].value.items[0]).toBeString();
+    expect(results[0].value.failure).toBeUndefined();
+    expect(results[1].value.items).toEqual([null]);
+    expect(results[1].value.failure).toBeInstanceOf(IndexWriteError);
+  }
+});
+
+test('a lost response never strands the next visibility window or borrows its acknowledgement', async () => {
+  const first = Promise.withResolvers<unknown>();
+  const began = Promise.withResolvers<void>();
+  const calls: number[] = [];
+  const send = createSubjectBirthWindow(
+    {
+      ...transport([]),
+      async bulk<T>(lines: readonly unknown[]) {
+        calls.push(lines.length);
+        if (calls.length === 1) {
+          began.resolve();
+          return (await first.promise) as T;
+        }
+        return {
+          errors: false,
+          items: [{ index: { ...confirmed, _id: 'second' } }, { index: { ...confirmed, _id: 'third' } }],
+        } as T;
+      },
+    },
+    index,
+  );
+  const lost = send(1, writeAlias, book('first'));
+  await began.promise;
+  const live = Promise.all([send(2, writeAlias, book('second')), send(3, writeAlias, book('third'))]);
+  expect(calls).toEqual([2]);
+  first.reject(new Error('lost'));
+  await expect(lost).rejects.toThrow('lost');
+  expect((await live).map((r) => r.items.length)).toEqual([1, 1]);
+  expect(calls).toEqual([2, 4]);
+});
 
 test('ordinary Subject transport keeps exact proof after the accepted bulk loses its response', async () => {
   const initial = { ...action, document: { ...action.document, names: ['Original Book'] } };

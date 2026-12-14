@@ -1,4 +1,5 @@
 import { discoveryFailureObservation } from './discovery-finalization-trace.ts';
+import { SUBJECT_BIRTH_WINDOW } from './subject-birth-window.ts';
 import { createReviewDiscoveryReceiving } from './review-discovery-receiving.ts';
 import type { ReviewDiscoverySource } from '../content/index.ts';
 import { discardConnection } from '../database/pool.ts';
@@ -368,7 +369,10 @@ export async function startSearchIndexing(options: {
                     ? {}
                     : {
                         maxTransportHomes: maxSubjectTransportHomes,
-                        maxParkedVisibilityHomes: subjectConcurrency,
+                        maxParkedVisibilityHomes:
+                          !fixtureDurableReady && options.maxSubjectTransportHomes === 'concurrency'
+                            ? SUBJECT_BIRTH_WINDOW
+                            : subjectConcurrency,
                       }),
                   concurrency: subjectConcurrency,
                 }),

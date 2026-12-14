@@ -1389,6 +1389,21 @@ Relay discovery, freshness, reconciliation and retirement use cross-partition SQ
 
 ### Document build, bulk and erasure
 
+The scheduled Subject relay can share a physical refresh across independent first
+Book writes. Each home commits its own dispatch before joining the
+[window](subject-birth-window.ts). One alias, distinct homes and distinct IDs are
+required. Seal at 32 items, each at most 64 KiB including bulk metadata and newlines.
+The first page goes on the next event loop turn. A waiting page leaves on the
+preceding response, on reaching capacity, on a conflict or after 100 ms, whichever
+comes first. The default scheduler allows 32 homes parked for visibility. Active
+SQL grants remain bounded separately.
+
+Validate the complete bulk reply before splitting it by item. A successful sibling
+cannot settle a rejected or uncertain dispatch. An invalid response leaves every
+member under its own recovery guard. Replay, uncertain dispatch, oversize and other
+document types keep the individual transport and visibility checks. See the
+[relay recovery cases](../../test/search/subject-relay-recovery.test.ts).
+
 - Touches: `documentActions` builds one action per requested ID in its anchor partition; visible nonredirected
   subjects index into `subjects-g<generation>` by `_id`; missing, hidden, taken-down or redirected subjects delete by
   `_id`. External version is the snapshot partition position. After the subject snapshot, indexing reads public

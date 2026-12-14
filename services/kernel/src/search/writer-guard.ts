@@ -1,4 +1,5 @@
 import { bindWriterGenerationReader, readSearchWriterGenerationEvidence } from './fenced-writer-proof.ts';
+import { createSubjectBirthWindow } from './subject-birth-window.ts';
 import { retainTypeCollectionRankActions, TypeCollectionRankReadbackRequired } from './type-collection-rank-intake.ts';
 import { createHash } from 'node:crypto';
 import { SEARCH_IDENTITY_WRITER_CHUNK } from './writer-limits.ts';
@@ -1968,6 +1969,7 @@ export function createSearchWriterGuard(options: {
 
   const pending = unavailable('Search writer is enrolled, structurally closed, or awaiting owner custody');
   const admitBookIndexSource = createBookIndexSourceAdmission(options.source, options.pool);
+  const sendBirth = createSubjectBirthWindow(options.search, options.index);
   const readAllocation = () => readSearchWriterPhysicalTarget(options.search, options.index);
   let birthAllocation: ReturnType<typeof readAllocation> | undefined;
   const readBirthAllocation = () => {
@@ -2046,17 +2048,34 @@ export function createSearchWriterGuard(options: {
         retryAction = null,
         initialIntents,
         settleBook = false,
+        onBirth,
       }: {
         transport?: OpenSearch;
         retryAction?: string | null;
         initialIntents?: readonly string[];
         settleBook?: boolean;
+        onBirth?: () => void;
       } = {},
     ) {
-      const send = () =>
-        submitSubjectRelay(transport, options.index, writeAlias, actions, {
+      const send = () => {
+        const one = actions[0];
+        if (
+          settleBook &&
+          onBirth &&
+          initialIntents &&
+          retryAction === null &&
+          actions.length === 1 &&
+          one?.op === 'index'
+        ) {
+          // Custody belongs to the committed dispatch from this point,
+          // including while a sealed peer is still waiting for refresh.
+          onBirth();
+          return sendBirth(partition, writeAlias, one);
+        }
+        return submitSubjectRelay(transport, options.index, writeAlias, actions, {
           previousOutcomeUncertain: retryAction !== null,
         });
+      };
       // The original dispatch and an exact claimed retry both retain native writer custody across transport.
       // Reacquire the scheduler grant before retaining or settling the response.
       const outcomes =
@@ -3558,6 +3577,9 @@ export function createSearchWriterGuard(options: {
           const settled = await submit(token, receipt, actions, {
             transport,
             initialIntents: intents,
+            onBirth: () => {
+              mayCancel = false;
+            },
             settleBook:
               !ready &&
               bookSource !== undefined &&
