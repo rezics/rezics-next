@@ -2663,6 +2663,9 @@ A later snapshot can group up to four revision-one Books at security revision ze
 current identity, Link coverage, up to eight Facts and eight present Global links. Access
 verifies the original eligibility, native policy and database deadline on that observation.
 A changed security revision, private reader or wider holder takes the full path.
+The [item reader](item.ts) may retain deterministic slot UUIDs for 256 Subjects per
+application, with up to 64 property names of at most 256 characters per Subject. It still
+reads current slots and checks collisions against the complete holder.
 
 Summary and related labels use later independent snapshots. For a native one-label Book,
 [each observation](book-detail-display.ts) may group up to four ready requests. Reopen live

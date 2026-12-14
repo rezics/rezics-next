@@ -11,7 +11,7 @@ import { routeOf } from '../route/route.ts';
 import { bookDetailLabelSql } from './book-detail-label.ts';
 import { routeZeroReleasePointer } from './definition-release-read.ts';
 import { currentReadSnapshot, withBookDetailObservation } from './read.ts';
-import { slotId } from './slots.ts';
+import { detailSlotId } from './item.ts';
 
 type Role = 'summary' | 'reference';
 type Display = {
@@ -89,8 +89,8 @@ async function observe(client: PoolClient, role: Role, points: readonly Point[])
             ordinal,
             route,
             id,
-            image: slotId(id, 'schema:image'),
-            original: slotId(id, 'schema:inLanguage'),
+            image: detailSlotId(id, 'schema:image'),
+            original: detailSlotId(id, 'schema:inLanguage'),
             deadline,
           });
           const row = (await rows.promise).get(ordinal);
