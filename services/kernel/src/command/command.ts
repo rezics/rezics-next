@@ -215,7 +215,10 @@ export type CommandAuthorization = {
   readonly resource: Readonly<{ route: number; id: string }>;
   prepare?(attempt: CommandAttempt): Promise<unknown>;
   authorize(tx: CommandTransaction, attempt: CommandAttempt, evidence: unknown): Promise<CommandAuthorizationMode>;
-  /** Runs only after a successful body, before receipt/outbox writes. Never on replay. */
+  /** Runs only after a successful body and before receipt/outbox writes.
+   * The registered Subject creation manifest alone may confirm its ordered
+   * provisional writes immediately before COMMIT. Never runs on replay.
+   */
   finalize?(tx: CommandTransaction, attempt: CommandAttempt, evidence: unknown): Promise<void>;
   denied(): Error;
 };
@@ -934,7 +937,11 @@ async function executeCommand<T>(
     options.receipt?.kind === 'subject.create' &&
     authorization?.action === 'subject:create';
   let birthReceiptChecked = false;
-  let directSubject = coordinatesBirth && options.basis?.requestedBy === null;
+  const admission =
+    coordinatesBirth && options.basis?.requestedBy === null && !hasQueryAccounting(pool)
+      ? subjectAdmission(authorization, pool)
+      : undefined;
+  let directSubject = admission !== undefined;
   while (Date.now() < deadline) {
     if (singleAttempt.getStore() && singleAttemptCount++ > 0)
       throw new CommandUnavailableError('contention', partition);
@@ -947,8 +954,7 @@ async function executeCommand<T>(
       const waitForBirth = coordinatesBirth && birthReceiptChecked;
       const prepare = async (leased?: PoolClient) => {
         if (!authorization?.prepare) return;
-        const account =
-          directSubject && !leased && !hasQueryAccounting(pool) ? subjectAdmission(authorization) : undefined;
+        const account = directSubject && !leased ? admission : undefined;
         const readTime = (client: PoolClient) =>
           account && client.pipeline && client.getTransactionStatus() === 'I'
             ? account(client, subjectTime(client, deadline, options.clock))
