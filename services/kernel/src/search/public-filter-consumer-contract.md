@@ -97,14 +97,13 @@ The matching reader takes ownership after the registration pointer clears.
 
 ## Attached catalogue preparation
 
-Use [batched identity checks](prepared-catalogue.ts) for an attached ID-ordered catalogue with
-a literal tag required through AND and a positive type bound on every alternative. A NOT supplies
-neither bound. Reject text, inverse, Concept expansion and qualifiers anywhere. Preserve the full
-Boolean predicate. For `s` slots append at most one durable segment of `min(100, 6s + 3)` raw
-candidates with their original and canonical IDs. Keep every ordinal. Only an exclusively Book
-plan overflowing the ready allowance can prune on the necessary tag, and only for revalidated
-definite absence. Mixed kinds skip that optimization. A full segment without end evidence still
-needs preparation.
+For attached ID order [batch identities](prepared-catalogue.ts) only with a mandatory literal
+tag and a positive type bound per alternative. Union mandatory tags at AND, intersect at OR.
+Prefer the first direct conjunct. NOT contributes neither bound. Reject text, inverse, Concept
+expansion and qualifiers anywhere. Preserve the full predicate. For `s` slots append at most one
+durable segment of `min(100, 6s + 3)` raw candidates. Retain original and canonical IDs and
+ordinals. Only all-Book plans overflowing the ready allowance may prune revalidated definite
+absences of the tag. A full segment without end evidence still needs preparation.
 
 For an eligible tree containing OR or NOT, use an independent ID-ordered PIT on published coverage.
 Adopt its immutable definition once. START and FINAL still bind the live cut and all durable rows.

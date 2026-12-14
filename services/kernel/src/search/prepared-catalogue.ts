@@ -20,36 +20,48 @@ export function preparedCataloguePlan(plan: PublicCanonicalCaptureInput) {
   let supported = true;
   let onlyBooks = true;
   let branching = false;
-  function typed(node: FilterDocument, mandatory: boolean): boolean {
-    // Inspect every branch, including negatives. Only an uninterrupted AND path
-    // can nominate a tag for pruning. A NOT cannot supply a positive type bound.
-    if ('and' in node) return node.and.map((child) => typed(child, mandatory)).some(Boolean);
+  // Keep the submitted predicate intact. Carry only necessary positive facts
+  // up its tree, without distributing AND over OR or enumerating combinations.
+  function inspect(node: FilterDocument, direct: boolean): { typed: boolean; tags: Set<string> } {
+    const tags = new Set<string>();
+    if ('and' in node) {
+      const children = node.and.map((child) => inspect(child, direct));
+      for (const child of children) for (const tag of child.tags) tags.add(tag);
+      return { typed: children.some((child) => child.typed), tags };
+    }
     if ('or' in node) {
       branching = true;
-      return node.or.map((child) => typed(child, false)).every(Boolean);
+      const children = node.or.map((child) => inspect(child, false));
+      for (const tag of children[0]?.tags ?? []) if (children.every((child) => child.tags.has(tag))) tags.add(tag);
+      return { typed: children.length > 0 && children.every((child) => child.typed), tags };
     }
     if ('not' in node) {
       branching = true;
-      typed(node.not, false);
-      return false;
+      inspect(node.not, false);
+      return { typed: false, tags };
     }
     if ('type' in node) {
       if (node.type.in.some((type) => type !== 'schema:Book')) onlyBooks = false;
-      return node.type.in.length > 0;
+      return { typed: node.type.in.length > 0, tags };
     }
     if (!('statement' in node) || node.statement.qualifiers) {
       supported = false;
-      return false;
+      return { typed: false, tags };
     }
     const leaf = node.statement;
     if ('in' in leaf) {
       if (leaf.inverse || leaf.concept) supported = false;
-      if (mandatory && leaf.property === 'schema:keywords' && leaf.in.length === 1 && routeOf(leaf.in[0]!) !== null)
-        keyword ??= leaf.in[0];
+      if (leaf.property === 'schema:keywords' && leaf.in.length === 1 && routeOf(leaf.in[0]!) !== null) {
+        tags.add(leaf.in[0]!);
+        if (direct) keyword ??= leaf.in[0];
+      }
     }
-    return false;
+    return { typed: false, tags };
   }
-  if (!typed(plan.filterDocument, true) || !supported || !keyword) return;
+  const proof = inspect(plan.filterDocument, true);
+  // Prefer the same literal as an existing top-level conjunction.
+  keyword ??= proof.tags.values().next().value;
+  if (!proof.typed || !supported || !keyword) return;
   return { slots: plan.pageSize, keyword: onlyBooks ? keyword : undefined, branching };
 }
 

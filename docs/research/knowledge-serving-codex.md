@@ -210,6 +210,43 @@ are sampled on capture, candidates after query including preparation and refill.
 visits under shared host load. Three first pages exceeded 250 ms. Repeat with increasing unrelated
 degree and rejection density before drawing conclusions about tail latency or scale.
 
+### When equivalent filters take different paths
+
+Two failures on C happened before the first candidate. With no additional enrolled properties,
+the mixed filter returned 503 after 813 capture inputs and one frontier write. With the five
+[trial properties](../development/performance/product-serving.md#filtered-catalogue-and-recovery)
+and a privacy reduction, both edits and the privacy case passed. All five later filters
+returned 503 on capture. Host pressure interrupted the command after it printed those results.
+The refill rule cannot help before capture. Enrolling properties alone did not recover this run.
+
+On B, the same five properties with [withdrawal tracking and restart](../development/performance/product-serving.md#incremental-catalogue-receiver)
+passed all eight selected cases. Restart took 10,548 ms. The four fresh keyword reads completed
+by 11,986 ms and the receipt closed by 11,995 ms. The mixed query took 363 ms to first page and
+855 ms through all three pages and six Subjects. The five-property and receiver controls differ
+in host and work. Keep the receiver experimental.
+
+A user can write `tag AND (A OR B)` or `(tag AND A) OR (tag AND B)`. The previous
+[planner](../../services/kernel/src/search/prepared-catalogue.ts) required a literal on the
+direct AND path. It could miss the shared tag in the second form. Now each subtree proves
+its necessary positive tags. AND takes their union, OR their intersection and NOT supplies
+none. This keeps the full expression, including the typed exclusion. A tag found only on one
+branch cannot discard another branch. Mixed kinds never use Book-only pruning.
+
+In a finite check, two Book alternatives each required any subset of four tags. Of 256 pairs,
+175 shared at least one tag. Across each of those pairs and all 81 assignments of present,
+absent or unknown, definite absence of the selected tag ruled out both alternatives.
+The [regression](../../services/kernel/test/search/prepared-tagged-output.test.ts) also exercises
+missing types, negative branches and a Recipe alternative.
+
+On B, repeat both edits and the privacy reduction with the five properties, receiver and
+restart enabled. The worker returned in 9,174 ms. The four keyword visits completed by
+10,548 ms and the receipt closed by 10,555 ms. All six [catalogue cases](../../services/kernel/test/search/freshness-recovery-user-cases.test.ts)
+used the original publication. Both spellings returned the same six IDs over three full pages,
+in order with exact exhaustion. Each first capture used 168 keys and four frontier writes.
+Each first page examined eight candidates. The direct conjunct took 357 ms to first page
+and 808 ms to exhaustion. The repeated tag took 313 and 776 ms respectively. Both openings
+missed 250 ms. These single visits check equivalence, without estimating a speedup.
+
 ## Where client slots went
 
 `Product arrivals.occupancy` measures the client thread. For each family, `slotMs` sums actual

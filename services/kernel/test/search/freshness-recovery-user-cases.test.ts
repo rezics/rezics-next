@@ -1530,7 +1530,13 @@ async function originalCatalogueInput() {
       ...(['R-cooked', 'R-edge', 'R-other-cooked', 'R-quick'] as const).map((name) => recipes.subjects[name].id),
     ].sort(),
   };
-  return { books, recipes, subjects, jobs, mixed };
+  const distributed = {
+    filter: {
+      and: [{ or: [within(filters.formHarem), within(filters.dietTime)] }, { not: filters.words }],
+    } satisfies FilterDocument,
+    ids: mixed.ids,
+  };
+  return { books, recipes, subjects, jobs, mixed, distributed };
 }
 const catalogueInputForRead = () => (catalogueInput ??= originalCatalogueInput());
 
@@ -1584,17 +1590,18 @@ async function exactCollectionPages(id: string, filter: FilterDocument, expected
 }
 
 // Each cell calls its actual owner HTTP consumer. Catalogue matching is never used as a substitute.
-for (let jobIndex = 0; jobIndex < 5; jobIndex++) {
+for (let jobIndex = 0; jobIndex < 6; jobIndex++) {
   const title = [
     'word count over one million',
     'light-novel form and harem',
     'combined words form and harem',
     'vegetarian cooking within thirty minutes',
     'Book form and tag or Recipe diet and duration excluding long Books',
+    'the same Book and Recipe union with the shared tag inside each alternative',
   ][jobIndex]!;
   test(`original catalogue baseline: ${title} has full ordered pages and exact exhaustion`, async () => {
-    const { jobs, mixed } = await catalogueInputForRead();
-    const job = jobIndex === 4 ? mixed : jobs[jobIndex]!;
+    const { jobs, mixed, distributed } = await catalogueInputForRead();
+    const job = [...jobs, mixed, distributed][jobIndex]!;
     const {
       rows: [parent],
     } = await fixture.inspect<{ job: string; bootstrap: string; properties: string[] }>(
@@ -1670,7 +1677,7 @@ for (let jobIndex = 0; jobIndex < 5; jobIndex++) {
     );
   }, 180_000);
 
-  if (jobIndex === 4) continue; // The cross-kind control belongs to public Search.
+  if (jobIndex >= 4) continue; // Cross-kind controls belong to public Search.
   test(`public curated freshness consumer: ${title} preserves native occurrence identity and useful pages`, async () => {
     const { jobs, books } = await catalogueInputForRead();
     const curated = await publicCuratedSource();

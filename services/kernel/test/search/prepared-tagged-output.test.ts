@@ -62,6 +62,25 @@ test('a prepared Book conjunction removes only revalidated absences and keeps ra
   expect(await select(false)).toEqual(positions);
 });
 
+test('catalogue attachment requires the same literal tag in every positive alternative', () => {
+  const id = Bun.randomUUIDv7();
+  const common = { statement: { property: 'schema:keywords', in: [id] } };
+  const local = { statement: { property: 'schema:keywords', in: [Bun.randomUUIDv7()] } };
+  const book = { type: { in: ['schema:Book'] } };
+  const recipe = { type: { in: ['schema:Recipe'] } };
+  const plan = { sort: 'id', size: 5, pageSize: 2, text: undefined } as const;
+  const first = { and: [book, local, common] };
+  const second = { and: [common, book] };
+  const result = { slots: 2, keyword: id, branching: true };
+  expect(preparedCataloguePlan({ ...plan, filterDocument: { or: [first, second] } })).toEqual(result);
+  expect(preparedCataloguePlan({ ...plan, filterDocument: { or: [first, { and: [recipe, common] }] } })).toEqual({
+    ...result,
+    keyword: undefined,
+  });
+  for (const missing of [book, { and: [book, { not: common }] }, { or: [book, second] }, common])
+    expect(preparedCataloguePlan({ ...plan, filterDocument: { or: [first, missing] } })).toBeUndefined();
+});
+
 test('a live negative keyword needs proved absence even when no indexed tag or overflow marker exists', async () => {
   const id = Bun.randomUUIDv7();
   const keyword = Bun.randomUUIDv7();
