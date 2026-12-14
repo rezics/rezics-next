@@ -3161,6 +3161,11 @@ or held. Its original prepared proof payload is emptied only after original read
 proof metadata remains available for replay. Every other retained copy and dispatched writer still blocks the
 drain. Preparation retires its temporary materialization observation through the existing finite custody
 cleanup, retaining its locator until removal so a restart resumes child-before-parent retirement.
+When recovery pins an observation, require its own build and generation at the requested coverage.
+A missing coverage can still be pending. A conflicting build at that coverage is a binding failure.
+An unpinned recovery must find a unique match. Direct rows can bind only to the identical active
+direct materialization. A segmented build's empty header never proves the contents of its segments.
+
 The publication's prepared observation remains until explicit custody retirement, independently of serving
 lease expiry. Draining removes legacy prepared payloads or deletes new segment rows in batches of at most 100,
 then clears their parent counters and cursor; new consumer control rows retain no candidate or owner arrays.

@@ -2773,7 +2773,9 @@ export function createPublicFilterCustody(
             client,
             meter,
             `INSERT INTO search.public_filter_prepared(partition_no,registration,build,generation,rows) VALUES ($1,$2,$3,$4,$5)
-            ON CONFLICT (partition_no,registration,build,generation) DO UPDATE SET build=EXCLUDED.build WHERE public_filter_prepared.state='active' AND public_filter_prepared.rows=EXCLUDED.rows RETURNING build`,
+            ON CONFLICT (partition_no,registration,build,generation) DO UPDATE SET build=EXCLUDED.build
+            WHERE public_filter_prepared.state='active' AND public_filter_prepared.segment_state='legacy'
+              AND public_filter_prepared.rows=EXCLUDED.rows RETURNING build`,
             [
               input.registration.partition,
               input.registration.id,
@@ -4901,6 +4903,10 @@ export async function readGenerationPublicationCustody(
     if (sourceHome !== undefined) home(sourceHome);
     const original = typeof recovery === 'object' ? recovery : undefined;
     const build = original?.snapshot === 'prepared' ? original.bootstrap.observation : null;
+    // A pinned observation at the requested coverage must prove its own
+    // physical preparation. Hiding a mismatch as a miss permits recovery to
+    // treat the wrong cut as an unfinished registration.
+    const pinned = original !== undefined && observation !== undefined;
     // Direct retained rows keep their immutable build and generation in the queried envelope.
     // Segmented preparations also index them. Source bootstraps own generation one of their build.
     const preparedOwner =
@@ -4913,7 +4919,7 @@ export async function readGenerationPublicationCustody(
                   SELECT 1 FROM search.public_filter_prepared p
                   WHERE (p.partition_no,p.registration,p.build,p.generation)=
                     (retained.partition_no,retained.registration,$7,1)
-                    AND p.state='active' AND p.rows=retained.prepared_rows)))`;
+                    AND p.state='active' AND p.segment_state='legacy' AND p.rows=retained.prepared_rows)))`;
     // Only an unpinned population may resume its registered, unfinished materialization.
     const population = recovery === 'population' && observation === undefined;
     const discoveryBook = recovery === 'discovery-book-registration';
@@ -4927,7 +4933,7 @@ export async function readGenerationPublicationCustody(
     const registered = await sql(
       pool,
       meter,
-      `SELECT r.partition_no,r.id,r.definition,o.queried,o.expires_at${original ? ',o.observation' : ''}${population ? ',r.consumer_work AS registration_work' : ''}${
+      `SELECT r.partition_no,r.id,r.definition,o.queried,o.expires_at${original ? ',o.observation' : ''}${pinned ? ',o.owns_cut' : ''}${population ? ',r.consumer_work AS registration_work' : ''}${
         discoveryBook
           ? `, ${bookWithdrawalPlacementHint('$2', '$4', "(semantic.public_filter_native_json(($3::text)::jsonb)->>'meaningDigest')")}
               AS book_withdrawal_ready_placement`
@@ -4936,11 +4942,12 @@ export async function readGenerationPublicationCustody(
        FROM search.public_filter_registration r
        JOIN search.public_filter_target t USING(partition_no,physical_target)
        LEFT JOIN LATERAL (
-         SELECT queried,expires_at${original ? ',observation' : ''} FROM search.public_filter_observation${build === null ? '' : ' retained'}
+         SELECT queried,expires_at${original ? ',observation' : ''}${pinned ? `,(${preparedOwner}) AS owns_cut` : ''}
+         FROM search.public_filter_observation${build === null ? '' : ' retained'}
          WHERE (partition_no,registration)=(r.partition_no,r.id)
            AND NOT $8::boolean AND ${population ? 'r.consumer_work IS NULL AND ' : ''}(observation=$5::text OR $5::text IS NULL) AND state='open'
            AND ($6::text IS NULL OR
-             (md5(covered)=md5($6) AND covered=$6 AND ${preparedOwner}))
+             (md5(covered)=md5($6) AND covered=$6${pinned ? '' : ` AND ${preparedOwner}`}))
          ${original ? '' : 'ORDER BY observation DESC'} LIMIT (CASE WHEN $6::text IS NULL THEN 1 ELSE 2 END)
        ) o ON true
        WHERE ($1::integer IS NULL OR r.partition_no=$1) AND r.physical_target=$2 AND md5(r.consumer)=md5($3)
@@ -4982,6 +4989,7 @@ export async function readGenerationPublicationCustody(
         cost: meter,
       };
     }
+    if (pinned && row.owns_cut !== true) throw new Failure('binding_mismatch');
     const q = decode<PublicFilterQueriedObservation>(row.queried);
     queried(q);
     requireValue(encode(q.consumer) === encode(consumer) && encode(q) === row.queried);
