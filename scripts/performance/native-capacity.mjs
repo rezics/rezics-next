@@ -13,7 +13,7 @@ const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
 // Read the verified run's cumulative service, including exited children.
 // A listener's process ticks omit the issuer, workers and both databases.
-function capacityCpu() {
+function capacityService() {
   const database = process.env.KERNEL_DATABASE_CONTAINER;
   if (!/^[a-f0-9]{64}$/.test(database ?? '')) return;
   const current = readFileSync('/proc/self/cgroup', 'utf8').trim();
@@ -26,11 +26,34 @@ function capacityCpu() {
     if (!Number.isSafeInteger(value)) throw new Error('Missing CPU accounting');
     return value;
   };
-  return () => ({
-    total: usage('.'),
-    application: usage(match[2]),
-    postgres: usage('docker-' + database + '.scope'),
-  });
+  const postgres = 'docker-' + database + '.scope';
+  const read = (file) => readFileSync(join(slice, file), 'utf8');
+  const memory = (unit) => {
+    const stat = read(join(unit, 'memory.stat'));
+    return Object.fromEntries(
+      [...stat.matchAll(/^(anon|file|kernel|pgmajfault|pgscan|workingset_refault_file) (\d+)$/gm)].map(([, k, n]) => [
+        k,
+        Number(n),
+      ]),
+    );
+  };
+  const pressure = (name) =>
+    Object.fromEntries(
+      [...read(name + '.pressure').matchAll(/^(some|full) .*total=(\d+)$/gm)].map(([, k, n]) => [k, Number(n)]),
+    );
+  return () => {
+    const cpuUs = { total: usage('.'), application: usage(match[2]), postgres: usage(postgres) };
+    // The whole check competes for the same 8 GiB. A high-water reading alone
+    // cannot distinguish reclaimed file cache from time lost to reclaim.
+    const resources = {
+      current: Number(read('memory.current')),
+      total: memory('.'),
+      application: memory(match[2]),
+      postgres: memory(postgres),
+      stallUs: { cpu: pressure('cpu'), memory: pressure('memory'), io: pressure('io') },
+    };
+    return { cpuUs, resources };
+  };
 }
 
 // Keep normalized SQL, raw parameters and bodies inside the disposable database. A profile
@@ -170,7 +193,7 @@ export async function nativeCapacity({
     page: { consumer: 'semantic_subject_page_publication' },
   };
   const samples = [];
-  const cpu = capacityCpu();
+  const service = capacityService();
   let observer;
   const statements = process.env.KERNEL_CHECK_STATEMENTS === '1';
   const writeOnly = arm === 'write';
@@ -214,7 +237,7 @@ export async function nativeCapacity({
   }
   async function sample() {
     const time = Date.now();
-    const cpuUs = cpu?.();
+    const usage = service?.();
     const stat = readFileSync('/proc/' + pid + '/stat', 'utf8')
       .split(') ')[1]
       .split(' ');
@@ -232,7 +255,7 @@ export async function nativeCapacity({
       (SELECT count(*)::int FROM pg_stat_activity WHERE datname=current_database() AND state='active') AS active
       FROM pg_stat_database WHERE datname=current_database()`);
     const publication = await observer?.sample();
-    samples.push({ time, ticks, cpuUs, queues, engine, publication, cost: Date.now() - time });
+    samples.push({ time, ticks, ...usage, queues, engine, publication, cost: Date.now() - time });
   }
   await prices('tables-before');
   await sample();
