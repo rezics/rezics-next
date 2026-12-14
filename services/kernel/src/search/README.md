@@ -2568,6 +2568,20 @@ still blocks an opening. The engine executes the full original query and scores 
 PIT. The proof never selects a past reader, changes the corpus for scoring, settles a write,
 or waives current Source, Access, expiry, erasure or continuation checks.
 
+The [Source attachment](../../db/semantic/migrations/20261214162800_derive_named_book_rank_predicate.sql)
+derives the keyword and word-count predicate from the immutable capture on INSERT.
+Reject a supplied or modified predicate. Clear it with the original capture on abort.
+A change to the meaning of the native grammar requires invalidating or deriving these
+values again in the same migration. The stored predicate omits text, language and rank.
+Predicates over 4 KiB and missing values use the original decoder.
+
+With writes in flight the [pending and history readers](../../db/search/migrations/20261214162801_read_current_book_rank_predicate.sql)
+seek the funded definition point by bootstrap ID and compare the entire capture.
+A locator from another visit cannot change the predicate. The rank decision still
+checks every current pending image and the complete intervening lane interval.
+Each page still pays for its own live parent, release, access and disclosure.
+[Concurrent visitors, changed meaning and cleanup](../../test/search/discovery-book-withdrawal-scope.test.ts)
+
 ### Complete Book continuations
 
 [Discovery](discovery-query.md#request-ordering-and-currentness) fixes membership and score order

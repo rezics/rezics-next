@@ -240,7 +240,7 @@ type StockRankRow = {
 
 const readRank = `WITH retained AS (
   SELECT e.consumer_window AS payload,e.page_raw AS count,o.registration,
-    o.book_rank_copy_cut AS original,o.expires_at ${firstStockRank} AND o.stock_rank_execution::text=e.id
+    o.book_rank_copy_cut AS original,b.bootstrap,o.expires_at ${firstStockRank} AND o.stock_rank_execution::text=e.id
     AND ($13::jsonb IS NULL OR EXISTS (
       SELECT FROM jsonb_array_elements(o.consumer_work::jsonb->1) AS fields(field)
       CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN field->>0='stockRankMembers'
@@ -248,11 +248,11 @@ const readRank = `WITH retained AS (
       WHERE member=$13::jsonb))
 )
   SELECT retained.payload,retained.count,retained.registration,retained.expires_at::text AS "expiresAt",
-    retained.original AS "originalCut",
+    retained.original AS "originalCut",CASE WHEN $13::jsonb IS NOT NULL THEN retained.bootstrap END AS request_bootstrap,
     a.erasure_revision::text AS "erasureRevision",coalesce(w.revision::text,'0') AS "writerRevision",
     CASE WHEN $13::jsonb IS NULL THEN NULL
       WHEN $12::boolean OR retained.original @> '{"scope":true}'::jsonb
-      THEN search.discovery_book_rank_registered_cut($4,$5,$6,$8,retained.original->'demand')
+      THEN search.discovery_book_rank_registered_cut($4,$5,$6,$8,retained.original->'demand',retained.bootstrap)
       ELSE search.discovery_book_rank_copy_cut($4,$5) END AS "currentCut"
   FROM retained JOIN search.book_rank_admission a ON a.singleton
   LEFT JOIN search.generation_publication_lock w ON w.physical_target=$4
@@ -332,7 +332,7 @@ export function stockBookRankWindowProof(
              ${retainedBookCopiesSql('stock')}
            WHEN stock."currentCut" IS NULL THEN false
            WHEN stock."currentCut"=$18::jsonb THEN true
-           ELSE search.discovery_book_pit_open_excludes($4,$6,$18::jsonb,stock."currentCut",$8)
+           ELSE search.discovery_book_pit_open_excludes($4,$6,$18::jsonb,stock."currentCut",$8,stock.request_bootstrap)
          END`,
     values: [
       ...values,

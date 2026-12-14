@@ -321,7 +321,7 @@ export const pageControls = {
             SELECT r.consumer FROM search.public_filter_registration r
             WHERE (r.partition_no,r.id)=(o.partition_no,o.registration)
               AND r.physical_target=i.physical_target AND r.state='active'
-          ),request.book_request_capture,o.book_rank_copy_cut->'demand') ELSE search.discovery_book_rank_copy_cut(i.physical_target,i.index_uuid) END AS current_cut
+          ),request.book_request_capture,o.book_rank_copy_cut->'demand',request.bootstrap) ELSE search.discovery_book_rank_copy_cut(i.physical_target,i.index_uuid) END AS current_cut
         FROM search.public_filter_coverage_page p
         JOIN search.public_filter_observation o ON (o.partition_no,o.observation,o.registration)=(p.partition_no,p.observation,p.registration)
         LEFT JOIN semantic.public_filter_bootstrap request ON (request.partition_no,request.bootstrap)=
@@ -377,7 +377,7 @@ function stableBookFirstWindow(exhausted: boolean, retainStockRank = false) {
     ? `CASE WHEN i.rank_cut=i.current_cut THEN true
          WHEN i.allow_history AND i.scoped AND i.current_cut IS NOT NULL
            THEN search.discovery_book_pit_open_excludes(
-             i.physical_target,i.rank_consumer,i.rank_cut,i.current_cut,i.rank_capture)
+             i.physical_target,i.rank_consumer,i.rank_cut,i.current_cut,i.rank_capture,i.rank_bootstrap)
          ELSE false END`
     : '(i.rank_cut=i.current_cut) IS TRUE';
   // Retirement takes the observation before its children. Only a matching, still-open
@@ -421,9 +421,9 @@ function stableBookFirstWindow(exhausted: boolean, retainStockRank = false) {
     },
     `${rankOwner}${qualifyBookSeal(retainStockRank ? 'rank_owner' : 'input')}, locked AS MATERIALIZED (
       SELECT i.*,p.observation,o.book_rank_copy_cut AS rank_cut,
-        ${retainStockRank ? 'r.consumer AS rank_consumer,request.book_request_capture AS rank_capture,' : ''}
+        ${retainStockRank ? 'r.consumer AS rank_consumer,request.book_request_capture AS rank_capture,request.bootstrap AS rank_bootstrap,' : ''}
         CASE WHEN i.scoped THEN search.discovery_book_rank_registered_cut(
-          i.physical_target,i.index_uuid,r.consumer,request.book_request_capture,o.book_rank_copy_cut->'demand')
+          i.physical_target,i.index_uuid,r.consumer,request.book_request_capture,o.book_rank_copy_cut->'demand',request.bootstrap)
           ELSE search.discovery_book_rank_copy_cut(i.physical_target,i.index_uuid) END AS current_cut
       FROM qualified i
       JOIN LATERAL (
@@ -453,7 +453,7 @@ function stableBookFirstWindow(exhausted: boolean, retainStockRank = false) {
         LIMIT 1
       ) c ON true
       JOIN LATERAL (
-        SELECT request.read_definition,request.coverage_publication,request.book_request_capture
+        SELECT request.read_definition,request.coverage_publication,request.book_request_capture,request.bootstrap
         FROM semantic.public_filter_bootstrap request WHERE (request.partition_no,request.bootstrap)=(c.partition_no,c.bootstrap)
           AND request.book_request_capture IS NOT NULL
         LIMIT 1

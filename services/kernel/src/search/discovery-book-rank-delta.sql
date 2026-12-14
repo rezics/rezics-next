@@ -1,7 +1,7 @@
 WITH input(prefix,physical,index_uuid,generation,ceiling) AS (
   VALUES ($3::text,$4::text,$5::text,$6::bigint,$7::integer)
 ), retained AS MATERIALIZED (
-  SELECT o.book_rank_copy_cut AS original,r.consumer,b.book_request_capture AS request_capture,
+  SELECT o.book_rank_copy_cut AS original,r.consumer,b.book_request_capture AS request_capture,b.book_rank_predicate,
     search.discovery_book_rank_copy_cut(i.physical,i.index_uuid) AS current
   FROM search.public_filter_observation o
   JOIN search.public_filter_registration r ON (r.partition_no,r.id)=(o.partition_no,o.registration)
@@ -15,7 +15,7 @@ WITH input(prefix,physical,index_uuid,generation,ceiling) AS (
     AND (o.partition_no,o.observation)=(0,$1) AND o.queried=$2 AND o.state='open'
     AND r.physical_target=i.physical AND r.state='active'
 ), scope AS MATERIALIZED (
-  SELECT original,current,consumer,request_capture,
+  SELECT original,current,consumer,request_capture,book_rank_predicate,
     (original->>'allocation'=current->>'allocation' AND original->>'lineage'=current->>'lineage'
       AND jsonb_array_length(original->'lanes')=4
       AND jsonb_array_length(current->'lanes')=4) IS TRUE AS same_writer
@@ -29,7 +29,7 @@ WITH input(prefix,physical,index_uuid,generation,ceiling) AS (
       coalesce(clock.book_rank_floor,0) AND (s.current->'lanes'->>l.lane)::bigint
 ), candidates AS MATERIALIZED (
   SELECT CASE WHEN request_capture IS NULL THEN search.book_rank_registered_predicate(consumer)
-    ELSE (SELECT rank_predicate FROM semantic.discovery_book_view_shape(request_capture,true)) END AS filter,
+    ELSE coalesce(book_rank_predicate,(SELECT rank_predicate FROM semantic.discovery_book_view_shape(request_capture,true))) END AS filter,
     (current->'scope'='true'::jsonb) IS TRUE AS scoped,current->'demand' AS demand FROM scope
   WHERE same_writer AND original IS DISTINCT FROM current
 ), changed AS MATERIALIZED (
