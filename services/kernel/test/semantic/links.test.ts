@@ -1,13 +1,16 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import pg from 'pg';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
+import { settleChangePage, type ProjectionPage } from '../../src/events/change-page.ts';
 import { startRelays } from '../../src/events/relays.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { committedOpenApi } from '../support/committed-openapi.ts';
 import { createRealAccess } from './real-access.ts';
-import { newId, routeOf } from '../../src/route/route.ts';
+import { newId, routeOf, partitionOf } from '../../src/route/route.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
-import { linkProjection } from '../../src/semantic/links.ts';
+import { linkProjection, LINKS_CONSUMER } from '../../src/semantic/links.ts';
+import { initialLink } from '../../src/semantic/initial-link-page.ts';
+import { labelOrderKey } from '../../src/semantic/link-keys.ts';
 import { linksCaughtUp } from '../../src/semantic/link-freshness.ts';
 import type { KeyRing } from '../../src/tokens/seal.ts';
 import { openGrowthDatabase } from '../support/growth.ts';
@@ -403,3 +406,160 @@ test('command-created community suppressions preserve forward and inverse page c
     [book, ...others].map((subject) => subject.id).sort(),
   );
 });
+
+test('an interrupted set of Book holders resumes under one target commit and retries only unacknowledged origins', async () => {
+  await relays.pause();
+  try {
+    await realAccess.renew('editor');
+    await admin.query("UPDATE access.account SET rate_tier='trusted' WHERE route=$1 AND account_id=$2", [
+      routeOf(accounts.editor),
+      accounts.editor,
+    ]);
+    const tag = await call('POST', '/v1/subjects', {
+      token: 'editor',
+      key: key(),
+      body: { type: 'skos:Concept', labels: { en: 'Shared tag' } },
+    });
+    expect(tag.response.status).toBe(201);
+    const target = tag.body.subject.id as string;
+    const receiver = partitionOf(routeOf(target)!);
+    // Choose distinct fresh homes so that this case exercises real initial
+    // enrollment even when another test has already advanced a checkpoint.
+    const holders = new Map<number, string>();
+    for (let attempt = 0; holders.size < 14 && attempt < 32; attempt++) {
+      const book = await work(`Shared ${attempt}`, {
+        'schema:keywords': [statement('schema:keywords', target)],
+        'schema:wordCount': [statement('schema:wordCount', { amount: '+19000', unit: '1' })],
+      });
+      const home = partitionOf(routeOf(book.id)!);
+      const { rows } = await admin.query('SELECT position::text FROM core.partition WHERE partition_no=$1', [home]);
+      if (home !== receiver && rows[0].position === '1') holders.set(home, book.id);
+      else holders.delete(home);
+    }
+    expect(holders.size).toBe(14);
+    const homes = [...holders.keys()];
+    await admin.query(
+      `INSERT INTO core.consumer_checkpoint(partition_no,consumer)
+      SELECT unnest($1::int[]),$2 ON CONFLICT DO NOTHING`,
+      [homes, LINKS_CONSUMER],
+    );
+    const settle = async (projection: ProjectionPage, selected = homes) => {
+      const { rows } = await admin.query<{ partition_no: number; position: string }>(
+        'SELECT partition_no, position::text FROM core.partition WHERE partition_no=ANY($1) ORDER BY partition_no',
+        [selected],
+      );
+      return (await settleChangePage(pool, [{ consumer: LINKS_CONSUMER, homes: rows, projection }])).get(
+        LINKS_CONSUMER,
+      );
+    };
+    const first = linkProjection(pool);
+    expect(await settle(first.projectionPage!)).toBeUndefined();
+    for (const home of homes) expect(await first.run(home)).toEqual({ status: 'busy' });
+    const outward = async () =>
+      (
+        await admin.query(
+          `SELECT subject_id, recorded_transaction_id FROM semantic.outbound_link
+       WHERE subject_id=ANY($1) AND target_subject_id=$2 AND present ORDER BY subject_id`,
+          [[...holders.values()], target],
+        )
+      ).rows;
+    const original = await outward();
+    expect(original).toHaveLength(14);
+    expect(await inbound(target)).toEqual([]);
+    const checkpoints = async () =>
+      (
+        await admin.query(
+          `SELECT partition_no FROM core.consumer_checkpoint WHERE consumer=$1 AND partition_no=ANY($2) AND position=0`,
+          [LINKS_CONSUMER, homes],
+        )
+      ).rows;
+    expect(await checkpoints()).toHaveLength(14);
+    const batch = homes.slice(0, 12);
+    const delayed = homes.slice(12);
+
+    const position = async () =>
+      BigInt(
+        (await admin.query('SELECT position::text FROM core.partition WHERE partition_no=$1', [receiver])).rows[0]
+          .position,
+      );
+    const before = await position();
+    const restarted = linkProjection(pool);
+    const lost = homes[0]!;
+    const done = await settle(
+      {
+        ...restarted.projectionPage!,
+        async receive(sources) {
+          const [origin] = sources.get(lost)!;
+          expect(initialLink([origin!])?.target).toBe(target);
+          expect(initialLink([{ ...origin!, partition: receiver }])).toBeUndefined();
+          const malformed = structuredClone(origin!);
+          const relation = malformed.events[1]!.data as { changes: { target: string }[] };
+          relation.changes[0]!.target = '00000000-0000-0000-0000-000000000000';
+          expect(initialLink([malformed])).toBeUndefined();
+          const received = await restarted.projectionPage!.receive!(sources);
+          expect(received).toEqual(new Set(batch));
+          return new Set(batch.filter((home) => home !== lost));
+        },
+      },
+      batch,
+    );
+    expect(done?.size).toBe(11);
+    expect(await position()).toBe(before + 1n);
+    expect(await checkpoints()).toHaveLength(3);
+    const installed = async () =>
+      (
+        await admin.query(
+          `SELECT count(*)::int AS members, count(DISTINCT recorded_transaction_id)::int AS commits,
+         min(recorded_transaction_id::text) AS original
+       FROM semantic.inbound_link WHERE subject_id=$1 AND property='schema:keywords' AND present`,
+          [target],
+        )
+      ).rows[0];
+    const shared = await installed();
+    expect(shared).toMatchObject({ members: 12, commits: 1 });
+    expect((await linkProjection(pool).run(lost)).status).toBe('read');
+    expect(await checkpoints()).toHaveLength(2);
+    expect(await installed()).toEqual(shared);
+    expect(await outward()).toEqual(original);
+    expect(
+      (
+        await admin.query(
+          `SELECT value::int FROM semantic.inbound_link_count
+        WHERE subject_id=$1 AND property='schema:keywords'`,
+          [target],
+        )
+      ).rows,
+    ).toEqual([{ value: 12 }]);
+
+    // The target rename can finish its inverse walk while two holders still
+    // lack their inverse membership. They must not inherit the old sort key.
+    const labels = { en: 'Updated shared tag' };
+    const renamed = await kernel.handle(
+      new Request(`http://kernel.test/v1/subjects/${target}/terms`, {
+        method: 'PATCH',
+        headers: {
+          authorization: `Bearer ${realAccess.bearer('editor')}`,
+          'content-type': 'application/json',
+          'idempotency-key': key(),
+          'if-match': tag.response.headers.get('etag')!,
+        },
+        body: JSON.stringify({ labels }),
+      }),
+    );
+    expect(renamed.status).toBe(200);
+    expect((await restarted.run(receiver)).status).toBe('read');
+    expect(await settle(restarted.projectionPage!, delayed)).toBeUndefined();
+    expect(await installed()).toEqual(shared);
+    for (const home of delayed) expect((await restarted.run(home)).status).toBe('read');
+    expect(await checkpoints()).toEqual([]);
+    expect((await installed()).members).toBe(14);
+    const keys = await admin.query(
+      `SELECT order_key, target_revision FROM semantic.outbound_link
+       WHERE subject_id=ANY($1) AND target_subject_id=$2 AND present`,
+      [delayed.map((home) => holders.get(home)), target],
+    );
+    expect(keys.rows).toEqual(delayed.map(() => ({ order_key: labelOrderKey(labels), target_revision: 2 })));
+  } finally {
+    relays.resume();
+  }
+}, 60_000);

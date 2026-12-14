@@ -738,3 +738,58 @@ test.each(['ordinary transport', 'visibility fallback'] as const)(
     }
   },
 );
+
+test('a receiver waits for read demand and its last active priority grant', async () => {
+  const consumer = await consumerAtHead();
+  const urgent = 3180;
+  const position = await append(urgent);
+  for (let home = urgent + 1; home <= urgent + 5; home++) await append(home);
+  let requested = true;
+  let held = true;
+  let visits = 0;
+  const start = Promise.withResolvers<void>();
+  const resume = Promise.withResolvers<void>();
+  const seen: boolean[] = [];
+  const relay = startRelays(
+    pool,
+    [
+      {
+        consumer,
+        async scanPriority() {
+          visits++;
+          return requested ? [{ partition_no: urgent, position }] : [];
+        },
+        projectionPage: {
+          unaffected: () => false,
+          async receive(sources) {
+            seen.push(requested || held);
+            return new Set(sources.keys());
+          },
+        },
+        async run(home) {
+          if (home === urgent && held) {
+            start.resolve();
+            await resume.promise;
+          }
+          return { status: 'busy' };
+        },
+      },
+    ],
+    { intervalMs: 5, concurrency: 2 },
+  );
+  try {
+    await start.promise;
+    await until(() => visits >= 2);
+    requested = false;
+    const firstIdle = visits;
+    await until(() => visits >= firstIdle + 2);
+    expect(seen).toEqual([]);
+    held = false;
+    resume.resolve();
+    await until(() => seen.length > 0);
+    expect(seen).toEqual([false]);
+  } finally {
+    resume.resolve();
+    await relay.stop();
+  }
+}, 30_000);
