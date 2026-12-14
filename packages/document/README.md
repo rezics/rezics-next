@@ -104,6 +104,11 @@ adjacent-text merging. `parseDocument` preserves supplied JSON after validation.
 snapshot. Arrays retain their order. Whitespace and Unicode normalization in
 authored text are preserved.
 
+`recentCanonicalDocument` matches the full text of one of the eight retained serializations.
+It returns the frozen snapshot or `undefined`. On a miss, `parseCanonicalStoredDocument` also
+validates and normalizes stored JSON and requires exact canonical text. Invalid or noncanonical
+input returns `null`. Neither result authorizes a read or establishes a revision digest.
+
 Blocks images retain `src`, `alt`, `title`, `width`, `height` and `conceal` as
 content attributes. Media object references are added by the upload contract.
 

@@ -135,11 +135,11 @@ The [serving decision](development/performance/product-serving.md) identifies wh
 
 ### Providing content at scale
 
-Design for [full rights coverage](README.md#providing-the-works). Acquisition, preparation and
-delivery can scale and recover independently of the index. Connect them through the exact work,
-release, language and location within the content. A citation can identify a passage without
-copying the chapter into the graph. An authorised reader should be able to open that passage in
-REZICS, return to the discussion and resume the same edition.
+Design for [full rights coverage](README.md#providing-the-works). Acquisition and delivery
+can scale independently of the index. A chapter is a [placement](../services/kernel/src/content/hosted-chapters.md#chapter-body-languages).
+Posts already carry revisions and can declare language. Several Books can select the same
+Post revision under different titles, positions and language choices. Share verified content.
+Check each Book's authority separately. A private manuscript belongs to its own Book.
 
 Keep the work, platform listing, rights held by REZICS, deliverable file and reader's access
 separate. Check the current grants and restrictions for the requested use before delivery.
@@ -148,7 +148,7 @@ affected delivery and any dependent disclosure. Independently supported knowledg
 its own evidence. A credit lookup must work during a delivery outage. Reading a released chapter
 by its exact identity should not require a working search index.
 
-Count [rights, readiness and delivery](research/knowledge-serving-codex.md#providing-the-works)
+Time [direct delivery](research/knowledge-serving-codex.md#providing-the-works)
 separately. Use the combined path from discovery to first usable content and a return to the
 same location to judge a release. A successful metadata response only measures one step.
 

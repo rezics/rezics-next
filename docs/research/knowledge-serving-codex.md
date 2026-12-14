@@ -8,34 +8,52 @@ the next reader while the first one is still waiting?
 
 ## Providing the works
 
-For [REZICS delivery](../architecture.md#providing-content-at-scale), count works within
-a declared population, date and use. Repeat by edition, language and territory. Measure the share
-covered by current rights, the share ready to deliver and the share of actual demand served.
-People, concepts and other knowledge without a deliverable work stay in the index. They never
-inflate the rights denominator.
+Measure [direct delivery](../architecture.md#providing-content-at-scale) from the requested
+work to the first usable passage and the return to the same location. A Post already has revisions
+and its document can declare a language. For a chapter based on that Post, charge one exact
+read plus the Book's decisions about placement, title, language binding and consent. A manuscript
+has its own source and grants. Both use the same document format. Count repeated body loads
+and validation passes. Vary paragraph count and bytes independently of catalogue size.
 
-Run `python3 -B docs/development/performance/models/content_delivery.py` for a [sensitivity calculation](../development/performance/models/content_delivery.py).
-Assume one release per work, 90,000 texts of 1 MiB each and 10,000 videos of 1 GiB each.
-Request eight texts and two videos per second, uniformly within each group. Each eligible
-start consumes a whole text or half a video on average. All callers qualify. Store two copies
-of each ready release. Serve 80% of delivered bytes from caches.
+On C, four focused cases passed in a [native Content composition](../../services/kernel/test/content/support/native-system.ts)
+without a configured Search service. A [second reader](../../services/kernel/test/content/book-publish-resume-journey-http.test.ts)
+saved a Chinese translation and recovered the same published bytes after the manuscript changed.
+[Language selection](../../services/kernel/test/content/hosted-chapter-languages.test.ts)
+kept exact older links and enforced revocation. The [metadata and removal cases](../../services/kernel/test/content/hosted-occurrence-metadata.test.ts)
+kept bodies out of metadata and returned no document after removal between byte selection
+and final disclosure. These checks establish direct reads in that composition. They do not
+simulate an outage of a previously active Search service.
 
-| Scenario | Rights | Ready | Requests served | Stored TiB | Delivered MiB/s | Origin MiB/s |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| All texts | 90% | 90% | 80% | 0.172 | 8 | 1.6 |
-| All videos and 80,000 texts | 90% | 90% | 91.11% | 19.684 | 1,031.11 | 206.22 |
-| All rights, videos awaiting preparation | 100% | 90% | 80% | 0.172 | 8 | 1.6 |
-| All ready | 100% | 100% | 100% | 19.703 | 1,032 | 206.4 |
+### One revision in several Books
 
-These are hypothetical steady averages. At full coverage the payload alone takes 8.66 Gbit/s.
-Price ingestion, intermediate files, additional renditions, caches, repair, retention and peak
-traffic separately. The index population stays fixed across rows. Never extrapolate body bytes
-from the [index mix](../development/performance/shared-placement.md#count-a-shared-subject-once) or add the same chapter twice.
+The [exact reader](../../services/kernel/src/content/hosted-chapters-disclosure.ts) already uses
+the Post disclosure. It decoded the body into a new object and serialized it again for each
+chapter. A manuscript checked the schema and then normalized the parsed document, repeating
+the validation. Both now use [the existing eight canonical texts](../../packages/document/src/snapshot.ts).
+A hit compares the entire text and returns the frozen snapshot. A miss for a manuscript
+validates during normalization and compares the canonical form. Cold Post normalization stays
+outside the database checkout. Keep all digest, attribution, grant and final checks. A hit
+cannot supply bytes in the absence of the current source read.
 
-Measure discovery through the first usable passage, resumption, sustained transfer and failed
-opens. Count current access decisions, including denials and range requests. Withdraw access
-while a copy is warm. Interrupt delivery during an unrelated credit lookup and interrupt Search
-during an authorised direct open. Score each path separately and then together under load.
+Run `bun scripts/performance/chapter-body.mjs` for the [document comparison](../../scripts/performance/chapter-body.mjs).
+One repeated body models perfect reuse. Twelve in rotation exceed the retained set. Both
+produce identical base64 and validate the digest. Three fresh local processes ran both orders
+twice per policy. Cells are medians of 12 block means in milliseconds. Each block checked
+1,200 one-paragraph bodies or 120 hundred-paragraph bodies. The first payloads were 275
+and 19,472 bytes.
+
+| Source | Paragraphs | Repeated, prior → shared | Rotation, prior → shared |
+| --- | ---: | ---: | ---: |
+| Post | 1 | 0.0504 → 0.0032 | 0.0427 → 0.0449 |
+| Post | 100 | 2.582 → 0.063 | 2.656 → 2.662 |
+| Manuscript | 1 | 0.0599 → 0.0021 | 0.0652 → 0.0404 |
+| Manuscript | 100 | 4.689 → 0.049 | 4.749 → 2.644 |
+
+For Post-backed chapters the rotation was slightly slower. Keep the bounded reuse and
+measure the actual hit fraction before expanding it. Even saving the entire repeated
+100-paragraph Post cost here would recover less than 3 ms on this machine. Price selection,
+live permission checks, transport and rendering independently. This comparison excludes all
+four. It cannot qualify a page turn.
 
 ## Mixed visits
 

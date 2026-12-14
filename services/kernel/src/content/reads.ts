@@ -13,7 +13,7 @@ import {
   realmSubjectReadRoot,
   type RealmSubjectReadContext,
 } from './realm-subject-disclosure-work.ts';
-import { parseStoredDocument, serializeDocument } from '@rezics/document';
+import { parseStoredDocument, recentCanonicalDocument, serializeDocument } from '@rezics/document';
 import { isSpdxLicense } from './document.ts';
 import presentationRuleBodies from './community-presentation-rules.sql';
 import { readCommunityPresentations } from './community-presentation.ts';
@@ -2246,7 +2246,14 @@ async function disclose(
     let item: PostEntry | null =
       erasedProof && !erasedProof.explicit && !replayAuthorizes
         ? erasedPlaceholder(current.posts[0])
-        : itemView(current.posts[0], revision, erased, withheld, document);
+        : itemView(
+            current.posts[0],
+            revision,
+            erased,
+            withheld,
+            document,
+            !!exactBody || !!(opening && 'membership' in opening),
+          );
     if (!item) return null;
     if (captureBodyBytes && item.availability === 'available' && revision.body)
       observeBodyBytes?.(revision.body.byteLength);
@@ -2474,6 +2481,7 @@ function itemView(
   erased: boolean,
   withheld = false,
   document?: ReturnType<typeof readingDocument>,
+  canonicalBody = false,
 ): ItemView | WithheldPostEntry | null {
   const metadata = {
     id: post.id,
@@ -2504,7 +2512,11 @@ function itemView(
   if (revision.availability !== 'available' || (!revision.body && !document?.body)) return null;
   const sha256 = revision.sha256.toString('hex');
   if (document && document.digest !== sha256) return null;
-  const body: AvailablePayload['body'] = document?.body ?? JSON.parse(revision.body!.toString('utf8'));
+  // Keep cold normalization and digest validation outside the Post checkout.
+  // Only exact chapter reads need a canonical representation after disclosure.
+  const text = document?.body ? undefined : revision.body!.toString('utf8');
+  const body: AvailablePayload['body'] =
+    document?.body ?? (canonicalBody ? recentCanonicalDocument(text!) : undefined) ?? JSON.parse(text!);
   if (document && !document.body && document.documents.size < publishedPageLimit)
     document.documents.set(document.key, body);
   return { ...metadata, body, sha256, availability: 'available' };

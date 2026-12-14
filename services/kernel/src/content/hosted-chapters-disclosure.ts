@@ -1,7 +1,5 @@
-import { createHash } from 'node:crypto';
-import { serializeDocument } from '@rezics/document';
 import type { ReadContext } from './model.ts';
-import { MAX_DOCUMENT_BYTES } from './document.ts';
+import { verifiedPostBytes } from './document.ts';
 import {
   ContentNotFoundError,
   readPost,
@@ -105,9 +103,8 @@ export async function prepareHostedTarget(deps: HostedDependencies, target: Host
     const post = opened.value;
     if (post?.availability !== 'available' || !matches(post, target) || !observation.current) return null;
     const retained = observation.current;
-    const bytes = Buffer.from(serializeDocument(post.body), 'utf8');
-    if (bytes.length > MAX_DOCUMENT_BYTES || createHash('sha256').update(bytes).digest('hex') !== target.sha256)
-      return null;
+    const bytes = verifiedPostBytes(post.body, target.sha256);
+    if (!bytes) return null;
     return {
       async final() {
         try {

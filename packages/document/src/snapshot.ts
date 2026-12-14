@@ -454,6 +454,9 @@ const recentTexts = new Map<string, DocumentSnapshot>();
 /** RFC 8785 JSON after model normalization. Frozen blocks can reuse their canonical text. */
 export function serializeDocument(snapshot: DocumentSnapshot): string {
   const normalized = normalizeDocument(snapshot);
+  // A recent canonical read returned this exact frozen snapshot. Reuse the
+  // text without retaining another copy or trusting a caller's object.
+  if (normalized === snapshot) for (const [text, known] of recentTexts) if (known === normalized) return text;
   const content = normalized.doc.content!.map((block) => {
     const cached = serializedBlocks.get(block);
     if (cached !== undefined) return cached;
@@ -468,6 +471,25 @@ export function serializeDocument(snapshot: DocumentSnapshot): string {
   recentTexts.set(text, normalized);
   if (recentTexts.size > 8) recentTexts.delete(recentTexts.keys().next().value!);
   return text;
+}
+
+/** Match the entire storage text. A miss gives no evidence about validity. */
+export function recentCanonicalDocument(value: string): DocumentSnapshot | undefined {
+  return recentTexts.get(value);
+}
+
+/** Only exact canonical storage may use a frozen snapshot as its byte witness. */
+export function parseCanonicalStoredDocument(value: string): DocumentSnapshot | null {
+  const recent = recentTexts.get(value);
+  if (recent) return recent;
+  try {
+    // Normalization performs the schema and cross-block checks. Avoid a
+    // separate validation pass over the same newly parsed document.
+    const normalized = normalizeDocument(JSON.parse(value));
+    return serializeDocument(normalized) === value ? normalized : null;
+  } catch {
+    return null;
+  }
 }
 
 /** For application-owned draft storage only. Authored JSON text must remain ordinary text. */

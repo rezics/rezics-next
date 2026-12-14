@@ -48,6 +48,12 @@ translation in REZICS, follow a note to the original, compare the wording and ci
 passage in a discussion. A reader with a print copy can join that same discussion. The
 translation, the original, the note and the claim about them each have a place here.
 
+A writer publishes an essay as a Post. Two editors include the same revision in different
+Books, one as a preface and one halfway through a collection. Each editor names and places
+the chapter and can choose a translation. The essay keeps its author and revision history.
+A correction can reach one edition while the other keeps its original citation. The shared
+content and the two editorial decisions are all knowledge worth preserving.
+
 ## One centre of knowledge
 
 REZICS connects the work, the people around it and what they know. A platform listing is

@@ -1,8 +1,7 @@
-import { createHash } from 'node:crypto';
 import { canonicalLanguageKey } from '@rezics/definitions/language';
-import { parseDocument, serializeDocument } from '@rezics/document';
 import type { AccessClient } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
+import { readCanonicalBody } from './document.ts';
 import { MAX_DOCUMENT_BYTES } from './document-limits.ts';
 import { readHostedLanguageBinding } from './hosted-chapter-language-store.ts';
 import {
@@ -249,15 +248,9 @@ async function chapterBody(client: AccessClient, target: HostedDocumentTarget, p
 }
 
 export function verifiedManuscriptBody(bytes: Buffer, sha256: string) {
-  if (!bytes || bytes.length > MAX_DOCUMENT_BYTES || createHash('sha256').update(bytes).digest('hex') !== sha256)
-    throw new ContentNotFoundError();
-  try {
-    const document = parseDocument(JSON.parse(bytes.toString('utf8')));
-    if (bytes.equals(Buffer.from(serializeDocument(document), 'utf8'))) return document;
-  } catch {
-    // Invalid serialized documents are unavailable even if their stored digest matches.
-  }
-  throw new ContentNotFoundError();
+  const document = bytes && readCanonicalBody(bytes, sha256);
+  if (!document) throw new ContentNotFoundError();
+  return document;
 }
 
 type Purpose =

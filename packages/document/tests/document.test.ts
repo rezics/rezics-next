@@ -13,13 +13,13 @@ import {
   hasDocumentContent,
   normalizeDocument,
   parseDocument,
+  parseCanonicalStoredDocument,
   parseStoredDocument,
   serializeDocument,
   schemaForProfile,
   withDocumentIds,
   type DocumentNode,
   type DocumentSnapshot,
-  type JsonValue,
 } from '../src/index.ts';
 import { DOCUMENT_TABLE_MAP_CELL_BUDGET, tableMapFitsBudget } from '../src/table-map-budget.ts';
 
@@ -254,6 +254,19 @@ test('rich markup, ruby, nested lists and table cells retain IDs and base text',
   expect(documentParagraphs(normalized)[0]).toEqual({ id: 'heading', text: '漢字😀' });
   expect(parseStoredDocument(serializeDocument(normalized))).toEqual(normalized);
   expect(checkDocument({ ...value, profile: 'text' })).toBe(false);
+});
+
+test('canonical storage reuses only validated exact text and checks cold and changed inputs', () => {
+  const text = serializeDocument(fromPlainText('作品 🎵'));
+  for (let i = 0; i < 10; i++) serializeDocument(fromPlainText(String(i)));
+  const cold = parseCanonicalStoredDocument(text);
+  expect(cold).not.toBeNull();
+  expect(Object.isFrozen(cold!.doc.content![0])).toBe(true);
+  expect(parseCanonicalStoredDocument(text)).toBe(cold);
+  expect(serializeDocument(cold!)).toBe(text);
+  expect(parseCanonicalStoredDocument(' ' + text)).toBeNull();
+  expect(parseCanonicalStoredDocument(text.replace('paragraph', 'unknownNode'))).toBeNull();
+  expect(parseCanonicalStoredDocument('{')).toBeNull();
 });
 
 test('opaque components preserve arbitrary JSON and count as content without text', () => {

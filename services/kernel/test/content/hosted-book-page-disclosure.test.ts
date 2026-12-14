@@ -109,12 +109,9 @@ test('published private selections appear in pages under their own consent and r
   expect(bodyProbes(openingStart)).toHaveLength(1);
 
   expect((await get(`/v1/posts/${f.targetA.postId}`)).status).toBe(404);
-  const otherBook = await f.native.call(
-    'GET',
-    `/v1/hostedCatalogues/${f.other.catalogueId}/occurrences/${f.other.occurrenceId}?kind=publication&revisionId=${f.other.publicationId}`,
-    undefined,
-    { anonymous: true },
-  );
+  const otherPath = `/v1/hostedCatalogues/${f.other.catalogueId}/occurrences/${f.other.occurrenceId}?kind=publication&revisionId=${f.other.publicationId}`;
+  const otherBook = await get(otherPath);
+  expect(otherBook.value.document).toBeNull();
   expect(otherBook.value.occurrence).toEqual({
     occurrenceId: f.other.occurrenceId,
     parentId: null,
@@ -122,6 +119,20 @@ test('published private selections appear in pages under their own consent and r
     kind: 'chapter',
     availability: 'unavailable',
   });
+
+  // A warm document can serve two Books. Neither the title nor consent travels with it.
+  const secondConsent = await f.other.issueConsent();
+  expect(secondConsent.value.disclosureId).not.toBe(f.disclosureId);
+  const shared = await get(otherPath);
+  expect(shared.status).toBe(200);
+  expect(shared.value.occurrence).toMatchObject({
+    occurrenceId: f.other.occurrenceId,
+    title: f.other.title,
+    target: f.targetA,
+    availability: 'available',
+  });
+  expect(shared.value.document).toEqual(opening.value.document);
+  expect((await get(`/v1/posts/${f.targetA.postId}`)).status).toBe(404);
 
   const movedPublicationId = await f.moveDraftAndPublish();
   const movedPageStart = observer.records.length;
@@ -193,7 +204,13 @@ test('published private selections appear in pages under their own consent and r
   expect(afterRevocation.value.items[0]).toMatchObject({ occurrenceId: unavailable!.occurrenceId, position: 2 });
   expect(afterRevocation.value.items[0]).not.toHaveProperty('title');
   expect(afterRevocation.value.nextCursor).toBeNull();
+  expect(bodyProbes(progressStart)).toHaveLength(0);
 
+  const revoked = await get(occurrencePath(first!.occurrenceId, f.publicationId));
+  expect(revoked.value.document).toBeNull();
+  expect((await get(otherPath)).value.document).toEqual(opening.value.document);
+
+  const restrictionStart = observer.records.length;
   await f.reissueConsent();
   await f.hardRestrict(f.targetA);
   const restrictedFirst = await get(childrenPath(f.publicationId, 1));
@@ -217,5 +234,6 @@ test('published private selections appear in pages under their own consent and r
   const afterRestriction = await get(childrenPath(f.publicationId, 1, restrictedDuplicate.value.nextCursor));
   expect(afterRestriction.value.items[0]).toMatchObject({ occurrenceId: unavailable!.occurrenceId, position: 2 });
   expect(afterRestriction.value.nextCursor).toBeNull();
-  expect(bodyProbes(progressStart)).toHaveLength(0);
+  expect((await get(otherPath)).value.document).toBeNull();
+  expect(bodyProbes(restrictionStart)).toHaveLength(0);
 });

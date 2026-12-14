@@ -1,8 +1,10 @@
+import { isUtf8 } from 'node:buffer';
 import { createHash } from 'node:crypto';
 import spdxLicenseIds from 'spdx-license-ids';
 import {
   documentText,
   normalizeDocument,
+  parseCanonicalStoredDocument,
   parseDocument,
   serializeDocument,
   type DocumentSnapshot,
@@ -11,6 +13,21 @@ import { routeOf } from '../route/route.ts';
 import { MAX_DOCUMENT_BYTES } from './document-limits.ts';
 
 export { MAX_DOCUMENT_BYTES } from './document-limits.ts';
+
+function matchesDocumentDigest(bytes: Buffer, digest: string) {
+  return bytes.length <= MAX_DOCUMENT_BYTES && createHash('sha256').update(bytes).digest('hex') === digest;
+}
+
+/** Byte identity is separate from current authority over the selected revision. */
+export function readCanonicalBody(bytes: Buffer, digest: string) {
+  if (!matchesDocumentDigest(bytes, digest) || !isUtf8(bytes)) return null;
+  return parseCanonicalStoredDocument(bytes.toString('utf8'));
+}
+
+export function verifiedPostBytes(body: DocumentSnapshot, digest: string) {
+  const bytes = Buffer.from(serializeDocument(body), 'utf8');
+  return matchesDocumentDigest(bytes, digest) ? bytes : null;
+}
 
 const licenseIds = new Set(spdxLicenseIds);
 const licenseReference = /^LicenseRef-[A-Za-z0-9.-]+$/;

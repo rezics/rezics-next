@@ -1,5 +1,3 @@
-import { createHash } from 'node:crypto';
-import { serializeDocument } from '@rezics/document';
 import type { AccessClient } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import { ContentNotFoundError } from './commands.ts';
@@ -21,7 +19,7 @@ import {
 import { prepareManuscriptTarget } from './manuscript-disclosure.ts';
 import { sameHostedTarget } from './hosted-target.ts';
 import type { HostedChapterTarget, HostedDependencies, HostedPostTarget } from './hosted-chapters-model.ts';
-import { MAX_DOCUMENT_BYTES } from './document.ts';
+import { verifiedPostBytes } from './document.ts';
 import { prepareHostedTarget, prepareHostedTargetMetadata } from './hosted-chapters-disclosure.ts';
 
 export type HostedBookTargetDocument = Readonly<{
@@ -38,22 +36,24 @@ export type HostedPostConsents = Map<HostedPostTarget, { disclosureId: string; a
 
 /** Recheck the immutable disclosure IDs in the catalogue's closing snapshot.
  * Revoking and issuing again cannot replace a selected occurrence's proof. */
-export async function closeHostedPostConsents(
-  client: AccessClient,
-  catalogueId: string,
-  consents: HostedPostConsents,
-) {
+export async function closeHostedPostConsents(client: AccessClient, catalogueId: string, consents: HostedPostConsents) {
   const withheld = new Set<HostedPostTarget>();
   const anchors: AnchoredPosition[] = [];
   if (!consents.size) return { withheld, anchors };
   const entries = [...consents.values()];
-  const homes = await readContentAnchors(client, [...new Set(entries.map(({ anchor }) => anchor.partition.partitionNo))]);
+  const homes = await readContentAnchors(client, [
+    ...new Set(entries.map(({ anchor }) => anchor.partition.partitionNo)),
+  ]);
   const current = await client.query<{ disclosure_id: string }>(
     `SELECT d.disclosure_id
        FROM unnest($1::integer[], $2::uuid[]) AS selected(route, disclosure_id)
        JOIN content.revision_disclosure d USING (route, disclosure_id)
       WHERE d.catalogue_id = $3 AND d.revoked_at IS NULL`,
-    [entries.map(({ disclosureId }) => routeOf(disclosureId)), entries.map(({ disclosureId }) => disclosureId), catalogueId],
+    [
+      entries.map(({ disclosureId }) => routeOf(disclosureId)),
+      entries.map(({ disclosureId }) => disclosureId),
+      catalogueId,
+    ],
   );
   const issued = new Set(current.rows.map((row) => row.disclosure_id));
   for (const [target, { anchor, disclosureId }] of consents) {
@@ -182,9 +182,8 @@ export async function readHostedBookTarget(
       !post.body
     )
       return null;
-    const bytes = Buffer.from(serializeDocument(post.body), 'utf8');
-    if (bytes.length > MAX_DOCUMENT_BYTES || createHash('sha256').update(bytes).digest('hex') !== target.sha256)
-      return null;
+    const bytes = verifiedPostBytes(post.body, target.sha256);
+    if (!bytes) return null;
     consents?.set(target, { disclosureId: gate.observation.disclosureId, anchor: disclosed.anchor });
     return {
       anchor: disclosed.anchor,

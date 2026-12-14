@@ -196,15 +196,10 @@ export async function hostedBookPageDisclosureFixture() {
     { occurrenceId: newId(route), title: 'Unconsented chapter', target: targetB },
   ];
   const initial = await createBook(base.catalogueId, base.threadId, originalItems);
-  async function issueConsent() {
+  async function issueConsent(catalogueId = base.catalogueId) {
     const context = commandContext();
     const actor = await native.authenticate('author', context.deadline);
-    return issueRevisionDisclosure(
-      contentDependencies,
-      actor,
-      { catalogueId: base.catalogueId, target: targetA },
-      context,
-    );
+    return issueRevisionDisclosure(contentDependencies, actor, { catalogueId, target: targetA }, context);
   }
   const consent = await issueConsent();
 
@@ -231,6 +226,8 @@ export async function hostedBookPageDisclosureFixture() {
       catalogueId: otherCatalogue.firstPost.id,
       publicationId: other.publicationId,
       occurrenceId: otherItem.occurrenceId,
+      title: otherItem.title,
+      issueConsent: () => issueConsent(otherCatalogue.firstPost.id),
     },
     disclosureId: consent.value.disclosureId,
     async moveDraftAndPublish() {
