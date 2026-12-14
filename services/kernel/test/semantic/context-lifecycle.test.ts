@@ -163,6 +163,9 @@ test('Context settings and extension reads and writes respect deletion, restorat
   const selected = await proposal(subject);
   await fixture.accept(selected);
   await fixture.adopt(selected, null);
+  // This fixture has no background relay. Publish the original relation
+  // coverage before comparing the two sides of Context deletion.
+  await fixture.caughtUp(subject);
   const paths = readPaths(context, subject);
   for (const path of paths) status(await call('GET', path, 'owner'), 200);
   expect(snapshot.defaults).toEqual({ 'schema:url': 'suppress' });
@@ -250,6 +253,7 @@ test('Context restoration preserves current adoption, subject visibility and can
     ).rows;
   const priorDecisions = await decisions();
   const before = await fixture.revisions(record.subject);
+  await fixture.caughtUp(record.subject);
   status(await call('DELETE', `/v1/contexts/${context}`, 'owner'), 200);
   status(
     await call('POST', `${path(replaced)}:takedown`, 'platform', {

@@ -1667,7 +1667,7 @@ async function readSubjectNative(
   summaries: SubjectReadOptions & { deferSourceRecords?: true; shareCoverlessReference?: true } = {},
 ): Promise<{
   result: SubjectReadResult;
-  observedRevisionRelease?: { digest: string; release: Release };
+  observedRevisionRelease: { digest: string; release: Release };
   sourceDisclosure?: SubjectSourceDisclosure;
   coverlessReference?: CoverlessBookReference;
 } | null> {
@@ -2409,9 +2409,7 @@ async function readSubjectNative(
   }
   return {
     ...(coverlessReference && { coverlessReference }),
-    ...((context === GLOBAL_SUBJECT_CONTEXT || layerDigest === rows[0]!.release) && {
-      observedRevisionRelease: { digest: layerDigest, release },
-    }),
+    observedRevisionRelease: { digest: layerDigest, release },
     ...(publicDetail && importedSources.length
       ? {
           sourceDisclosure: {
@@ -2733,15 +2731,12 @@ async function readAdmittedSubjectPage(
   if (!read) return { kind: 'not-found' };
   const { result } = read;
 
-  // The holder proves Global and any Context that uses its exact stored release.
-  // A newly composed Context digest still needs its registered release observation.
-  const release =
-    read.observedRevisionRelease?.digest === result.subject.release
-      ? read.observedRevisionRelease.release
-      : await ports.readRelease(pool, result.subject.release);
-  if (!release) throw new Error('Subject revision release is missing');
+  // The holder interpreted the facts with this exact layer. A read can compose
+  // a private extension without any write having registered its digest.
+  const { digest, release } = read.observedRevisionRelease;
+  if (digest !== result.subject.release) throw new Error('Subject revision release changed during composition');
   const { propertyIds, readableIds } = prepareReferences(result.subject);
-  const observedReferences = reuseSnapshotEvidence && read.observedRevisionRelease?.digest === result.subject.release;
+  const observedReferences = reuseSnapshotEvidence;
   const includeSummaries =
     observedReferences &&
     result.subject.type === 'schema:Book' &&
