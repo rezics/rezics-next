@@ -9,19 +9,32 @@ type Visit = {
   closed: boolean;
   intervals: QueryIntervals;
   groups: Map<string, number>;
+  operations: Map<string, number>;
 };
 
 // A group describes the first matching SQL template. Never retain SQL, operands or identifiers.
-function group(input: unknown) {
-  const text =
-    typeof input === 'string' ? input : input && typeof input === 'object' && 'text' in input ? input.text : null;
-  if (typeof text !== 'string') return 'other';
+function group(text: string) {
   if (/^\s*(?:BEGIN|COMMIT|ROLLBACK|SET|SAVEPOINT|RELEASE)\b/i.test(text)) return 'transaction';
   return (
     /\b(access|account|auth|content|reaction|semantic|route|rating|community|realm|presentation|identity|taxonomy|social)\./i
       .exec(text)?.[1]
       ?.toLowerCase() ?? 'other'
   );
+}
+
+// One fixed label per dispatch. A join contributes only its first recognised relation.
+// Keep control and clock reads visible even when they name no application schema.
+function operation(text: string) {
+  const control = /^\s*(BEGIN|COMMIT|ROLLBACK|SET|SAVEPOINT|RELEASE)\b/i.exec(text);
+  if (control) return control[1]!.toLowerCase();
+  const relation =
+    /\b(core\.partition|access\.(?:account|erasure|membership|resource_role_grant|resource_grant|role|session|lifecycle_coordination)|community\.(?:realm|realm_revision|ban|membership)|content\.(?:post|thread|revision|publication_policy|reaction|watch|board)|semantic\.(?:subject|revision|fact|candidate|redirect|adoption|outbound_link|inbound_link|retraction|record_lifecycle|statement_disclosure|hidden_candidate))\b/i.exec(
+      text,
+    );
+  if (relation) return relation[1]!.toLowerCase();
+  if (/\b(?:clock_timestamp|statement_timestamp|transaction_timestamp|now)\s*\(/i.test(text)) return 'clock';
+  if (/\bset_config\s*\(/i.test(text)) return 'settings';
+  return 'unclassified';
 }
 
 /** Integrate pg dispatch to settlement once over overlapping branches of the same HTTP read. */
@@ -64,6 +77,9 @@ function summary(rows: Visit[]) {
     return [at(0.5), at(0.95)];
   }
   const totals = new Map<string, number>();
+  const operations = new Map<string, number>();
+  for (const row of complete)
+    for (const [key, count] of row.operations) operations.set(key, (operations.get(key) ?? 0) + count);
   for (const { groups } of complete) for (const [key, count] of groups) totals.set(key, (totals.get(key) ?? 0) + count);
   // Preserve the pairing. Subtracting independent percentiles can price a visit
   // that never occurred. Unknown or failed responses never become successes.
@@ -89,6 +105,7 @@ function summary(rows: Visit[]) {
     runs: sizes((r) => r.intervals.runs),
     peak: sizes((r) => r.intervals.peak),
     groups: Object.fromEntries(totals),
+    operations: Object.fromEntries(operations),
   };
 }
 
@@ -101,7 +118,16 @@ export function observeProductReads() {
     client.query = ((...args: unknown[]) => {
       const row = current.getStore();
       if (!row || row.closed) return Reflect.apply(query, client, args);
-      const key = group(args[0]);
+      const input = args[0];
+      const text =
+        typeof input === 'string'
+          ? input
+          : input && typeof input === 'object' && 'text' in input && typeof input.text === 'string'
+            ? input.text
+            : '';
+      const key = group(text);
+      const label = operation(text);
+      row.operations.set(label, (row.operations.get(label) ?? 0) + 1);
       row.groups.set(key, (row.groups.get(key) ?? 0) + 1);
       const end = row.intervals.begin(performance.now());
       try {
@@ -140,6 +166,7 @@ export function observeProductReads() {
           closed: false,
           intervals: new QueryIntervals(),
           groups: new Map(),
+          operations: new Map(),
         };
         rows.push(visit);
         try {
