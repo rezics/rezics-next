@@ -1,0 +1,374 @@
+import { createHash, randomUUID } from 'node:crypto';
+import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
+import { captureBookJourneyFixture } from './book-journey-fixture.mjs';
+import { cut, proveFreshBirths, readMixedAcks } from './mixed-create-receipts.mjs';
+import { capturePublicationBirths } from './mixed-publication-births.mjs';
+import { targets } from './product-publication.mjs';
+import { publicationObserver } from './book-publication-observer.mjs';
+
+const sql = (name) => readFileSync(new URL('./' + name + '.sql', import.meta.url), 'utf8');
+const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
+
+// Keep normalized SQL, raw parameters and bodies inside the disposable database. A profile
+// exports only counters, query identifiers and references to catalogued objects.
+async function statementCosts(pool) {
+  const relations = new Set(
+    (
+      await pool.query(
+        "SELECT schemaname||'.'||relname AS name FROM pg_stat_user_tables WHERE schemaname NOT LIKE 'pg_%'",
+      )
+    ).rows.map(({ name }) => name),
+  );
+  const {
+    rows: [info],
+  } = await pool.query('SELECT dealloc, stats_reset FROM pg_stat_statements_info');
+  const { rows: procedures } = await pool.query(
+    `SELECT schemaname||'.'||funcname AS name,funcid,calls::float8,total_time,self_time
+       FROM pg_stat_user_functions WHERE calls>0`,
+  );
+  const known = new Set(procedures.map(({ name }) => name));
+  const { rows } = await pool.query(`SELECT queryid::text AS id, userid, toplevel, plans::float8,
+    total_plan_time AS planning, calls::float8, total_exec_time AS execution, rows::float8,
+    shared_blks_hit::float8 AS hits, shared_blks_read::float8 AS reads,
+    shared_blks_dirtied::float8 AS dirtied, shared_blk_read_time,shared_blk_write_time,
+    wal_bytes::float8 AS wal,jit_functions::float8 AS jit,
+    generic_plan_calls::float8 AS generic, custom_plan_calls::float8 AS custom, query
+    FROM pg_stat_statements WHERE dbid=(SELECT oid FROM pg_database WHERE datname=current_database())`);
+  return {
+    info,
+    procedures,
+    queries: rows.map(({ query, ...row }) => {
+      const names = (query ?? '').replaceAll('"', '').match(/\b[a-z_]+\.[a-z0-9_]+\b/g) ?? [];
+      const verb = /^\s*(SELECT|UPDATE|INSERT|DELETE|WITH|COMMIT|BEGIN|ROLLBACK|SET|COPY|SAVEPOINT|RELEASE)\b/i
+        .exec(query)?.[1]
+        .toUpperCase();
+      return {
+        ...row,
+        verb: verb ?? 'OTHER',
+        relations: [...new Set(names.filter((name) => relations.has(name)))].slice(0, 8),
+        procedures: [...new Set(names.filter((name) => known.has(name)))].slice(0, 8),
+      };
+    }),
+  };
+}
+
+async function backlog(pool, lanes) {
+  const { rows } = await pool.query(
+    `WITH owners AS (
+    SELECT lane, consumer FROM unnest($1::text[], $2::text[]) AS x(lane,consumer)
+  ), pending AS MATERIALIZED (
+    SELECT o.lane, h.partition_no, h.position, coalesce(c.position,0) AS through
+    FROM owners o CROSS JOIN core.partition h
+    LEFT JOIN core.consumer_checkpoint c ON c.consumer=o.consumer AND c.partition_no=h.partition_no
+      AND (c.epoch=h.epoch OR c.position=0)
+    WHERE h.position>coalesce(c.position,0)
+  )
+  SELECT x.lane,count(p.partition_no)::integer AS homes, coalesce(sum(p.position-p.through),0)::float8 AS pending,
+    (count(p.partition_no)-count(e.recorded_at))::integer AS missing,
+    (1000*extract(epoch FROM statement_timestamp()-min(e.recorded_at)))::float8 AS oldest
+  FROM owners x LEFT JOIN pending p USING(lane)
+  LEFT JOIN core.outbox e ON (e.partition_no,e.position,e.event_seq)=(p.partition_no,p.through+1,0)
+  GROUP BY x.lane ORDER BY x.lane`,
+    [Object.keys(lanes), Object.values(lanes).map((l) => l.consumer)],
+  );
+  return rows;
+}
+
+async function snapshot(pool, capture, fn) {
+  const db = await pool.connect();
+  try {
+    await db.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    const point = await cut(db, capture);
+    const result = fn ? await fn(db, point) : point;
+    await db.query('COMMIT');
+    return result;
+  } catch (error) {
+    await db.query('ROLLBACK');
+    throw error;
+  } finally {
+    db.release();
+  }
+}
+
+export async function nativeCapacity({
+  root,
+  output,
+  search,
+  scratch,
+  pool,
+  origin,
+  reference: priorReference,
+  prefix,
+  expected,
+  rate,
+  seconds,
+  listeners,
+  run,
+  pid,
+  settings,
+}) {
+  const consumers = await import('../../services/kernel/src/search/consumer-name.ts');
+  const capture = 'book-' + randomUUID();
+  const path = join(output, capture);
+  mkdirSync(path, { recursive: true, mode: 0o700 });
+  const record = (name, data) => writeFileSync(join(path, name + '.json'), JSON.stringify(data), { mode: 0o600 });
+  const reference = priorReference ?? JSON.stringify(await captureBookJourneyFixture(origin, expected));
+  const file = join(scratch, 'books.json');
+  writeFileSync(file, reference);
+  const reportFile = join(scratch, run + '-issuer.json');
+  const logFile = join(scratch, run + '-issuer.log');
+  const lanes = await targets(pool, prefix, consumers);
+  if (!lanes.subject || !lanes.discovery) throw new Error('Missing active publication');
+  const monitored = {
+    ...lanes,
+    effects: { consumer: 'effects' },
+    links: { consumer: 'semantic_links' },
+    page: { consumer: 'semantic_subject_page_publication' },
+  };
+  const samples = [];
+  let observer;
+  const statements = process.env.KERNEL_CHECK_STATEMENTS === '1';
+  const writeOnly = process.env.REZICS_CAPACITY_WRITES === '1';
+  if (statements) await pool.query('CREATE EXTENSION IF NOT EXISTS pg_stat_statements');
+  async function prices(name) {
+    const sql = statements ? await statementCosts(pool) : undefined;
+    const { rows } =
+      await pool.query(`SELECT schemaname,relname,seq_scan,seq_tup_read,idx_scan,idx_tup_fetch,n_tup_ins,n_tup_upd,n_tup_del,n_tup_hot_upd
+      FROM pg_stat_user_tables
+      WHERE coalesce(idx_scan,0) + seq_scan + n_tup_ins + n_tup_upd + n_tup_del > 0`);
+    const effects = await pool.query(`SELECT h.consumer, e.type, h.state, count(*)::integer AS count
+      FROM core.history_event_consumer h JOIN core.outbox e USING(partition_no,position,event_seq)
+      GROUP BY h.consumer, e.type, h.state`);
+    const workflows =
+      await pool.query(`SELECT coalesce(h.consumer, s.name) AS owner, s.status, count(*)::integer AS count
+      FROM dbos.workflow_status s LEFT JOIN core.history_event_consumer h ON h.workflow_id=s.workflow_uuid
+      GROUP BY coalesce(h.consumer, s.name), s.status`);
+    const health = await pool.query(`SELECT ready,members,
+      (1000*extract(epoch FROM statement_timestamp()-sampled_at))::float8 AS age,
+      (1000*extract(epoch FROM statement_timestamp()-oldest_pending_at))::float8 AS oldest,
+      (SELECT count(*)::int FROM library.follow_count_partition) AS installed,
+      (SELECT count(*)::int FROM library.follow_count_health WHERE node>=273 AND sampled_at IS NOT NULL) AS sampled
+      FROM library.follow_count_health WHERE node=0`);
+    const changes =
+      await pool.query(`SELECT type,count(*)::integer AS events,count(*) FILTER(WHERE event_seq=0)::integer AS originals
+      FROM core.outbox GROUP BY type`);
+    const checkpoints = await pool.query(
+      `SELECT consumer,sum(position)::text AS positions FROM core.consumer_checkpoint GROUP BY consumer`,
+    );
+    record(name, {
+      tables: rows,
+      changes: changes.rows,
+      checkpoints: checkpoints.rows,
+      effects: effects.rows,
+      jobs: workflows.rows,
+      statements: sql,
+      followCounts: health.rows,
+    });
+  }
+  async function sample() {
+    const time = Date.now();
+    const stat = readFileSync('/proc/' + pid + '/stat', 'utf8')
+      .split(') ')[1]
+      .split(' ');
+    const ticks = Number(stat[11]) + Number(stat[12]);
+    const queues = await backlog(pool, monitored);
+    const {
+      rows: [engine],
+    } = await pool.query(`SELECT xact_commit, xact_rollback, blks_read, blks_hit, tup_returned, tup_fetched,
+      tup_inserted,tup_updated,tup_deleted, temp_bytes, deadlocks,
+      (SELECT wal_bytes FROM pg_stat_wal) AS cluster_wal_bytes,
+      (SELECT count(*)::int FROM dbos.workflow_status WHERE name='effect' AND status IN ('PENDING','ENQUEUED','DELAYED')) AS unfinished,
+      (SELECT count(*)::int FROM dbos.workflow_status WHERE name='effect' AND status NOT IN ('PENDING','ENQUEUED','DELAYED','SUCCESS')) AS failed,
+      (SELECT count(*)::int FROM semantic.partition_subjects WHERE canonical_announcement_pending) AS canonical,
+      (SELECT count(*)::int FROM semantic.partition_subjects WHERE canonical_delivery_pending) AS undelivered,
+      (SELECT count(*)::int FROM pg_stat_activity WHERE datname=current_database() AND state='active') AS active
+      FROM pg_stat_database WHERE datname=current_database()`);
+    const publication = await observer?.sample();
+    samples.push({ time, ticks, queues, engine, publication, cost: Date.now() - time });
+  }
+  await prices('tables-before');
+  await sample();
+  const before = await snapshot(pool, capture);
+  observer = await publicationObserver({ pool, search, prefix, consumers, before, lanes });
+  console.info('Capacity offer', { rate, seconds, listeners });
+  let sampling;
+  let error;
+  const timer = setInterval(() => {
+    if (!sampling && !error)
+      sampling = sample()
+        .catch((e) => {
+          error = e;
+        })
+        .finally(() => {
+          sampling = undefined;
+        });
+  }, 1000);
+  let status;
+  try {
+    const issuer = Bun.spawn(
+      [
+        join(scratch, 'k6'),
+        'run',
+        '--quiet',
+        '--no-usage-report',
+        '--log-format=json',
+        join(root, 'scripts/performance/mixed-api.js'),
+      ],
+      {
+        env: {
+          PATH: process.env.PATH,
+          KERNEL_URL: origin,
+          MIXED_FIXTURE: join(scratch, 'actors.json'),
+          MIXED_PROFILE: writeOnly ? 'create-only' : 'book-journey',
+          MIXED_BOOK_JOURNEY_FIXTURE: file,
+          MIXED_BOOK_JOURNEY_SHA256: digest(reference),
+          MIXED_READY_MS: '60000',
+          MIXED_FRESHNESS_MS: '15000',
+          MIXED_SCHEDULE_TRACE: '1',
+          ...(process.env.REZICS_CAPACITY_COSTS === '1' && { MIXED_DIAGNOSTIC_STEPS: '1' }),
+          MIXED_RATE: String(rate),
+          MIXED_SECONDS: String(seconds),
+          MIXED_VUS: '400',
+          MIXED_RUN_ID: run,
+          MIXED_ACK_CAPTURE_ID: capture,
+          MIXED_REPORT: reportFile,
+          ...(!writeOnly && rate >= 1000 && { MIXED_MIN_RPS: '1000' }),
+        },
+        stdin: 'ignore',
+        stdout: Bun.file(join(scratch, 'issuer.out')),
+        stderr: Bun.file(logFile),
+      },
+    );
+    status = await issuer.exited;
+  } finally {
+    clearInterval(timer);
+    await sampling;
+  }
+  await sample();
+  record('samples', samples);
+  await prices('tables-closed');
+  const report = await Bun.file(reportFile)
+    .json()
+    .catch(() => null);
+  const log = readFileSync(logFile, 'utf8');
+  if (!report?.windowStartMs) {
+    const failure = log.includes('Setup Book visibility failed')
+      ? 'publication'
+      : log.includes('Setup subject creation failed')
+        ? 'create'
+        : 'initialization';
+    throw new Error('Capacity issuer failed ' + failure + ' at ' + status);
+  }
+  record('report', report);
+  const steps = new Map();
+  const tag = 'Mixed Scheduled Outcome ';
+  for (const line of log.split('\n')) {
+    if (!line.includes(tag)) continue;
+    const message = JSON.parse(line).msg;
+    if (!message.startsWith(tag)) continue;
+    const turn = JSON.parse(message.slice(tag.length));
+    for (const { step, status, code, correct, startedAtMs, finishedAtMs } of turn.steps) {
+      const key = [step, status, code, correct].join('/');
+      const entry = steps.get(key) ?? { count: 0, totalMs: 0, worstMs: 0 };
+      entry.count++;
+      entry.totalMs += finishedAtMs - startedAtMs;
+      entry.worstMs = Math.max(entry.worstMs, finishedAtMs - startedAtMs);
+      steps.set(key, entry);
+    }
+  }
+  record('steps', Object.fromEntries(steps));
+  const brief = {
+    profile: report.profile,
+    status,
+    rate,
+    seconds,
+    listeners,
+    statements,
+    run,
+    scheduled: report.planned,
+    missed: report.missedArrivals,
+    errors: report.failures,
+    throughput: report.successfulRps,
+    operations: Object.fromEntries(
+      Object.entries(report.operations).map(([name, r]) => [
+        name,
+        [r.successfulRps, r.failed, r.successfulLatencyMs?.['p(95)'], r.successfulLatencyMs?.['p(99)']],
+      ]),
+    ),
+    published: report.indexVisibility.observed,
+    probesLost: report.indexVisibility.failed,
+  };
+  console.info('Capacity score', JSON.stringify(brief));
+  if (error) throw error;
+  const acks = readMixedAcks(log, report);
+  const proof = await snapshot(pool, capture, async (db, after) => {
+    const { rows } = await db.query(sql('mixed-create-births'), [JSON.stringify(acks)]);
+    return proveFreshBirths(acks, rows, before, after, report);
+  });
+  const db = await pool.connect();
+  let census;
+  try {
+    census = await capturePublicationBirths(db, before, undefined, sql('mixed-publication-births'));
+  } finally {
+    db.release();
+  }
+  const ids = new Set(census.births.map((b) => b.subjectId));
+  if (proof.births.some((b) => !ids.has(b.subjectId))) throw new Error('Missing durable Book event');
+  const deadline = Date.now() + (writeOnly ? 180000 : 60000);
+  // Child effects can enqueue more native positions after both Search queues hit zero.
+  const settled = (s) =>
+    s.queues.every((q) => q.pending === 0) &&
+    s.engine.unfinished === 0 &&
+    s.engine.undelivered === 0 &&
+    !s.publication?.waiting;
+  let quiet = 0;
+  while (quiet < 2 && Date.now() < deadline) {
+    await Bun.sleep(1000);
+    await sample();
+    quiet = settled(samples.at(-1)) ? quiet + 1 : 0;
+  }
+  const final = await targets(pool, prefix, consumers);
+  const publication = observer?.close(census, 15000);
+  if (publication) record('publication', publication.evidence);
+  const outcome = {
+    ...brief,
+    referenceSha256: digest(reference),
+    settings,
+    durable: proof.durableAckCount,
+    fresh: proof.totalSuccessfulThroughDrain,
+    allBooks: census.bookBirthCount,
+    publication: publication?.grades,
+    withinPublicationDeadline: publication?.complete ?? null,
+    stable: isDeepStrictEqual(lanes, final),
+    drained: quiet === 2 && samples.at(-1).engine.failed === 0,
+    unfinished: samples.at(-1).engine.unfinished,
+    failed: samples.at(-1).engine.failed,
+    closing: samples.at(-1).queues,
+    durableDigest: proof.durableAckCohortSha256,
+    censusDigest: census.bookCohortSha256,
+  };
+  record('samples', samples);
+  record('proof', outcome);
+  await prices('tables-drained');
+  console.info('Capacity audit', JSON.stringify(outcome));
+  return {
+    reference,
+    correct:
+      status === 0 &&
+      (writeOnly
+        ? report.profile === 'create-only' &&
+          report.createStatementsFixtureSha256 === digest(reference) &&
+          report.operations.create.successfulRps >= Math.min(rate, 100)
+        : report.profile === 'book-journey' &&
+          (rate < 1000 ||
+            (report.operations.subject.successfulRps >= 750 &&
+              report.operations.search.successfulRps >= 150 &&
+              report.operations.create.successfulRps >= 100))) &&
+      outcome.stable &&
+      outcome.drained &&
+      outcome.withinPublicationDeadline === true &&
+      outcome.durable === report.operations.create.successfulInWindow,
+  };
+}

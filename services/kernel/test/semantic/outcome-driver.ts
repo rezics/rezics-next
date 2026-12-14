@@ -240,6 +240,7 @@ export type SemanticOutcomeDriver = SemanticDriver & {
     governor: Account;
     runtime: {
       databaseUrl: string;
+      searchPrefix: string;
       routeKey: string;
       sessionKeys: string;
       receiptKeys: string;
@@ -977,6 +978,7 @@ async function startDriver(
         },
         runtime: {
           databaseUrl: kernelUrl,
+          searchPrefix,
           routeKey: Buffer.from(routeKey).toString('base64url'),
           sessionKeys: [...sessionKeys.keys]
             .map(([id, key]) => `${id}:${Buffer.from(key).toString('base64url')}`)

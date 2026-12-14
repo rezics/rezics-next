@@ -1,0 +1,272 @@
+import { expect, test } from 'bun:test';
+import { createHash, randomUUID } from 'node:crypto';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { createOpenSearch } from '../../src/search/opensearch.ts';
+import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import { createSemanticDriver, type SemanticOutcomeDriver } from '../semantic/outcome-driver.ts';
+import { discoveryKey, discoveryStatement } from '../support/released-discovery.ts';
+import { workerTestEnv } from '../support/worker-env.ts';
+import { waitForBookView } from './support/product-restoration.ts';
+import { seedSignedBookPopulation, verifySignedBookPublication } from './support/signed-book-population.ts';
+
+const root = resolve(import.meta.dir, '../../../..');
+const rates = (process.env.REZICS_CAPACITY_RATE ?? '').split(',').map(Number);
+const seconds = Number(process.env.REZICS_CAPACITY_SECONDS ?? 20);
+const listeners = Number(process.env.REZICS_CAPACITY_LISTENERS ?? 1);
+const label = process.env.REZICS_CAPACITY_RUN;
+const population = Number(process.env.REZICS_CAPACITY_POPULATION ?? 0);
+const preparationMs = population ? 4500000 : 720000;
+
+// The rank oracle precedes publication. The same title has three different reasons for exclusion.
+async function seed(driver: SemanticOutcomeDriver) {
+  const subject = async (type: string, en: string, statements = {}) => {
+    const response = await driver.request(
+      'editor',
+      'POST',
+      '/v1/subjects',
+      { type, labels: { en }, statements },
+      discoveryKey(),
+    );
+    if (response.status !== 201) throw new Error('Capacity seed returned HTTP ' + response.status);
+    return (response.body.subject as { id: string }).id;
+  };
+  const tag = await subject('skos:Concept', 'Sea stories');
+  const other = await subject('skos:Concept', 'Mountain stories');
+  const text = '海風航誌';
+  const book = (name: string, concept: string, words?: number) =>
+    subject('schema:Book', name, {
+      'schema:keywords': [discoveryStatement('schema:keywords', concept)],
+      ...(words === undefined
+        ? {}
+        : {
+            'schema:wordCount': [discoveryStatement('schema:wordCount', { amount: '+' + words, unit: '1' })],
+          }),
+    });
+  const winners = [await book(text, tag, 100000), await book(text, tag, 100001)].sort();
+  const detailIds = [
+    ...winners,
+    await book(text, other, 120000),
+    await book(text, tag, 99999),
+    await book(text, tag),
+    await book('山中紀行', tag, 150000),
+  ];
+  for (let i = 0; i < 18; i++) detailIds.push(await book('港灣筆記 ' + (i + 1), other, 100000 + i));
+  return {
+    detailIds: detailIds.sort(),
+    cases: [
+      {
+        text,
+        tag,
+        minimumWordCount: 100000,
+        first: winners.slice(0, 1),
+        second: winners.slice(1),
+        detailEnglishTitle: text,
+      },
+    ],
+  };
+}
+
+test.skipIf(!process.env.REZICS_CAPACITY_RATE)(
+  'durable HTTP Book mix with both active publishers',
+  async () => {
+    if (
+      (label !== undefined && !/^[a-z0-9]{1,24}$/.test(label)) ||
+      !Number.isSafeInteger(population) ||
+      population < 0 ||
+      population > 10000 ||
+      rates.length > 5 ||
+      rates.some((rate) => !Number.isSafeInteger(rate) || rate < 1 || rate > 2500) ||
+      !Number.isSafeInteger(seconds) ||
+      seconds < 5 ||
+      seconds > 120 ||
+      ![1, 2, 4].includes(listeners)
+    )
+      throw new Error('Invalid capacity schedule');
+    const endpoint = process.env.OPENSEARCH_URL;
+    if (!endpoint || process.env.KERNEL_CHECK_DURABLE_DATABASE !== '1')
+      throw new Error('Need durable Kernel check and native OpenSearch');
+    const driver = await createSemanticDriver(undefined, {
+      isolatedAuth: true,
+      linkProjection: 'external',
+      strictCleanup: true,
+    });
+    const { fixtures } = driver;
+    const { runtime, pool } = fixtures;
+    const scratch = mkdtempSync(join(root, '.temp/book-schedule-'));
+    let cli: Bun.Subprocess | undefined;
+    try {
+      const supplied = Bun.file(join(import.meta.dir, 'issuer.k6.gz'));
+      const installed = process.env.REZICS_CAPACITY_ISSUER ?? Bun.which('k6');
+      const binary = (await supplied.exists())
+        ? Bun.gunzipSync(await supplied.bytes())
+        : installed
+          ? await Bun.file(installed).bytes()
+          : undefined;
+      if (!binary) throw new Error('Supply the pinned Linux/amd64 k6 v1.6.1 issuer');
+      if (
+        createHash('sha256').update(binary).digest('hex') !==
+        '0f56b231f3c335f656473a113c8229359eca646fddbcd521e3a0ccd60355fb1f'
+      )
+        throw new Error('Wrong k6 issuer');
+      writeFileSync(join(scratch, 'k6'), binary, { mode: 0o700 });
+      const {
+        rows: [settings],
+      } = await pool.query(
+        `SELECT current_setting('fsync') AS fsync,current_setting('synchronous_commit') AS synchronous_commit,
+          current_setting('full_page_writes') AS full_page_writes,current_setting('shared_buffers') AS shared_buffers,
+          current_setting('max_wal_size') AS max_wal_size,current_setting('work_mem') AS work_mem`,
+      );
+      expect(settings).toEqual({
+        fsync: 'on',
+        synchronous_commit: 'on',
+        full_page_writes: 'on',
+        shared_buffers: process.env.KERNEL_CHECK_CAPACITY_BUFFERS === '1' ? '256MB' : '32MB',
+        max_wal_size: '256MB',
+        work_mem: '8MB',
+      });
+      await fixtures.openFeatures(['search', 'search_advanced']);
+      const expected = await seed(driver);
+      console.info('Capacity seed', expected.detailIds.length);
+      const actors: Awaited<ReturnType<typeof fixtures.person>>[] = [];
+      for (let first = 0; first < 100; first += 6) {
+        actors.push(
+          ...(await Promise.all(
+            Array.from({ length: Math.min(6, 100 - first) }, async (_, i) => {
+              const actor = await fixtures.person('capacitywriter' + (first + i));
+              await fixtures.grantAccount(actor, ['subject:create'], GLOBAL_CONTEXT);
+              return actor;
+            }),
+          )),
+        );
+      }
+      console.info('Capacity writers', actors.length);
+      const extra = population
+        ? await seedSignedBookPopulation(driver, { writers: actors, count: population, keyPrefix: 'background' })
+        : undefined;
+      if (extra) console.info('Capacity background originals', population, extra.writeMs, extra.analyzeMs);
+      await fixtures.startIdentityWorker();
+      const search = createOpenSearch(endpoint);
+      await waitForBookView(runtime.databaseUrl, pool, search, runtime.searchPrefix, preparationMs);
+      const out = join(scratch, 'listener.out');
+      const profile = process.env.REZICS_CAPACITY_PROFILE === '1';
+      const costs = process.env.REZICS_CAPACITY_COSTS === '1';
+      if (costs && (profile || listeners !== 1)) throw new Error('Use one listener for attribution');
+      const output = join(root, '.temp', label ? 'book-capacity-' + label : 'book-capacity');
+      mkdirSync(output, { recursive: true, mode: 0o700 });
+      if (extra) {
+        const { writeMs, analyzeMs, stats } = extra;
+        const proof = await verifySignedBookPublication(pool, search, runtime.searchPrefix, extra.ids);
+        console.info('Capacity indexed originals', proof.confirmed);
+        writeFileSync(
+          join(output, 'population.json'),
+          JSON.stringify({ population, writeMs, analyzeMs, stats, proof }),
+        );
+      }
+      const profiles = join(output, 'profiles');
+      if (profile) mkdirSync(profiles, { recursive: true, mode: 0o700 });
+      cli = Bun.spawn(
+        [
+          process.execPath,
+          ...(profile ? ['--cpu-prof', '--cpu-prof-dir=' + profiles] : []),
+          costs ? join(root, 'scripts/performance/native-listener.mjs') : 'src/server.ts',
+        ],
+        {
+          cwd: resolve(import.meta.dir, '../..'),
+          env: workerTestEnv({
+            ...process.env,
+            DATABASE_URL: runtime.databaseUrl,
+            KERNEL_ROUTE_KEY: runtime.routeKey,
+            KERNEL_SESSION_KEYS: runtime.sessionKeys,
+            KERNEL_RECEIPT_KEYS: runtime.receiptKeys,
+            AUTH_ISSUER: runtime.authIssuer,
+            AUTH_AUDIENCE: runtime.authAudience,
+            AUTH_JWKS_URL: runtime.authJwksUrl,
+            KERNEL_SEARCH_PREFIX: runtime.searchPrefix,
+            KERNEL_WRITE_RATE_SECRET: randomUUID(),
+            KERNEL_HOSTNAME: '127.0.0.1',
+            KERNEL_PORT: '0',
+            KERNEL_HTTP_WORKERS: String(listeners),
+            KERNEL_HTTP_PERMITS: '32',
+            KERNEL_HTTP_POOL_SIZE: '40',
+            KERNEL_HTTP_BEARER_PERMITS: '4',
+            KERNEL_HTTP_HEALTH_PERMITS: '4',
+            KERNEL_NORMAL_QUEUE_LIMIT: '32',
+            KERNEL_POOL_ACQUIRE_TIMEOUT_MS: '200',
+            ...(costs && { REZICS_CAPACITY_COST_FILE: join(output, 'visits.json') }),
+          }),
+          stdin: 'ignore',
+          stdout: Bun.file(out),
+          stderr: Bun.file(join(scratch, 'listener.err')),
+        },
+      );
+      let origin: string | undefined;
+      const deadline = Date.now() + 90000;
+      while (Date.now() < deadline && cli.exitCode === null) {
+        const output = await Bun.file(out)
+          .text()
+          .catch(() => '');
+        origin = /^http:\/\/127\.0\.0\.1:\d+\/$/m.exec(output)?.[0];
+        if (origin) break;
+        await Bun.sleep(100);
+      }
+      if (!origin) throw new Error('No listener ready, exit ' + cli.exitCode);
+      const mod = new URL('../../../../scripts/performance/native-capacity.mjs', import.meta.url);
+      const { nativeCapacity } = await import(mod.href);
+      const failures: number[] = [];
+      let reference: string | undefined;
+      for (const [index, rate] of rates.entries()) {
+        // A series is one evolving population. Retain the original reader oracle and mint
+        // disjoint command keys even if the same rate appears twice.
+        for (const actor of actors) await fixtures.renewCredential(actor, Math.min((seconds + 100) * 1000, 240000));
+        writeFileSync(
+          join(scratch, 'actors.json'),
+          JSON.stringify({ accounts: actors.map(({ accountId, bearer }) => ({ id: accountId, bearer })) }),
+          { mode: 0o600 },
+        );
+        const result = await nativeCapacity({
+          root,
+          output,
+          scratch,
+          pool,
+          search,
+          reference,
+          run: (0x675a381ced87cc6fn + BigInt(index)).toString(16),
+          origin,
+          prefix: runtime.searchPrefix,
+          expected,
+          rate,
+          seconds,
+          listeners,
+          pid: cli.pid,
+          settings,
+        });
+        reference = result.reference;
+        if (!result.correct) failures.push(index);
+      }
+      expect(failures).toEqual([]);
+    } finally {
+      try {
+        if (cli) {
+          cli.kill('SIGTERM');
+          const timeout = setTimeout(() => cli?.kill('SIGKILL'), 30000);
+          try {
+            await cli.exited;
+          } finally {
+            clearTimeout(timeout);
+          }
+        }
+      } finally {
+        try {
+          rmSync(scratch, { recursive: true, force: true });
+        } finally {
+          await driver.close();
+        }
+      }
+    }
+  },
+  preparationMs +
+    330000 +
+    Math.max(0, rates.length - 1) * 280000 +
+    (process.env.REZICS_CAPACITY_WRITES === '1' ? rates.length * 120000 : 0),
+);

@@ -1,11 +1,11 @@
--- Examine only the original Book in its current home. No all-catalogue backlog estimate.
+-- Examine only the addressed original Books in their current homes.
 WITH target AS (
-  SELECT $1::text AS prefix,$2::integer AS home,$3::integer AS epoch,$4::bigint AS birth,
-    $5::uuid AS id,$6::integer AS route,$7::text AS subject_index,$8::text AS subject_uuid,
-    $9::text AS subject_consumer,$10::bigint AS discovery_generation,
-    $11::text AS discovery_uuid,$12::uuid AS allocation,$13::text AS discovery_consumer
+  SELECT $1::text AS prefix,r.*,$3::text AS subject_index,$4::text AS subject_uuid,
+    $5::text AS subject_consumer,$6::bigint AS discovery_generation,
+    $7::text AS discovery_uuid,$8::uuid AS allocation,$9::text AS discovery_consumer
+    FROM jsonb_to_recordset($2::jsonb) r(home integer,epoch integer,birth bigint,id uuid,route integer)
 )
-SELECT p.lane,p.settled IS TRUE AS settled,
+SELECT t.id::text AS id,h.position::text AS head,p.lane,p.settled IS TRUE AS settled,
   (c.epoch=t.epoch AND c.position BETWEEN t.birth AND h.position) IS TRUE AS covered,
   floor(extract(epoch FROM (statement_timestamp()-o.recorded_at))*1000)::float8 AS "oldestPendingMs"
 FROM target t

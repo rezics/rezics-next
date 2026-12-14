@@ -462,6 +462,53 @@ visibility. Compare this publication delay separately from the mixed arrival rat
 visitor's first-page, continuation and Detail latencies. Use the same fixture on independent
 starting states for the reference and candidate.
 
+### Native Book capacity run
+
+The [mounted workload](../../services/kernel/test/performance/book-capacity.test.ts) owns an isolated
+durable database, Auth, Search, native workers and the ordinary listener. It creates two Concepts,
+24 Books and 100 signed writers. The rank oracle requires both correct IDs in order, Next, exact
+exhaustion and the selected Detail bytes. The other Books include the wrong tag, a value one below
+the threshold, an absent value and a different title. Each load Create supplies the same tag and
+an eligible word count with an unrelated title. A successful write needs its own original receipt.
+
+Use the pinned Linux/amd64 k6 v1.6.1 binary (SHA-256
+`0f56b231f3c335f656473a113c8229359eca646fddbcd521e3a0ccd60355fb1f`).
+The host can find it on PATH or through `REZICS_CAPACITY_ISSUER`. For isolated test hosts
+without k6 the runner accepts that same binary as a temporary compressed test input
+`services/kernel/test/performance/issuer.k6.gz`. The test checks the decompressed bytes before launch.
+Keep the binary and every private input out of version control.
+
+```sh
+bun scripts/remote-check.ts --allowed-hosts a --bind-source --estimate-ms 1050000 --max-ms 3000000 \
+  --returns .temp/book-capacity-opening . -- env REZICS_CAPACITY_RUN=opening \
+  REZICS_CAPACITY_RATE=120,300,1000 REZICS_CAPACITY_SECONDS=20 REZICS_CAPACITY_LISTENERS=2 \
+  KERNEL_SEARCH_PRIMARY_SHARDS=1 KERNEL_CHECK_DURABLE_DATABASE=1 KERNEL_CHECK_CONCURRENCY=1 \
+  bun run --cwd services/kernel check --tests-only test/performance/book-capacity.test.ts
+```
+
+Use a fresh alphanumeric run label for each capture. Compare like hosts, listeners and settings.
+One, two or four listeners share the aggregate admission and connection ceilings. The 1,000/s
+offer is diagnostic. Confirm with 1,050/s for 60 seconds, retaining 750 standalone Detail, 150
+two-page visits including their selected Detail and 100 new durable Books per second. Keep all
+errors, missed slots, late replies and every actual original, including acknowledged setup probes
+and lost responses. Warmup and drain do not add successful in-window actions.
+
+The observer starts before issuance. Each sample observes all changed native home heads, up to 512
+pending Books in rotation and up to 128 IDs per physical search. An elapsed upper bound runs from
+the previous snapshot's start through the verified receipt, checkpoint, physical version and allocation
+check. Retain every event digest and the interval endpoints. Require both lanes within 15 seconds,
+stable generations, and two drained samples including the effect queue and canonical delivery.
+Sparse positive probes alone cannot establish publication. A timeout or an incomplete audit is a miss.
+
+Use `REZICS_CAPACITY_WRITES=1` for the independent signed writer and publisher control, with
+`REZICS_CAPACITY_RATE=5,15,105`. This earns no mixed throughput credit. Set
+`REZICS_CAPACITY_POPULATION` to seed additional signed originals and verify their physical publication
+before the offer. Allocate a longer remote deadline for a large population. Record
+`KERNEL_CHECK_CAPACITY_BUFFERS=1` separately for 256 MiB of shared buffers. Diagnose planning,
+execution, WAL and block costs with `KERNEL_CHECK_STATEMENTS=1`. Use `REZICS_CAPACITY_COSTS=1`
+with one listener to capture lease and query intervals, or `REZICS_CAPACITY_PROFILE=1` to profile CPU.
+Repeat without attribution tools for the acceptance run.
+
 ## Database controls
 
 Run the PostgreSQL control on the test host with Docker. The script starts a private, disk-backed instance,

@@ -986,6 +986,10 @@ export function formatConnectionRunSummary(
 export type PostgresContainerOptions = {
   /** Keep PostgreSQL durability enabled for physical publication and replay checks. */
   durable?: boolean;
+  /** Enable statement attribution only in a disposable profiling run. */
+  statements?: boolean;
+  /** Match the durable database capacity control without changing ordinary check sizing. */
+  capacityBuffers?: boolean;
   /** Host directory bind-mounted so callers in a private network namespace can use the Unix socket. */
   socketDirectory?: string;
   /** Labels this start's container so a failed `docker run` can reap it; a fresh nonce by default. */
@@ -1063,8 +1067,24 @@ export function startPostgresContainer(
         `synchronous_commit=${durability}`,
         '-c',
         `full_page_writes=${durability}`,
+        ...(options.statements
+          ? [
+              '-c',
+              'shared_preload_libraries=pg_stat_statements',
+              '-c',
+              'pg_stat_statements.track=all',
+              '-c',
+              'pg_stat_statements.track_planning=on',
+              '-c',
+              'pg_stat_statements.max=16000',
+              '-c',
+              'track_io_timing=on',
+              '-c',
+              'track_functions=pl',
+            ]
+          : []),
         '-c',
-        'shared_buffers=32MB',
+        options.durable && options.capacityBuffers ? 'shared_buffers=256MB' : 'shared_buffers=32MB',
         '-c',
         'work_mem=8MB',
         '-c',
@@ -1252,6 +1272,8 @@ export async function placeKernelCheck(
   const skipCleanup = env.KERNEL_CHECK_SKIP_STALE_CLEANUP === '1';
   if (skipCleanup) forwardedEnv.push('KERNEL_CHECK_SKIP_STALE_CLEANUP=1');
   if (env.KERNEL_CHECK_DURABLE_DATABASE === '1') forwardedEnv.push('KERNEL_CHECK_DURABLE_DATABASE=1');
+  if (env.KERNEL_CHECK_STATEMENTS === '1') forwardedEnv.push('KERNEL_CHECK_STATEMENTS=1');
+  if (env.KERNEL_CHECK_CAPACITY_BUFFERS === '1') forwardedEnv.push('KERNEL_CHECK_CAPACITY_BUFFERS=1');
   if (env.KERNEL_CHECK_CONCURRENCY) {
     if (skipCleanup) forwardedEnv.push('env');
     forwardedEnv.push(`KERNEL_CHECK_CONCURRENCY=${env.KERNEL_CHECK_CONCURRENCY}`);
@@ -1313,6 +1335,8 @@ async function main(): Promise<void> {
     process.stdout.write(`Kernel check database owner ${ownerProcessIdentity()}\n`);
     container = startPostgresContainer(docker, {
       durable: durableDatabase,
+      statements: process.env.KERNEL_CHECK_STATEMENTS === '1',
+      capacityBuffers: process.env.KERNEL_CHECK_CAPACITY_BUFFERS === '1',
       attemptNonces: currentCheckNonces,
       ...(process.env.REZICS_CHECK_RUN === undefined ? {} : { runId: process.env.REZICS_CHECK_RUN }),
     });

@@ -36,9 +36,15 @@ async function caughtUp(pool: Pool, consumer: string) {
 }
 
 // Generic Discovery can return 200 before the named Book cut can certify a reader.
-async function waitForBookView(databaseUrl: string, pool: Pool, search: OpenSearch, prefix: string) {
+export async function waitForBookView(
+  databaseUrl: string,
+  pool: Pool,
+  search: OpenSearch,
+  prefix: string,
+  timeoutMs = 360000,
+) {
   const started = Date.now();
-  const deadline = started + 360000;
+  const deadline = started + timeoutMs;
   let previousStall: number | undefined;
   let attempted = false;
   let reportAt = started;
@@ -69,7 +75,10 @@ async function waitForBookView(databaseUrl: string, pool: Pool, search: OpenSear
       const result = await recoverRestoredBook(databaseUrl, pool, search, prefix, recoveryDeadline);
       console.info(
         'Product Book recovery',
-        JSON.stringify({ elapsedMs: Date.now() - started, result: result.status === 'ready' ? 'ready' : result.reason }),
+        JSON.stringify({
+          elapsedMs: Date.now() - started,
+          result: result.status === 'ready' ? 'ready' : result.reason,
+        }),
       );
       continue;
     }
