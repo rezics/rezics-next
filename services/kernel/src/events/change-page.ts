@@ -185,7 +185,7 @@ async function drain(pool: Pool, queue: Queue) {
       queue.offers.splice(0, work.length);
       try {
         const done = await settleChangePage(pool, work);
-        for (const offer of work) offer.resolve(done.get(offer.consumer));
+        for (const offer of work) offer.resolve(done.get(offer.consumer) ?? new Set<number>());
       } catch (error) {
         // A failed read, lost commit result or contention cannot certify any
         // success. Re-enter through the ordinary native checkpoint.
@@ -221,7 +221,10 @@ export async function settleReadyChanges(
       live.offers.push({ consumer, projection, homes, resolve });
       if (!live.running && live.offers.length === 1) queueMicrotask(() => void drain(pool, live));
     });
-    if (!completed?.size) break;
+    // A fully affected page says nothing about the next 32 homes. In
+    // particular a receiver may have prepared a cohort for a later grant
+    // without being entitled to acknowledge any of its sources yet.
+    if (!completed) break;
     for (const home of completed) accepted.add(home);
   }
   return accepted;

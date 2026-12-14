@@ -37,11 +37,22 @@ can win any subset. No new cursor, coverage inferred from time or process-local 
 survives a restart.
 
 Each scheduler visit offers at most eight pages per participating consumer, starting
-with four ready homes. Exclude blocked and running work. Shared capture and checkpoint
+with four ready homes. Keep the ordered remainder of the native scan, at most 4,096
+homes per consumer. Once the current individual grants have started, offer the next
+slice, checking blocked and running work again. A page with zero accepted checkpoints
+does not predict whether later pages are affected. A failed page falls back to the
+ordinary receiver. Pausing drops the remainder and cancels ungranted page requests.
+Reopening always rereads the durable checkpoint.
+
+An eligible receiver reserves one local seat and can queue in the same fair order
+as individual home grants, without holding a connection. Pause and stop wait for
+already granted work. Urgent read demand still precedes grouped receiving.
+Shared capture and checkpoint
 require at most two statements per page plus the participating pending probes and
 receiving commands. Every uncovered case keeps the cost of ordinary dispatch. The
 [relay order tests](../../test/relays-order.test.ts) include holes, competing grants,
-lost receiver acknowledgement and two independent consumers on the same 32 homes.
+lost receiver acknowledgement, two independent consumers on the same 32 homes,
+a fully affected first page with a 320-home backlog and cancellation behind a busy grant.
 
 ## Consumer lag
 

@@ -161,6 +161,26 @@ export function startRelays(
   // Each consumer retains its oldest-first scan. A slow consumer can drain that scan
   // while another discovers positions committed since its own last scan.
   const pending = new Map<Relay, RelayScan>();
+  // Keep the remainder of an already ordered native scan. Passing the
+  // remainder straight to individual dispatch makes overload abandon all
+  // sharing after the first page. No local cursor can advance a checkpoint.
+  const remainder = new Map<Relay, readonly RelayHome[]>();
+  const waitingPages = new Set<() => void>();
+  const reservePage = () => {
+    const turn = Promise.withResolvers<boolean>();
+    const cancel = () => {
+      slots.cancel(grant);
+      waitingPages.delete(cancel);
+      turn.resolve(false);
+    };
+    const grant = () => {
+      waitingPages.delete(cancel);
+      turn.resolve(true);
+    };
+    if (slots.acquire(grant)) grant();
+    else waitingPages.add(cancel);
+    return turn.promise;
+  };
   const priority = new Map<Relay, RelayScan>();
   let preferPriority = true;
   const stopPositions = new Map<string, string>();
@@ -426,10 +446,16 @@ export function startRelays(
       if (paused || stopped) return;
       const available = relays.filter((relay) => !pending.has(relay));
       if (!available.length) return;
-      const backlogs = await discover(available.map((relay) => relay.consumer));
+      const backlogs = await discover(
+        available.filter((relay) => !remainder.has(relay)).map((relay) => relay.consumer),
+      );
       const readyByRelay = new Map<Relay, readonly RelayHome[]>();
+      const tails = new Map<Relay, readonly RelayHome[]>();
       for (const relay of available) {
-        const backlog = backlogs.get(relay.consumer)!;
+        const ordered = remainder.get(relay) ?? backlogs.get(relay.consumer)!;
+        const backlog =
+          relay.projectionPage && ordered.length > CHANGE_SCAN_LIMIT ? ordered.slice(0, CHANGE_SCAN_LIMIT) : ordered;
+        if (backlog !== ordered) tails.set(relay, ordered.slice(CHANGE_SCAN_LIMIT));
         const ready =
           relay.blockedHomes && backlog.length
             ? await withConnection(pool, (client) => readyHomes(client, relay, backlog))
@@ -457,8 +483,8 @@ export function startRelays(
           {
             ...projection,
             async receive(sources) {
-              // One receiving command costs one local and one shared grant.
-              // If busy, keep the original set in ordinary oldest-first order.
+              // A receiver queues for one shared grant with no source
+              // connection held. Reserve its local seat before yielding.
               const none = new Set<number>();
               if (
                 stopped ||
@@ -469,17 +495,15 @@ export function startRelays(
                 [...sources.keys()].some((home) => inFlight.has(key(relay, home)))
               )
                 return none;
-              const declined = () => {};
-              if (!slots.acquire(declined)) {
-                slots.cancel(declined);
-                return none;
-              }
               active++;
+              const granted = await reservePage();
               try {
+                if (!granted || stopped || paused || [...sources.keys()].some((home) => inFlight.has(key(relay, home))))
+                  return none;
                 return await receiver(sources);
               } finally {
                 active--;
-                slots.release();
+                if (granted) slots.release();
                 dispatch();
               }
             },
@@ -492,9 +516,13 @@ export function startRelays(
       if (paused || stopped) return;
       for (const [index, relay] of available.entries()) {
         const ready = readyByRelay.get(relay)!;
+        const continuation = remainder.has(relay);
+        const tail = tails.get(relay);
+        if (tail) remainder.set(relay, tail);
+        else remainder.delete(relay);
         // A scan can still see the old checkpoint. Only a head beyond the
         // active grant's captured bound can warrant its next ordinary turn.
-        for (const grant of inFlight.values()) if (grant.relay === relay) delete grant.successor;
+        if (!continuation) for (const grant of inFlight.values()) if (grant.relay === relay) delete grant.successor;
         const homes = ready.filter((row) => {
           if (settled[index]?.has(row.partition_no)) return false;
           const grant = inFlight.get(key(relay, row.partition_no));
@@ -522,6 +550,8 @@ export function startRelays(
     async pause(): Promise<void> {
       const reset = !paused && !stopped;
       paused = true;
+      for (const cancel of waitingPages) cancel();
+      remainder.clear();
       if (!resumptions.length) slots.cancel(resume);
       if (timer !== undefined) clearTimeout(timer);
       timer = undefined;
@@ -539,6 +569,8 @@ export function startRelays(
     async stop(): Promise<void> {
       const reset = !stopped;
       stopped = true;
+      for (const cancel of waitingPages) cancel();
+      remainder.clear();
       if (!resumptions.length) slots.cancel(resume);
       if (timer !== undefined) clearTimeout(timer);
       timer = undefined;

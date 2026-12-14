@@ -203,12 +203,13 @@ test('receiver loss preserves the source cut and partial replay advances only ac
 
 test('the scheduled change page dispatches only the affected origins and retains actual recovery positions', async () => {
   const consumer = await consumerAtHead();
-  // A first window of control events must not send the remaining 64
-  // independent homes back to one job per checkpoint.
-  const homes = Array.from({ length: 96 }, (_, i) => 3440 + i);
+  // A fully affected first page, followed by a control-only tail longer
+  // than one scheduler pass. The final original must also get its turn.
+  const homes = Array.from({ length: 320 }, (_, i) => 3440 + i);
+  const changed = [...homes.slice(0, 32), homes.at(-1)!];
   const through = new Map<number, bigint>();
   for (const home of homes)
-    through.set(home, await append(home, home === 3444 ? CREATED : SEARCH_IDENTITY_WRITER_CHANGED));
+    through.set(home, await append(home, changed.includes(home) ? CREATED : SEARCH_IDENTITY_WRITER_CHANGED));
   const requests: number[] = [];
   const applied: number[] = [];
   const runner = startRelays(
@@ -235,15 +236,11 @@ test('the scheduled change page dispatches only the affected origins and retains
     { intervalMs: 15 },
   );
   try {
-    const deadline = Date.now() + 5000;
-    while ((await checkpoint(consumer, 3444)) !== String(through.get(3444))) {
-      if (Date.now() >= deadline) throw new Error('The real projection did not run');
-      await Bun.sleep(5);
-    }
+    await until(async () => (await checkpoint(consumer, homes.at(-1)!)) === String(through.get(homes.at(-1)!)));
     await runner.pause();
     for (const home of homes) expect(await checkpoint(consumer, home)).toBe(String(through.get(home)));
-    expect(requests).toEqual([3444]);
-    expect(applied).toEqual([3444]);
+    expect(requests.sort((a, b) => a - b)).toEqual(changed);
+    expect(applied.sort((a, b) => a - b)).toEqual(changed);
   } finally {
     await runner.stop();
   }
@@ -738,6 +735,76 @@ test.each(['ordinary transport', 'visibility fallback'] as const)(
     }
   },
 );
+
+test('a busy shared slot retains one receiving grant and a paused waiter gives it back', async () => {
+  const consumers = await Promise.all([consumerAtHead(), consumerAtHead()]);
+  const home = 3250;
+  const through = await append(home);
+  const shared = createPool(databaseUrl!, { max: 2 });
+  const held = Promise.withResolvers<void>();
+  const resume = Promise.withResolvers<void>();
+  const occupied = startRelays(
+    shared,
+    [
+      {
+        consumer: consumers[0]!,
+        async run() {
+          held.resolve();
+          await resume.promise;
+          return { status: 'busy' };
+        },
+      },
+    ],
+    { concurrency: 1, intervalMs: 5 },
+  );
+  let checks = 0,
+    pages = 0,
+    singles = 0;
+  let waiting: ReturnType<typeof startRelays> | undefined;
+  try {
+    await held.promise;
+    for (let k = 1; k < 6; k++) await append(home + k);
+    waiting = startRelays(
+      shared,
+      [
+        {
+          consumer: consumers[1]!,
+          projectionPage: {
+            unaffected() {
+              checks++;
+              return false;
+            },
+            async receive(sources) {
+              pages++;
+              return new Set(sources.keys());
+            },
+          },
+          async run() {
+            singles++;
+            return { status: 'busy' };
+          },
+        },
+      ],
+      { concurrency: 1, intervalMs: 5 },
+    );
+    await until(() => checks >= 6);
+    await waiting.pause();
+    expect(pages).toBe(0);
+    expect(await checkpoint(consumers[1]!, home)).toBe(String(through - 1n));
+    waiting.resume();
+    await until(() => checks >= 12);
+    const stop = occupied.stop();
+    resume.resolve();
+    await stop;
+    await until(async () => (await checkpoint(consumers[1]!, home)) === String(through));
+    expect([pages, singles]).toEqual([1, 0]);
+  } finally {
+    resume.resolve();
+    await occupied.stop();
+    await waiting?.stop();
+    await shared.end();
+  }
+}, 30_000);
 
 test('a receiver waits for read demand and its last active priority grant', async () => {
   const consumer = await consumerAtHead();
