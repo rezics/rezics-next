@@ -518,6 +518,10 @@ before the offer. Allocate a longer remote deadline for a large population. Reco
 `KERNEL_CHECK_CAPACITY_BUFFERS=1` separately for 256 MiB of shared buffers. Diagnose planning,
 execution, WAL and block costs with `KERNEL_CHECK_STATEMENTS=1`. Use `REZICS_CAPACITY_COSTS=1`
 with one listener to capture lease and query intervals, or `REZICS_CAPACITY_PROFILE=1` to profile CPU.
+For each issued Create, `visits.json` also records the request's disjoint command phases
+and listener-local session numbers in checkout order. A session number is local to this
+diagnostic. The command clock includes admission before the first attempt. Compute phase
+totals over completed and refused requests separately. Lease times can overlap those phases.
 Repeat without attribution tools for the acceptance run.
 
 On a matching check-host slice, `samples.json` records cumulative `cpuUs` for the complete run,

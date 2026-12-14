@@ -3,6 +3,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { writeFileSync } from 'node:fs';
 import { Admission } from '../../services/kernel/src/http/admission.ts';
+import { commandTimingSnapshot, withCommandTiming } from '../../services/kernel/src/command/timing.ts';
 import { readConfig, startServer } from '../../services/kernel/src/server.ts';
 import { startKernelTelemetry } from '../../services/kernel/src/telemetry.ts';
 import { QueryIntervals } from '../../services/kernel/test/performance/support/product-reads.ts';
@@ -12,6 +13,7 @@ if (!path || process.env.KERNEL_HTTP_WORKERS !== '1') throw new Error('Expected 
 const visits = new AsyncLocalStorage();
 const records = [];
 const leases = new WeakMap();
+const sessions = new WeakMap();
 const backend = { opened: 0, closed: 0 };
 
 // Categorical events only. A collapsed seat may have no events. Keep the
@@ -40,7 +42,11 @@ function attach(pool) {
   pool.on('remove', () => backend.closed++);
   pool.on('acquire', (client) => {
     const row = visits.getStore();
-    if (row) leases.set(client, { row, start: performance.now() });
+    if (row) {
+      leases.set(client, { row, start: performance.now() });
+      // Only listener-local ordinals. Do not retain backend or actor identities.
+      if (row.kind === 'birth') (row.backends ??= []).push(sessions.get(client));
+    }
   });
   pool.on('release', (_error, client) => {
     const lease = leases.get(client);
@@ -49,7 +55,7 @@ function attach(pool) {
     lease.row.data += performance.now() - lease.start;
   });
   pool.on('connect', (client) => {
-    backend.opened++;
+    sessions.set(client, ++backend.opened);
     const query = client.query;
     client.query = function (...args) {
       const row = visits.getStore();
@@ -106,7 +112,16 @@ function attach(pool) {
     return visits.run(row, async () => {
       const start = performance.now();
       try {
-        const response = await handle();
+        const response =
+          kind === 'birth'
+            ? await withCommandTiming(async () => {
+                try {
+                  return await handle();
+                } finally {
+                  row.command = commandTimingSnapshot();
+                }
+              })
+            : await handle();
         row.status = response.status;
         return response;
       } finally {
@@ -157,7 +172,22 @@ try {
     await server.stop();
     const ms = (v) => Math.round(v * 1000) / 1000;
     const rows = records.map(
-      ({ intervals: i, at, kind, status, retries, deadlocks, normal, bearer, data, queued, elapsed, decisions }) => [
+      ({
+        intervals: i,
+        at,
+        kind,
+        status,
+        retries,
+        deadlocks,
+        normal,
+        bearer,
+        data,
+        queued,
+        elapsed,
+        decisions,
+        command,
+        backends,
+      }) => [
         at,
         kind,
         status,
@@ -173,6 +203,8 @@ try {
         ms(i.busy),
         ms(i.sum),
         decisions,
+        command,
+        backends,
       ],
     );
     writeFileSync(
@@ -195,6 +227,8 @@ try {
           'sqlBusy',
           'sqlSum',
           'decisions',
+          'command',
+          'backends',
         ],
         rows,
       }),
