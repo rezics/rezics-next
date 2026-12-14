@@ -4,26 +4,28 @@ WITH requests AS MATERIALIZED (
   SELECT consumer, prior, pending
   FROM jsonb_to_recordset($1::jsonb) AS w(consumer text, prior text, revision text, pending integer[])
   JOIN core.relay_checkpoint_reset AS reset ON reset.singleton AND reset.revision::text=w.revision
+), bounds AS (
+  SELECT $2::integer AS points
 ), deltas AS MATERIALIZED (
   SELECT prior, ARRAY(
     SELECT partition_no FROM (
       (SELECT p.partition_no FROM core.partition p WHERE p.relay_head_xid >= pg_snapshot_xmax(prior::pg_snapshot)
-       ORDER BY p.relay_head_xid LIMIT ($2::integer+1))
+       ORDER BY p.relay_head_xid LIMIT (SELECT points+1 FROM bounds))
       UNION ALL
       SELECT hit.partition_no FROM pg_snapshot_xip(prior::pg_snapshot) AS x(id)
       CROSS JOIN LATERAL (
         SELECT p.partition_no FROM core.partition p WHERE p.relay_head_xid=x.id
-        ORDER BY p.partition_no LIMIT ($2::integer+1)
+        ORDER BY p.partition_no LIMIT (SELECT points+1 FROM bounds)
       ) AS hit
-    ) changed LIMIT ($2::integer+1)
+    ) changed LIMIT (SELECT points+1 FROM bounds)
   ) AS changed
   FROM (SELECT DISTINCT prior FROM requests) cuts
 ), candidates AS MATERIALIZED (
   SELECT consumer, ARRAY(SELECT DISTINCT unnest(changed || pending)) AS homes
   FROM requests JOIN deltas USING (prior)
-  WHERE cardinality(changed) <= $2::integer
+  WHERE cardinality(changed) <= (SELECT points FROM bounds)
 ), covered AS MATERIALIZED (
-  SELECT * FROM candidates WHERE cardinality(homes) <= $2::integer
+  SELECT * FROM candidates WHERE cardinality(homes) <= (SELECT points FROM bounds)
 )
 SELECT c.consumer, pg_current_snapshot()::text AS snapshot, waiting.positions, waiting.oldest,
        lag.consumer IS NULL OR lag.oldest_pending_at IS DISTINCT FROM date_trunc('milliseconds',waiting.oldest)
