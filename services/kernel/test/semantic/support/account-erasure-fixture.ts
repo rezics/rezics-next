@@ -4,6 +4,7 @@ import { exportJWK, generateKeyPair } from 'jose';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { readAccount } from '../../../src/access/account-data.ts';
 import { bootstrapGovernance } from '../../../src/access/bootstrap-governance.ts';
+import { DelegationDeniedError } from '../../../src/access/delegation-commands.ts';
 import { createWriteRateLimiter } from '../../../src/access/write-rate.ts';
 import { synchronizeAccountAgent } from '../../../src/access/account-agent-effect.ts';
 import { readErasureStatus } from '../../../src/access/erasure.ts';
@@ -108,21 +109,44 @@ export async function accountErasureFixture() {
     });
     expect(result.status, JSON.stringify(result.body)).toBe(201);
   }
-  async function delegated(principal: Person, delegate: Person) {
-    await grant(principal.accountId, principal, ['access:delegate']);
-    const context = { pool: db.pool, deadline: Date.now() + 30_000 };
-    const actor = await native.access.authenticate(principal.bearer, context);
-    const requestId = Bun.randomUUIDv7();
-    const assignment = await native.COMMANDS.delegations.create(
-      { ...context, actor },
-      {
-        principalId: principal.accountId,
-        assignedActorId: delegate.accountId,
-        requestId,
-        valid: '(,)',
-        key: Bun.randomUUIDv7(),
-      },
+  // A local Context owner and Global governance both lack publication rights
+  // here. Establish each permission separately on the actual owner and Context.
+  async function contextPublisher(id: string, owner: Person, action: 'definitions:publish' | 'definitions:activate') {
+    const result = await db.admin.query(
+      `INSERT INTO access.resource_grant
+         (route,resource_id,subject_kind,subject_id,subject_role,action,valid,transaction_id)
+       SELECT route,resource_id,subject_kind,subject_id,subject_role,$4,valid,$5
+       FROM access.resource_role_grant
+       WHERE route=$1 AND resource_id=$2 AND subject_kind='identity' AND subject_id=$3 AND subject_role=''
+         AND grant_role='semantic.context.owner' AND valid @> statement_timestamp()`,
+      [routeOf(id), id, owner.accountId, action, randomUUID()],
     );
+    expect(result.rowCount).toBe(1);
+  }
+  async function delegated(principal: Person, delegate: Person) {
+    const input = {
+      principalId: principal.accountId,
+      assignedActorId: delegate.accountId,
+      requestId: Bun.randomUUIDv7(),
+      valid: '(,)',
+      key: Bun.randomUUIDv7(),
+    };
+    const assign = async () => {
+      const context = { pool: db.pool, deadline: Date.now() + 30_000 };
+      const actor = await native.access.authenticate(principal.bearer, context);
+      return native.COMMANDS.delegations.create({ ...context, actor }, input);
+    };
+    await expect(assign()).rejects.toBeInstanceOf(DelegationDeniedError);
+    // Governance cannot delegate on a personal account. Seed only the principal's
+    // own permission, as in Access's permission fixture. The native command
+    // must still create the actual assignment before Auth can issue the token.
+    await db.admin.query(
+      `INSERT INTO access.resource_grant
+         (route,resource_id,subject_kind,subject_id,subject_role,action,valid,transaction_id)
+       VALUES ($1,$2,'identity',$2,'','access:delegate','(,)',$3)`,
+      [routeOf(principal.accountId), principal.accountId, randomUUID()],
+    );
+    const assignment = await assign();
     const requestedBy = assignment.value.requestedBy;
     const response = await native.request('/token', { requested_by: requestedBy }, delegate.headers);
     expect(response.status, await response.clone().text()).toBe(200);
@@ -180,6 +204,7 @@ export async function accountErasureFixture() {
     author,
     grant,
     grantAs,
+    contextPublisher,
     delegated,
     call,
     tombstone,
