@@ -76,6 +76,7 @@ import {
   type DeferBookOpeningCheck,
 } from './stock-book-rank-openings.ts';
 import type { StockBookRankOpening } from '../stock-book-rank-window.ts';
+import { createPublicBookReads } from './public-book-reads.ts';
 import { PublicBookSessions } from '../public-book-session.ts';
 import type { GeoClusterPage } from '@rezics/geo-contract';
 import {
@@ -250,6 +251,10 @@ export function searchRoutes<App>(
   );
   const bookRankContinuations = createBookRankContinuations();
   const publicBooks = new PublicBookSessions(pool);
+  const publicBookReads = createPublicBookReads<
+    { needsAdvanced: boolean; check: AccessCheck },
+    DiscoveryHttpPage | DiscoveryKindDirectoryHttpPage | undefined
+  >(pool, clock, bookSearchOpeningGroups);
 
   const trending = createTrendingSearchesService({ pool, clock });
   const mounted = knowledgeDiscoveryRoutes(app, {
@@ -903,56 +908,43 @@ export function searchRoutes<App>(
             };
             // Re-select the First cut only after queueing. A Next credit selects its
             // own candidate, and never replaces signature and exact-state checks.
-            const access =
+            const key =
               rankRequest &&
               includeEligibility &&
               (!cursor || credit?.session) &&
-              publicBooks.available(rankRequest, credit?.session) &&
-              routeAccess();
-            if (access && rankRequest) {
+              publicBooks.group(rankRequest, credit?.session);
+            const access = key && routeAccess();
+            if (access && rankRequest && key) {
               const request = rankRequest;
-              return admission
-                .run(
-                  'normal',
-                  job,
-                  async (permit) => {
-                    const session = publicBooks.lookup(
-                      request,
-                      cursor,
-                      credit?.session,
-                      access,
-                      actor,
-                      job.deadline,
-                      clock().getTime(),
-                    );
-                    const available = session && (await session.eligible());
-                    if (!available && cursor === undefined) return;
-                    const opening = available
-                      ? await observeAnonymousBookSearchOpening(
-                          { pool, deadline: job.deadline },
-                          bookSearchOpeningGroups,
-                          clock(),
-                          session.close,
-                          clock,
-                        )
-                      : undefined;
-                    const prepared = await prepareMixed(permit, opening);
-                    if (available && canShareBookGlobalRead(prepared.check)) {
-                      const held = await session.reply();
-                      if (held) {
-                        if (held.next)
-                          bookRankContinuations.issue(admission, request, held.next, undefined, session.id);
-                        if (cursor) detailCredit(held, cursor);
-                        return held;
-                      }
+              return publicBookReads(admission, job, key, !!cursor, {
+                async select() {
+                  const session = publicBooks.lookup(
+                    request,
+                    cursor,
+                    credit?.session,
+                    access,
+                    actor,
+                    job.deadline,
+                    clock().getTime(),
+                  );
+                  return session && (await session.eligible()) ? session : undefined;
+                },
+                prepare: prepareMixed,
+                async reply(permit, session, prepared) {
+                  if (session && prepared && canShareBookGlobalRead(prepared.check)) {
+                    const held = await session.reply();
+                    if (held) {
+                      if (held.next) bookRankContinuations.issue(admission, request, held.next, undefined, session.id);
+                      if (cursor) detailCredit(held, cursor);
+                      return held;
                     }
-                    if (cursor !== undefined) return readMixed(permit, prepared, undefined, request);
-                    // A genuine miss needs a new native observation. Release this
-                    // permit before joining the bounded roster at the original deadline.
-                  },
-                  credited ? 'continuation' : 'entry',
-                )
-                .then((held) => held ?? openRank(request));
+                  }
+                  if (cursor !== undefined)
+                    return readMixed(permit, prepared ?? (await prepareMixed(permit)), undefined, request);
+                  // A genuine miss needs a new native observation. Release this
+                  // permit before joining the bounded roster at the original deadline.
+                },
+              }).then((held) => held ?? openRank(request));
             }
             if (rankRequest && (cursor === undefined || credit?.group)) return openRank(rankRequest);
           }

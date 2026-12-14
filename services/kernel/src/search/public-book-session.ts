@@ -13,7 +13,11 @@ import { publicBookInputs } from '../semantic/search-public-book-inputs.ts';
 import { appendBookStatement } from './book-page-controls.ts';
 import { publicBookOwners } from './book-owner-query.ts';
 import { singleStatementBookRankParentSql } from './book-rank-window-reader.ts';
-import { publicStockRankProof, type publicStockRankInputs } from './stock-book-rank-window.ts';
+import {
+  publicStockRankProof,
+  STOCK_BOOK_RANK_GROUP_LIMIT,
+  type publicStockRankInputs,
+} from './stock-book-rank-window.ts';
 import { publicBookScopeSql, type readBookDiscoveryScope } from './discovery-owner-registry.ts';
 import { discoveryCapabilityMatches } from './generations.ts';
 import {
@@ -146,6 +150,12 @@ type Observation = {
   keyword: Parameters<ReturnType<typeof prepareDirectIdentitySubjectScope>['decode']>[0] | null;
 };
 
+type Member = {
+  key: object;
+  deadline: number;
+  check(client: AccessClient, row: Observation, count: number): void;
+};
+
 /** The complete page and the second page are captured only at their respective
  * native FINAL snapshots. An independent arrival gets its own policy decision,
  * current source evidence and signed continuation. A lookup only proposes work. */
@@ -155,6 +165,7 @@ export class PublicBookSessions {
   // A new publication only moves the First locator. Each in-flight read
   // and signed Next keeps its own immutable cut in the same bounded pool.
   private readonly latest = new Map<string, string>();
+  private readonly members = new WeakMap<BookGlobalCompanion, Member>();
   private runtime?: Runtime;
   constructor(private readonly pool: Pool) {}
 
@@ -272,10 +283,13 @@ export class PublicBookSessions {
     };
   }
 
-  available(request: string, issued?: string) {
+  group(request: string, issued?: string): object | undefined {
     const key = keyOf(request);
     const id = issued ?? this.latest.get(key);
-    return !!id && this.sessions.get(id)?.proof.key === key;
+    const entry = id && this.sessions.get(id);
+    if (!entry || entry.proof.key !== key) return;
+    // These identities are disjoint for First and Next and change on replacement.
+    return issued === undefined ? entry : entry.proof;
   }
 
   lookup(
@@ -307,22 +321,46 @@ export class PublicBookSessions {
     if (!inputs) return;
     const identity = prepareDirectIdentitySubjectScope(keyword);
     const opening = cursor === undefined;
-    const stock = publicStockRankProof(rank.held, opening, deadline);
+    let count = 1;
     const report = (result: Extract<DiscoveryServingObservation['result'], `session_${string}`>) =>
       runtime.observe?.({
         stage: 'book_rank',
         generation: target.generation,
         rankRole: opening ? 'first' : 'next',
         result,
+        ...(count > 1 && { rankGroupSize: count }),
       });
     let confirmed = false;
-    const close: BookGlobalCompanion = async (client, dispatch) => {
-      const sample = owners.sample();
-      const values: unknown[] = [];
-      const bind = (plan: Plan) => appendBookStatement(values, plan.text, plan.values);
-      // One read-only statement snapshot replaces the ordinary multi-statement
-      // read-only transaction. No part of this query can issue a command.
-      const text = `/* search:public-book-session */
+    let refusal: { error: unknown } | undefined;
+    const member: Member = {
+      key: opening ? entry : entry.proof,
+      deadline,
+      check(client, row, size) {
+        count = size;
+        try {
+          confirmed =
+            admitted() &&
+            owners.current() &&
+            runtime.open() &&
+            authorize.close(client, originals, new Set(originals), row);
+        } catch (error) {
+          refusal = { error };
+        }
+        if (!confirmed && runtime.observe) report('session_access');
+      },
+    };
+    const project =
+      (roster: Member[]): BookGlobalCompanion =>
+      async (client, dispatch) => {
+        // The selected stock must cover even the latest funded request. Every
+        // actual policy decision retains its own (possibly earlier) deadline.
+        const stock = publicStockRankProof(rank.held, opening, Math.max(...roster.map((m) => m.deadline)));
+        const sample = owners.sample();
+        const values: unknown[] = [];
+        const bind = (plan: Plan) => appendBookStatement(values, plan.text, plan.values);
+        // One read-only statement snapshot replaces the ordinary multi-statement
+        // read-only transaction. No part of this query can issue a command.
+        const text = `/* search:public-book-session */
         WITH parent AS MATERIALIZED (${bind({ text: singleStatementBookRankParentSql, values: rank.parentValues })}),
           stock AS MATERIALIZED (${bind(stock)}),
           checked AS MATERIALIZED (SELECT (SELECT count(*)=1 FROM stock) AS stock_ok,
@@ -336,62 +374,75 @@ export class PublicBookSessions {
           'review',(${bind(sample)}),
           'scope',(SELECT jsonb_agg(to_jsonb(g)) FROM (${bind({ text: publicBookScopeSql, values: [target.prefix] })}) g),
           'at',transaction_timestamp()::text,'checkedAt',clock_timestamp()::text)`;
-      const result = await owners.realm(
-        client,
-        {
-          text,
-          values,
-          name: opening ? 'search_public_book_first_v1' : 'search_public_book_next_v1',
-        },
-        dispatch,
-      );
-      const row = result.companion as Observation;
-      const live = row.keyword && identity.decode(row.keyword);
-      const scope = row.scope?.length === 1 ? row.scope[0] : undefined;
-      const identityCurrent =
-        live?.state === 'ready' && live.count === 1 && live.basis === rank.basis && live.terminal === keyword;
-      const scopeCurrent = scope && isDeepStrictEqual(scope, target);
-      const current =
-        row.stock === true &&
-        row.parent === true &&
-        row.stamp === proof.stamp &&
-        identityCurrent &&
-        scopeCurrent &&
-        Date.now() < sample.deadline &&
-        sample.read(row.review) === 'ready' &&
-        result.realm.state === 'ready' &&
-        discoveryCapabilityMatches(target, scope.capability, { realm: result.realm }) &&
-        owners.current() &&
-        runtime.open() &&
-        admitted();
-      if (current) confirmed = authorize.close(client, originals, new Set(originals), row);
-      if (!confirmed) {
-        if (runtime.observe)
-          report(
-            !admitted()
-              ? 'session_lifetime'
-              : row.stock !== true
-                ? 'session_stock'
-                : row.parent !== true
-                  ? 'session_parent'
-                  : row.stamp !== proof.stamp
-                    ? 'session_inputs'
-                    : !identityCurrent
-                      ? 'session_identity'
-                      : !scopeCurrent
-                        ? 'session_scope'
-                        : !current
-                          ? 'session_owner'
-                          : 'session_access',
-          );
-        this.sessions.drop(id, entry);
-        if (this.latest.get(key) === id) this.latest.delete(key);
-        report('session_changed');
-      }
-    };
+        const result = await owners.realm(
+          client,
+          {
+            text,
+            values,
+            name: opening ? 'search_public_book_first_v1' : 'search_public_book_next_v1',
+          },
+          dispatch,
+        );
+        const row = result.companion as Observation;
+        const live = row.keyword && identity.decode(row.keyword);
+        const scope = row.scope?.length === 1 ? row.scope[0] : undefined;
+        const identityCurrent =
+          live?.state === 'ready' && live.count === 1 && live.basis === rank.basis && live.terminal === keyword;
+        const scopeCurrent = scope && isDeepStrictEqual(scope, target);
+        const current =
+          row.stock === true &&
+          row.parent === true &&
+          row.stamp === proof.stamp &&
+          identityCurrent &&
+          scopeCurrent &&
+          Date.now() < sample.deadline &&
+          sample.read(row.review) === 'ready' &&
+          result.realm.state === 'ready' &&
+          discoveryCapabilityMatches(target, scope.capability, { realm: result.realm }) &&
+          owners.current() &&
+          runtime.open() &&
+          admitted();
+        if (current) {
+          for (const peer of roster) peer.check(client, row, roster.length);
+        } else {
+          if (runtime.observe)
+            report(
+              !admitted()
+                ? 'session_lifetime'
+                : row.stock !== true
+                  ? 'session_stock'
+                  : row.parent !== true
+                    ? 'session_parent'
+                    : row.stamp !== proof.stamp
+                      ? 'session_inputs'
+                      : !identityCurrent
+                        ? 'session_identity'
+                        : !scopeCurrent
+                          ? 'session_scope'
+                          : 'session_owner',
+            );
+          this.sessions.drop(id, entry);
+          if (this.latest.get(key) === id) this.latest.delete(key);
+          report('session_changed');
+        }
+      };
+    const close = project([member]);
+    this.members.set(close, member);
     return {
       id,
+      key: member.key,
       close,
+      share: (peers: BookGlobalCompanion[]) => {
+        if (peers.length >= STOCK_BOOK_RANK_GROUP_LIMIT) throw new Error('Book group full');
+        const roster = [member];
+        for (const peer of peers) {
+          const participant = this.members.get(peer);
+          if (!participant || participant.key !== member.key || roster.includes(participant))
+            throw new Error('Book member outside the selected page');
+          roster.push(participant);
+        }
+        return project(roster);
+      },
       async eligible() {
         if (
           (await runtime.producers.collection?.readiness('population')) !== 'ready' ||
@@ -403,7 +454,8 @@ export class PublicBookSessions {
         return token.ok && isDeepStrictEqual(token.state, state);
       },
       reply: async (): Promise<DiscoveryHttpPage | undefined> => {
-        if (!confirmed || !runtime.open() || !admitted()) return;
+        if (refusal) throw refusal.error;
+        if (!confirmed || !runtime.open() || !admitted() || Date.now() >= authorize.expires) return;
         const pages = JSON.parse(entry.encoded) as [DiscoveryHttpPage, DiscoveryHttpPage];
         const page = pages[opening ? 0 : 1];
         // BM25 and the represented observation belong to the original
@@ -427,7 +479,7 @@ export class PublicBookSessions {
             },
             proof.issued,
           );
-        if (!admitted() || !runtime.open()) return;
+        if (!admitted() || !runtime.open() || !owners.current() || Date.now() >= authorize.expires) return;
         report('session_reused');
         runtime.observe?.({ generation: target.generation, stage: 'allocation', result: 'book-view' });
         runtime.observe?.({ generation: target.generation, stage: 'final', result: 'finished' });

@@ -121,6 +121,7 @@ export type DiscoveryServingObservation = Readonly<{
   remainingAtStartMs?: number;
   subjectHome?: SubjectHomePositionObservation;
   rankRole?: 'first' | 'borrow' | 'next';
+  rankGroupSize?: number;
   stage:
     | 'allocation'
     | 'capture'

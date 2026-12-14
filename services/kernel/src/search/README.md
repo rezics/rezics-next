@@ -2726,6 +2726,20 @@ five-second limit and pool membership still apply at return. A local continuatio
 credit carries the exact slot digest for one attempt. It cannot substitute for the
 signed state or select a different PIT.
 
+The [warm reader](http/public-book-reads.ts) can group at most eight requests
+on one listener for the same entry and page role. Each follower spends a Normal
+queue position. One Normal permit funds the sealed group, retaining continuation
+priority for Next. An idle page starts immediately. While a read of the same page
+is active, the next group can gather for up to 10 ms including its admission wait.
+Gathering holds no database lease. After sealing, reselect the exact publication,
+verify each Next token, and open fresh native inputs. No later arrival can use that
+opening or the final statement. Stock must cover the latest deadline in the group.
+Each participant still prepares its own Access check. Access evaluates the same
+native Global context and integer database timestamp against each participant's
+deadline. Each Subject observation closes once, with separate check, expiry and
+response signing. The observer can report the number sharing this statement as
+`rankGroupSize`.
+
 On a failed current proof, retire only the checked slot. A fresh visitor releases
 its permit before entering the ordinary bounded opening group with the original
 request deadline. A held Next goes back to its own retained execution. Neither path

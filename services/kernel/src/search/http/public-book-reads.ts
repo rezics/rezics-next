@@ -1,0 +1,193 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { withBookGlobalPeerRead } from '../../access/global-read-preparation.ts';
+import { withBoundedReadConnection } from '../../database/pool.ts';
+import { requireLiveJob, type Admission, type AdmissionYield, type JobContext } from '../../http/admission.ts';
+import { ProblemError } from '../../http/problem-error.ts';
+import type { AccessClient } from '../../request/access.ts';
+import { observeAnonymousBookSearchOpening } from '../../semantic/eligibility.ts';
+import type { PublicBookSessions } from '../public-book-session.ts';
+import { STOCK_BOOK_RANK_GROUP_LIMIT } from '../stock-book-rank-window.ts';
+import type { DeferBookOpeningCheck } from './stock-book-rank-openings.ts';
+import type { Pool } from 'pg';
+
+type Selected = NonNullable<ReturnType<PublicBookSessions['lookup']>>;
+type Opening = Awaited<ReturnType<typeof observeAnonymousBookSearchOpening>>;
+type Check = (client?: AccessClient) => Promise<void>;
+
+type Request<Prepared, Page> = {
+  select(): Promise<Selected | undefined>;
+  prepare(permit: AdmissionYield, opening: Opening, defer?: DeferBookOpeningCheck): Promise<Prepared>;
+  reply(permit: AdmissionYield, selection?: Selected, prepared?: Prepared): Promise<Page>;
+};
+
+// The first arrival under an idle page takes its normal permit immediately.
+// Only an overlapping group may spend the remaining part of this interval.
+const overlapMs = 10;
+
+/** One queue charge per waiting original, one active Normal permit per sealed
+ * roster. No observation can accept a peer once its opening has started. */
+export function createPublicBookReads<Prepared, Page>(
+  pool: Pool,
+  clock: () => Date,
+  groups: readonly ['search', 'search_advanced'],
+) {
+  type Member = Request<Prepared, Page> & {
+    job: JobContext;
+    answer: PromiseWithResolvers<Page>;
+    settled: boolean;
+    release?: () => void;
+    selected?: Selected;
+    prepared?: Prepared;
+    check?: Check;
+    released?: { answer: Page };
+  };
+  type Roster = { members: Member[]; wake?: () => void; until: number };
+  type Lane = { current?: Roster; running: number };
+  const queues = new WeakMap<Admission, WeakMap<object, Lane>>();
+
+  async function serve(admission: Admission, permit: AdmissionYield, key: object, members: Member[]) {
+    const live = (m: Member) => !m.settled && !m.job.signal?.aborted && m.job.deadline > Date.now();
+    const each = async (m: Member, work: () => Promise<void>) => {
+      if (m.settled) return;
+      try {
+        await admission.runNormalMember(permit, m.job, work);
+      } catch (error) {
+        m.settled = true;
+        m.answer.reject(error);
+      }
+    };
+    // Re-select after actual admission and authenticate every signed Next.
+    for (const m of members)
+      await each(m, async () => {
+        const selected = await m.select();
+        if (selected?.key === key) m.selected = selected;
+      });
+    const ready = members.filter((m) => live(m) && m.selected);
+    if (ready.length) {
+      const first = ready[0]!.selected!;
+      const shared = ready.length > 1;
+      const checks: Member[] = [];
+      const deadline = Math.max(...ready.map((m) => m.job.deadline));
+      const opening = await observeAnonymousBookSearchOpening(
+        { pool, deadline },
+        groups,
+        clock(),
+        shared
+          ? (client, dispatch) => {
+              const [leader, ...peers] = checks;
+              if (!leader) throw new Error('No prepared Book members');
+              return leader.selected!.share(peers.map((m) => m.selected!.close))(client, dispatch);
+            }
+          : first.close,
+        clock,
+        shared,
+      );
+      for (const m of ready)
+        await each(m, async () => {
+          m.prepared = await m.prepare(
+            permit,
+            opening,
+            shared
+              ? (check) => {
+                  m.check = AsyncLocalStorage.bind(check);
+                }
+              : undefined,
+          );
+          if (m.check) checks.push(m);
+        });
+      if (checks.length)
+        await withBoundedReadConnection(
+          pool,
+          deadline,
+          (client) =>
+            withBookGlobalPeerRead(client, undefined, async () => {
+              for (const m of checks) await each(m, () => m.check!(client));
+            }),
+          { deadlineError: () => new ProblemError('deadline_exceeded') },
+        );
+    }
+    for (const m of members)
+      await each(m, async () => {
+        const answer = await m.reply(permit, m.selected, m.prepared);
+        requireLiveJob(m.job);
+        // A failed First rejoins the cold roster outside this permit.
+        if (answer === undefined) m.released = { answer };
+        else m.answer.resolve(answer);
+      });
+  }
+
+  return (admission: Admission, job: JobContext, key: object, next: boolean, request: Request<Prepared, Page>) => {
+    requireLiveJob(job);
+    const queue = queues.get(admission) ?? new WeakMap<object, Lane>();
+    queues.set(admission, queue);
+    const lane: Lane = queue.get(key) ?? { running: 0 };
+    queue.set(key, lane);
+    const release = lane.current && admission.reserveNormalFollower(job);
+    const waiting = release && lane.current;
+    const roster: Roster = waiting || {
+      members: [],
+      until: performance.now() + (lane.running ? overlapMs : 0),
+    };
+    const answer = Promise.withResolvers<Page>();
+    const member: Member = {
+      job,
+      answer,
+      settled: false,
+      ...(release && { release }),
+      select: AsyncLocalStorage.bind(request.select),
+      prepare: AsyncLocalStorage.bind(request.prepare),
+      reply: AsyncLocalStorage.bind(request.reply),
+    };
+    const abort = () => answer.reject(job.signal?.reason ?? new ProblemError('deadline_exceeded'));
+    const timer = setTimeout(abort, Math.max(1, Math.ceil(job.deadline - Date.now())));
+    job.signal?.addEventListener('abort', abort, { once: true });
+    const result = answer.promise.finally(() => {
+      member.settled = true;
+      clearTimeout(timer);
+      job.signal?.removeEventListener('abort', abort);
+      release?.();
+    });
+    roster.members.push(member);
+    const seal = () => {
+      if (lane.current === roster) delete lane.current;
+      roster.wake?.();
+    };
+    if (!waiting) {
+      if (!lane.current) lane.current = roster;
+      lane.running++;
+      void admission
+        .run(
+          'normal',
+          { deadline: job.deadline },
+          async (permit) => {
+            const remaining = Math.min(
+              roster.until - performance.now(),
+              ...roster.members.map((m) => m.job.deadline - Date.now() - overlapMs),
+            );
+            if (lane.current === roster && remaining > 0)
+              await new Promise<void>((resolve) => {
+                const wake = setTimeout(resolve, remaining);
+                roster.wake = () => {
+                  clearTimeout(wake);
+                  resolve();
+                };
+              });
+            seal();
+            for (const m of roster.members) m.release?.();
+            await serve(admission, permit, key, roster.members);
+          },
+          next ? 'continuation' : 'entry',
+        )
+        .catch((error) => {
+          for (const m of roster.members) m.answer.reject(error);
+        })
+        .finally(() => {
+          seal();
+          lane.running--;
+          for (const m of roster.members) if (m.released) m.answer.resolve(m.released.answer);
+        });
+    }
+    if (roster.members.length >= STOCK_BOOK_RANK_GROUP_LIMIT || job.deadline <= Date.now() + 2 * overlapMs) seal();
+    return result;
+  };
+}
