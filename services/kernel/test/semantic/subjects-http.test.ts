@@ -893,7 +893,7 @@ test('distinct ready Details share holder reads and independently disclose their
       })
     ).body.subject.id;
   } while (partitionOf(routeOf(book)!) === partitionOf(routeOf(peer)!));
-  for (const id of [book, peer]) await catchUpLinks(id);
+  for (const id of [book, peer, writer]) await catchUpLinks(id);
   const policyTime = '2030-01-01T12:00:00.000Z';
   const app = createKernel({
     pool,
@@ -922,14 +922,17 @@ test('distinct ready Details share holder reads and independently disclose their
   );
   expect(await response(causal)).toEqual(expectedBook);
   const expectedPeer = await response(await read(peer));
+  const expectedAuthor = await response(await read(writer));
   const trace = observeSql(pool);
   try {
     async function pair(ids: string[], afterHolder?: () => Promise<void>) {
       const start = trace.records.length;
+      const compact = !ids.includes(writer);
       const time = subjectDetailEligibilityClockSql();
       const first = trace.hold({ statement: time }, 'after');
       const second = trace.hold({ statement: time, occurrence: 2 }, 'after');
-      const holderRead = afterHolder && trace.hold({ statement: subjectDetailHolderBatchSql }, 'after');
+      const holderSql = compact ? subjectDetailSingleHolderSql : subjectDetailHolderBatchSql;
+      const holderRead = afterHolder && trace.hold({ statement: holderSql }, 'after');
       const replies = ids.map(read);
       async function reach(gate: Promise<unknown>, failure: string) {
         await Promise.race([
@@ -961,14 +964,14 @@ test('distinct ready Details share holder reads and independently disclose their
                 parameters.includes(policyTime) &&
                 JSON.stringify(parameters).includes(id),
             ),
-          ).toBe(true);
+          ).toBe(!compact);
         }
         const identity = executed.filter(({ statement }) => statement.startsWith('SELECT request.ordinal,identity.'));
-        const holder = executed.filter(({ statement }) => statement.startsWith('SELECT request.ordinal,holder.'));
-        expect(identity).toHaveLength(1);
+        const holder = executed.filter(({ statement }) => statement === holderSql);
+        expect(identity).toHaveLength(compact ? 0 : 1);
         expect(holder).toHaveLength(1);
-        expect(holder[0]!.connectionId).toBe(identity[0]!.connectionId);
-        for (const query of [identity[0]!, holder[0]!]) {
+        if (!compact) expect(holder[0]!.connectionId).toBe(identity[0]!.connectionId);
+        for (const query of [...identity, ...holder]) {
           const keys = JSON.parse(String(query.parameters[0])) as { ordinal: number; subject_id: string }[];
           expect(keys.map(({ subject_id }) => subject_id).sort()).toEqual([...ids].sort());
           expect(keys.map(({ ordinal }) => ordinal)).toEqual([0, 1]);
@@ -990,6 +993,8 @@ test('distinct ready Details share holder reads and independently disclose their
         await Promise.allSettled(replies);
       }
     }
+    // A non-Book still requires the prior full holder snapshot and its independent ACL reads.
+    expect(await pair([writer, peer])).toEqual([expectedAuthor, expectedPeer]);
     expect(await pair([book, peer])).toEqual([expectedBook, expectedPeer]);
     const [other, withdrawn] = await pair([peer, book], async () => {
       const result = await admin.query(

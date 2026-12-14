@@ -13,17 +13,23 @@ import hidden from './slots-read-hidden.sql';
 import preview from './subject-global-link-previews.sql';
 
 function bind(sql: string, names: readonly string[], expressions: Readonly<Record<string, string>>) {
-  return sql.trim().replace(/;$/, '').replace(/\$(\d+)\b/g, (_, index: string) => {
-    const key = names[Number(index) - 1]!;
-    if (!Object.hasOwn(expressions, key)) throw new TypeError('Unknown holder operand');
-    return expressions[key]!;
-  });
+  return sql
+    .trim()
+    .replace(/;$/, '')
+    .replace(/\$(\d+)\b/g, (_, index: string) => {
+      const key = names[Number(index) - 1]!;
+      if (!Object.hasOwn(expressions, key)) throw new TypeError('Unknown holder operand');
+      return expressions[key]!;
+    });
 }
 
 const subject = { route: 'request.route', subject_id: 'request.subject_id' };
 const audience = { viewer_moderator: '$2', viewer_account: '$3' };
 const read = bind(holder.sql, holder.params, {
-  ...subject, probe_global_properties: 'true', public_detail: 'true', include_term_sources: 'true',
+  ...subject,
+  probe_global_properties: 'true',
+  public_detail: 'true',
+  include_term_sources: 'true',
 });
 const withheld = bind(hidden.sql, hidden.params, {
   ...audience,
@@ -39,7 +45,10 @@ export function createBookHolderRead<R extends { property: string }, P>(
   expose: (client: CommandTransaction, id: string, rows: R[]) => P[],
 ) {
   const links = bind(previewSql, [...preview.params, 'viewer_moderator', 'viewer_account'], {
-    ...subject, ...audience, page_limit: '13', prove_native: 'true',
+    ...subject,
+    ...audience,
+    page_limit: '13',
+    prove_native: 'true',
     properties: 'ARRAY(SELECT DISTINCT property FROM compact_links)',
   });
   const select = `SELECT request.ordinal,holder.*,
@@ -87,12 +96,14 @@ export function createBookHolderRead<R extends { property: string }, P>(
   // The ordinary public eligibility probe observed a visible Book at security
   // revision zero. Prove that state and Link coverage again before entering
   // the holder. Keep wide or edited objects on the general transaction path.
+  const protectedInput =
+    'jsonb_to_recordset($1::jsonb) AS request(ordinal integer, route integer, subject_id uuid, partition_no integer, link_consumer text)';
   const singleSql = `WITH original AS MATERIALIZED (
     SELECT request.*,to_jsonb(i) AS identity
-    FROM ${input} CROSS JOIN LATERAL (${bind(identity.sql, identity.params, {
+    FROM ${protectedInput} CROSS JOIN LATERAL (${bind(identity.sql, identity.params, {
       ...subject,
-      partition_no: '$4',
-      link_consumer: '$5',
+      partition_no: 'request.partition_no',
+      link_consumer: 'request.link_consumer',
       observe_global_heads: 'true',
     })}) i
     WHERE i.visibility='visible' AND i."securityRevision"='0' AND i.revision=1
@@ -106,7 +117,7 @@ export function createBookHolderRead<R extends { property: string }, P>(
   )
   SELECT packet.*,original.identity,finished.checked_at FROM packet
     JOIN original USING (ordinal) CROSS JOIN finished
-  WHERE finished.size>0 ORDER BY packet.slot_id,packet.log_seq`;
+  WHERE finished.size>0 ORDER BY packet.ordinal,packet.slot_id,packet.log_seq`;
 
   type Packet = {
     slots: { slot: string; property: string | null; candidate: Candidate | null }[];
@@ -136,9 +147,16 @@ export function createBookHolderRead<R extends { property: string }, P>(
     return terms;
   }
 
-  async function single(client: PoolClient, id: string, consumer: string) {
-    const route = routeOf(id);
-    if (route === null || readsPrivateStatements() || currentSemanticRecordSourceSet(client)) return;
+  type Observed = { identity: SubjectDetailIdentity; checkedAt: string; terms: SubjectReadRow[] };
+  async function observe(client: PoolClient, members: readonly { subject: string; linkConsumer: string }[]) {
+    if (readsPrivateStatements() || currentSemanticRecordSourceSet(client)) return;
+    if (!members.length || members.length > 4) throw new RangeError('Invalid Detail roster');
+    const keys = members.map(({ subject, linkConsumer }, ordinal) => {
+      const route = routeOf(subject);
+      if (route === null) return;
+      return { ordinal, subject_id: subject, route, partition_no: partitionOf(route), link_consumer: linkConsumer };
+    });
+    if (keys.some((key) => key === undefined)) return;
     const viewer = await statementAudience(client);
     const { rows } = await client.query<
       SubjectReadRow & {
@@ -148,30 +166,33 @@ export function createBookHolderRead<R extends { property: string }, P>(
         checked_at: string;
       }
     >({
-      name: 'semantic_detail_single_holder_v1',
+      name: 'semantic_detail_observed_holders_v2',
       text: singleSql,
-      values: [
-        JSON.stringify([{ ordinal: 0, subject_id: id, route }]),
-        viewer.viewer_moderator,
-        viewer.viewer_account,
-        partitionOf(route),
-        consumer,
-      ],
+      values: [JSON.stringify(keys), viewer.viewer_moderator, viewer.viewer_account],
     });
-    const first = rows[0];
-    if (
-      !first ||
-      first.id !== id ||
-      first.type !== 'schema:Book' ||
-      first.has_members ||
-      first.security_revision !== '0' ||
-      first.revision !== 1 ||
-      (first.has_global_properties && !first.compact)
-    )
-      return;
-    const terms = rows.map(({ ordinal, compact, identity, checked_at, ...row }) => row);
-    if (first.compact) observations.set(terms, { client, packet: first.compact });
-    return { identity: first.identity, checkedAt: first.checked_at, terms };
+    const packets = new Map<number, Observed>();
+    for (const { ordinal, compact, identity, checked_at, ...row } of rows) {
+      if (
+        row.id !== members[ordinal]?.subject ||
+        row.type !== 'schema:Book' ||
+        row.has_members ||
+        row.security_revision !== '0' ||
+        row.revision !== 1
+      )
+        return;
+      let observed = packets.get(ordinal);
+      if (!observed) {
+        if (row.has_global_properties && !compact) return;
+        observed = { identity, checkedAt: checked_at, terms: [] };
+        packets.set(ordinal, observed);
+        if (compact) observations.set(observed.terms, { client, packet: compact });
+      }
+      observed.terms.push(row);
+    }
+    return packets;
+  }
+  async function single(client: PoolClient, subject: string, linkConsumer: string) {
+    return (await observe(client, [{ subject, linkConsumer }]))?.get(0);
   }
 
   function properties(
@@ -189,7 +210,8 @@ export function createBookHolderRead<R extends { property: string }, P>(
       readsPrivateStatements() ||
       currentSemanticRecordSourceSet(client) ||
       relations.length * 13 > 500
-    ) return;
+    )
+      return;
     const { slots, links } = held.packet;
     if (links.some((link) => !relations.includes(link.property))) return;
     const bySlot = new Map(slots.map((s) => [s.slot, s]));
@@ -206,5 +228,5 @@ export function createBookHolderRead<R extends { property: string }, P>(
     }
     return { views, previews: expose(client, id, links) };
   }
-  return { sql, load, properties, singleSql, single };
+  return { sql, load, properties, singleSql, single, observe };
 }
