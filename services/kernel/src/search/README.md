@@ -2566,6 +2566,20 @@ The normal PIT path remains available when the grant is unavailable or the recei
 refusal before scoring. A fresh read-only disclosure snapshot rechecks the Source parent, erasure
 revision, every raw candidate, current Access, and the presentation being published.
 
+The [Book parent](book-rank-window-reader.ts) reports the native position of
+home zero. A projection command can advance that counter while leaving the
+published Source untouched. The opening records home zero's privacy position,
+owner epoch, enrollment generation, Discovery privacy revision, coverage
+baseline and acknowledgement positions and revisions. Closing reads the full
+active parent again. It may accept a strictly newer native position only with
+the same Source evidence and an exact match on every other parent field.
+Missing evidence cannot justify movement. The proof is four keyed rows in
+the existing opening and closing statements and does not scan event history.
+It leaves all candidate homes, release, rank, erasure and permission checks
+in place. [Source changes and missing evidence](../../test/search/discovery-book-withdrawal-scope.test.ts)
+and [maintenance during a real Next](../../test/search/book-word-filter-http.test.ts)
+exercise this distinction.
+
 During grant turnover the receiver signs a request-bound refusal for an unspent permit on the
 sealed grant or its exact drained predecessor. It retains the charged attempts for that one
 predecessor so a replay cannot acquire fallback authority. HTTP can use independent stock serving

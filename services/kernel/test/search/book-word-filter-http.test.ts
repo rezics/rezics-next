@@ -3,6 +3,9 @@ import { readFileSync } from 'node:fs';
 import { Client } from 'pg';
 import type { DiscoveryFilterDocument } from '@rezics/filter';
 import { partitionOf, routeOf } from '../../src/route/contract.ts';
+import { runCommand } from '../../src/command/command.ts';
+import { createPool } from '../../src/database/pool.ts';
+import { searchIdentityWriterChanged } from '../../src/search/identity-epoch-participant-events.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { bookPopulationGenericPlans } from '../../src/semantic/public-filter-coverage-population.ts';
 import contextPublicEvidence from '../../src/semantic/context-public-evidence.sql';
@@ -98,7 +101,9 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
   const observedClient = (query: unknown) =>
     query !== null && typeof query === 'object' ? globalAccessClients.get(query) : undefined;
   let refuseBookGlobal: 'deadline' | 'context' | undefined;
-  let pauseOpening: { reached: PromiseWithResolvers<void>; released: PromiseWithResolvers<void> } | undefined;
+  let pauseOpening:
+    | { reached: PromiseWithResolvers<void>; released: PromiseWithResolvers<void>; statement?: string }
+    | undefined;
   sql.mockImplementation(function (this: Client, ...args: unknown[]) {
     const query = args[0] as { name?: string; text?: string; values?: unknown[] } | string;
     if (
@@ -120,7 +125,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       return pause.released.promise.then(() => Reflect.apply(queryNative, this, args));
     }
     const result = Reflect.apply(queryNative, this, args);
-    if (pauseOpening && typeof query === 'object' && query.name === sharedOpeningRead) {
+    if (pauseOpening && typeof query === 'object' && query.name === (pauseOpening.statement ?? sharedOpeningRead)) {
       const pause = pauseOpening;
       pauseOpening = undefined;
       return Promise.resolve(result).then(async (reply) => {
@@ -813,7 +818,27 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     expect(queries('search_page_completeFirstWindow_1_v1')).toHaveLength(0);
     expect(queries('search_page_sealStableBook_1_v9')).toHaveLength(0);
     expect(queries('search_discovery_book_rank_delta_scoped_v3')).toHaveLength(1);
-    const movedRankNext = page(await send(1, movedRank.next!), predecessor.generation);
+    // A real maintenance command can advance the parent's native home
+    // between opening a held Next and proving those same candidates again.
+    const parentWriter = createPool(writerUrl.href, { max: 1 });
+    const parentBarrier = {
+      reached: Promise.withResolvers<void>(),
+      released: Promise.withResolvers<void>(),
+      statement: 'stock_book_rank_opening_v2',
+    };
+    pauseOpening = parentBarrier;
+    const movingNext = send(1, movedRank.next!);
+    try {
+      await reach(parentBarrier.reached.promise, 'Next did not observe its current Book parent', 2_000);
+      await runCommand(parentWriter, { partition: 0 }, async () => ({
+        value: null,
+        events: searchIdentityWriterChanged(),
+      }));
+    } finally {
+      parentBarrier.released.resolve();
+      await parentWriter.end();
+    }
+    const movedRankNext = page(await movingNext, predecessor.generation);
     expect(movedRankNext.hits).toEqual(first.hits.slice(1));
     expect(movedRankNext.next).toBeNull();
     loseFinalCommit = true;

@@ -847,7 +847,7 @@ async function exerciseMixedCoverage(
         keys,
       );
     const closeParent = (
-      proof: { domain: string; predicate: string; parent: string },
+      proof: { domain: string; predicate: string; parent: string; source_stamp: string | null },
       raw: unknown[] = [],
       dependencies: readonly unknown[] = [],
     ) =>
@@ -861,6 +861,7 @@ async function exerciseMixedCoverage(
         JSON.stringify(raw),
         releaseHead,
         proof.parent,
+        proof.source_stamp,
       );
     const replaceSettlement = (value: string) =>
       q(
@@ -886,6 +887,26 @@ async function exerciseMixedCoverage(
     assert.equal((await replaceSettlement(compact)).rowCount, 1);
     assert.deepEqual((await openParent(visitorCapture)).rows, [legacyParent]);
     assert.deepEqual((await closeParent(legacyParent)).rows, [{ covered: true, examined: 0, read_only: false }]);
+    await q('SAVEPOINT book_parent_command_advance');
+    assert.equal(typeof legacyParent.source_stamp, 'string');
+    await q('UPDATE core.partition SET position=position+1 WHERE partition_no=0');
+    assert.deepEqual((await closeParent(legacyParent)).rows, [{ covered: true, examined: 0, read_only: false }]);
+    assert.deepEqual((await closeParent({ ...legacyParent, source_stamp: null })).rows, []);
+    assert.deepEqual(
+      (
+        await closeParent({
+          ...legacyParent,
+          parent: JSON.stringify({ ...JSON.parse(legacyParent.parent), job: uid() }),
+        })
+      ).rows,
+      [],
+    );
+    await q(
+      'UPDATE semantic.public_filter_privacy_head SET enrollment_generation=enrollment_generation+1 WHERE partition_no=0',
+    );
+    assert.deepEqual((await closeParent(legacyParent)).rows, []);
+    await q('ROLLBACK TO book_parent_command_advance');
+    await q('RELEASE book_parent_command_advance');
     assert.equal(
       (
         await replaceSettlement(

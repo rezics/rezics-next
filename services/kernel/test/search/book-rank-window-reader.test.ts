@@ -225,7 +225,7 @@ function fixture(nativeReply?: (index: string) => unknown) {
             return { rows: [] };
           }
           if (query.name === 'stock_book_rank_disclosure_v1') {
-            const examined = JSON.parse(query.values?.at(-3) as string).length;
+            const examined = JSON.parse(query.values?.at(-4) as string).length;
             stockClosures.push(examined);
             return {
               rows: [
