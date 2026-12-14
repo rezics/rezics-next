@@ -92,6 +92,25 @@ tenfold forecast based on representation alone. A pooled worker or a concurrent
 publisher changes both costs. Check density and hot-key sensitivity before
 changing the physical writer count.
 
+On populatedC, 3,500 signed HTTP creations took 77.60 s before 2.84 s of
+analysis. Each cell combines two 128-command rounds with 16 available actors
+and no failed commands. CPU includes the database and application. The image
+still omits required effects. Its rate is useful only as a counterfactual.
+
+| In flight | Native commits/s | Image commits/s | Native / image retries | Native / image CPU ms per commit |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 40.13 | 69.46 | 0 / 0 | 16.95 / 8.77 |
+| 2 | 79.53 | 134.05 | 8 / 1 | 17.62 / 7.97 |
+| 4 | 124.46 | 195.13 | 22 / 7 | 20.02 / 8.77 |
+| 8 | 134.08 | 279.80 | 65 / 38 | 26.12 / 10.64 |
+
+Doubling from four to eight native commands gained 7.7% in throughput at a
+30.5% increase in CPU per commit. PostgreSQL rose from 15.47 to 20.99 ms per
+commit. Width four alone exceeded the creation arrival rate in isolation.
+It says nothing about how many of those originals can become visible while
+the same host serves ranked visits. Measure the remaining CPU and slot
+budget with the publishers running before raising writer concurrency.
+
 Set `REZICS_CREATION_STUDY=96`, `KERNEL_CHECK_DURABLE_DATABASE=1` and
 `KERNEL_CHECK_CAPACITY_BUFFERS=1` for the isolated Kernel check on
 `test/performance/creation-model.test.ts`. Optionally set
@@ -119,6 +138,8 @@ can hide almost complete starvation of the writer.
 | issuerB | 1 / 8 | 577.50 / 98.45 / 39.65 | 5,617 / 0 | 715.60 | 396.5 |
 | combinedA first | 2 / 16 | 688.55 / 133.40 / 14.15 | 3,247 / 1 | 836.10 | 141.5 |
 | combinedA repeat | 2 / 16 | 592.20 / 106.55 / 38.45 | 5,140 / 0 | 737.20 | 384.5 |
+| separateA first | 2 / 16 | 610.80 / 107.65 / 13.10 | 5,322 / 0 | 731.55 | 131 |
+| separateA repeat | 2 / 16 | 401.90 / 48.85 / 32.55 | 10,246 / 0 | 483.30 | 325.5 |
 
 The B runs recorded listener timings. The first two also differed on the isolated
 write arm with no Detail demand. The 105/s arm delivered 29.85 and 69.85
@@ -126,6 +147,12 @@ acknowledgements/s, respectively. No Detail change can explain that difference.
 The A repetition followed 240, 360 and 600/s. On the last two, proportional
 throughput was 356 and 381.5/s. These are ordered observations on a growing
 database. Use matched populations for any causal claim.
+
+SeparateA repeated the same schedule with a quarter of each listener's
+sessions reserved for writes and another quarter for Search. It also included
+changes to inverse delivery and transport overlap. There was no consistent
+gain across loads. Keep the shared pool as the default. The separate pool
+remains a control for measuring queue interference.
 
 IssuerB used separate HTTP queues with four ordinary sessions and two each
 for Search and writes. It also included pending ranked openings. During the
