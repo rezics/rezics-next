@@ -1379,6 +1379,10 @@ For a completed count without a supplied label, Home resolves the stored unit in
 `@rezics/definitions/bundled-display`. The label language selects the plural forms from that same
 descriptor. Unknown units keep the numeric fallback. Only the full current profile can enable an edit.
 
+A signed-in reader can switch to Following during the initial unfiltered Home load. The feed cancels that
+request before opening Following and ignores a late Home response. Filtered or paginated requests keep
+the stream controls disabled while loading.
+
 One ordered list preserves the producer's stable item identities, deduplication, source order and original
 signed frontier. Next replaces the current page rather than accumulating DOM or cached pages. Changing
 Home/Following discards the previous cursor. A source can be ready, preparing, unavailable or not requested;

@@ -652,8 +652,36 @@ test('The default home route renders a bounded mixed discovery Following and Con
     request = new Request('https://rezics.example/en', {
       headers: { cookie: `__Host-rezics_session=${'a'.repeat(43)}` },
     });
+    // The first signed Home response arrives after Following, even if transport ignores abort.
+    let releaseHome!: () => void;
+    pause = new Promise<void>((resolve) => {
+      releaseHome = resolve;
+    });
     await setSession({ state: 'signed-in', csrfToken: 'csrf-a', subject: 'viewer-a' });
     await render();
+    await settle();
+    expect(query().get('stream')).toBe('home');
+    expect(lastFeed().headers.get('authorization')).toBe('Bearer private-token');
+    expect(button(m.nav_home()).getAttribute('aria-disabled')).toBe('true');
+    expect(button(m.home_feed_following()).getAttribute('aria-disabled')).not.toBe('true');
+    pause = undefined;
+    await click(m.home_feed_following());
+    await settle();
+    expect(query().toString()).toBe('stream=following&limit=20');
+    const issued = calls.length;
+    const followingRows = () =>
+      [...host.querySelectorAll<HTMLElement>('[data-feed-id]')].map((row) => row.dataset.feedId);
+    const expectedRows = following.page.feedItems.map((item) => item.id);
+    expect(followingRows()).toEqual(expectedRows);
+    await act(async () => {
+      releaseHome();
+    });
+    await settle();
+    expect(calls).toHaveLength(issued);
+    expect(button(m.home_feed_following()).getAttribute('aria-pressed')).toBe('true');
+    expect(followingRows()).toEqual(expectedRows);
+    expect(host.querySelector('[data-feed-source="continue"]')).toBeNull();
+    await click(m.nav_home());
     await settle();
     await click(m.home_kinds_load());
     await choose(nativeKind);
@@ -725,6 +753,7 @@ test('The default home route renders a bounded mixed discovery Following and Con
     });
     await choose(nativeKind);
     expect(host.querySelectorAll('[data-feed-id]')).toHaveLength(0);
+    expect(button(m.home_feed_following()).getAttribute('aria-disabled')).toBe('true');
     await choose('');
     expect(host.querySelectorAll('[data-feed-id]')).toHaveLength(0);
     await act(async () => {

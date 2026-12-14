@@ -570,14 +570,21 @@ async function readReply(page: Page, view: View, visit: number, window: ReplyWin
   const trial = { ...view, journey: 'F2', visit, history };
   const post = page.locator(`#post-${window.target.id}`);
   const parent = page.locator(`#post-${window.parent.id}`);
+  // Playwright visibility can include a focused row thousands of pixels above the viewport.
+  const reached = (id: string) =>
+    page.waitForFunction((postId) => {
+      const anchor = 'post-' + postId;
+      if (location.hash !== '#' + anchor || new URLSearchParams(location.search).get('post') !== postId) return false;
+      const row = document.getElementById(anchor);
+      if (!row?.matches('[data-slot="post-reading-frame"]') || !row.contains(document.activeElement)) return false;
+      const rect = row.getBoundingClientRect();
+      return rect.height > 0 && rect.bottom > 0 && rect.top < innerHeight;
+    }, id);
   await timed(page, trial, 'exact-reply', async () => {
     await open(page, window.path);
     await visible(post.getByText(window.targetText, { exact: true }));
     await ready(page, view.member);
-    await page.waitForFunction((id) => {
-      const rect = document.getElementById(id)?.getBoundingClientRect();
-      return rect && rect.bottom > 0 && rect.top < window.innerHeight;
-    }, `post-${window.target.id}`);
+    await reached(window.target.id);
     const ids = await page
       .locator('[data-slot="thread-reading"] [id^="post-"]')
       .evaluateAll((items) => items.map((item) => item.id.slice(5)));
@@ -591,11 +598,13 @@ async function readReply(page: Page, view: View, visit: number, window: ReplyWin
   await timed(page, trial, 'earlier-parent', async () => {
     await post.getByRole('link', { name: 'Go to the parent post', exact: true }).click();
     await visible(parent.getByText(window.parentText, { exact: true }));
+    await reached(window.parent.id);
   });
   await timed(page, trial, 'back-to-reply', async () => {
     await page.goBack({ waitUntil: 'commit' });
     await page.waitForURL((url) => url.searchParams.get('post') === window.target.id);
     await visible(post.getByText(window.targetText, { exact: true }));
+    await reached(window.target.id);
   });
   const memberReady = (row: Locator) =>
     visible(row.locator('button[data-slot="reaction-vote-button"]:enabled:not([aria-disabled="true"])'));
@@ -637,6 +646,7 @@ async function readReply(page: Page, view: View, visit: number, window: ReplyWin
       back.controlsAfterTextMs = performance.now() - seen;
       expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentStart);
     }
+    await reached(window.target.id);
   });
 }
 

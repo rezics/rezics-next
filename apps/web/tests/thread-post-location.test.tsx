@@ -7,6 +7,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { loadThreadPage, type LoadedThreadPage } from '../src/threads/thread-page';
 import { m } from '../src/paraglide/messages.js';
 import { threadLocation, threadSearch } from '../src/threads/thread-href';
+import { beginPostArrival } from '../src/threads/post-arrival';
 import { conversationDiscussion as thread, conversationDiscussionReplies } from '../src/kernel/fake/board-conversation';
 import { authoredReadingPage } from '../src/kernel/fake/thread-reading-page';
 import { homeFeedDestination } from '../src/features/pages/home-feed-destination';
@@ -198,6 +199,83 @@ test('a rendered admitted permalink focuses its visible boundary and rejects sta
     focusThreadPostLocation(`#post-${target.id}`, thread.id, [], list, true);
     expect(window.document.activeElement).toBe(interruption);
     expect(scrolls).toEqual([{ element: boundary, block: 'start' }]);
+  } finally {
+    await window.happyDOM.abort();
+  }
+});
+
+test('Back repairs only the current focused reply after native scroll restoration', async () => {
+  const { Window } = await import('happy-dom');
+  const address = 'https://web.test' + threadLocation('en', thread, undefined, target.id);
+  const window = new Window({ url: address, width: 390, height: 844 });
+  try {
+    const { client } = native('available');
+    const page = await loadThreadPage(client, request, {}, input, verification, 'anonymous');
+    const host = window.document.createElement('main');
+    host.innerHTML = await render(page);
+    window.document.body.append(host);
+    const boundary = host.querySelector<HTMLElement>(`#post-${target.id}`)!;
+    const list = host.querySelector<HTMLOListElement>(`#thread-${thread.id}`)!;
+    const frames: FrameRequestCallback[] = [];
+    const view = boundary.ownerDocument.defaultView!;
+    view.requestAnimationFrame = (callback) => {
+      return frames.push(callback);
+    };
+    // An already queued callback can run even after its owner has retired.
+    view.cancelAnimationFrame = () => {};
+    const other = window.document.createElement('button');
+    window.document.body.append(other);
+    for (const reason of [
+      'restored',
+      'visible',
+      'hidden',
+      'withdrawn',
+      'replaced',
+      'other-focus',
+      'wheel',
+      'keydown',
+      'pointerdown',
+      'touchstart',
+      'popstate',
+      'pagehide',
+      'unmounted',
+    ]) {
+      view.history.replaceState({ __TSR_key: 'opening' }, '', address);
+      boundary.hidden = false;
+      boundary.focus();
+      let current = true;
+      let scrolls = 0;
+      boundary.scrollIntoView = () => scrolls++;
+      boundary.getBoundingClientRect = () => new view.DOMRect(0, reason === 'visible' ? 120 : -4685, 120, 80);
+      const arrival = beginPostArrival(view, target.id);
+      focusThreadPostLocation(view.location.hash, thread.id, page.posts.posts, list, true, () => current, arrival);
+      expect(scrolls).toBe(1);
+      expect(frames).toHaveLength(1);
+      if (reason === 'hidden') boundary.hidden = true;
+      else if (reason === 'withdrawn') current = false;
+      else if (reason === 'replaced') view.history.replaceState({ __TSR_key: 'replacement' }, '', address);
+      else if (reason === 'other-focus') other.focus();
+      else if (reason === 'unmounted') arrival.release();
+      else if (reason !== 'visible' && reason !== 'restored') view.dispatchEvent(new view.Event(reason));
+      frames.shift()!(1);
+      expect(scrolls, reason).toBe(reason === 'restored' ? 2 : 1);
+      if (reason === 'other-focus') expect(window.document.activeElement).toBe(other);
+      arrival.release();
+    }
+    for (const reason of ['reader-input', 'duplicate-locator']) {
+      const url = new URL(address);
+      if (reason === 'duplicate-locator') url.searchParams.append('post', target.id);
+      view.history.replaceState({}, '', url.href);
+      boundary.focus();
+      let scrolls = 0;
+      boundary.scrollIntoView = () => scrolls++;
+      const arrival = beginPostArrival(view, target.id);
+      if (reason === 'reader-input') view.dispatchEvent(new view.Event('pointerdown'));
+      focusThreadPostLocation(view.location.hash, thread.id, page.posts.posts, list, true, () => true, arrival);
+      expect(scrolls, reason).toBe(0);
+      expect(frames).toHaveLength(0);
+      arrival.release();
+    }
   } finally {
     await window.happyDOM.abort();
   }

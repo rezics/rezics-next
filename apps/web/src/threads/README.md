@@ -555,6 +555,12 @@ locator and matching fragment. The shared address contains only public navigatio
 and binds any required page cursor to that reader. Report uses the existing overflow ceremony and
 `PostActions.extraEntries` supplies the shared unavailable mute and hide entries.
 
+For an exact reply link, the query and fragment must identify the same admitted post. On Back a browser
+can restore an old scroll offset after the reader focuses the reply. The mounted reader checks the focused
+frame on the next animation frame and once more if the page is still loading when that check runs.
+It scrolls only an offscreen reply back into view. Reader input, navigation, withdrawal and a change of
+focus cancel the correction. Revision history keeps its own focus restoration.
+
 For browser acceptance, use a published ordinary discussion and a configured Q&A Board, each with a
 distinctive reply beyond page one. Copy the reply from More actions as its author and as a second account.
 Both links carry the current Thread address, the reply ID in `post` and the matching fragment. The query

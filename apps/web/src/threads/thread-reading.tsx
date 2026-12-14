@@ -30,6 +30,7 @@ import type { PageAuthors } from '../identity/read';
 import type { SessionState } from '../session/state';
 import { readReplyParent } from './reads';
 import { parseHistoryReturnIntent } from './revision-return/history-return';
+import { beginPostArrival } from './post-arrival';
 import { CopyDiscussionLink } from './copy-discussion-link';
 import { rememberThreadSlug, threadLocation, threadPostsHeadingId, threadSearch } from './thread-href';
 import type { ThreadSubject } from './subjects';
@@ -90,22 +91,27 @@ export function focusThreadPostLocation(
   list: HTMLOListElement | null,
   pageCurrent: boolean,
   isPageCallbackCurrent?: () => boolean,
+  arrival?: ReturnType<typeof beginPostArrival>,
 ) {
-  if (!pageCurrent || isPageCallbackCurrent?.() === false) return;
+  if (!pageCurrent || isPageCallbackCurrent?.() === false) return arrival?.release();
   const fragment = hash.replace(/^#/, '');
-  if (!fragment.startsWith('post-')) return;
+  if (!fragment.startsWith('post-')) return arrival?.release();
   const id = fragment.slice('post-'.length);
-  if (!posts.some((post) => post.id === id && post.availability === 'available')) return;
+  const matches = posts.filter((post) => post.id === id);
+  const [post] = matches;
+  if (matches.length !== 1 || !post || post.threadId !== threadId || post.availability !== 'available')
+    return arrival?.release();
   if (
     !list ||
     list.id !== `thread-${threadId}` ||
     list.hasAttribute('inert') ||
     list.getAttribute('aria-hidden') === 'true'
   )
-    return;
+    return arrival?.release();
   const HTMLElementConstructor = list.ownerDocument.defaultView?.HTMLElement;
   const target = conversationPostElement(list, fragment);
-  if (!HTMLElementConstructor || !(target instanceof HTMLElementConstructor)) return;
+  if (!HTMLElementConstructor || !(target instanceof HTMLElementConstructor)) return arrival?.release();
+  if (arrival) return arrival.place(target, () => list.contains(target) && isPageCallbackCurrent?.() !== false);
   target.scrollIntoView({ block: 'start' });
   target.focus({ preventScroll: true });
 }
@@ -289,6 +295,22 @@ export function ThreadReading({
   const continuation = page.composed ? page.composed.query.cursor : cursor;
   const postList = useRef<HTMLOListElement>(null);
   const postsRegion = useRef<HTMLDivElement>(null);
+  const exactPost =
+    linkedPost &&
+    location.hash.replace(/^#/, '') === `post-${linkedPost}` &&
+    !parseHistoryReturnIntent(location.searchStr)
+      ? linkedPost
+      : undefined;
+  const arrival = useRef<ReturnType<typeof beginPostArrival> | undefined>(undefined);
+  useLayoutEffect(() => {
+    if (!exactPost) return;
+    const visit = beginPostArrival(window, exactPost);
+    arrival.current = visit;
+    return () => {
+      visit.release();
+      arrival.current = undefined;
+    };
+  }, [exactPost, location.href, location.state.__TSR_key]);
   const permalinkPage = useRef({ posts: posts.posts, threadId: thread.id, pageCurrent, isPageCallbackCurrent });
   permalinkPage.current = { posts: posts.posts, threadId: thread.id, pageCurrent, isPageCallbackCurrent };
   const focusedLocation = useRef<string | undefined>(undefined);
@@ -305,15 +327,23 @@ export function ThreadReading({
     // The history reader owns focus until restoration completes or the reader moves elsewhere.
     const history = parseHistoryReturnIntent(location.searchStr);
     if (history && location.hash.replace(/^#/, '') === `post-${history.postId}`) return;
+    if (exactPost && page.linkedPostUnavailable) return arrival.current?.release();
+    const list = postList.current;
     focusThreadPostLocation(
       location.hash,
       current.threadId,
       current.posts,
-      postList.current,
+      list,
       current.pageCurrent,
-      current.isPageCallbackCurrent,
+      () =>
+        current.isPageCallbackCurrent() &&
+        permalinkPage.current.pageCurrent &&
+        permalinkPage.current.threadId === current.threadId &&
+        permalinkPage.current.posts === current.posts &&
+        postList.current === list,
+      arrival.current,
     );
-  }, [location, pageCurrent, pageCallbackRevision]);
+  }, [location, pageCurrent, pageCallbackRevision, exactPost, page.linkedPostUnavailable]);
   const displayTitle = thread.title;
   function setPosts(update: (posts: ThreadReadingPage['posts']) => ThreadReadingPage['posts']) {
     setReading((current) => {
