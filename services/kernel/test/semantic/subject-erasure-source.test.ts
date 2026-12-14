@@ -25,6 +25,8 @@ import {
 } from '../../src/semantic/account-erasure.ts';
 import { synchronizeAccountAgent } from '../../src/access/account-agent-effect.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import { publishedOriginalGate, readOriginalGate } from '../../src/semantic/account-erasure-source-gate.ts';
+import { withReadTransaction } from '../../src/semantic/read.ts';
 import { accountAgentId } from '../../src/semantic/agents.ts';
 import { testRouteKey } from '../support/test-kernel.ts';
 import '../support/native-history-composition.ts';
@@ -602,6 +604,15 @@ test('Original funded Subject erasure pages account for every mapping and comman
   const left = await subject(author, 'Mapped original A');
   const right = await subject(author, 'Mapped original B');
   const { original } = await mergeMapped(moderator, left, right);
+  // Publication keeps the point fenced. A nearby commit in the same job cannot release this gate.
+  const gate = await withReadTransaction(f.db.pool, (tx) => readOriginalGate(tx, original));
+  if (!gate) throw new Error('Expected the retained native original gate');
+  await withReadTransaction(f.db.pool, async (tx) => {
+    expect(await publishedOriginalGate(tx, gate)).toBe(true);
+    const changed = { ...gate, native_position: (BigInt(gate.native_position) + 1n).toString() };
+    expect(await publishedOriginalGate(tx, changed)).toBe(false);
+    expect(await publishedOriginalGate(tx, { ...gate, transaction_id: randomUUID() })).toBe(false);
+  });
   await f.tombstone(author);
   const b = await barrier(author.accountId);
   await local(b);

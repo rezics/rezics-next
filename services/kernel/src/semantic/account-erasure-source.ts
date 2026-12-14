@@ -2,6 +2,7 @@ import { classifyUnavailability } from '../access/unavailable.ts';
 import type { ContentImportedFieldGroup } from './contract/domain-ports.ts';
 import { importedTupleRouteOf } from './adapters/imported-route.ts';
 import { createHash } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import type { Pool } from 'pg';
 import {
   currentCommand,
@@ -40,6 +41,12 @@ import type {
   SubjectErasureSourceProof,
 } from './account-erasure-source-contract.ts';
 import { type HistoryBarrier } from '../history/contract/index.ts';
+import {
+  CONTROL_GATE_KEYS,
+  LOCAL_GATE_KEYS,
+  publishedOriginalGate,
+  readOriginalGate,
+} from './account-erasure-source-gate.ts';
 import observeOriginalSql from './account-erasure-source-observe.sql';
 import mappingRecheckSql from './account-erasure-source-mapping.sql';
 import ownersSql from './identity-epoch-read-owners.sql';
@@ -379,6 +386,9 @@ type SourceState = {
   origin: string;
   owner_epoch: number;
   pending_job: string | null;
+  pending_epoch: string | null;
+  gate_transaction: string | null;
+  gate_creator: string | null;
   dirty_revision: string;
   captured_revision: string;
   projection_pending: boolean;
@@ -527,6 +537,14 @@ function sourceFactory(
         if (comparableIdentityEvidence(first) !== comparableIdentityEvidence(last))
           return { state: 'unavailable', reason: 'bootstrap' };
         return classifyIdentityMappings([{ original, sourceHome }], last, identitySourceSupportJob())[0];
+      };
+      const gateOf = async (original: string, expected?: Awaited<ReturnType<typeof readOriginalGate>>) => {
+        budget.reserve(LOCAL_GATE_KEYS, bodyBytes(LOCAL_GATE_KEYS));
+        const gate = await withReadTransaction(pool, (tx) => readOriginalGate(tx, original));
+        if (expected !== undefined && !isDeepStrictEqual(expected, gate)) return undefined;
+        if (!gate) return gate;
+        budget.reserve(CONTROL_GATE_KEYS, bodyBytes(CONTROL_GATE_KEYS));
+        return (await withReadTransaction(pool, (tx) => publishedOriginalGate(tx, gate))) ? gate : undefined;
       };
       const mappingStill = async (original: string, expected: NonNullable<IdentityMapping>) => {
         if (expected.state !== 'mapped') return false;
@@ -770,6 +788,10 @@ function sourceFactory(
             const cross = !!detail.original && originalHome !== next.source_partition;
             const mapping = detail.original ? await mappingOf(detail.original) : null;
             if (detail.original && mapping?.state !== 'mapped') return pendingPage(budget);
+            const gate = detail.original ? await gateOf(detail.original) : null;
+            if (gate === undefined || (gate && (mapping?.state !== 'mapped' || gate.epoch !== mapping.epoch.toString())))
+              return pendingPage(budget);
+            const finalGateKeys = detail.original ? LOCAL_GATE_KEYS + (gate ? CONTROL_GATE_KEYS : 0) : 0;
             const observe = !!detail.original && originalHome === next.source_partition;
             // Only derived (v8) originals can probe the native account-erasure index.
             const erasurePoint = detail.original?.[14] === '8' ? 1 : 0;
@@ -782,11 +804,12 @@ function sourceFactory(
                 (cross ? fence.keys + crossBody : 0) +
                 READ_BODY * (cross ? 2 : 1) +
                 (detail.original ? READ_BODY : 0) +
+                finalGateKeys +
                 fence.keys +
                 TRANSFER_BODY,
               fence.bytes * (cross ? 3 : 2) +
                 bodyBytes(holdBody + (cross ? crossBody : 0) + TRANSFER_BODY) +
-                bodyBytes(READ_BODY * (cross ? 2 : 1) + (detail.original ? READ_BODY : 0)),
+                bodyBytes(READ_BODY * (cross ? 2 : 1) + (detail.original ? READ_BODY : 0) + finalGateKeys),
             );
             const observeOriginal = async (
               tx: CommandTransaction,
@@ -799,7 +822,13 @@ function sourceFactory(
               if (
                 !source ||
                 source.owner_epoch !== source.epoch ||
-                source.pending_job ||
+                source.identity_epoch !== mapping.epoch.toString() ||
+                source.pending_job !== (gate?.job ?? null) ||
+                source.pending_epoch !== (gate?.epoch ?? null) ||
+                (gate &&
+                  (source.gate_transaction !== gate.transaction_id ||
+                    source.gate_creator !== gate.creator ||
+                    source.epoch !== gate.native_epoch)) ||
                 source.projection_pending ||
                 source.dirty_revision !== source.captured_revision ||
                 source.terminal !== mapping.terminal
@@ -998,7 +1027,11 @@ function sourceFactory(
                 ...record,
                 source: { ...record.source, position: sourceHeld.position, epoch: sourceHeld.epoch },
               };
-            if (detail.original && mapping?.state === 'mapped' && !(await mappingStill(detail.original, mapping)))
+            if (
+              detail.original &&
+              mapping?.state === 'mapped' &&
+              ((await gateOf(detail.original, gate)) === undefined || !(await mappingStill(detail.original, mapping)))
+            )
               return pendingPage(budget);
           } else if (sealedCustody) {
             custody = roleCustody = sealedCustody;
