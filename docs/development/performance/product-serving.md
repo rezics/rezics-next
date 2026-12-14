@@ -466,35 +466,37 @@ qualify this path. [Executable controls and results](../../research/knowledge-se
 
 ## Decisions after the trials
 
-[Measurements](../../research/knowledge-serving-codex.md#grouping-work-at-the-owning-home)
-leave launch open. Price [delivery](../../research/knowledge-serving-codex.md#providing-the-works)
-separately and with discovery.
+Launch remains open. Price [delivery](../../research/knowledge-serving-codex.md#providing-the-works)
+alone and with discovery.
 
-* **Stop** the 8/24 split. Share admission. At 1,000/s, 80% of 32 permits allows 25.6 permit-ms per original.
-  [18.7 slots](unified-capacity.md) remain hypothetical. Price
-  [listener CPU and client slots](../../research/knowledge-serving-codex.md#what-one-listener-can-do) separately.
-* **Keep** both F2 decisions. Close an eligible opening in its Post snapshot. Recheck ancestors,
-  rights, purchases, private choices and ordered membership across a reply.
-* **Keep** bounded J2 continuation, live authorization and restart on changed originals.
-  Track unready captures and [sparse ID refills](../../research/knowledge-serving-codex.md#when-complex-predicates-run-out-of-useful-candidates)
+* Share admission. Stop 8/24. At 1,000/s, 80% of 32 permits allows 25.6 permit-ms per original.
+  [18.7 slots](unified-capacity.md) remain hypothetical. Separate
+  [listener CPU and client slots](../../research/knowledge-serving-codex.md#what-one-listener-can-do).
+* Keep both F2 decisions. Close eligible openings in the Post snapshot. Recheck ancestors,
+  rights, purchases, private choices and order across replies.
+* Keep J2 bounded continuation, live authorization and restart on changed originals.
+  Track unready captures, refills and [uncertain prefixes](../../research/knowledge-serving-codex.md#can-the-same-posting-budget-fill-more-ordered-pages)
   by query and page size.
-* **Revise** W1/W2 using independently proved peer ranges. Require faster complete Realm visits,
-  including populated lists and corrections, before expanding reuse.
-* **Keep** J5/J6 receipt, publisher and guest gates through recovery. One visit cannot measure backlog.
-* **Stop** one-TiB proposals above their modeled limits. Keep the [acceptance gates](../../goals/performance.md#acceptance).
+* Prove W1/W2 peer ranges independently. Require faster Realm visits with populated lists
+  and corrections before expanding reuse.
+* Keep J5/J6 receipt, publisher and guest gates through recovery. Measure backlog over time.
+* Reject over-budget one-TiB layouts. Keep [acceptance gates](../../goals/performance.md#acceptance).
 
 ## Decision sequence
 
-Cap a review at eleven working days of effort. Allow one for contracts, two for attribution and
-precedents, two for modeling, five for prototypes and one for decisions. Stop disproved work early.
-At the limit record gaps and keep the existing path for unproved replacements.
+Price [cold reads and clustered changes](../../research/knowledge-serving-codex.md#which-work-survives-a-change)
+at each owner before sharing results. Vary placement separately.
 
-1. Freeze persona, revisions, workload, refusals, launch gates and [earlier denominators](journey-status.md).
-2. Test fresh and continued Search across unrelated and winning births, repair, withdrawal, expiry,
+Allow eleven working days. Spend one on contracts, two on attribution and precedents, two on
+models, five on prototypes and one on decisions. Stop disproved work early. At the limit record
+gaps and retain existing paths for unproved replacements.
+
+1. Freeze persona, revisions, workload, refusals, launch gates and [denominators](journey-status.md).
+2. Test Search and Next across unrelated births, new winners, repair, withdrawal, expiry,
    restart and cleanup. Test signed discussions across ancestor denial and purchase failure.
-3. Compare restored blocks at 20, 60 and 120/s in both orders. Vary reader and admission independently.
-   Keep default workers and limits. Count issuance, completion, milestones, refusals by class, maintenance,
+3. Replay restored 20, 60 and 120/s blocks in both orders. Vary reader and admission separately.
+   Keep default workers and limits. Count issuance, completion, milestones, refusal classes, maintenance,
    publication age and drain.
-4. Keep, revise or stop each proposal. Reject disclosure, durability and replay defects. Stop if removing
-   the entire target cost still misses the resource budget. Record isolated user benefits separately.
-   Qualify capacity only with plausible joint costs and independent correctness evidence.
+4. Keep, revise or stop. Reject disclosure, durability and replay defects. Stop if eliminating the
+   target cost still misses budget. Record local benefits separately. Require plausible joint costs
+   and independent correctness evidence for capacity.

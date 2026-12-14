@@ -716,3 +716,202 @@ cover maintenance. Verify that multiple properties of a relation hold on the sam
 the canonical order, consumed prefix, current disclosure and live proof of absence under NOT.
 Unknown evidence cannot qualify an exclusion. Compare identical ordered results and continuations
 through edits and withdrawal before pricing extra windows or activating a new reader.
+
+## Which work survives a change?
+
+**Choose the protocol for a cold read first.** A new work, a correction to a popular
+credit and a withdrawal can each invalidate many readers at once. A warm public page
+can shorten a visit and still leave the service unable to handle its next change.
+The proposed unit of reuse is an ordered set of references with its own dependency
+evidence. The unit of execution is one bounded decision per independent authority
+and observation. The unit of acceptance is the whole user journey.
+
+For example, two Books can place the same Post revision at different positions. A
+translation edit changes the selected text for affected readers. Moving one placement
+changes one order. A vote changes a personal choice and eventually a count. None of
+these requires rebuilding every Book, translation or Realm that can reach that Post.
+An opening withdrawal must still hide a protected discussion before any text or
+personal state leaves the service. Record both positive and absent dependencies.
+A newly eligible candidate can change a first page even if every old ID still matches.
+
+Use [Noria's partial materialization](https://www.usenix.org/conference/osdi18/presentation/gjengset)
+as a guide to maintaining shared inputs and evicting unused ones. [RAMP-TAO](https://engineering.fb.com/2021/08/18/core-infra/ramp-tao/)
+addresses partial visibility of transactions. Atomic visibility alone allows an old,
+internally consistent result. For REZICS preserve the order of authorization and
+object changes, as in the [Zanzibar design](https://www.usenix.org/conference/atc19/presentation/pang),
+and check the current disclosure boundary. No external performance figure enters the model.
+
+### Compare the alternatives on the same resource
+
+Run `python3 -B docs/development/performance/models/decision_frontier.py` from the
+repository root. The [calculation](../development/performance/models/decision_frontier.py)
+at `b7c1cac3fbb30` separates three populations. All projections below hold named
+prices fixed. A changed queue, hardware or hit distribution can change those prices.
+
+**Original single-A workload.** At [750 Details, 150 ranked visits and 100 Creates](../development/performance/unified-capacity.md#book-control-on-one-a)
+per second, pay for 900 Details, 300 Search pages and 100 Creates. Counting one leader
+per call at the [historical 20/s holds](../development/performance/models/offer_pressure.csv)
+would require 25.21, 62.54 and 15.31 simultaneous Normal permits respectively. Allow 25.6
+of 32 for planning. This optimistic screen omits paid failures and retries. The historical
+arm itself completed only 48/60 searches on time.
+
+* Even free Search leaves 40.51 permits. Free Detail and Create still leave 62.54.
+  Redistributing permits at those prices cannot fund either case.
+* Holding Create fixed leaves 10.29 permits for reads, 11.73% of their projected demand.
+  Even if Detail reaches 9 ms and Search reaches 18 ms, Create must stay within 121 ms
+  before skew or fallbacks. Reprice the complete write, both publishers and retries.
+* A new grant of service to a hot reader can take capacity from publication.
+  At 105 births/s a 30 s pause leaves 3,150 unsettled births **per family**. To clear
+  them in 60 s after unpause with another 10 s lost to startup, each family needs
+  (3,150 + 6,300) / 50 = 189 settlements/s while active. This is a recovery scenario.
+  Check the oldest outstanding receipt, physical acknowledgement and independent guest reads.
+
+**Seven journeys on C.** The measured `closeC3` block spent 4,046.75 listener CPU ms
+per 100 originals. At 60/s one listener with reserve allows 1,333.33 ms. Suppose a
+single replica fills the first discussion interval once for 35 visits and each of
+[three Wiki contexts](../../scripts/performance/character-journey.mjs) once for 25 visits.
+This gives at most 34 and 22 subsequent hits for those keys, even with zero eviction
+and no invalidation. Let s be listener CPU ms saved on a hit after live validation.
+The required saving is
+
+```text
+34 × s_forum + 22 × s_wiki ≥ 2,713.42 + extra fill, maintenance and recovery CPU ms on this listener
+```
+
+That requires at least 48.45 ms per ideal hit on average, or 79.81 ms for the forum
+alone. This is an inverse requirement. No measured exclusive CPU share establishes
+that so much work can be removed. Record separate worker and database charges.
+The Wiki fixture has no discussion entries. It demonstrates no cross-surface Post hit.
+
+Four balanced listeners with a 10% allowance for skew would spend 0.668 of the busiest
+core at 60/s, leaving 8.02 CPU ms per original for added dispatch or lost sharing.
+The shared issuer would use 24.76 of 25.6 planned client slots. At 120/s this becomes
+1.335 cores on the busiest listener and 49.52 client slots. The original arrival targets
+failed even at 20/s. Compare four listeners as a control for queueing only. The earlier
+[fixed-resource trials](../development/performance/shared-subject-journeys.md#process-count-at-fixed-total-resources)
+lost sharing. Track duplicate leaders and preserve every admission cap.
+
+### Why the size of a repair matters
+
+**Proposed single-A protocol.** Reuse the [hypothetical service budget](../development/performance/unified-capacity.md#a-falsifiable-budget-for-the-replacement)
+and [permit replay](../development/performance/models/book_schedule.py). Keep every
+fast path the same. Let f be the fraction of affected calls per route, and r the extra
+cost per affected call as a fraction of the old slow surcharge. Hold f × r at 0.005.
+All rows therefore cost 24.96 Normal permits on the mean model. Compare contiguous
+bursts in route order over 63,000 originals, 60 s, two listeners, 150 virtual users
+and placement seeds 27–29. The finite replay rounds counts down and costs up. The
+ranges below include all three seeds.
+
+| Affected calls | Surcharge on each | Peak clients | Lost originals | First Search within 200 ms of 9,450 |
+| ---: | ---: | ---: | ---: | ---: |
+| 0.5% | 100% | 150 | 5,780–5,864 | 8,478–8,495 |
+| 5% | 10% | 150 | 4,867–5,185 | 8,329–8,401 |
+| 25% | 2% | 150 | 1,031–1,337 | 8,525–8,694 |
+| 50% | 1% | 42–46 | 0 | 9,450 |
+| 100% | 0.5% | 30–34 | 0 | 9,450 |
+
+This changes the concentration of work. It gives no reason to manufacture additional
+misses. The replay models permits and client slots, assumes every issued result is
+correct and counts late completions separately. Even the final row on seed 27 had
+8 late Details, 9 late ranked visits and 6 late Creates. No row qualifies a release.
+
+If **every** route must sustain the extra work continuously, the inverse resource
+screen allows a common r of only 0.5951% with reserve or 1.5470% at saturation, for
+either two or four listeners. These fractions apply to the specified surcharge vector.
+Actual repairs can have a different mix of CPU, I/O and lease time. Compare measured
+vectors against each resource separately. A full recomputation behind a rarely missed
+cache has no such bound. A cold or withdrawn item must retain a safe path to an exact
+answer, explicit preparation, or refusal. Charge every refusal to the original offer.
+
+### Can the same posting budget fill more ordered pages?
+
+Run `bun scripts/performance/ordered-candidates.mjs`. The [offline experiment](../../scripts/performance/ordered-candidates.mjs)
+uses the [Kernel iterator](../../services/kernel/src/search/useful-page.ts), including
+its refill limits, actual consumed positions and first unconsumed useful successor.
+The source, order, retained execution and eligibility oracle are synthetic. This measures
+candidate work. It cannot measure physical posting visits, publication, latency, real
+cursor custody or withdrawal correctness.
+
+A catalogue has 1,000 unique ascending IDs, one winner every ten positions and a page
+of 20. A mandatory positive tag is exact for 80 winners and uncertain for 20. Retain
+all positives and **all uncertain IDs** in original order, then decide the full predicate.
+Rotate the evidence through every offset. Every simulation checks the exact prefix
+and the unconsumed next winner. A short page in this long stream must signal preparation.
+Across the two experiments the iterator ran 78,000 times.
+
+First, move only the location of the uncertain rejects. For 140 such rejects the
+candidate set always contains 240 entries, of which 100 qualify. No winner moves
+between the even and clustered variants at a given offset.
+
+| Uncertain rejects | Placement | Filled direct ID pages / 1,000 | Filled prepared pages / 1,000 |
+| ---: | --- | ---: | ---: |
+| 900 | All retained | 0 | 0 |
+| 140 | Even | 1,000 | 0 |
+| 140 | Clustered | 790 | 699 |
+| 60 | Even | 1,000 | 1,000 |
+| 60 | Clustered | 950 | 788 |
+
+The prepared allowance can benefit when rejects cluster far from most openings.
+Average selectivity cannot price an ordered prefix. Dropping every uncertain candidate
+gives an incorrect top 20 on all 1,000 offsets in every first-experiment variant.
+
+Second, keep the 140 uncertain rejects and 20 uncertain winners. Add 20 known tag
+matches that fail another condition. Compare equal counts of pre-publication checks.
+Spread selects midpoints of equal slices of the sorted unknown list. Density checks
+one ID from the block with the most remaining uncertainty, breaking ties by earliest
+block and taking the last ID in it. Only unknown positions are visible to the scheduler.
+A check can reveal a positive. No plan gets the oracle's answer in advance.
+
+| Checks of 160 | Clustered, direct spread / density | Clustered, prepared spread / density |
+| ---: | ---: | ---: |
+| 0 | 795 / 795 | 692 / 692 |
+| 40 | 846 / 900 | 698 / 692 |
+| 80 | 1,000 / 1,000 | 732 / 745 |
+| 120 | 1,000 / 1,000 | 814 / 951 |
+| 160 | 1,000 / 1,000 | 1,000 / 1,000 |
+
+Each count is per 1,000 openings. Density uses 50-ID blocks here. At 120 checks,
+25 and 100 IDs give 916 and 950 prepared fills. With evenly spaced uncertainty, both
+schedules already fill every prepared opening at 80 checks. Equal numbers of checks
+can have different costs on disk. Keep density as a challenger and measure the
+distribution of unresolved IDs before the Kth distinct eligible result. A high overall
+posting hit rate or one favorable block width cannot select this policy.
+
+### The first architecture decision
+
+Start with one authenticated discussion, one corrected Character credit, and one
+filtered result that gains a winner. Keep the existing writer and exact readers as
+references. Price the following changes independently.
+
+1. At the responsible owner select a bounded ordered interval and its dependency
+   versions together. For the first discussion window use the opening and 20 replies.
+   Carry placement, parent, revision, digest, owner epoch and boundary evidence. For
+   a credit retain the statement, direction and qualifying role before grouping by work.
+   Resolve a local pin independently. Preserve the original release and reader identity.
+2. Reuse verified immutable components across compatible visits. On a change, recompute
+   only the affected dependency set where completeness is provable. A new earlier key
+   requires checking range membership again. If the bounded proof cannot close, retain
+   the existing exact fallback and charge it. Keep authorization, erasure, purchases,
+   private choices and a fresh close after hydration. Never return a stale positive
+   while a worker catches up.
+3. For Search, begin with an all-Book ID-ordered predicate whose every alternative
+   requires the same literal tag. Retain exact postings plus uncertain cases. The
+   [existing marker](../../services/kernel/src/search/book-keyword-pruning.ts) applies
+   under its own Book identity proof. Any new sparse list of uncertified IDs needs
+   writer coverage of the entire physical generation. Missing legacy coverage must
+   preserve candidates. Recheck the original predicate including same-edge qualifiers
+   and exclusions on a stable cut. No negative result follows from an unknown.
+4. Stop on any mismatch in IDs, ordering, evidence, Next, receipt, withdrawal or
+   authorization. Pause one publisher, withdraw the opening or credit during hydration,
+   insert a new winner before the cursor and deliver an older change last. Compare
+   both directions of change and the resume path. Measure the work of every losing
+   attempt and the cost per invalidated reference at increasing degree.
+
+**First falsifier.** On fixed resources compare current execution and bounded decisions
+in both orders, with shared result reuse disabled. Count exclusive listener CPU, owner
+CPU, database lease time, publication and queue time separately. Keep the same actors,
+arrivals and independent result oracle. Then vary shared selection and placement one
+at a time. If eligible computation costs less than the required saving even at free reuse,
+drop that route as the capacity solution. If a cold miss still needs a whole traversal,
+measure its burst cost before scaling the experiment. None of the simulations enables
+a new production read path.
