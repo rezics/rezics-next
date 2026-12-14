@@ -1953,6 +1953,24 @@ active definition release. The profile revision records the publisher's attempt.
 cannot fit or close its live owners, the publisher can retain the existing three profiles under the same
 byte, authority and account-custody checks.
 
+After independent Summary and List admission, a page of original Books with scalar facts and no related
+label or item mappings can [close three List reads](book-list-scalar-close.ts) on the same final snapshot. Each
+current header, home revision, mapping guard and ordered scalar input must match. For each Book, the
+links checkpoint must cover its write and the complete present Global range must end within eight
+rows with no requested unfiltered relation. A ninth row, an uncovered write or another uncertain
+input returns to the ordinary readers. The statement still checks selected historical authors,
+consent, retraction and active account homes. The reader compares every account's state, fence and
+minimum epoch with the published observation. The page remains bounded to 100 Books, 512 relation
+requests, 256 selected revisions, 100 accounts and 64 KiB of arguments. Source dependencies,
+independent publication and metered reads keep their own checks.
+
+B diagnostic `mxnhf12c-0a6505e8` observed one statement in place of three on mounted First and Next.
+The [native card case](../../test/semantic/book-card-publication-store.test.ts) fenced the author after
+preparation and rejected the card. For one tagged Book with a word count, four balanced pairs of 16 fresh
+preparations and closes after warmup reduced mean elapsed time from 12.86 to 8.63 ms and process CPU
+from 5.77 to 4.70 ms per close. Elapsed time improved in all four pairs and CPU in three. These timings
+cover Summary and List in a one-connection fixture and exclude Search ranking and HTTP.
+
 Publication compares the event's source position within its epoch and current restore lineage. A later
 publication or retirement takes precedence over an earlier delivery. The worker rechecks the packet on
 the receiving transaction before it replaces the payload and its indexed account ownership in one commit.

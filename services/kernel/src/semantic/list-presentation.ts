@@ -4,6 +4,7 @@ import {
   publishedFactHomeMatches,
   type PublishedFactProof,
 } from './book-list-fact-proof.ts';
+import { readScalarBookClose, selectedAccounts, type ListAccount as Account } from './book-list-scalar-close.ts';
 import { readUnaffectingProjectionSuffixes, type ProjectionSuffix } from '../events/log.ts';
 import { linksUnaffected } from './link-projection-inputs.ts';
 import type { Release } from '@rezics/definitions';
@@ -17,7 +18,7 @@ import {
 } from '../access/anonymous-subject-read.ts';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { readFencesInSnapshot, type SourceFence, type SourceFenceTuple } from '../content/source-fences.ts';
-import { withBoundedReadConnection, withBoundedReadOnlyTransaction } from '../database/pool.ts';
+import { hasQueryAccounting, withBoundedReadConnection, withBoundedReadOnlyTransaction } from '../database/pool.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { readPartitions } from '../partition/partition.ts';
 import { accessCheck, type AccessClient, type ReadDecisions } from '../request/access.ts';
@@ -107,9 +108,13 @@ type SubjectObservation = {
   withheld: string[];
   labels?: Record<string, string>;
 };
-type Account = { id: string; state: string; fenced: boolean; epoch: string };
 type PublishedFacts = {
   proofs: ReadonlyMap<string, PublishedFactProof>;
+  scalar?: {
+    accounts: string[];
+    guardMatches(): boolean;
+    accept(states: Map<string, Account>): void;
+  };
   onConfirmed(ids: ReadonlySet<string>): void;
 };
 
@@ -416,6 +421,27 @@ async function observeSubjects(
               publishedFactHomeMatches(proof, partitions.get(proof.home)),
             ),
           );
+        if (
+          embedded &&
+          publishedFacts?.scalar?.guardMatches() &&
+          currentProofs?.size === list.length &&
+          visible.size === list.length
+        ) {
+          const closed = await readScalarBookClose(
+            client,
+            currentProofs,
+            partitions,
+            visible,
+            requested,
+            relations,
+            publishedFacts.scalar.accounts,
+          );
+          if (closed) {
+            publishedFacts.scalar.accept(closed.states);
+            publishedFacts.onConfirmed(closed.confirmed);
+            return visible;
+          }
+        }
         let preparedHeads: ListPageHeads | undefined;
         let locators: ListRelationLocator[] = [];
         if (relations.length) {
@@ -641,12 +667,6 @@ async function observeSubjects(
   }
   return results;
 }
-
-const selectedAccounts = `SELECT a.account_id::text AS id, a.state, a.authn_fenced AS fenced,
-    a.minimum_authn_epoch::text AS epoch
-  FROM unnest($1::integer[], $2::uuid[]) wanted(route,id)
-  JOIN LATERAL (SELECT account_id,state,authn_fenced,minimum_authn_epoch FROM access.account
-    WHERE route=wanted.route AND account_id=wanted.id LIMIT 1) a ON true`;
 
 async function readSelectionOwners(
   deps: Dependencies,
@@ -1406,6 +1426,7 @@ export function openPublishedBookListPage(
           if (activation && (activation.digest !== digest || activation.head !== head)) return false;
           const changed = Symbol('changed published Book List');
           const confirmedFacts = new Set<string>();
+          let closedAccounts: Map<string, Account> | undefined;
           let confirmedOriginalMappings = false;
           const current = await observeSubjects(deps, ids, release, terminals, {
             workPlan,
@@ -1413,6 +1434,20 @@ export function openPublishedBookListPage(
             ...(proofs.size && {
               publishedFacts: {
                 proofs,
+                ...(decisions &&
+                  activation &&
+                  !labels.size &&
+                  !itemMappings.length &&
+                  terminals.size === ids.length &&
+                  !hasQueryAccounting(deps.pool) && {
+                    scalar: {
+                      accounts,
+                      guardMatches: () => confirmedOriginalMappings,
+                      accept(states: Map<string, Account>) {
+                        closedAccounts = states;
+                      },
+                    },
+                  }),
                 onConfirmed(ids) {
                   for (const id of ids) confirmedFacts.add(id);
                 },
@@ -1455,7 +1490,9 @@ export function openPublishedBookListPage(
             )
           )
             return false;
-          const owners = await readSelectionOwners(deps, accounts, [], activation ? undefined : active, client);
+          const owners = closedAccounts
+            ? { states: closedAccounts, releaseMatches: null }
+            : await readSelectionOwners(deps, accounts, [], activation ? undefined : active, client);
           for (const observation of observations) {
             if (
               observation.authorStates.some(

@@ -14,7 +14,11 @@ import type { CloudEvent } from '../../src/events/log.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { createSemanticCopyWorkEvidencePort } from '../../src/search/composition.ts';
 import { beginSemanticErasure, stepSemanticErasure } from '../../src/semantic/account-erasure.ts';
-import { openPublishedBookCards, prepareBookCardMembership } from '../../src/semantic/book-card-publication.ts';
+import {
+  openPublishedBookCards,
+  prepareBookCardMembership,
+  prepareBookCardPublication,
+} from '../../src/semantic/book-card-publication.ts';
 import { readListPresentationFacts } from '../../src/semantic/copy-work-application.ts';
 import { readSubjectSummaries } from '../../src/semantic/summaries.ts';
 import { publicGlobalRelationPreviewSql } from '../../src/semantic/current-relations.ts';
@@ -695,6 +699,62 @@ test('native Book Detail closes a single label before independently admitting it
       },
       { en: 'One native label' },
     );
+    // The classification link doesn't populate the Book's displayed relation
+    // slots. Its quantity still needs the live author's exact fence and epoch.
+    const deps = { ...(await fixture.deps()), coLocatedHomes: true as const };
+    const options = { languages: ['en'], workContext: true };
+    const evidence = createSemanticCopyWorkEvidencePort();
+    const card = await prepareBookCardPublication(deps, book, options, evidence);
+    const opened = openPublishedBookCards(deps, [book], options, evidence, new Map([[book, card!]]))!;
+    expect(opened.facts).toEqual(await readListPresentationFacts(deps, [book], options));
+    const check = async () => {
+      const prepared = await opened.prepare();
+      return () => withBoundedReadOnlyTransaction(fixture.pool, deps.deadline, prepared);
+    };
+    const observed = observeSql(fixture.pool, true);
+    try {
+      const first = await check();
+      expect(await first()).toBe(true);
+      const closing = observed.records.filter(({ preparedName }) => preparedName === 'semantic_list_scalar_close_v1');
+      expect(closing).toHaveLength(1);
+      expect(closing[0]!.parameters[1]).toEqual([fixture.accounts.editor]);
+      expect(
+        observed.records.filter(({ preparedName }) => preparedName === 'semantic_list_account_observation_v1'),
+      ).toHaveLength(0);
+      const ordinary = await check();
+      expect(
+        await withQueryAccounting(
+          {
+            connection: (dispatch) => dispatch(),
+            query: (_sql, _parameters, dispatch) => dispatch(),
+          },
+          ordinary,
+        ),
+      ).toBe(true);
+      expect(
+        observed.records.filter(({ preparedName }) => preparedName === 'semantic_list_account_observation_v1'),
+      ).toHaveLength(1);
+      expect(
+        observed.records.filter(({ preparedName }) => preparedName === 'semantic_list_scalar_close_v1'),
+      ).toHaveLength(1);
+      const prepared = await check();
+      const fence = (enabled: boolean) =>
+        fixture.db.admin.query('UPDATE access.account SET authn_fenced=$3 WHERE (route,account_id)=($1,$2)', [
+          routeOf(fixture.accounts.editor),
+          fixture.accounts.editor,
+          enabled,
+        ]);
+      expect((await fence(true)).rowCount).toBe(1);
+      try {
+        expect(await prepared()).toBe(false);
+      } finally {
+        await fence(false);
+      }
+      const restored = await check();
+      expect(await restored()).toBe(true);
+    } finally {
+      await observed.close();
+    }
     const read = (languages = 'zh-Hant,en') =>
       fixture.call('GET', '/v1/subjects/' + book, undefined, 'anonymous', {
         'accept-language': languages,
