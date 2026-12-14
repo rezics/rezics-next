@@ -315,7 +315,8 @@ test('authored Book birth confirms one native name and captures its full erasure
          WHERE (v.route,v.subject_id,v.revision,r.account_id)=($1,$2,2,$3) ORDER BY role`,
         [route, id, writer],
       );
-      expect(copied.rows).toEqual([{ role: 'actor' }, { role: 'operator' }]);
+      // Adding English to a Japanese-only Book replaces no earlier Fact.
+      expect(copied.rows).toEqual([...('en' in labels ? [{ role: 'actor' }] : []), { role: 'operator' }]);
       expect(edited.updates).toBeGreaterThan(0);
     }
     expect((await request('POST', '/v1/subjects', { type: 'schema:Book', labels: {} })).status).toBe(400);
