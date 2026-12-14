@@ -103,9 +103,11 @@ async function inspectHome(pool: Pool, partition: number, accountId: string) {
   return indexedRead(pool, async (client) => {
     await client.query('SET LOCAL enable_bitmapscan=off');
     await client.query('SET LOCAL enable_sort=off');
-    const result = await client.query<Locator & { home_applied: boolean }>(
+    const result = await client.query<Locator & { home_applied: boolean; original: string | null }>(
       `SELECT l.store,l.record_key::text,l.role,l.source_transaction_id::text,l.source_position::text,
-        l.delivery_position::text,coalesce(h.applied,false) AS home_applied
+        l.delivery_position::text,coalesce(h.applied,false) AS home_applied,
+        (SELECT transaction_id::text FROM semantic.erasure_original
+         WHERE partition_no=$1 AND account_id=$2 ORDER BY position LIMIT 1) AS original
       FROM (VALUES(1)) seed(n)
       LEFT JOIN semantic.erasure_home h ON h.partition_no=$1 AND h.account_id=$2
       LEFT JOIN LATERAL (
@@ -115,13 +117,38 @@ async function inspectHome(pool: Pool, partition: number, accountId: string) {
       ) l ON true`,
       [partition, accountId],
     );
-    const { home_applied, ...locator } = result.rows[0]!;
-    return { applied: home_applied, locator: locator.store ? locator : undefined };
+    const { home_applied, original, ...locator } = result.rows[0]!;
+    return { applied: home_applied, original, locator: locator.store ? locator : undefined };
   });
 }
 
-async function nextLocator(pool: Pool, partition: number, accountId: string) {
-  return (await inspectHome(pool, partition, accountId)).locator;
+/** One bounded original is expanded before child selection. No payload,
+ * account cursor, participant ACK or late resolution can move in this step. */
+async function prepareOriginal(
+  pool: Pool,
+  partition: number,
+  accountId: string,
+  transactionId: string,
+  continuation: 'event' | 'workflow',
+): Promise<SemanticErasureStep> {
+  const result = await runCommand<SemanticErasureStep>(pool, { partition, basis: platform }, async (tx) => {
+    const {
+      rows: [expanded],
+    } = await tx.query<{ roles: number; bytes: number }>(
+      'SELECT roles,bytes FROM semantic.expand_original_roles($1,$2,$3)',
+      [partition, transactionId, accountId],
+    );
+    if (!expanded) return noEffect({ changed: false, localComplete: false, rawKeys: 2, bytes: 0 });
+    // Charge both the immutable and live records, and their retirement checks.
+    const rawKeys = 4 * expanded.roles + 4;
+    if (rawKeys > SEMANTIC_ERASURE_LIMITS.rawKeys || expanded.bytes > SEMANTIC_ERASURE_LIMITS.bytes)
+      throw new TypeError('Semantic original role bound exceeded');
+    return {
+      value: { changed: true, localComplete: false, rawKeys, bytes: expanded.bytes },
+      events: continuation === 'event' ? wake(accountId) : event(accountId),
+    };
+  });
+  return result.value;
 }
 
 /** Recover a payload commit whose account-home receipt was interrupted, without scanning resolved receipts. */
@@ -711,7 +738,7 @@ export async function refreshSemanticErasureSourceRecord(
   });
 }
 
-/** One owning home, at most two locator keys and one inherited child, including rejected/absent native records.
+/** One home. Expand a single original or process two locator keys and one inherited child, including rejected records.
  * The owning mutation and local checkpoint commit together. No connection crosses a home or service call.
  */
 export async function stepSemanticErasure(
@@ -741,6 +768,7 @@ export async function stepSemanticErasure(
     return { changed: true, localComplete: false, rawKeys: 1, bytes: recoveredBytes };
   }
   const inspected = await inspectHome(pool, partition, accountId);
+  if (inspected.original) return prepareOriginal(pool, partition, accountId, inspected.original, continuation);
   const probe = inspected.locator;
   if (!probe && !unsettled) return advanceEmptyHome(pool, accountId, progress, inspected.applied, continuation);
   // Local discovery can outrun the source relay. Commit this exact child's late obligation before its payload.
@@ -762,6 +790,15 @@ export async function stepSemanticErasure(
       `SELECT state,applied FROM semantic.erasure_home WHERE partition_no=$1 AND account_id=$2 FOR UPDATE`,
       [partition, accountId],
     );
+    if (
+      (
+        await tx.query('SELECT FROM semantic.erasure_original WHERE partition_no=$1 AND account_id=$2 LIMIT 1', [
+          partition,
+          accountId,
+        ])
+      ).rowCount
+    )
+      return noEffect({ empty: false, applied: gate.rows[0].applied as boolean, rawKeys: 2, bytes: 0 });
     if (gate.rows[0].state === 'complete')
       return noEffect({
         empty: true,
@@ -900,8 +937,9 @@ async function advanceEmptyHome(
     const sealed = await runCommand(pool, { partition, basis: platform }, async (tx) => {
       await tx.query('SET LOCAL enable_seqscan=off');
       const pending = await tx.query(
-        `SELECT 1 FROM semantic.erasure_locator WHERE partition_no=$1 AND account_id=$2 AND state='pending'
-         ORDER BY priority,store,record_key,role LIMIT 1 FOR UPDATE`,
+        `SELECT 1 WHERE EXISTS (SELECT FROM semantic.erasure_original WHERE partition_no=$1 AND account_id=$2)
+           OR EXISTS (SELECT 1 FROM semantic.erasure_locator WHERE partition_no=$1 AND account_id=$2 AND state='pending'
+             ORDER BY priority,store,record_key,role LIMIT 1 FOR UPDATE)`,
         [partition, accountId],
       );
       if (pending.rowCount) return noEffect(false);
@@ -1048,7 +1086,11 @@ async function settleLateLocator(pool: Pool, partition: number, accountId: strin
   // Owning payload commit precedes both the inbox minimization receipt and coordinator late resolution.
   const progress = await readSemanticErasure(pool, accountId);
   if (!progress) throw new TypeError('Closed Semantic fence without native progress');
-  const probe = await nextLocator(pool, partition, accountId);
+  const { original, locator: probe } = await inspectHome(pool, partition, accountId);
+  if (original) {
+    await prepareOriginal(pool, partition, accountId, original, 'workflow');
+    return false;
+  }
   // A parent's relay may minimize an earlier child. That child's real account-home obligation must commit first;
   // its own source cursor later resumes the minimized payload and resolves this exact late item after any crash.
   if (
@@ -1066,6 +1108,15 @@ async function settleLateLocator(pool: Pool, partition: number, accountId: strin
         "SELECT set_config('semantic.erasure_cleanup','on',true),set_config('semantic.erasure_account',$1,true)",
         [accountId],
       );
+      if (
+        (
+          await tx.query('SELECT FROM semantic.erasure_original WHERE partition_no=$1 AND account_id=$2 LIMIT 1', [
+            partition,
+            accountId,
+          ])
+        ).rowCount
+      )
+        return noEffect(false);
       const exact = await tx.query(
         `SELECT state FROM semantic.erasure_locator WHERE partition_no=$1 AND account_id=$2 AND role=$3 AND store=$4 AND record_key=$5`,
         [partition, accountId, locator.role, locator.store, locator.record_key],

@@ -30,11 +30,14 @@ an ACK. Observe the real record with `readErasureStatus(client, accountId)`, not
 is `participants.semantic = { outcome: 'pending', retained: [] }` until actual acknowledgement.
 
 A direct account-authored Subject original can finish local enrollment in its own serializable commit.
-A deferred check follows Source-set sealing and the native role captures. It binds the executor's actual
+The first eligible deferred native capture checks the sealed Source set. It binds the executor's actual
 `subject.create` receipt, write basis, event zero, original Subject, Source commit, home, epoch and position.
-The transaction-local receipt key is only an address. The ordered page must contain the creator's exact
-actor and operator roles for every covered key, the independent actor basis, and their immutable native
-images. A sentinel excludes overflow. No existing cleanup home or Source seal can be crossed.
+The transaction-local receipt key is only an address. The immutable `erasure_original` row
+holds at most twelve native images with a common original, terminal and identity epoch. The creator
+owns separate actor and operator roles per record, and the basis has only its independent actor role.
+A sentinel excludes overflow. The receipt requires all these roles, no additional scalar delivery, and
+the same signed command. Absent admission expands the packet before the original can commit.
+No existing cleanup home or Source seal can be crossed.
 The resulting `erasure_delivery` row carries `original_transaction_id` and `original_epoch` and is permanent.
 It needs neither an account inbox copy nor a second source checkpoint or terminal event. A replacement
 gets a new position. Appending a role to the completed original is forbidden.
@@ -42,8 +45,14 @@ gets a new position. Appending a role to the completed original is forbidden.
 Every new actor sweep closes the account fence before walking the 4,096 homes. In each home, local
 discovery records the individual late obligation before minimizing its payload. The home gate serializes
 enrollment against the final pending-role check and Source seal, including when a commit races the sweep.
-The original receipt certifies only that the roles are durably discoverable. It never certifies cleanup,
-custody, account closure or completion of a foreign copy.
+Before choosing children, discovery expands at most one packet per command in account and position
+order. It copies frozen source images first. A newer live locator wins without losing that historical
+image. Retirement verifies every immutable image and live key in the same transaction. An interrupted
+expansion rolls back. A committed expansion leaves no packet to replay. Both normal discovery and
+late delivery recheck the actor index under the home gate. The native seal refuses pending packets.
+First-term replacement and later Source-set enrollment read the prior Fact's exact key and originating
+transaction in either representation. The original receipt certifies only that the roles are durably
+discoverable. It never certifies cleanup, custody, account closure or completion of a foreign copy.
 
 Without that proof, the locator effect registers up to 16 consecutive roles from one source position for
 the same account in one open-fence account-home command. An initial Subject event admits 24. Every native
@@ -325,7 +334,9 @@ verification receipt text. An erased receipt is an observation, never an admissi
   progress commit after releasing the source. Discovery visits fixed 4096 native homes, with no subject, name,
   JSON payload, account graph, ownership mirror or account-wide count scan.
 - Bound: the adopted ceilings remain 100 raw keys, 64 KiB returned and 1 KiB per locator. This implementation
-  uses one pending locator, at most one unsettled receipt key and one additional exact Context child key. All raw
+  expands one packet or uses one pending locator, at most one unsettled receipt key and one additional
+  exact Context child key. Expansion charges both records and their retirement checks for each of at
+  most 23 roles, plus four keys for original discovery and ownership, at most 96 total. All raw
   keys and their returned bytes count. Rejected and absent keys count. Native SQL/pool/row/block/request/response costs
   are captured by the shared growth harness; total steps grow with owned roles plus fixed routing discovery.
   Empty discovery uses one raw home key. Each durable step includes its native SQL and DBOS step receipt costs;

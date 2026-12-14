@@ -241,7 +241,11 @@ test.each([
     const position = BigInt(original.sequence).toString();
     const total = (
       await single.query(
-        'SELECT count(*)::int n FROM semantic.erasure_locator WHERE partition_no=$1 AND delivery_position=$2',
+        `SELECT count(*)::int n FROM (
+           SELECT FROM semantic.erasure_locator WHERE partition_no=$1 AND delivery_position=$2
+           UNION ALL SELECT FROM semantic.erasure_original p CROSS JOIN LATERAL semantic.original_role_records(p) r
+             WHERE p.partition_no=$1 AND p.position=$2
+         ) roles`,
         [partition, position],
       )
     ).rows[0]!.n;
@@ -251,9 +255,9 @@ test.each([
     if (!overflow) {
       const state = await single.query(
         `SELECT d.complete,d.after_account=$3 AS author,d.xmin=c.xmin AS same_command,
-                (SELECT count(*)::int FROM semantic.erasure_source_record r
-                  WHERE r.partition_no=$1 AND r.delivery_position=$2 AND r.source_transaction_id=c.transaction_id
-                    AND r.account_id=$3 AND r.xmin=c.xmin AND r.native_present) AS enrolled
+                (SELECT count(*)::int FROM semantic.erasure_original p CROSS JOIN LATERAL semantic.original_role_records(p) r
+                  WHERE p.partition_no=$1 AND p.position=$2 AND p.transaction_id=c.transaction_id
+                    AND p.account_id=$3 AND p.xmin=c.xmin AND r.native_present) AS enrolled
          FROM semantic.erasure_delivery d JOIN semantic.erasure_source_commit c
            ON (d.partition_no,d.source_position,d.original_epoch,d.original_transaction_id)=
               (c.partition_no,c.position,c.epoch,c.transaction_id)
@@ -273,10 +277,24 @@ test.each([
       await expect(
         single.query(
           `INSERT INTO semantic.erasure_locator(partition_no,account_id,role,store,record_key,source_transaction_id,source_position,delivery_position)
-         SELECT partition_no,account_id,'owner',store,record_key,source_transaction_id,source_position,delivery_position
-           FROM semantic.erasure_locator WHERE partition_no=$1 AND delivery_position=$2 AND store='subject' LIMIT 1`,
+         SELECT r.partition_no,r.account_id,'owner',r.store,r.record_key,r.source_transaction_id,r.source_position,r.delivery_position
+           FROM semantic.erasure_original p CROSS JOIN LATERAL semantic.original_role_records(p) r
+           WHERE p.partition_no=$1 AND p.position=$2 AND r.store='subject' LIMIT 1`,
           [partition, position],
         ),
+      ).rejects.toMatchObject({ code: '23514' });
+      await expect(
+        single.query(
+          `INSERT INTO semantic.erasure_source_seal(partition_no,account_id,version,at)
+         VALUES($1,$2,1,statement_timestamp())`,
+          [partition, who.accountId],
+        ),
+      ).rejects.toMatchObject({ code: '23514' });
+      await expect(
+        single.query('DELETE FROM semantic.erasure_original WHERE partition_no=$1 AND position=$2', [
+          partition,
+          position,
+        ]),
       ).rejects.toMatchObject({ code: '23514' });
       await expect(
         single.query(
