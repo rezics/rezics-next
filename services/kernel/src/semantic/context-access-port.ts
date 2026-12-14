@@ -1,5 +1,7 @@
 import type { Pool, PoolClient } from 'pg';
 import type { AuthoritativeTime, CommandAuthorization, CommandTransaction } from '../command/command.ts';
+import type { SessionComponent } from '../tokens/session.ts';
+import type { ContextRecord } from './context.ts';
 import type { RelationRange } from './relation-receiver-coverage.ts';
 export { CONTEXT_GLOBAL_ID } from './context-literals.ts';
 
@@ -114,6 +116,12 @@ export type ContextAccessPort = Readonly<{
     verify(context: ContextPublicEligibilityVerify<E>): Promise<boolean>;
   }): unknown;
   readAccount(client: ContextQueryClient, route: number, accountId: string): Promise<ContextAccountSnapshot | null>;
+  /** The selected page keeps its explicit Access check. A Subject reads the same current defaults independently. */
+  readPageContext?(
+    client: ContextQueryClient,
+    id: string,
+    authorize?: (client: ContextQueryClient) => Promise<boolean>,
+  ): Promise<{ context: ContextRecord; component: SessionComponent } | null>;
   /** Only a native owner with the Context, its current custodian and the receiver on one snapshot. */
   readRelationContext?(
     client: ContextQueryClient,

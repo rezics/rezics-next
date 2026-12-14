@@ -1,6 +1,6 @@
 import type { Pool } from 'pg';
 import type { ContentQueryClient } from '../contract/domain-ports.ts';
-import { contextSnapshot } from '../context.ts';
+import { readPageContext } from '../context.ts';
 import { activeRelease, layeredRelease, readRelease, readSubjectRevisionReleases } from '../definition-release-read.ts';
 import {
   readCurrentContentDocument,
@@ -20,9 +20,9 @@ export function createNativeSubjectReadingPort(): SubjectReadingPorts {
   const content = nativeContentLifecycle();
   return Object.freeze({
     readBookRelatedReference,
-    readContextSnapshot(connection, context) {
-      if (context === GLOBAL_SUBJECT_CONTEXT) return Promise.resolve(null);
-      return contextSnapshot(connection as Pool, context);
+    async readContextSnapshot(connection, context) {
+      if (context === GLOBAL_SUBJECT_CONTEXT) return null;
+      return (await readPageContext(connection as Pool, context))?.context ?? null;
     },
     async readPublishedBookSummary(runtime, original, languages, digest, prepareDecisions) {
       const { readPublishedBookSummary } = await import('../book-card-publication-store.ts');

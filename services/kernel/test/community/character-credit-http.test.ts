@@ -3,6 +3,8 @@ import type { Account } from '../../../../specs/community-driver.ts';
 import { PageReadBudget, publicInverseVisit, readPage, type PageRead } from '../../src/presentation/reads.ts';
 import globalRanges from '../../src/semantic/global-inbound-links-by-property.sql';
 import emptyPeers from '../../src/semantic/global-empty-inverse-peers.sql';
+import currentRelations from '../../src/semantic/current-relations-read.sql';
+import releaseBodies from '../../src/semantic/definitions-read-bodies.sql';
 import { SESSION_HEADER } from '../../src/http/request.ts';
 import { actorOf } from '../../src/request/access.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
@@ -108,6 +110,15 @@ test('readers browse a Character’s linked works in both directions and immedia
               ({ statement }) => statement === globalRanges.sql || statement === globalRanges['~standard'].query.text,
             ),
           ).toHaveLength(1);
+          // The current assertions and the published digests share a native snapshot,
+          // including when eight credits arrive from different holder homes.
+          const current = calls.filter(
+            ({ statement }) =>
+              statement === currentRelations.sql || statement === currentRelations['~standard'].query.text,
+          );
+          expect(current).toHaveLength(1);
+          const home = calls.filter(({ connectionId }) => connectionId === current[0]!.connectionId);
+          expect(home[home.indexOf(current[0]!) + 1]?.statement).toBe(releaseBodies.sql);
           const statements = observer.records.slice(offset, pageOffset);
           samples.push([
             linked - start,

@@ -368,17 +368,29 @@ test('a visitor can read a cited Character before two independent Realms adopt i
   await visibleAlias(GLOBAL_CONTEXT, candidate);
   await visibleAlias(one.realm.contextId, candidate);
   await visibleAlias(two.realm.contextId, statementId);
-  const selectedPage = async (realm: Realm, expected: string, adopted: boolean) => {
+  const selectedPage = async (realm: Realm, expected: string, adopted: boolean, actor: Account | null = null) => {
+    const offset = observer.records.length;
     const { result, ms, sql } = await measured(() =>
       characterRequest<{
         context: unknown;
         reads: Record<string, { status: number; body?: { subject?: Subject } }>;
       }>(driver, {
         method: 'POST',
-        actor: null,
+        actor,
         path: '/v1/pages:read',
         body: { target: { subject: characterId, realm: realm.realmId }, languages: ['zh-Hant'] },
       }),
+    );
+    // Selection and closing authority must each observe a fresh Context home.
+    // The scoped Subject GETs have separate observations of their current custodian.
+    const points = observer.records
+      .slice(offset)
+      .filter(
+        ({ statement }) => statement.includes('home."partitionNo"') && statement.includes('FROM semantic.context'),
+      );
+    expect(points).toHaveLength(adopted ? 4 : 2);
+    expect(points.filter(({ statement }) => statement.includes('access.resource_role_grant'))).toHaveLength(
+      adopted ? 2 : 0,
     );
     const context = adopted ? realm.contextId : GLOBAL_CONTEXT;
     const population = adopted ? { kind: 'realm', id: realm.realmId, title: realm.title } : { kind: 'global' };
@@ -397,6 +409,8 @@ test('a visitor can read a cited Character before two independent Realms adopt i
   };
   await selectedPage(one.realm, candidate, true);
   await selectedPage(two.realm, statementId, true);
+  await selectedPage(one.realm, candidate, true, outsider);
+  await selectedPage(two.realm, statementId, true, outsider);
   const shelf = async (realm: Realm) => {
     const { items } = await characterRequest<{ items: { summary: { id: string } }[] }>(driver, {
       actor: null,

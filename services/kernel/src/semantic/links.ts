@@ -14,6 +14,7 @@ import currentRelations from './current-relations-read.sql';
 import { candidateSources, fencedIds, fenceKey, sourceTuple, readAnchoredFences } from './fences.ts';
 import { runSemanticCopyCommand } from './erasure-producer.ts';
 import {
+  inPublicStatementScope,
   privateLinks,
   refreshStatementReaderAuthorization,
   withPublicStatementReader,
@@ -24,7 +25,7 @@ import { requireAccessDeadline } from '../access/unavailable.ts';
 import { DEFAULT_REQUEST_DEADLINE_MS } from '../command/command.ts';
 import { releaseDigest, type Release } from '@rezics/definitions';
 import { linkPageBinding } from './link-page-binding.ts';
-import { activeRelease, readRelease } from './definition-release-read.ts';
+import { activeRelease, readBaseReleases, readRelease, verifiedBaseReleaseBody } from './definition-release-read.ts';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-values.ts';
 import { readItemTypes, readLinkTargetNames } from './public-subject-facts.ts';
 import { loadRelatedIdentities } from './related-subject-read.ts';
@@ -1479,7 +1480,9 @@ async function currentRelationStatements(
 ): Promise<Map<string, Statement>> {
   if (entries.length === 0 && context === GLOBAL_CONTEXT) return new Map();
   const homes = new Set(entries.map((entry) => partitionOf(routeOf(entry.subject)!)));
-  const rows = (await withReadTransaction(
+  const releases = new Map<string, Release>();
+  const pageRead = range.inbound && inPublicStatementScope() && !hasQueryAccounting(pool) && !currentReadSnapshot(pool);
+  const rows = await withReadTransaction(
     pool,
     async (client) => {
       const { defaults, assertReady } = await relationContext(client, context, range);
@@ -1490,7 +1493,7 @@ async function currentRelationStatements(
       if (entries.length === 0) return [];
       // Bind every addressed source home on one snapshot before probing current native facts.
       await partitionReadClients(client, [...homes]);
-      return currentRelations.run(client, {
+      const current = (await currentRelations.run(client, {
         context_id: context,
         defaults,
         entries: entries.map((entry) => ({
@@ -1501,18 +1504,26 @@ async function currentRelationStatements(
           candidate: entry.statement,
         })),
         ...(await statementAudience(client)),
-      });
+      })) as {
+        subject: string;
+        property: string;
+        candidate: string;
+        body: unknown;
+        release: string;
+        revision: number;
+        source: Source | null;
+      }[];
+      // Verify the exact published base rows on the current fact snapshot.
+      // Never fetch cold bodies or resolve a composition while holding it.
+      if (pageRead && !current.some(({ source }) => source && 'field_group' in source)) {
+        const warm = [...new Set(current.map(({ release }) => release))].filter(verifiedBaseReleaseBody);
+        for (const [digest, release] of await readBaseReleases(client, warm, false, 0))
+          if (release) releases.set(digest, release);
+      }
+      return current;
     },
     deadline,
-  )) as {
-    subject: string;
-    property: string;
-    candidate: string;
-    body: unknown;
-    release: string;
-    revision: number;
-    source: Source | null;
-  }[];
+  );
   const tuples = new Map<string, ReturnType<typeof sourceTuple>>();
   for (const row of rows)
     if (row.source && 'field_group' in row.source) {
@@ -1533,7 +1544,6 @@ async function currentRelationStatements(
       for (const fence of await readAnchoredFences(pool, home, group.slice(offset, offset + 100), deadline))
         if (fence.takenDown) gone.add(fenceKey(fence));
     }
-  const releases = new Map<string, Release>();
   const result = new Map<string, Statement>();
   for (const row of rows) {
     if (row.source && 'field_group' in row.source && gone.has(fenceKey(sourceTuple(routeKey, row.source)))) continue;

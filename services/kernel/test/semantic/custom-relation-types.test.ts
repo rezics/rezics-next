@@ -13,6 +13,7 @@ import { createPool, withoutQueryAccounting, withQueryAccounting } from '../../s
 import { createKernel } from '../../src/http/kernel.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import { contextAccess } from '../../src/semantic/context-access-port.ts';
 import {
   effectiveRelease,
   hasVerifiedReleaseDigest,
@@ -349,11 +350,17 @@ test('Character detail and links each observe both release layers with live comm
   const snapshot = await admin.connect();
   try {
     await snapshot.query('BEGIN');
+    const readContext = contextAccess().readPageContext!;
+    expect((await readContext(snapshot, realm))?.context.id).toBe(realm);
+    expect((await readContext(snapshot, realm, async () => true))?.context.id).toBe(realm);
+    expect(await readContext(snapshot, realm, async () => false)).toBeNull();
     const fenced = await snapshot.query(
       'UPDATE access.account SET authn_fenced=true WHERE route=$1 AND account_id=$2',
       [routeOf(editor), editor],
     );
     expect(fenced.rowCount).toBe(1);
+    expect(await readContext(snapshot, realm)).toBeNull();
+    expect(await readContext(snapshot, realm, async () => true)).toBeNull();
     await expect(readSubjectRevisionReleases(snapshot, baseDigest, realm, true)).rejects.toMatchObject({
       code: 'not_found',
     });

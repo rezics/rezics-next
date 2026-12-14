@@ -7,7 +7,7 @@ import { deadlineClient } from '../access/authenticate.ts';
 import { ProblemError } from '../http/problem.ts';
 import { accessCheck, type Actor } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
-import { readContext, publicContextEligibility } from '../semantic/context.ts';
+import { readPageContext, publicContextEligibility } from '../semantic/context.ts';
 import { GLOBAL_CONTEXT } from '../semantic/definitions.ts';
 import type { SessionComponent } from '../tokens/session.ts';
 
@@ -31,7 +31,7 @@ async function contextAuthority(authority: Authority, id: string): Promise<void>
     { ...resource, eligibility: publicContextEligibility(resource) },
     { pool: authority.deps.pool, deadline: authority.deadline },
   );
-  const current = await readContext(authority.deps.pool, id, (client) =>
+  const current = await readPageContext(authority.deps.pool, id, (client) =>
     check(deadlineClient(client, authority.deadline)),
   );
   if (!current) throw new ProblemError('not_found');

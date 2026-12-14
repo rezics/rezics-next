@@ -1028,6 +1028,15 @@ Discard [pending ranges](../../test/community/character-context-http.test.ts) at
 all proofs after a source wait. Bind proofs to Subject home, epoch, position and freshness. Private readers
 and unproved ranges retain ordinary selection, disclosure, source and related Subject checks.
 
+In a public page's inverse read, the current assertion snapshot can also verify the [published base
+digests](definitions-read-bodies.sql) of its returned statements. The input is a distinct subset of the
+bounded page and requests zero cold bodies. Only a live row in this snapshot and its verified immutable
+body qualify. Cold, missing and composed releases retain the normal definition reader. A page with imported
+field groups still checks the source fences after releasing the snapshot and before reading definitions.
+For `d` distinct warm published bases this replaces `d` definition transactions with one query. The
+[mounted credit check](../../test/community/character-credit-http.test.ts) observes that query on the
+same connection immediately after the current assertions.
+
 Every module embedding a chosen subject label uses `languageRanges` and `chooseLabel` from `language.ts`, including inverse and forward pages, previews and `readSubjectSummaries`. Reads returning all labels retain that shape. The label choice rule is:
 
 1. Parse the whole `Accept-Language` list in descending q order, preserving header order for ties. Ignore malformed entries, q=0 and `*`; put a valid explicit `language` query tag first and keep at most 16 ranges, including that override.

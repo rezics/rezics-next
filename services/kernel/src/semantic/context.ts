@@ -1,5 +1,6 @@
 import { enrollResourceRecordSources } from './record-purge-custody.ts';
 import type { Pool } from 'pg';
+import { hasQueryAccounting } from '../database/pool.ts';
 import { authoritativeTimeValue, runCommand, type CommandAuthorization } from '../command/command.ts';
 import { readPartition } from '../partition/partition.ts';
 import { anchorRoute, newId, partitionOf, routeOf } from '../route/route.ts';
@@ -212,6 +213,14 @@ export async function readContext(
   if (route === null) return null;
   const port = accessPort ?? contextAccess();
   return port.withReadTransaction(pool, (client) => readContextOnClient(client, route, id, authorize, port));
+}
+
+/** No snapshot crosses a page phase. Keep metered reads on their individually admitted statements. */
+export function readPageContext(pool: Pool, id: string, authorize?: (client: ContextQueryClient) => Promise<boolean>) {
+  const port = contextAccess();
+  const read = port.readPageContext;
+  if (!read || hasQueryAccounting(pool)) return readContext(pool, id, authorize ?? (async () => true), port);
+  return port.withReadTransaction(pool, (client) => read(client, id, authorize));
 }
 
 /** Creation-snapshotted defaults on the caller's connection, with the ordinary Context availability rules.

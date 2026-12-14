@@ -10,7 +10,7 @@ import { viewerActionReadTime } from '../../access/read-bindings.ts';
 import { prepareReadDecisions, type Access, type AccessClient, type Actor } from '../../request/access.ts';
 import { ProblemError } from '../../http/problem-error.ts';
 import { withReadTransaction } from '../read.ts';
-import { readRelationContext } from './context-relation.ts';
+import { readPageContext, readRelationContext } from './context-relation.ts';
 import { refreshSemanticErasureSourceRecord } from '../account-erasure.ts';
 import { readSemanticSourceDisposition, recordSemanticSourceDisposition } from '../erasure-producer.ts';
 import type {
@@ -85,6 +85,7 @@ export function nativeContextAccess(): ContextAccessPort {
         });
       },
       readRelationContext,
+      readPageContext,
       async readAccount(client, route, accountId) {
         const found = await client.query<{ state: string; fenced: boolean }>(
           'SELECT state, authn_fenced AS fenced FROM access.account WHERE route=$1 AND account_id=$2',

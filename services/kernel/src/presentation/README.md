@@ -256,6 +256,16 @@ Global population metadata. Unknown, denied or banned Realms never become a Glob
 After leaves, fresh subject, Context, Realm, publication and protected-ban guards discard
 changed output: concealment is 404, changed selection is retryable `dependency_unavailable`.
 
+On each [selected page](selected-page.ts) observation, the [native Context reader](../semantic/adapters/context-relation.ts)
+reads the exact Context and its partition together. The explicit Access decision still precedes the current
+custodian grant check. The grant lookup itself requires the routed, active, unfenced Account. Each scoped
+Subject GET independently reads that same Context, partition and custody in one statement. Across opening
+and closing, a selected community page therefore needs six data queries for these facts instead of sixteen,
+excluding transaction controls and Access decisions. Metered reads retain their individual statements.
+The [mounted Character case](../../test/community/character-reuse-http.test.ts) checks inheritance,
+retained local choice and withdrawal. The [custody case](../../test/semantic/custom-relation-types.test.ts)
+requires both paths to reject a newly fenced owner.
+
 `ThreadList` and `ReviewList` read the existing `subject_threads.list` operation with the native
 `discussion` and `review` kinds. Both use limit six for Global and retain limit five for selected
 Realms, using the Realm population ID as place (Global uses the Global Context ID). The unmodified
