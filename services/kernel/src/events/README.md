@@ -85,6 +85,15 @@ Each flush handles at most 128 receipts and adds at most one keyed completion st
 open receipt left by an interrupted dispatch and preserves terminal dispositions. Other subscribers and adjacent
 events keep their own delivery. An already queued workflow still executes its original handler.
 
+A coordinate-only inventory wake may prove that its native work list is empty during admission.
+Every later change must provide a fresh durable wake. After the batch's owner hooks, the relay calls
+`idleAtAdmission` once per declared inventory on the same connection. Only literal `true` closes its
+exact open receipts as coordinate-only, in groups of at most 128. Only a successful commit authorizes the
+relay to omit those workflows on this dispatch. A failed proof rolls the transaction back. Replay looks
+again, and direct enqueue has no such evidence. No owner admission, dedicated queue, erasure locator,
+identity original or payload-bearing continuation qualifies. Semantic checks the indexed unannounced
+canonical homes and, independently, the installation frontier, unfinished homes and dirty originals.
+
 ## Shared-history erasure
 
 The native preference producer records exact receipt and outbox locators through `declareCommandHistory` in its

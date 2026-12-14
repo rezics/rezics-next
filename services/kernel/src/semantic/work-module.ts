@@ -10,7 +10,11 @@ import type { Pool } from 'pg';
 import type { IdentityEpochParticipantPorts } from './contract/identity-epoch-ports.ts';
 import type { NativeSemanticDomain } from './adapters/native-domain.ts';
 import { bindDefaultSemanticDomain, registerSemanticDomain } from './adapters/registry.ts';
-import { runIdentityEpochBootstrapBatch, identityBootstrapWake } from './identity-epoch-bootstrap.ts';
+import {
+  runIdentityEpochBootstrapBatch,
+  identityBootstrapIdle,
+  identityBootstrapWake,
+} from './identity-epoch-bootstrap.ts';
 import {
   IDENTITY_EPOCH_BOOTSTRAP,
   IDENTITY_EPOCH_BOOTSTRAP_SCHEDULED,
@@ -190,7 +194,7 @@ export function createSemanticWorkModule(
           name: 'identity_epoch_bootstrap',
           types: bootstrapWakeTypes,
           run: wakeBootstrap,
-          coordinateInput: { types: bootstrapWakeTypes, run: wakeBootstrap },
+          coordinateInput: { types: bootstrapWakeTypes, run: wakeBootstrap, idleAtAdmission: identityBootstrapIdle },
         },
       ]);
       context.addService(async () => {

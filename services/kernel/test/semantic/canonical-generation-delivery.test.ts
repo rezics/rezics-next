@@ -158,7 +158,17 @@ test('a Book wake arriving after an inventory snapshot gets a new scan and can r
     };
     // Announce both initial homes. Only a new Book can return either one to the inventory.
     await resumeCanonicalGenerationDelivery(pool, { after: null, limit: 2, unannouncedOnly: true });
+    const idle = async () => {
+      const client = await pool.connect();
+      try {
+        return await effect.coordinateInput!.idleAtAdmission!(client);
+      } finally {
+        client.release();
+      }
+    };
+    expect(await idle()).toBe(true);
     const first = await createWake(0, bookKey(0));
+    expect(await idle()).toBe(false);
     const laterKey = bookKey(1);
     let scans = 0;
     const watch = (run: () => Promise<void>) =>
@@ -215,19 +225,32 @@ test('a Book wake arriving after an inventory snapshot gets a new scan and can r
     await launchWork({ databaseUrl: f.db.url, systemDatabasePool: pool });
     try {
       expect((await relayEffects(pool, registered, 1)).status).toBe('read');
+      // The manual retry above already announced this home. Keep its exact receipt
+      // without dispatching a second inventory, then exercise a new, live wake.
+      const completed = await pool.query(
+        `SELECT r.state,r.coordinate_only,w.workflow_uuid FROM core.outbox o
+         JOIN core.history_event_consumer r USING (partition_no,position,event_seq)
+         LEFT JOIN dbos.workflow_status w ON w.workflow_uuid=r.workflow_id
+         WHERE o.partition_no=1 AND o.id=$1 AND r.consumer=$2`,
+        [later.id, effect.name],
+      );
+      expect(completed.rows).toEqual([{ state: 'completed', coordinate_only: true, workflow_uuid: null }]);
+      const fresh = await createWake(1, bookKey(1));
+      expect(await idle()).toBe(false);
+      expect((await relayEffects(pool, registered, 1)).status).toBe('read');
       const { rows } = await pool.query<{ workflow_id: string; inputs: string }>(
         `SELECT r.workflow_id,w.inputs FROM core.outbox o
          JOIN core.history_event_consumer r USING (partition_no,position,event_seq)
          JOIN dbos.workflow_input w ON w.workflow_uuid=r.workflow_id
          WHERE o.partition_no=1 AND o.id=$1 AND r.consumer=$2`,
-        [later.id, effect.name],
+        [fresh.id, effect.name],
       );
       expect(rows).toHaveLength(1);
       const { workflow_id, inputs } = rows[0]!;
       await DBOS.retrieveWorkflow(workflow_id).getResult();
       const payload = JSON.parse(inputs);
-      expect(payload.json).toEqual([effect.name, { source: later.source, sequence: later.sequence, type: later.type }]);
-      const previous = JSON.stringify({ ...payload, json: [effect.name, later] });
+      expect(payload.json).toEqual([effect.name, { source: fresh.source, sequence: fresh.sequence, type: fresh.type }]);
+      const previous = JSON.stringify({ ...payload, json: [effect.name, fresh] });
       expect(Buffer.byteLength(inputs)).toBeLessThan(Buffer.byteLength(previous));
       const receipt = await pool.query(
         'SELECT state,coordinate_only FROM core.history_event_consumer WHERE workflow_id=$1',

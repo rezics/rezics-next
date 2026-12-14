@@ -14,6 +14,7 @@ import takeClosures from './identity-epoch-bootstrap-take-closures.sql';
 import receivingBasis from './identity-epoch-bootstrap-basis.sql';
 import saveBasis from './identity-epoch-bootstrap-save-basis.sql';
 import bootstrapSelectBootstrapTopology from './identity-epoch-bootstrap-select-bootstrap-topology.sql';
+import bootstrapInventory from './identity-epoch-bootstrap-inventory.sql';
 import bootstrapSelectBootstrapPage from './identity-epoch-bootstrap-select-bootstrap-page.sql';
 import bootstrapSelectBootstrapRow from './identity-epoch-bootstrap-select-bootstrap-row.sql';
 import bootstrapInsertBootstrapHome from './identity-epoch-bootstrap-insert-bootstrap-home.sql';
@@ -50,7 +51,7 @@ import closeHome from './identity-epoch-bootstrap-close-home.sql';
 import closureReceipt from './identity-epoch-bootstrap-closure-receipt.sql';
 import advanceCursor from './identity-epoch-bootstrap-advance-cursor.sql';
 import installGate from './identity-epoch-bootstrap-install-gate.sql';
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import {
   CommandUnavailableError,
   noEffect,
@@ -868,32 +869,30 @@ async function scheduleBootstrapContinuation(pool: Pool): Promise<BootstrapConti
   return outcome.value;
 }
 
+/** The installation cut, unfinished homes and dirty sources must all be clear. */
+export async function identityBootstrapIdle(client: PoolClient): Promise<boolean> {
+  const state = (await client.query<{ remaining: number; repair_partition: number | null }>(bootstrapInventory.sql))
+    .rows[0];
+  if (!state) throw fail();
+  return !(await bootstrapFrontierHasPendingWork(state.remaining, async () => state.repair_partition));
+}
+
 /** One effect claims at most 100 local topology slots, then releases the topology connection.
  * Every selected home still executes its actual retained export/receiving/source-ACK protocol.
  * Selection and custody are amortized over the bounded frontier, never over foreign source rows.
  */
 export async function runIdentityEpochBootstrapBatch(pool: Pool): Promise<void> {
-  // Bootstrap is event-driven, not polled. A no-work wake must not enter the native no-effect
-  // command path; subscribed domain events remain the wake source for any later work.
-  const hasPendingWork = await bootstrapOperation(
+  // The worker and the admission relay must agree about both frontiers at one cut.
+  const idle = await bootstrapOperation(
     {
       partition: 0,
       frontier: bootstrapFrontier([]),
       phase: 'topology-frontier',
       operation: 'read-pending-native-work',
     },
-    () =>
-      withReadTransaction(pool, async (tx) => {
-        const state = (await tx.query(bootstrapSelectBootstrapTopology2.sql)).rows[0];
-        if (!state) throw fail();
-        return bootstrapFrontierHasPendingWork(
-          state.remaining,
-          async () =>
-            (await tx.query(bootstrapSelectBootstrapHome3.sql, [state.repair_partition])).rows[0]?.partition_no ?? null,
-        );
-      }),
+    () => withReadTransaction(pool, identityBootstrapIdle),
   );
-  if (!hasPendingWork) return;
+  if (idle) return;
 
   const fullFrontier = { startPartition: 0, endPartition: 4095, homes: 4096 } as const;
   const selected = await bootstrapOperation(

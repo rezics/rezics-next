@@ -279,7 +279,9 @@ test('default semantic WorkModule registers and starts the existing native seman
   expect(KERNEL_WORK_MODULES.filter(({ name }) => name === 'semantic')).toHaveLength(1);
   const child = runtime(true);
   try {
-    await child.until('semantic-failure-cleaned');
+    // This starts the full worker and waits for every started service to unwind.
+    // The relay convergence budget below only starts after its ready marker.
+    await child.until('semantic-failure-cleaned', 60_000);
     await child.finish();
     const { rows } = await admin.query('SELECT pid FROM pg_stat_activity WHERE application_name = $1', [
       child.application,
@@ -288,7 +290,7 @@ test('default semantic WorkModule registers and starts the existing native seman
   } finally {
     await child.dispose();
   }
-}, 30_000);
+}, 75_000);
 
 test('actual native subject relation events converge through registered Semantic work without a manually started projector', async () => {
   const access = await createRealAccess(admin, accounts, [
@@ -572,4 +574,15 @@ test('default Semantic composition registers its real locator and bounded local 
   const bootstrap = effects.find((effect) => effect.name === 'identity_epoch_bootstrap');
   expect(bootstrap?.types).toContain('com.rezics.semantic.identity-epoch.bootstrap.v1');
   expect(bootstrap?.types).toContain('com.rezics.semantic.identity-epoch.bootstrap-scheduled.v1');
+  const observer = await pool.connect();
+  try {
+    await observer.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    const expected = await observer.query(`SELECT semantic.identity_epoch_bootstrap_remaining()=0
+      AND NOT EXISTS(SELECT 1 FROM semantic.identity_epoch_bootstrap_home WHERE needs_work)
+      AND NOT EXISTS(SELECT 1 FROM semantic.identity_epoch_dirty WHERE pending) AS idle`);
+    expect(await bootstrap!.coordinateInput!.idleAtAdmission!(observer)).toBe(expected.rows[0].idle);
+  } finally {
+    await observer.query('ROLLBACK');
+    observer.release();
+  }
 });

@@ -317,6 +317,14 @@ export function createCanonicalGenerationWakeEffect(pool: Pool, coverEmpty?: Emp
     ...effect,
     coordinateInput: {
       types: types.filter((type) => type !== CANONICAL_GENERATION_CONTINUATION),
+      // A committed but unacknowledged generation belongs to the receiving workflow.
+      // Only a fresh mutation can add to the announcement frontier after this cut.
+      async idleAtAdmission(client) {
+        const pending = await client.query(
+          'SELECT 1 FROM semantic.partition_subjects WHERE canonical_announcement_pending ORDER BY partition_no LIMIT 1',
+        );
+        return pending.rowCount === 0;
+      },
       run: effect.run,
     },
   };

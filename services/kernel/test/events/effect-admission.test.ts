@@ -26,6 +26,7 @@ const CONTEXT_CREATED = 'com.rezics.semantic.context.created.v1';
 
 const UNOBSERVED = 'com.rezics.economy.market.repair_accepted.v1';
 const PUBLISHED = 'com.rezics.definitions.published.v1';
+const WAKE = 'com.rezics.semantic.identity-epoch.bootstrap-scheduled.v1';
 
 type Draft = { type: string; id: string; data: { id: string } };
 type Appended = { epoch: number; position: bigint; eventIds: string[]; time: string };
@@ -94,7 +95,33 @@ const nativeEffect: NativeEffect = {
   delivery: 'native',
   admit: insertOwnerItem,
 };
-const subscribers = [ownerEffect, legacyEffect, rollbackEffect, nativeEffect];
+let idle: boolean | Error = false;
+let probes = 0;
+const coordinates: string[] = [];
+const inventoryEffect: Effect = {
+  name: 'inventory_wake',
+  types: [WAKE],
+  async run() {
+    throw new Error('Unexpected payload');
+  },
+  coordinateInput: {
+    types: [WAKE],
+    async idleAtAdmission(client) {
+      probes++;
+      // The only connection is held during admission. Read the actual uncommitted receipts.
+      const { rows } = await client.query(
+        "SELECT workflow_id FROM core.history_event_consumer WHERE consumer='inventory_wake' AND state='open'",
+      );
+      if (!rows.length) throw new Error('No admitted wake');
+      if (idle instanceof Error) throw idle;
+      return idle;
+    },
+    async run(event) {
+      coordinates.push(event.sequence);
+    },
+  },
+};
+const subscribers = [ownerEffect, legacyEffect, rollbackEffect, nativeEffect, inventoryEffect];
 const effects = registerEffects(subscribers);
 const enqueue = effects.enqueue.bind(effects);
 
@@ -141,11 +168,13 @@ async function append(partition: number, types: readonly string[]): Promise<Appe
           event.type,
           event.data.id,
           JSON.stringify(
-            event.type === UNOBSERVED
-              ? {}
-              : event.type === PUBLISHED
-                ? { digest: `sha256:${'1'.repeat(64)}` }
-                : event.data,
+            event.type === WAKE
+              ? { partition }
+              : event.type === UNOBSERVED
+                ? {}
+                : event.type === PUBLISHED
+                  ? { digest: `sha256:${'1'.repeat(64)}` }
+                  : event.data,
           ),
           time,
         ],
@@ -554,5 +583,47 @@ test.serial(
     expect(() =>
       registerEffects([{ ...legacyEffect, coordinateInput: { types: [CREATED], async run() {} }, isNoop }]),
     ).toThrow('Invalid no-op declaration');
+    for (const invalid of [
+      { ...inventoryEffect, queue: 'governance' as const },
+      { ...inventoryEffect, admit: insertOwnerItem },
+      { ...inventoryEffect, name: 'semantic_erasure_locator' },
+    ])
+      expect(() => registerEffects([invalid])).toThrow('Invalid inventory wake');
   },
 );
+
+test.serial('only a committed idle inventory can close this batch of coordinate wakes', async () => {
+  const partition = freshPartition();
+  const first = await append(partition, [WAKE, PUBLISHED, WAKE]);
+  const dispatch = () => relayEffects(relayPool, effects, partition);
+  const records = async () =>
+    (
+      await admin.query(
+        'SELECT state,coordinate_only FROM core.history_event_consumer WHERE partition_no=$1 ORDER BY position,event_seq',
+        [partition],
+      )
+    ).rows;
+  const id = (entry: Appended, seq: number) =>
+    effectWorkflowId(envelopeAt(partition, entry.epoch, entry.position), seq, inventoryEffect.name);
+  idle = new Error('Inventory unavailable');
+  await expect(dispatch()).rejects.toThrow('Inventory unavailable');
+  expect(await checkpoint(partition)).toBe('0');
+  expect(await records()).toEqual([]);
+  expect(await ownerItem(first.eventIds[1]!)).toBeUndefined();
+  idle = true;
+  expect((await dispatch()).status).toBe('read');
+  expect(probes).toBe(2);
+  for (const seq of [0, 2]) expect(await DBOS.getWorkflowStatus(id(first, seq))).toBeFalsy();
+  expect(await records()).toEqual([
+    { state: 'completed', coordinate_only: true },
+    { state: 'transferred', coordinate_only: false },
+    { state: 'completed', coordinate_only: true },
+  ]);
+  expect(await checkpoint(partition)).toBe(String(first.position));
+  const later = await append(partition, [WAKE]);
+  idle = false;
+  expect((await dispatch()).status).toBe('read');
+  await waitForWorkflow(id(later, 0));
+  expect(coordinates).toEqual([String(later.position).padStart(19, '0')]);
+  expect(probes).toBe(3);
+});
