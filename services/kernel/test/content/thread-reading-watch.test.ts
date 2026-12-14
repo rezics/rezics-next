@@ -73,11 +73,14 @@ test('private Watch points bracket hydration and the closing Thread still gates 
     const closing = signed.slice(signed.indexOf(points[1]!) + 1);
     expect(closing.filter(({ statement }) => statement === discussionHeads.sql)).toHaveLength(2);
 
+    const deadline = Date.now() + 30_000;
+    const actor = await system.access.authenticate(other.bearer, { pool, deadline });
+    expect(actor).toMatchObject({ kind: 'account', accountId: other.accountId });
     const native = await readContentReadingPage(
       { pool, access: system.access, tokens: system.tokenKeys, clock: () => new Date(), routeKey: system.routeKey },
       mainTarget.threadId,
-      system.actors.other.actor,
-      Date.now() + 30_000,
+      actor,
+      deadline,
     );
     // No invented account-home position. The Watch witness is the exact fresh second Thread anchor.
     expect(native.anchors.at(-1)).toBe(native.anchors[0]);

@@ -432,10 +432,20 @@ test('a reply page rechecks its off-page ancestors and exact buyer evidence befo
       clientId,
       scopes: world.system.auth.ordinaryScopes,
     });
-    for (const switched of [world.system.actors.author.actor, otherClient.actor]) {
-      await expect(
-        listThreadPosts(deps, threadId, { actor: switched, deadline: Date.now() + 30_000 }, cursor, 3),
-      ).rejects.toThrow('Invalid content cursor');
+    // The setup credentials outlive their original request evidence. Validate
+    // each switch on its own authenticated request before checking the cursor.
+    for (const credential of [world.system.actors.author, otherClient]) {
+      const deadline = Date.now() + 30_000;
+      const switched = await world.system.access.authenticate(credential.bearer, { pool, deadline });
+      expect(switched).toMatchObject({
+        kind: 'account',
+        accountId: credential.actor.accountId,
+        clientId: credential.actor.clientId,
+        authnEpoch: credential.actor.authnEpoch,
+      });
+      await expect(listThreadPosts(deps, threadId, { actor: switched, deadline }, cursor, 3)).rejects.toThrow(
+        'Invalid content cursor',
+      );
     }
     await expect(
       listThreadPosts(
