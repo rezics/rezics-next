@@ -2429,6 +2429,16 @@ owns expiry, and the close worker can release its physical PIT before those curs
 after the roster seal joins a fresh opening. [HTTP admission](http/stock-book-rank-openings.ts) ·
 [Native rank custody](stock-book-rank-window.ts)
 
+At both page openings, [composition](../composition/discovery-adapters.ts) can bind the
+installed Realm and Review producers from one pool to [one statement](book-owner-query.ts).
+An empty Review prefix uses its current root cut. A candidate still requires the full
+Review admission read, including its dependencies. At the closing check, when Realm
+alone supplies a capability witness, compare it to the published generation in a
+fresh statement. Each sample retains the Realm installation and tuple frontier checks,
+including writers still active at the [previous snapshot](../../test/community/realm-discovery-readiness-snapshot.test.ts).
+Substitute producers retain their own reads. This change saves five SQL submissions per
+page on the empty native path. It leaves the separate Source and Access checks in place.
+
 The native Book PIT action checks the actual shard UUID during reader creation and reads the current UUID
 through the cluster-manager settings action before returning a usable locator. A failed UUID proof deletes
 that exact PIT. Only a confirmed deletion lets Kernel settle the original claim immediately. Lost responses

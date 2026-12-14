@@ -490,6 +490,30 @@ const singleHomeCutColumns = `p.partition_no AS partition,p.epoch,p.position::te
             ${pendingInvalidation} AS pending,
             COALESCE((SELECT position FROM content.review_discovery_frontier WHERE route=p.partition_no*16),0)::text AS frontier`;
 
+const populationSamples = new WeakMap<ReviewDiscoverySource, { pool: Pool; context: () => ReadContext }>();
+
+/** Admission alone can use an empty raw prefix and root cut from one statement.
+ * A nonempty prefix still requires the complete native dependency and hydration read. */
+export function prepareReviewDiscoveryAdmission(source: ReviewDiscoverySource, pool: Pool) {
+  const native = populationSamples.get(source);
+  if (native?.pool !== pool) return;
+  return () => ({
+    deadline: checkedContext(native.context).deadline,
+    text: `SELECT CASE WHEN NOT EXISTS (${populationCandidatePage}) THEN
+        jsonb_build_object('root',(SELECT to_jsonb(home) FROM (SELECT ${singleHomeCutColumns}
+          FROM core.partition p WHERE p.partition_no=$1::integer / 16) home)) END`,
+    values: populationPageParameters(0, null, 1),
+    read(value: unknown) {
+      if (value === null) return;
+      if (!value || typeof value !== 'object' || !('root' in value))
+        throw new Error('Missing Review admission observation');
+      const state = cutState(0, value.root ? [value.root as CutHomeRow] : [], 1);
+      // A pending lifecycle invalidation keeps its ordinary admission status.
+      return state.status === 'unavailable' ? ('unavailable' as const) : ('ready' as const);
+    },
+  });
+}
+
 /** The one-row readiness page can collect the root cut alongside an empty raw prefix. */
 async function observeReviewSampleOpening(client: PoolClient, partition: number, limit: number) {
   const { rows } = await client.query<
@@ -1424,5 +1448,6 @@ export function createReviewDiscoverySource(
     },
     pageWithCut: coherentPage,
   };
+  populationSamples.set(source, { pool: dependencies.pool, context: makeAnonymousContext });
   return Object.freeze(source);
 }

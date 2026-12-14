@@ -277,6 +277,13 @@ function validateSummaryMap(
   return summaries;
 }
 
+const nativeSources = new WeakMap<RealmDiscoveryAdapter['source'], NativeRealmDiscoverySource>();
+
+/** Resolve the method behind this exact adapter, including a later source substitution. */
+export function realmDependencyReader(source: RealmDiscoveryAdapter['source']) {
+  return nativeSources.get(source)?.dependencies;
+}
+
 /**
  * Search leaf over Content's complete native candidate source. It validates a whole page before returning its
  * frontier and re-reads page hits at current native position before creating index actions.
@@ -383,6 +390,7 @@ export function createRealmDiscoveryAdapter(
     },
   });
 
+  nativeSources.set(source, native);
   return Object.freeze({
     owner: 'content' as const,
     kind: REALM_DISCOVERY_KIND,
