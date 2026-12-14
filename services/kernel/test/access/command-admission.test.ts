@@ -1,3 +1,6 @@
+import { subjectAdmission } from '../../src/command/subject-birth.ts';
+import { createResourceCreationManifest } from '../../src/access/creation-manifest.ts';
+import { GLOBAL_CONTEXT } from '../../src/access/gates/catalogue.ts';
 import { createReceiptTestPool } from '../support/receipt-test-pool.ts';
 import { suspendAccount } from '../support/native-suspension-driver.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
@@ -309,6 +312,34 @@ test('captured lifecycle check stays stable while evidence refreshes per attempt
       { accountId: f.id, key: Bun.randomUUIDv7(), patch: { displayName: 'stale' } },
     ),
   );
+});
+test('prepared Subject admission cannot substitute a writer pool or a wrapped finalizer', async () => {
+  const f = await fixture();
+  const creation = {
+    async validate() {
+      return true;
+    },
+  };
+  const revision = { route: f.resource.route, id: newId(f.resource.route) };
+  const manifest = createResourceCreationManifest([
+    { resource: f.resource, type: 'semantic.subject', creator: f.id, creation },
+    { resource: revision, type: 'semantic.revision', creator: f.id, creation },
+  ]);
+  const authorization = parentCreationAuthorization({
+    access,
+    actor: f.actor,
+    action: 'subject:create',
+    parent: {
+      resource: GLOBAL_CONTEXT,
+      async validate() {
+        return true;
+      },
+    },
+    context: { ...f.context, resource: f.resource, creation, manifest },
+  });
+  expect(typeof subjectAdmission(authorization, pool)).toBe('function');
+  expect(subjectAdmission(authorization, admin)).toBeUndefined();
+  expect(subjectAdmission({ ...authorization }, pool)).toBeUndefined();
 });
 test('parent creation forwards trusted attempt admission without duplicate refresh', async () => {
   const f = await fixture();

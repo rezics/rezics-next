@@ -1,4 +1,4 @@
-import type { PoolClient } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import type { AuthoritativeTime, CommandAuthorization, CommandTransaction } from './command.ts';
 
 type Operation = () => Promise<unknown>;
@@ -75,11 +75,16 @@ export async function submitSubjectBirth(operations: readonly Operation[]): Prom
 }
 
 type Admission = (client: PoolClient, clock: Promise<AuthoritativeTime>) => Promise<AuthoritativeTime>;
-const admissions = new WeakMap<CommandAuthorization, Admission>();
-export function bindSubjectAdmission(authorization: CommandAuthorization, prepare: Admission) {
-  admissions.set(authorization, prepare);
+const admissions = new WeakMap<CommandAuthorization, { pool: Pool; prepare: Admission }>();
+export function bindSubjectAdmission(authorization: CommandAuthorization, pool: Pool, prepare: Admission) {
+  admissions.set(authorization, { pool, prepare });
 }
 
-export function subjectAdmission(authorization: CommandAuthorization) {
-  return admissions.get(authorization);
+/** The actor observation belongs to Access's exact pool. A different
+ * authority, a copied authorization or a wrapper with its own finalizer
+ * must keep independent checkouts and ordinary callback order.
+ */
+export function subjectAdmission(authorization: CommandAuthorization, pool: Pool) {
+  const registered = admissions.get(authorization);
+  if (registered?.pool === pool) return registered.prepare;
 }

@@ -4,6 +4,7 @@ import type { AuthoritativeTime, CommandAuthorization } from '../command/command
 import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { routeOf } from '../route/route.ts';
 import type { AccountActor } from './check.ts';
+import { permissionReadTransport } from './permission-read-connection.ts';
 import { type Account, readAccount } from './account-data.ts';
 import timeEmptyInverse from './permission-time-empty-inverse.sql';
 
@@ -28,12 +29,16 @@ export function bindSubjectAccount(
 ) {
   const route = routeOf(actor.accountId);
   if (route === null) return;
-  bindSubjectAdmission(authorization, async (client, clock) => {
+  bindSubjectAdmission(authorization, pool, async (client, clock) => {
     const observedAt = Date.now();
     const [time, current, inverse] = await Promise.allSettled([
       clock,
       readAccount(client, route, actor.accountId),
-      nativeSourceQuery(client, timeEmptyInverse, { at: '', route, account_id: actor.accountId }),
+      nativeSourceQuery(permissionReadTransport(client), timeEmptyInverse, {
+        at: '',
+        route,
+        account_id: actor.accountId,
+      }),
     ]);
     if (time.status === 'rejected') throw time.reason;
     if (current.status === 'rejected') throw current.reason;
