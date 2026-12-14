@@ -358,11 +358,17 @@ The generic published identity basis uses 64 committed shards on the physical po
 `identity_home` starts with each home's actual group-version and redirect-sequence sum. Group and redirect
 changes then advance its structural generation in their own transactions. An initial ready singleton with
 same-transaction revision-1, self mapping, gate and membership at its active home adds a new Subject without
-changing any existing mapping. Its insertion preserves both the home generation and the global basis.
-An insertion without that birth evidence advances the generation, even with the same header shape. Group claims and pending controls
-contribute independently to the pending count. Topology changes retain the native epoch, writer, state and
-move destination. Ordinary position advances have no effect. Each home updates only its shard (partition
-modulo 64). Each shard binds its initialized home tuples and committed structural changes in order.
+changing any existing mapping. Its insertion advances the birth revision and preserves the structural generation.
+The Subject's native transaction ID and recorded command anchor one statement snapshot. The predicate
+checks the active partition, first revision, mapping, gate and original membership by their complete
+primary keys. Missing rows or a different owner epoch fail certification. A competing member of the
+same generation, any later revision or any redirect also fails certification. Each negative check stops
+at its first counterexample and stays inside the writer's serializable transaction.
+An insertion without that birth evidence advances the generation, even with the same header shape.
+Group claims and pending controls contribute independently to the pending count. Topology changes
+retain the native epoch, writer, state and move destination. Ordinary position advances have no effect.
+Each home updates only its shard (partition modulo 64). Each shard binds its initialized home tuples
+and committed structural changes in order.
 A read compares two ordered 64-row observations. Each requires every shard, 64 active homes with native
 controls per shard and zero pending claims. Missing or changing evidence returns preparing. Existing generic
 cursors restart once at migration to the v2 digest and again when their committed identity meaning changes.
