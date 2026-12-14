@@ -23,7 +23,10 @@ Each rate has its own seed. Each arm uses one listener, 40 data connections and 
 Run shared, eight dedicated to Search, eight again, then shared. Leave bearer and health limits unchanged.
 Restore the sealed database, then let the ordinary worker publish fresh one-shard indexes under a
 new prefix. Wait for the named Book proof, an active unfenced Subject job and current consumer
-checkpoints before capturing the reference. Issue new credentials for the same ten accounts through
+checkpoints before capturing the reference. On two consecutive `current-proof` waits with the same settled
+Subject generation, attempt the [explicit recovery](../../services/kernel/scripts/book-recovery.ts) once
+inside the original six minutes. Record the attempt and require a fresh passive check. A setup failure
+issues no arrivals. Issue new credentials for the same ten accounts through
 ordinary Auth. Keep the submitted documents and command keys fixed. The two qualifying Books and four negative controls establish
 the expected order before the first query. Require the same evidence and Detail bytes on every restore.
 The fixture's Auth host remains live and serves the verifier's public keys in process.
@@ -40,7 +43,8 @@ A zero residual cannot bound peak lag.
 For unissued arrivals, record a full client (`concurrency`), a missed interval (`window`), or `both`.
 Count each original once. A forum response must pass separate viewer, content, reply, watch and
 currentness checks. Distinguish a changed reading page from other 503 responses using fixed
-[error classes](product-journeys.mjs). Keep raw problems, bodies and identities out of the report.
+[error classes](product-failure.mjs). Apply the same classes to the independent guest publication
+observations. Keep raw problems, bodies and identities out of the report.
 These cases use the test database settings and a small, repeated population. They do not qualify
 durability or deployment capacity.
 

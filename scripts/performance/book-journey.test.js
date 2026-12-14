@@ -205,7 +205,7 @@ test('reference capture cannot bless a different order or a partial Detail repre
 });
 
 test('product refusals distinguish changed pages without copying arbitrary problem fields', async () => {
-  const { productHttpFailure } = await import('./product-journeys.mjs');
+  const { productHttpFailure } = await import('./product-failure.mjs');
   const problem = (code, detail) => Buffer.from(JSON.stringify({ code, detail, instance: 'private' }));
   const changed = problem('dependency_unavailable', 'The reading page changed during hydration');
   assert.equal(productHttpFailure(503, changed), 'HTTP 503 changed reading page');
@@ -216,6 +216,8 @@ test('product refusals distinguish changed pages without copying arbitrary probl
   assert.equal(productHttpFailure(503, problem('private', 'private')), 'HTTP 503');
   assert.equal(productHttpFailure(503, Buffer.from('private')), 'HTTP 503');
   assert.equal(productHttpFailure(409, changed), 'HTTP 409');
+  // The independent guest publication probe reads text, the scheduled client reads bytes.
+  assert.equal(productHttpFailure(503, problem('index_not_ready', 'private').toString()), 'HTTP 503 index_not_ready');
 });
 
 test('a fast first page cannot hide a failed second page or a lost arrival in the product mix', async () => {

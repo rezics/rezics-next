@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { isDeepStrictEqual } from 'node:util';
+import { productHttpFailure } from './product-failure.mjs';
 import { productArrivals } from './arrival-budget.js';
 import { requireBookReceipt } from './mixed-create-receipts.mjs';
 import { capturePublicationBirths, publicationHeadMap } from './mixed-publication-births.mjs';
@@ -116,11 +117,10 @@ async function probe(origin, lane, write, { subjectId, expectedLabel: text }) {
     });
     status = response.status;
     const bytes = await response.text();
-    result = 'http';
     if (status === 200) {
       result = 'invalid';
       result = bookOutcome(lane, JSON.parse(bytes), subjectId, text, write.startedAtMs, Date.now());
-    }
+    } else result = productHttpFailure(status, bytes);
   } catch {
     // Preserve the failure category only. Transport and parse errors may contain paths or response data.
   }
