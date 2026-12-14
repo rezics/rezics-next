@@ -11,6 +11,10 @@ import { pendingConversationActivityHomes } from '../../src/content/conversation
 import { runCommand } from '../../src/command/command.ts';
 import { withConnection } from '../../src/database/pool.ts';
 import { READING_PAGE_REPLY_LIMIT } from '../../src/content/reading-page.ts';
+import heads from '../../src/content/read-discussion-heads.sql';
+import actionSources from '../../src/content/viewer-actions.sql';
+import containers from '../../src/content/viewer-actions-containers.sql';
+import { seedResourceDenial } from './support/disclosure-fixtures.ts';
 import counts from '../../src/content/reaction-count-page.sql';
 import chain from '../../src/content/read-chain.sql';
 import revisions from '../../src/content/read-revision-batch.sql';
@@ -339,6 +343,44 @@ test.serial(
       });
       const path = `/v1/threads/${thread.id}/reading-page`;
       const reader = { bearer: world.base.other.bearer };
+      // Count a cold request separately from the concurrent writer. No
+      // action eligibility or decoded bytes may survive the request.
+      const cold = observeSql(world.pool);
+      const originalPage = await world.call('GET', path, reader).finally(() => cold.close());
+      requireStatus(originalPage, 200);
+      expect(originalPage.value?.replies.items).toMatchObject(replies);
+      expect(originalPage.value?.actions.state).toBe('current');
+      expect(originalPage.value?.replies.next).toBeNull();
+      const sets = cold.records.filter(({ statement }) => statement === heads.sql);
+      const ids = [thread.postId, ...replies.map(({ id }) => id)];
+      expect(sets.map(({ parameters }) => parameters[heads.params.indexOf('first_limit')])).toEqual([
+        ids.length,
+        0,
+        0,
+        ids.length,
+        0,
+      ]);
+      expect(sets.map(({ parameters }) => parameters[heads.params.indexOf('post_ids')])).toEqual([
+        [],
+        ids,
+        ids,
+        [],
+        ids,
+      ]);
+      expect(cold.records.some(({ statement }) => statement === actionSources.sql)).toBeFalse();
+      const places = cold.records.filter(({ statement }) => statement === containers.sql);
+      expect(places).toHaveLength(1);
+      const targets = JSON.parse(String(places[0]!.parameters[containers.params.indexOf('keys')]));
+      expect(targets).toHaveLength(1);
+      expect(targets[0].id).toBe(thread.id);
+      console.info(
+        'discussion-window-work',
+        JSON.stringify({
+          sql: cold.records.length,
+          headSets: sets.length,
+          actionParents: targets.length,
+        }),
+      );
       const observer = observeSql(world.pool);
       const barrier = observer.hold({ statement: counts.sql }, 'before');
       const pending = world.call('GET', path, reader);
@@ -419,6 +461,40 @@ test.serial(
       ]);
       expect(next.value?.replies.items).toHaveLength(1);
       expect(next.value?.replies.next).toBeNull();
+      // Losing a selected Post after action hydration invalidates the full
+      // opening, even with a current activity count and a complete lookahead.
+      const invalidated = observeSql(world.pool);
+      const stop = invalidated.hold({ statement: counts.sql }, 'before');
+      const changing = world.call('GET', path, reader);
+      const [withdrawn] = replies;
+      try {
+        await Promise.race([
+          stop.entered,
+          changing.then((result) => {
+            throw new Error(`Signed opening returned ${result.response.status} before denial`);
+          }),
+        ]);
+        await seedResourceDenial(world.pool, routeOf(thread.id)!, withdrawn!.id, world.base.other.accountId, [
+          'post:read',
+        ]);
+      } finally {
+        stop.release();
+        await changing.catch(() => {});
+        await invalidated.close();
+      }
+      const closed = await changing;
+      requireStatus(closed, 503);
+      expect(closed.value?.code).toBe('dependency_unavailable');
+      expect(closed.value).not.toHaveProperty('actions');
+      expect(closed.value).not.toHaveProperty('replies');
+      expect(closed.text).not.toContain(withdrawn!.id);
+      const refreshed = await world.call('GET', path, reader);
+      requireStatus(refreshed, 200);
+      expect(refreshed.text).not.toContain(withdrawn!.id);
+      expect(refreshed.value?.replies.items).toMatchObject([
+        ...replies.slice(1),
+        { id: appended.value.post.id, revisionId: appended.value.post.revisionId },
+      ]);
       // Other consumers still reject a changed witness.
       expect(await batch.confirm(original, Date.now() + 30_000)).toMatchObject([
         { status: 'withheld', reason: 'stale' },

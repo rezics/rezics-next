@@ -14,6 +14,7 @@ import {
 import chain from '../../src/content/read-chain.sql';
 import posts from '../../src/content/read-post-batch.sql';
 import range from '../../src/content/page-posts.sql';
+import { readingPageRawLimit } from '../../src/content/reading-page.ts';
 import discussionHeads from '../../src/content/read-discussion-heads.sql';
 import erasurePost from '../../src/content/read-first-erasure-post.sql';
 import revisions from '../../src/content/read-revision-batch.sql';
@@ -180,16 +181,19 @@ test('a reply page rechecks its off-page ancestors and exact buyer evidence befo
       const heads = listing.records.filter(({ statement }) => statement === discussionHeads.sql);
       expect(heads).toHaveLength(4);
       const ranges = listing.records.filter(({ statement }) => statement === range.sql);
-      expect(ranges).toHaveLength(2);
+      expect(ranges).toHaveLength(0);
       for (const [i, row] of heads.entries()) {
         expect(row.parameters[discussionHeads.params.indexOf('thread_id')]).toBe(threadId);
-        expect(row.parameters[discussionHeads.params.indexOf('post_ids')]).toEqual([openingId, top.id]);
         const position = listing.records.indexOf(row);
+        const limit = row.parameters[discussionHeads.params.indexOf('first_limit')];
+        const ids = row.parameters[discussionHeads.params.indexOf('post_ids')];
         if (i % 2 === 0) {
-          // One transaction owns the ordered IDs and their exact source rows.
-          expect(listing.records[position - 1]).toBe(ranges[i / 2]!);
-          expect(row.connectionId).toBe(ranges[i / 2]!.connectionId);
+          // One ordered seek supplies the raw interval and its exact source rows.
+          expect(limit).toBe(readingPageRawLimit());
+          expect(ids).toEqual([]);
         } else {
+          expect(limit).toBe(0);
+          expect(ids).toEqual([openingId, top.id]);
           // Each later disclosure must independently reopen after Access preparation.
           const previous = listing.records.indexOf(heads[i - 1]!);
           const between = listing.records.slice(previous + 1, position);

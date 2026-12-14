@@ -1,3 +1,5 @@
+import { hasQueryAccounting } from '../database/pool.ts';
+import { discussionActionResources } from './viewer-actions.ts';
 import { readRealm } from '../community/realm-read.ts';
 import { GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
 import { memoizedValue } from '../memoized.ts';
@@ -1605,8 +1607,12 @@ export async function readContentReadingPage(
   let actionResults: Awaited<ReturnType<typeof readViewerActions>>['resources'] = [];
   if (actionRuntime && catalogueReady) {
     try {
+      const resources =
+        firstWindow?.fullOpening && !hasQueryAccounting(dependencies.pool)
+          ? discussionActionResources(actionRuntime.resources, thread.id, actionRefs.slice(1))
+          : actionRuntime.resources;
       const results = await readViewerActions(
-        { pool: dependencies.pool, ...actionRuntime },
+        { pool: dependencies.pool, ...actionRuntime, resources },
         actor,
         actionRefs,
         deadline,
