@@ -116,6 +116,12 @@ test('only first uses of sibling cursors can join their own returning group on t
   expect(credits.claim(admission, 'exact request', 'peer cursor')).toBeUndefined();
   expect(credits.claim(admission, 'exact request', 'other cursor')?.group).toBe('second group');
   expect(credits.claim(admission, 'exact request', 'first cursor')?.group).toBe('first group');
+  credits.issue(admission, 'exact request', 'first PIT', undefined, 'older cut');
+  credits.issue(admission, 'exact request', 'second PIT', undefined, 'newer cut');
+  expect(credits.claim(admission, 'exact request', 'second PIT')?.session).toBe('newer cut');
+  expect(credits.claim(admission, 'changed request', 'first PIT')).toBeUndefined();
+  expect(credits.claim(admission, 'exact request', 'first PIT')?.session).toBe('older cut');
+  expect(credits.claim(admission, 'exact request', 'first PIT')).toBeUndefined();
 });
 
 test('returning Book visitors each require live final permission and never borrow a failed page', async () => {

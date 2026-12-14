@@ -882,52 +882,7 @@ export function searchRoutes<App>(
             const credit =
               rankRequest && cursor ? bookRankContinuations.claim(admission, rankRequest, cursor) : undefined;
             credited = !!credit;
-            const access = rankRequest && includeEligibility && (!cursor || credit?.session) && routeAccess();
-            const session =
-              access &&
-              rankRequest &&
-              publicBooks.lookup(rankRequest, cursor, access, actor, job.deadline, clock().getTime());
-            if (session && rankRequest) {
-              const request = rankRequest;
-              return admission.run(
-                'normal',
-                job,
-                async (permit) => {
-                  const available = await session.eligible();
-                  const opening = available
-                    ? await observeAnonymousBookSearchOpening(
-                        { pool, deadline: job.deadline },
-                        bookSearchOpeningGroups,
-                        clock(),
-                        session.close,
-                        clock,
-                      )
-                    : undefined;
-                  const prepared = await prepareMixed(permit, opening);
-                  const held = available && canShareBookGlobalRead(prepared.check) && (await session.reply());
-                  if (held) {
-                    if (held.next) bookRankContinuations.issue(admission, request, held.next, undefined, true);
-                    if (cursor) detailCredit(held, cursor);
-                    return held;
-                  }
-                  return readMixed(
-                    permit,
-                    prepared,
-                    cursor
-                      ? undefined
-                      : {
-                          kind: 'open',
-                          members: [],
-                          retained() {},
-                        },
-                    request,
-                  );
-                },
-                credited ? 'continuation' : 'entry',
-              );
-            }
-            if (rankRequest && (cursor === undefined || credit?.group)) {
-              const request = rankRequest;
+            const openRank = (request: string) => {
               return bookRankOpenings(credit?.group ? 'continue:' + credit.group : request, admission, job, {
                 ...(cursor && { cursor }),
                 joinDuringCapture: true,
@@ -945,7 +900,61 @@ export function searchRoutes<App>(
                   },
                 },
               });
+            };
+            // Re-select the First cut only after queueing. A Next credit selects its
+            // own candidate, and never replaces signature and exact-state checks.
+            const access =
+              rankRequest &&
+              includeEligibility &&
+              (!cursor || credit?.session) &&
+              publicBooks.available(rankRequest, credit?.session) &&
+              routeAccess();
+            if (access && rankRequest) {
+              const request = rankRequest;
+              return admission
+                .run(
+                  'normal',
+                  job,
+                  async (permit) => {
+                    const session = publicBooks.lookup(
+                      request,
+                      cursor,
+                      credit?.session,
+                      access,
+                      actor,
+                      job.deadline,
+                      clock().getTime(),
+                    );
+                    const available = session && (await session.eligible());
+                    if (!available && cursor === undefined) return;
+                    const opening = available
+                      ? await observeAnonymousBookSearchOpening(
+                          { pool, deadline: job.deadline },
+                          bookSearchOpeningGroups,
+                          clock(),
+                          session.close,
+                          clock,
+                        )
+                      : undefined;
+                    const prepared = await prepareMixed(permit, opening);
+                    if (available && canShareBookGlobalRead(prepared.check)) {
+                      const held = await session.reply();
+                      if (held) {
+                        if (held.next)
+                          bookRankContinuations.issue(admission, request, held.next, undefined, session.id);
+                        if (cursor) detailCredit(held, cursor);
+                        return held;
+                      }
+                    }
+                    if (cursor !== undefined) return readMixed(permit, prepared, undefined, request);
+                    // A genuine miss needs a new native observation. Release this
+                    // permit before joining the bounded roster at the original deadline.
+                  },
+                  credited ? 'continuation' : 'entry',
+                )
+                .then((held) => held ?? openRank(request));
             }
+            if (rankRequest && (cursor === undefined || credit?.group)) return openRank(rankRequest);
           }
           return admission.run(
             'normal',
