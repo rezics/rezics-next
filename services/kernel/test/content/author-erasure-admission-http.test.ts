@@ -7,28 +7,8 @@ import { closeDatabaseResources } from '../support/drop-test-database.ts';
 import { checkGrowth, openGrowthDatabase } from '../support/growth.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { TEST_REQUEST_DEADLINE_MS } from '../support/test-kernel.ts';
-import { createAuthorErasureFixture, type AuthorErasureFixture } from './author-erasure-native-operation-fixture.ts';
+import { createAuthorErasureFixture } from './author-erasure-native-operation-fixture.ts';
 import { observeSql } from './support/sql-observer.ts';
-
-async function revokeOwner(f: AuthorErasureFixture, route: number, id: string, accountId: string) {
-  const { rows } = await f.pool.query<{ valid: string }>(
-    `SELECT valid::text FROM access.resource_role_grant WHERE route=$1 AND resource_id=$2 AND subject_id=$3
-     AND grant_role='content.post.owner' AND upper_inf(valid)`,
-    [route, id, accountId],
-  );
-  expect(rows).toHaveLength(1);
-  await f.command(
-    '/v1/roleGrants:revoke',
-    {
-      resource: { route, id },
-      subject: { kind: 'account', id: accountId },
-      role: 'content.post.owner',
-      valid: rows[0]!.valid,
-    },
-    f.governance,
-    200,
-  );
-}
 
 function privateAdmission(value: Record<string, unknown> | null, authorId: string, mayErase: boolean) {
   expect(value?.authorErasure).toEqual({ authorId, mayErase });
@@ -65,7 +45,7 @@ test('A currently readable thread supplies native acting-author erasure admissio
       privateAdmission(noPosts.value, f.system.actors.moderator.actor.accountId, false);
       // The opening belongs to the author; the other actor's actual first post is
       // a reply. Revoking only that reply must deny despite their later own post.
-      await revokeOwner(f, scope.route, otherFirst.id, f.other.actor.accountId);
+      await f.revokePostOwner(scope.route, otherFirst.id, f.other.actor.accountId);
       const denied = await f.call('GET', path, { bearer: f.other.bearer });
       expect(denied.response.status).toBe(200);
       privateAdmission(denied.value, f.other.actor.accountId, false);

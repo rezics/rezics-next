@@ -312,24 +312,7 @@ test('Posts: durable author erasure operation, current authority and bounded rec
     await noSecrets(f, scope, workflowId);
     // The committed creation receipt cannot restore an author's erased grant.
     const anchor = scope.posts[0]!;
-    const owner = (
-      await f.pool.query<{ valid: string }>(
-        `SELECT valid::text FROM access.resource_role_grant WHERE route=$1 AND resource_id=$2 AND subject_id=$3
-       AND grant_role='content.post.owner'`,
-        [scope.route, anchor.id, f.author.actor.accountId],
-      )
-    ).rows[0]!;
-    await f.command(
-      '/v1/roleGrants:revoke',
-      {
-        resource: { route: scope.route, id: anchor.id },
-        subject: { kind: 'account', id: f.author.actor.accountId },
-        role: 'content.post.owner',
-        valid: owner.valid,
-      },
-      f.governance,
-      200,
-    );
+    await f.revokePostOwner(scope.route, anchor.id, f.author.actor.accountId);
     problem(
       await f.call('POST', started.path, { body: started.body, key: started.key, bearer: f.author.bearer }),
       403,
@@ -352,24 +335,7 @@ test('a revoked native post grant stops the next attributed page, retains truthf
     await running.pageBoundary();
     const workflowId = await binding(f, started.id);
     const deniedPost = scope.posts[100]!;
-    const grant = (
-      await f.pool.query<{ valid: string }>(
-        `SELECT valid::text FROM access.resource_role_grant WHERE route=$1 AND resource_id=$2 AND subject_id=$3
-       AND grant_role='content.post.owner'`,
-        [scope.route, deniedPost.id, f.author.actor.accountId],
-      )
-    ).rows[0]!;
-    await f.command(
-      '/v1/roleGrants:revoke',
-      {
-        resource: { route: scope.route, id: deniedPost.id },
-        subject: { kind: 'account', id: f.author.actor.accountId },
-        role: 'content.post.owner',
-        valid: grant.valid,
-      },
-      f.governance,
-      200,
-    );
+    await f.revokePostOwner(scope.route, deniedPost.id, f.author.actor.accountId);
     await running.release();
     await expect(f.client.retrieveWorkflow(workflowId).getResult({ pollingIntervalMs: 10 })).rejects.toMatchObject({
       name: 'ErasurePermissionDenied',

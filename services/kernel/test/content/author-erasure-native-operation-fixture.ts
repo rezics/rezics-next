@@ -5,6 +5,7 @@ import { bundledRelease } from '@rezics/definitions/bundled';
 import { fromPlainText } from '@rezics/document';
 import { Pool } from 'pg';
 import { createAuthConsentReader } from '../../src/access/auth-consent.ts';
+import resourceRoles from '../../src/access/resource-roles.json';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { createImageJob } from '../../src/content/image-job.ts';
 import type { MediaStorage } from '../../src/content/media-storage.ts';
@@ -22,6 +23,7 @@ import { composeWork } from '../../src/work/registry.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { TEST_REQUEST_DEADLINE_MS } from '../support/test-kernel.ts';
 import { workerTestEnv } from '../support/worker-env.ts';
+import { seedGovernanceAuthority } from './support/disclosure-fixtures.ts';
 import { imageSource } from './support/media-fixtures.ts';
 import { observeSql } from './support/sql-observer.ts';
 import { createMediaStorage } from './support/storage.ts';
@@ -51,7 +53,7 @@ type Worker = {
 /** Auth owns its process-global executor. As in the native reaction relay fixture,
  * Content work owns a separate process, with one supported composition per launch.
  * The bridge carries Auth's real current consent fact and external object bytes;
- * no account, permission, command outcome or workflow state is synthesized here.
+ * the author grants, command outcomes and workflow state come from the native routes.
  */
 export async function createAuthorErasureFixture(databaseUrl = process.env.DATABASE_URL) {
   if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
@@ -154,6 +156,27 @@ export async function createAuthorErasureFixture(databaseUrl = process.env.DATAB
       if (result.response.status !== status)
         throw new Error(`${method} ${path}: ${result.response.status} ${result.text}`);
       return result.value!;
+    }
+    async function revokePostOwner(route: number, id: string, accountId: string) {
+      const role = 'content.post.owner';
+      const { rows } = await pool.query<{ valid: string }>(
+        `SELECT valid::text FROM access.resource_role_grant
+         WHERE route=$1 AND resource_id=$2 AND subject_kind='identity' AND subject_role='' AND subject_id=$3
+           AND grant_role=$4 AND upper_inf(valid)`,
+        [route, id, accountId, role],
+      );
+      if (rows.length !== 1) throw new Error('Expected one open Post owner grant');
+      // Revocation requires management and every action on this Post, even for governance.
+      await seedGovernanceAuthority(pool, route, id, governance.actor.accountId, [
+        'access:grant',
+        ...resourceRoles.roles[role],
+      ]);
+      await command(
+        '/v1/roleGrants:revoke',
+        { resource: { route, id }, subject: { kind: 'account', id: accountId }, role, valid: rows[0]!.valid },
+        governance,
+        200,
+      );
     }
     await bootstrapRelease(pool, bundledRelease);
     const { realm } = await command('/v1/realms', {
@@ -269,6 +292,7 @@ export async function createAuthorErasureFixture(databaseUrl = process.env.DATAB
       consent,
       call,
       command,
+      revokePostOwner,
       scope,
       reply,
       revise,
