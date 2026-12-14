@@ -3331,6 +3331,18 @@ integrations.
 
 ### Durable publication store cost
 
+The first transition from zero visible Subjects checks for a complete original at the deferred source fence.
+Only the affected home is read. Seek at most two physical keys in bootstrap order, including hidden Subjects.
+A sole visible original must share the writer transaction with its create revision, erasure source commitment
+and a completed generation-one Page with known evidence and a positive change position. This adds three
+point probes and avoids a bootstrap command and the two fixed home-map reads around that command.
+Dependencies and holder deliveries keep their ordinary ordering and current checks. A second birth on a
+visible home never enters this trigger. Existing pending work and leases stay untouched.
+
+A hidden neighbour, an early check or incomplete evidence keeps the normal bootstrap. The
+[bootstrap checks](../../test/semantic/subject-page-bootstrap.test.ts) exercise the mounted Book writer twice
+on one home, its keyword dependency, legacy discovery, incomplete publication and serializable predicate locks.
+
 - Touches: one route-led publication/lease/checkpoint range and at most 32 supplied repair or owner fanout keys.
 - Bound: home-checked transactions, generation/version CAS and idempotent identities; no cross-home write or global
   reverse range. Live component dependency ranges lead with `(route, subject_id, component_key)`; live reverse
