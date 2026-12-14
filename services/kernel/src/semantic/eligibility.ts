@@ -363,7 +363,7 @@ async function closePublicBook(
   clock: () => Date,
   close: BookGlobalCompanion,
 ) {
-  let decision: { active: boolean; live: boolean } | undefined;
+  let decision: { active: boolean; live: boolean; atMs: number } | undefined;
   let used = false;
   await close(client, async <Row extends Record<string, unknown>>(projection: PublicBookStatement) => {
     if (used) throw new Error('Book disclosure observation already used');
@@ -371,9 +371,10 @@ async function closePublicBook(
     const text = projection.text.replace(/\$(\d+)/g, (_match, index: string) => '$' + (Number(index) + 5));
     const {
       rows: [row],
-    } = await client.query<{ active: boolean; live: boolean; open: boolean; projection: Row }>({
+    } = await client.query<{ active: boolean; live: boolean; open: boolean; atMs: number; projection: Row }>({
       ...(projection.name && { name: projection.name }),
-      text: `SELECT access.*, admission.open AND EXISTS (
+      text: `SELECT access.*, floor(extract(epoch FROM clock_timestamp()) * 1000)::float8 AS "atMs",
+                    admission.open AND EXISTS (
                     SELECT FROM core.partition WHERE partition_no=0 AND write_state='active' AND moved_to IS NULL
                   ) AS open, (SELECT row_to_json(checked) FROM (${text}) checked) AS projection
                   FROM (${bookGlobalReadSql}) access CROSS JOIN (${publicAdmissionSql}) admission`,
@@ -382,13 +383,14 @@ async function closePublicBook(
     if (
       !row ||
       typeof row.active !== 'boolean' ||
+      !Number.isSafeInteger(row.atMs) ||
       typeof row.live !== 'boolean' ||
       typeof row.open !== 'boolean' ||
       !row.projection
     )
       throw new Error('Book disclosure observation is invalid');
     if (!row.open) throw new PlatformClosedError();
-    decision = { active: row.active, live: row.live };
+    decision = { active: row.active, live: row.live, atMs: row.atMs };
     return row.projection;
   });
   if (!decision) throw new Error('Missing Book disclosure observation');
@@ -432,6 +434,7 @@ export async function observeAnonymousBookSearchOpening(
   at: Date,
   companion?: BookGlobalCompanion,
   disclosureClock?: () => Date,
+  peers = false,
 ) {
   const instant = at.toISOString();
   const { pool, deadline } = context;
@@ -448,12 +451,31 @@ export async function observeAnonymousBookSearchOpening(
   if (!row.open) throw new PlatformClosedError();
   const currentContext = row.kind === null ? null : { kind: row.kind };
   const clock = { at: instant, databaseAt: row.databaseAt, observedAt };
+  // Only checks on the same sealed peer client share this reader. Access
+  // compares the single native clock sample to each member's own deadline.
+  let pending = peers ? companion : undefined;
+  const group = pending && {
+    check: readBookGlobalContextDeadline,
+    async observe(client: AccessClient) {
+      if (!pending) throw new Error('Book peer observation already consumed');
+      const close = pending;
+      pending = undefined;
+      return closePublicBook(
+        client,
+        new Date(deadline).toISOString(),
+        groups,
+        disclosureClock ?? (() => new Date()),
+        close,
+      );
+    },
+  };
   return (actor: Actor, request: AccessContext) => {
     const eligibility = globalReadEligibility('subject:read');
     if (request.pool === pool && request.deadline <= deadline) {
       retainGlobalReadPreparation(actor, request, eligibility, currentContext, clock);
       if (actor.kind === 'anonymous') {
-        if (!companion) installBookGlobalRead(eligibility, currentBookGlobalRead);
+        if (group) installBookGlobalRead(eligibility, group);
+        else if (!companion) installBookGlobalRead(eligibility, currentBookGlobalRead);
         else {
           let read: BookGlobalCompanion | undefined = companion;
           installBookGlobalRead(eligibility, {

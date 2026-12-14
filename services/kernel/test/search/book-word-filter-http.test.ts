@@ -1134,6 +1134,68 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     } finally {
       await reader.end();
     }
+    // The first request owns the only permit and has already observed an
+    // opening. Later visitors cannot use that cut. Their paid roster shares
+    // one new opening and one closing SELECT for this exact page.
+    const gather = async (cursors?: string[]) => {
+      sql.mockClear();
+      const at = observations.length;
+      const opening = { reached: Promise.withResolvers<void>(), released: Promise.withResolvers<void>() };
+      pauseOpening = opening;
+      const leader = send(1);
+      let waiting: Promise<Awaited<ReturnType<typeof send>>[]>;
+      try {
+        await reach(opening.reached.promise, 'Warm Book opening did not reach the native reader', 2_000);
+        waiting = Promise.all(Array.from({ length: 6 }, (_, i) => send(1, cursors?.[i])));
+        await Bun.sleep(75);
+      } finally {
+        opening.released.resolve();
+      }
+      const blocker = await leader;
+      const readers = await waiting;
+      // Concurrent send() calls overlap in the listener-wide observation
+      // stream. Check each HTTP reply and account for every final there once.
+      for (const read of [blocker, ...readers]) {
+        const { body: result } = read;
+        expect(read.response.status, read.detail).toBe(200);
+        expect(result.bookDisclosureChecked).toBeTrue();
+        expect(Array.isArray(result.hits)).toBeTrue();
+        const next = cursors && read !== blocker;
+        exactHits(result.hits!, next ? ordered.slice(1) : ordered.slice(0, 1));
+        expect(read.body.as_of).toEqual(originalVisit.body.as_of);
+        if (next) {
+          expect(result.next).toBeNull();
+          expect(read.response.headers.get(BOOK_DETAIL_ADMISSION_HEADER)).toMatch(/^[A-Za-z0-9_-]{43}$/);
+        } else expect(result.next).toEqual(expect.any(String));
+      }
+      for (const [stage, result] of [
+        ['allocation', 'book-view'],
+        ['final', 'finished'],
+      ] as const) {
+        const seen = observations.slice(at).filter(({ observation }) => observation.stage === stage);
+        expect(seen).toHaveLength(7);
+        for (const { observation } of seen)
+          expect(observation).toMatchObject({ result, generation: selected.generation });
+      }
+      expect(queries(sharedOpeningRead)).toHaveLength(2);
+      expect(queries('search_public_book_first_v1')).toHaveLength(cursors ? 1 : 2);
+      expect(queries('search_public_book_next_v1')).toHaveLength(cursors ? 1 : 0);
+      expect(queries(bookGlobalPeerAccess)).toHaveLength(0);
+      expect(
+        observations
+          .slice(at)
+          .filter(
+            ({ observation }) =>
+              observation.result === 'session_reused' &&
+              observation.rankGroupSize === 6 &&
+              observation.rankRole === (cursors ? 'next' : 'first'),
+          ),
+      ).toHaveLength(6);
+      return readers;
+    };
+    const visitors = (await gather()).map(({ body }) => body.next!);
+    expect(new Set(visitors).size).toBe(6);
+    await gather(visitors);
     const heldVisit = await send(1);
     expect(
       heldVisit.serving.some(({ result }) => result === 'session_reused'),
@@ -1247,6 +1309,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     expect(queries('search_discovery_book_rank_delta_v6')).toHaveLength(0);
     expect(queries('search_discovery_book_rank_delta_scoped_v3')).toHaveLength(0);
     // Preserve the actual OpenSearch order across non-identical titles.
+    const distinctStarted = performance.now();
     const distinctFirst = await send(1, undefined, 'distinct');
     const firstTitle = page(distinctFirst, selected.generation);
     const otherTitle = page(await send(1, firstTitle.next!, 'distinct'), selected.generation);
@@ -1267,6 +1330,39 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       repeatEnd.serving.some(({ result }) => result === 'session_reused'),
       repeatEnd.detail,
     ).toBe(true);
+    // One real First in the last second of a visited cut opens its own PIT.
+    // Until its signed Next succeeds, another First keeps using the old cut.
+    await Bun.sleep(Math.max(0, distinctStarted + 4_060 - performance.now()));
+    const renewal = await send(1, undefined, 'distinct');
+    const renewalFirst = page(renewal, selected.generation);
+    expect(renewalFirst.hits).toEqual(firstTitle.hits);
+    expect(
+      renewal.serving.some(({ result }) => result === 'pit_opened'),
+      renewal.detail,
+    ).toBeTrue();
+    const concurrent = await send(1, undefined, 'distinct');
+    expect(page(concurrent, selected.generation).hits).toEqual(firstTitle.hits);
+    expect(
+      concurrent.serving.some(({ result }) => result === 'session_reused'),
+      concurrent.detail,
+    ).toBeTrue();
+    expect(concurrent.body.as_of).toBe(distinctFirst.body.as_of);
+    const renewed = await send(1, renewalFirst.next!, 'distinct');
+    expect(page(renewed, selected.generation).hits).toEqual(otherTitle.hits);
+    expect(
+      renewed.serving.some(({ result }) => result === 'session_sealed'),
+      renewed.detail,
+    ).toBeTrue();
+    const latest = await send(1, undefined, 'distinct');
+    expect(page(latest, selected.generation).hits).toEqual(firstTitle.hits);
+    expect(
+      latest.serving.some(({ result }) => result === 'session_reused'),
+      latest.detail,
+    ).toBeTrue();
+    expect(latest.body.as_of).toBe(renewal.body.as_of);
+    const originalReturn = await send(1, concurrent.body.next!, 'distinct');
+    expect(page(originalReturn, selected.generation).hits).toEqual(otherTitle.hits);
+    expect(originalReturn.body.as_of).toBe(distinctFirst.body.as_of);
     const replayed = await create();
     expect(replayed.status, JSON.stringify(replayed.body)).toBe(201);
     expect(replayed.body).toEqual(created.body);
