@@ -420,9 +420,18 @@ The receiver uses the following evidence.
    an engine request.
 5. Commit the target claim, one receipt and one home ACK together. A later position remains
    behind. Neither a locator nor a worker's in-memory cursor grants authority. A failed turn
-   or restart can find the work again on the existing behind index. The [receiver scheduler](../search/public-filter-consumer-contract.md#terminal-lexical-subject-reads)
-   can wake on delivery and drain additional homes one bounded turn at a time. A blocked
-   home retains its own pending position.
+   or restart can find the work again on the existing behind index. A blocked home
+   retains its own pending position.
+
+On the opt-in catalogue, a successful Subject relay batch containing a hide or takedown
+[wakes the receiver](../search/catalogue-delivery.ts) for the current index. Discovery also checks for
+missed wakes and restart work. The worker retains one timer or one running turn. Each turn
+has two seconds for one indexed seek and at most one verified receipt. It yields at least
+10 ms between turns. A pass visits dirty homes in order, wrapping after progress so a long
+home shares the worker with other homes. Refusals and settlement errors back off per home
+from 250 ms to five seconds. A failed seek retains its cursor for one second before retry.
+The worker keeps at most 4,096 retry hints, discards them on index replacement and disarms
+after an empty pass. Pause and stop drain any admitted turn. A wake carries no proof.
 
 The work grows with distinct referenced targets, claimed withdrawals and publications.
 The membership set retains neither source pairs nor statement bodies. Its fingerprints

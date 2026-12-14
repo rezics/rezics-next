@@ -183,8 +183,12 @@ type Key = {
     at: string;
     id: string;
 };
+type ThreadPostSelectionWitness = Readonly<{
+    interval: string;
+    fullOpening: boolean;
+}>;
 export declare function contentSourceWitness(value: PostEntry | ThreadView): string | undefined;
-export declare function threadPostSelectionWitness(page: Page<PostEntry>): string | undefined;
+export declare function threadPostSelectionWitness(page: Page<PostEntry>): ThreadPostSelectionWitness | undefined;
 export declare class InvalidThreadPostCursorError extends TypeError {
     constructor();
 }

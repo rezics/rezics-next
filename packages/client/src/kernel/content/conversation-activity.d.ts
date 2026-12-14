@@ -33,6 +33,8 @@ export { CONVERSATION_ACTIVITY_REPAIR_PAGE_SIZE, repairConversationActivityPage,
 export declare function toConversationActivityReplyCount(count: bigint | string): ConversationActivityReplyCount;
 /** Factory bound at the consumer's selected native key set, before labels/actions are hydrated. */
 export declare function createConversationActivityBatch(pool: Pool): ConversationActivityBatch;
+/** Only for the reading page that independently reopens the entire signed opening interval. */
+export declare function createDiscussionOpeningActivityBatch(pool: Pool): ConversationActivityBatch;
 /** Registered alongside board ranking, using its native source snapshot and
  * lifecycle. This is source maintenance, never an Access or disclosure engine. */
 export declare function createConversationActivityEffect(pool: Pool): Effect;

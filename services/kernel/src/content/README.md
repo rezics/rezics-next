@@ -5231,58 +5231,39 @@ dispatch and accounting.
 
 ### Published discussion reply pages
 
-A native post candidate interval with 2–21 keys in one published discussion can use the existing routed metadata
-batches. Each key must resolve to an available, published Post and its unrestricted current head. The reader
-follows each distinct parent once per depth and requires a terminal null parent. Missing, cyclic, foreign,
-moderated, erased, protected, draft or oversized initial paths use the original exact reader. Metered callers
-retain their existing exact work accounting.
+Batch 2–21 raw keys from one published discussion. Require available published Posts with unrestricted
+current heads. Follow each distinct parent once per depth to a null parent. Use the original exact
+reader for missing, cyclic, foreign, moderated, erased, protected, draft or oversized paths. Keep
+metered work accounting unchanged.
 
-Each phase prepares independent Access and Realm evidence for the same exact discussion. The mounted, unmetered
-reading page can decide all distinct Posts and ancestors in one Access batch for a direct member as well as a
-guest. The [ordinary formula](../../../../packages/access/src/policy-evaluate.ts) permits a published, available,
-unrestricted Post through its public floor. A purchase adds a possible grant behind the same denial, so looking
-up a purchase cannot change this decision. The signed batch still uses the reader's actual identity, scopes,
-memberships, denials and live authorization time. Recheck the active account home, account state, creation time,
-authentication fence and epoch before each signed disclosure. Read the exact Thread and verify its Realm binding
-and access again on the reopened snapshot. Only matching chains supply eligibility there. An ineligible ancestor
-removes every path through it. Any failed required read stops disclosure.
+On an unmetered reading page, prepare fresh Access and Realm evidence for each phase. One batch can
+decide all distinct Posts and ancestors for a guest or direct member. The [public floor](../../../../packages/access/src/policy-evaluate.ts)
+admits these unrestricted Posts subject to the same denial as a purchase grant. Omit only the redundant
+purchase probe. Preserve identity, scopes, memberships, denials and live authorization time. Recheck
+the account home, state, creation time, authentication fence and epoch before each signed disclosure.
+Reopen the Thread, verify Realm and access, and match every chain fingerprint. An ineligible ancestor
+invalidates every dependent path. Any failed required read stops disclosure. A purchase never grants
+an ancestor or Thread. Standalone signed lists, delegation and compositions outside this batch retain
+individual buyer probes and ancestor checks.
 
-A protected or restricted path still uses the exact reader. Standalone signed lists, delegated readers and
-compositions without the signed batch keep independent buyer probes for each selected Post and ordinary checks
-for its ancestors. A purchase never qualifies an ancestor or the enclosing Thread. Each phase checks
-the original fingerprints in its own snapshot, withholds changed entries and rechecks publication before releasing
-bytes to the caller. The reader loads bodies only for authorized keys. It retains the original candidate interval
-and cursor through reactions and the last disclosure. The enclosing reading page still reopens the raw selection
-after hydration. Each round owns one initial Thread observation, bound to its actor, cursor and page size.
-It retains the matching final Thread check until all selected Posts have been revalidated. The initial and
-post-hydration rounds have independent erasure admission, policy checks and root observations.
+Load only authorized bodies. Before and after hydration, each round independently checks erasure,
+policy and the Thread bound to actor, cursor and size. Close each Thread after Post revalidation.
+A completely visible published interval needs one disclosure per round with identical raw order,
+no refill, citation or intervening enrichment. Delegation, pending barriers, sparse or extended
+intervals and standalone lists retain the separate initial survivor check. Never cache authority
+or personal choices between observations.
 
-On the mounted reading page, a single completely visible published interval needs one
-disclosure in each of those rounds. All keys must match in order, with no refill, citation
-or intervening enrichment inside the interval. The second round starts after hydration,
-selects the raw interval again and repeats the disclosure with fresh evidence. A lost
-reply or a different raw frontier invalidates the entire response. Both Thread closes
-remain. This path is limited to direct members and guests on an unmetered page.
-Delegation, a pending page barrier, any sparse or extended interval, and standalone
-Post lists retain the separate check of the initial survivors. No permission or
-personal choice is cached between the observations.
+Compare the exclusive start, ordered times and IDs, inclusive end, both epochs and disclosure witnesses.
+Reject any change. Only a direct signed opening with the same published opening and 20 published
+replies in both rounds can gain a continuation beyond that end. Return the final encrypted cursor
+in that case. All other cursor-presence changes fail.
 
-For a direct signed reader, a full published discussion opening can gain a continuation during
-hydration. Both rounds must return the opening and all 20 replies in raw order. Compare the exclusive
-start, every selected time and ID, the inclusive end, both source epochs and all disclosure witnesses.
-An extra row beyond that end lets the final round supply its newly encrypted continuation at the same
-end key. A disappearing continuation, a displaced key or a changed disclosure still fails. Guests,
-delegates, sparse pages, short pages and continuations retain the original cursor-presence check.
-
-On that same opening, a newer native activity head can trigger one strict confirmation of the new
-observation. Both observations must be current for the same Thread, policy, security revisions, Realm,
-board generation, partition and epochs. Exact count and coverage generation must grow by the same
-positive amount and the new head must be an event after the old position. A repair cut or another
-change during confirmation still fails. Only the producer supplies the activity figure. All page
-authorization, ancestry, order and private controls retain their independent checks.
-The [native append interleaving](../../test/content/conversation-activity-native-source.test.ts)
-admits a published reply during reaction hydration, checks the exact original revisions and signed
-choices, then follows the new cursor to that reply.
+On that opening alone, an advancing activity head permits one strict reconfirmation of the new
+observation. Require the same Thread, policy, security revisions, Realm, board generation, partition
+and epochs. Exact count and coverage generation must increase equally. Require a later event position.
+A repair cut or further change fails. Only the producer supplies the figure. The
+[native append case](../../test/content/conversation-activity-native-source.test.ts) checks the
+original revisions and private choices and follows the new cursor to the concurrent reply.
 
 The [native reply-page check](../../test/content/post-page-batch.test.ts) exercises two children sharing off-page
 ancestors, an independent sibling and a Commerce failure on a protected reply. It checks both signed batches,
