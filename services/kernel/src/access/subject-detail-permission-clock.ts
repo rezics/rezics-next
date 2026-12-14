@@ -70,11 +70,19 @@ export function captureSubjectDetailPermissionClock(
     !bound(clock, pool, actor, deadline)
   )
     return;
-  return (databaseAt: string, observedAt: number, publicBook: boolean) => {
-    if (clock.eligibility === eligibility && Number.isFinite(Date.parse(databaseAt))) {
-      clock.observed = { databaseAt, observedAt, deadline };
-      clock.publicBook = publicBook;
-    }
+  return {
+    // The evaluator's query deadline facade inherits its native pool's checkout.
+    // An alternate transport keeps its own eligibility read.
+    pool:
+      pool === clock.pool || (Object.getPrototypeOf(pool) === clock.pool && pool.connect === clock.pool.connect)
+        ? clock.pool
+        : undefined,
+    record(databaseAt: string, observedAt: number, publicBook: boolean) {
+      if (clock.eligibility === eligibility && Number.isFinite(Date.parse(databaseAt))) {
+        clock.observed = { databaseAt, observedAt, deadline };
+        clock.publicBook = publicBook;
+      }
+    },
   };
 }
 

@@ -2652,11 +2652,17 @@ scalar and item-relation decisions, revisions 1/2/3 and unchanged authorized rec
 - Bound: Rows, blocks and statements constant in M. In-process work uses the type's relation properties, descriptive facts and bounded preview. A cold release read is linear in release bytes, once per digest per process.
 - Growth check: `test/semantic/expansion.test.ts`: `subject commands and reads stay within budget at 10 and at 100 vertical manifests`, scales `[1, 10, 100]`.
 
-An ordinary anonymous Global Book Detail prepares visible security evidence first. A lone
-revision-one Book at security revision zero can then read identity, Link coverage and at most
-eight Facts and eight present Global links in one snapshot. Access still verifies the original
-eligibility, native policy and database deadline on that observation. Ready peers keep their
-bounded group read. A new security revision, private reader or wider holder takes the full path.
+Anonymous Global Detail first prepares current visibility and security revisions. Up to four
+unmetered same-pool requests ready together can share one [point query](eligibility.ts).
+Each original keeps its own eligibility binding, database clock, deadline and Access check.
+Use the shortest checkout deadline. A lone request, meter or private reader keeps its own
+preparation. [Growth coverage](../../test/semantic/growth-subject-reference.test.ts) requires
+constant rows and statements and logarithmic blocks as unrelated Subjects grow on that route.
+
+A later snapshot can group up to four revision-one Books at security revision zero. Check
+current identity, Link coverage, up to eight Facts and eight present Global links. Access
+verifies the original eligibility, native policy and database deadline on that observation.
+A changed security revision, private reader or wider holder takes the full path.
 
 Summary and related labels use later independent snapshots. For a native one-label Book,
 [each observation](book-detail-display.ts) may group up to four ready requests. Reopen live

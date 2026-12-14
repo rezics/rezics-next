@@ -3,21 +3,15 @@ import { randomUUID } from 'node:crypto';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { newId, partitionOf } from '../../src/route/route.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import { subjectDetailEligibilityBatchSql } from '../../src/semantic/eligibility.ts';
 import { SubjectRedirectError } from '../../src/semantic/merges.ts';
 import { readSubjectReference } from '../../src/semantic/references.ts';
 import { createSubject } from '../../src/semantic/subject.ts';
+import { createRealAccess, subjectIdentityEditor } from './real-access.ts';
 import { capture, checkGrowth, costOf, openGrowthDatabase, seed, type GrowthDatabase } from '../support/growth.ts';
 
 let db: GrowthDatabase;
 const route = 24320;
-const actor = {
-  kind: 'account' as const,
-  accountId: newId(route),
-  clientId: 'reference-growth',
-  scopes: ['subject:create'],
-  requestedBy: null,
-  authnEpoch: 1,
-};
 const target = newId(route);
 const bounds = { rows: 'constant', statements: 'constant', blocks: 'logarithmic' } as const;
 const encode = (value: unknown) =>
@@ -57,17 +51,74 @@ afterAll(async () => {
   if (db) await db.close();
 });
 
+test('paired Detail eligibility keeps four exact points on a growing shared route', async () => {
+  const id = newId(route);
+  const hidden = newId(route);
+  const missing = newId(route);
+  await db.admin.query(
+    `INSERT INTO semantic.subject (route,subject_id,type,visibility,security_revision,recorded_transaction_id)
+     VALUES ($1,$2,'schema:Book','visible',0,$4),($1,$3,'schema:Person','hidden',7,$5)`,
+    [route, id, hidden, randomUUID(), randomUUID()],
+  );
+  const keys = [id, missing, hidden, id].map((subject_id, ordinal) => ({ ordinal, route, subject_id }));
+  const operation = async () => {
+    const { rows } = await db.pool.query({
+      name: 'semantic_detail_eligibility_points_v1',
+      text: subjectDetailEligibilityBatchSql,
+      values: [JSON.stringify(keys)],
+    });
+    for (const row of rows) expect(Number.isFinite(Date.parse(row.databaseAt))).toBe(true);
+    expect(rows.sort((a, b) => a.ordinal - b.ordinal)).toMatchObject([
+      { ordinal: 0, id, visibility: 'visible', security_revision: '0', book: true },
+      { ordinal: 2, id: hidden, visibility: 'hidden', security_revision: '7', book: false },
+      { ordinal: 3, id, visibility: 'visible', security_revision: '0', book: true },
+    ]);
+  };
+  const report = await checkGrowth(db, {
+    name: 'Detail eligibility on a shared route',
+    scales: [64, 512, 4096],
+    bounds,
+    grow: async (database, scale, previous) => {
+      await seed(
+        database,
+        {
+          name: 'eligibility-background',
+          hotPartition: partitionOf(route),
+          hotShare: 1,
+          rows: () => ({
+            'semantic.subject': [
+              { route, subject_id: newId(route), type: 'schema:Book', recorded_transaction_id: randomUUID() },
+            ],
+          }),
+        },
+        { from: previous, to: scale },
+      );
+    },
+    operation,
+    warmup: async (database) => {
+      const measured = await capture(database, operation);
+      const cost = costOf(measured.capture);
+      expect(cost.statements).toBe(1);
+      expect(cost.relations['semantic.subject']!.sequentialScans).toBe(0);
+      expect(JSON.stringify(measured.capture.plans)).toContain('subject_pkey');
+    },
+  });
+  expect(report.samples).toHaveLength(3);
+}, 60_000);
+
 test('reference resolution stays bounded as unrelated history and relation degree grow', async () => {
+  const editor = await createRealAccess(db.admin, { editor: newId(route) }, ['subject:create'], {
+    clientId: 'reference-growth',
+  });
+  await editor.grant({ route: 0, id: GLOBAL_CONTEXT }, 'editor', 'subject:create');
   for (const axis of ['subjects', 'redirects', 'editorial', 'relations'] as const) {
     const id = newId(route);
     await createSubject(db.pool, {
-      actor,
+      ...(await subjectIdentityEditor(db.pool, editor, 'editor')),
       target: { route, id },
-      idempotencyKey: randomUUID(),
       digest: new Uint8Array(32),
       item: { type: 'schema:Book', labels: { en: 'Fixed reference' } },
       release: { digest: bundledDigest, release: bundledRelease },
-      authorize: async () => true,
     });
     let expected: string | undefined;
     const read = () =>
