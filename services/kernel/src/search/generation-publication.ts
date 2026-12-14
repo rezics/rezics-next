@@ -1754,7 +1754,7 @@ export function createSearchGenerationPublication(
     before: Home,
     client: PoolClient,
     meter: Meter,
-    verifyChanged?: () => Promise<Home | undefined>,
+    verifyChanged?: (previous: Home) => Promise<Home | undefined>,
   ) {
     const {
       rows: [old],
@@ -1776,7 +1776,7 @@ export function createSearchGenerationPublication(
       job.family === 'subjects' && job.phase === 'subject' && !job.after_id && (!job.fenced_pass || sameOwnerAdvance);
     const verified =
       changed && verifyChanged && old.epoch === before.epoch && BigInt(old.position) < BigInt(before.position)
-        ? await verifyChanged()
+        ? await verifyChanged(old)
         : undefined;
     const missingCursorWitness =
       !old && job.family === 'subjects' && job.phase === 'subject' && !job.fenced_pass && job.after_id !== null;
@@ -1903,12 +1903,21 @@ export function createSearchGenerationPublication(
     ids: readonly string[],
     context: PublicFilterConsumerContext,
     meter: Meter,
+    stableWriters: () => Promise<boolean>,
   ): Promise<Home | undefined> {
     const originalPass = job.subscription_protocol === 1 && job.pass === '1' && !job.fenced_pass;
-    // An ID-ordered PIT page can split an occupied home. The held original
-    // can rebase that home by independently comparing its entire current population.
-    const inputLimit = originalPass ? PAGE : ids.length + 1;
-    const reserve = originalPass ? SUBJECT_VALIDATION_RECHECK_INPUTS : inputLimit;
+    // Route bytes follow the UUID sort prefix. One PIT page can therefore
+    // contain only some members of a changed home. Fund the full Source page,
+    // exact writer roster and physical lookahead before allowing that case.
+    const canCheckHome =
+      originalPass ||
+      (job.subscription_protocol === 0 &&
+        job.pass === '1' &&
+        !job.fenced_pass &&
+        ids.length < PAGE &&
+        meter.inputKeys + SUBJECT_VALIDATION_RECHECK_INPUTS + 4 * PAGE <= PUBLIC_FILTER_PREPARATION_INPUT_LIMIT);
+    const inputLimit = canCheckHome ? PAGE : ids.length + 1;
+    const reserve = canCheckHome ? SUBJECT_VALIDATION_RECHECK_INPUTS : inputLimit;
     if (inputLimit > PAGE || meter.inputKeys + reserve + 4 * PAGE > PUBLIC_FILTER_PREPARATION_INPUT_LIMIT) return;
     const page = await sourceKeys.read({ partition: before.partition, after: null, inputLimit }, context);
     add(meter, page.cost);
@@ -1921,12 +1930,14 @@ export function createSearchGenerationPublication(
     ) {
       return;
     }
-    const sameKeys = originalPass
+    const checkHome = originalPass || (canCheckHome && page.ids.length > ids.length);
+    const sameKeys = checkHome
       ? ids.every((id) => page.ids.includes(id))
       : same([...page.ids].sort(), [...ids].sort());
     if (!sameKeys) return;
+    if (checkHome && !originalPass && !(await stableWriters())) return;
     check(context);
-    const verified = originalPass
+    const verified = checkHome
       ? await verifySubjectKeys(job, before.partition, page.ids, page.position, meter, context, 'home')
       : await verifySubjectKeys(job, before.partition, ids, page.position, meter);
     if (verified !== 'matched') return;
@@ -2068,14 +2079,7 @@ export function createSearchGenerationPublication(
     return actual !== null && expected.equals(actual);
   }
 
-  async function refreshChangedSubjectHome(
-    job: Job,
-    before: Home,
-    currentPosition: string,
-    client: PoolClient,
-    context: PublicFilterConsumerContext,
-    meter: Meter,
-  ) {
+  async function stableSubjectWriters(job: Job, before: Home, client: PoolClient, meter: Meter) {
     // Generic commands share this position. A complete current Source and physical
     // home proof can retain the completed PIT traversal when its writer did not move.
     const inventory = await client.query<{ retained: number; stable: boolean }>(
@@ -2092,7 +2096,18 @@ export function createSearchGenerationPublication(
     );
     const { retained, stable } = inventory.rows[0]!;
     meter.inputKeys += retained;
-    if (!stable || retained >= PAGE) return false;
+    return stable && retained < PAGE;
+  }
+
+  async function refreshChangedSubjectHome(
+    job: Job,
+    before: Home,
+    currentPosition: string,
+    client: PoolClient,
+    context: PublicFilterConsumerContext,
+    meter: Meter,
+  ) {
+    if (!(await stableSubjectWriters(job, before, client, meter))) return false;
     const page = await sourceKeys.read({ partition: before.partition, after: null, inputLimit: PAGE }, context);
     add(meter, page.cost);
     if (
@@ -2728,8 +2743,10 @@ export function createSearchGenerationPublication(
         );
         if (job.fenced_pass && (coverage.missing.length || coverage.extra.length)) throw new Pending('source_pending');
         const before = await head(group.partition, context);
-        const verifyChanged = async () => {
-          const witness = await verifyChangedEngineHome(job, before, group.ids, context, meter);
+        const verifyChanged = async (previous: Home) => {
+          const witness = await verifyChangedEngineHome(job, before, group.ids, context, meter, () =>
+            stableSubjectWriters(job, previous, client, meter),
+          );
           if (
             !witness &&
             job.subscription_protocol === 1 &&

@@ -491,7 +491,8 @@ test('Subject validation replays one changed occupied home before a fresh engine
 
 test('Subject validation keeps its PIT coverage for a generic advance only with an exact settled home proof', async () => {
   const home = 71;
-  const id = newId(home * 16);
+  const members = [newId(home * 16), newId(home * 16)].sort();
+  const verified: string[][] = [];
   const head = async () =>
     (
       await pool.query<{ epoch: number; position: string }>(
@@ -499,12 +500,13 @@ test('Subject validation keeps its PIT coverage for a generic advance only with 
         [home],
       )
     ).rows[0]!;
-  const read = async () => ({
-    partition: home,
-    position: BigInt((await head()).position),
-    subjects: [
-      {
-        id,
+  const read = async (_partition = home, ids: readonly string[] = members) => {
+    verified.push([...ids]);
+    return {
+      partition: home,
+      position: BigInt((await head()).position),
+      subjects: ids.map((member) => ({
+        id: member,
         type: 'schema:Book',
         visibility: 'visible' as const,
         redirect: null,
@@ -513,9 +515,9 @@ test('Subject validation keeps its PIT coverage for a generic advance only with 
         aliases: [],
         descriptions: [],
         statements: [],
-      },
-    ],
-  });
+      })),
+    };
+  };
   const f = await fixture(
     {
       async read({ partition }) {
@@ -525,14 +527,14 @@ test('Subject validation keeps its PIT coverage for a generic advance only with 
           partition,
           epoch,
           position: BigInt(position),
-          ids: [id],
+          ids: members,
           after: null,
           complete: true,
           cost: zero,
         };
       },
     },
-    { read, readForIndex: read, count: async () => ({ position: (await read()).position, count: 1 }) },
+    { read, readForIndex: read, count: async () => ({ position: (await read()).position, count: members.length }) },
   );
   const index = subjectIndexName(f.prefix, 2);
   try {
@@ -549,20 +551,20 @@ test('Subject validation keeps its PIT coverage for a generic advance only with 
       ]);
     const advance = () => pool.query('UPDATE core.partition SET position=position+1 WHERE partition_no=$1', [home]);
     await pool.query('UPDATE core.partition SET position=position+3 WHERE partition_no=$1', [home]);
-    await pool.query('UPDATE semantic.partition_subjects SET visible=1 WHERE partition_no=$1', [home]);
+    await pool.query('UPDATE semantic.partition_subjects SET visible=2 WHERE partition_no=$1', [home]);
     await pool.query(
       `INSERT INTO search.identity_writer
        (partition_no,physical_target,original_id,incarnation,owner_epoch,dispatch_state,writer_transaction_id,
         writer_position,source_position,visible_transaction_id,visible_position,settled_transaction_id,settled_position)
-       SELECT partition_no,$2,$3,$4,epoch,'settled',$5,position-2,position-2,$6,position,$6,position
+       SELECT partition_no,$2,unnest($3::uuid[]),$4,epoch,'settled',$5,position-2,position-2,$6,position,$6,position
        FROM core.partition WHERE partition_no=$1`,
-      [home, index, id, f.registered.consumer.incarnation, crypto.randomUUID(), crypto.randomUUID()],
+      [home, index, members, f.registered.consumer.incarnation, crypto.randomUUID(), crypto.randomUUID()],
     );
     const snapshot = await read();
     const actions = await prepareBoundedSortKeys(
       search,
       index,
-      documentActions({ ...snapshot, position: snapshot.position - 2n }, [id], new Map()),
+      documentActions({ ...snapshot, position: snapshot.position - 2n }, members, new Map()),
     );
     await writeIndexActions(search, index, actions);
     await pool.query(
@@ -582,6 +584,41 @@ test('Subject validation keeps its PIT coverage for a generic advance only with 
         )
       ).rows[0],
     ).toEqual({ position: (await head()).position });
+
+    // A generic command between two ID-ordered pages splits this home.
+    // Reconcile the suffix only after rechecking both original members.
+    const split = async () => {
+      await pool.query("UPDATE search.generation_publication SET phase='engine',home=0 WHERE job=$1", [job]);
+      expect(await step()).toMatchObject({ status: 'progress' });
+      const { pit } = (await pool.query('SELECT pit FROM search.generation_publication WHERE job=$1', [job])).rows[0];
+      const first = await search.request<{ aggregations: { keys: { after_key: { id: string } } } }>(
+        'POST',
+        '/_search',
+        {
+          size: 1,
+          pit: { id: pit, keep_alive: '5m' },
+          aggs: {
+            keys: { composite: { size: 1, sources: [{ id: { terms: { field: 'id', missing_bucket: true } } }] } },
+          },
+        },
+      );
+      const after = first.body.aggregations.keys.after_key;
+      expect(after).toEqual({ id: members[0] });
+      await pool.query('UPDATE search.generation_publication SET engine_after=$2 WHERE job=$1', [job, after]);
+    };
+    await split();
+    await advance();
+    verified.length = 0;
+    expect(await step()).toMatchObject({ status: 'progress' });
+    expect(verified).toContainEqual(members);
+    expect(
+      (await pool.query('SELECT position::text FROM search.generation_publication_home WHERE partition_no=$1 AND job=$2', [
+        home,
+        job,
+      ])).rows[0],
+    ).toEqual({ position: (await head()).position });
+    if ((await state()).phase === 'engine') expect(await step()).toMatchObject({ status: 'progress' });
+    expect(await state()).toEqual({ phase: 'validate', home: 0 });
 
     // A native extra in this home must still send validation through a fresh PIT.
     const extra = newId(home * 16);
@@ -606,8 +643,14 @@ test('Subject validation keeps its PIT coverage for a generic advance only with 
     await pool.query(
       `UPDATE search.identity_writer SET visible_position=$4,settled_position=$4
        WHERE partition_no=$1 AND physical_target=$2 AND original_id=$3`,
-      [home, index, id, (await head()).position],
+      [home, index, members[0], (await head()).position],
     );
+    expect(await step()).toMatchObject({ status: 'unready', reason: 'source_pending' });
+    expect(await state()).toEqual({ phase: 'subject', home });
+
+    // The saved home still predates the moved writer. Even if the PIT's
+    // remaining key is unchanged, this split must return to the Source.
+    await split();
     expect(await step()).toMatchObject({ status: 'unready', reason: 'source_pending' });
     expect(await state()).toEqual({ phase: 'subject', home });
   } finally {
