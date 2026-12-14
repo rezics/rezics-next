@@ -282,5 +282,191 @@
       "slotMs": 17757.326538
     },
     "name": "samples1"
+  },
+  {
+    "rate": 20,
+    "issued": 100,
+    "correct": 100,
+    "timely": 100,
+    "crossing": true,
+    "unfinished": 0,
+    "slotMs": 25144.571198999998,
+    "tailMs": 40.5250819999992,
+    "observedMs": 5042.163109999994,
+    "processCpuMs": 5754.965,
+    "clientMs": 5042.323361999999,
+    "maxGapMs": 229.02229300001636,
+    "sched": {
+      "cpuMs": 4065.713333,
+      "runnableMs": 0.946486
+    },
+    "reads": true,
+    "forum": {
+      "timely": 13,
+      "arrival95": 625.1274470000001,
+      "slotMs": 9512.933043999994,
+      "groups": {
+        "access": 2622,
+        "transaction": 2414,
+        "other": 3227,
+        "content": 1752,
+        "community": 1120
+      },
+      "calls": 11135,
+      "finished": 35,
+      "pendingAtReturn": 0,
+      "calls50": 315,
+      "busy95": 564.89,
+      "settled95": 564.89,
+      "peak95": 1,
+      "runs50": 315,
+      "within": [14, 22, 27, 35, 35]
+    },
+    "wiki": {
+      "timely": 5,
+      "arrival95": 479.44622500000014,
+      "slotMs": 5367.5474289999975,
+      "groups": {
+        "semantic": 1622,
+        "other": 1899,
+        "transaction": 1881,
+        "presentation": 25,
+        "access": 155,
+        "content": 296,
+        "route": 25,
+        "identity": 25,
+        "community": 576
+      },
+      "calls": 6504,
+      "finished": 25,
+      "pendingAtReturn": 0,
+      "calls50": 313,
+      "busy95": 436.63,
+      "settled95": 521.34,
+      "peak95": 3,
+      "runs50": 194,
+      "within": [5, 16, 19, 24, 25]
+    },
+    "name": "setsC1"
+  },
+  {
+    "rate": 20,
+    "issued": 90,
+    "correct": 60,
+    "timely": 60,
+    "crossing": true,
+    "unfinished": 0,
+    "slotMs": 123247.23185399998,
+    "tailMs": 21374.785680999994,
+    "observedMs": 6309.486770999996,
+    "processCpuMs": 8047.767,
+    "clientMs": 6309.438375000001,
+    "maxGapMs": 223.99449899999308,
+    "sched": {
+      "cpuMs": 6015.672621,
+      "runnableMs": 96.159632
+    },
+    "reads": false,
+    "forum": {
+      "timely": 0,
+      "arrival95": null,
+      "slotMs": 59438.93704799999
+    },
+    "wiki": {
+      "timely": 0,
+      "arrival95": null,
+      "slotMs": 34701.48893
+    },
+    "name": "controlA1"
+  },
+  {
+    "rate": 20,
+    "issued": 88,
+    "correct": 55,
+    "timely": 55,
+    "crossing": true,
+    "unfinished": 0,
+    "slotMs": 127176.64340300001,
+    "tailMs": 22262.94463000001,
+    "observedMs": 6349.206002000021,
+    "processCpuMs": 7801.576,
+    "clientMs": 6349.517768,
+    "maxGapMs": 201.31801799999084,
+    "sched": {
+      "cpuMs": 5844.963878,
+      "runnableMs": 278.754359
+    },
+    "reads": false,
+    "forum": {
+      "timely": 0,
+      "arrival95": null,
+      "slotMs": 55588.58683
+    },
+    "wiki": {
+      "timely": 0,
+      "arrival95": null,
+      "slotMs": 34037.063224000005
+    },
+    "name": "controlA2"
+  },
+  {
+    "rate": 20,
+    "issued": 95,
+    "correct": 75,
+    "timely": 75,
+    "crossing": true,
+    "unfinished": 0,
+    "slotMs": 120683.149725,
+    "tailMs": 18020.014300999992,
+    "observedMs": 6057.185391000006,
+    "processCpuMs": 7846.931,
+    "clientMs": 6057.473650000001,
+    "maxGapMs": 223.3715380000067,
+    "sched": {
+      "cpuMs": 5813.207699,
+      "runnableMs": 54.498077
+    },
+    "reads": false,
+    "forum": {
+      "timely": 0,
+      "arrival95": null,
+      "slotMs": 59827.374626000004
+    },
+    "wiki": {
+      "timely": 0,
+      "arrival95": null,
+      "slotMs": 31726.810507999995
+    },
+    "name": "setsA1"
+  },
+  {
+    "rate": 20,
+    "issued": 90,
+    "correct": 64,
+    "timely": 64,
+    "crossing": true,
+    "unfinished": 0,
+    "slotMs": 125248.29899800006,
+    "tailMs": 18455.99757100001,
+    "observedMs": 6004.348467999982,
+    "processCpuMs": 7711.151,
+    "clientMs": 6004.636915,
+    "maxGapMs": 209.60329999998794,
+    "sched": {
+      "cpuMs": 5731.786253,
+      "runnableMs": 102.283092
+    },
+    "reads": false,
+    "forum": {
+      "timely": 0,
+      "arrival95": null,
+      "slotMs": 57839.393674
+    },
+    "wiki": {
+      "timely": 0,
+      "arrival95": null,
+      "slotMs": 32640.198855000006
+    },
+    "name": "setsA2"
   }
 ]

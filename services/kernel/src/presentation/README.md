@@ -243,28 +243,17 @@ retained projection uses a detached copy. Neither the selected Subject nor its f
 visibility, language or viewer state enters these two slots. A changed or unverified release
 always computes its own projection. Repeated requests still pay to clone the returned closure.
 
-For a Character, [page assembly](page-application.ts) shares the three release-level admission decisions
-for appearance age, identity and relationships across communities. Each read verifies the selected
-release and digest before reuse. Only that immutable object keys the weak map. A visit gets its own
-unavailable list and fresh labels for its requested language. Unverified definitions are evaluated
-directly. No credits, citations, access decisions or rendered pages enter the map.
+[Character pages](page-application.ts) share appearance age, identity and relationship admission
+by verified immutable release object. Verify the digest each time. Compute unverified definitions
+directly. Keep labels, unavailable lists, credits, citations, access and rendered pages per visit.
 
-`pages.read` accepts `target.realm` only with a subject target. The native Realm, publication
-and Context readers select one Context for every factual subject/link/relation descriptor.
-A genuine null publication selects independently authorized Global facts and exposes only
-Global population metadata. Unknown, denied or banned Realms never become a Global success.
-After leaves, fresh subject, Context, Realm, publication and protected-ban guards discard
-changed output: concealment is 404, changed selection is retryable `dependency_unavailable`.
-
-On each [selected page](selected-page.ts) observation, the [native Context reader](../semantic/adapters/context-relation.ts)
-reads the exact Context and its partition together. The explicit Access decision still precedes the current
-custodian grant check. The grant lookup itself requires the routed, active, unfenced Account. Each scoped
-Subject GET independently reads that same Context, partition and custody in one statement. Across opening
-and closing, a selected community page therefore needs six data queries for these facts instead of sixteen,
-excluding transaction controls and Access decisions. Metered reads retain their individual statements.
-The [mounted Character case](../../test/community/character-reuse-http.test.ts) checks inheritance,
-retained local choice and withdrawal. The [custody case](../../test/semantic/custom-relation-types.test.ts)
-requires both paths to reject a newly fenced owner.
+`pages.read` accepts `target.realm` only for Subjects. Select one published Context across facts,
+links and relations. Only genuine null publication permits independently authorized Global facts
+and Global population metadata. Never substitute for unknown, denied or banned Realms.
+[Select](selected-page.ts) Context with its partition. Check the active unfenced custodian after
+Access. Scoped Subject snapshots can read all three together. Metered reads stay separate.
+Recheck Subject, Context, Realm, publication and protected ban after leaves. Conceal with 404.
+Changed selection yields retryable `dependency_unavailable`.
 
 `ThreadList` and `ReviewList` read the existing `subject_threads.list` operation with the native
 `discussion` and `review` kinds. Both use limit six for Global and retain limit five for selected

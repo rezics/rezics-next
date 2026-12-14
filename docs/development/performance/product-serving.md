@@ -1,9 +1,8 @@
 # Serving the product under concurrent publication
 
-**Decision.** Keep one application and one authoritative content graph. Separate the work done at commit,
-publication and disclosure [by product](../../architecture.md#serving-a-shared-subject). Start with a reader
-turning a page during a write. Stop tuning isolated SQL counts, queue depth or startup requests without a
-specific change to the complete journey and a reason it can close the measured gap.
+Keep one application and one authoritative graph. Separate commit, publication and
+[disclosure](../../architecture.md#serving-a-shared-subject). Start with a page turn during a write.
+Tune a component only when it can close a measured gap on a complete visit.
 
 [Experience and freshness](../../goals/performance.md#product-experience-and-freshness) ·
 [Product mix](../../goals/performance.capabilities.md#product-mix) ·
@@ -445,10 +444,9 @@ and retirement of retained membership before a mixed trial.
 
 ## Complex relationships and conditions
 
-Price a useful answer across kinds, languages and platforms. Keep the work, credits,
-classifications, reviews and citations useful after a listing disappears. Exercise the common
-[condition grammar](../../search-conditions.md#conditions-and-resource-meaning) before opening a new
-surface. Keep capability, public exposure and load qualification separate.
+Price answers across kinds, languages and platforms. Exercise the common
+[grammar](../../search-conditions.md#conditions-and-resource-meaning) before opening a surface.
+Qualify capability, exposure and load separately.
 
 * **Credits.** Find a performer from a work and the work from a performer. Require role and character
   on the same credit. A dense filmography must cost in selected operands and examined witnesses. Vary
@@ -468,15 +466,18 @@ qualify this path. [Executable controls and results](../../research/knowledge-se
 
 ## Decisions after the trials
 
-[Measurements](../../research/knowledge-serving-codex.md) leave launch capacity open.
+[Measurements](../../research/knowledge-serving-codex.md#grouping-work-at-the-owning-home)
+leave launch open. Price [delivery](../../research/knowledge-serving-codex.md#providing-the-works)
+separately and with discovery.
 
 * **Stop** the 8/24 split. Share admission. At 1,000/s, 80% of 32 permits allows 25.6 permit-ms per original.
   [18.7 slots](unified-capacity.md) remain hypothetical. Price
   [listener CPU and client slots](../../research/knowledge-serving-codex.md#what-one-listener-can-do) separately.
 * **Keep** both F2 decisions. Close an eligible opening in its Post snapshot. Recheck ancestors,
   rights, purchases, private choices and ordered membership across a reply.
-* **Keep** bounded J2 continuation with live authorization. Verify publication across pages and
-  restart on a changed original. Track first-page failures by query shape and page size.
+* **Keep** bounded J2 continuation, live authorization and restart on changed originals.
+  Track unready captures and [sparse ID refills](../../research/knowledge-serving-codex.md#when-complex-predicates-run-out-of-useful-candidates)
+  by query and page size.
 * **Revise** W1/W2 using independently proved peer ranges. Require faster complete Realm visits,
   including populated lists and corrections, before expanding reuse.
 * **Keep** J5/J6 receipt, publisher and guest gates through recovery. One visit cannot measure backlog.

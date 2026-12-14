@@ -1,7 +1,9 @@
 # First public scope
 
-REZICS is a [shared centre of knowledge](README.md#one-centre-of-knowledge). Books and hosted novels
-are the first release focus. A book's place in the index is independent of where people read it.
+REZICS aims to bring [all knowledge](README.md#why-rezics-exists) together and
+[provide the works](README.md#providing-the-works). The first release focuses on books and
+hosted novels. Readers can discover a book, read an available chapter in REZICS and return
+to the same work from their Library.
 The [system inventory](research/system-inventory.md) records the evidence. The owning Goal dispatches
 the work. Collaborators own their own modules.
 

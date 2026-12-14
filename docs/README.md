@@ -1,17 +1,15 @@
 # How REZICS works
 
-REZICS is a shared centre of knowledge across languages, media and platforms. It is where people
-find things they care about, connect what they know, compare interpretations and build on one
-another's discoveries. People can read, watch, listen, play and create wherever they choose.
+REZICS aims to be the shared centre for **all knowledge**. People can explore a question across fields,
+languages and platforms, experience the works themselves and contribute what they learn.
+REZICS brings these activities together and lets people choose where to use a work.
 
 ## Why REZICS exists
 
-Imagine that everyone can get every work ever made, and that REZICS can offer every one of them.
-What would people still want to know?
-
-A player recognises a melody in a game. Who wrote it? Why do listeners in another country know it
-by a different name? Which story inspired the scene? Did the composer borrow from a particular
-recording, or do both draw on an older song? Having every file still leaves these questions open.
+A player recognises a melody in a game. In REZICS they listen to the soundtrack, open an earlier
+recording and compare the two passages. Who wrote the melody? Why do listeners in another country
+know it by a different name? Did the composer borrow from that recording, or do both draw on an
+older song?
 
 A player identifies the scene. A listener supplies the original title. An editor finds a credit
 that distinguishes the performer from the composer. Someone in a folk music Realm disputes the
@@ -31,18 +29,31 @@ something that matters to them depends on which connections they can follow, who
 trust and what they have already explored. A small community's explanation of an obscure work
 can be more useful to that person than the most popular recommendation.
 
+The same process applies to knowledge that has no publisher. A regional name for a plant
+can connect a field observation, an identification guide, a scientific dispute and the history
+of a place. People should be able to start from the plant or the question itself.
+
+## Providing the works
+
+Works carry knowledge in their own right. Hearing the performance can settle a question
+that a description of the song leaves open. Providing the work is a core part of REZICS.
+Our ambition is to secure the rights to offer every work directly, across languages and
+platforms. As AI changes creation and distribution, our long-term goal is to cover **90% of
+works and eventually 100%** through licences or copyright ownership. Actual availability
+depends on the rights secured for each use, version, language and territory.
+
+Finding and obtaining a work are closely connected for a person. Acquiring and delivering it
+can operate almost independently of the knowledge index. A reader can open an authorised
+translation in REZICS, follow a note to the original, compare the wording and cite the
+passage in a discussion. A reader with a print copy can join that same discussion. The
+translation, the original, the note and the claim about them each have a place here.
+
 ## One centre of knowledge
 
-REZICS treats the work, the people around it and their relationships as enduring subjects of
-knowledge. A platform listing is one fact about a work. It can change without moving the work's
-identity, the discussion around it or the place it holds in someone's life. The same principle
-applies when REZICS hosts the work itself. A work with no current listing can still be found,
-classified, cited, reviewed and discussed.
-
-One listener plays the song in REZICS. Another hears it on a recording from a friend. What
-brings them together in REZICS is the chance to answer a question about the song, share what
-it means to them and discover what to explore next. That remains valuable even if neither
-listener needs help finding a copy.
+REZICS connects the work, the people around it and what they know. A platform listing is
+one fact about a work. A change in distribution leaves the work's identity, the discussion
+around it and its place in someone's life intact. Even with universal availability, the
+recording someone chose, the passage they cited and what they made of it still matter.
 
 A person should be able to start with a Chinese character name, recognise the Japanese title,
 follow a credit published under an English stage name and bring a discovery back to their own
@@ -63,7 +74,7 @@ learned since? These are the outcomes that [guide the architecture](architecture
 
 ## The shared index
 
-The index is content-agnostic. People can start with a work, a person, a tool, a place, an idea
+The same index spans every kind of knowledge. People can start with a work, a person, a tool, a place, an idea
 or a relationship. They give things stable identities, describe them with evidence and connect
 them to other things. A new field can add its own detail, such as software compatibility or
 recording credits, while drawing on the same knowledge and community tools.

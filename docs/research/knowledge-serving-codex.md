@@ -6,6 +6,37 @@ A reader following clues between the Wiki, a discussion and a work should be abl
 when someone contributes. Two questions matter. Can the reader continue safely? Can the system serve
 the next reader while the first one is still waiting?
 
+## Providing the works
+
+For [REZICS delivery](../architecture.md#providing-content-at-scale), count works within
+a declared population, date and use. Repeat by edition, language and territory. Measure the share
+covered by current rights, the share ready to deliver and the share of actual demand served.
+People, concepts and other knowledge without a deliverable work stay in the index. They never
+inflate the rights denominator.
+
+Run `python3 -B docs/development/performance/models/content_delivery.py` for a [sensitivity calculation](../development/performance/models/content_delivery.py).
+Assume one release per work, 90,000 texts of 1 MiB each and 10,000 videos of 1 GiB each.
+Request eight texts and two videos per second, uniformly within each group. Each eligible
+start consumes a whole text or half a video on average. All callers qualify. Store two copies
+of each ready release. Serve 80% of delivered bytes from caches.
+
+| Scenario | Rights | Ready | Requests served | Stored TiB | Delivered MiB/s | Origin MiB/s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| All texts | 90% | 90% | 80% | 0.172 | 8 | 1.6 |
+| All videos and 80,000 texts | 90% | 90% | 91.11% | 19.684 | 1,031.11 | 206.22 |
+| All rights, videos awaiting preparation | 100% | 90% | 80% | 0.172 | 8 | 1.6 |
+| All ready | 100% | 100% | 100% | 19.703 | 1,032 | 206.4 |
+
+These are hypothetical steady averages. At full coverage the payload alone takes 8.66 Gbit/s.
+Price ingestion, intermediate files, additional renditions, caches, repair, retention and peak
+traffic separately. The index population stays fixed across rows. Never extrapolate body bytes
+from the [index mix](../development/performance/shared-placement.md#count-a-shared-subject-once) or add the same chapter twice.
+
+Measure discovery through the first usable passage, resumption, sustained transfer and failed
+opens. Count current access decisions, including denials and range requests. Withdraw access
+while a copy is warm. Interrupt delivery during an unrelated credit lookup and interrupt Search
+during an authorised direct open. Score each path separately and then together under load.
+
 ## Mixed visits
 
 I ran the [native block](../../services/kernel/test/performance/product-block.test.ts) on C at
@@ -388,6 +419,57 @@ Check independent homes again before returning current results. Repeat the decis
 hydration. Keep erasure, denials, grants and release heads live. Count transactions, proof bytes,
 listener CPU, server work and complete arrivals together. Reject a lower call count that moves
 the bottleneck into an unbounded join, a write fan-out or a longer queue.
+
+### Grouping work at the owning home
+
+On `26472463a54b8` the signed discussion still opened the ordered range and its heads
+separately. [F2](../../services/kernel/src/content/read-discussion-heads.sql) now reads up to
+21 keys and their unrestricted heads on one snapshot, then reopens them after Access preparation.
+Only the same checkout can use those rows for ordinary eligibility. Each side of private hydration
+still checks policy, erasure, order and the Thread. Paid and exceptional chains keep exact reads.
+[W1](../../services/kernel/src/semantic/adapters/context-relation.ts) reads Context and live custody
+together when possible, preserving explicit grant order. Public inverse pages verify warm release bodies on their
+assertion snapshot. No grant or personal result survives the page.
+
+The [native replay](../../scripts/performance/README.md#native-diagnostic) offered 100 originals
+at 20/s. The new reader includes `ec1836154dd19` and `50d2ffc31d49a`. The A candidate also
+includes the fresh ID refill. Only the C run traced SQL. Each A version failed and repeated once.
+Every held reader verified publication and continued. The three failure columns are disjoint.
+
+| Saved cell | Issued | Correct within 5 s | Client full | HTTP deadline | Missing slow-mode state | Forum / Wiki on target |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| controlA1 | 90 | 60 | 10 | 29 | 1 | 0 / 0 |
+| controlA2 | 88 | 55 | 12 | 32 | 1 | 0 / 0 |
+| setsA1 | 95 | 75 | 5 | 19 | 1 | 0 / 0 |
+| setsA2 | 90 | 64 | 10 | 25 | 1 | 0 / 0 |
+| setsC1 | 100 | 100 | 0 | 0 | 0 | 13 / 5 |
+
+On A, the first forum visit in each block lacked current slow-mode evidence. Preserve that
+failure even when the Post bodies match. The candidate listener ran for 95.97% and 95.46%
+of its two intervals. The runs share machines with other jobs. Keep all four unpriced.
+One later console copy interleaved a phase summary. The intact original and rejoined copy
+matched byte for byte. Count the original once.
+
+Compare C with the earlier traced `joined1` cell. Forum submissions fell from 11,992 to
+11,135 and Wiki from 6,741 to 6,504, a combined reduction of 5.84%. Median disjoint intervals
+fell from 339 to 315 and from 211 to 194. The new arrival p95 was 625 ms for the 35 forum
+visits and 479 ms for the 25 Wiki visits. These are unmatched runs. They establish the work
+removed on this fixture and leave the latency effect unresolved.
+
+**Stop treating call reductions of this size as the capacity solution.** In the new cell
+`G + k × U` admits 14, 22, 27, 35 and 35 forum handlers and 5, 16, 19, 24 and 25 Wiki handlers.
+Only the one-eighth and zero intervals clear both p95 thresholds in this sensitivity. Even
+0.5 ms per serial remote exchange would cost a median forum visit 157.5 ms before other work.
+Keep the ordered read, dependency check and construction together at the owner. Test a
+bounded request per owner and observation against exact pages, including corrections and
+revocation. Expanding the number of remote calls with the number of Posts fails this screen.
+
+At 40.657 listener CPU ms per original and 251.85 mean client ms, the same prices at 60/s
+require 3.049 listener equivalents with reserve and 15.11 client slots. One listener would
+need 67.21% less CPU. These are sensitivities on a short run. The separate
+[single-A control](../development/performance/unified-capacity.md#book-control-on-one-a)
+requires 900 Details, 300 Search pages and 100 Creates per second. Neither that workload nor
+the 60/s block is qualified by this replay.
 
 ### When complex predicates run out of useful candidates
 

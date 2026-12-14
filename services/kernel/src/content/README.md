@@ -5231,35 +5231,27 @@ dispatch and accounting.
 
 ### Published discussion reply pages
 
-Batch 2–21 raw keys from one published discussion. Require available published Posts with unrestricted
-current heads. Follow each distinct parent once per depth to a null parent. Use the original exact
-reader for missing, cyclic, foreign, moderated, erased, protected, draft or oversized paths. Keep
-metered work accounting unchanged.
+Batch 2–21 ordered discussion keys for available published Posts with unrestricted heads.
+Walk distinct parents once per depth to null. Use exact reads for missing, cyclic, foreign,
+moderated, erased, protected, draft or oversized paths. Preserve metering.
 
-For each unmetered guest or direct member round, prepare fresh Access and Realm evidence.
-Batch distinct Posts and ancestors. The [public floor](../../../../packages/access/src/policy-evaluate.ts)
-shares purchase denials on unrestricted Posts. Skip only redundant purchase probes. Preserve identity,
-scopes, memberships, denials and live authorization time. Recheck signed account home, state, creation,
-authentication fence and epoch. Reopen the Thread and verify Realm, access and chain fingerprints.
-An ineligible ancestor blocks dependents. Any failed required read stops disclosure. Purchases cannot
-grant ancestors or Threads. Keep individual checks for signed lists, delegation and other compositions.
+Refresh Access and Realm per unmetered guest or direct member round. Batch Posts and ancestors.
+The [public floor](../../../../packages/access/src/policy-evaluate.ts) skips only redundant purchase
+probes. Keep identity, scopes, membership, denials and live time. Verify signed
+account home, state, creation, fence and epoch. Check Realm, Thread, access and chain fingerprints.
+Block ineligible subtrees. Fail closed. Purchases never grant ancestors or Threads.
 
-For a direct member, select the ordered range and its [exact current heads](read-discussion-heads.sql)
-in one Thread snapshot. Reopen the same IDs after Access preparation. Each set query returns one Thread
-and up to 21 Post and revision pairs without bodies. A single visit to each current revision proves
-both the head and its restriction. Keep off-page ancestor batches. Within one disclosure, ordinary
-eligibility can consume the reopened Thread or opening row only on that live checkout with matching
-actor and evidence. Recheck the signature and run the full formula. Discard the binding on exit.
+For direct members read the range and [heads](read-discussion-heads.sql) on one snapshot.
+Reopen after Access preparation. Read revisions and restrictions together without bodies.
+Use those rows for eligibility only on this checkout. Check erasure, policy and Thread before and
+after hydration. Only an exact uncited opening with unchanged chain, place, home epochs and full
+order without refill or enrichment can close in the Post snapshot. Decide all Posts then the Thread
+before bytes. Recheck Realm. Else close separately. Keep individual survivor
+checks for lists, delegation, barriers and other compositions.
 
-Check erasure, policy and Thread before and after hydration. In each round a direct member's
-complete first interval can close the Thread in its Post snapshot. Require the exact uncited
-opening, chain, publication place and both home epochs. Decide every Post, check the Thread
-before loading bytes, then confirm the Realm. Require full raw order without refill or enrichment.
-Otherwise keep the separate close. Delegation, barriers and standalone lists retain survivor checks.
-
-Within a direct member request retain up to 21 decoded unrestricted published discussion documents
-without citations. After fresh authorization match chain, revision, epoch and [SHA-256](../../db/content/schema.sql).
-Rebuild metadata from current rows. Clear references on exit. Never cache decisions or personal choices.
+Retain at most 21 decoded unrestricted published uncited documents per member request. Match chain,
+revision, epoch and [SHA-256](../../db/content/schema.sql) after fresh authorization. Rebuild metadata.
+Clear references on exit. Never cache decisions or personal choices.
 
 Compare the exclusive start, ordered times and IDs, inclusive end, both epochs and disclosure witnesses.
 Reject any change. Only a direct signed opening with the same published opening and 20 published

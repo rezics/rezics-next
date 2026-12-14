@@ -1016,26 +1016,19 @@ language ranges. Include each holder's shared summary with original-language fal
 windows retain the exact disclosed assertion, authorized summaries and reference-only item citation
 labels regardless of qualifiers.
 
-On links, relations and graphs, prepare one `subject:read` policy per summary set under the existing permit.
-Each snapshot or changed selection rechecks visibility and role grants in batches of up to 200 routed
-identities. Use individual checks without native batch authority. Keep foreground eligibility, freshness
-and cursor checks. [Credit, language and takedown tests](../../test/community/character-credit-http.test.ts)
+Prepare one `subject:read` per link, relation or graph summary set under permit. Check visibility,
+grants, eligibility, freshness and cursor on each selection. Batch ≤200 routed IDs when authorized,
+else check singly. [Credit tests](../../test/community/character-credit-http.test.ts)
 
-On a public [Overview](../presentation/README.md), check released unfiltered first-page properties by
-[first key](global-empty-inverse-peers.sql) regardless of limit. Exclude type filters, qualifiers and
-release cards. Require physical absence on Global and any selected Context, including suppressed keys.
-Discard [pending ranges](../../test/community/character-context-http.test.ts) at either observation and
-all proofs after a source wait. Bind proofs to Subject home, epoch, position and freshness. Private readers
-and unproved ranges retain ordinary selection, disclosure, source and related Subject checks.
+Public [Overviews](../presentation/README.md) probe the [first key](global-empty-inverse-peers.sql)
+of released unfiltered first-page properties at any limit. Exclude types, qualifiers and release cards.
+Prove physical absence in Global and selected Context, even suppressed keys. Reject
+[pending ranges](../../test/community/character-context-http.test.ts) at either cut. Bind Subject home,
+epoch, position and freshness. Drop proofs after source waits. Private or unproved ranges keep all checks.
 
-In a public page's inverse read, the current assertion snapshot can also verify the [published base
-digests](definitions-read-bodies.sql) of its returned statements. The input is a distinct subset of the
-bounded page and requests zero cold bodies. Only a live row in this snapshot and its verified immutable
-body qualify. Cold, missing and composed releases retain the normal definition reader. A page with imported
-field groups still checks the source fences after releasing the snapshot and before reading definitions.
-For `d` distinct warm published bases this replaces `d` definition transactions with one query. The
-[mounted credit check](../../test/community/character-credit-http.test.ts) observes that query on the
-same connection immediately after the current assertions.
+Public inverse pages check warm [base digests](definitions-read-bodies.sql) together on the
+assertion snapshot. Require live rows and verified bodies. Cold, missing or composed releases
+keep ordinary reads. Check import fences before definitions.
 
 Every module embedding a chosen subject label uses `languageRanges` and `chooseLabel` from `language.ts`, including inverse and forward pages, previews and `readSubjectSummaries`. Reads returning all labels retain that shape. The label choice rule is:
 

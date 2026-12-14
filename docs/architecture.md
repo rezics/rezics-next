@@ -1,6 +1,6 @@
 # Architecture principles
 
-REZICS builds a [shared index](README.md#the-shared-index) of things people value. A new catalogue
+REZICS uses a [shared index](README.md#the-shared-index) for all knowledge. A new catalogue
 vertical normally adds definitions and presentation. Each experience can choose its own projection,
 consistency window, storage and serving budget. Preserve one authority for each decision.
 
@@ -80,11 +80,6 @@ holder and qualifiers. An external ID needs its namespace. A common name alone c
 records. Withdrawing one source removes its contribution from affected views while independently
 supported facts retain their own evidence and disclosure rules.
 
-A listing, a hosted copy and the indexed work have independent lifecycles. Reading a credit,
-finding a related work or discussing it must not depend on a distributor responding. Losing the
-last listing leaves the work and its independently supported relationships intact. Apply the same
-rule to content hosted by REZICS. Continue to enforce withdrawal of the affected facts and copies.
-
 For each new kind of information, identify what a person can classify, rate, review or discuss.
 If a meaningful action requires a second taxonomy, voting system or review store solely because of the
 kind of target, fix the shared contract. When the contract already fits, identify the missing type
@@ -137,6 +132,25 @@ work separately and prevent disclosure while the affected copy cannot be verifie
 
 The [product consistency windows](goals/performance.md#product-experience-and-freshness) guide new projections.
 The [serving decision](development/performance/product-serving.md) identifies which paths can rely on them today.
+
+### Providing content at scale
+
+Design for [full rights coverage](README.md#providing-the-works). Acquisition, preparation and
+delivery can scale and recover independently of the index. Connect them through the exact work,
+release, language and location within the content. A citation can identify a passage without
+copying the chapter into the graph. An authorised reader should be able to open that passage in
+REZICS, return to the discussion and resume the same edition.
+
+Keep the work, platform listing, rights held by REZICS, deliverable file and reader's access
+separate. Check the current grants and restrictions for the requested use before delivery.
+An indexed record or a stored file alone grants no access. Withdrawing a file must stop the
+affected delivery and any dependent disclosure. Independently supported knowledge follows
+its own evidence. A credit lookup must work during a delivery outage. Reading a released chapter
+by its exact identity should not require a working search index.
+
+Count [rights, readiness and delivery](research/knowledge-serving-codex.md#providing-the-works)
+separately. Use the combined path from discovery to first usable content and a return to the
+same location to judge a release. A successful metadata response only measures one step.
 
 ### Scaling the index
 

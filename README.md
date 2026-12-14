@@ -1,12 +1,10 @@
 # REZICS
 
-REZICS is a shared centre of knowledge across languages, media and platforms. People use one
-[content-agnostic index](docs/README.md#the-shared-index) to discover what matters to them,
-connect different fields and build on one another's knowledge. They can enjoy the works
-wherever they choose.
-
-[Why REZICS exists](docs/README.md#why-rezics-exists) asks what people would still need in
-the age of AI even if they already had access to every work.
+REZICS aims to bring all knowledge together across languages, fields and platforms. People
+use a [shared index](docs/README.md#the-shared-index) to discover, understand and create.
+REZICS also provides [the works themselves](docs/README.md#providing-the-works).
+What people learn by reading, watching, listening, playing or using a tool can change what
+everyone else discovers. [Why REZICS exists](docs/README.md#why-rezics-exists)
 
 - **[Discovery](docs/README.md#one-centre-of-knowledge).** Follow a melody from a game to an older
   song, compare the evidence and bring a new connection back to a community.

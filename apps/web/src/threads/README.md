@@ -544,22 +544,17 @@ The prior feed/thread action and notification views informed the separate watchi
 
 ## Shared post actions
 
-Detail posts use the feed `FeedActionBar` below the body with the installed reaction count map and viewer slot.
-The up/score/down pill uses the same `ThreadReactions` serialized one-slot queue; other reaction chips and the picker
-remain available. Compact reaction controls expose exact admitted counts and signed score through their accessible
-names. Dense replies use the plain pill. The detail host retains its original reaction refresh callback, current-reader
-source lifetime, reply intent, author edit/erasure commands, history, licence and provenance.
-Reply copy menus and the signed-in Share action use the current canonical Thread address with the exact `post`
-locator and matching fragment. The shared address contains only public navigation operands. The recipient's
-[native post locator](../../../../services/kernel/src/content/README.md#linked-post-location) admits the reply
-and binds any required page cursor to that reader. Report uses the existing overflow ceremony and
-`PostActions.extraEntries` supplies the shared unavailable mute and hide entries.
+Below each post, `FeedActionBar` uses the installed counts and viewer slot. The score pill shares
+`ThreadReactions`' serialized queue. Keep chips and picker, with admitted counts and signed scores in
+compact accessible names. Dense replies use the plain pill. Keep refresh, reader lifetime, reply intent,
+author edits and erasure, history, licence and provenance. Report stays in overflow.
+`PostActions.extraEntries` supplies unavailable mute and hide entries.
 
-For an exact reply link, the query and fragment must identify the same admitted post. On Back a browser
-can restore an old scroll offset after the reader focuses the reply. The mounted reader checks the focused
-frame on the next animation frame and once more if the page is still loading when that check runs.
-It scrolls only an offscreen reply back into view. Reader input, navigation, withdrawal and a change of
-focus cancel the correction. Revision history keeps its own focus restoration.
+Copy and signed Share use the public Thread URL with matching `post` and fragment. The
+[native locator](../../../../services/kernel/src/content/README.md#linked-post-location) admits the reply
+and binds its cursor to the recipient. After mount, check the focused reply next frame and on pending
+`pageshow`. Correct only an offscreen reply. Stop on input, navigation, withdrawal or focus change.
+Revision history owns its restoration.
 
 For browser acceptance, use a published ordinary discussion and a configured Q&A Board, each with a
 distinctive reply beyond page one. Copy the reply from More actions as its author and as a second account.

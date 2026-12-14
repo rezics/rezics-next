@@ -288,7 +288,7 @@ Price cold reads, repair and backlog drain alongside ordinary traffic before mov
 Keep one authoritative PostgreSQL database for this comparison. The [command fence](../../../services/kernel/src/command/fence.sql)
 commits position, events, basis and receipt together. [Book publication](../../../services/kernel/src/search/discovery-candidate-coverage.sql#L100-L131)
 joins all 4,096 active homes and their enrollments, checkpoints and privacy evidence
-in one database. Independent databases lack that proof. [Multiple Search primaries](../../../services/kernel/src/search/README.md#L1775-L1783)
+in one database. Independent databases lack that proof. [Multiple Search primaries](../../../services/kernel/src/search/README.md#generation-discovery-and-bootstrap)
 are supported through ordinary rebuild. Use the same count for both indexes and keep
 [global scoring and complete shard responses](../../../services/kernel/src/search/public-filter-consumer.ts#L2990-L3007).
 The optional single-primary receiver cannot supply the multi-shard price.

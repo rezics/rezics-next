@@ -1369,29 +1369,23 @@ the primary destination; absent identity fields have no identifier fallback. Exc
 at 160 Unicode code points on a grapheme boundary. No row ratings are shown. Until dev regenerates the client,
 `home-feed-read.ts` adds only these optional summary fields to the generated response type.
 
-When Discovery is ready, the browser skips the fallback catalogue renderer. If Discovery is unavailable,
-the Worker still renders the native lists and links into the document and the browser loads their interactions
-on demand. A feed card's language tag, spoiler control and vote read have no dependency on rich text editing.
-The kind picker requests at most eight admitted kinds at a time. The Worker attaches descriptions only for those
-kinds, so changing the locale within the window preserves language selection without transferring a definitions
-release to every visitor.
-For a completed count without a supplied label, Home resolves the stored unit in
-`@rezics/definitions/bundled-display`. The label language selects the plural forms from that same
-descriptor. Unknown units keep the numeric fallback. Only the full current profile can enable an edit.
+When Discovery is ready, skip fallback rendering. Otherwise the Worker renders native lists and links
+and the browser loads interactions on demand. Language tags, spoilers and votes work without the editor.
+Request at most eight admitted kinds per window. Send only their descriptions so locale changes keep
+language selection without a definitions release. For unlabeled completed counts use the stored unit in
+`@rezics/definitions/bundled-display` and its plurals in the label language. Unknown units stay numeric.
+Editing still requires a full current profile.
 
-A signed-in reader can switch to Following during the initial unfiltered Home load. The feed cancels that
-request before opening Following and ignores a late Home response. Filtered or paginated requests keep
-the stream controls disabled while loading.
+Signed readers can switch to Following during the initial unfiltered Home load. Cancel Home and ignore
+late results. Keep stream controls disabled during filtered or paginated loads. Discard cursors on switches.
+Keep producer IDs, deduplication, order and signed frontier in one list. Next replaces the page without
+retaining earlier DOM or pages. Keep partial rows. Among ready, preparing, unavailable and unrequested
+sources, only a ready source with no rows is empty. Distinguish request, authentication, denial, closed
+platform, cursor restart and deadline recovery.
 
-One ordered list preserves the producer's stable item identities, deduplication, source order and original
-signed frontier. Next replaces the current page rather than accumulating DOM or cached pages. Changing
-Home/Following discards the previous cursor. A source can be ready, preparing, unavailable or not requested;
-ready plus empty is the only successful empty state. Partial pages retain their usable rows. Request,
-authentication, denial, closed platform, cursor restart and deadline failures have distinct recovery messages.
-Following explains its last-30-days/newest-2,000-reference horizon and links to the existing followed-source
-and Continue destinations; full histories belong to each object's owner page. Discovery makes no personalized
-recommendation or recency claim. Continue links to the actual session, or the owner's subject progress entry,
-and displays only supplied native progress through the shared formatter.
+Following explains its last-30-days/newest-2,000-reference window and links to followed sources and Continue.
+Owner pages hold full histories. Discovery makes no personalized recommendation or recency claim.
+Continue links to the session or owner progress entry and formats only supplied native progress.
 
 - **Touches:** one native feed GET per page after the existing session preparation for personal reads.
 - **Bound:** at most 20 rendered items in one page; one supplied source reason per item; zero per-row requests.
