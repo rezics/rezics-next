@@ -136,6 +136,8 @@ const profiles = {
     .split(' ')
     .filter((op) => op !== 'create')
     .join(' '),
+  'book-detail': Array(20).fill('subject').join(' '),
+  'book-ranking': Array(20).fill('search').join(' '),
   'search-only': Array(20).fill('search').join(' '),
   'create-only': Array(20).fill('create').join(' '),
 };
@@ -143,7 +145,8 @@ const profile = __ENV.MIXED_PROFILE ?? 'extended';
 if (!Object.hasOwn(profiles, profile)) throw new Error('Invalid MIXED_PROFILE');
 const searchOnly = profile === 'search-only';
 const createOnly = profile === 'create-only';
-const bookReads = profile === 'book-reads';
+const bookReads = ['book-reads', 'book-detail', 'book-ranking'].includes(profile);
+const checksRank = !createOnly && profile !== 'book-detail';
 const measureVisibility = !searchOnly && !createOnly && !bookReads;
 const capacityProfile = profile === 'capacity' || profile === 'book-journey';
 if (!createOnly && (profile === 'book-journey' || bookReads) !== Boolean(bookJourney))
@@ -813,7 +816,7 @@ export function handleSummary({ metrics }) {
         }
       : { fixtureBooks: fixtureCount }),
     fixtureSubjects: fixtureCount,
-    searchMode: createOnly
+    searchMode: !checksRank
       ? null
       : bookJourney
         ? 'filtered-book-journey'
@@ -828,8 +831,8 @@ export function handleSummary({ metrics }) {
         'hex',
       ),
     }),
-    searchOrderChecked: !createOnly && Boolean(rankFixture || bookJourney),
-    searchExhaustionChecked: !createOnly && (rankBoundary === 'exhausted' || Boolean(bookJourney)),
+    searchOrderChecked: checksRank && Boolean(rankFixture || bookJourney),
+    searchExhaustionChecked: checksRank && (rankBoundary === 'exhausted' || Boolean(bookJourney)),
     ...(createOnly && bookJourney && { createStatementsFixtureSha256: bookJourney.sha256 }),
     ...(bookJourney &&
       !createOnly && {
@@ -841,7 +844,7 @@ export function handleSummary({ metrics }) {
           scoredUnit: 'complete-original-action',
           detailAcceptLanguage: 'zh-Hant,en',
           firstPageHttpArrivalBudget: arrivalBudget(
-            offered.search,
+            offered.search ?? 0,
             values('book_journey_first_exact_within_budget').count ?? 0,
             bookFirstPageBudgetMs,
           ),

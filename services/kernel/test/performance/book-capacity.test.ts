@@ -80,7 +80,7 @@ test.skipIf(!process.env.REZICS_CAPACITY_RATE)(
       population > 10000 ||
       rates.length > 5 ||
       arms.length !== rates.length ||
-      arms.some((arm) => !['read', 'write', 'mixed'].includes(arm)) ||
+      arms.some((arm) => !['read', 'detail', 'ranking', 'write', 'mixed'].includes(arm)) ||
       (process.env.REZICS_CAPACITY_WRITES === '1' && process.env.REZICS_CAPACITY_ARMS !== undefined) ||
       rates.some((rate) => !Number.isSafeInteger(rate) || rate < 1 || rate > 2500) ||
       !Number.isSafeInteger(seconds) ||

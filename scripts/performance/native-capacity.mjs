@@ -174,7 +174,8 @@ export async function nativeCapacity({
   let observer;
   const statements = process.env.KERNEL_CHECK_STATEMENTS === '1';
   const writeOnly = arm === 'write';
-  const readOnly = arm === 'read';
+  const readProfile = { read: 'book-reads', detail: 'book-detail', ranking: 'book-ranking' }[arm];
+  const readOnly = Boolean(readProfile);
   if (statements) await pool.query('CREATE EXTENSION IF NOT EXISTS pg_stat_statements');
   async function prices(name) {
     const sql = statements ? await statementCosts(pool) : undefined;
@@ -266,7 +267,7 @@ export async function nativeCapacity({
           PATH: process.env.PATH,
           KERNEL_URL: origin,
           MIXED_FIXTURE: join(scratch, 'actors.json'),
-          MIXED_PROFILE: writeOnly ? 'create-only' : readOnly ? 'book-reads' : 'book-journey',
+          MIXED_PROFILE: writeOnly ? 'create-only' : (readProfile ?? 'book-journey'),
           MIXED_BOOK_JOURNEY_FIXTURE: file,
           MIXED_BOOK_JOURNEY_SHA256: digest(reference),
           MIXED_READY_MS: '60000',
@@ -366,13 +367,14 @@ export async function nativeCapacity({
     readOnly &&
     (ids.size ||
       report.operations.create ||
-      report.profile !== 'book-reads' ||
+      report.profile !== readProfile ||
       report.bookJourney?.fixtureSha256 !== digest(reference) ||
       !report.detailBodyChecked ||
-      !report.searchOrderChecked ||
-      !report.searchExhaustionChecked ||
-      !report.operations.search ||
-      !report.operations.subject)
+      report.searchOrderChecked !== (arm !== 'detail') ||
+      report.searchExhaustionChecked !== (arm !== 'detail') ||
+      Boolean(report.operations.search) !== (arm !== 'detail') ||
+      Boolean(report.operations.subject) !== (arm !== 'ranking') ||
+      Object.keys(report.operations).some((op) => op !== 'subject' && op !== 'search'))
   )
     throw new Error('Invalid Book read control');
   const timely = timelyOriginals(census.births, proof?.births ?? []);
