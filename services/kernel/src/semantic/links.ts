@@ -1468,6 +1468,22 @@ async function excludePendingPeers(client: PoolClient, peers: EmptyInverseRanges
   }
 }
 
+type CurrentRelationRow = {
+  subject: string;
+  property: string;
+  candidate: string;
+  body: unknown;
+  release: string;
+  revision: number;
+  source: Source | null;
+};
+
+type InverseClose = {
+  scanned: readonly string[];
+  pending: string[];
+  observe?: (statements: ReadonlyMap<string, Statement>, terminalHolders: ReadonlySet<string>) => Promise<void>;
+};
+
 /** Current selected statements, keyed across source homes and never copied from link projections. */
 async function currentRelationStatements(
   pool: Pool,
@@ -1477,14 +1493,40 @@ async function currentRelationStatements(
   deadline: number,
   range: RelationRange,
   emptyGroup?: EmptyInverseRanges,
+  close?: InverseClose,
 ): Promise<Map<string, Statement>> {
-  if (entries.length === 0 && context === GLOBAL_CONTEXT) return new Map();
+  const result = new Map<string, Statement>();
+  if (entries.length === 0 && context === GLOBAL_CONTEXT && !close?.scanned.length) return result;
+  function add(row: CurrentRelationRow, release: Release) {
+    const fact: FactRow = {
+      kind: 'statement',
+      property: row.property,
+      language: null,
+      statement_id: row.candidate,
+      operation: 'assert',
+      body: row.body,
+      fact_release: row.release,
+      fact_revision: row.revision,
+    };
+    const statement = resolveItem(row.subject, [fact], '', factDataTypes(release, [fact]), {
+      revision: row.revision,
+      release: row.release,
+      context,
+    }).statements[row.property]?.[0];
+    if (statement) result.set(`${row.subject}/${row.candidate}`, statement);
+  }
   const homes = new Set(entries.map((entry) => partitionOf(routeOf(entry.subject)!)));
   const releases = new Map<string, Release>();
   const pageRead = range.inbound && inPublicStatementScope() && !hasQueryAccounting(pool) && !currentReadSnapshot(pool);
   const rows = await withReadTransaction(
     pool,
     async (client) => {
+      // The scan is already released. On a public page, check every scanned
+      // holder on this fresh snapshot before accepting even an empty selection.
+      if (close?.scanned.length) {
+        close.pending = await pendingMergeSources(pool, close.scanned, deadline);
+        if (close.pending.length) return [];
+      }
       const { defaults, assertReady } = await relationContext(client, context, range);
       if (assertReady) await assertReady();
       // Keep each peer's second receiver observation. Pending work invalidates
@@ -1504,25 +1546,25 @@ async function currentRelationStatements(
           candidate: entry.statement,
         })),
         ...(await statementAudience(client)),
-      })) as {
-        subject: string;
-        property: string;
-        candidate: string;
-        body: unknown;
-        release: string;
-        revision: number;
-        source: Source | null;
-      }[];
+      })) as CurrentRelationRow[];
       // Verify the exact published base rows on the current fact snapshot.
       // Never fetch cold bodies or resolve a composition while holding it.
       if (pageRead && !current.some(({ source }) => source && 'field_group' in source)) {
         const warm = [...new Set(current.map(({ release }) => release))].filter(verifiedBaseReleaseBody);
         for (const [digest, release] of await readBaseReleases(client, warm, false, 0))
           if (release) releases.set(digest, release);
+        // Resolve only a complete native set here. Cold or imported facts
+        // must release this checkout before any further reads.
+        if (close?.observe && current.every((row) => releases.has(row.release))) {
+          for (const row of current) add(row, releases.get(row.release)!);
+          await close.observe(result, new Set(current.map((row) => row.subject)));
+          return [];
+        }
       }
       return current;
     },
     deadline,
+    { batchTransactionSetup: !!close },
   );
   const tuples = new Map<string, ReturnType<typeof sourceTuple>>();
   for (const row of rows)
@@ -1544,7 +1586,6 @@ async function currentRelationStatements(
       for (const fence of await readAnchoredFences(pool, home, group.slice(offset, offset + 100), deadline))
         if (fence.takenDown) gone.add(fenceKey(fence));
     }
-  const result = new Map<string, Statement>();
   for (const row of rows) {
     if (row.source && 'field_group' in row.source && gone.has(fenceKey(sourceTuple(routeKey, row.source)))) continue;
     let release = releases.get(row.release);
@@ -1553,22 +1594,7 @@ async function currentRelationStatements(
       if (!release) continue;
       releases.set(row.release, release);
     }
-    const fact: FactRow = {
-      kind: 'statement',
-      property: row.property,
-      language: null,
-      statement_id: row.candidate,
-      operation: 'assert',
-      body: row.body,
-      fact_release: row.release,
-      fact_revision: row.revision,
-    };
-    const statement = resolveItem(row.subject, [fact], '', factDataTypes(release, [fact]), {
-      revision: row.revision,
-      release: row.release,
-      context,
-    }).statements[row.property]?.[0];
-    if (statement) result.set(`${row.subject}/${row.candidate}`, statement);
+    add(row, release);
   }
   requireAccessDeadline(deadline);
   return result;
@@ -2034,54 +2060,81 @@ export async function listSubjectLinks(
         };
       },
       deadline,
+      { batchTransactionSetup: !!peers },
     );
   };
+  const includeLabels = options.includeLabels ?? options.property !== null;
+  const needRelease = includeLabels || options.type || options.authorizeSummary;
+  function summaryKeys(page: SubjectLinksPage, statements: ReadonlyMap<string, Statement>, release?: Release) {
+    const current = [...statements.values()];
+    // Resolve current targets before optional summaries spend the related-read budget.
+    const targets = options.qualifier
+      ? []
+      : current.flatMap((statement) => {
+          const target = localRelationTarget(statement);
+          return target && target !== options.subject ? [target] : [];
+        });
+    return [
+      ...new Set([
+        ...targets,
+        ...(release ? [...page.links.map((link) => link.subject), ...current.flatMap(statementItems)] : []),
+      ]),
+    ].slice(0, 256);
+  }
   let snapshot = await readPage(options.caughtUp === undefined);
-  let pendingMembers = await pendingMergeSources(pool, snapshot.scannedMembers, deadline);
-  while (pendingMembers.length) {
+  type Related = { ids: string[]; survivors: Map<string, string> };
+  const closePage = async (
+    probe: boolean,
+  ): Promise<{ pending: string[] } | { statements: Map<string, Statement>; related: Related | undefined }> => {
+    const { page, scannedMembers } = snapshot;
+    let related: Related | undefined;
+    const scanned = probe ? scannedMembers : [];
+    const close: InverseClose = { scanned, pending: [] };
+    const active = needRelease && options.release;
+    if (peers && active) {
+      close.observe = async (statements, terminalHolders) => {
+        const ids = summaryKeys(page, statements, active);
+        // current-relations-read proved these exact holders visible and
+        // unredirected here. Keep all their positions for the later Access batch.
+        const unknown = ids.filter((id) => !terminalHolders.has(id));
+        related = { ids, survivors: await relatedSurvivors(pool, unknown, deadline) };
+      };
+    }
+    if (!peers && scanned.length) {
+      const pending = await pendingMergeSources(pool, scanned, deadline);
+      if (pending.length) return { pending };
+    }
+    const statements = await currentRelationStatements(
+      pool,
+      page.links,
+      context,
+      options.routeKey,
+      deadline,
+      range,
+      emptyPeers.size && context !== GLOBAL_CONTEXT ? { ranges: peerRanges, properties: emptyPeers } : undefined,
+      peers ? close : undefined,
+    );
+    return close.pending.length ? { pending: close.pending } : { statements, related };
+  };
+  let closed = await closePage(true);
+  while ('pending' in closed) {
     if (Date.now() >= deadline) {
       snapshot.page.freshness.caught_up = false;
-      break;
+    } else {
+      coverage = await waitForRelatedSubjectLinks(pool, options.seen, options.subject, deadline, closed.pending);
+      // Even an unready wait can outlive evidence or a grant. Reopen the
+      // selection and discard every observation from the previous attempt.
+      snapshot = await readPage();
     }
-    coverage = await waitForRelatedSubjectLinks(pool, options.seen, options.subject, deadline, pendingMembers);
-    // Even an unready wait can outlive evidence or a grant. Recheck current
-    // source authority before returning either a fresh or an eventual page.
-    snapshot = await readPage();
-    if (!snapshot.page.freshness.caught_up) break;
-    pendingMembers = await pendingMergeSources(pool, snapshot.scannedMembers, deadline);
+    closed = await closePage(snapshot.page.freshness.caught_up);
   }
   const page = snapshot.page;
-  const statements = await currentRelationStatements(
-    pool,
-    page.links,
-    context,
-    options.routeKey,
-    deadline,
-    range,
-    emptyPeers.size && context !== GLOBAL_CONTEXT ? { ranges: peerRanges, properties: emptyPeers } : undefined,
-  );
-  const includeLabels = options.includeLabels ?? options.property !== null;
-  const summaryRelease =
-    includeLabels || options.type || options.authorizeSummary
-      ? (options.release ?? (await activeRelease(pool, undefined, deadline))?.release)
-      : undefined;
-  const currentStatements = [...statements.values()];
-  const originalTargets = options.qualifier
-    ? []
-    : currentStatements.flatMap((statement) => {
-        const target = localRelationTarget(statement);
-        return target && target !== options.subject ? [target] : [];
-      });
-  // Resolve the latest statement targets before optional summary IDs spend the related-read budget.
-  const relatedIds = [
-    ...new Set([
-      ...originalTargets,
-      ...(summaryRelease
-        ? [...page.links.map((link) => link.subject), ...currentStatements.flatMap(statementItems)]
-        : []),
-    ]),
-  ].slice(0, 256);
-  const survivors = await relatedSurvivors(pool, relatedIds, deadline);
+  const { statements, related } = closed;
+  const summaryRelease = needRelease
+    ? (options.release ?? (await activeRelease(pool, undefined, deadline))?.release)
+    : undefined;
+  const relatedIds = related?.ids ?? summaryKeys(page, statements, summaryRelease);
+  const survivors = related?.survivors ?? (await relatedSurvivors(pool, relatedIds, deadline));
   const summaryIds = [...new Set(relatedIds.map((id) => survivors.get(id) ?? id))];
   const summaries = summaryRelease
     ? await readSubjectSummaries(

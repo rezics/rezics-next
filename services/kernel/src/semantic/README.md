@@ -287,10 +287,8 @@ Decision: compact relation facts use route, Subject, slot and statement key seek
 
 Decision: relation-growth fixtures validate full subjects against released Definitions with pointer-rich failures, pass statement-only fragments to `itemFacts`, and create their anchor through real Access authorization so native command-history evidence is bound; relation counts, read budgets and disclosure assertions stay unchanged.
 
-Related link and relation summaries retain the statement's original item key while using the authorized survivor
-summary and a one-hop `redirect` for visible merged Subjects. One `loadRelatedIdentities` read probes the requested
-keys. A second read on the same snapshot fetches only unseen redirect targets. A missing or concealed Subject at
-either end discloses no redirect. The summary reader alone loads display labels for the current audience.
+Related rows keep the original key and an authorized one-hop survivor summary. Probe unknown identities,
+then unseen targets on the same snapshot. Both ends must be visible. Only Summary supplies labels.
 
 Graph links and ordinary lists use [one continuation binding](link-page-binding.ts). The signature covers the
 direction, Subject, Context, selected release, languages, property, type, filter and inverse qualifier selection.
@@ -1026,9 +1024,10 @@ Prove physical absence in Global and selected Context, even suppressed keys. Rej
 [pending ranges](../../test/community/character-context-http.test.ts) at either cut. Bind Subject home,
 epoch, position and freshness. Drop proofs after source waits. Private or unproved ranges keep all checks.
 
-Public inverse pages check warm [base digests](definitions-read-bodies.sql) together on the
-assertion snapshot. Require live rows and verified bodies. Cold, missing or composed releases
-keep ordinary reads. Check import fences before definitions.
+After selection, public peer sets check scanned holders and current assertions together. Release
+before waiting and renew authorization. With verified live [bases](definitions-read-bodies.sql),
+check redirects there too. [Terminal holders](current-relations-read.sql) skip only that probe.
+Cold or composed definitions and import fences run after release. Summary authorizes separately.
 
 Every module embedding a chosen subject label uses `languageRanges` and `chooseLabel` from `language.ts`, including inverse and forward pages, previews and `readSubjectSummaries`. Reads returning all labels retain that shape. The label choice rule is:
 

@@ -110,15 +110,31 @@ test('readers browse a Character’s linked works in both directions and immedia
               ({ statement }) => statement === globalRanges.sql || statement === globalRanges['~standard'].query.text,
             ),
           ).toHaveLength(1);
-          // The current assertions and the published digests share a native snapshot,
-          // including when eight credits arrive from different holder homes.
+          // The fresh close checks every scanned holder, even across eight homes.
+          // Its visible terminal Works still need summaries, but only the target
+          // remains for the separate identity probe on this same snapshot.
           const current = calls.filter(
             ({ statement }) =>
               statement === currentRelations.sql || statement === currentRelations['~standard'].query.text,
           );
           expect(current).toHaveLength(1);
           const home = calls.filter(({ connectionId }) => connectionId === current[0]!.connectionId);
-          expect(home[home.indexOf(current[0]!) + 1]?.statement).toBe(releaseBodies.sql);
+          const point = home.indexOf(current[0]!);
+          const pending = home.findLastIndex(({ statement }, index) =>
+            index < point && statement === readPending['~standard'].query.text,
+          );
+          expect(pending).toBeGreaterThanOrEqual(0);
+          expect(home[point + 1]?.statement).toBe(releaseBodies.sql);
+          expect(home[point + 2]?.statement).toBe(readIdentities.sql);
+          expect(home[point + 2]?.parameters).toEqual([
+            ...readIdentities['~standard'].query.encode({
+              routes: [routeOf(characterId)!],
+              subject_ids: [characterId],
+              partition_nos: [partitionOf(routeOf(characterId)!)],
+            }),
+          ]);
+          expect(home.slice(pending, point).some(({ statement }) => /^(?:BEGIN|COMMIT|ROLLBACK)\b/i.test(statement)))
+            .toBeFalse();
           const statements = observer.records.slice(offset, pageOffset);
           samples.push([
             linked - start,
