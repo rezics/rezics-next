@@ -22,29 +22,67 @@ function write(home: number): BookBirthWrite {
   };
 }
 
-test('freeze four already-admitted homes, skip withdrawn members and immediately release later singletons', async () => {
+test('freeze four ready homes across intake turns, skip withdrawn members and release later singletons', async () => {
   const batches: number[][] = [];
   const admit = createBookBirthAdmission(async (writes) => {
     batches.push(writes.map(({ home }) => home));
     return writes.map(() => ({ status: 'fulfilled', value: { refresh: undefined } }));
   });
-  const enrolled = [0, 1, 2, 3, 4].map(admit);
+  const enrolled = [0, 1, 2, 3].map(admit);
   await Promise.resolve();
-  const later = admit(5);
-  assert.equal(later.grouped(), false);
-  assert.equal(enrolled[4]!.grouped(), false);
+  enrolled.push(admit(4));
+  await Promise.resolve();
+  enrolled.push(admit(5), admit(6));
   enrolled[1]!.skip();
   enrolled[3]!.skip();
-  assert.deepEqual(
-    await Promise.all([
-      enrolled[0]!.dispatch(write(0)),
-      enrolled[2]!.dispatch(write(2)),
-      enrolled[4]!.dispatch(write(4)),
-      later.dispatch(write(5)),
-    ]),
-    [{ refresh: undefined }, { refresh: undefined }, 'ordinary', 'ordinary'],
-  );
-  assert.deepEqual(batches, [[0, 2]]);
+  assert.equal(enrolled[1]!.grouped(), false);
+  assert.equal(enrolled[0]!.grouped(), true);
+  assert.deepEqual(await Promise.all(enrolled.map((member, home) => member.dispatch(write(home)))), [
+    { refresh: undefined },
+    'ordinary',
+    { refresh: undefined },
+    'ordinary',
+    { refresh: undefined },
+    { refresh: undefined },
+    'ordinary',
+  ]);
+  assert.deepEqual(batches, [[0, 2, 4, 5]]);
+  const first = admit(7);
+  assert.equal(first.grouped(), false);
+  await Promise.resolve();
+  const peer = admit(8);
+  assert.equal(first.grouped(), true);
+  const dispatched = first.dispatch(write(7));
+  assert.equal(peer.grouped(), true);
+  await Promise.all([dispatched, peer.dispatch(write(8))]);
+  assert.deepEqual(batches, [
+    [0, 2, 4, 5],
+    [7, 8],
+  ]);
+});
+
+test('a repeated home starts a separate dispatch and its failed predecessor cannot settle it', async () => {
+  const batches: number[][] = [];
+  const refused = new Error('first original failed');
+  const admit = createBookBirthAdmission(async (writes) => {
+    batches.push(writes.map(({ home }) => home));
+    return writes.map(({ home }) =>
+      home === 2 && batches.length === 1
+        ? { status: 'rejected', reason: refused }
+        : { status: 'fulfilled', value: 'covered' },
+    );
+  });
+  const results = await Promise.allSettled([1, 2, 2, 3].map((home) => admit(home).dispatch(write(home))));
+  assert.deepEqual(batches, [
+    [1, 2],
+    [2, 3],
+  ]);
+  assert.deepEqual(results, [
+    { status: 'fulfilled', value: 'covered' },
+    { status: 'rejected', reason: refused },
+    { status: 'fulfilled', value: 'covered' },
+    { status: 'fulfilled', value: 'covered' },
+  ]);
 });
 
 test.each([1, 2])('the ready turn releases %i Books while one peer remains pending', async (count) => {
@@ -64,6 +102,7 @@ test.each([1, 2])('the ready turn releases %i Books while one peer remains pendi
   await new Promise<void>((resolve) => setImmediate(resolve));
   assert.deepEqual(dispositions, count === 1 ? ['ordinary'] : [{ refresh: undefined }, { refresh: undefined }]);
   await readyWrites;
+  assert.equal(held.grouped(), false);
   assert.equal(await held.dispatch(write(count)), 'ordinary');
   assert.deepEqual(batches, count === 1 ? [] : [[0, 1]]);
 });

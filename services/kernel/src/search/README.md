@@ -2762,6 +2762,38 @@ The writer checks the copy high water and retains the exact pending intent in on
 that custody. A refused statement returns the existing position, revision and deletion or settlement state
 for the normal replay decision. A settled replay still needs the identical visible winner.
 
+An ordinary scheduled Book birth can share a native dispatch with up to three other ready homes of
+that relay. Intake nominates a home. It can join only after source, listing and sort preparation finish
+and the single validated Book write fits in 64 KiB. The first ready home funds dispatch on the next
+immediate turn. Late or skipped nominees cannot hold it open. A repeat of the same home or a fifth write
+needs a separate dispatch. Lone nominees take ordinary custody. Peers can return a grant while waiting
+and must reacquire it before acting on their own result.
+
+The writer still takes every participating home lock before shared generation custody. A failed group
+try-lock releases the homes before individual admission. A valid partial reply settles only the exact
+confirmed winners after refresh and readback. An ambiguous reply leaves the original attempts and
+checkpoints pending. [Interruption and recovery](../../test/search/discovery-bulk-interruption.test.ts)
+exercise replacement replay with both Books live and with a withdrawal between apply and recovery.
+
+Two paired B diagnostics used the scheduled Discovery relay over four bursts of eight durable Books on
+distinct homes per arm after warmup. Both arms had 32 eligible originals and all 32 preserved intent,
+bulk, settlement and checkpoint order, with matching physical IDs and versions. The first candidate
+always entered the collector. The reversed comparison included the lone nominee bypass. The reference
+in both runs was `423c297516636`. Widths count native sends of one, two, three and four Books.
+
+| Run and arm | Entered collector | Widths | SQL submissions | Ready to intent, mean / p95 ms | Pending, mean / p95 ms | Create reply to checkpoint return, mean / p95 ms |
+| --- | ---: | --- | ---: | --- | --- | --- |
+| `mxneuyxl-9444b879` reference | 16 | 20 / 2 / 0 / 2 | 588 | 9.01 / 15.43 | 166.06 / 301.14 | 404.21 / 661.73 |
+| First candidate | 32 | 10 / 7 / 0 / 2 | 564 | 7.26 / 11.10 | 162.99 / 215.56 | 364.12 / 565.70 |
+| `mxnf1pmr-31f2cb53` candidate | 31 | 7 / 5 / 1 / 3 | 556 | 5.05 / 10.48 | 141.41 / 155.87 | 300.90 / 516.94 |
+| Reversed reference | 14 | 22 / 2 / 2 / 0 | 592 | 7.04 / 13.33 | 127.60 / 165.51 | 308.35 / 480.95 |
+
+Readiness starts at the collector eligibility check, or dispatch for the first candidate. Pending spans
+the successful intent reply through the settlement reply. Each arm used eight refreshes. The last column
+includes creation of the rest of its burst. Both comparisons reduced submissions and ready hold. Mean
+pending time and p95 checkpoint lag rose in the reversed comparison. These isolated bursts do not
+establish a shorter uncertainty interval or sustained mixed capacity.
+
 The ordinary writer owns native admission, dispatch, uncertainty and settlement. Generation publication and
 erasure share one target fence. A registration replay may confirm the exact stored definition and incarnation while
 the fence is held. Creating registrations, observations, prepared rows, segments, reader references or new writer
