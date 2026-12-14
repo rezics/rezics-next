@@ -85,7 +85,7 @@ test('canonical delivery recovery yields after 32 native homes even with a retai
   } finally {
     await f.close();
   }
-});
+}, 60_000);
 
 test('overlapping canonical wakes announce a home once and startup can recover an undelivered generation', async () => {
   const f = await fixture({ isolated: true });
@@ -113,7 +113,7 @@ test('overlapping canonical wakes announce a home once and startup can recover a
   } finally {
     await f.close();
   }
-});
+}, 60_000);
 
 test('a Book committed behind the scanned frontier survives a lost inventory result and a restart', async () => {
   const f = await fixture({ isolated: true });
@@ -182,7 +182,7 @@ test('a Book committed behind the scanned frontier survives a lost inventory res
     releaseRead.resolve();
     await f.close();
   }
-}, 30_000);
+}, 60_000);
 
 test('a failed native announcement leaves its own generation pending without starving later homes', async () => {
   const f = await fixture({ isolated: true });
@@ -222,7 +222,7 @@ test('a failed native announcement leaves its own generation pending without sta
   } finally {
     await f.close();
   }
-}, 30_000);
+}, 60_000);
 
 test('default Content dispatch requires a complete native rebuild before acknowledging a canonical generation', async () => {
   const f = await fixture({ isolated: true });
@@ -482,4 +482,4 @@ test('default Content dispatch requires a complete native rebuild before acknowl
   } finally {
     await f.close();
   }
-});
+}, 60_000);

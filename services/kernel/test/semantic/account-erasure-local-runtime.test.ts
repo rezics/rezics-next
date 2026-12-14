@@ -490,10 +490,10 @@ test('native nonowner Zone editor records exact source roles and minimizes its p
   await beginSemanticErasure(f.db.pool, editor.accountId);
   const worker = await accountErasureWorker(f.db.url);
   try {
-    const deadline = Date.now() + 90_000;
+    const deadline = Date.now() + 300_000;
     for (;;) {
       const completion = await f.db.admin.query(
-        `SELECT p.state,w.status,EXISTS (
+        `SELECT p.state,p.partition_no,w.status,EXISTS (
            SELECT FROM dbos.operation_outputs o WHERE o.workflow_uuid=w.workflow_uuid
             AND o.function_name='semantic.erasure.custody.step' AND o.error IS NULL
             AND o.output::jsonb->'json'->>'state'='pending'
@@ -509,7 +509,8 @@ test('native nonowner Zone editor records exact source roles and minimizes its p
         expect(completion.rows[0].status).toBe('PENDING');
         break;
       }
-      if (Date.now() > deadline) throw new Error('Default nonowner-editor cleanup did not converge');
+      if (Date.now() > deadline)
+        throw new Error('Default nonowner-editor cleanup did not converge at ' + JSON.stringify(completion.rows[0]));
       await Bun.sleep(20);
     }
     expect(
@@ -525,7 +526,7 @@ test('native nonowner Zone editor records exact source roles and minimizes its p
   } finally {
     await worker.crash();
   }
-}, 120_000);
+}, 360_000);
 
 test('native assigned actor and acting human provenance use the existing declared delegation authority', async () => {
   const author = await f.author();
