@@ -470,13 +470,13 @@ qualify this path. [Executable controls and results](../../research/knowledge-se
 
 [Measurements](../../research/knowledge-serving-codex.md) leave launch capacity open.
 
-* **Stop** the fixed 8/24 split. Keep shared admission. At 1,000 originals/s, 80% of 32 permits
-  allows 25.6 permit-ms per original. The [18.7-slot design](unified-capacity.md) remains a hypothesis.
-  Measure client occupancy separately from permit, database, CPU, device and publication demand.
-* **Keep** both F2 decisions. Share immutable bytes within one opening. Require current ancestors,
-  permissions, purchases, private choices and unchanged ordered membership across a concurrent reply.
-* **Keep** bounded J2 continuation with live authorization. Require a verified publication crossing
-  and restart on a changed original. Track first-page failures independently.
+* **Stop** the 8/24 split. Share admission. At 1,000/s, 80% of 32 permits allows 25.6 permit-ms per original.
+  [18.7 slots](unified-capacity.md) remain hypothetical. Price
+  [listener CPU and client slots](../../research/knowledge-serving-codex.md#what-one-listener-can-do) separately.
+* **Keep** both F2 decisions. Close an eligible opening in its Post snapshot. Recheck ancestors,
+  rights, purchases, private choices and ordered membership across a reply.
+* **Keep** bounded J2 continuation with live authorization. Verify publication across pages and
+  restart on a changed original. Track first-page failures by query shape and page size.
 * **Revise** W1/W2 using independently proved peer ranges. Require faster complete Realm visits,
   including populated lists and corrections, before expanding reuse.
 * **Keep** J5/J6 receipt, publisher and guest gates through recovery. One visit cannot measure backlog.

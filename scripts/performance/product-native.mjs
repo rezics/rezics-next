@@ -71,9 +71,47 @@ function sampleListener(load) {
   };
 }
 
+// Aggregate on the host. Stack frames, paths, code and function names stay private.
+function sampleOwners({ stackTraces }) {
+  const owners = new Map();
+  const callers = new Map();
+  const add = (counts, key) => counts.set(key, (counts.get(key) ?? 0) + 1);
+  for (const { frames } of stackTraces.traces) {
+    let owner, caller;
+    for (const { sourceURL } of frames) {
+      if (!sourceURL) continue;
+      const module =
+        /\/services\/kernel\/src\/(access|command|content|database|http|presentation|search|semantic|rating|route|request|account|community|composition)\//.exec(
+          sourceURL,
+        )?.[1];
+      if (module) caller ??= module;
+      if (!owner) {
+        if (module) owner = module;
+        else if (/\/node_modules\/(?:pg|pg-pool|pg-protocol|pg-types|postgres-array)\//.test(sourceURL)) owner = 'pg';
+        else if (/\/node_modules\/(?:elysia|@sinclair|typebox)\//.test(sourceURL)) owner = 'httpLibrary';
+        else if (sourceURL.includes('/node_modules/')) owner = 'otherDependency';
+        else if (sourceURL.startsWith('node:') || sourceURL.startsWith('bun:')) owner = 'runtime';
+        else if (sourceURL.includes('/packages/')) owner = 'package';
+        else owner = 'other';
+      }
+      if (caller) break;
+    }
+    add(owners, owner ?? 'unknown');
+    add(callers, caller ?? 'unknown');
+  }
+  return {
+    samples: stackTraces.traces.length,
+    owners: Object.fromEntries(owners),
+    callers: Object.fromEntries(callers),
+  };
+}
+
 // Keep the client's clock independent. Mark only the foreground replay, excluding
 // reference preparation and the subsequent publication audit.
 export async function nativeProductBlock(databaseUrl, prefix, origin, fixture, rate, load, reads) {
+  const profile = process.env.REZICS_PRODUCT_PROFILE === '1' ? (await import('bun:jsc')).profile : undefined;
+  if (profile && reads) throw new Error('Observe CPU stacks and SQL intervals in separate blocks');
+  let stop, report;
   const client = new Worker(new URL(import.meta.url), {
     workerData: { kind: 'product-client', databaseUrl, prefix, origin, fixture, rate },
   });
@@ -83,9 +121,18 @@ export async function nativeProductBlock(databaseUrl, prefix, origin, fixture, r
       client.on('message', (message) => {
         if (message.phase === 'start') {
           reads?.start();
+          if (profile)
+            report = profile(
+              () =>
+                new Promise((resolve) => {
+                  stop = resolve;
+                }),
+              1000,
+            ).then(sampleOwners);
           sampler = sampleListener(load);
         } else if (message.phase === 'finish') {
           console.info('Product listener', JSON.stringify({ rate, ...sampler.finish(message.elapsedMs) }));
+          stop?.();
           if (reads) console.info('Product reads', JSON.stringify({ rate, ...reads.finish() }));
           sampler = undefined;
         } else resolve(message);
@@ -95,7 +142,9 @@ export async function nativeProductBlock(databaseUrl, prefix, origin, fixture, r
     });
   } finally {
     sampler?.cancel();
+    stop?.();
     await client.terminate();
+    if (report) console.info('Product samples', JSON.stringify({ rate, ...(await report) }));
   }
 }
 

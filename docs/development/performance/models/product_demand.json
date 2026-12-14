@@ -1,0 +1,286 @@
+[
+  {
+    "rate": 20,
+    "issued": 100,
+    "correct": 100,
+    "timely": 100,
+    "crossing": true,
+    "unfinished": 0,
+    "slotMs": 34689.85611100001,
+    "tailMs": 132.20707500000026,
+    "observedMs": 5118.510622000002,
+    "processCpuMs": 6156.263,
+    "clientMs": 5118.595843,
+    "maxGapMs": 246.9031149999937,
+    "sched": {
+      "cpuMs": 4496.921501,
+      "runnableMs": 2.42242
+    },
+    "reads": true,
+    "forum": {
+      "timely": 1,
+      "arrival95": 836.494788,
+      "slotMs": 14976.082647000003,
+      "groups": {
+        "access": 3182,
+        "transaction": 2834,
+        "other": 3996,
+        "content": 2802,
+        "community": 1400
+      },
+      "calls": 14214,
+      "finished": 35,
+      "pendingAtReturn": 0,
+      "calls50": 403,
+      "busy95": 770.39,
+      "settled95": 770.39,
+      "peak95": 1,
+      "runs50": 403
+    },
+    "wiki": {
+      "timely": 3,
+      "arrival95": 597.639025,
+      "slotMs": 7197.4499399999995,
+      "groups": {
+        "semantic": 1654,
+        "other": 1965,
+        "transaction": 1956,
+        "presentation": 25,
+        "access": 219,
+        "content": 296,
+        "route": 25,
+        "identity": 25,
+        "community": 576
+      },
+      "calls": 6741,
+      "finished": 25,
+      "pendingAtReturn": 0,
+      "calls50": 326,
+      "busy95": 563.26,
+      "settled95": 641.46,
+      "peak95": 3,
+      "runs50": 204
+    },
+    "name": "trace1"
+  },
+  {
+    "rate": 20,
+    "issued": 100,
+    "correct": 100,
+    "timely": 100,
+    "crossing": true,
+    "unfinished": 0,
+    "slotMs": 50926.950081999996,
+    "tailMs": 889.7253039999978,
+    "observedMs": 5195.794878000015,
+    "processCpuMs": 6538.254,
+    "clientMs": 5195.950320999999,
+    "maxGapMs": 233.1129989999754,
+    "sched": {
+      "cpuMs": 4801.384776,
+      "runnableMs": 2.293231
+    },
+    "reads": true,
+    "forum": {
+      "timely": 0,
+      "arrival95": 1018.6876990000001,
+      "slotMs": 21745.742704999997,
+      "groups": {
+        "access": 2622,
+        "transaction": 2560,
+        "other": 3302,
+        "content": 2388,
+        "community": 1120
+      },
+      "calls": 11992,
+      "finished": 35,
+      "pendingAtReturn": 0,
+      "calls50": 339,
+      "busy95": 913.16,
+      "settled95": 913.16,
+      "peak95": 1,
+      "runs50": 339,
+      "within": [0, 1, 5, 32, 35]
+    },
+    "wiki": {
+      "timely": 0,
+      "arrival95": 760.674485,
+      "slotMs": 11400.724325000001,
+      "groups": {
+        "semantic": 1654,
+        "other": 1965,
+        "transaction": 1956,
+        "presentation": 25,
+        "access": 219,
+        "content": 296,
+        "route": 25,
+        "identity": 25,
+        "community": 576
+      },
+      "calls": 6741,
+      "finished": 25,
+      "pendingAtReturn": 0,
+      "calls50": 326,
+      "busy95": 720.63,
+      "settled95": 860.83,
+      "peak95": 3,
+      "runs50": 211,
+      "within": [0, 2, 8, 20, 25]
+    },
+    "name": "joined1"
+  },
+  {
+    "rate": 20,
+    "issued": 82,
+    "correct": 43,
+    "timely": 43,
+    "crossing": true,
+    "unfinished": 0,
+    "slotMs": 106225.11223500001,
+    "tailMs": 25107.58438,
+    "observedMs": 6495.121855000005,
+    "processCpuMs": 5342.987,
+    "clientMs": 6494.920045,
+    "maxGapMs": 628.741640000022,
+    "sched": {
+      "cpuMs": 3626.093533,
+      "runnableMs": 7.741386
+    },
+    "reads": false,
+    "forum": {
+      "timely": 0,
+      "arrival95": null,
+      "slotMs": 50647.427416
+    },
+    "wiki": {
+      "timely": 0,
+      "arrival95": null,
+      "slotMs": 31887.970437999997
+    },
+    "name": "plain1"
+  },
+  {
+    "rate": 20,
+    "issued": 100,
+    "correct": 100,
+    "timely": 100,
+    "crossing": true,
+    "unfinished": 0,
+    "slotMs": 47281.107079999994,
+    "tailMs": 930.2842349999964,
+    "observedMs": 5207.467000000004,
+    "processCpuMs": 6557.137,
+    "clientMs": 5207.56209,
+    "maxGapMs": 228.54219400000875,
+    "sched": {
+      "cpuMs": 4765.149098,
+      "runnableMs": 5.610484
+    },
+    "reads": false,
+    "forum": {
+      "timely": 0,
+      "arrival95": 986.5844500000001,
+      "slotMs": 21171.168197000003
+    },
+    "wiki": {
+      "timely": 0,
+      "arrival95": 708.42985,
+      "slotMs": 9984.407727000002
+    },
+    "name": "plain2"
+  },
+  {
+    "rate": 20,
+    "issued": 100,
+    "correct": 100,
+    "timely": 100,
+    "crossing": true,
+    "unfinished": 0,
+    "slotMs": 66201.26514999999,
+    "tailMs": 1557.4621200000001,
+    "observedMs": 5248.758988000016,
+    "processCpuMs": 6711.019,
+    "clientMs": 5248.72275,
+    "maxGapMs": 257.4227050000045,
+    "sched": {
+      "cpuMs": 4847.541259,
+      "runnableMs": 3.259066
+    },
+    "reads": false,
+    "forum": {
+      "timely": 0,
+      "arrival95": 1219.573218,
+      "slotMs": 29770.268677999993
+    },
+    "wiki": {
+      "timely": 0,
+      "arrival95": 840.554795,
+      "slotMs": 14611.231643000001
+    },
+    "name": "plainjoin1"
+  },
+  {
+    "rate": 20,
+    "issued": 100,
+    "correct": 100,
+    "timely": 100,
+    "crossing": true,
+    "unfinished": 0,
+    "slotMs": 79053.29498399998,
+    "tailMs": 1082.3666260000036,
+    "observedMs": 5191.662127999996,
+    "processCpuMs": 6524.057,
+    "clientMs": 5195.08463,
+    "maxGapMs": 240.93195900000865,
+    "sched": {
+      "cpuMs": 4714.75313,
+      "runnableMs": 1.356894
+    },
+    "reads": false,
+    "callers": {
+      "unknown": 1228,
+      "content": 1034,
+      "access": 879,
+      "database": 222,
+      "presentation": 171,
+      "community": 102,
+      "semantic": 236,
+      "search": 151,
+      "http": 60,
+      "request": 6,
+      "command": 24,
+      "route": 19
+    },
+    "owners": {
+      "other": 88,
+      "httpLibrary": 346,
+      "access": 585,
+      "runtime": 511,
+      "content": 403,
+      "pg": 758,
+      "presentation": 119,
+      "community": 80,
+      "package": 263,
+      "otherDependency": 245,
+      "semantic": 205,
+      "database": 132,
+      "search": 125,
+      "http": 53,
+      "unknown": 182,
+      "request": 4,
+      "command": 15,
+      "route": 18
+    },
+    "forum": {
+      "timely": 0,
+      "arrival95": 1411.111377,
+      "slotMs": 35156.259576
+    },
+    "wiki": {
+      "timely": 0,
+      "arrival95": 1045.064365,
+      "slotMs": 17757.326538
+    },
+    "name": "samples1"
+  }
+]

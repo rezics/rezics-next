@@ -245,3 +245,189 @@ budget. They can reflect CPU contention on the host, scheduling or actual work o
 The counters cannot separate these. Raising connection limits has no support here. Compare
 elapsed time to process CPU on an isolated host, then price serialization, SQL and repeated
 authorization on the same slow visits. Preserve the independent offer clock.
+
+## What one listener can do
+
+Suppose a new work connects to a performer, a translation, a game, an explanation and a community
+debate. Most visitors will follow an existing connection. Each new contribution may change the
+answer for many languages or Realms. Charge the writer for maintaining shared facts, the visitor
+for selecting the right facts and the operator for withdrawal, eviction, correction and replay.
+A set of precomputed pages for every language, permission set and Boolean expression grows with
+their product. A maintained ordered relation costs entries for its actual edges and index directions.
+It can still be expensive for one popular Subject. Price degree, query selectivity and concurrent
+readers separately from the number of Subjects.
+
+### Engineering comparisons
+
+| Evidence | Transfer to REZICS | What the experiment must still establish |
+| --- | --- | --- |
+| [TAO](https://www.usenix.org/conference/atc13/technical-sessions/presentation/bronson) supports a fixed set of graph operations. [FlightTracker](https://www.usenix.org/conference/osdi20/presentation/shi) follows writes across read stores. | Use bounded ordered ranges, point verification and the original publication receipt. | Arbitrary AND, OR and NOT require additional candidate and absence proofs. One reader seeing a write cannot certify global withdrawal. |
+| [Noria](https://www.usenix.org/conference/osdi18/presentation/gjengset) compiles parameterized reads into shared, partially maintained state. | Consider an ordered discussion interval or credit posting used by many readers. Keep private choices out. | Include cold fills, misses under eviction, change fan-out, repair and extra peak bytes. |
+| [Zanzibar](https://research.google/pubs/zanzibar-googles-consistent-global-authorization-system/) orders authorization changes with object updates. | Match the original identity, source epoch and policy boundary when reusing work. | Independent homes can move. A local transaction still needs current external evidence. |
+| [Dapper](https://research.google/pubs/dapper-a-large-scale-distributed-systems-tracing-infrastructure/) instruments common boundaries. [The Mystery Machine](https://www.usenix.org/conference/osdi14/technical-sessions/presentation/chow) reconstructs dependencies and tests a scheduling change. | Compare plain runs with a separate traced arm. Measure overlapping waits on each visit. | A callback interval includes time waiting for the application to resume. Only a causal trace could assign the whole critical path. |
+
+For one reusable result, let `r` count eligible reads/s, `h` be their hit fraction, `s` the work saved
+per hit after revalidation, `m` additional work per miss, `u` relevant changes/s, `f` updated entries
+per change, `w` work per entry and `b` repair work/s. Maintain the result only when
+`r × h × s > r × (1 − h) × m + u × f × w + b` on the limiting resource. Repeat for CPU,
+connection occupancy and storage traffic. Bound resident and rebuild bytes separately. A rare
+complex query can justify a shared posting without justifying its own maintained answer.
+
+### How to falsify a design
+
+The [model](../development/performance/models/product_demand.py) accepts private native logs as
+arguments and extracts numeric receipts. Without arguments it reprices the
+[saved cells](../development/performance/models/product_demand.json). Keep one name per distinct
+attempt. Never price incomplete visits or a failed publication crossing as a cheaper workload.
+
+* Over the client replay and drain, [Linux scheduler counters](https://docs.kernel.org/6.13/scheduler/sched-stats.html)
+  on the listener give on-CPU and runnable time. Process CPU includes the client worker and other
+  threads. Missing counters leave the cell unpriced. Zero runnable time alone is inconclusive.
+* For 100 delivered originals, divide listener CPU ms by 100 to obtain `D`. At rate `R`,
+  one listener with 20% reserve needs `D ≤ 800/R`. Equal-cost listener equivalents are
+  `R × D / 800`. These include startup work during replay and assume unchanged costs. Check
+  [lost sharing with more processes](../development/performance/shared-subject-journeys.md#process-count-at-fixed-total-resources)
+  before using the arithmetic for placement.
+* Separately sum foreground action slot-ms inside the offer and in the drain. Their sum divided
+  by 100 gives `H`. At fixed prices, mean client slots required are `R × H / 1000`. Remove all
+  forum and Wiki time for an optimistic sensitivity. A browser action can issue several requests.
+  This cannot estimate Normal permit demand or queue tails.
+* Add `REZICS_PRODUCT_READS=1` to the [native diagnostic](../../scripts/performance/README.md#native-diagnostic)
+  for the [driver observation](../../services/kernel/test/performance/support/product-reads.ts).
+  It covers only forum and Wiki handlers. Report p50 and p95 per handler. For each, take the union
+  `U` of outstanding SQL intervals and the remainder `G` of elapsed time. Count responses with
+  `G + k × U` within the target at `k = 1, 1/2, 1/4, 1/8, 0`. Require HTTP 200 and no pending
+  query. Use the independently validated arrival score for acceptance. Parallel work, callback
+  scheduling and queueing can all change under intervention.
+* Use `REZICS_PRODUCT_PROFILE=1` in a separate run for the [listener stack sampler](../../scripts/performance/product-native.mjs).
+  It requests a 1 ms interval. The first source with a location and the first recognized Kernel
+  module along the same stack provide two classifications. Keep unclassified samples in both
+  denominators. Never add the two histograms or export stack frames.
+
+### What changed for a member
+
+The previous mounted path checked the Thread again after the Post interval. In a complete,
+uncited discussion the opening is itself one of the authorized Posts. The
+[reader](../../services/kernel/src/content/reads.ts) now matches its original chain and the
+Thread and Realm epochs, decides the Posts and closes the Thread in that snapshot before
+loading bodies. The Realm still confirms after the transaction. Each side of private hydration
+does this independently. A continuation, missing proof, intervening enrichment or denial cannot
+use that shortcut.
+
+The [denial case](../../services/kernel/test/content/post-page-batch.test.ts) revokes the
+Thread after selection and requires a concealed response. It also counts four linked reopens
+across erasure instead of six. The [concurrent reply](../../services/kernel/test/content/conversation-activity-native-source.test.ts)
+keeps the selected interval and exposes the appended reply on the next page. Both passed.
+
+On C at 20/s the traced before and after runs delivered 100/100 with both publication checks.
+The 35 forum handlers went from 14,214 to 11,992 SQL calls. Median submissions went from 403
+to 339. Both p95 peaks were one outstanding forum query. The 25 Wiki handlers submitted 6,741
+in each run. On the second run their p95 summed query time was 861 ms and p95 union time was
+721 ms. These percentiles can belong to different handlers.
+
+| Fraction of each observed SQL interval retained | Forum handlers within 150 ms of 35 | Wiki handlers within 100 ms of 25 |
+| ---: | ---: | ---: |
+| 1 | 0 | 0 |
+| 1/2 | 1 | 2 |
+| 1/4 | 5 | 8 |
+| 1/8 | 32 | 20 |
+| 0 | 35 | 25 |
+
+Even the 1/8 sensitivity misses the 34 and 24 needed for p95 on these handler samples. This test
+holds everything outside the driver interval fixed. It cannot predict the effect of a smaller
+queue on every other request. The measured call reduction alone cannot justify a latency claim.
+
+### What the interventions bought
+
+These are the six foreground blocks on C at 20 originals/s. Plain retains the clocks and load
+sampler. The separate SQL and stack runs change the measurement cost. All six held readers
+verified publication and continued. The runner repeated a failed plain block. Preserve both.
+The first A snapshot lacked the diagnostic module and failed at import. The corrected baseline
+on A stopped **before** the offer with one workflow pending after 90 s and three
+maintenance jobs enqueued. The two relay checkpoints were current. It supplies no timing.
+
+| Saved cell | Thread close | Issued / complete | Listener CPU ms per original | Running % / runnable ms | Forum / Wiki arrival p95 ms | Mean client ms per original |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| trace1 | Separate | 100 / 100 | 44.97 | 87.86% / 2.42 | 836 / 598 | 348 |
+| joined1 | Together | 100 / 100 | 48.01 | 92.41% / 2.29 | 1,019 / 761 | 518 |
+| plain1 | Separate | 82 / 43 | — | 55.83% / 7.74 | — | — |
+| plain2 | Separate | 100 / 100 | 47.65 | 91.51% / 5.61 | 987 / 708 | 482 |
+| plainjoin1 | Together | 100 / 100 | 48.48 | 92.36% / 3.26 | 1,220 / 841 | 678 |
+| samples1 | Together | 100 / 100 | 47.15 | 90.81% / 1.36 | 1,411 / 1,045 | 801 |
+
+Running is CPU time divided by observed elapsed time. Runnable is total scheduler wait in ms.
+The failed block had a 629 ms observation gap. Several remote checks overlapped. The plain pair
+got slower on both arrival measurements. These runs cannot isolate a regression or a speedup.
+Repeat in both orders under fixed resources before crediting a latency change.
+
+Of 4,132 stack samples, 758 first showed the PostgreSQL driver, 585 Access and 403 Content.
+By nearest recognized Kernel caller, Content accounted for 1,034, Access for 879 and unknown
+for 1,228. This is a whole-block sample. Driver code can run on behalf of Content or Access.
+It identifies where to instrument next. It cannot attribute statement execution on the server.
+
+**Two independent limits.** At the plain joined cost, 60/s would need 3.64 listener equivalents
+with reserve and 40.66 mean client slots, already above 32. Even eliminating every forum and
+Wiki slot-ms would leave 14.03 slots. At one listener the CPU cut required is 72.49%.
+These are fixed-price sensitivities. A shorter queue can also reduce the hold time of other visits.
+
+The joined SQL trace counts 18,733 driver submissions over 100 originals for these two families
+alone. Scaling only their counts to 60/s gives 11,240 submissions/s. One listener with 20% reserve
+could spend at most 71.18 µs on each even if everything else were free. At 1,000/s that becomes
+187,330/s and 4.27 µs. Transaction commands alone account for 2,560 forum and 1,956 Wiki calls.
+Template groups count the first matching schema and cannot establish ownership of a whole join.
+
+For a placement test, suppose each disjoint interval remains serial and crosses one remote hop.
+The median forum visit permits at most 150/339 = 0.4425 ms per round trip and Wiki 100/211 =
+0.4739 ms, even ignoring data access, queuing and application work. A hypothetical 0.5 ms costs
+169.5 and 105.5 ms respectively. The clock measures local driver intervals. It cannot establish
+the actual cost or causal dependencies of that future network.
+
+**Placement decision.** Move the ordered range, exact keys and set verification together at the
+owning home. Bind them to the initial definition and a bounded identity and version witness.
+Check independent homes again before returning current results. Repeat the decision after personal
+hydration. Keep erasure, denials, grants and release heads live. Count transactions, proof bytes,
+listener CPU, server work and complete arrivals together. Reject a lower call count that moves
+the bottleneck into an unbounded join, a write fan-out or a longer queue.
+
+### When complex predicates run out of useful candidates
+
+The [window model](../development/performance/models/search_window.py) follows the
+[retained reader](../../services/kernel/src/search/useful-page.ts) for a fresh first page.
+Assume a long stream and full raw windows. Each raw position independently contributes a
+distinct, currently disclosable matching Subject with probability `p`. Start with `s` slots.
+Spend at most three rounds and `min(600, 6s + 3)` candidates on the direct point-in-time (PIT)
+path or two rounds and `2s + 2` on the prepared path. With `d` slots still empty, read up to
+`2d + 1` positions subject to the remaining budget and the 200-position limit. For each
+possible binomial count, recurse on the remaining slots, rounds and budget. Charge the full
+window including unused suffixes. Real end evidence, correlated duplicates, refusal at FINAL,
+continuations, time, point and byte limits require separate observations.
+
+| Current reader | Slots | Minimum p for 95% fill | Fill at p = 0.30 | Mean examined at p = 0.30 |
+| --- | ---: | ---: | ---: | ---: |
+| Direct PIT | 2 | 33.30% | 92.19% | 7.61 |
+| Direct PIT | 20 | 44.18% | 46.37% | 63.96 |
+| Prepared | 2 | 58.18% | 57.98% | 5.53 |
+| Prepared | 20 | 58.99% | 1.21% | 41.99 |
+
+For two slots I enumerated all 32,768 direct and 64 prepared accept/reject sequences against
+the actual TypeScript collector with distinct synthetic identities and no end evidence.
+At p = 0.50 both fill probabilities and both mean examined counts matched the recurrence
+exactly. This checks window accounting, with no claim about actual yield in any language.
+
+At a constant p = 0.50 the direct 20-slot path fills 98.92%. Split visits equally between p = 0.20
+and p = 0.80 and the same mean yield now gives 52.30%. Record the distribution by query shape,
+language, edge degree, original kind and publication age. A mixed two-slot success is insufficient.
+An exhausted stream with fewer real matches can be a correct answer. Fill is only a workload
+diagnostic for streams known to have enough results.
+
+Two experimental policies change only the final PIT round. At p = 0.30 and 20 slots, spending
+the entire remaining allowance fills 99.99% at 112.62 candidates. Choosing the smallest final
+window forecast to fill the remaining slots with 95% probability, clipped to budget, yields
+96.20% at 74.79 candidates with perfect knowledge. Forecasting 0.40 instead gives 85.18% at
+69.97. At p = 0.10 even exhausting the allowance fills only 2.02%. Both policies stay offline.
+
+Prefer a necessary selective posting shared by every eligible branch when the expected savings
+cover maintenance. Verify that multiple properties of a relation hold on the same edge. Preserve
+the canonical order, consumed prefix, current disclosure and live proof of absence under NOT.
+Unknown evidence cannot qualify an exclusion. Compare identical ordered results and continuations
+through edits and withdrawal before pricing extra windows or activating a new reader.
