@@ -12,6 +12,8 @@ import { runCommand } from '../../src/command/command.ts';
 import { withConnection } from '../../src/database/pool.ts';
 import { READING_PAGE_REPLY_LIMIT } from '../../src/content/reading-page.ts';
 import counts from '../../src/content/reaction-count-page.sql';
+import chain from '../../src/content/read-chain.sql';
+import revisions from '../../src/content/read-revision-batch.sql';
 import activityKeys from '../../src/content/conversation-activity-batch.sql';
 import { observeSql } from './support/sql-observer.ts';
 import { threadTarget } from '../../src/content/commands.ts';
@@ -377,13 +379,41 @@ test.serial(
         lastActivityAt: appended.value.post.createdAt,
       });
       expect(first.value?.thread.firstPost.id).toBe(thread.postId);
+      // The concurrent command also reads its own new reply. Count only
+      // the original opening's exact probes and the reader's ordered batch.
+      const openingRevision = first.value!.thread.firstPost.revisionId;
+      const openingBodies = observer.records.filter(
+        ({ statement, parameters }) =>
+          statement === chain.sql &&
+          parameters[chain.params.indexOf('include_body')] === true &&
+          parameters[chain.params.indexOf('id')] === openingRevision,
+      );
+      expect(openingBodies).toHaveLength(1);
+      const replyBodies = observer.records.filter(
+        ({ statement, parameters }) =>
+          statement === revisions.sql && parameters[revisions.params.indexOf('include_body')] === true,
+      );
+      expect(replyBodies).toHaveLength(1);
+      const keys = JSON.parse(String(replyBodies[0]!.parameters[revisions.params.indexOf('keys')]));
+      expect(keys.map((key: { id: string }) => key.id)).toEqual(replies.map(({ revisionId }) => revisionId));
       expect(first.value?.replies.items).toMatchObject(replies);
       expect(first.value?.replies.items).toHaveLength(READING_PAGE_REPLY_LIMIT);
       expect(first.value?.actions.state).toBe('current');
       expect(first.value?.watch.state).toBe('current');
       expect(first.value?.replies.next).toBeString();
-      const next = await world.call('GET', path + '?cursor=' + encodeURIComponent(first.value!.replies.next), reader);
+      const continuation = observeSql(world.pool);
+      const next = await world
+        .call('GET', path + '?cursor=' + encodeURIComponent(first.value!.replies.next), reader)
+        .finally(() => continuation.close());
       requireStatus(next, 200);
+      const fresh = continuation.records.filter(
+        ({ statement, parameters }) =>
+          statement === chain.sql && parameters[chain.params.indexOf('include_body')] === true,
+      );
+      expect(fresh.map(({ parameters }) => parameters[chain.params.indexOf('id')])).toEqual([
+        openingRevision,
+        appended.value.post.revisionId,
+      ]);
       expect(next.value?.replies.items).toMatchObject([
         { id: appended.value.post.id, revisionId: appended.value.post.revisionId, viewerReaction: null },
       ]);

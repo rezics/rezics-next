@@ -170,30 +170,49 @@ test('a reply page rechecks its off-page ancestors and exact buyer evidence befo
       expect(result.value?.replies.items).toMatchObject([top]);
       const isPurchase = (statement: string) => statement.includes("content_post->'benefit'");
       expect(listing.records.some(({ statement }) => isPurchase(statement))).toBe(false);
-      // Require an actual signed ACL decision between reopening the current
-      // metadata and selecting bytes, on both sides of personal hydration.
+      // Both fresh signed decisions must follow their own reopened metadata,
+      // even though document bytes are fetched only before personal hydration.
       const totals = listing.records.findIndex(({ statement }) => statement === counts.sql);
       expect(totals).toBeGreaterThan(0);
-      const decisions = listing.records.flatMap((record, index) => {
-        if (record.statement !== revisions.sql || record.parameters[revisions.params.indexOf('include_body')] !== true)
-          return [];
-        const previous = listing.records.slice(0, index);
-        const metadata = previous.findLastIndex(({ statement }) => statement === revisions.sql);
-        expect(metadata).toBeGreaterThan(0);
-        const page = previous
-          .slice(metadata + 1)
+      const revisionsRead = listing.records.filter(({ statement }) => statement === revisions.sql);
+      expect(revisionsRead.map((row) => row.parameters[revisions.params.indexOf('include_body')])).toEqual([
+        false,
+        false,
+        true,
+        false,
+        false,
+      ]);
+      const fetched = revisionsRead[2]!;
+      const keys = JSON.parse(String(fetched.parameters[revisions.params.indexOf('keys')]));
+      expect(keys.map((key: { id: string }) => key.id)).toEqual([result.value!.replies.items[0].revisionId]);
+      const openings = listing.records.filter(
+        ({ statement, parameters }) =>
+          statement === chain.sql && parameters[chain.params.indexOf('include_body')] === true,
+      );
+      expect(openings.map((row) => row.parameters[chain.params.indexOf('id')])).toEqual([revisionId]);
+      // Hydration can authorize the same pair independently. Bind each page
+      // decision to the reopened metadata and its own connection.
+      const decisions = [revisionsRead[1]!, revisionsRead[4]!].map((metadata, index) => {
+        const start = listing.records.indexOf(metadata);
+        const end = index === 0 ? listing.records.indexOf(fetched) : listing.records.length;
+        const page = listing.records
+          .slice(start + 1, end)
           .filter(
             (row) =>
-              row.connectionId === record.connectionId &&
+              row.connectionId === metadata.connectionId &&
               (row.statement === permission.sql || row.statement === permission['~standard'].query.text) &&
               row.parameters[permission.params.indexOf('action')] === 'post:read' &&
-              row.parameters[permission.params.indexOf('actor_id')] === world.other.accountId,
+              row.parameters[permission.params.indexOf('actor_id')] === world.other.accountId &&
+              permissionResourceIds(row, permission.params).length > 1,
           );
         expect(page).toHaveLength(1);
         expect(permissionResourceIds(page[0]!, permission.params)).toEqual([openingId, top.id]);
-        return page;
+        return page[0]!;
       });
       expect(decisions.map((row) => listing.records.indexOf(row) < totals)).toEqual([true, false]);
+      expect(fetched.connectionId).toBe(decisions[0]!.connectionId);
+      expect(listing.records.indexOf(fetched)).toBeGreaterThan(listing.records.indexOf(decisions[0]!));
+      expect(listing.records.indexOf(fetched)).toBeLessThan(totals);
       const last = decisions[1]!;
       const occurrence = listing.records
         .slice(0, listing.records.indexOf(last) + 1)
@@ -239,16 +258,17 @@ test('a reply page rechecks its off-page ancestors and exact buyer evidence befo
     } finally {
       await listing.close();
     }
-    // The entire ordinary window is eligible on entry. Removing a reply
-    // after its aggregation cannot leave either its text or controls visible.
-    for (const change of ['member deletion', 'guest deletion', 'member denial']) {
+    // Neither a new revision nor withdrawn eligibility may return an old
+    // document or its personal controls under the original reply key.
+    for (const change of ['member deletion', 'guest deletion', 'member denial', 'member edit']) {
       const signed = change !== 'guest deletion';
+      const replacement = fromPlainText('Replacement reply');
       const separate = await world.createThread(world.mainBoardId, 'Withdraw while reading');
-      const { post } = await world.command<{ post: { id: string } }>('POST', `/v1/threads/${separate.threadId}/posts`, {
-        body: fromPlainText('Temporary reply'),
-        subjectIds: [],
-        licence: 'CC0-1.0',
-      });
+      const { post } = await world.command<{ post: { id: string; revisionId: string } }>(
+        'POST',
+        `/v1/threads/${separate.threadId}/posts`,
+        { body: fromPlainText('Temporary reply'), subjectIds: [], licence: 'CC0-1.0' },
+      );
       const observation = observeSql(pool);
       const paused = observation.hold({ statement: counts.sql }, 'after');
       const pending = world.call('GET', `/v1/threads/${separate.threadId}/reading-page`, signed ? member : {});
@@ -261,6 +281,13 @@ test('a reply page rechecks its off-page ancestors and exact buyer evidence befo
         ]);
         if (change === 'member denial')
           await seedResourceDenial(pool, routeOf(post.id)!, post.id, world.other.accountId, ['post:read']);
+        else if (change === 'member edit')
+          await world.command(
+            'POST',
+            `/v1/posts/${post.id}/revisions`,
+            { body: replacement, subjectIds: [], licence: 'CC0-1.0' },
+            { headers: { 'if-match': JSON.stringify(post.revisionId) }, expectedStatus: 200 },
+          );
         else await world.command('DELETE', `/v1/posts/${post.id}`, undefined);
       } finally {
         paused.release();
@@ -272,6 +299,15 @@ test('a reply page rechecks its off-page ancestors and exact buyer evidence befo
       expect(withdrawn.value).not.toHaveProperty('replies');
       expect(withdrawn.text).not.toContain('Temporary reply');
       expect(withdrawn.text).not.toContain(post.id);
+      if (change === 'member edit') {
+        const updated = await world.call('GET', `/v1/threads/${separate.threadId}/reading-page`, member);
+        expect(updated.response.status, updated.text).toBe(200);
+        expect(updated.value?.replies.items[0]).toMatchObject({
+          id: post.id,
+          body: replacement,
+        });
+        expect(updated.text).not.toContain(post.revisionId);
+      }
       if (change === 'member denial') {
         const page = `/v1/threads/${separate.threadId}/reading-page`;
         const denied = await world.call('GET', page, member);

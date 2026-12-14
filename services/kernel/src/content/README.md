@@ -5080,8 +5080,8 @@ The mounted `thread.reading_page` composer is `readContentReadingPage(dependenci
 Web consumes its generated response. Native/rendered acceptance stays with the controller.
 
 For an unmetered reading page, the driver names the fixed chain statement and the four
-kind-specific batch statements on each physical connection. Only the SQL plan can survive
-the checkout. Each read still sends its own parameters, reads current rows and pays for
+kind-specific batch statements on each physical connection. Only the SQL plan stays on
+the connection. Each read still sends its own parameters, reads current rows and pays for
 each authorization. Inside each Content repeatable-read snapshot, a signed direct reader can
 verify a containing Realm's current head and lifecycle in one eligibility statement. The
 prepared lifecycle, protected ban, Realm grant and each independent source disclosure remain
@@ -5236,22 +5236,22 @@ current heads. Follow each distinct parent once per depth to a null parent. Use 
 reader for missing, cyclic, foreign, moderated, erased, protected, draft or oversized paths. Keep
 metered work accounting unchanged.
 
-On an unmetered reading page, prepare fresh Access and Realm evidence for each phase. One batch can
-decide all distinct Posts and ancestors for a guest or direct member. The [public floor](../../../../packages/access/src/policy-evaluate.ts)
-admits these unrestricted Posts subject to the same denial as a purchase grant. Omit only the redundant
-purchase probe. Preserve identity, scopes, memberships, denials and live authorization time. Recheck
-the account home, state, creation time, authentication fence and epoch before each signed disclosure.
-Reopen the Thread, verify Realm and access, and match every chain fingerprint. An ineligible ancestor
-invalidates every dependent path. Any failed required read stops disclosure. A purchase never grants
-an ancestor or Thread. Standalone signed lists, delegation and compositions outside this batch retain
-individual buyer probes and ancestor checks.
+For each unmetered guest or direct member round, prepare fresh Access and Realm evidence.
+Batch distinct Posts and ancestors. The [public floor](../../../../packages/access/src/policy-evaluate.ts)
+shares purchase denials on unrestricted Posts. Skip only redundant purchase probes. Preserve identity,
+scopes, memberships, denials and live authorization time. Recheck signed account home, state, creation,
+authentication fence and epoch. Reopen the Thread and verify Realm, access and chain fingerprints.
+An ineligible ancestor blocks dependents. Any failed required read stops disclosure. Purchases cannot
+grant ancestors or Threads. Keep individual checks for signed lists, delegation and other compositions.
 
-Load only authorized bodies. Before and after hydration, each round independently checks erasure,
-policy and the Thread bound to actor, cursor and size. Close each Thread after Post revalidation.
-A completely visible published interval needs one disclosure per round with identical raw order,
-no refill, citation or intervening enrichment. Delegation, pending barriers, sparse or extended
-intervals and standalone lists retain the separate initial survivor check. Never cache authority
-or personal choices between observations.
+Before and after hydration independently check erasure, policy and Thread bound to actor, cursor and size.
+Close the Thread after Posts. Allow one disclosure per round only for a fully visible published interval
+in identical raw order without refill, citation or intervening enrichment. Keep initial survivor checks
+for delegation, barriers, sparse or extended intervals and standalone lists.
+
+Within a direct member request retain up to 21 decoded unrestricted published discussion documents
+without citations. After fresh authorization match chain, revision, epoch and [SHA-256](../../db/content/schema.sql).
+Rebuild metadata from current rows. Clear references on exit. Never cache decisions or personal choices.
 
 Compare the exclusive start, ordered times and IDs, inclusive end, both epochs and disclosure witnesses.
 Reject any change. Only a direct signed opening with the same published opening and 20 published
@@ -5263,11 +5263,11 @@ observation. Require the same Thread, policy, security revisions, Realm, board g
 and epochs. Exact count and coverage generation must increase equally. Require a later event position.
 A repair cut or further change fails. Only the producer supplies the figure. The
 [native append case](../../test/content/conversation-activity-native-source.test.ts) checks the
-original revisions and private choices and follows the new cursor to the concurrent reply.
+original revisions, private choices and body reads, then follows the cursor to the concurrent reply.
 
 The [native reply-page check](../../test/content/post-page-batch.test.ts) exercises two children sharing off-page
 ancestors, an independent sibling and a Commerce failure on a protected reply. It checks both signed batches,
-denies a reader during hydration and retains the guest's independent result. It also changes client, account and
+rejects an edit or denial during hydration and retains the guest's independent result. It also changes client, account and
 authentication epoch, withdraws an ancestor during guest and member reads, and inserts an invisible draft during hydration.
 Withdrawn and erased slots must withhold personal votes and controls, even when adjacent replies remain votable.
 The [discussion journey](../../test/content/discussion-vote-journey.test.ts) records a full guest and member
@@ -5280,14 +5280,14 @@ run separately.
   invokes four native thread disclosures before nested watch, erasure, slow-mode and action work. A published
   interval reads at most 100 distinct Post metadata keys across at most 33 ancestry batches per observation,
   plus one thread probe and one head batch. Charge the initial metadata check, the disclosure snapshot and
-  retained recheck independently when present. Each successful disclosure phase adds a body batch, fresh selected Post and
-  ancestor authorization and current Realm confirmation. For a direct member on an eligible interval, charge one
-  viewer-home snapshot (partition and account points) and one [Access preparation and decision](../access/README.md#read-decisions-prepare)
-  over at most 100 distinct Posts per phase. A complete opening and 20 unrestricted replies require two such
-  observations and zero Commerce lookups. Count the fallback's exact buyer facts separately. Ineligible intervals pay
-  for the reached metadata and exact reader work. The four root disclosures load four opening bodies;
-  the two account-only outer erasure-admission confirmations add two more. Count additional native source reads
-  inside Accounts, Semantic/citations, watch, slow-mode, actions and reactions separately, across their own homes.
+  retained recheck independently when present. Authorize Posts and ancestors, confirm the Realm and
+  batch missing bodies once per phase. For eligible direct members charge one viewer-home snapshot
+  (partition and account) and one [Access decision](../access/README.md#read-decisions-prepare)
+  over at most 100 Posts per phase. An unchanged, uncited signed opening with 20 unrestricted
+  replies uses two decisions including the opening, zero Commerce probes, one opening body across
+  four Thread and two erasure observations and one batch of 20 reply bodies. A full continuation
+  loads its own opening and 20 replies. Charge fallback metadata, exact reads and buyer facts.
+  Count Accounts, Semantic/citations, watch, slow-mode, action and reaction reads on their own homes.
   Charge one activity selection and at most two confirmations of one Thread and policy under the same
   deadline. Each uses its own [native snapshot](#installed-conversation-activity-batch).
 - Bound: preserve both original rounds of at most 200 raw candidates, one 21-row initial output interval or 20-row

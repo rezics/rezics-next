@@ -124,11 +124,21 @@ export type RealmDisclosureScope = {
 };
 const realmDisclosure = new AsyncLocalStorage<RealmDisclosureScope>();
 const threadReadAdmission = new AsyncLocalStorage<() => Promise<void>>();
-const readingPagePlans = new AsyncLocalStorage<boolean>();
+const publishedPageLimit = 21;
+type ReadingPagePlan = {
+  context?: ReadContext;
+  documents: Map<string, AvailablePayload['body']>;
+};
+const readingPagePlans = new AsyncLocalStorage<ReadingPagePlan | undefined>();
 
-/** Scope the mounted, unmetered reader. Only the wire plan can survive a checkout. */
-export function withReadingPagePlans<T>(pool: Pool, run: () => Promise<T>): Promise<T> {
-  return readingPagePlans.run(!hasQueryAccounting(pool), run);
+/** The prepared statements belong to the connection. Document references belong to one request. */
+export async function withReadingPagePlans<T>(pool: Pool, run: () => Promise<T>): Promise<T> {
+  const plan: ReadingPagePlan | undefined = hasQueryAccounting(pool) ? undefined : { documents: new Map() };
+  try {
+    return await readingPagePlans.run(plan, run);
+  } finally {
+    plan?.documents.clear();
+  }
 }
 
 /** Server-owned work between initial and final disclosure, without changing the published reader port. */
@@ -710,6 +720,32 @@ const signature = (row: Row) =>
 const fingerprint = (value: Chain | null) =>
   value &&
   JSON.stringify([signature(value.thread), ...value.posts.map(signature), value.revision && signature(value.revision)]);
+
+/** Call only after fresh authorization of every row in the reopened chain.
+ * Keep the decoded document alone. Metadata and viewer state always come from the current read. */
+function readingDocument(context: ReadContext, chain: Chain, epoch: number, witness: string) {
+  const plan = readingPagePlans.getStore();
+  const revision = chain.revision;
+  if (
+    !plan ||
+    plan.context !== context ||
+    chain.thread.thread_kind !== 'discussion' ||
+    chain.thread.visibility !== 'published' ||
+    chain.thread.availability !== 'available' ||
+    revision?.sha256?.byteLength !== 32 ||
+    revision.availability !== 'available' ||
+    revision.revision_restriction !== null ||
+    revision.vote_citation ||
+    chain.posts.some(
+      (post) =>
+        post.visibility !== 'published' || post.availability !== 'available' || post.revision_restriction !== null,
+    )
+  )
+    return;
+  const digest = revision.sha256.toString('hex');
+  const key = `${epoch}/${digest}/${witness}`;
+  return { documents: plan.documents, key, digest, body: plan.documents.get(key) };
+}
 
 /** Only a whole-Post hold on a previously published Post can supply a
  * public placeholder. Both native row queries enforce the same condition. */
@@ -2002,7 +2038,9 @@ async function disclose(
     if (!initial || !publication || checks.length !== rows.length) return null;
     if (context.authorRealmId !== undefined && publication.realmId !== context.authorRealmId) return null;
     const current = await chain(client, threadId, initial.posts[0]?.id, revisionId);
-    if (!current || fingerprint(initial) !== fingerprint(current)) return null;
+    if (!current) return null;
+    const witness = fingerprint(current)!;
+    if (fingerprint(initial) !== witness) return null;
     // This keyed policy is checked after the fresh exact chain is selected and
     // before any metadata or body is formed. It has no author or grant bypass.
     if (current.revision?.revision_restriction === 'hard') return null;
@@ -2150,13 +2188,19 @@ async function disclose(
       return null;
     // Logical erasure suppresses retained bytes for both head and exact reads.
     // Available bytes are loaded only after every container and Access check passes.
+    const document =
+      !erased && !withheld && !observeBodyBytes && !exactBody && !selected
+        ? readingDocument(context, current, observed.anchor.epoch, witness)
+        : undefined;
     const revision =
-      erased || withheld ? current.revision : await point(client, 'revision', current.revision.id, threadId, true);
+      erased || withheld || document?.body
+        ? current.revision
+        : await point(client, 'revision', current.revision.id, threadId, true);
     if (!revision || revision.parent_id !== current.posts[0].id) return null;
     let item: PostEntry | null =
       erasedProof && !erasedProof.explicit && !replayAuthorizes
         ? erasedPlaceholder(current.posts[0])
-        : itemView(current.posts[0], revision, erased, withheld);
+        : itemView(current.posts[0], revision, erased, withheld, document);
     if (!item) return null;
     if (captureBodyBytes && item.availability === 'available' && revision.body)
       observeBodyBytes?.(revision.body.byteLength);
@@ -2355,7 +2399,13 @@ function erasedPlaceholder(post: Row): ErasedPlaceholder {
   };
 }
 
-function itemView(post: Row, revision: Row, erased: boolean, withheld = false): ItemView | WithheldPostEntry | null {
+function itemView(
+  post: Row,
+  revision: Row,
+  erased: boolean,
+  withheld = false,
+  document?: ReturnType<typeof readingDocument>,
+): ItemView | WithheldPostEntry | null {
   const metadata = {
     id: post.id,
     threadId: post.thread_id!,
@@ -2382,13 +2432,13 @@ function itemView(post: Row, revision: Row, erased: boolean, withheld = false): 
   if (erased) return { ...metadata, removed: true, body: null, sha256: null, availability: 'erased' };
   if (withheld) return { ...metadata, removed: true, body: null, sha256: null, availability: 'withheld' };
   if (revision.sha256 === null) throw new Error('Live revision is missing its body digest');
-  if (revision.availability !== 'available' || !revision.body) return null;
-  return {
-    ...metadata,
-    body: JSON.parse(revision.body.toString('utf8')),
-    sha256: revision.sha256.toString('hex'),
-    availability: 'available',
-  };
+  if (revision.availability !== 'available' || (!revision.body && !document?.body)) return null;
+  const sha256 = revision.sha256.toString('hex');
+  if (document && document.digest !== sha256) return null;
+  const body: AvailablePayload['body'] = document?.body ?? JSON.parse(revision.body!.toString('utf8'));
+  if (document && !document.body && document.documents.size < publishedPageLimit)
+    document.documents.set(document.key, body);
+  return { ...metadata, body, sha256, availability: 'available' };
 }
 
 function isPlaceholder(target: { readonly id: string }): target is ErasedPlaceholder {
@@ -3472,13 +3522,14 @@ async function publishedPostPage(
   keys: readonly Key[],
   owner: 'reading-page' | 'list',
 ) {
-  if (keys.length < 2 || keys.length > 21 || context.work) return null;
+  if (keys.length < 2 || keys.length > publishedPageLimit || context.work) return null;
   const ids = keys.map(({ id }) => id);
   const observed = await snapshot(dependencies, threadId, context, (client) =>
     publishedPostChains(client, threadId, ids),
   );
   const source = observed.value;
   if (source.size !== ids.length) return null;
+  const witnesses = new Map(ids.map((id) => [id, fingerprint(source.get(id)!)!]));
   const thread = source.get(ids[0]!)!.thread;
   const publication = await observeThreadPublication(dependencies, thread, context);
   if (!publication) return null;
@@ -3570,7 +3621,7 @@ async function publishedPostPage(
           const reopened = await publishedPostChains(client, threadId, selected);
           const chains = selected.flatMap((id) => {
             const chain = reopened.get(id);
-            return chain && fingerprint(chain) === fingerprint(source.get(id)!) ? [chain] : [];
+            return chain && fingerprint(chain) === witnesses.get(id) ? [chain] : [];
           });
           const evaluate = (check: AccessCheck) => measureHistory('access_check', () => check(client, time));
           if (!chains.length || !(await evaluate(root))) return [];
@@ -3611,18 +3662,26 @@ async function publishedPostPage(
                 }
               });
           }
+          // The second signed pass still decides the entire set, including
+          // ancestors. Only revisions without a matching document need bytes.
+          const documents = passed.map((chain) =>
+            initial && pageDecisions && passed.length === ids.length
+              ? readingDocument(context, chain, observed.anchor.epoch, witnesses.get(chain.posts[0]!.id)!)
+              : undefined,
+          );
           const rows = await batchRows(
             client,
             'revision',
-            passed.map(({ revision }) => batchKey(revision.id, threadId)),
+            passed.flatMap(({ revision }, i) => (documents[i]?.body ? [] : [batchKey(revision.id, threadId)])),
             true,
           );
           const bodies = new Map(rows.map((row) => [row.id, row]));
           const result: PostEntry[] = [];
-          for (const { posts, revision } of passed) {
-            const body = bodies.get(revision.id);
+          for (const [i, { posts, revision }] of passed.entries()) {
+            const document = documents[i];
+            const body = document?.body ? revision : bodies.get(revision.id);
             if (!body || signature(body) !== signature(revision)) continue;
-            const entry = itemView(posts[0]!, body, false);
+            const entry = itemView(posts[0]!, body, false, false, document);
             if (entry) result.push(entry);
           }
           return result;
@@ -3632,7 +3691,7 @@ async function publishedPostPage(
         const result: PostEntry[] = [];
         for (const entry of current.value) {
           const currentEntry = await readableCitation(dependencies, context, entry);
-          contentSourceWitnesses.set(currentEntry, fingerprint(source.get(entry.id)!)!);
+          contentSourceWitnesses.set(currentEntry, witnesses.get(entry.id)!);
           result.push(currentEntry);
         }
         return result;
@@ -3657,8 +3716,9 @@ export async function prepareThreadPostPage(
   cursor: string | undefined,
   limit: number,
 ) {
-  // Only the reading-page composer opens a second independent selection
-  // after hydration and checks both raw and disclosed witnesses.
+  // Only the two selections made by this composer receive this exact context.
+  const plan = readingPagePlans.getStore();
+  if (plan && context.actor.kind === 'account' && context.actor.requestedBy === null) plan.context ??= context;
   return preparePostSelection(dependencies, threadId, context, cursor, limit, 'reading-page');
 }
 

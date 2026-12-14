@@ -415,6 +415,7 @@ function entryWitness(entry: PostEntry) {
     entry.parentId,
     entry.availability,
     hasRevision ? entry.revisionId : null,
+    entry.sha256,
     'securityRevision' in entry ? entry.securityRevision : null,
     'visibility' in entry ? entry.visibility : null,
     'authorId' in entry ? entry.authorId : null,
@@ -559,9 +560,10 @@ function projectedReferences(
     const operations = applicableBindings(bindings, reference.type, reference.id).map((binding) => ({
       action: binding.action,
       operationId: binding.operationId,
-      state: binding.operationId === 'post.create' && closed.has(reference.id)
-        ? ('denied' as const)
-        : readingPageOperationState(actor, binding.operationId, permitted, guestSecurity, referenceWatch),
+      state:
+        binding.operationId === 'post.create' && closed.has(reference.id)
+          ? ('denied' as const)
+          : readingPageOperationState(actor, binding.operationId, permitted, guestSecurity, referenceWatch),
     }));
     return { ...reference, state: 'current', operations };
   });
@@ -1263,7 +1265,7 @@ export async function createContentReadingCardBatch(
         if (actionState === 'current' && actionRuntime && catalogueReady) {
           const policy = await readReplyClosures(
             dependencies,
-            visibleActionRefs.flatMap((ref) => ref.type === 'content.thread' ? [ref.id] : []),
+            visibleActionRefs.flatMap((ref) => (ref.type === 'content.thread' ? [ref.id] : [])),
             deadline,
           );
           finalAnchors.push(...policy.anchors);
@@ -1418,8 +1420,8 @@ export async function readContentReadingPage(
   cursor?: string,
 ) {
   let erasure: AuthorErasureAdmission | undefined;
-  const prepare = () =>
-    prepareThreadPostPage(dependencies, threadId, { actor, deadline }, cursor, readingPageRawLimit(cursor));
+  const context = { actor, deadline };
+  const prepare = () => prepareThreadPostPage(dependencies, threadId, context, cursor, readingPageRawLimit(cursor));
   const open = () =>
     actor.kind === 'account'
       ? withThreadReadAdmission(async () => {
