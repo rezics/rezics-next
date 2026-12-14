@@ -222,7 +222,7 @@ through `database/pool.ts`; Content's integrated receiver remains the acceptance
 
 ## Canonical identity boundary
 
-The population counter and its partial index own live canonical announcements. A committed change
+The population counter and its partial index own live canonical announcements. An uncovered change
 marks its home pending in the same transaction. The worker reads up to 32 pending keys, releases the
 scan connection and runs at most four independent home commands at once. It checks again immediately
 after a nonempty page, after 100 ms when idle and after 250 ms on failure. Its in-memory cursor only
@@ -231,8 +231,13 @@ announcement. Replicas recheck the current counter under the same home lock.
 
 Restart also covers announced generations awaiting acknowledgement. Only this recovery path emits a
 continuation for another page. A mutation has no second canonical workflow. Content still receives a
-committed generation and resumes a nonempty Rating rebuild. The installed empty receiver can close
-only the exact generation with its own zero-key witness in the announcing transaction.
+committed generation and resumes a nonempty Rating rebuild. An empty receiver can close only the
+exact generation with its own zero-key witness. [Ordered Book births](canonical-birth-coverage.ts)
+can obtain that [Rating certificate](../rating/cost-realm-order.md#scored-canonical-call-and-update-protocol)
+inside the original after all generation changes. The generation increment must account for exactly
+the Subject, self mapping and labels after the empty installation seed or a fully delivered generation.
+Only an atomic certificate and both watermarks remove this work from the pending index. This leaves
+the author's events intact. Delivered notices describe independent service commands.
 
 Subject IDs are permanent and never reused. Global subject:create creates revision 1 with its self mapping in the source transaction; import also needs batch authority. Creation is independent of Search, and compact facts do not create another revision target. subject:merge asserts duplicate identity only, with the optional atomic [reviewed Person evidence](identity-epoch-contract.md#reviewed-person-identity-precondition) precondition. Editions, translations and formats remain distinct subjects linked by relations. Durable completion requires mapping and both fixed participants.
 

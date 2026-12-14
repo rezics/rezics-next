@@ -1,4 +1,7 @@
 import { bindRatingDependencies } from '../rating/dependencies.ts';
+import type { Pool } from 'pg';
+import { emptyBirthRankCertificate } from '../rating/realm-rank-convergence.ts';
+import { installBirthCanonicalCoverage } from '../semantic/canonical-birth-coverage.ts';
 import { readAccount, readPublicIdentities } from '../access/account-data.ts';
 import { deadlineClient, within } from '../access/authenticate.ts';
 import { GrantDeniedError } from '../access/grant-commands.ts';
@@ -26,6 +29,11 @@ import { withReadTransaction } from '../semantic/read.ts';
 import { withPublicStatementReader } from '../semantic/statement-disclosure.ts';
 import { createSubjectCanonicalNames } from '../semantic/subject-source-key-pages.ts';
 import { readSubjectSummaryObservation } from '../semantic/summaries.ts';
+
+/** Only the native HTTP composition owns both sides of this empty projection. */
+export function composeBirthCanonicalCoverage(pool: Pool): void {
+  installBirthCanonicalCoverage(pool, emptyBirthRankCertificate);
+}
 
 /** Install the exact native values; importing Rating itself never selects another domain runtime. */
 export function composeRatingDependencies(): void {

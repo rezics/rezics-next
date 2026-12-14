@@ -1,4 +1,5 @@
 import { birthFields, simpleBookFacts, openedSubject, planBookBirth } from './subject-birth-opening.ts';
+import { prepareBirthCanonicalCoverage } from './canonical-birth-coverage.ts';
 import { IndirectSubjectBirth, subjectBirthInstall } from '../command/subject-birth.ts';
 import { jsonParameter } from '../database/json.ts';
 import { admitIdentityTerminalCapture, runIdentityTerminalCommand } from './identity-terminal-closure-command.ts';
@@ -357,8 +358,10 @@ async function writeSubjectNative(
         simpleBookFacts(facts, options.release),
     });
   const install = subjectBirthInstall(tx);
-  if (install) install.operations.identity = () => initializeIdentitySubject(tx, subjectId);
-  else if (domain) await domain.subjects.initializeIdentity(tx, subjectId);
+  if (install) {
+    install.operations.identity = () => initializeIdentitySubject(tx, subjectId);
+    prepareBirthCanonicalCoverage(tx, install, options.target, facts.filter((fact) => fact.kind === 'label').length);
+  } else if (domain) await domain.subjects.initializeIdentity(tx, subjectId);
   else await initializeIdentitySubject(tx, subjectId);
   const events: { type: string; subject: string; data: unknown }[] = [
     { type: 'com.rezics.subject.created.v1', subject: subjectId, data: { id: subjectId } },
