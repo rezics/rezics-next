@@ -3,6 +3,7 @@ import { bundledRelease } from '@rezics/definitions/bundled';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { createPool } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
+import { composeBirthCanonicalCoverage } from '../../src/composition/rating.ts';
 import { openIsolatedDatabase } from '../support/isolated-database.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { createRealAccess } from './real-access.ts';
@@ -157,6 +158,7 @@ test('ordinary Book birth waits for its own home and crosses a held historical s
 test('simultaneous signed Book births settle independent receipts and replay their full responses', async () => {
   const db = await openIsolatedDatabase();
   const pool = createPool(db.url, { pipeline: true });
+  composeBirthCanonicalCoverage(pool);
   let ordered = 0;
   let guarded = 0;
   pool.on('connect', (client) => {
@@ -214,15 +216,23 @@ test('simultaneous signed Book births settle independent receipts and replay the
       });
     // Exercise distinct true homes in the same burst. A lost response must
     // recover the original transaction's own Source set, location and body.
+    const occupied = await pool.query(
+      'SELECT partition_no FROM semantic.partition_subjects WHERE canonical_generation<>1',
+    );
+    const unavailable = new Set(occupied.rows.map((row) => row.partition_no));
     const homes = new Set<number>();
     const items = Object.keys(accounts).map((writer) => {
-      for (let attempt = 0; attempt < 64; attempt++) {
+      const seen = new Map<number, string>();
+      for (let attempt = 0; attempt < 1024; attempt++) {
         const key = 'concurrent-' + writer + '-' + attempt;
         const home = partitionOf(subjectTarget(routeKey, accounts[writer]!, key).route);
-        if (!homes.has(home)) {
+        if (unavailable.has(home) || homes.has(home)) continue;
+        const first = seen.get(home);
+        if (first) {
           homes.add(home);
-          return { writer, key, home };
+          return { writer, key: first, next: key, home };
         }
+        seen.set(home, key);
       }
       throw new Error('Cannot locate independent homes');
     });
@@ -252,9 +262,15 @@ test('simultaneous signed Book births settle independent receipts and replay the
       expect(settled).toEqual(initial);
       expect(ordered).toBe(beforeReplay);
       const { rows } = await pool.query(
-        `SELECT s.subject_id::text AS id,r.position=o.position AS same_position,m.sealed,m.members,p.visible::text
+        `SELECT s.subject_id::text AS id,r.position=o.position AS same_position,m.sealed,m.members,p.visible::text,
+                p.canonical_generation::int AS generation, c.revision::int AS coverage,
+                p.canonical_generation=p.canonical_announced_generation
+                  AND p.canonical_generation=p.canonical_delivered_generation
+                  AND p.canonical_generation=c.canonical_generation
+                  AND p.xmin=c.xmin AND r.xmin=c.xmin AND c.building_generation IS NULL AS exact
            FROM semantic.subject s
            JOIN semantic.partition_subjects p ON p.partition_no=s.route/16
+           JOIN rating.realm_rank_canonical_state c ON c.partition_no=p.partition_no
            JOIN core.receipt r ON (r.partition_no,r.transaction_id)=(s.route/16,s.recorded_transaction_id)
            JOIN core.outbox o ON (o.partition_no,o.epoch,o.position)=(r.partition_no,r.epoch,r.position)
            JOIN semantic.record_source_set m ON (m.partition_no,m.transaction_id)=(r.partition_no,r.transaction_id)
@@ -270,17 +286,79 @@ test('simultaneous signed Book births settle independent receipts and replay the
           sealed: true,
           members: writer === '0' ? 4 : 3,
           visible: (BigInt(before.visible) + 1n).toString(),
+          generation: writer === '0' ? 7 : 5,
+          coverage: 3,
+          exact: true,
         },
       ]);
+    }
+    // A lost watermark must roll back the attempted Book, receipt and
+    // certificate. The same key can then advance the previous complete state.
+    const empty = items[0]!;
+    const state = async (home: number) =>
+      (
+        await pool.query(
+          `SELECT p.canonical_generation::int AS generation,p.canonical_announced_generation::int AS announced,
+              p.canonical_delivered_generation::int AS delivered,c.canonical_generation::int AS covered,
+              c.building_generation::int AS building,c.revision::int AS revision,
+              (SELECT count(*)::int FROM core.receipt WHERE partition_no=$1 AND command_kind='subject.create') AS receipts
+         FROM semantic.partition_subjects p JOIN rating.realm_rank_canonical_state c USING (partition_no)
+        WHERE p.partition_no=$1`,
+          [home],
+        )
+      ).rows[0];
+    const prior = await state(empty.home);
+    await pool.query(`CREATE FUNCTION public.refuse_birth_ack() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN RETURN NULL; END $$;
+      CREATE TRIGGER refuse_birth_ack BEFORE UPDATE OF canonical_delivered_generation ON semantic.partition_subjects
+        FOR EACH ROW EXECUTE FUNCTION public.refuse_birth_ack()`);
+    expect((await create(empty.writer, empty.next)).status).toBe(500);
+    expect(await state(empty.home)).toEqual(prior);
+    await pool.query('DROP TRIGGER refuse_birth_ack ON semantic.partition_subjects');
+    expect((await create(empty.writer, empty.next)).status).toBe(201);
+    expect(await state(empty.home)).toEqual({
+      generation: 13,
+      announced: 13,
+      delivered: 13,
+      covered: 13,
+      building: null,
+      revision: 5,
+      receipts: 2,
+    });
+
+    // One real scored row, one unfinished rebuild and one unannounced change.
+    // None may be acknowledged by the next independent original in that home.
+    await pool.query(
+      `INSERT INTO rating.realm_rank(partition_no,question_id,population_id,subject_id,count,mean,score,
+        prior_epoch,prior_generation,revision,as_of)
+       VALUES ($1,gen_random_uuid(),gen_random_uuid(),$2,5,1,1,1,1,1,now())`,
+      [items[1]!.home, JSON.parse(first[1]!.bytes).subject.id],
+    );
+    await pool.query(
+      `UPDATE rating.realm_rank_canonical_state
+       SET building_generation=canonical_generation,canonical_generation=NULL,revision=revision+1
+       WHERE partition_no=$1`,
+      [items[2]!.home],
+    );
+    await pool.query(
+      `UPDATE semantic.partition_subjects SET canonical_generation=canonical_generation+1
+       WHERE partition_no=$1`,
+      [items[3]!.home],
+    );
+    for (const { home, writer, next } of items.slice(1)) {
+      const before = await state(home);
+      expect((await create(writer, next)).status).toBe(201);
+      expect(await state(home)).toEqual({ ...before, generation: before.generation + 4, receipts: 2 });
     }
     // Once the current parent grant is gone the completed original gives
     // no authority to run a receipt probe, let alone another installation.
     const published = items[0]!;
     const beforeRevocation = guarded;
+    const installed = ordered;
     await access.revoke({ route: 0, id: GLOBAL_CONTEXT }, published.writer, 'subject:create');
     expect((await create(published.writer, published.key)).status).toBe(403);
     expect(guarded).toBe(beforeRevocation);
-    expect(ordered).toBe(beforeReplay);
+    expect(ordered).toBe(installed);
   } finally {
     await pool.end();
     await db.close();

@@ -1,7 +1,7 @@
 import { parentPort, workerData } from 'node:worker_threads';
 import { composeGeoSearch } from './composition/geo-search.ts';
 import { createGeoProjection, readGeoServiceConfig, type GeoServiceConfig } from './composition/geo-transport.ts';
-import { composeRatingDependencies } from './composition/rating.ts';
+import { composeBirthCanonicalCoverage, composeRatingDependencies } from './composition/rating.ts';
 import { createNativeRatingCapabilities } from './rating/module.ts';
 import { readCommerceMoneyPolicy, type CommerceMoneyPolicy } from './commerce/money.ts';
 import { isEconomyBookId } from './economy/contract.ts';
@@ -302,6 +302,7 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
     ...(config.poolIdleTimeoutMillis === undefined ? {} : { idleTimeoutMillis: config.poolIdleTimeoutMillis }),
   };
   const pool = createPool(config.databaseUrl, { ...poolOptions, max: httpPoolSize, min: httpPoolSize, pipeline: true });
+  composeBirthCanonicalCoverage(pool);
   const observeHttp = config.observeHttp?.(pool);
   const healthPool = createPool(config.databaseUrl, {
     ...poolOptions,

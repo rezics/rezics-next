@@ -53,10 +53,12 @@ Final authorization runs inside the serializable transaction before the receipt 
 [Book originals](../semantic/subject-birth-opening.ts), that lookup guards a scalar allocation. An existing
 receipt cannot evaluate the allocation. Only a revision in this native transaction's unsealed Source set
 can enroll. The ordered installation submits creator grants, identity, facts, Page components, account
-guard, fence, History and deferred constraints on that same writer. History uses the expected epoch and
-next position observed during Source enrollment. Commit requires agreement with the actual fence, every
-owner's successful reply, sealed Source and completed creation capabilities. Missing direct evidence
-discards provisional work and re-enters ordinary validation once with fresh authority. Only a separate
+guard, fence, History and deferred constraints on that same writer. The installed native receiver can
+finish [empty canonical coverage](../semantic/canonical-birth-coverage.ts) at the end of that flight.
+History uses the expected epoch and next position observed during Source enrollment. Commit requires
+agreement with the actual fence, every owner's successful reply, sealed Source and completed creation
+capabilities. Missing direct evidence discards provisional work and re-enters ordinary validation
+once with fresh authority. Only a separate
 acknowledged COMMIT releases the response. These turns overlap transport waits. Each SQL statement,
 trigger and unsuccessful attempt still consumes service.
 

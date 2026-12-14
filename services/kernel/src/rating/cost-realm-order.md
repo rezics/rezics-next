@@ -134,17 +134,27 @@ The default worker binds this Rating command to Content's canonical-work effect.
 and mutation wakes seek the partial index on outstanding homes. Migration records an empty generation-1 seed
 only at an active epoch-1, position-zero home with zero population, no announcement or acknowledgement, and
 no retained Rating rank, publication or rebuild state. A blank installation therefore needs one empty seek and
-zero native commands or Rating coverage rows. A first Subject write advances the generation and enters the
-index. Deleting the last Subject advances it again. A generation-1 announcement from an older sender also
-remains recoverable.
+zero native commands or Rating coverage rows. A first Subject write advances the generation. Deleting
+the last Subject advances it again. A generation-1 announcement from an older sender remains recoverable.
+
+The native HTTP data pool installs [same-command coverage](../semantic/canonical-birth-coverage.ts)
+for ordered Book originals. After the home fence and deferred assertions, the existing writer submits
+one statement. Budget point checks on the active fence, original and updated population, a rank prefix
+absence probe, and at most one state write and one population acknowledgement. These operations join
+the writer's serializable conflict set. Its population lock excludes concurrent canonical copies.
+A seed may only insert a new coverage row. A settled generation requires its exact previous completed
+state without a cursor. The two rebuild revision increments still invalidate earlier observations.
+An occupied prefix, pending generation or unfinished repair keeps the normal worker path. A torn
+acknowledgement aborts the original. A complete certificate incurs no separate system position,
+delivered event or workflow. Replaying a receipt performs no coverage work.
 
 The installed worker can close an unscored home while its system command holds the announcing
 population row. Rating probes one rank by the partition prefix. An empty probe admits the ordinary
 rebuild function with a one-key limit. It must consume zero keys and certify this exact generation.
 Every inserted or updated rank takes a conflicting population lock and copies the current Subject key.
 The coverage row, both Semantic watermarks and one delivered event commit together. A bad witness
-rolls back the command, leaving the same pending counter for recovery. The authored command does no
-extra work. This saves the separate announcement envelope, Content workflow and receiving command.
+rolls back the command, leaving the same pending counter for recovery. This saves the separate
+announcement envelope, Content workflow and receiving command.
 Budget the prefix seek, one zero-key rebuild and one acknowledgement update per eligible home,
 with at most 32 homes per scan. A populated home pays the probe and retains the ordinary delivery
 and continuation. A supplied receiver keeps the separate delivery without a probe.
