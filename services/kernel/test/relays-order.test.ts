@@ -77,7 +77,9 @@ async function checkpoint(consumer: string, partition: number): Promise<string |
 
 test('one change page shares 32 actual originals between independent consumers without certifying gaps or visible work', async () => {
   const a = await consumerAtHead();
-  const b = await consumerAtHead();
+  // A new source home has no consumer row. Enroll zero on the same intake,
+  // including affected or malformed homes which must remain exactly there.
+  const b = freshConsumer();
   const homes: { partition_no: number; position: bigint }[] = [];
   for (let partition = 3400; partition < 3432; partition++) {
     if (partition === 3401) await append(partition, null);

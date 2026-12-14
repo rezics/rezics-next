@@ -28,7 +28,9 @@ replay and use a single receiving partition. A lost result falls back to ordinar
 
 One pool admits one page at a time. A page has at most 64 consumer and partition pairs,
 32 partitions, eight consecutive positions and 16 events per partition plus one overflow
-probe. Only uncompressed payloads up to 8 KiB enter this path. Validate the log, epoch,
+probe. Missing checkpoint rows start at zero in the same statement. A concurrent
+enrollment winner requires an independent read. Only uncompressed payloads up to
+8 KiB enter this path. Validate the log, epoch,
 contiguity, count and schema before running owner code. The final checkpoint statement
 compares each original checkpoint and current active epoch under lock. A racing reader
 can win any subset. No new cursor, coverage inferred from time or process-local success

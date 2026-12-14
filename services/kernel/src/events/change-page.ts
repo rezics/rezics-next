@@ -93,7 +93,7 @@ async function capturePage(client: PoolClient, work: readonly Work[], dispatch: 
   )
     throw new RangeError('Invalid projection page');
   const { rows } = await client.query<FrameRow>({
-    name: 'events_change_page_v1',
+    name: 'events_change_page_v2',
     text: read.sql,
     values: [
       inputs.map((input) => input.partition_no),
