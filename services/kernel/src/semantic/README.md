@@ -2894,26 +2894,31 @@ The observation stays inside the serializable command and is repeated on retries
 forwarding to another home. Each statement and filter retains its own source revision, suppression,
 authorization and erasure roles. A replay must preserve the receiving transactions already recorded.
 
-The [initial Links receiver](initial-link-page.ts) can combine a shared target's inverse writes.
-A validated intake page must contain at least four ready holder homes naming that target.
-Each offered home has one Global, named, single-target relation on a new Subject, and no
-other Links duty. Its ordinary grant can stop after committing its exact outbound page
-and receipt. The Links checkpoint remains behind the birth. Priority reads, minimized
-events, publication markers, multiple changes and sparse deliveries keep ordered repair.
+The [initial Links receiver](initial-link-page.ts) can combine 2–32 ready holders
+of one direct target. Each ordinary grant has one new Global, named relation and no
+other Links duty. The first committed holder closes the set of started copy commands.
+Each command already owns a grant, has released its source read and has a bounded
+command deadline. No grant waits for a future arrival. A failed holder cannot lend
+its proof. Isolated births pay the ordinary holder and inverse commands.
 
-The next scan [seeks the holder receipts](links-initial-holders.sql) on their own homes.
-It can apply 2–32 prepared changes in one receiving command. The receiver checks direct
-identity and current visible type and order under its partition fence, then applies the
-usual per-statement copy gates, erasure roles, revision rules and counter deltas. A target
-rename which ran before the inverse was installed can miss that holder. Ordered recovery
-rechecks the target after installation and refreshes only a newer key on a still-present row.
-A lost acknowledgement replays the ordinary receipt. Matching membership revisions keep
-their original transaction and count. Each successful checkpoint retires only its own pages.
+The receiver [reopens each holder](links-initial-holders.sql) at its active source
+epoch and ordered checkpoint, with the exact outbound transaction, native commit
+and present source events. Discovery may still invite four or more ready homes to
+record their outbound pages independently. An interrupted or unpaired invitation
+keeps that receipt behind the unadvanced checkpoint for the next scan. Priority,
+minimized, deferred and multiple-change work keeps ordinary delivery.
 
-The extra scan is one scheduler turn. No grant waits for another arrival. For N covered
-homes, the target takes one command instead of N. The N holder commands still run and
-pay for their individual receipts. [Native recovery coverage](../../test/semantic/links.test.ts)
-includes a worker restart and partial acknowledgement of a twelve-holder target commit.
+One target command checks current direct identity, type and order before applying
+the per-statement copy gates, erasure roles, revisions and counts. Ordered recovery
+checks for renames that missed the inverse, refreshing only a newer target key on a
+still-present holder. Each Links checkpoint retires only its own pages.
+
+When both relays share lifecycle, the same target command can install the
+[matching Page dependency](subject-pages-slices.md#partition-local-dependency-delivery).
+For N eligible origins this costs N holder originals plus one target original.
+Independent Page confirmation still runs. [Native coverage](../../test/semantic/links.test.ts)
+compares four isolated and four overlapping births, and checks restart and partial
+acknowledgement of a twelve-holder target commit.
 
 ### Adopted contribution evidence
 

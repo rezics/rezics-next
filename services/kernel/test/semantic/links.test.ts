@@ -10,6 +10,7 @@ import { newId, routeOf, partitionOf } from '../../src/route/route.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { linkProjection, LINKS_CONSUMER } from '../../src/semantic/links.ts';
 import { initialLink } from '../../src/semantic/initial-link-page.ts';
+import { createSubjectPagePublicationRelay } from '../../src/semantic/subject-page-publication-relay.ts';
 import { labelOrderKey } from '../../src/semantic/link-keys.ts';
 import { linksCaughtUp } from '../../src/semantic/link-freshness.ts';
 import type { KeyRing } from '../../src/tokens/seal.ts';
@@ -559,6 +560,100 @@ test('an interrupted set of Book holders resumes under one target commit and ret
       [delayed.map((home) => holders.get(home)), target],
     );
     expect(keys.rows).toEqual(delayed.map(() => ({ order_key: labelOrderKey(labels), target_revision: 2 })));
+  } finally {
+    relays.resume();
+  }
+}, 60_000);
+
+test('overlapping ordered grants pair initial inverse and Page membership with independent checkpoints', async () => {
+  await relays.pause();
+  try {
+    await realAccess.renew('editor');
+    await admin.query("UPDATE access.account SET rate_tier='trusted' WHERE route=$1 AND account_id=$2", [
+      routeOf(accounts.editor),
+      accounts.editor,
+    ]);
+    const target = (await created({ type: 'skos:Concept', labels: { en: 'One shared owner' } })).id as string;
+    const receiver = partitionOf(routeOf(target)!);
+    const pages = createSubjectPagePublicationRelay({
+      pool,
+      clock: () => new Date(),
+      routeKey: new Uint8Array(32).fill(4),
+      access: realAccess.access({ actions: new Map([['subject:read', { anonymous: true }]]) }),
+    });
+    const holders = new Map<number, string>();
+    for (let attempt = 0; holders.size < 8 && attempt < 24; attempt++) {
+      const book = await work(`Receiving ${attempt}`, {
+        'schema:keywords': [statement('schema:keywords', target)],
+        'schema:wordCount': [statement('schema:wordCount', { amount: '+19000', unit: '1' })],
+      });
+      const home = partitionOf(routeOf(book.id)!);
+      const { rows } = await admin.query('SELECT position::text FROM core.partition WHERE partition_no=$1', [home]);
+      if (home !== receiver && rows[0].position === '1') holders.set(home, book.id);
+      else holders.delete(home);
+    }
+    expect(holders.size).toBe(8);
+    const homes = [...holders.keys()];
+    const scalar = homes.slice(0, 4);
+    const concurrent = homes.slice(4);
+    await admin.query(
+      `INSERT INTO core.consumer_checkpoint(partition_no,consumer)
+       SELECT unnest($1::int[]),$2 ON CONFLICT DO NOTHING`,
+      [homes, pages.consumer],
+    );
+    const positions = async () =>
+      Number(
+        (await admin.query('SELECT position FROM core.partition WHERE partition_no=$1', [receiver])).rows[0].position,
+      );
+    const reverse = async (group: number[]) =>
+      (
+        await admin.query(
+          `SELECT count(*)::int AS members,
+                  count(*) FILTER (WHERE d.xmin=l.xmin)::int AS paired,
+                  count(DISTINCT l.recorded_transaction_id)::int AS commands
+           FROM semantic.subject_page_owner_dependency d
+           JOIN semantic.inbound_link l ON (l.route,l.subject_id,l.source_subject_id)
+              =(d.route,$1,d.source_subject_id) AND l.present
+           JOIN core.outbox e ON (e.partition_no,e.position,e.event_seq,e.id::text)
+              =(d.source_route>>4,1,2,d.event_id)
+           WHERE d.owner_kind='subject' AND d.owner_key=$1::uuid::text AND d.present
+             AND d.source_version=1 AND d.source_subject_id=ANY($2::uuid[])`,
+          [target, group.map((home) => holders.get(home))],
+        )
+      ).rows[0];
+    const links = linkProjection(pool, undefined, { receivePageDependencies: true });
+    const before = await positions();
+    for (const home of scalar) {
+      expect((await links.run(home)).status).toBe('read');
+      expect((await pages.run(home)).status).toBe('read');
+    }
+    expect(await reverse(scalar)).toEqual({ members: 4, paired: 0, commands: 4 });
+    const middle = await positions();
+    expect(middle - before).toBe(8);
+    // No discovery invitations or delayed grants. Only already running
+    // holders can share this native receiver.
+    const outcomes = await Promise.all(concurrent.map((home) => links.run(home)));
+    expect(outcomes.map((result) => result.status)).toEqual(concurrent.map(() => 'read'));
+    expect(
+      (
+        await admin.query(
+          `SELECT count(*)::int AS n FROM core.consumer_checkpoint
+           WHERE partition_no=ANY($1) AND consumer=$2 AND position=0`,
+          [concurrent, pages.consumer],
+        )
+      ).rows[0].n,
+    ).toBe(4);
+    const installed = await reverse(concurrent);
+    expect(installed.paired).toBeGreaterThanOrEqual(2);
+    expect(installed.paired).toBe(installed.members);
+    for (const home of concurrent) expect((await pages.run(home)).status).toBe('read');
+    const result = await reverse(concurrent);
+    expect(result.members).toBe(4);
+    expect(result.paired).toBe(installed.paired);
+    const after = await positions();
+    expect(after - middle).toBe(result.commands + 4 - result.paired);
+    expect(after - middle).toBeLessThan(8);
+    console.info('semantic-receiver-comparison', { scalar: middle - before, concurrent: after - middle, ...result });
   } finally {
     relays.resume();
   }

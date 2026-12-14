@@ -7,6 +7,10 @@ WITH installed AS (
   SELECT * FROM jsonb_to_recordset($1::jsonb) AS d(
     route integer,owner_kind text,owner_key text,source_route integer,subject_id uuid,component_key text,
     version bigint,present boolean,event_id text,effective_at timestamptz,evidence text)
+  WHERE NOT $2::boolean OR NOT EXISTS (
+    SELECT FROM semantic.subject_page_owner o
+    WHERE (o.route,o.owner_kind,o.owner_key)=(d.route,d.owner_kind,d.owner_key)
+  )
   ORDER BY route,owner_kind,owner_key,source_route,subject_id,component_key
   ON CONFLICT(route,owner_kind,owner_key,source_route,source_subject_id,component_key) DO UPDATE SET
     source_version=EXCLUDED.source_version,present=EXCLUDED.present,event_id=EXCLUDED.event_id,

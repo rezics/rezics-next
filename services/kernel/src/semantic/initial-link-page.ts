@@ -8,6 +8,7 @@ import {
   relationRelayFootprint,
 } from './link-projection-inputs.ts';
 import type { RelationSourceEvent } from './relation-publication.ts';
+import type { ReceivedDependency } from './subject-page-publication-store.ts';
 import readHolders from './links-initial-holders.sql';
 
 /** An entire ordered slice has exactly one holder and one inverse duty.
@@ -57,16 +58,137 @@ export function initialLink(slice: readonly Envelope[]) {
 
 type Initial = NonNullable<ReturnType<typeof initialLink>>;
 
+/** Bind the entire dependency event, including the received event ID. A
+ * relation with a second owner, a fence or another component stays separate. */
+function dependency(link: Initial): ReceivedDependency | undefined {
+  const event = link.origin.events[2]!;
+  const { deltas } = event.data as { deltas: ReceivedDependency[] };
+  const [delta] = deltas;
+  if (
+    deltas.length !== 1 ||
+    !delta?.present ||
+    delta.sourceVersion !== '1' ||
+    delta.subject.id !== link.subject ||
+    delta.subject.route !== link.route ||
+    delta.owner.kind !== 'subject' ||
+    delta.owner.key !== link.target ||
+    delta.owner.route !== routeOf(link.target) ||
+    delta.component.kind !== 'relation' ||
+    delta.component.key !== link.edge.statement ||
+    delta.time.evidence !== 'known' ||
+    !delta.time.effectiveAt
+  )
+    return;
+  return { ...delta, eventId: event.id };
+}
+
 export type InitialTarget = { id: string; order: string; type: string };
-type Holder = { partition_no: number; prepared: boolean; order_key: string | null; target_type: string | null };
+type Holder = {
+  partition_no: number;
+  prepared: boolean;
+  order_key: string | null;
+  target_type: string | null;
+  dependency_ready: boolean;
+};
+type Candidate = Initial & { transaction?: string };
+type Group = {
+  writing: Map<number, { link: Initial; holder: Promise<string> }>;
+  result?: Promise<Set<number>>;
+};
 
 /** Invitations can only split a normal ordered grant after its first page.
  * They carry no authority. Loss or expiry leaves the native receipt path. */
-export function initialLinkPage(pool: Pool, receive: (target: InitialTarget, origins: Envelope[]) => Promise<boolean>) {
+export function initialLinkPage(
+  pool: Pool,
+  receive: (target: InitialTarget, origins: Envelope[], dependencies: ReceivedDependency[]) => Promise<boolean>,
+) {
   const invited = new Map<number, string>();
+  const active = new Map<string, Group>();
+  let priority = false;
+  async function deliver(cohort: Candidate[]) {
+    const covered = new Set<number>();
+    const { rows } = await pool.query<Holder>({
+      name: 'semantic_links_initial_holders_v2',
+      text: readHolders.sql,
+      values: [
+        cohort.map((i) => i.origin.partition),
+        cohort.map((i) => i.origin.epoch),
+        cohort.map((i) => String(i.after)),
+        cohort.map((i) => String(i.origin.position)),
+        cohort.map((i) => i.eventId),
+        cohort.map((i) => `out:${i.route}:0`),
+        cohort.map((i) => i.route),
+        cohort.map((i) => i.subject),
+        cohort.map((i) => i.edge.property),
+        cohort.map((i) => i.edge.statement),
+        cohort.map((i) => i.target),
+        cohort.map((i) => i.edge.slot_id),
+        cohort.map((i) => i.transaction ?? null),
+        cohort.map((i) => i.origin.events[2]!.id),
+      ],
+    });
+    const states = new Map(rows.map((r) => [r.partition_no, r]));
+    const pending = cohort.filter((i) => states.get(i.origin.partition)?.prepared === false);
+    const sample = rows.find((r) => r.prepared);
+    const prepared = cohort.filter((i) => {
+      const row = states.get(i.origin.partition);
+      return row?.prepared && row.order_key === sample?.order_key && row.target_type === sample?.target_type;
+    });
+    if (
+      sample?.order_key != null &&
+      sample.target_type !== null &&
+      prepared.length >= 2 &&
+      (await receive(
+        { id: prepared[0]!.target, order: sample.order_key, type: sample.target_type },
+        prepared.map((i) => i.origin),
+        prepared.flatMap((i) => (states.get(i.origin.partition)?.dependency_ready ? dependency(i) ?? [] : [])),
+      ))
+    ) {
+      for (const i of prepared) covered.add(i.origin.partition);
+    }
+    return { pending, covered };
+  }
+
+  // Close at the first committed holder. Every participant already has its
+  // own grant and is writing, bounded by the native command deadline. No
+  // source checkout, priority request or future scheduler turn is awaited.
+  async function flush(group: Group) {
+    const admitted = [...group.writing.values()];
+    if (priority || admitted.length < 2) return new Set<number>();
+    const results = await Promise.allSettled(admitted.map((entry) => entry.holder));
+    const ready = results.flatMap((result, index) =>
+      result.status === 'fulfilled' ? [{ ...admitted[index]!.link, transaction: result.value }] : [],
+    );
+    return ready.length < 2 ? new Set<number>() : (await deliver(ready)).covered;
+  }
+
   return {
-    reset() {
-      invited.clear();
+    async join(link: Initial, holder: Promise<string>): Promise<'joined' | 'solo' | 'retry'> {
+      const group: Group = active.get(link.target) ?? { writing: new Map() };
+      const home = link.origin.partition;
+      if (priority || group.writing.size >= 32 || group.writing.has(home)) {
+        await holder;
+        return 'solo';
+      }
+      active.set(link.target, group);
+      group.writing.set(home, { link, holder });
+      try {
+        await holder;
+      } catch (error) {
+        group.writing.delete(home);
+        if (!group.writing.size && active.get(link.target) === group) active.delete(link.target);
+        throw error;
+      }
+      if (!group.result) {
+        active.delete(link.target);
+        group.result = flush(group);
+      }
+      if ((await group.result).has(home)) return 'joined';
+      return group.writing.size > 1 ? 'retry' : 'solo';
+    },
+    priority(busy: boolean) {
+      priority = busy;
+      if (busy) invited.clear();
     },
     take(home: number) {
       const id = invited.get(home);
@@ -87,45 +209,10 @@ export function initialLinkPage(pool: Pool, receive: (target: InitialTarget, ori
       }
       const cohort = [...groups.values()].sort((a, b) => b.length - a.length)[0];
       if (!cohort || cohort.length < 2) return covered;
-      const { rows } = await pool.query<Holder>({
-        name: 'semantic_links_initial_holders_v1',
-        text: readHolders.sql,
-        values: [
-          cohort.map((i) => i.origin.partition),
-          cohort.map((i) => i.origin.epoch),
-          cohort.map((i) => String(i.after)),
-          cohort.map((i) => String(i.origin.position)),
-          cohort.map((i) => i.eventId),
-          cohort.map((i) => `out:${i.route}:0`),
-          cohort.map((i) => i.route),
-          cohort.map((i) => i.subject),
-          cohort.map((i) => i.edge.property),
-          cohort.map((i) => i.edge.statement),
-          cohort.map((i) => i.target),
-          cohort.map((i) => i.edge.slot_id),
-        ],
-      });
-      const states = new Map(rows.map((r) => [r.partition_no, r]));
-      const pending = cohort.filter((i) => states.get(i.origin.partition)?.prepared === false);
-      const sample = rows.find((r) => r.prepared);
-      const prepared = cohort.filter((i) => {
-        const row = states.get(i.origin.partition);
-        return row?.prepared && row.order_key === sample?.order_key && row.target_type === sample?.target_type;
-      });
-      if (
-        sample?.order_key != null &&
-        sample.target_type !== null &&
-        prepared.length >= 2 &&
-        (await receive(
-          { id: prepared[0]!.target, order: sample.order_key, type: sample.target_type },
-          prepared.map((i) => i.origin),
-        ))
-      ) {
-        for (const i of prepared) covered.add(i.origin.partition);
-      }
+      const { pending, covered: received } = await deliver(cohort);
       // Never hold a singleton waiting for arrivals or defer a prepared page.
       if (pending.length >= 4) for (const i of pending) invited.set(i.origin.partition, i.eventId);
-      return covered;
+      return received;
     },
   };
 }

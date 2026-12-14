@@ -13,6 +13,10 @@ import type { Access } from '../../src/request/access.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { createSemanticLocatorEffect, SEMANTIC_LOCATOR_ADVANCED } from '../../src/semantic/account-erasure.ts';
+import {
+  applySubjectPageDependencyPage,
+  type ReceivedDependency,
+} from '../../src/semantic/subject-page-publication-store.ts';
 import { SUBJECT_PAGE_WORK_COMMITTED } from '../../src/semantic/events.ts';
 import { tupleRoute } from '../../src/content/imported-contract.ts';
 import { readFences } from '../../src/content/source-fences.ts';
@@ -420,6 +424,20 @@ test('one owner command covers distinct ordered homes, prior changes and repeate
   await post(`/v1/subjects/${personId}:hide`, { reason: 'Prior owner change' });
   await drainRelay(relay, target);
   const before = await position();
+  // A paired Link receiver must leave prior changes to the independently
+  // authorized Page repair command, even if the earlier fanout has finished.
+  const lateInputs = [...late.batch.values()].map(([birth]) => {
+    const event = birth!.events.find((e) => e.type === dependencyType)!;
+    const { deltas } = event.data as { deltas: ReceivedDependency[] };
+    expect(deltas).toHaveLength(1);
+    return { ...deltas[0]!, eventId: event.id };
+  });
+  await runCommand(db.pool, { partition: target, clock }, async (tx) => {
+    const probe = await applySubjectPageDependencyPage(tx, lateInputs, { unchangedOwnersOnly: true });
+    expect(probe).toEqual({ installed: 0, outbox: [] });
+    return noEffect(null);
+  });
+  expect(await position()).toBe(before);
   expect(await receive(late.batch)).toEqual(new Set(late.batch.keys()));
   const repairs = (await observed(target)).filter(e => BigInt(e.sequence) === before + 1n);
   expect(repairs).toHaveLength(4);
