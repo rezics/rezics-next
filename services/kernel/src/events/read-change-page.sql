@@ -4,10 +4,12 @@
 WITH request AS MATERIALIZED (
   SELECT * FROM unnest($1::integer[], $2::text[], $3::bigint[])
     AS r(partition_no,consumer,through)
+), limits AS (
+  SELECT $4::integer AS positions
 ), enrolled AS (
   INSERT INTO core.consumer_checkpoint(partition_no,consumer)
   SELECT r.partition_no,r.consumer FROM request r JOIN core.partition h USING(partition_no)
-  WHERE r.through BETWEEN 1 AND $4::integer AND h.position>=r.through
+  WHERE r.through BETWEEN 1 AND (SELECT positions FROM limits) AND h.position>=r.through
     AND h.write_state='active' AND h.moved_to IS NULL
     AND NOT EXISTS (
       SELECT FROM core.consumer_checkpoint c
@@ -37,7 +39,7 @@ WITH request AS MATERIALIZED (
   SELECT partition_no,head_epoch,min(position) AS start,max(through) AS through,
          jsonb_agg(jsonb_build_array(consumer,epoch,position::text,through::text)) AS cursors
   FROM claimed GROUP BY partition_no,head_epoch
-  HAVING max(through)-min(position)<=$4::integer
+  HAVING max(through)-min(position)<=(SELECT positions FROM limits)
 )
 SELECT f.partition_no,f.head_epoch,
        CASE WHEN e.position=f.start+1 AND e.event_seq=0 THEN f.cursors END AS cursors,

@@ -66,7 +66,7 @@ export function projectionPlan(input: ProjectionInput) {
           text,
           values: [partition, transactionId, body, id, notification],
         });
-        return rows;
+        return rows.map(({ epoch, position }) => ({ epoch, position: BigInt(position) }));
       } catch (error) {
         if (error instanceof Error && 'code' in error && error.code === 'PBR01') declined.add(error);
         throw error;
