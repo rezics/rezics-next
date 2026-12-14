@@ -130,11 +130,12 @@ export const retainCurrentProjectionHeadsSql = `WITH source AS MATERIALIZED (${c
  )
  SELECT (SELECT count(*)::integer FROM heads) AS retained FROM build`;
 
+// Keep the leading primary-key equality explicit. Two row inequalities
+// can turn the last selected page into a full scan and sort of every head.
 export const readCurrentProjectionHeadPageSql = `WITH retained AS MATERIALIZED (
  SELECT partition_no,owner_epoch,position FROM semantic.public_filter_projection_head
- WHERE (build_id,partition_no)>($1::uuid,$2::integer)
-   AND (build_id,partition_no)<=($1::uuid,4095)
- ORDER BY build_id,partition_no LIMIT $3
+ WHERE build_id=$1::uuid AND partition_no>$2::integer AND partition_no<=4095
+ ORDER BY partition_no LIMIT $3
  )
  SELECT r.partition_no,r.owner_epoch,r.position::text,
    COALESCE(p.write_state='active' AND p.epoch=r.owner_epoch
