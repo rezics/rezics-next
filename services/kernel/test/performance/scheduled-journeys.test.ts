@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { expectedChoices } from './support/scheduled-votes.ts';
-import { replayJourneys, scoreJourneys, type Observation } from './support/scheduled-journeys.ts';
+import { clientOccupancy, replayJourneys, scoreJourneys, type Observation } from './support/scheduled-journeys.ts';
 
 test('an overloaded reader cannot improve the score by losing slow arrivals', async () => {
   let now = 0;
@@ -27,6 +27,7 @@ test('an overloaded reader cannot improve the score by losing slow arrivals', as
     },
   );
   expect(rows.map((row) => row.unissued)).toEqual([undefined, 'concurrency', 'window', undefined]);
+  expect(rows.map((row) => row.occupiedBy)).toEqual([undefined, ['open'], undefined, undefined]);
   expect(rows.map((r) => [r.dispatchedMs, r.completedMs, r.error])).toEqual([
     [0, 26, undefined],
     [null, null, undefined],
@@ -43,6 +44,35 @@ test('an overloaded reader cannot improve the score by losing slow arrivals', as
     timely: 0,
     arrivalMs: { p50: null, p95: null, p99: null },
     correctServiceMs: { p50: 26, p95: 26, p99: 26 },
+  });
+});
+
+test('client slot time includes failures, separates the drain and samples actual occupants at refusal', () => {
+  const open = { name: 'open', dueMs: 0, budgetMs: 3, dispatchedMs: 1, completedMs: 12 };
+  const missing = { ...open, name: 'search', dispatchedMs: null, completedMs: null };
+  expect(
+    clientOccupancy(
+      [
+        open,
+        { ...open, name: 'wiki', dispatchedMs: 2, completedMs: 7, error: 'wrong selection' },
+        { ...open, dispatchedMs: 3, completedMs: null },
+        { ...missing, unissued: 'both', occupiedBy: ['open', 'wiki', 'open'] },
+        { ...missing, unissued: 'window' },
+      ],
+      10,
+    ),
+  ).toEqual({
+    windowMs: 10,
+    meanActive: 2.1,
+    slotMs: 21,
+    tailMs: 2,
+    full: 1,
+    unfinished: 1,
+    lanes: {
+      open: { slotMs: 16, tailMs: 2, atFull: 2 },
+      wiki: { slotMs: 5, tailMs: 0, atFull: 1 },
+      search: { slotMs: 0, tailMs: 0, atFull: 0 },
+    },
   });
 });
 

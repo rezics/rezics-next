@@ -6,19 +6,63 @@ import { prepareBlock, productCommandKey, readAcrossPublication } from './produc
 import { audit } from './product-publication.mjs';
 import * as consumers from '../../services/kernel/src/search/consumer-name.ts';
 
-// A blocking handler must not delay the generator's clock or hide refused arrivals.
-// Send private inputs over the thread channel only. Return an aggregate once all witnesses finish.
-export async function nativeProductBlock(databaseUrl, prefix, origin, fixture, rate) {
+// Sample in the listener process. A blocked loop can miss entire waits, so report
+// the largest observation gap and the independent client's elapsed time as well.
+function sampleListener(load) {
+  const counts = new Map();
+  const started = performance.now();
+  let previous = started;
+  let maxGapMs = 0;
+  let samples = 0;
+  const sample = () => {
+    const now = performance.now();
+    maxGapMs = Math.max(maxGapMs, now - previous);
+    previous = now;
+    samples++;
+    for (const [name, value] of Object.entries(load())) {
+      const stats = counts.get(name) ?? { sum: 0, peak: 0, positive: 0 };
+      stats.sum += value;
+      stats.peak = Math.max(stats.peak, value);
+      if (value > 0) stats.positive++;
+      counts.set(name, stats);
+    }
+  };
+  sample();
+  const timer = setInterval(sample, 10);
+  return {
+    cancel: () => clearInterval(timer),
+    finish(clientMs) {
+      clearInterval(timer);
+      sample();
+      const readings = Object.fromEntries(
+        [...counts].map(([name, { sum, peak, positive }]) => [name, { mean: sum / samples, peak, positive }]),
+      );
+      return { clientMs, observedMs: previous - started, maxGapMs, samples, readings };
+    },
+  };
+}
+
+// Keep the client's clock independent. Mark only the foreground replay, excluding
+// reference preparation and the subsequent publication audit.
+export async function nativeProductBlock(databaseUrl, prefix, origin, fixture, rate, load) {
   const client = new Worker(new URL(import.meta.url), {
     workerData: { kind: 'product-client', databaseUrl, prefix, origin, fixture, rate },
   });
+  let sampler;
   try {
     return await new Promise((resolve, reject) => {
-      client.once('message', resolve);
+      client.on('message', (message) => {
+        if (message.phase === 'start') sampler = sampleListener(load);
+        else if (message.phase === 'finish') {
+          console.info('Product listener', JSON.stringify({ rate, ...sampler.finish(message.elapsedMs) }));
+          sampler = undefined;
+        } else resolve(message);
+      });
       client.once('error', reject);
       client.once('exit', () => reject(new Error('Product client exited without a score')));
     });
   } finally {
+    sampler?.cancel();
     await client.terminate();
   }
 }
@@ -36,7 +80,10 @@ async function measure(pool, prefix, origin, fixture, rate) {
   const before = await readCut(pool, fixture.blockId);
   let report;
   const window = await readAcrossPublication(block.openBook, async () => {
+    parentPort.postMessage({ phase: 'start' });
+    const started = performance.now();
     report = await block.run();
+    parentPort.postMessage({ phase: 'finish', elapsedMs: performance.now() - started });
     // Keep the foreground measurements even if the separate database or Search probes fail.
     const failures = report.rows.flatMap(({ name, error, dispatchedMs, unissued }, index) =>
       error || dispatchedMs === null ? [{ index, name, error: error ?? 'unissued', unissued }] : [],
@@ -46,6 +93,7 @@ async function measure(pool, prefix, origin, fixture, rate) {
       JSON.stringify({
         rate,
         complete: report.complete,
+        occupancy: report.occupancy,
         milestones: report.milestones,
         scopes: report.wikiViews,
         failures,

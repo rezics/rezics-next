@@ -106,7 +106,7 @@ for (const rate of (offer ?? '0').split(',').map(Number))
             const started = performance.now();
             const module = new URL('../../../../scripts/performance/product-native.mjs', import.meta.url);
             const { nativeProductBlock } = await import(module.href);
-            const observed: Summary = await nativeProductBlock(databaseUrl, prefix, origin, input, rate);
+            const observed: Summary = await nativeProductBlock(databaseUrl, prefix, origin, input, rate, server.load);
             const completed = performance.now();
             const after = await settleJourneyEffects(arm.pool);
             console.info(

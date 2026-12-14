@@ -239,6 +239,18 @@ export function readConfig(env: NodeJS.ProcessEnv): ServerConfig {
 
 type RunningServer = {
   url: URL;
+  /** Instantaneous listener counts, read only by the in-process host. */
+  load(): {
+    requests: number;
+    normal: number;
+    bearer: number;
+    waiting: number;
+    waitingNormal: number;
+    searchNormal: number;
+    searchWaiting: number;
+    dataNonIdle: number;
+    dataWaiting: number;
+  };
   pool: Readonly<{
     totalCount: number;
     idleCount: number;
@@ -611,6 +623,21 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
   let stopping: Promise<void> | undefined;
   const running: RunningServer = {
     url: server.url,
+    load() {
+      const ordinary = admission.running;
+      const search = admission.search?.running;
+      return {
+        requests: activeRequests.size,
+        normal: ordinary.normal + (search?.normal ?? 0),
+        bearer: ordinary.bearer + (search?.bearer ?? 0),
+        waiting: admission.waiting + (admission.search?.waiting ?? 0),
+        waitingNormal: admission.waitingNormal + (admission.search?.waitingNormal ?? 0),
+        searchNormal: search?.normal ?? 0,
+        searchWaiting: admission.search?.waiting ?? 0,
+        dataNonIdle: pool.totalCount - pool.idleCount,
+        dataWaiting: pool.waitingCount,
+      };
+    },
     pool: Object.freeze({
       get totalCount() {
         return pool.totalCount;

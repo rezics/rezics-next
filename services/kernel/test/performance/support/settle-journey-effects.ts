@@ -1,4 +1,5 @@
 import type { Pool, QueryResultRow } from 'pg';
+import { WORK_QUEUE_NAMES } from '../../../src/work/contract/vocabulary.ts';
 import { queryCommunityDatabase } from '../../community/community-driver.ts';
 
 // Only the effects and links cursors and their user work must drain between phases.
@@ -28,7 +29,19 @@ export async function settleJourneyEffects(pool?: Pool) {
     count(*) FILTER (WHERE status IN ('ERROR','MAX_RECOVERY_ATTEMPTS_EXCEEDED','CANCELLED'))::integer AS failed
     FROM outstanding`);
     if (status && !status.failed && !status.behind && !status.pending) return status;
-    if (status?.failed || Date.now() >= until) throw new Error(`Unsettled journey work ${JSON.stringify(status)}`);
+    if (status?.failed || Date.now() >= until) {
+      // Sample once on failure only. Never report workflow keys, inputs or error payloads.
+      const queues = await query<{ queue_name: string | null; status: string; jobs: number }>(
+        `SELECT queue_name, status, count(*)::integer AS jobs FROM dbos.workflow_status
+         WHERE status <> 'SUCCESS' GROUP BY queue_name, status ORDER BY jobs DESC LIMIT 32`,
+      );
+      const sample = queues.map(({ queue_name, status, jobs }) => ({
+        queue: WORK_QUEUE_NAMES.find((name) => name === queue_name) ?? 'other',
+        status,
+        jobs,
+      }));
+      throw new Error(`Unsettled journey work ${JSON.stringify({ ...status, sample })}`);
+    }
     await Bun.sleep(100);
   }
 }

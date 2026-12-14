@@ -3,7 +3,11 @@ import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { closeSync, openSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { documentVersion, normalizeDocument, serializeDocument } from '@rezics/document';
-import { replayJourneys, scoreJourneys } from '../../services/kernel/test/performance/support/scheduled-journeys.ts';
+import {
+  clientOccupancy,
+  replayJourneys,
+  scoreJourneys,
+} from '../../services/kernel/test/performance/support/scheduled-journeys.ts';
 import { productArrivals } from './arrival-budget.js';
 import {
   bookJourneyEvidenceText,
@@ -330,7 +334,8 @@ async function executeBlock(rate, visits, evidence, overviews) {
   const wikiViews = scoreJourneys(
     evidence.wikiVisits.map(({ index, scope }) => ({ ...rows[index], name: scope, budgetMs: wikiBudgetMs })),
   );
-  return { rate, ...scoreProductBlock(rows, stages), rows, stages, wikiViews, ...evidence };
+  const occupancy = clientOccupancy(rows, (1000 * plan.length) / rate);
+  return { rate, ...scoreProductBlock(rows, stages), occupancy, rows, stages, wikiViews, ...evidence };
 }
 
 // A failed continuation loses the complete journey while preserving a verified first page.

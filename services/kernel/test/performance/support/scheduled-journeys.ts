@@ -14,6 +14,7 @@ export type Observation = {
   completedMs: number | null;
   error?: string;
   unissued?: 'concurrency' | 'window' | 'both';
+  occupiedBy?: readonly string[];
 };
 
 function percentiles(sorted: number[], trials: number) {
@@ -67,6 +68,49 @@ export function scoreJourneys(rows: readonly Observation[]) {
   );
 }
 
+/** Client actions can include several requests. Never charge their elapsed time as server permit time. */
+export function clientOccupancy(rows: readonly Observation[], windowMs: number) {
+  if (!Number.isFinite(windowMs) || windowMs <= 0) throw new RangeError('Invalid offer window');
+  const lanes = new Map<string, { slotMs: number; tailMs: number; atFull: number }>();
+  function lane(name: string) {
+    const current = lanes.get(name);
+    if (current) return current;
+    const next = { slotMs: 0, tailMs: 0, atFull: 0 };
+    lanes.set(name, next);
+    return next;
+  }
+  let full = 0;
+  let unfinished = 0;
+  let slotMs = 0;
+  let tailMs = 0;
+  for (const row of rows) {
+    const group = lane(row.name);
+    if (row.occupiedBy) {
+      full++;
+      for (const name of row.occupiedBy) lane(name).atFull++;
+    }
+    if (row.dispatchedMs === null) continue;
+    // An unresolved action supplies a lower bound through the end of the offer.
+    if (row.completedMs === null) unfinished++;
+    const end = row.completedMs ?? windowMs;
+    const inside = Math.max(0, Math.min(windowMs, end) - row.dispatchedMs);
+    const tail = Math.max(0, end - Math.max(windowMs, row.dispatchedMs));
+    group.slotMs += inside;
+    group.tailMs += tail;
+    slotMs += inside;
+    tailMs += tail;
+  }
+  return {
+    windowMs,
+    meanActive: slotMs / windowMs,
+    slotMs,
+    tailMs,
+    full,
+    unfinished,
+    lanes: Object.fromEntries(lanes),
+  };
+}
+
 /** Dispatch independently of response time. Do not catch up with a burst after a blocked event loop. */
 export async function replayJourneys(
   plan: readonly Journey[],
@@ -77,7 +121,7 @@ export async function replayJourneys(
   const arrivals = plan.toSorted((a, b) => a.dueMs - b.dueMs);
   const started = timer.now();
   const now = () => timer.now() - started;
-  const pending = new Set<Promise<void>>();
+  const pending = new Map<Promise<void>, string>();
   const rows: Observation[] = [];
   for (const { name, dueMs, budgetMs, run } of arrivals) {
     const row: Observation = { name, dueMs, budgetMs, dispatchedMs: null, completedMs: null };
@@ -88,6 +132,7 @@ export async function replayJourneys(
     const missed = issued >= dueMs + dispatchWindowMs;
     if (full || missed) {
       row.unissued = full && missed ? 'both' : full ? 'concurrency' : 'window';
+      if (full) row.occupiedBy = [...pending.values()];
       continue;
     }
     row.dispatchedMs = issued;
@@ -100,8 +145,8 @@ export async function replayJourneys(
         row.completedMs = now();
       }
     })().finally(() => pending.delete(result));
-    pending.add(result);
+    pending.set(result, name);
   }
-  await Promise.all(pending);
+  await Promise.all(pending.keys());
   return rows;
 }
