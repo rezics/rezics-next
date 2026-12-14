@@ -1340,6 +1340,49 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     expect(queries('stock_book_rank_disclosure_v1')).toHaveLength(1);
     expect(queries('search_discovery_book_rank_delta_v6')).toHaveLength(0);
     expect(queries('search_discovery_book_rank_delta_scoped_v3')).toHaveLength(0);
+    // The only stock roster has already sealed. These three later visitors
+    // cannot join its disclosure. Wait for its real Next on this listener,
+    // then prove each new First against that completed pair.
+    const firstClosing = { reached: Promise.withResolvers<void>(), released: Promise.withResolvers<void>() };
+    pauseFinal = firstClosing;
+    const from = observations.length;
+    const issuing = send(1, undefined, 'distinct', receiver);
+    let arrivals: Promise<Awaited<ReturnType<typeof send>>[]>;
+    try {
+      await reach(firstClosing.reached.promise, 'No cold First closing read', 2_000);
+      arrivals = Promise.all(Array.from({ length: 3 }, () => send(1, undefined, 'distinct', receiver)));
+      await Bun.sleep(50);
+    } finally {
+      firstClosing.released.resolve();
+    }
+    const issued = await issuing;
+    const firstIssued = page(issued, selected.generation);
+    const published = await send(1, firstIssued.next!, 'distinct', receiver);
+    const lateReaders = await arrivals;
+    expect(published.response.status, published.detail).toBe(200);
+    expect(published.body.bookDisclosureChecked).toBeTrue();
+    expect(published.body.next).toBeNull();
+    exactHits(
+      [...firstIssued.hits, ...published.body.hits!],
+      withNewBook.filter((id) => id !== edge.id),
+    );
+    for (const lateReader of lateReaders) {
+      expect(lateReader.response.status, lateReader.detail).toBe(200);
+      expect(lateReader.body.bookDisclosureChecked).toBeTrue();
+      expect(lateReader.body.hits).toEqual(firstIssued.hits);
+      expect(lateReader.body.as_of).toBe(issued.body.as_of);
+      expect(lateReader.body.next).toEqual(expect.any(String));
+    }
+    expect(new Set([firstIssued.next, ...lateReaders.map(({ body }) => body.next)]).size).toBe(4);
+    const burst = observations.slice(from).map(({ observation }) => observation);
+    expect(burst.filter((o) => o.result === 'pit_opened')).toHaveLength(1);
+    expect(burst.filter((o) => o.result === 'session_sealed')).toHaveLength(1);
+    expect(burst.filter((o) => o.result === 'session_reused' && o.rankRole === 'first')).toHaveLength(3);
+    expect(burst.filter((o) => o.stage === 'final' && o.result === 'finished')).toHaveLength(5);
+    const lateNext = await send(1, lateReaders[0]!.body.next!, 'distinct', receiver);
+    expect(page(lateNext, selected.generation).hits).toEqual(published.body.hits!);
+    expect(lateNext.body.as_of).toBe(issued.body.as_of);
+    expect(lateNext.serving.some((o) => o.result === 'session_reused' && o.rankRole === 'next')).toBeTrue();
     // Preserve the actual OpenSearch order across non-identical titles.
     const distinctStarted = performance.now();
     const distinctFirst = await send(1, undefined, 'distinct');
@@ -1379,12 +1422,37 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       concurrent.detail,
     ).toBeTrue();
     expect(concurrent.body.as_of).toBe(distinctFirst.body.as_of);
-    const renewed = await send(1, renewalFirst.next!, 'distinct');
+    // The queued First sees the old entry on arrival, then gets the
+    // only permit after this real continuation has published the new one.
+    const atRenewal = {
+      reached: Promise.withResolvers<void>(),
+      released: Promise.withResolvers<void>(),
+      statement: 'stock_book_rank_opening_v2',
+    };
+    pauseOpening = atRenewal;
+    const replacing = send(1, renewalFirst.next!, 'distinct');
+    let queuedFirst: ReturnType<typeof send>;
+    try {
+      await reach(atRenewal.reached.promise, 'Missing replacement Next opening', 2_000);
+      queuedFirst = send(1, undefined, 'distinct');
+      await Bun.sleep(35);
+    } finally {
+      atRenewal.released.resolve();
+    }
+    const renewed = await replacing;
     expect(page(renewed, selected.generation).hits).toEqual(otherTitle.hits);
     expect(
       renewed.serving.some(({ result }) => result === 'session_sealed'),
       renewed.detail,
     ).toBeTrue();
+    const admitted = await queuedFirst;
+    expect(admitted.response.status, admitted.detail).toBe(200);
+    expect(admitted.body.bookDisclosureChecked).toBeTrue();
+    expect(admitted.body.hits).toEqual(firstTitle.hits);
+    expect(admitted.body.as_of).toBe(renewal.body.as_of);
+    expect(admitted.body.next).toEqual(expect.any(String));
+    expect(admitted.serving.some((o) => o.result === 'pit_opened')).toBeFalse();
+    expect(admitted.serving.some((o) => o.result === 'session_reused' && o.rankRole === 'first')).toBeTrue();
     const latest = await send(1, undefined, 'distinct');
     expect(page(latest, selected.generation).hits).toEqual(firstTitle.hits);
     expect(

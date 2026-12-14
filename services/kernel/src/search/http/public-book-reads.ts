@@ -45,7 +45,7 @@ export function createPublicBookReads<Prepared, Page>(
   type Lane = { current?: Roster; running: number };
   const queues = new WeakMap<Admission, WeakMap<object, Lane>>();
 
-  async function serve(admission: Admission, permit: AdmissionYield, key: object, members: Member[]) {
+  async function serve(admission: Admission, permit: AdmissionYield, key: object | undefined, members: Member[]) {
     const live = (m: Member) => !m.settled && !m.job.signal?.aborted && m.job.deadline > Date.now();
     const each = async (m: Member, work: () => Promise<void>) => {
       if (m.settled) return;
@@ -56,11 +56,15 @@ export function createPublicBookReads<Prepared, Page>(
         m.answer.reject(error);
       }
     };
-    // Re-select after actual admission and authenticate every signed Next.
+    // A First can select a replacement of the same request published during
+    // admission. Freeze that actual slot for the roster. A Next is always
+    // pinned to the original credit and must authenticate the signed state.
     for (const m of members)
       await each(m, async () => {
         const selected = await m.select();
-        if (selected?.key === key) m.selected = selected;
+        if (!selected) return;
+        key ??= selected.key;
+        if (selected.key === key) m.selected = selected;
       });
     const ready = members.filter((m) => live(m) && m.selected);
     if (ready.length) {
@@ -174,7 +178,7 @@ export function createPublicBookReads<Prepared, Page>(
               });
             seal();
             for (const m of roster.members) m.release?.();
-            await serve(admission, permit, key, roster.members);
+            await serve(admission, permit, next ? key : undefined, roster.members);
           },
           next ? 'continuation' : 'entry',
         )

@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { AuthoritativeTime } from '../../src/command/command.ts';
 import type { AccessClient } from '../../src/request/access.ts';
+import { createPublicBookIssuers } from '../../src/search/http/public-book-issuers.ts';
 import { Admission } from '../../src/http/admission.ts';
 import { ProblemError } from '../../src/http/problem-error.ts';
 import {
@@ -609,4 +610,54 @@ test('an unacknowledged Book FINAL sends its peer through independent admission'
     { status: 'fulfilled', value: 'independent' },
   ]);
   expect(peerPreparations).toBe(2);
+});
+
+test('a cold Book pair funds waiting originals but never a speculative continuation', async () => {
+  const enter = createPublicBookIssuers();
+  const credits = createBookRankContinuations();
+  const admission = new Admission({ permits: 1, reserved: 1, queue: 4 });
+  const job = { deadline: Date.now() + 2_000 };
+  const first = enter(admission, 'same', job);
+  const other = enter(admission, 'other', job);
+  if (!first || !('issue' in first) || !other || !('issue' in other)) throw new Error('Missing stock issuers');
+
+  const controller = new AbortController();
+  const cancelled = enter(admission, 'same', { ...job, signal: controller.signal });
+  const waiting = enter(admission, 'same', job);
+  if (!cancelled || !('wait' in cancelled) || !waiting || !('wait' in waiting))
+    throw new Error('Expected waiting originals');
+  expect(enter(admission, 'other', job)).toBeUndefined();
+  expect(admission.waiting).toBe(2);
+  expect(admission.running.normal).toBe(0);
+  controller.abort();
+  await expect(cancelled.wait).rejects.toBe(controller.signal.reason);
+  expect(admission.waiting).toBe(1);
+  const failed = enter(admission, 'other', job);
+  if (!failed || !('wait' in failed)) throw new Error('Expected released seat');
+  other.issue.finished();
+  await failed.wait;
+  expect(admission.waiting).toBe(1);
+
+  credits.issue(admission, 'same', 'issued', undefined, undefined, first.issue.proposed());
+  first.issue.finished();
+  expect(credits.claim(admission, 'different', 'issued')).toBeUndefined();
+  expect(credits.claim(new Admission(), 'same', 'issued')).toBeUndefined();
+  const done = credits.claim(admission, 'same', 'issued')?.pending?.resume();
+  if (!done) throw new Error('Missing native continuation');
+  expect(credits.claim(admission, 'same', 'issued')).toBeUndefined();
+  expect(admission.waiting).toBe(1);
+  done();
+  await waiting.wait;
+  expect(admission.waiting).toBe(0);
+
+  const next = enter(admission, 'same', job);
+  const after = enter(admission, 'same', job);
+  if (!next || !('issue' in next) || !after || !('wait' in after)) throw new Error('No new issuer');
+  done();
+  expect(admission.waiting).toBe(1);
+  next.issue.proposed();
+  next.issue.finished();
+  await after.wait;
+  expect(admission.waiting).toBe(0);
+  expect(admission.running.normal).toBe(0);
 });

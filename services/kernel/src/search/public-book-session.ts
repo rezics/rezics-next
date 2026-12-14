@@ -75,7 +75,7 @@ export type BookSessionCapture = {
   ): void;
   resume(rank: BookRankWindowCursor, hits: readonly DiscoveryEngineHit[], proof: Closure): void;
   close(client: AccessClient, keyword?: string): Promise<void>;
-  finish(page: DiscoveryHttpPage): void;
+  finish(page: DiscoveryHttpPage): 'proposed' | undefined;
 };
 const keyOf = (request: string) => createHash('sha256').update(request).digest('hex');
 const identityOf = (rank: BookRankWindowCursor) =>
@@ -225,7 +225,9 @@ export class PublicBookSessions {
             as_of: page.as_of,
             freshness: { state: page.freshness.state },
           });
-          if (encoded && state)
+          if (
+            encoded &&
+            state &&
             self.starts.set(
               entryKey,
               {
@@ -241,7 +243,9 @@ export class PublicBookSessions {
               },
               encoded,
               { openedAtMs: openedAt.wall },
-            );
+            )
+          )
+            return 'proposed';
           return;
         }
         if (!closing || page.next !== null) return;

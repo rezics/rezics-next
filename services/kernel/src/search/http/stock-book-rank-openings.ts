@@ -9,6 +9,7 @@ import {
   type JobContext,
 } from '../../http/admission.ts';
 import { ProblemError } from '../../http/problem-error.ts';
+import type { BookReturn } from './public-book-issuers.ts';
 import type { AccessClient } from '../../request/access.ts';
 import {
   STOCK_BOOK_RANK_GROUP_LIMIT,
@@ -35,10 +36,17 @@ type Opening<Prepared, Page, GroupOpening> = {
 
 /** A locally delivered rank can fund one immediate continuation's waiting preference. */
 export function createBookRankContinuations() {
-  type Credit = { request: string; expires: number; group?: string; session?: string };
+  type Credit = { request: string; expires: number; group?: string; session?: string; pending?: BookReturn };
   const listeners = new WeakMap<Admission, Map<string, Credit>>();
   return {
-    issue(admission: Admission, request: string, cursor: string, group?: string, session?: string) {
+    issue(
+      admission: Admission,
+      request: string,
+      cursor: string,
+      group?: string,
+      session?: string,
+      pending?: BookReturn,
+    ) {
       const credits = listeners.get(admission) ?? new Map<string, Credit>();
       listeners.set(admission, credits);
       credits.delete(cursor);
@@ -48,6 +56,7 @@ export function createBookRankContinuations() {
         expires: Date.now() + DEFAULT_REQUEST_DEADLINE_MS,
         ...(group && { group }),
         ...(session && { session }),
+        ...(pending && { pending }),
       });
     },
     claim(admission: Admission, request: string, cursor: string) {
@@ -346,12 +355,7 @@ export function createStockBookRankOpenings<Prepared, Page, GroupOpening = true>
     }
   }
 
-  return function open(
-    key: string,
-    admission: Admission,
-    job: JobContext,
-    opening: Opening<Prepared, Page, GroupOpening>,
-  ) {
+  function open(key: string, admission: Admission, job: JobContext, opening: Opening<Prepared, Page, GroupOpening>) {
     requireLiveJob(job);
     const queue = queues.get(admission) ?? new Map<string, Group>();
     queues.set(admission, queue);
@@ -400,5 +404,8 @@ export function createStockBookRankOpenings<Prepared, Page, GroupOpening = true>
     }
     if (group.members.length === STOCK_BOOK_RANK_GROUP_LIMIT) close();
     return result;
-  };
+  }
+  return Object.assign(open, {
+    enrolling: (admission: Admission, key: string) => !!queues.get(admission)?.has(key),
+  });
 }
