@@ -7,6 +7,7 @@ import platform from '../../packages/composition/profiles/platform.json' with { 
 import classics from '../../fixtures/literature/classics.json' with { type: 'json' };
 import { characterOverviews } from './character-journey.mjs';
 import { captureBookJourneyFixture } from './book-journey-fixture.mjs';
+import { prepareCapacityReference } from './native-capacity.mjs';
 import {
   bookJourneyCreateStatements,
   bookJourneyEvidenceText,
@@ -167,6 +168,57 @@ test('reference capture follows the exact cursor and freezes the independent Det
     .digest('hex');
   assert.deepEqual(frozen.cases[0].evidenceSha256, { [first]: evidence, [second]: evidence });
   assert(!JSON.stringify(frozen).includes('exact-next'));
+});
+
+test('cold reference expiry is charged and only a full new oracle can start the offer', async () => {
+  const attempts = [];
+  const cursors = [];
+  const replies = [
+    Response.json({ bookDisclosureChecked: true, hits: [hit(first)], next: 'cold' }),
+    new Response(null, { status: 503 }),
+    Response.json({ bookDisclosureChecked: true, hits: [hit(first)], next: 'fresh' }),
+    Response.json({ bookDisclosureChecked: true, hits: [hit(second)], next: null }),
+    Response.json({
+      subject: { id: second, type: 'schema:Book', labels: { en: 'A readable book' } },
+      summary: null,
+      related: {},
+    }),
+  ];
+  const reference = await prepareCapacityReference(
+    'http://reference.test',
+    expected,
+    (key, rows) => attempts.push([key, rows.map(({ status }) => status)]),
+    async (_, options) => {
+      if (options.body) cursors.push(JSON.parse(options.body).cursor);
+      return replies.shift();
+    },
+  );
+  assert.deepEqual(cursors, [undefined, 'cold', undefined, 'fresh']);
+  assert.deepEqual(attempts, [
+    ['reference', [503]],
+    ['reference', [503, 200]],
+  ]);
+  assert(!reference.includes('cold'));
+  for (const [status, limit] of [
+    [503, 2],
+    [500, 1],
+  ]) {
+    let calls = 0;
+    await assert.rejects(
+      () =>
+        prepareCapacityReference(
+          'http://reference.test',
+          expected,
+          () => {},
+          async () => {
+            if (++calls > limit) throw new Error('extra attempt');
+            return new Response(null, { status });
+          },
+        ),
+      /returned HTTP/,
+    );
+    assert.equal(calls, limit);
+  }
 });
 
 test('reference capture cannot bless a different order or a partial Detail representation', async () => {

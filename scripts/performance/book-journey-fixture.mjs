@@ -25,7 +25,12 @@ export async function captureBookJourneyFixture(origin, expected, request = fetc
       signal: AbortSignal.timeout(10_000),
       ...options,
     });
-    if (response.status !== 200) throw new Error(`Reference ${path} returned HTTP ${response.status}`);
+    if (response.status !== 200) {
+      await response.body?.cancel();
+      throw Object.assign(new Error(`Reference ${path} returned HTTP ${response.status}`), {
+        referenceStatus: response.status,
+      });
+    }
     return response;
   };
   const detailIds = expected.detailIds;

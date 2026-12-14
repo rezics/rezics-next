@@ -92,6 +92,25 @@ async function snapshot(pool, capture, fn) {
   }
 }
 
+// The cold listener can expire during compilation. Keep the refusal in the diagnostics and
+// restart the entire oracle once, before the baseline cut. No offered visit gets a retry.
+export async function prepareCapacityReference(origin, expected, record, request) {
+  const attempts = [];
+  for (;;) {
+    const start = Date.now();
+    try {
+      const reference = await captureBookJourneyFixture(origin, expected, request);
+      attempts.push({ status: 200, elapsedMs: Date.now() - start });
+      record('reference', attempts);
+      return JSON.stringify(reference);
+    } catch (error) {
+      attempts.push({ status: error.referenceStatus ?? 0, elapsedMs: Date.now() - start });
+      record('reference', attempts);
+      if (error.referenceStatus !== 503 || attempts.length !== 1) throw error;
+    }
+  }
+}
+
 export async function nativeCapacity({
   root,
   output,
@@ -115,7 +134,7 @@ export async function nativeCapacity({
   const path = join(output, capture);
   mkdirSync(path, { recursive: true, mode: 0o700 });
   const record = (name, data) => writeFileSync(join(path, name + '.json'), JSON.stringify(data), { mode: 0o600 });
-  const reference = priorReference ?? JSON.stringify(await captureBookJourneyFixture(origin, expected));
+  const reference = priorReference ?? (await prepareCapacityReference(origin, expected, record));
   const file = join(scratch, 'books.json');
   writeFileSync(file, reference);
   const reportFile = join(scratch, run + '-issuer.json');
