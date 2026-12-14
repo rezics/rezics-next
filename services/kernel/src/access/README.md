@@ -144,16 +144,15 @@ Its byte bound also includes the independent transport `live` field returned by 
 Scalar and batched consumers use that same projection; SQL `live` independently checks read freshness.
 The native work bound includes both projected fields.
 
-For an unmetered ordinary Post or Thread point read, `permission-discussion-read.sql`
-specializes the same projection when a direct account has an authoritative time,
-no delegated principal, no membership operands, no own-account grant and no Global
-reach. This path does not apply to commands, explicit advice, page authorization,
-compiled checks or classification standing. The resource snapshot still reads the
-direct identity and active-accounts grant predecessors, all applicable role keys and
-the current identity denial. Only an exact Post and buyer at the retained time can
-contribute a Content benefit. Keep the same database deadline, source dependencies,
-policy evaluation, fallback booleans and post-query binding checks. Neither the
-statement name nor an earlier Post supplies evidence for another call.
+An unmetered discussion can probe the direct reader's complete empty inverse with each
+preparation clock. Missing coverage or a nonempty range requires full preparation.
+In a live snapshot, ordinary scoped Realm, Thread and Post checks can use the configured
+clock for the decision instant. SQL checks the deadline. `permission-discussion-read.sql`
+retains identity denial, direct and active-account grants, role keys, policy and binding
+checks for direct points without membership operands, delegation, own-account or Global
+reach. Only the exact Post and buyer at the retained instant can supply a benefit.
+Commands, explicit advice, page authority, compilation and classification standing keep
+their own decisions. No Post or preparation authorizes another.
 
 An unmetered discussion viewer with one Thread and up to 21 Post references can request
 ordinary advice in one statement per resource type. Each statement follows that type's native

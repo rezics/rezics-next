@@ -120,7 +120,7 @@ import type { ActionGrantOperandFacts } from './action-grant-operands.ts';
 const kindOriginalInvocation = new AsyncLocalStorage<boolean>();
 
 const compiledPermissionChecks = new AsyncLocalStorage<'compiled' | 'subject-detail'>();
-const exactReadInverse = new AsyncLocalStorage<true>();
+const exactReadInverse = new AsyncLocalStorage<'detail' | 'discussion'>();
 
 /** Use compiled wire text and codecs. The signed detail reader also prepares its repeated point statement. */
 export function withCompiledPermissionChecks<T>(body: () => T, plan?: 'subject-detail'): T {
@@ -129,7 +129,16 @@ export function withCompiledPermissionChecks<T>(body: () => T, plan?: 'subject-d
 
 /** The caller budgets the exact empty-inverse point and the ordinary nonempty fallback. */
 export function withExactReadInverse<T>(body: () => T): T {
-  return exactReadInverse.run(true, body);
+  return exactReadInverse.run('detail', body);
+}
+
+/** Select a query shape only. Each check still observes its own actor, clock and inverse. */
+export function withDiscussionReadPreparation<T>(body: () => T): T {
+  return exactReadInverse.run('discussion', body);
+}
+
+function discussionAction(action: string) {
+  return action === 'realm:read' || action === 'thread:read' || action === 'post:read';
 }
 
 function readFormula(client: AccessClient, input: Parameters<typeof permissionRead.run>[1]) {
@@ -562,12 +571,27 @@ async function checkPreparedPermission(
         resource.eligibility !== resource.anonymousEligibility)
     )
       return { allowed: false, explicit: false };
-    // Sample one T for the domain verifier and final ACL. With a configured
-    // kernel clock the ordinary anonymous read already has its authoritative T.
-    // PostgreSQL still checks the evidence deadline against its own clock.
+    // Sample one instant for the domain verifier and final ACL. PostgreSQL still
+    // checks the evidence deadline against its own clock.
     const emptySelfRead = facts.emptySelfRead && !compiledPermissionChecks.getStore();
+    // Recheck the live snapshot after awaiting domain eligibility.
+    const discussionRoot = () =>
+      discussionAction(action) &&
+      facts.time === time &&
+      !facts.buyerEvidence &&
+      facts.verifyFloor !== undefined &&
+      isDiscussionReadSnapshot(client);
     const useKernelClock =
       emptySelfRead ||
+      (discussionRoot() &&
+        !facts.work &&
+        !compiledPermissionChecks.getStore() &&
+        facts.scope &&
+        actor.kind === 'account' &&
+        actor.requestedBy === null &&
+        !page &&
+        !includeExplicit &&
+        !hasLiveCommandTransaction(client)) ||
       (facts.anonymous && action.endsWith(':read') && !facts.work && !compiledPermissionChecks.getStore());
     const kernelTime = !time && useKernelClock ? clock?.().toISOString() : undefined;
     const at = time
@@ -652,14 +676,8 @@ async function checkPreparedPermission(
     // supply grant keys. The current snapshot still decides all three grant operands.
     // An ordinary root or Realm sampled its own permission time and verified its
     // floor above. Keep the same instant and check each exact resource separately.
-    const discussionRoot =
-      (action === 'thread:read' || action === 'post:read' || action === 'realm:read') &&
-      facts.time === time &&
-      !facts.buyerEvidence &&
-      facts.verifyFloor !== undefined &&
-      isDiscussionReadSnapshot(client);
     const discussionPoint =
-      (discussionRoot || (time !== undefined && (action === 'post:read' || action === 'thread:read'))) &&
+      (discussionRoot() || (time !== undefined && (action === 'post:read' || action === 'thread:read'))) &&
       actor.kind === 'account' &&
       actor.requestedBy === null &&
       !facts.anonymous &&
@@ -975,7 +993,15 @@ export function createAccess(config: PermissionConfig): NativePermissionAccess {
       // None holds a connection while another partition is consulted.
       const compactSubjectDetail =
         compiledPermissionChecks.getStore() === 'subject-detail' && action === 'subject:read' && !context.work && !time;
-      const boundedRead = exactReadInverse.getStore() && (action === 'collection:read' || action === 'subject:read');
+      const inversePlan = exactReadInverse.getStore();
+      const boundedRead =
+        (inversePlan === 'detail' && (action === 'collection:read' || action === 'subject:read')) ||
+        (inversePlan === 'discussion' &&
+          discussionAction(action) &&
+          !time &&
+          !context.work &&
+          !compiledPermissionChecks.getStore() &&
+          verifyFloor !== undefined);
       const inverseAccount =
         (compactSubjectDetail || boundedRead) &&
         !page &&

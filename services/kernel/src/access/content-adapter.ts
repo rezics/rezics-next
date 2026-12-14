@@ -42,6 +42,8 @@ import { deadlineClient, readNativeAccessTime, within } from './authenticate.ts'
 export type { deadlineClient, readNativeAccessTime, within } from './authenticate.ts';
 import { withDiscussionReadSnapshot } from './discussion-read.ts';
 export type { withDiscussionReadSnapshot } from './discussion-read.ts';
+import { withDiscussionReadPreparation } from './permission.ts';
+export type { withDiscussionReadPreparation } from './permission.ts';
 import { withDeadlineClientOrigin } from './deadline.ts';
 export type { withDeadlineClientOrigin } from './deadline.ts';
 import { accessCommandAttempt, commandAccessContext, requireCommandAdmission } from './command-admission.ts';
@@ -136,6 +138,7 @@ export function createNativeContentAccess(): ContentAccessPort {
     deadlineClient,
     withDeadlineClientOrigin,
     withDiscussionReadSnapshot,
+    withDiscussionReadPreparation,
     durableInitiatorCommitment,
     initializeResourceGrants,
     isActiveKnowledgeAccount,

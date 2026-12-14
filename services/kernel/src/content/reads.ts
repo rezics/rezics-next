@@ -26,6 +26,7 @@ import {
   readAccount,
   readNativeAccessTime,
   withDeadlineClientOrigin,
+  withDiscussionReadPreparation,
   withDiscussionReadSnapshot,
 } from './access-port.ts';
 import { authoritativeTimeValue, releaseOperationalTime } from '../command/command.ts';
@@ -136,7 +137,7 @@ const readingPagePlans = new AsyncLocalStorage<ReadingPagePlan | undefined>();
 export async function withReadingPagePlans<T>(pool: Pool, run: () => Promise<T>): Promise<T> {
   const plan: ReadingPagePlan | undefined = hasQueryAccounting(pool) ? undefined : { documents: new Map() };
   try {
-    return await readingPagePlans.run(plan, run);
+    return await readingPagePlans.run(plan, plan ? () => withDiscussionReadPreparation(run) : run);
   } finally {
     plan?.documents.clear();
   }

@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
 import { AccessUnavailableError } from '../../src/access/unavailable.ts';
+import timeInverse from '../../src/access/permission-time-empty-inverse.sql';
 import counts from '../../src/content/reaction-count-page.sql';
 import chain from '../../src/content/read-chain.sql';
 import slots from '../../src/content/reaction-viewer.sql';
@@ -169,6 +170,12 @@ test('readers can find an edited reply and confirm a vote before a paused relay 
           for (const query of selected)
             expect(query.preparedName).toBe(mounted ? 'content_reading_chain_v1' : undefined);
           const plans = new Map<string, string>();
+          const preparations = trace.records.filter(
+            ({ statement }) => statement === timeInverse.sql || statement === timeInverse['~standard'].query.text,
+          );
+          // The private hydration boundary needs two independent preparations.
+          if (op === 'reading-member') expect(preparations.length).toBeGreaterThanOrEqual(2);
+          else expect(preparations).toHaveLength(0);
           for (const { statement, preparedName } of trace.records) {
             if (!preparedName?.startsWith('content_reading_')) continue;
             expect(mounted).toBe(true);
