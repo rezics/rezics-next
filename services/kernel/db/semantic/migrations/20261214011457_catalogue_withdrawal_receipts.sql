@@ -31,6 +31,7 @@ CREATE TABLE semantic.catalogue_withdrawal (
   target_hash bytea NOT NULL REFERENCES semantic.catalogue_target,
   reduction uuid NOT NULL,
   source_position bigint NOT NULL,
+  delete_token uuid NOT NULL,
   visible_transaction uuid NOT NULL,
   visible_position bigint NOT NULL,
   PRIMARY KEY (bootstrap,home,through_position),
@@ -66,12 +67,17 @@ CREATE FUNCTION semantic.record_catalogue_targets() RETURNS trigger LANGUAGE plp
 DECLARE body jsonb;
 BEGIN
   IF TG_TABLE_NAME='redirect' THEN
-    INSERT INTO semantic.catalogue_target AS t VALUES(sha256(uuid_send(NEW.target)),true,NULL)
+    INSERT INTO semantic.catalogue_target AS t
+      SELECT sha256(uuid_send(NEW.target)),true,NULL
+      WHERE NOT EXISTS (SELECT FROM semantic.catalogue_target
+        WHERE fingerprint=sha256(uuid_send(NEW.target)) AND referenced)
       ON CONFLICT (fingerprint) DO UPDATE SET referenced=true WHERE NOT t.referenced;
   ELSE
     IF TG_TABLE_NAME='candidate' THEN body:=NEW.statement; ELSE body:=NEW.body; END IF;
     INSERT INTO semantic.catalogue_target AS t
-      SELECT key,true,NULL FROM semantic.catalogue_targets(body) key ORDER BY key
+      SELECT key,true,NULL FROM semantic.catalogue_targets(body) key
+      WHERE NOT EXISTS (SELECT FROM semantic.catalogue_target WHERE fingerprint=key AND referenced)
+      ORDER BY key
       ON CONFLICT (fingerprint) DO UPDATE SET referenced=true WHERE NOT t.referenced;
   END IF;
   RETURN NULL;
@@ -86,6 +92,33 @@ ALTER TABLE semantic.fact DISABLE TRIGGER catalogue_fact;
 ALTER TABLE semantic.candidate DISABLE TRIGGER catalogue_candidate;
 ALTER TABLE semantic.redirect DISABLE TRIGGER catalogue_alias;
 
+-- A completed dispatch normally discards its intent and validated bulk item.
+-- Preserve only the consumed token for the exact refresh-visible delete. A
+-- later enrollment or settlement cannot inherit an earlier delete witness.
+ALTER TABLE search.identity_writer ADD COLUMN catalogue_delete_token uuid;
+CREATE FUNCTION search.retain_catalogue_delete() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  NEW.catalogue_delete_token:=NULL;
+  IF TG_OP='UPDATE' AND OLD.writer_token IS NOT NULL AND OLD.dispatch_state='dispatched'
+    AND NEW.dispatch_state='settled' AND NEW.writer_token IS NULL AND NEW.closed_job IS NULL
+    AND (NEW.partition_no,NEW.original_id,NEW.physical_target,NEW.incarnation,NEW.owner_epoch,
+         NEW.writer_transaction_id,NEW.writer_position)=
+        (OLD.partition_no,OLD.original_id,OLD.physical_target,OLD.incarnation,OLD.owner_epoch,
+         OLD.writer_transaction_id,OLD.writer_position)
+    AND NEW.visible_transaction_id=NEW.settled_transaction_id AND NEW.visible_position=NEW.settled_position
+    AND NEW.visible_position>NEW.source_position AND NEW.source_position>=OLD.writer_position
+    AND OLD.relay_intent=NEW.source_position::text||':delete' AND OLD.relay_receipt IS NOT NULL
+    AND OLD.relay_receipt::jsonb->>'op'='delete'
+    AND OLD.relay_receipt::jsonb->>'version'=NEW.source_position::text
+    AND NEW.relay_receipt IS NULL AND NEW.relay_intent IS NULL THEN
+    NEW.catalogue_delete_token:=OLD.writer_token;
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER catalogue_delete BEFORE INSERT OR UPDATE ON search.identity_writer
+  FOR EACH ROW EXECUTE FUNCTION search.retain_catalogue_delete();
+ALTER TABLE search.identity_writer DISABLE TRIGGER catalogue_delete;
+
 -- Install only outside serving. Do not allow an online snapshot to stand in
 -- for references erased or retracted before tracking began.
 CREATE FUNCTION semantic.enable_catalogue_withdrawals() RETURNS void LANGUAGE plpgsql AS $$
@@ -95,6 +128,7 @@ BEGIN
   IF EXISTS (SELECT FROM semantic.fact WHERE kind='statement') OR EXISTS (SELECT FROM semantic.candidate)
     OR EXISTS (SELECT FROM semantic.redirect) OR EXISTS (SELECT FROM search.public_filter_coverage_preparation)
   THEN RAISE EXCEPTION 'Catalogue tracking requires an empty statement and publication store'; END IF;
+  ALTER TABLE search.identity_writer ENABLE ALWAYS TRIGGER catalogue_delete;
   ALTER TABLE semantic.fact ENABLE ALWAYS TRIGGER catalogue_fact;
   ALTER TABLE semantic.candidate ENABLE ALWAYS TRIGGER catalogue_candidate;
   ALTER TABLE semantic.redirect ENABLE ALWAYS TRIGGER catalogue_alias;
@@ -202,6 +236,8 @@ WHERE (SELECT count(*) FROM candidates)=1
     SELECT FROM semantic.catalogue_origin origin WHERE origin.bootstrap=b.bootstrap
       AND NOT semantic.catalogue_origin_current(origin.bootstrap)
   )
+  AND (NOT EXISTS (SELECT FROM semantic.catalogue_withdrawal a WHERE a.bootstrap=b.bootstrap)
+    OR EXISTS (SELECT FROM semantic.catalogue_origin o WHERE o.bootstrap=b.bootstrap))
   AND child.coverage_keys <@ (d.coverage_keys || $5)
 $_$;
 
@@ -278,6 +314,9 @@ WHERE (SELECT count(*) FROM candidates)=1
   AND child.coverage_keys <@ (d.coverage_keys || $5)
 $_$;
 
+DROP TRIGGER catalogue_delete ON search.identity_writer;
+DROP FUNCTION search.retain_catalogue_delete();
+ALTER TABLE search.identity_writer DROP COLUMN catalogue_delete_token;
 DROP TRIGGER catalogue_origin ON search.public_filter_coverage_preparation;
 DROP TRIGGER catalogue_candidate ON semantic.candidate;
 DROP TRIGGER catalogue_fact ON semantic.fact;

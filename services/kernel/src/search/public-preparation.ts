@@ -1,5 +1,5 @@
 import type { Pool } from 'pg';
-import { settleCatalogueWithdrawal } from './catalogue-receiver.ts';
+import { nextCatalogueHome, settleCatalogueWithdrawal } from './catalogue-receiver.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
 import { deadlineFor, withRequestDeadline } from '../request/deadline.ts';
 import type { WorkClient } from '../work/client.ts';
@@ -102,6 +102,8 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
   type PublicationPhase = 'prepare' | 'step' | 'activate';
   const unavailable = new Map<PublicationPhase, string>();
   let recoveringClose = false;
+  let settlingCatalogue = false;
+  let lastCatalogueHome = -1;
   const failures = new Map<PreparationLocator['kind'] | 'close' | 'catalogue', string>();
   const reportFailure = (kind: PreparationLocator['kind'] | 'close' | 'catalogue', error: unknown) => {
     const name = error instanceof Error ? error.name : 'Error';
@@ -508,17 +510,21 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
       if (paused || stopped) return Promise.resolve();
       return track(deadline, async () => {
         await store.due(deadline);
-        if (options.maintainCatalogue && active != null && !paused && !stopped) {
+        if (options.maintainCatalogue && active != null && !paused && !stopped && !settlingCatalogue) {
           const index = subjectIndexName(options.prefix, active);
-          const search = searchWithin(deadline);
-          try {
-            await settleCatalogueWithdrawal(options.pool, search, index, () => indexUuid(search, index), deadline);
+          const until = Math.min(deadline, Date.now() + 2000);
+          settlingCatalogue = true;
+          void track(until, async () => {
+            const home = await nextCatalogueHome(options.pool, index, lastCatalogueHome, until);
+            lastCatalogueHome = home ?? -1;
+            if (home === undefined || stopped || paused) return;
+            await settleCatalogueWithdrawal(options.pool, searchWithin(until), index, home, until);
             failures.delete('catalogue');
-          } catch (error) {
-            // The durable dirty home survives this delivery. Never delay ordinary
-            // indexing or observation cleanup on a missing physical proof.
-            reportFailure('catalogue', error);
-          }
+          })
+            .catch((error) => reportFailure('catalogue', error))
+            .finally(() => {
+              settlingCatalogue = false;
+            });
         }
         if (paused || stopped || recoveringClose) return;
         // Closing can wait for a live reference. Keep that wait off the generation
