@@ -370,6 +370,92 @@ before the planned kill and the expiry case stopped at `source_pending`. Neither
 recovery. A same-owner Library state or label change still needs prompt work on the active generation
 and evidence of progress on the next read. An unavailable response cannot count as retained work.
 
+### Incremental catalogue receiver
+
+**Bound the experiment to one direct withdrawal.** Can unrelated filters share the work of
+repairing the current Subject catalogue after a hide? Keep the five properties above, the
+ordinary writer and the 60-second limit. In
+[freshness recovery](../../../services/kernel/test/search/freshness-recovery-user-cases.test.ts)
+run both healthy public edit cases, the privacy reduction and all four original catalogue
+cases in that order. The two principals must lose access to the old continuation, including
+after convergence. During the pause require refusal on both positive orders, negation and
+continuation for each principal. Check the fresh pages through exhaustion.
+
+At `b4010c23952d1` on A, two of seven passed. The first fresh ID visit succeeded in 468 ms.
+Another keyword visit returned 503. Each later catalogue visit stopped before page one with
+a preparing capture, 823 or 853 input keys and one frontier write.
+
+Enable the [receiver](../../../services/kernel/src/semantic/public-filter-coverage-baseline.md#incremental-catalogue-withdrawal-on-a-new-store)
+only on a fresh fixture with `KERNEL_SEARCH_CATALOGUE_WITHDRAWALS=1`. Add
+`KERNEL_SEARCH_CATALOGUE_RESTART=1` to kill the owned Search worker while the writer is
+paused and include process startup in the recovery clock. The identity, epoch and operation
+of the consumed delete matter even for an empty engine result. Check one new receipt, the
+original bootstrap and publication, a contiguous ACK and fresh keyword reads in both orders.
+
+At `cee069c1c47a9` on C, the restart sequence passed all seven cases. The separate
+projection test also passed. Process startup took 9,962 ms. From the start of restart,
+all four keyword results arrived by 10,945 ms. The writer was visible but the home
+still owed position one. At 20,457 ms the same publication had one verified receipt
+and one ACK. The same four fresh reads finished again by 21,435 ms. Neither set
+captured retained work. Both old continuations remained unusable.
+
+The four later visits all used that publication. Elapsed time covers the actual visit
+through the last page, excluding fixture creation. Input keys and frontier writes come
+from the capture. Candidates are the query meter on the observed opening. These samples
+exclude the full cost of continuation, final disclosure and worker maintenance.
+
+| Filter | Pages | Results | Visit ms | Input keys | Frontier writes | Candidates |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Word count | 1 | 1 | 199 | 356 | 8 | 4 |
+| Light novel and harem | 2 | 3 | 634 | 402 | 8 | 17 |
+| Word count, form and keyword | 1 | 1 | 178 | 356 | 8 | 4 |
+| Vegetarian and cooking time | 2 | 4 | 416 | 360 | 8 | 11 |
+
+Those four captures charged 1,474 inputs and 32 frontier writes. The failed control
+charged 3,352 inputs and four writes before producing any page. The outcomes and hosts
+differ. No throughput ratio follows. A capture total of eight cannot qualify the one-write
+[step allowance](../../../services/kernel/src/search/public-filter-consumer-contract.md#bounded-repair-status-and-ownership).
+Attribute those writes to individual steps before drawing a per-step conclusion.
+
+On A, six of seven cases passed in the combined run at the same revision. A positive
+name-ordered page returned 503 before the hide. The four complete catalogue visits in
+that run establish only clean behavior. All three projection checks and four custody
+checks passed, including expiry and release of retained work under their own fixtures.
+The same seven cases alone on A also passed six, failing at the same precondition.
+
+At `b871ec167661c` the fixture traced the initial page without changing serving code
+or retrying the request. All seven cases passed on A with ordinary resumption. The first
+four keyword results completed by 2,122 ms. The receiver settled once at 11,422 ms.
+The second set completed by 12,560 ms. All four catalogue visits used the original
+publication, with the same capture counts as C. The initial 503 remains unexplained.
+These timings are individual observations. They do not isolate the cost of a restart.
+
+With both experiment settings absent, C passed zero of three at the original
+`1cbaeb3ede251` and zero of three at `cee069c1c47a9`. The word-count and tag cases
+returned 503 on the first filtered search before the edit. The 71-Subject sparse
+case missed its 60-second bound. This control reproduces the existing availability
+gap. It offers no evidence about post-edit freshness or post-hide recovery.
+
+The worker kill precedes replay. It does not cover a kill during receipt commit, an
+expired original publication during the check or the explicit short retention case.
+
+**Keep the proof for evaluation. Stop this scheduling design as a capacity proposal.** A
+successful deletion needs three additional engine calls and two evaluations of the same
+home's evidence, plus the scheduling read, locked authority check and receipt transaction.
+One direct withdrawal then serves all attached filters. Each retains its own preparation,
+authorization, predicate and continuation work. Count membership tracking on the write path
+and index probes on the read path. For one billion distinct targets, the 32-byte fingerprints
+alone take 29.8 GiB before tuple headers, indexes, receipts or replication. Repeated references
+to the same historical target share one entry.
+
+At the [default discovery interval](../../../services/kernel/src/search/runner.ts), one
+worker on the periodic timer alone can attempt at most 12 records per minute before turn
+time, retries and blocked homes. Returning to the same home also costs a wraparound seek.
+A burst of 13 even across separate homes cannot rely on a 60-second periodic drain.
+One clean withdrawal provides no sustained load estimate. The next design needs bounded
+event-driven delivery, proof for affected referrers and retirement of retained membership
+before a mixed trial. Keep tracking and additional properties off by default.
+
 ## Decisions after the trials
 
 * **Stop the fixed 8/24 split as a capacity proposal.** Keep the shared default. The split fails even
