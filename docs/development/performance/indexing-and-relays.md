@@ -674,6 +674,43 @@ Worker checkout/hold from 7.526/10.953 to 8.019/11.785 ms. WAL fell from 4.30 to
 MiB/s with fewer commits. The shared-write conflict is real. Removing it did not increase
 useful mixed capacity in this comparison, and the separate-writer migration was withheld.
 
+### Sharing change capture across independent schedulers
+
+Retain the [current intake](../../../services/kernel/src/events/change-page.ts).
+The trial let independent receiving schedules share one bounded log read on the same
+worker turn. A passive tail of one to three homes could join a read for an overlapping
+home. Each receiver retained its own grant, pending checks and checkpoint comparison.
+The trial kept the limits of 64 consumer/home pairs, 32 homes and eight positions per
+home. It added no collection delay.
+
+On B, one listener served 20-second offers with ordinary publishers and durable writes.
+The candidate worker also counted how the previous code would have packed the same
+offers on each actual turn. The counts below cover the nearest worker samples through
+drain. The old packing sends short tails to ordinary delivery outside the shared read.
+
+| Offer/s | Shared reads, old → trial | Home visits in those reads, old → trial | Short tails, homes advanced / offered to shared reads |
+| --- | ---: | ---: | ---: |
+| 15 Create | 436 → 419 | 3,229 → 3,073 | 179 / 442 |
+| 105 Create | 664 → 633 | 15,015 → 14,392 | 18 / 23 |
+| 1,000 mixed | 342 → 365 | 3,773 → 3,566 | 297 / 518 |
+
+Separate native runs on `cde03e89eec0a` and the trial on `5312bafcb0ef1` served
+22.4 and 38.15 timely Creates/s at 105 offered. They committed 466 and 780 Books.
+Scalar reads rose from 4.31 to 4.79 per committed Book. All shared, scalar and granted
+cohort reads accounted for 3.50 of 120.23 and 2.20 of 73.29 ms of top-level PostgreSQL
+planning and execution per Book. These are elapsed times. The unmodified post-apply
+checkpoint statements alone moved from 10.61 to 7.39 ms.
+
+Mixed throughput rose from 232.1 to 718.3/s, including 1.75 and 13.5 timely Creates/s.
+Both runs drained and confirmed both indexes within 15 seconds. The trial missed the
+Ranking, Create and mixed gates. At 105/s the same-turn comparison removed only 4.15%
+of shared home visits, and all intake reads together occupied about 3% of statement
+time. Timing, load and the committed populations varied between runs. The observed
+work reduction cannot explain the throughput difference. Reject the additional scheduling
+logic.
+[Trial counters and method](../../../.temp/owner-bounds-01a26c5e/isolation/intakeB/README.md) ·
+[Native comparison](../../../.temp/owner-bounds-01a26c5e/isolation/intakeB/summary.txt)
+
 ## Subject generation enumeration
 
 During the physical index pass, the Subject publisher uses each composite bucket's ID, physical
