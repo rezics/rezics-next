@@ -142,18 +142,27 @@ export const HISTORY_SELECTED_LOCAL_CONTROL = Object.freeze({
   pending: originalControlWork(1, 1, 1, 0),
 });
 
+// These attempts end before any child runs. The once-only admission, entry
+// debit and external dispatch remain outside this serializable selection.
+export const HISTORY_SELECTION_ATTEMPTS = 3;
 export const HISTORY_ORIGINAL_LOCAL_ALLOWANCE = sumOriginalControl(
   HISTORY_ORIGINAL_SELECTION,
   HISTORY_ORIGINAL_VALIDATION,
   HISTORY_ORIGINAL_SETTLEMENT,
-  ...Object.values(HISTORY_SELECTED_LOCAL_CONTROL),
+  scaleOriginalControl(
+    sumOriginalControl(...Object.values(HISTORY_SELECTED_LOCAL_CONTROL)),
+    HISTORY_SELECTION_ATTEMPTS,
+  ),
 );
 
 export const HISTORY_ORIGINAL_TRANSFER_CONTROL = Object.freeze({
   discoveryControls: originalControlWork(0, 0, 5, 0),
   allocationInsert: originalControlWork(3, 3, 3, 4096),
   entryBarrier: originalControlWork(1, 1, 1, 128, 1),
-  progress: sumOriginalControl(originalControlWork(1, 1, 1, 2048, 1), originalControlWork(2, 2, 1, 64)),
+  progress: scaleOriginalControl(
+    sumOriginalControl(originalControlWork(1, 1, 1, 2048, 1), originalControlWork(2, 2, 1, 64)),
+    HISTORY_SELECTION_ATTEMPTS,
+  ),
   settlementAllocation: originalControlWork(1, 1, 1, 2048, 1),
   grant: sumOriginalControl(
     ORIGINAL_NATIVE_CONTROL,

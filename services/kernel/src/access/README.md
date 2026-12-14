@@ -5323,6 +5323,13 @@ advanced in one commit. Settlement compares that recorded successor to the curre
 scheduling lease. A failed dispatch with no recorded successor still consumes its original allocation.
 Workflow completion does not establish physical custody.
 
+The local History selection prepays up to three serializable attempts, including the progress
+write and rollback. Only a server-confirmed serialization failure or deadlock, followed by a
+completed rollback, can start another attempt. Each validates the locked position, registry,
+barrier and original deadline anew on the same checkout. One durable entry funds that loop.
+No new job selection, lease, debit, child callback, SDK operation or settlement can run inside
+the retry. An uncertain commit still requires native progress evidence.
+
 Access uses History's public application and contract entries for identity-unit admission, source inventory and
 receiving vocabulary. The native History adapter binds Access producer and receiver capabilities in
 `composition/history.ts`; the shared runtime defaults, server, worker and the explicit preload hook install that binding before a History facade
