@@ -138,6 +138,17 @@ zero native commands or Rating coverage rows. A first Subject write advances the
 index. Deleting the last Subject advances it again. A generation-1 announcement from an older sender also
 remains recoverable.
 
+The installed worker can close an unscored home while its system command holds the announcing
+population row. Rating probes one rank by the partition prefix. An empty probe admits the ordinary
+rebuild function with a one-key limit. It must consume zero keys and certify this exact generation.
+Every inserted or updated rank takes a conflicting population lock and copies the current Subject key.
+The coverage row, both Semantic watermarks and one delivered event commit together. A bad witness
+rolls back the command, leaving the same pending counter for recovery. The authored command does no
+extra work. This saves the separate announcement envelope, Content workflow and receiving command.
+Budget the prefix seek, one zero-key rebuild and one acknowledgement update per eligible home,
+with at most 32 homes per scan. A populated home pays the probe and retains the ordinary delivery
+and continuation. A supplied receiver keeps the separate delivery without a probe.
+
 Each receiving command commits one page. A full page emits a durable continuation with the original notification.
 A terminal page verifies coverage for the locked current generation and advances Semantic's delivery watermark
 for the original generation in the same transaction. A later notification can acknowledge a newer generation.

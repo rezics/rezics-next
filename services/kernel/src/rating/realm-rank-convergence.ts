@@ -6,6 +6,17 @@ import { partitionOf, routeOf } from '../route/route.ts';
 import { drainErasedFigureTargets } from './public-figure.ts';
 import { STANDARD_QUESTION_ID } from './standard-question.ts';
 
+/** Called under the announcing command's population lock. New and updated
+ * scores must take a conflicting lock before copying any canonical key.
+ * A nonempty home keeps its independent, resumable rebuild. */
+export async function coverEmptyRealmRankCanonicalOrder(tx: CommandTransaction, { partition }: { partition: number }) {
+  const current = await tx.query('SELECT 1 FROM rating.realm_rank WHERE partition_no=$1 LIMIT 1', [partition]);
+  if (current.rows.length) return;
+  const page = await rebuildRealmRankCanonicalOrder(tx, { partition, limit: 1 });
+  if (page.consumed !== 0 || !page.complete) throw new Error('Realm rank population changed during empty coverage');
+  return page;
+}
+
 /** One background page inside the existing command for this Subject home.
  * The command owns receipt/replay and durable resumption until complete. A committed Semantic
  * canonical-generation change starts a new pass; request readers never perform this repair.

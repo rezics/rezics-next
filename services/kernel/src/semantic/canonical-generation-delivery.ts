@@ -34,6 +34,12 @@ export type CanonicalGenerationReceiver = (
   }>
 >;
 
+/** Only the installed receiver may close an empty projection in the source command. */
+export type EmptyCanonicalReceiver = (
+  tx: CommandTransaction,
+  generation: CanonicalGenerationDelivery,
+) => Promise<Awaited<ReturnType<CanonicalGenerationReceiver>> | undefined>;
+
 const maximumSerial = 9223372036854775807n;
 function validGeneration(value: unknown): value is string {
   return typeof value === 'string' && /^[1-9][0-9]{0,18}$/.test(value) && BigInt(value) <= maximumSerial;
@@ -133,20 +139,22 @@ export async function canonicalGenerationAnnouncement(
   return row ? [{ type: CANONICAL_GENERATION_COMMITTED, data: { partition, generation: row.generation } }] : [];
 }
 
-/** Source-only recovery entry. Each emitted notification uses runCommand's real home envelope.
+/** Each emitted notification uses runCommand's real home envelope.
  * The generation is re-read under that command; a sequence increment or an old event cannot
  * supply it. The native log retains the keyset continuation, so there is no second cursor table.
  * Replays may coalesce to a newer generation, but never reset Rating's existing rebuild cursor.
  *
  * The source emits at most 32 native homes per turn before handing off the next page.
  * This bounds how many relay homes a single recovery wake can place ahead of ordinary traffic.
- * Literal page cost: one <=32-row inventory seek, <=32 single-home commands (one keyed
- * conditional counter update each), and at most one continuation command. Independent
+ * One <=32-row inventory seek, <=32 single-home commands and at most one continuation.
+ * An installed empty receiver adds one rank prefix check per announcement. On absence,
+ * charge its zero-key rebuild and acknowledgement inside the same command. Independent
  * home commands run in groups of four, and the continuation waits for the entire page.
  */
 export async function resumeCanonicalGenerationDelivery(
   pool: Pool,
   input: CanonicalGenerationPageRequest = { after: null, limit: CANONICAL_GENERATION_PAGE_SIZE },
+  coverEmpty?: EmptyCanonicalReceiver,
 ): Promise<void> {
   const request = copyPage(input);
   const page = await readCanonicalGenerationDeliveryPage(
@@ -157,6 +165,31 @@ export async function resumeCanonicalGenerationDelivery(
   const announce = (home: CanonicalGenerationDelivery) =>
     runCommand(pool, { partition: home.partition }, async (tx) => {
       const events = await canonicalGenerationAnnouncement(tx, home.partition, request.unannouncedOnly === true);
+      const notice = events[0];
+      if (notice && coverEmpty) {
+        const { partition, generation } = notice.data;
+        const proof = await coverEmpty(tx, { partition, generation });
+        if (proof !== undefined) {
+          if (
+            proof.partition !== partition ||
+            proof.canonicalGeneration !== generation ||
+            !validGeneration(proof.revision) ||
+            proof.complete !== true
+          ) {
+            throw new Error('Invalid empty canonical generation witness');
+          }
+          // The population row is locked by the announcement. Either both owners commit
+          // or the original pending counter remains available for recovery.
+          const ack = await tx.query(
+            `UPDATE semantic.partition_subjects SET canonical_delivered_generation=$2
+             WHERE partition_no=$1 AND canonical_announced_generation=$2 AND canonical_generation=$2
+               AND canonical_delivered_generation<$2`,
+            [partition, generation],
+          );
+          if (ack.rowCount !== 1) throw new Error('Canonical generation changed before acknowledgement');
+          return { value: null, events: [{ type: CANONICAL_GENERATION_DELIVERED, data: notice.data }] };
+        }
+      }
       return events.length ? { value: null, events } : noEffect(null);
     });
   const concurrency = Math.min(CANONICAL_GENERATION_SOURCE_CONCURRENCY, Math.max(1, (pool.options.max ?? 10) - 1));
@@ -227,7 +260,7 @@ export async function deliverCanonicalGenerationEvent(
  * Mechanical delivery/locator events are excluded to avoid a notification feedback loop.
  * Startup always revisits the retained counters, recovering missing or exhausted deliveries.
  */
-export function createCanonicalGenerationWakeEffect(pool: Pool): Effect {
+export function createCanonicalGenerationWakeEffect(pool: Pool, coverEmpty?: EmptyCanonicalReceiver): Effect {
   const types = [
     CANONICAL_GENERATION_CONTINUATION,
     ...Object.keys(SEMANTIC_EVENTS).filter(
@@ -249,11 +282,15 @@ export function createCanonicalGenerationWakeEffect(pool: Pool): Effect {
     if (pending) return pending;
     pending = tail.then(() => {
       pending = undefined;
-      return resumeCanonicalGenerationDelivery(pool, {
-        after: null,
-        limit: CANONICAL_GENERATION_PAGE_SIZE,
-        unannouncedOnly: true,
-      });
+      return resumeCanonicalGenerationDelivery(
+        pool,
+        {
+          after: null,
+          limit: CANONICAL_GENERATION_PAGE_SIZE,
+          unannouncedOnly: true,
+        },
+        coverEmpty,
+      );
     });
     // Each SDK step receives its own scan's failure. The next turn can still run.
     tail = pending.catch(() => {});
@@ -269,7 +306,7 @@ export function createCanonicalGenerationWakeEffect(pool: Pool): Effect {
       if (event.type === CANONICAL_GENERATION_CONTINUATION) {
         if (!('data' in event) || !Value.Check(SEMANTIC_EVENTS[CANONICAL_GENERATION_CONTINUATION], event.data))
           throw new TypeError('Invalid canonical generation continuation');
-        await resumeCanonicalGenerationDelivery(pool, event.data as CanonicalGenerationPageRequest);
+        await resumeCanonicalGenerationDelivery(pool, event.data as CanonicalGenerationPageRequest, coverEmpty);
       } else {
         if (!types.includes(event.type)) throw new TypeError('Unexpected canonical generation wake');
         await requestScan();

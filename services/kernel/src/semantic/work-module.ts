@@ -49,6 +49,7 @@ import { providerReviewProjection, registerProviderReviewWork } from './provider
 import {
   createCanonicalGenerationWakeEffect,
   resumeCanonicalGenerationDelivery,
+  type EmptyCanonicalReceiver,
 } from './canonical-generation-delivery.ts';
 
 // Content binds the native canonical rebuild into its declared effects.
@@ -101,6 +102,7 @@ function installedDomain(composed: IdentityEpochParticipantPorts<Pool> | NativeS
 export function createSemanticWorkModule(
   composeParticipants: SemanticDomainComposer,
   composeSearchNativePorts?: SearchNativePortsComposer,
+  coverEmpty?: EmptyCanonicalReceiver,
 ): WorkModule {
   return {
     name: 'semantic',
@@ -141,7 +143,7 @@ export function createSemanticWorkModule(
       const wakeBootstrap = () => runIdentityEpochBootstrapBatch(context.pool);
       context.addEffects([
         createBookCardPublicationEffect(binding, bookCardEvidence),
-        createCanonicalGenerationWakeEffect(context.pool),
+        createCanonicalGenerationWakeEffect(context.pool, coverEmpty),
         contextDirectoryEffect(context.pool, context.clock),
         createSemanticErasureEffect(context.pool),
         createSemanticLocatorEffect(context.pool),
@@ -192,7 +194,7 @@ export function createSemanticWorkModule(
         },
       ]);
       context.addService(async () => {
-        await resumeCanonicalGenerationDelivery(context.pool);
+        await resumeCanonicalGenerationDelivery(context.pool, undefined, coverEmpty);
         await populateContextDirectory(context.pool, context.clock);
         await runCommand(context.pool, { partition: 0 }, async () => ({
           value: null,

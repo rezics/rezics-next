@@ -30,7 +30,7 @@ import { libraryWorkModule } from '../library/work-module.ts';
 import { createSemanticWorkModule, type SemanticDomainComposer } from '../semantic/work-module.ts';
 import { createSearchWorkModule } from '../search/work.ts';
 import { ratingNativeWorkModule } from '../rating/module.ts';
-import { rebuildRealmRankCanonicalOrder } from '../rating/realm-rank-convergence.ts';
+import { coverEmptyRealmRankCanonicalOrder, rebuildRealmRankCanonicalOrder } from '../rating/realm-rank-convergence.ts';
 import { workflowRetentionWorkModule } from '../work/retention.ts';
 import { importsWorkModule } from '../imports/erasure.ts';
 import { composeContentApplication } from './content.ts';
@@ -139,7 +139,11 @@ export function createKernelWorkModules(
     composeNativePorts,
     composeNativeAccess,
   );
-  const semanticWorkModule = createSemanticWorkModule(composeSemantic, composeNativePorts);
+  const semanticWorkModule = createSemanticWorkModule(
+    composeSemantic,
+    composeNativePorts,
+    ambient?.receiveCanonicalGeneration ? undefined : coverEmptyRealmRankCanonicalOrder,
+  );
   const contentWorkModule = contentDeclaration().work(contentWorkAmbient(ambient));
   const community = createCommunityDeclaration(communityAmbient);
   return [

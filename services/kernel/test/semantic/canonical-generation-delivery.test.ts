@@ -13,7 +13,10 @@ import {
   type NativeEffect,
 } from '../../src/events/effects.ts';
 import { projectBatch, type CloudEvent } from '../../src/events/log.ts';
-import { rebuildRealmRankCanonicalOrder } from '../../src/rating/realm-rank-convergence.ts';
+import {
+  coverEmptyRealmRankCanonicalOrder,
+  rebuildRealmRankCanonicalOrder,
+} from '../../src/rating/realm-rank-convergence.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import {
   CANONICAL_GENERATION_PAGE_SIZE,
@@ -430,7 +433,8 @@ test('default Content dispatch requires a complete native rebuild before acknowl
     expect((await counter(partition)).delivered).toBe(initial.generation);
     expect((await notifications(partition)).filter((e) => e.type === CANONICAL_GENERATION_DELIVERED)).toHaveLength(1);
     expect((await pending(partition)).homes[0]).toEqual({ partition, generation: later.generation });
-    await resumeCanonicalGenerationDelivery(pool, request(partition));
+    // Even one retained score must go through the resumable Content receiver.
+    await resumeCanonicalGenerationDelivery(pool, request(partition), coverEmptyRealmRankCanonicalOrder);
     const newer = committed(await notifications(partition));
     expect(newer.data).toEqual({ partition, generation: later.generation });
     await receiver.run(newer);
@@ -467,6 +471,33 @@ test('default Content dispatch requires a complete native rebuild before acknowl
     expect(await coverage(emptyHome)).toEqual({ complete: empty.generation });
     expect((await notifications(emptyHome)).filter((e) => e.type === CANONICAL_GENERATION_DELIVERED)).toHaveLength(1);
     expect((await pending(emptyHome)).homes.some((home) => home.partition === emptyHome)).toBe(false);
+
+    // A new Subject in an unscored home needs a current Rating witness even on the first wake.
+    await insertSubjects(f.db.admin, [emptyHome]);
+    const fresh = await counter(emptyHome);
+    const wake = { ...request(emptyHome), unannouncedOnly: true } as const;
+    await expect(
+      resumeCanonicalGenerationDelivery(pool, wake, async (tx, home) => {
+        const page = await coverEmptyRealmRankCanonicalOrder(tx, home);
+        if (!page) throw new Error('Expected an empty rank population');
+        return { ...page, canonicalGeneration: empty.generation };
+      }),
+    ).rejects.toThrow('Invalid empty canonical generation witness');
+    expect(await counter(emptyHome)).toEqual(fresh);
+    expect(await coverage(emptyHome)).toEqual({ complete: empty.generation });
+    expect((await readCanonicalGenerationDeliveryPage(pool, wake, readContext())).homes).toEqual([
+      { partition: emptyHome, generation: fresh.generation },
+    ]);
+    await resumeCanonicalGenerationDelivery(pool, wake, coverEmptyRealmRankCanonicalOrder);
+    await resumeCanonicalGenerationDelivery(pool, wake, coverEmptyRealmRankCanonicalOrder);
+    expect(await coverage(emptyHome)).toEqual({ complete: fresh.generation });
+    expect((await counter(emptyHome)).delivered).toBe(fresh.generation);
+    const delivered = (await notifications(emptyHome)).filter(
+      (e) => e.type === CANONICAL_GENERATION_DELIVERED || e.type === CANONICAL_GENERATION_COMMITTED,
+    );
+    expect(delivered.map((e) => [e.type, e.data])).toEqual([
+      [CANONICAL_GENERATION_DELIVERED, { partition: emptyHome, generation: fresh.generation }],
+    ]);
   } finally {
     await f.close();
   }
