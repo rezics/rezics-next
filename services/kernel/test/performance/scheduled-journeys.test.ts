@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { expectedChoices } from './support/scheduled-votes.ts';
+import { QueryIntervals } from './support/product-reads.ts';
 import { clientOccupancy, replayJourneys, scoreJourneys, type Observation } from './support/scheduled-journeys.ts';
 
 test('an overloaded reader cannot improve the score by losing slow arrivals', async () => {
@@ -74,6 +75,19 @@ test('client slot time includes failures, separates the drain and samples actual
       search: { slotMs: 0, tailMs: 0, atFull: 0 },
     },
   });
+});
+
+test('overlapping Wiki lookups occupy one interval and a late callback cannot change a returned page', () => {
+  const sql = new QueryIntervals();
+  const slow = sql.begin(1);
+  const short = sql.begin(3);
+  short(6);
+  short(7);
+  slow(10);
+  const late = sql.begin(12);
+  sql.close(17);
+  late(19);
+  expect(sql).toMatchObject({ count: 3, runs: 2, peak: 2, busy: 14, sum: 12, outstanding: 1 });
 });
 
 test('time waiting to dispatch belongs to the original action', () => {

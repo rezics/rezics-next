@@ -1,5 +1,6 @@
 // The mounted Kernel fixture owns the isolated population. Keep all credentials in memory.
 import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
 import { parentPort, Worker, workerData } from 'node:worker_threads';
 import { cut } from './mixed-create-receipts.mjs';
 import { prepareBlock, productCommandKey, readAcrossPublication } from './product-journeys.mjs';
@@ -8,8 +9,22 @@ import * as consumers from '../../services/kernel/src/search/consumer-name.ts';
 
 // Sample in the listener process. A blocked loop can miss entire waits, so report
 // the largest observation gap and the independent client's elapsed time as well.
+function listenerTimes() {
+  // Linux reports running and runnable (waiting for a CPU) time separately.
+  // Read synchronously on this thread. A disabled scheduler clock can return zero wait.
+  if (process.platform !== 'linux') return;
+  try {
+    const [run, wait] = readFileSync('/proc/thread-self/schedstat', 'utf8').trim().split(/\s+/).map(Number);
+    if (Number.isSafeInteger(run) && run > 0 && Number.isSafeInteger(wait) && wait >= 0) return { run, wait };
+  } catch {
+    // A restricted procfs must leave the measurement missing.
+  }
+}
+
 function sampleListener(load) {
   const counts = new Map();
+  const initial = listenerTimes();
+  const cpu = process.cpuUsage();
   const started = performance.now();
   let previous = started;
   let maxGapMs = 0;
@@ -37,14 +52,28 @@ function sampleListener(load) {
       const readings = Object.fromEntries(
         [...counts].map(([name, { sum, peak, positive }]) => [name, { mean: sum / samples, peak, positive }]),
       );
-      return { clientMs, observedMs: previous - started, maxGapMs, samples, readings };
+      const used = process.cpuUsage(cpu);
+      const final = listenerTimes();
+      const sched =
+        initial && final && final.run >= initial.run && final.wait >= initial.wait
+          ? { cpuMs: (final.run - initial.run) / 1e6, runnableMs: (final.wait - initial.wait) / 1e6 }
+          : null;
+      return {
+        clientMs,
+        observedMs: previous - started,
+        processCpuMs: (used.user + used.system) / 1000,
+        sched,
+        maxGapMs,
+        samples,
+        readings,
+      };
     },
   };
 }
 
 // Keep the client's clock independent. Mark only the foreground replay, excluding
 // reference preparation and the subsequent publication audit.
-export async function nativeProductBlock(databaseUrl, prefix, origin, fixture, rate, load) {
+export async function nativeProductBlock(databaseUrl, prefix, origin, fixture, rate, load, reads) {
   const client = new Worker(new URL(import.meta.url), {
     workerData: { kind: 'product-client', databaseUrl, prefix, origin, fixture, rate },
   });
@@ -52,9 +81,12 @@ export async function nativeProductBlock(databaseUrl, prefix, origin, fixture, r
   try {
     return await new Promise((resolve, reject) => {
       client.on('message', (message) => {
-        if (message.phase === 'start') sampler = sampleListener(load);
-        else if (message.phase === 'finish') {
+        if (message.phase === 'start') {
+          reads?.start();
+          sampler = sampleListener(load);
+        } else if (message.phase === 'finish') {
           console.info('Product listener', JSON.stringify({ rate, ...sampler.finish(message.elapsedMs) }));
+          if (reads) console.info('Product reads', JSON.stringify({ rate, ...reads.finish() }));
           sampler = undefined;
         } else resolve(message);
       });

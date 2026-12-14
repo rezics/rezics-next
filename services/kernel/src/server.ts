@@ -111,6 +111,8 @@ export type ServerConfig = {
   searchNativePorts?: SearchNativePorts;
   bookCardPublications?: BookCardPublicationReader;
   observeDiscoveryServing?(observation: DiscoveryServingObservation): void;
+  /** In-process diagnostic only. No environment or request setting enables it. */
+  observeHttp?: (pool: Pool) => (request: Request, handle: () => Response | Promise<Response>) => Promise<Response>;
   receiptKeys?: KeyRing;
   commerce: CommerceConfig | null;
   /** Explicit isolated-rail wiring for a test host. Environment config never sets this. */
@@ -300,6 +302,7 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
     ...(config.poolIdleTimeoutMillis === undefined ? {} : { idleTimeoutMillis: config.poolIdleTimeoutMillis }),
   };
   const pool = createPool(config.databaseUrl, { ...poolOptions, max: httpPoolSize, min: httpPoolSize });
+  const observeHttp = config.observeHttp?.(pool);
   const healthPool = createPool(config.databaseUrl, {
     ...poolOptions,
     max: healthPermits,
@@ -612,7 +615,8 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
         if (!app) throw new Error('Kernel server is not ready');
         const address = transport.requestIP(request)?.address;
         if (address) peers.set(request, address);
-        return await app.fetch(request);
+        const current = app;
+        return await (observeHttp ? observeHttp(request, () => current.fetch(request)) : current.fetch(request));
       } finally {
         activeRequests.delete(active);
         finish();

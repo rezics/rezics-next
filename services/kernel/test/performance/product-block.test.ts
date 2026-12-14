@@ -14,6 +14,7 @@ import { productWiki } from './support/product-wiki.ts';
 import { productContent, signInReaders } from './support/product-content.ts';
 import { captureProductBooks, seedProductBooks } from './support/product-books.ts';
 import { settleJourneyEffects } from './support/settle-journey-effects.ts';
+import { observeProductReads } from './support/product-reads.ts';
 
 type Summary = { issued: number; correct: number; timely: number; published: boolean; continued: boolean };
 
@@ -83,8 +84,10 @@ for (const rate of (offer ?? '0').split(',').map(Number))
               ...(searchPermits && { KERNEL_HTTP_SEARCH_PERMITS: searchPermits }),
             });
             const config = readConfig(env);
+            const reads = process.env.REZICS_PRODUCT_READS === '1' ? observeProductReads() : undefined;
             server = await startServer({
               ...config,
+              ...(reads && { observeHttp: reads.attach }),
               auth: {
                 issuer,
                 audience,
@@ -106,7 +109,15 @@ for (const rate of (offer ?? '0').split(',').map(Number))
             const started = performance.now();
             const module = new URL('../../../../scripts/performance/product-native.mjs', import.meta.url);
             const { nativeProductBlock } = await import(module.href);
-            const observed: Summary = await nativeProductBlock(databaseUrl, prefix, origin, input, rate, server.load);
+            const observed: Summary = await nativeProductBlock(
+              databaseUrl,
+              prefix,
+              origin,
+              input,
+              rate,
+              server.load,
+              reads,
+            );
             const completed = performance.now();
             const after = await settleJourneyEffects(arm.pool);
             console.info(
