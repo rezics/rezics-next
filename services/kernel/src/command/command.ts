@@ -14,6 +14,8 @@ import type { Actor } from '../request/access.ts';
 import { AccessUnavailableError, classifyUnavailability, CommandUnavailableError } from '../access/unavailable.ts';
 export { CommandUnavailableError } from '../access/unavailable.ts';
 import fenceStatement from './fence.sql';
+import { projectionPlan, type ProjectionInput, type ProjectionReceipt } from './projection.ts';
+export { isProjectionCommandDeclined } from './projection.ts';
 import noEffectFenceStatement from './no-effect-fence.sql';
 import { claimPublisherCoordination } from './publisher-coordination.ts';
 import readReceipt from './read-receipt.sql';
@@ -764,12 +766,42 @@ export async function preflightCommandReceipt<T>(
   return result === receiptNotFound ? undefined : result;
 }
 
+const projectionAttempts = new WeakMap<CommandCommitUncertainError, ProjectionReceipt>();
+export function projectionCommandAttempt(error: unknown) {
+  return isUnconfirmedCommandCommit(error) ? projectionAttempts.get(error) : undefined;
+}
+
+/** A fixed non-personal projection can submit its conditional native mutation
+ * with the event fence. It still pays the original gate, deadline, transaction,
+ * retry, history validation and explicit COMMIT under the same checkout. */
+export async function runProjectionCommand(pool: Pool, input: ProjectionInput): Promise<ProjectionReceipt> {
+  const { partition } = input;
+  const projection = projectionPlan(input);
+  try {
+    const result = await runCommandLifetime(
+      pool,
+      { partition },
+      async () => ({ value: undefined, events: projection.events }),
+      false,
+      undefined,
+      projection,
+    );
+    if (result === receiptNotFound) throw new Error('Unexpected projection receipt lookup');
+    const { epoch, position, transactionId } = result;
+    return { epoch, position, transactionId };
+  } catch (error) {
+    if (isUnconfirmedCommandCommit(error) && projection.attempted) projectionAttempts.set(error, projection.attempted);
+    throw error;
+  }
+}
+
 async function runCommandLifetime<T>(
   pool: Pool,
   input: LegacyCommandOptions | PrincipalCommandInput,
   body: (tx: CommandTransaction, context: CommandContext) => Promise<CommandResult<T>>,
   receiptPreflight: boolean,
   prepareBeforeBegin?: (client: CommandTransaction) => Promise<void>,
+  projection?: ReturnType<typeof projectionPlan>,
 ): Promise<CommandExecution<T>> {
   commandPhase('command_overhead');
   const dispatch = claimCommandDispatchLifetime(pool, input);
@@ -777,7 +809,16 @@ async function runCommandLifetime<T>(
   let succeeded = false;
   try {
     if (dispatch) await dispatch.prepare();
-    const result = await executeCommand(pool, input, body, dispatch, publisher, receiptPreflight, prepareBeforeBegin);
+    const result = await executeCommand(
+      pool,
+      input,
+      body,
+      dispatch,
+      publisher,
+      receiptPreflight,
+      prepareBeforeBegin,
+      projection,
+    );
     dispatch?.checkpoint();
     publisher?.assertLive();
     succeeded = true;
@@ -797,9 +838,24 @@ async function executeCommand<T>(
   publisher?: ReturnType<typeof claimPublisherCoordination>,
   receiptPreflight = false,
   prepareBeforeBegin?: (client: CommandTransaction) => Promise<void>,
+  projection?: ReturnType<typeof projectionPlan>,
 ): Promise<CommandExecution<T>> {
   const options = normalizeOptions(input);
   const commandWork = currentCommandWorkAssociation();
+  if (
+    projection &&
+    (commandWork ||
+      dispatch ||
+      publisher ||
+      prepareBeforeBegin ||
+      receiptPreflight ||
+      options.receipt ||
+      options.basis ||
+      options.principal ||
+      options.authorization ||
+      options.clock)
+  )
+    throw new TypeError('Invalid projection command scope');
   const waitForContentionRetry = dispatch || publisher || commandWork ? undefined : options.waitForContentionRetry;
   if (
     prepareBeforeBegin &&
@@ -964,7 +1020,20 @@ async function executeCommand<T>(
         let preparedBirthControls = false;
         try {
           dispatch?.checkpoint();
-          if (dispatch) await dispatch.control('begin', () => client.query('BEGIN ISOLATION LEVEL SERIALIZABLE'));
+          if (projection) {
+            projection.attempted = undefined;
+            time = await measureCommandPhase('time_mint', async () => {
+              const start = await client.query(
+                `BEGIN ISOLATION LEVEL SERIALIZABLE; SET LOCAL lock_timeout = '200ms';
+                 SET LOCAL statement_timeout = '${remaining(deadline)}ms'; SELECT transaction_timestamp()::text AS at`,
+              );
+              if (!Array.isArray(start) || start.length !== 4)
+                throw new Error('Incomplete projection transaction controls');
+              return retainTime(start[3].rows[0]);
+            });
+            preparedBirthControls = true;
+          } else if (dispatch)
+            await dispatch.control('begin', () => client.query('BEGIN ISOLATION LEVEL SERIALIZABLE'));
           else if (coordinatesBirth) {
             const wait = waitForBirth
               ? { deadline, prepare: () => withPretransactionReads(pool, client, () => prepare(client)) }
@@ -1139,7 +1208,7 @@ async function executeCommand<T>(
             await dispatch.control('finalStatementTimeout', () =>
               client.query(`SET LOCAL statement_timeout = '${remaining(deadline)}ms'`),
             );
-          else await client.query(`SET LOCAL statement_timeout = '${remaining(deadline)}ms'`);
+          else if (!projection) await client.query(`SET LOCAL statement_timeout = '${remaining(deadline)}ms'`);
           const noEffectFence = () => {
             const parameters: (typeof noEffectFenceStatement)['~reylo']['input'] = {
               partition_no: partition,
@@ -1151,6 +1220,10 @@ async function executeCommand<T>(
               : noEffectFenceStatement.run(client, parameters);
           };
           const eventFence = () => {
+            if (projection) {
+              if (Date.now() >= deadline) throw new CommandUnavailableError('deadline', partition);
+              return projection.run(client, partition, transactionId, events[0]!.id);
+            }
             const parameters: (typeof fenceStatement)['~reylo']['input'] = {
               partition_no: partition,
               events: jsonParameter(events),
@@ -1212,6 +1285,12 @@ async function executeCommand<T>(
           }
           // The remaining Source and History checks can still roll back until COMMIT is sent.
           if (coordinatesBirth && !noEffect) await client.query('SET CONSTRAINTS ALL IMMEDIATE');
+          if (projection)
+            projection.attempted = Object.freeze({
+              transactionId,
+              epoch: row[0]!.epoch,
+              position: BigInt(row[0]!.position),
+            });
           await measureCommandPhase('commit', () =>
             dispatch ? dispatch.control('commit', () => client.query('COMMIT')) : commit(!noEffect || receipt !== null),
           );
