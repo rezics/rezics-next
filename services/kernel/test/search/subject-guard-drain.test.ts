@@ -2767,7 +2767,8 @@ test.each(['Person', 'hidden Book', 'cancellation rollback', 'cancellation reply
       },
       { query: { allow_partial_search_results: false } },
     );
-    assertCompleteSearch(visible);
+    expect(visible.status).toBe(200);
+    assertCompleteSearch(visible.body);
     expect(visible.body.hits.hits.map((hit) => hit._id)).toEqual(hidden ? [] : [t.id]);
   },
   60_000,
