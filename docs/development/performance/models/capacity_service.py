@@ -103,7 +103,7 @@ def reduce_arm(name, path, resource_report=False):
     units = None
     if arm['drained'] and arm['stable'] and lane:
         units = arm['births'] if lane == 'create' else operations[lane]['successful']
-    row = {k: arm[k] for k in ('series', 'profile', 'listeners', 'sessions', 'buffers', 'statements',
+    row = {k: arm[k] for k in ('series', 'profile', 'listeners', 'sessions', 'pool_policy', 'buffers', 'statements',
                                 'rate', 'seconds', 'on_time', 'missed', 'failed', 'late',
                                 'births', 'both_15', 'drained', 'stable')}
     row.update(collector=collector, units=units or '')
@@ -129,7 +129,7 @@ def write_screen(first, second):
     Fitting service against *offered* rates prices requests the service never
     completed. Counting only timely responses misses committed, late originals.
     """
-    for key in ('series', 'listeners', 'sessions', 'buffers', 'statements', 'seconds', 'collector'):
+    for key in ('series', 'listeners', 'sessions', 'pool_policy', 'buffers', 'statements', 'seconds', 'collector'):
         if first[key] != second[key]:
             raise ValueError('Unmatched write controls')
     for r in (first, second):

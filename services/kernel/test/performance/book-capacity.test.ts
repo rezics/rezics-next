@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { readHttpPoolPolicy } from '../../src/database/pool-settings.ts';
 import { createOpenSearch } from '../../src/search/opensearch.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { createSemanticDriver, type SemanticOutcomeDriver } from '../semantic/outcome-driver.ts';
@@ -94,6 +95,7 @@ test.skipIf(!process.env.REZICS_CAPACITY_RATE)(
     )
       throw new Error('Invalid capacity schedule');
     const endpoint = process.env.OPENSEARCH_URL;
+    const poolPolicy = readHttpPoolPolicy(process.env.KERNEL_HTTP_POOL_POLICY, sessions, listeners);
     if (!endpoint || process.env.KERNEL_CHECK_DURABLE_DATABASE !== '1')
       throw new Error('Need durable Kernel check and native OpenSearch');
     const driver = await createSemanticDriver(undefined, {
@@ -199,6 +201,7 @@ test.skipIf(!process.env.REZICS_CAPACITY_RATE)(
             KERNEL_HTTP_WORKERS: String(listeners),
             KERNEL_HTTP_PERMITS: '32',
             KERNEL_HTTP_POOL_SIZE: String(sessions),
+            KERNEL_HTTP_POOL_POLICY: poolPolicy,
             KERNEL_HTTP_BEARER_PERMITS: '4',
             KERNEL_HTTP_HEALTH_PERMITS: '4',
             KERNEL_NORMAL_QUEUE_LIMIT: '32',
@@ -250,6 +253,7 @@ test.skipIf(!process.env.REZICS_CAPACITY_RATE)(
           seconds,
           listeners,
           sessions,
+          poolPolicy,
           pid: cli.pid,
           settings,
         });

@@ -93,8 +93,11 @@ def score(label, path):
     sessions = proof.get('sessions', 40)
     if type(sessions) is not int or not proof['listeners'] <= sessions <= 40:
         raise ValueError('Invalid aggregate session count')
+    policy = proof.get('poolPolicy', 'unrecorded')
+    if policy not in ('shared', 'separate', 'unrecorded') or (policy == 'separate' and sessions < 4 * proof['listeners']):
+        raise ValueError('Invalid HTTP pool policy')
     row = dict(
-        series=label, profile=proof['profile'], listeners=proof['listeners'], sessions=sessions,
+        series=label, profile=proof['profile'], listeners=proof['listeners'], sessions=sessions, pool_policy=policy,
         buffers=proof['settings']['shared_buffers'], statements=int(proof['statements']),
         rate=proof['rate'], seconds=seconds, on_time=rate(sum(timely.values()), seconds),
         missed=report['missedArrivals'], failed=report['failed'], late=report['successfulAfterWindow'],
