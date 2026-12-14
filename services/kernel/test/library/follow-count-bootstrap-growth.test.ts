@@ -15,6 +15,17 @@ test('native bootstrap first pages retain bounded work and durable continuation 
     const owners: Principal[] = [];
     const warmups = 1;
     const repetitions = 5;
+    const scales = [1, 4, 16];
+    const slots = warmups + repetitions + COLD_BACKEND_DISCARD_LIMIT;
+    // Vary the edge history alone. Provision the same roster of homes for
+    // each scale up front, including cold-backend spares. Creating accounts
+    // inside grow also grows both small account and owner relations.
+    const roster = new Map<number, Principal[]>();
+    for (const scale of scales) {
+      const principals: Principal[] = [];
+      for (let slot = 0; slot < slots; slot++) principals.push(await world.native.principal(3840 + slot));
+      roster.set(scale, principals);
+    }
     let prepared: Principal | undefined;
     // Only setup may replay a temporarily unavailable response. Each
     // closure owns one signed operation with a single receipt key.
@@ -26,8 +37,7 @@ test('native bootstrap first pages retain bounded work and durable continuation 
       }
       return response;
     }
-    async function seedOwner(scale: number) {
-      const as = await world.native.principal(3840);
+    async function seedOwner(as: Principal, scale: number) {
       for (const id of targets.slice(0, 128 * scale)) {
         const headers = { 'Idempotency-Key': JSON.stringify(crypto.randomUUID()) };
         const response = await seed(() =>
@@ -66,7 +76,7 @@ test('native bootstrap first pages retain bounded work and durable continuation 
     }
     const report = await checkGrowth(world.native.growth, {
       name: 'Follow native bounded bootstrap first page and same-client continuation',
-      scales: [1, 4, 16],
+      scales,
       warmups,
       repetitions,
       bounds: { statements: 'constant', rows: 'constant', blocks: 'logarithmic' },
@@ -95,7 +105,7 @@ test('native bootstrap first pages retain bounded work and durable continuation 
         // Thousands of signed PUTs are seeding, outside every capture. Keep a
         // fresh owner for each possible run, including discarded cold backends.
         owners.length = 0;
-        for (let index = 0; index < warmups + repetitions + COLD_BACKEND_DISCARD_LIMIT; index++) await seedOwner(scale);
+        for (const as of roster.get(scale)!) await seedOwner(as, scale);
       },
       async warmup() {
         return page(await preparePage());
