@@ -3511,7 +3511,7 @@ END $$;
 
 CREATE FUNCTION search.subject_birth_dispatch(home_no integer, home_epoch integer, home_position bigint, attempt_id uuid, payload jsonb) RETURNS void
     LANGUAGE plpgsql
-    AS $$
+    AS $_$
 DECLARE
   target text := payload->>'target';
   source_at bigint := (payload->>'sourcePosition')::bigint;
@@ -3539,7 +3539,7 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Subject writer was revoked before dispatch' USING ERRCODE='PBR01';
   END IF;
-END $$;
+END $_$;
 
 
 --
@@ -3548,7 +3548,7 @@ END $$;
 
 CREATE FUNCTION search.subject_birth_enroll(home_no integer, home_epoch integer, home_position bigint, attempt_id uuid, payload jsonb) RETURNS void
     LANGUAGE plpgsql
-    AS $$
+    AS $_$
 DECLARE
   target text := payload->>'target';
   original uuid := (payload->>'original')::uuid;
@@ -3581,7 +3581,7 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Subject already has a writer' USING ERRCODE='PBR01';
   END IF;
-END $$;
+END $_$;
 
 
 --
@@ -3612,7 +3612,7 @@ END $$;
 
 CREATE FUNCTION search.subject_birth_settle(home_no integer, home_epoch integer, home_position bigint, attempt_id uuid, payload jsonb) RETURNS void
     LANGUAGE plpgsql
-    AS $$
+    AS $_$
 DECLARE
   target text := payload->>'target';
   original uuid := (payload->>'original')::uuid;
@@ -3680,7 +3680,7 @@ BEGIN
       owner_epoch=excluded.owner_epoch,source_position=excluded.source_position,rank=excluded.rank
     WHERE (d.owner_epoch,d.source_position)<(excluded.owner_epoch,excluded.source_position);
   END IF;
-END $$;
+END $_$;
 
 
 --
