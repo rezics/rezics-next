@@ -202,3 +202,82 @@ test.each(['pg_try_advisory_lock(', 'pg_advisory_lock(', 'pg_advisory_xact_lock(
     });
   },
 );
+
+test('the HTTP writer drains a failed installation before releasing its only checkout', async () => {
+  const data = createPool(url!, { max: 1, pipeline: true });
+  try {
+    const first = await data.connect();
+    try {
+      expect(first.pipeline).toBe(true);
+      const portal = { text: 'SELECT 1', rows: 1 };
+      await expect(first.query(portal)).rejects.toThrow('not supported in pipeline mode');
+      await first.query('CREATE TEMP TABLE ordered_birth_check (k integer PRIMARY KEY)');
+    } finally {
+      first.release();
+    }
+    await withBoundedCommandConnection(data, Date.now() + 5000, async (client) => {
+      await client.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
+      const statements = [
+        client.query('INSERT INTO ordered_birth_check VALUES(1)'),
+        client.query('INSERT INTO ordered_birth_check VALUES(1)'),
+        client.query('INSERT INTO ordered_birth_check VALUES(2)'),
+      ];
+      const premature = client.query('COMMIT');
+      await expect(premature).rejects.toThrow('cannot follow unsettled SQL');
+      const [first, conflict, skipped] = await Promise.allSettled(statements);
+      expect(first).toMatchObject({ status: 'fulfilled', value: { rowCount: 1 } });
+      expect(conflict).toMatchObject({ status: 'rejected', reason: { code: '23505' } });
+      expect(skipped).toMatchObject({ status: 'rejected', reason: { code: '25P02' } });
+      expect((await client.query('ROLLBACK')).command).toBe('ROLLBACK');
+    });
+    expect((await data.query('SELECT * FROM ordered_birth_check')).rows).toEqual([]);
+    const prior = await data.query('SELECT pg_backend_pid() AS pid');
+    await expect(
+      withBoundedCommandConnection(data, Date.now() + 200, async (client) => {
+        await client.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
+        const pending = await Promise.allSettled([client.query('SELECT pg_sleep(3)'), client.query('SELECT 1')]);
+        if (pending[0].status === 'rejected') throw pending[0].reason;
+      }),
+    ).rejects.toThrow();
+    const next = await data.connect();
+    try {
+      expect(next.getTransactionStatus()).toBe('I');
+      expect((await next.query('SELECT pg_backend_pid() AS pid')).rows).not.toEqual(prior.rows);
+    } finally {
+      next.release();
+    }
+  } finally {
+    await data.end();
+  }
+});
+
+test('an immediate ordered birth confirms both sides of the transfer and never grants a busy writer', async () => {
+  const data = createPool(url!, { max: 2, pipeline: true });
+  try {
+    const home = randomInt(0, 64);
+    const first = await data.connect();
+    const second = await data.connect();
+    try {
+      const enter = (client: typeof first) => beginIdentityBirthTransaction(client, home, undefined, () => 603);
+      expect(await enter(first)).toBe('writer');
+      expect(await enter(second)).toBe('receipt');
+      await second.query('COMMIT');
+      expect(await enter(second)).toBe('receipt');
+      await second.query('ROLLBACK');
+      await first.query('COMMIT');
+      expect(await enter(second)).toBe('writer');
+      const row = await second.query(
+        "SELECT current_setting('transaction_isolation') AS isolation, current_setting('statement_timeout') AS timeout",
+      );
+      expect(row.rows).toEqual([{ isolation: 'serializable', timeout: '603ms' }]);
+      await second.query('ROLLBACK');
+      expect(await enter(first)).toBe('writer');
+      await first.query('ROLLBACK');
+    } finally {
+      second.release(true);
+      first.release(true);
+    }
+  } finally {
+    await data.end();
+  }
+});

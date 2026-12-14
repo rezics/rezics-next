@@ -1,3 +1,5 @@
+import { birthFields, simpleBookFacts, openedSubject, planBookBirth } from './subject-birth-opening.ts';
+import { IndirectSubjectBirth, subjectBirthInstall } from '../command/subject-birth.ts';
 import { jsonParameter } from '../database/json.ts';
 import { admitIdentityTerminalCapture, runIdentityTerminalCommand } from './identity-terminal-closure-command.ts';
 import {
@@ -172,17 +174,34 @@ export async function createSubject(
   // A current release can reject a previously committed, structurally valid input.
   // Let Core resolve its receipt under current authorization before returning that error.
   const validated = hasVerifiedReleaseDigest(release.release, release.digest) ? checked : undefined;
+  const body = async (tx: CommandTransaction, { transactionId }: { transactionId: string }) => {
+    const result = await writeSubjectNative(tx, transactionId, { target, item, release }, { validated });
+    // Access supplies the admitted identity; bind every actual event, including publication events.
+    await declareCommandHistory(tx, CREATE_SUBJECT, {
+      response: { artifactType: 'command-receipt/v1', accounts: [] },
+      events: result.events.map(() => ({ artifactType: 'outbox-event/v1' as const, accounts: [] })),
+    });
+    return result;
+  };
+  if (
+    pool.options?.pipeline &&
+    !checked.violations.length &&
+    validated &&
+    (item as { type?: string }).type === 'schema:Book' &&
+    commandOptions.authorization?.finalize &&
+    options.actor.requestedBy === null
+  ) {
+    // Pure planning is optional. Only the authorized receipt miss can turn
+    // its immutable operands into an allocation or surface a validation error.
+    try {
+      planBookBirth(body, pool, target, item, release, checked);
+    } catch {
+      // An unsupported plan is evaluated through the original command body.
+    }
+  }
   const command = checked.violations.length
     ? await preflightCommandReceipt<Item>(pool, commandOptions)
-    : await runIdentityTerminalCommand(pool, commandOptions, async (tx, { transactionId }) => {
-        const result = await writeSubjectNative(tx, transactionId, { target, item, release }, { validated });
-        // Access supplies the admitted identity; bind every actual event, including publication events.
-        await declareCommandHistory(tx, CREATE_SUBJECT, {
-          response: { artifactType: 'command-receipt/v1', accounts: [] },
-          events: result.events.map(() => ({ artifactType: 'outbox-event/v1', accounts: [] })),
-        });
-        return result;
-      });
+    : await runIdentityTerminalCommand(pool, commandOptions, body);
   if (!command) throw new SubjectInputError(checked.violations);
   return {
     subject: command.value,
@@ -207,7 +226,8 @@ async function writeSubjectNative(
   options: SubjectWriteOptions,
   ordinaryCreate?: { validated: ReturnType<typeof checkSubjectInput> | undefined },
 ) {
-  await admitIdentityTerminalCapture(tx, [options.target.id]);
+  const opening = ordinaryCreate && openedSubject(tx);
+  if (!opening) await admitIdentityTerminalCapture(tx, [options.target.id]);
   const { route, id: subjectId } = options.target;
   const input = options.item as Record<string, unknown>;
   const authored = options.source === undefined;
@@ -217,14 +237,18 @@ async function writeSubjectNative(
   if (checked.violations.length) throw new SubjectInputError(checked.violations);
   const type = typeof input?.type === 'string' ? input.type : String(input.type);
   const domain = composedDomain(currentCommandResources(tx).pool);
-  const plan = domain?.subjects.plan({
-    subjectId,
-    item: options.item,
-    type,
-    release: options.release.release,
-    releaseDigest: options.release.digest,
-  });
-  const facts = [...(plan?.facts ?? itemFacts(subjectId, options.item, type, options.release.release))];
+  const plan =
+    opening?.plan ??
+    domain?.subjects.plan({
+      subjectId,
+      item: options.item,
+      type,
+      release: options.release.release,
+      releaseDigest: options.release.digest,
+    });
+  const facts = [
+    ...(opening?.facts ?? plan?.facts ?? itemFacts(subjectId, options.item, type, options.release.release)),
+  ];
   const dataTypes =
     (plan?.dataTypes as Record<string, DataType> | undefined) ?? factDataTypes(options.release.release, facts);
   const statementSubjects = [subjectId, ...checked.targets.map((item) => item.id)];
@@ -238,10 +262,9 @@ async function writeSubjectNative(
     !ordinaryBookBirth && !stagedFollowsReservationEnabled(currentCommandResources(tx).pool)
       ? await beginSemanticRecordSourceSet(tx)
       : undefined;
-  const itemDetails = await readWriteItemDetails(
-    tx,
-    birthActor === null ? statementSubjects : statementSubjects.slice(1),
-  );
+  const itemDetails =
+    opening?.details ??
+    (await readWriteItemDetails(tx, birthActor === null ? statementSubjects : statementSubjects.slice(1)));
   const privateAccounts = new Map<string, string>();
   for (const fact of facts) {
     if (fact.kind !== 'statement') continue;
@@ -287,25 +310,12 @@ async function writeSubjectNative(
     typeof label.body === 'string'
       ? { language: label.language, slot: label.slot_id, sequence: label.log_seq, body: label.body }
       : undefined;
-  const canonicalBookLabels =
-    ordinaryBookBirth && initializesAuthorship
-      ? jsonParameter(
-          facts
-            .filter((fact) => fact.kind === 'label' && fact.operation === 'assert')
-            .map(({ language, slot_id, log_seq, body }) => ({ language, slot_id, log_seq, body })),
-        )
-      : null;
-  const baseDigest = options.release.baseDigest ?? options.release.digest;
   const subjectInput = {
     route,
     subject_id: subjectId,
     type,
     transaction_id: transactionId,
-    current_facts: facts.filter(
-      (fact) => fact.kind !== 'statement' || !isRelationProperty(options.release.release, fact.property!),
-    ).length,
-    current_release: baseDigest,
-    canonical_book_labels: canonicalBookLabels,
+    ...birthFields(facts, options.release, ordinaryBookBirth && initializesAuthorship),
     check_agent_for_actor: birthActor,
     source: options.source ?? accountSource(tx, statementSubjects),
   };
@@ -321,7 +331,7 @@ async function writeSubjectNative(
     // mutation keeps separate allocation.
     sourceSet = await beginSemanticRecordSourceSet(tx, async ({ partition, transaction }) => {
       if (transaction !== transactionId) throw new TypeError('Subject birth source transaction changed');
-      const revision = await createInitialRevision(partition);
+      const revision = opening?.revision ?? (await createInitialRevision(partition));
       return revision == null ? undefined : { revision };
     });
   } else {
@@ -335,8 +345,20 @@ async function writeSubjectNative(
       revision: 1,
       birthReceipt: ordinaryCreate ? currentCommandReceipt(tx).storageKey : undefined,
       batchInitialGrants: ordinaryCreate !== undefined && type === 'schema:Book',
+      directBook:
+        ordinaryBookBirth &&
+        !finishFollowsReservation &&
+        !options.routeKey &&
+        subjectInput.source === null &&
+        privateAccounts.size === 0 &&
+        (!domain ||
+          (domain.ports.facts.initializeIdentity === nativeFactStore().initializeIdentity &&
+            domain.ports.facts.writeFacts === nativeFactStore().writeFacts)) &&
+        simpleBookFacts(facts, options.release),
     });
-  if (domain) await domain.subjects.initializeIdentity(tx, subjectId);
+  const install = subjectBirthInstall(tx);
+  if (install) install.operations.identity = () => initializeIdentitySubject(tx, subjectId);
+  else if (domain) await domain.subjects.initializeIdentity(tx, subjectId);
   else await initializeIdentitySubject(tx, subjectId);
   const events: { type: string; subject: string; data: unknown }[] = [
     { type: 'com.rezics.subject.created.v1', subject: subjectId, data: { id: subjectId } },
@@ -380,7 +402,7 @@ async function writeSubjectNative(
   }
 
   for (const fact of facts) {
-    if (!authored || fact.kind !== 'statement') continue;
+    if (!authored || opening || fact.kind !== 'statement') continue;
     const installed = await installAuthoredStatement(
       tx,
       subjectId,
@@ -419,6 +441,7 @@ async function writeSubjectNative(
     initialBook && (!domain || domain.ports.facts.writeFacts === nativeFactStore().writeFacts)
       ? await prepareInitialBookBody(tx, sourceSet, subjectId, stored())
       : undefined;
+  if (install && !body) throw new IndirectSubjectBirth();
   if (!body) {
     await collectSemanticRecordFacts(tx, subjectId, facts, 1);
     if (domain && plan) {

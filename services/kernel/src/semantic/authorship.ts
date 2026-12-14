@@ -1,3 +1,4 @@
+import { beginSubjectBirthInstall } from '../command/subject-birth.ts';
 import { currentCommand, type CommandTransaction } from '../command/command.ts';
 import { creationDeclares } from '../access/parent-creation.ts';
 import { initializeResourceGrants, initializeSubjectBirthGrants } from '../access/resource-initialization.ts';
@@ -49,6 +50,7 @@ export async function initializeRevisionAuthorship(
     subject: string;
     revision: number;
     batchInitialGrants?: boolean;
+    directBook?: boolean;
     birthReceipt?: string | undefined;
   }>,
 ): Promise<void> {
@@ -75,6 +77,7 @@ export async function initializeRevisionAuthorship(
   }
   try {
     if (declaredSubject && input.batchInitialGrants) {
+      if (input.directBook) beginSubjectBirthInstall(tx);
       await initializeSubjectBirthGrants(tx, { subject, revision: anchor, creator });
     } else {
       await initializeResourceGrants(tx, { resource: anchor, type: 'semantic.revision', creator });

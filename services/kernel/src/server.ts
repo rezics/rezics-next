@@ -301,7 +301,7 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
     connectionTimeoutMillis: config.poolAcquireTimeoutMillis,
     ...(config.poolIdleTimeoutMillis === undefined ? {} : { idleTimeoutMillis: config.poolIdleTimeoutMillis }),
   };
-  const pool = createPool(config.databaseUrl, { ...poolOptions, max: httpPoolSize, min: httpPoolSize });
+  const pool = createPool(config.databaseUrl, { ...poolOptions, max: httpPoolSize, min: httpPoolSize, pipeline: true });
   const observeHttp = config.observeHttp?.(pool);
   const healthPool = createPool(config.databaseUrl, {
     ...poolOptions,

@@ -1,3 +1,4 @@
+import { observedSubjectAccount } from './subject-birth-admission.ts';
 import { readNativePermissionAccount } from './account-authority.ts';
 import { AccessUnavailableError, requireAccessDeadline, throwAccessUnavailable } from './unavailable.ts';
 import type { QueryConfig } from 'pg';
@@ -66,6 +67,13 @@ const admitted = new WeakMap<
   object,
   WeakMap<AccountActor, { pool: AccessContext['pool']; deadline: number; account: CapturedAccount }>
 >();
+
+/** Only an accepted observation of the authenticated actor at this exact T
+ * may supply permission preparation with its account-home clock and inverse. */
+export function admittedSubjectObservation(time: CommandAttempt['time'], actor: AccountActor) {
+  const accepted = admitted.get(time)?.get(actor);
+  if (accepted && Date.now() < accepted.deadline) return observedSubjectAccount(time, actor, accepted.pool);
+}
 
 /** Internal capture port: consumes only a successful observation of this actor at this live T. */
 export function admittedCommandAccount(context: AccessContext, actor: AccountActor): CapturedAccount | null {
@@ -188,13 +196,16 @@ export function createCommandAdmission(
     if (!observation || observation.work !== context.work) {
       const account = within(deadline, async () => {
         const original = snapshot.account;
-        const current = context.work
-          ? await readNativePermissionAccount(
-              commandAccountClient(context.pool, deadline),
-              actor.accountId,
-              context.work,
-            )
-          : await readAccount(commandAccountClient(context.pool, deadline), original.route, actor.accountId);
+        const observed = !context.work && observedSubjectAccount(attempt.time, actor, context.pool);
+        const current = observed
+          ? observed.current
+          : context.work
+            ? await readNativePermissionAccount(
+                commandAccountClient(context.pool, deadline),
+                actor.accountId,
+                context.work,
+              )
+            : await readAccount(commandAccountClient(context.pool, deadline), original.route, actor.accountId);
         if (current?.state === 'suspended') throw new AuthenticationError(401, 'Bearer error="invalid_token"');
         return current &&
           current.accountId === original.accountId &&

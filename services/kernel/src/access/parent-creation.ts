@@ -1,3 +1,4 @@
+import { bindSubjectAccount } from './subject-birth-admission.ts';
 import { accessEvidence } from './evidence.ts';
 import { requireAccessDeadline } from './unavailable.ts';
 import {
@@ -233,7 +234,7 @@ export function parentCreationAuthorization(input: {
       attempt.partition === partitionOf(resource.route)
     );
   }
-  return Object.freeze<CommandAuthorization>({
+  const command = Object.freeze<CommandAuthorization>({
     action,
     resource: parent,
     denied,
@@ -320,4 +321,15 @@ export function parentCreationAuthorization(input: {
       creations.delete(tx);
     },
   });
+  if (
+    actor.kind === 'account' &&
+    actor.requestedBy === null &&
+    action === 'subject:create' &&
+    parent.route === 0 &&
+    parent.id === '00000000-0000-8000-8000-000000000000' &&
+    declared?.length === 2 &&
+    !input.context.work
+  )
+    bindSubjectAccount(command, actor, input.context.pool, deadline);
+  return command;
 }
