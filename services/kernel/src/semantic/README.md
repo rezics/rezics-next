@@ -2671,8 +2671,10 @@ Summary and related labels use later independent snapshots. For a native one-lab
 [each observation](book-detail-display.ts) may group up to four ready requests. Reopen live
 visibility, revision one, security zero, active home, release, label and absence of redirect,
 merge, image and representative link. Require at most eight Facts. Every caller supplies its
-own database deadline and Access decision. Only after Summary closes can its one related
-noncreative Subject enter a separate group. Keep the ordinary readers for all other cases.
+own database deadline and Access decision. The [anonymous policy](../access/anonymous-subject-read.ts)
+evaluates each encountered visibility within the current handle. After Summary closes, its
+single related noncreative Subject may enter a separate group. Keep the ordinary readers for
+all other cases.
 
 A cold Summary or advanced home can prove the selected label when language and cover are
 unambiguous. Published packets require current lineage, release, home epochs, selected values,
