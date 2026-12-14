@@ -217,12 +217,22 @@ test('a reply page rechecks its off-page ancestors and exact buyer evidence befo
       );
       expect(linked).toHaveLength(2);
       const erasures = listing.records.filter(({ statement }) => statement === erasurePost.sql);
-      const points = listing.records.filter(({ statement }) => statement.startsWith('SELECT 1 FROM content.thread_watch'));
+      const points = listing.records.filter(({ statement }) =>
+        statement.startsWith('SELECT 1 FROM content.thread_watch'),
+      );
       expect(erasures).toHaveLength(2);
       expect(points).toHaveLength(2);
       const order = [
-        linked[0]!, erasures[0]!, heads[0]!, heads[1]!, points[0]!,
-        linked[1]!, points[1]!, erasures[1]!, heads[2]!, heads[3]!,
+        linked[0]!,
+        erasures[0]!,
+        heads[0]!,
+        heads[1]!,
+        points[0]!,
+        linked[1]!,
+        points[1]!,
+        erasures[1]!,
+        heads[2]!,
+        heads[3]!,
       ].map((record) => listing.records.indexOf(record));
       expect(order).toEqual([...order].sort((a, b) => a - b));
       expect(result.value?.authorErasure).toEqual({ authorId: world.other.accountId, mayErase: false });

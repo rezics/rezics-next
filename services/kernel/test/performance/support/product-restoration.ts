@@ -65,7 +65,8 @@ async function waitForBookView(databaseUrl: string, pool: Pool, search: OpenSear
     const stall = settled && state.status === 'waiting' ? job.generation : undefined;
     if (!attempted && stall !== undefined && previousStall === stall) {
       attempted = true;
-      const result = await recoverRestoredBook(databaseUrl, pool, search, prefix, Math.min(deadline, Date.now() + 15000));
+      const recoveryDeadline = Math.min(deadline, Date.now() + 15000);
+      const result = await recoverRestoredBook(databaseUrl, pool, search, prefix, recoveryDeadline);
       console.info(
         'Product Book recovery',
         JSON.stringify({ elapsedMs: Date.now() - started, result: result.status === 'ready' ? 'ready' : result.reason }),

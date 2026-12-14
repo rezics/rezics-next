@@ -165,8 +165,10 @@ test('author erasure read admission keeps actual statements and rows constant at
       },
     });
     expect(report.samples.map(({ scale }) => scale)).toEqual([4, 16, 64]);
-    for (const { scale, repetitions } of report.samples)
-      console.info('Erasure admission growth', JSON.stringify({ scale, costs: repetitions.map(({ rows, statements, blocks }) => [rows, statements, blocks]) }));
+    for (const { scale, repetitions } of report.samples) {
+      const costs = repetitions.map(({ rows, statements, blocks }) => ({ rows, statements, blocks }));
+      console.info('Erasure admission growth', JSON.stringify({ scale, costs }));
+    }
     for (const sample of report.samples)
       for (const cost of sample.repetitions) {
         expect(cost.rows).toBeGreaterThan(0);
