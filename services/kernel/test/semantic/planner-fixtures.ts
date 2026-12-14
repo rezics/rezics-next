@@ -4,6 +4,7 @@ import { appendFileSync, mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import type { MediaImportRequest } from '@rezics/definitions/media-import';
+import initializeTime from '../../src/command/initialize-time.sql';
 import { GLOBAL_CONTEXT } from '../../src/semantic/contract/global-context.ts';
 import { itemFacts } from '../../src/semantic/item.ts';
 import { labelOrderKey } from '../../src/semantic/link-keys.ts';
@@ -330,15 +331,16 @@ function sequentialScans(raw: Capture): readonly Record<string, unknown>[] {
   return scans;
 }
 
-/** Only the exact single-statement executor's deadline controls qualify.
+/** Only the exact command and single-statement executor deadline controls qualify.
  * They remain in the captured SQL, row, block, byte and timing totals. */
 export function semanticPlannerControls(statements: readonly string[]) {
   const plannerSettings: string[] = [];
-  const deadlineControls = { bound: 0, restored: 0 };
+  const deadlineControls = { bound: 0, restored: 0, command: 0 };
   for (const statement of statements) {
     if (/\benable_[a-z_]+\b/i.test(statement)) plannerSettings.push(statement);
     else if (statement === readTimeout.sql) deadlineControls.bound++;
     else if (statement === restoreTimeout.sql) deadlineControls.restored++;
+    else if (statement === initializeTime.sql) deadlineControls.command++;
     else if (/\bset_config\s*\(/i.test(statement)) plannerSettings.push(statement);
   }
   return { plannerSettings, deadlineControls };
@@ -392,7 +394,7 @@ export function assertUnforcedIndexes(
         `${JSON.stringify({ name, scale, ...raw })}\n`,
       );
     }
-    expect(deadlineControls).toEqual({ bound: 0, restored: 0 });
+    expect(deadlineControls).toEqual({ bound: 0, restored: 0, command: 0 });
   } else {
     logLinkPlans(name, scale, raw);
   }
