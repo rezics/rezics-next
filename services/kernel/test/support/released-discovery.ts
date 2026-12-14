@@ -1300,6 +1300,8 @@ export async function createReleasedDiscoveryFixture(
       },
     };
     if (native) {
+      if (process.env.KERNEL_SEARCH_CATALOGUE_WITHDRAWALS === '1')
+        await driver.fixtures.pool.query('SELECT semantic.enable_catalogue_withdrawals()');
       if (options.subjectSubscriptionProtocol === 1)
         await driver.fixtures.pool.query('SELECT core.enable_subject_retention_v1()');
       nativeStart = native.start(driver.fixtures.runtime, (path, body) =>

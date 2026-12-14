@@ -4657,7 +4657,7 @@ export function createNativePublicFilterSourceBinding(
            INSERT INTO semantic.public_filter_bootstrap
              (partition_no,bootstrap,read_definition,request_key,consumer,snapshot_kind,native_snapshot,
               owner_epoch,source_position,state,coverage_generation,coverage_publication,book_withdrawals)
-           SELECT 0,$5,$3,$6::text||':'||parent.job::text${bookList ? "||':'||parent.generation::text" : ''},$7,$8,pg_current_snapshot(),
+           SELECT 0,$5,$3,$6::text||':'||parent.job::text${!mixed ? "||':'||parent.generation::text" : ''},$7,$8,pg_current_snapshot(),
                   p.epoch,p.position,'begun',parent.generation,parent.job,parent.withdrawals
            FROM cut parent JOIN core.partition p ON p.partition_no=0 AND p.write_state='active' AND p.epoch=$9
            WHERE NOT EXISTS (

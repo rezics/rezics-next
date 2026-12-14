@@ -270,7 +270,7 @@ export async function startSearchIndexing(options: {
           if (calendarCurrent(generation) && (state.active === null || generation > state.active))
             await turn.call(() => options.publicPreparation!.initialize(generation, turn.signal, turn.deadline));
         if (stopped) return;
-        await turn.call(() => options.publicPreparation!.discover(turn.deadline));
+        await turn.call(() => options.publicPreparation!.discover(turn.deadline, state.active));
       }
       let activatedAt: number | undefined;
       if (state.active !== null) {

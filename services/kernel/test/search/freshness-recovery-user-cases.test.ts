@@ -544,7 +544,7 @@ test('privacy reduction has no ordinary freshness grace for positive negative or
       .sort(),
     { byName: subjects.slice(0, 2).map(({ id }) => id) },
   );
-  if (process.env.KERNEL_SEARCH_CATALOGUE_PROPERTIES?.split(',').includes('schema:keywords')) {
+  if (process.env.KERNEL_SEARCH_CATALOGUE_WITHDRAWALS === '1') {
     const hidden = subjects[2]!.id;
     const first = await receiverState(hidden);
     console.info('Catalogue receiver after replay', JSON.stringify(first));

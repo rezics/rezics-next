@@ -88,7 +88,7 @@ publication AS MATERIALIZED (
 SELECT p.job,p.bootstrap,p.registration,p.generation::text,p.covered_generation::text,p.coverage_root,p.source_id,
   p.configuration,p.owner_epoch,p.release_head,identity.structural AS identity_history
   ${books ? ', withdrawal.proof::text' : ''}
-  ${keyword ? ', (NOT withdrawal.settled OR EXISTS (SELECT 1 FROM semantic.public_filter_privacy_pending WHERE live AND input_key=ANY(p.pending_keys))) AS pending' : ''}
+  ${keyword ? ', (NOT withdrawal.settled OR EXISTS (SELECT 1 FROM semantic.public_filter_privacy_pending WHERE live AND input_key=ANY(p.pending_keys))) AS pending, EXISTS (SELECT FROM semantic.catalogue_withdrawal d WHERE d.bootstrap=p.bootstrap) AS repaired' : ''}
 FROM population p CROSS JOIN input i CROSS JOIN (${identityStructuralHistorySql}) identity
   ${books ? 'CROSS JOIN withdrawal' : ''}
 WHERE (SELECT count(*) FROM population)=1
@@ -197,9 +197,9 @@ async function beginPopulation(
     if (keyword && currentReadSnapshot(pool)) return;
     const keys = keyword ? [...new Set([...ids, keyword.id])] : ids;
     const query = (client: PoolClient) =>
-      client.query<{ generation: string; proof?: string | null; pending?: boolean }>({
+      client.query<{ generation: string; proof?: string | null; pending?: boolean; repaired?: boolean }>({
         name: keyword
-          ? 'semantic_terminal_keyword_population_v1'
+          ? 'semantic_terminal_keyword_population_v2'
           : allowBookWithdrawal
             ? 'semantic_terminal_book_population_v2'
             : scope.purpose === 'suggest'
@@ -216,7 +216,7 @@ async function beginPopulation(
           const row = found.rows[0];
           if (!row || found.rowCount !== 1) return;
           if (row.pending) throw new ProblemError('semantic_not_ready', { headers: { 'retry-after': '1' } });
-          if (!row.proof) return;
+          if (!row.proof && !row.repaired) return;
           const identity = await keywordBasis(client, keyword, scope.digest, keys);
           if (identity && Date.now() < scope.deadline) return { ...row, identity };
         },

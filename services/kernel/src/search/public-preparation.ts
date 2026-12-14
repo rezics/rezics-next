@@ -1,4 +1,5 @@
 import type { Pool } from 'pg';
+import { settleCatalogueWithdrawal } from './catalogue-receiver.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
 import { deadlineFor, withRequestDeadline } from '../request/deadline.ts';
 import type { WorkClient } from '../work/client.ts';
@@ -37,6 +38,7 @@ export type PublicPreparationOptions = {
   search: OpenSearch;
   prefix: string;
   primaryShards?: number;
+  maintainCatalogue?: true;
   source: SubjectSource & SubjectSourceKeyPages;
   listing: SubjectListingSource;
   runtime: DefaultPublicFilterRuntime;
@@ -100,8 +102,8 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
   type PublicationPhase = 'prepare' | 'step' | 'activate';
   const unavailable = new Map<PublicationPhase, string>();
   let recoveringClose = false;
-  const failures = new Map<PreparationLocator['kind'] | 'close', string>();
-  const reportFailure = (kind: PreparationLocator['kind'] | 'close', error: unknown) => {
+  const failures = new Map<PreparationLocator['kind'] | 'close' | 'catalogue', string>();
+  const reportFailure = (kind: PreparationLocator['kind'] | 'close' | 'catalogue', error: unknown) => {
     const name = error instanceof Error ? error.name : 'Error';
     const message = (error instanceof Error ? error.message : String(error)).slice(0, 1000);
     const state = `${name}:${message}`;
@@ -502,10 +504,22 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
         }
       });
     },
-    discover(deadline = deadlineFor(30_000)) {
+    discover(deadline = deadlineFor(30_000), active?: number | null) {
       if (paused || stopped) return Promise.resolve();
       return track(deadline, async () => {
         await store.due(deadline);
+        if (options.maintainCatalogue && active != null && !paused && !stopped) {
+          const index = subjectIndexName(options.prefix, active);
+          const search = searchWithin(deadline);
+          try {
+            await settleCatalogueWithdrawal(options.pool, search, index, () => indexUuid(search, index), deadline);
+            failures.delete('catalogue');
+          } catch (error) {
+            // The durable dirty home survives this delivery. Never delay ordinary
+            // indexing or observation cleanup on a missing physical proof.
+            reportFailure('catalogue', error);
+          }
+        }
         if (paused || stopped || recoveringClose) return;
         // Closing can wait for a live reference. Keep that wait off the generation
         // discovery turn, but drain the worker-owned task on pause and shutdown.

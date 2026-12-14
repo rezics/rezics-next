@@ -535,6 +535,7 @@ export function createSearchWorkModule(
           await Promise.all([scopeTick, bookRankPublisher?.pause()]);
         };
         const preparation = createPublicPreparation({
+          ...(searchConfig.catalogueProperties && { maintainCatalogue: true }),
           pool: context.pool,
           work: context.client,
           search,
