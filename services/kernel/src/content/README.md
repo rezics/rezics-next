@@ -3036,8 +3036,23 @@ kind after clearing. Deltas come from that projected slot, never the event's pre
 actor in the same source partition still contributes. Slot, per-partition counts, totals and subject reactor changes
 commit atomically, with aggregate kinds locked in a fixed order. Replays and stale actor events change nothing.
 Installation freezes native slot writers and rebuilds this derived state once, recording each source partition's
-cutover; older events are already represented, including cleared slots. Runtime reads that one source cutover before
-releasing its checkout and updating one target, with no source history scan or producer changes.
+cutover. Older events are already represented, including cleared slots.
+
+The [registered reaction effect](reaction-projection.ts) runs on the ordinary effects queue. Each original
+retains its source home, workflow, receipt and cutover point read. The worker admits eight deliveries, with one
+active per effect and source partition. Concurrent deliveries for the same target kind and ID can gather for up
+to 4 ms during those source reads. A full group starts immediately. Each source releases its checkout before
+the target transaction. Failed sources reject independently. Other targets can commit in parallel.
+
+The target transaction holds its partition active through commit. In actor ID order the highest incoming
+epoch and position for each actor compete with the stored slot. Only accepted rows can change counts or Subject
+membership. Each source and kind receives one signed net change, including a zero change when its watermark
+advances. A missing counter starts with the newly added votes. The total for each kind receives the sum of
+the **actual** counter changes and the newest accepted version for that kind. Fixed source and kind order
+prevents opposing switches from taking the same aggregate locks in reverse order. A failed write rolls back
+the complete target group. Each participating workflow can complete its own receipt only after commit, and a
+lost acknowledgment returns through the same actor comparison. The direct log reader settles each bounded
+wave before advancing its checkpoint. The actor's immediate read still comes from the native slot.
 
 Board activity is a separate monotone value from its source watermark: a delayed post creation can advance activity
 even after a revision from the same or a later envelope. Such an update retains the newer source revision and
@@ -3120,9 +3135,24 @@ this change adds no deletion path.
 
 #### Subject reaction relay
 
-- Touches: one source cutover point read, then one actor contribution CAS, at most two per-partition count/total upserts and one reactor upsert or delete in the subject's partition in one transaction.
-- Bound: constant statements. Blocks O(log R).
-- Growth check: `test/content/growth-reactions.test.ts`, `Subject reaction relay`, at 64, 512 and 4096 reactors.
+- For N concurrent eligible deliveries in one group (1–8), pay N source cutover probes and one target transaction.
+  The target takes one partition lock, at most N contribution locks, up to 2N source/kind rows, seven total rows
+  and N Subject memberships. It uses BEGIN, the owner check, the slot comparison, at most one aggregate write,
+  at most one delete and one upsert for membership, and COMMIT. A separate target pays its own transaction.
+  Durable dispatch and completion remain per original. The projection cost is O(N log R) in R reactors.
+- [Native effect coverage](../../test/content/reaction-effect-batch.test.ts) verifies simultaneous delivery,
+  independent targets, source cutover, failure, replay and competing receivers.
+  `test/content/growth-reactions.test.ts` covers 64, 512 and 4096 reactors.
+
+In native run `mxnx2xcr-4ef9bf7d`, eight upvotes from distinct actor homes to one Subject reached the
+registered effect together. The target committed 25 rows in one transaction (eight contributions, eight
+source counts, one total and eight memberships). The cold wave used 23 SQL statements, including nine
+concurrent Reylo schema checks. A second DBOS wave without a start barrier also acquired one owner lock
+and updated one total, using 14 statements. Serial delivery to one target used 56 statements, eight
+transactions and eight total writes. Eight independent targets cost the same as serial delivery in those
+units, but seven could commit while the eighth waited on an owner transfer. The counts cover the projector.
+Workflow dispatch, source commands and durable receipt updates still run per original. Different arrival
+times or workers can split the group and a lone delivery can pay the full 4 ms gather interval.
 
 ## Covers
 
