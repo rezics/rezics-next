@@ -245,6 +245,28 @@ skew, missing/unreachable/expired samples or missing topology members mean unkno
 health tree with bounded fan-out/depth, retaining minimum sample/oldest pending times. Parents expire with their
 oldest child and cannot refresh a stale child's timestamp. Count requests read only constant-size root metadata,
 never poll partitions or enumerate followers. Read the gate at start and end of the count read.
+
+On a complete, co-located installation, the [idle sampler](../services/kernel/src/library/adapters/follow-count-health.ts)
+can observe all 4,096 source partitions at the same instant. It locks the placement witness, restore domain and
+health root, then takes a fresh statement snapshot. Every home must be open with source and target bootstrap
+complete. All 4,369 tree nodes must have their exact membership, readiness, prior sample and no pending age.
+Indexed probes must find no incomplete owner, pending pair, account work or unfinished local terminal source.
+The durable step returns one boolean. It reduces the two fixed metadata sets in place, with one extra home as
+an overflow guard and no page of Follow records. Four SQL statements including transaction control replace 41
+home pages and 163 sample calls (1,834 statements before workflow bookkeeping). The sweep updates one root
+without locking any partition head. On contention, incomplete coverage, outstanding work or failure the ordinary
+sweep still samples groups of up to 32 homes and maintains their individual evidence. A failed attempt remains
+visible after recovery.
+
+The root stores the database statement time and a conservative sample time. Use the earliest of that statement,
+the Effects observation and its oldest pending event when present. Missing Effects evidence prevents this path.
+An account change or erasure can arrive after sampling under its original event time, so a later Effects poll
+cannot erase its age. Keep the conservative time until all individual samples postdate the observation, or until
+the next complete idle observation. A change of placement or restore generation invalidates the common sample.
+The root still reports its own readiness and pending age, and readers independently check Effects freshness
+and pending age against five minutes. An in-flight source writer still costs five seconds of safety margin.
+A delayed commit or replay of the saved step cannot refresh either timestamp.
+
 All borrowed count reads use the same Library connection lifetime: time, Collection, Account, Realm, management,
 total, outgoing and both health observations retain the original request deadline for pool waiting and every query,
 including effects-consumer lag. A late checkout dispatches no expired SQL; a failed read discards its borrowed
@@ -291,7 +313,7 @@ bounded. These are work bounds, not elapsed-time guarantees under contention.
 | Account deletion                | O((A+H) B) total Library participant withdrawals/evidence erasure, no extra account-wide count pass. Target fences are O(min(A,D)) payload-free account rows.                             |
 | Count read, singleton or merged | One indexed total read O(B), constant rows, one management evaluation (zero for resolved account self), two constant-size health reads; independent of followers, group size and history. |
 | Merge/unmerge                   | O(E) derived pair moves with O(B) indexed work per pair, paged <=100 rows inside the identity job; source follows remain unchanged.                                                       |
-| Health sample/update            | Indexed oldest pending probe O(B) in one source partition, O(log D) bounded parent updates; request reads root metadata only. No per-count partition polling/account scan.                |
+| Health sample/update            | One home uses O(B) pending probes and O(log D) parent updates. A complete idle sweep uses O(D) fixed topology rows, four index probes and one root update.                                |
 
 Storage is O(current source and target pairs), support rows and totals, without transition history. Terminal evidence
 is payload-free. Store revisions/support/totals as native bigints, decimal strings in durable JSON and safe integers

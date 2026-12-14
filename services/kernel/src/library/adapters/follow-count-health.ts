@@ -13,6 +13,66 @@ type Connection = Pick<PoolClient, 'query'>;
 const FIRST_LEAF = 273;
 const FANOUT = 16;
 
+/** A uniform sample of all 4,096 installed leaves. Hold only the placement
+ * and restore witnesses plus the health root. A changing tree, a partial
+ * installation or any open work stays with the ordinary sweep. */
+export async function sampleIdleFollowCountTree({ pool }: Pick<CountRuntime, 'pool'>) {
+  return withBoundedCommandConnection(pool, workStepDeadline(), async (tx) => {
+    await tx.query('BEGIN ISOLATION LEVEL READ COMMITTED');
+    try {
+      const fence = await tx.query(
+        `SELECT 1 FROM core.partition_coverage placement
+         CROSS JOIN dbos.workflow_writer_fence_domain restore
+         CROSS JOIN library.follow_count_health root
+         WHERE placement.singleton AND placement.ready AND restore.singleton
+           AND root.node=0 AND root.members=4096 AND root.ready
+           AND root.sampled_at IS NOT NULL AND root.oldest_pending_at IS NULL
+         FOR SHARE OF placement,restore SKIP LOCKED FOR NO KEY UPDATE OF root SKIP LOCKED`,
+      );
+      // Take a fresh statement snapshot after locking. Time belongs to the
+      // start of that observation, never to its acknowledgement or replay.
+      const clean = fence.rowCount === 1 && (await sampleIdleRoot(tx));
+      await tx.query('COMMIT');
+      return clean;
+    } catch (cause) {
+      await tx.query('ROLLBACK').catch(() => {});
+      throw cause;
+    }
+  });
+}
+
+// An account or erasure admission can commit after this snapshot with an
+// earlier event time. Preserve that age even if the next Effects poll clears it.
+async function sampleIdleRoot(tx: Connection) {
+  const result = await tx.query(
+    `UPDATE library.follow_count_health root
+   SET idle_at=statement_timestamp(), idle_placement=placement.generation, idle_restore=restore.restore_generation,
+       idle_effect_at=least(statement_timestamp(),effects.observed_at,effects.oldest_pending_at)
+   FROM core.partition_coverage placement, dbos.workflow_writer_fence_domain restore, core.consumer_lag effects
+   WHERE root.node=0 AND placement.singleton AND placement.ready AND restore.singleton
+     AND effects.consumer='effects' AND effects.observed_at<=statement_timestamp()
+     AND (effects.oldest_pending_at IS NULL OR effects.oldest_pending_at<=statement_timestamp())
+     AND (root.idle_at IS NULL OR root.idle_at<=statement_timestamp())
+     AND (SELECT count(*)=4096 AND bool_and(partition_no BETWEEN 0 AND 4095
+                                           AND opened AND source_complete AND target_kind=3)
+          FROM (SELECT partition_no,opened,source_complete,target_kind
+                FROM library.follow_count_partition LIMIT 4097) homes)
+     AND (SELECT count(*)=4369 AND bool_and(ready AND sampled_at IS NOT NULL
+                   AND sampled_at<=statement_timestamp() AND oldest_pending_at IS NULL
+                   AND members=CASE WHEN node=0 THEN 4096 WHEN node<=16 THEN 256 WHEN node<=272 THEN 16 ELSE 1 END)
+          FROM library.follow_count_health)
+     AND (SELECT 1 FROM library.follow_count_owner WHERE NOT bootstrap_complete
+          ORDER BY partition_no,route,account_id LIMIT 1) IS NULL
+     AND (SELECT 1 FROM library.follow_count_source WHERE pending_since IS NOT NULL
+          ORDER BY partition_no,pending_since,route,account_id,target_type,target_id LIMIT 1) IS NULL
+     AND (SELECT 1 FROM library.follow_count_account_work
+          ORDER BY (route >> 4),oldest_pending_at,route,account_id LIMIT 1) IS NULL
+     AND (SELECT 1 FROM library.follow_count_terminal_source WHERE NOT local_complete
+          ORDER BY partition_no,oldest_pending_at,account_id LIMIT 1) IS NULL`,
+  );
+  return result.rowCount === 1;
+}
+
 /** A scheduled page shares a checkout and reduces each affected ancestor once.
  * Each home still has its own native fence, coverage, and indexed pending probes. */
 export async function sampleFollowCountHealthPage(deps: CountRuntime, partitions: number[]) {
