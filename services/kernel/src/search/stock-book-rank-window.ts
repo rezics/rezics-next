@@ -282,11 +282,7 @@ export function bookRankTermRunSql(target: string, capture: string, original: st
                                  (closing->'lanes'->>l.n)::bigint AS through) range
       WHERE (since=through OR (
         since<through AND since>=a.book_rank_floor AND a.book_rank_tip=through
-        AND a.book_rank_term_frontier[1]=through AND EXISTS (
-          SELECT FROM (VALUES (0,1,2),(1,1,3),(0,2,4),(1,2,5),(0,4,6),(1,4,7)) AS term(axis,minimum,cell)
-          WHERE (opening->'demand'->>term.axis)::int>=term.minimum
-            AND a.book_rank_term_frontier[term.cell]<=since
-        )
+        AND search.book_rank_term_run_excludes(a.book_rank_term_frontier,since,through,opening->'demand')
       )) IS NOT TRUE
     )
 )`;

@@ -872,6 +872,18 @@ test('a ranked PIT claim supplies the owner and cut, charges one opener and sett
         inserted,
         bounds(planned),
       );
+    // Four detailed transitions cannot cover these disjoint old and new
+    // images. The certified term interval still belongs to this allocation.
+    for (let i = 0; i < 4; i++) {
+      await update([0, i + 1]);
+      await finish();
+    }
+    const disjointEnd = await screened();
+    assert.equal(await proof(after, disjointEnd), true);
+    assert.equal(await proof(disjointEnd, after), false);
+    assert.equal(await proof({ ...after, allocation: crypto.randomUUID() }, disjointEnd), false);
+    assert.equal(await proof(after, { ...disjointEnd, lineage: 'different' }), false);
+    assert.equal(await proof({ ...after, demand: undefined }, { ...disjointEnd, demand: undefined }), false);
     await update([1, 8]);
     assert.equal(await screened(), null);
     await finish();

@@ -600,6 +600,20 @@ $_$;
 
 
 --
+-- Name: book_rank_term_run_excludes(bigint[], bigint, bigint, jsonb); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.book_rank_term_run_excludes(frontier bigint[], opening bigint, closing bigint, demand jsonb) RETURNS boolean
+    LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
+    AS $_$
+  SELECT $1[1]=$3 AND EXISTS (
+    SELECT FROM (VALUES (0,1,2),(1,1,3),(0,2,4),(1,2,5),(0,4,6),(1,4,7)) AS term(axis,minimum,cell)
+    WHERE ($4->>term.axis)::integer>=term.minimum AND $1[term.cell] BETWEEN 0 AND $2
+  )
+$_$;
+
+
+--
 -- Name: book_rank_word_bounds(jsonb); Type: FUNCTION; Schema: search; Owner: -
 --
 
@@ -1121,7 +1135,8 @@ SELECT EXISTS (
     LEFT JOIN search.public_filter_repair_authority a ON (a.physical_target,a.lane)=($1,l.number)
     WHERE (l.since=l.through OR (
       a.book_rank_tip=l.through AND l.since>=a.book_rank_floor AND l.since<l.through
-      AND (SELECT min(e.previous_tip)=l.since AND max(e.tip)=l.through
+      AND (search.book_rank_term_run_excludes(a.book_rank_term_frontier,l.since,l.through,$3->'demand')
+        OR (SELECT min(e.previous_tip)=l.since AND max(e.tip)=l.through
         AND bool_and((e.next_from IS NULL OR e.tip=e.next_from) AND e.previous_tip<e.tip
           AND (((NOT (e.previous_keywords && o.keywords AND e.previous_words && o.words)) IS TRUE
             AND (NOT (e.planned_keywords && o.keywords AND e.planned_words && o.words)) IS TRUE)
@@ -1129,7 +1144,7 @@ SELECT EXISTS (
         FROM (
           SELECT h.*,a.book_rank_term_history[h.ordinality] AS capacity,lag(h.previous_tip) OVER (ORDER BY h.tip DESC) AS next_from
           FROM unnest(a.book_rank_history) WITH ORDINALITY h WHERE h.tip>l.since
-        ) e) IS TRUE
+        ) e) IS TRUE)
     )) IS NOT TRUE
   )
 )
