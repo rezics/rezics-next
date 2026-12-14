@@ -9,7 +9,7 @@ import { withScheduledRelay } from './scheduled-checkpoints.ts';
 type RelayHome = { partition_no: number; position: string | bigint };
 type QueuedRelayHome = RelayHome & { checkpoint?: bigint };
 type RelayScan = { homes: QueuedRelayHome[]; next: number };
-type RelayGrant = { relay: Relay; through: bigint; successor?: RelayHome };
+type RelayGrant = { relay: Relay; priority: boolean; through: bigint; successor?: RelayHome };
 type RelayResumption = { needsAdmission: boolean; resume: () => void };
 export type Relay = {
   consumer: string;
@@ -207,7 +207,7 @@ export function startRelays(
     const partition = home.partition_no;
     const through = BigInt(home.position);
     const identity = key(relay, partition);
-    const grant: RelayGrant = { relay, through };
+    const grant: RelayGrant = { relay, priority: singleBatch, through };
     inFlight.set(identity, grant);
     active++;
     let outcome: RelayRelease = 'interrupted';
@@ -383,13 +383,19 @@ export function startRelays(
     ticking = true;
     try {
       if (maxOnePoolBusy(pool)) return;
+      const priorityBusy = new Set<Relay>();
       for (const relay of relays) {
         if (stopped || paused) break;
         const scanPriority = relay.scanPriority?.bind(relay);
         if (scanPriority) {
-          const homes = await withConnection(pool, async (client) =>
-            readyHomes(client, relay, await scanPriority(client)),
-          ).catch((error: unknown) => {
+          const homes = await withConnection(pool, async (client) => {
+            const demand = await scanPriority(client);
+            // A receiving page must yield even if priority was dispatched or
+            // deferred by a durable repair before the ordinary scan.
+            if (demand.length) priorityBusy.add(relay);
+            return readyHomes(client, relay, demand);
+          }).catch((error: unknown) => {
+            priorityBusy.add(relay);
             if (!(max <= 1 && isPoolAcquireTimeout(error)))
               console.error(`Relay ${relay.consumer} priority scan failed`, error);
             return [];
@@ -455,7 +461,8 @@ export function startRelays(
                 stopped ||
                 paused ||
                 active >= concurrency ||
-                relay.scanPriority ||
+                priorityBusy.has(relay) ||
+                (relay.scanPriority && [...inFlight.values()].some((g) => g.relay === relay && g.priority)) ||
                 [...sources.keys()].some((home) => inFlight.has(key(relay, home)))
               )
                 return none;

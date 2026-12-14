@@ -8,6 +8,8 @@ import {
   mayHaveMinimizedRelationPublication,
   relationRelayFootprint,
 } from './link-projection-inputs.ts';
+import { initialLink, initialLinkPage, type InitialTarget } from './initial-link-page.ts';
+import receiverReady from './links-ordinary-receiver-ready.sql';
 import type { Source } from '@rezics/definitions/bulk';
 import { statementAudience } from './statement-disclosure.ts';
 import currentRelations from './current-relations-read.sql';
@@ -27,7 +29,7 @@ import { releaseDigest, type Release } from '@rezics/definitions';
 import { linkPageBinding } from './link-page-binding.ts';
 import { activeRelease, readBaseReleases, readRelease, verifiedBaseReleaseBody } from './definition-release-read.ts';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-values.ts';
-import { readItemTypes, readLinkTargetNames } from './public-subject-facts.ts';
+import { readItemTypes, readLinkTargetNames, readSubjectPageStates } from './public-subject-facts.ts';
 import { loadRelatedIdentities } from './related-subject-read.ts';
 import { languageRanges } from './language.ts';
 import { holderFacts, holderKeys, labelOrderKey, readHolderKeys } from './link-keys.ts';
@@ -385,6 +387,7 @@ async function applyChangesAtHome(
   changes: StoredChange[],
   publication?: RelationProjectionClaim,
   ordinary?: OrdinaryLinkPages,
+  direct?: InitialTarget,
 ): Promise<void> {
   const newest = new Map<string, StoredChange>();
   for (const change of changes) {
@@ -443,10 +446,19 @@ async function applyChangesAtHome(
       const forwarded: StoredChange[] = [];
       const local: StoredChange[] = [];
       const subjects = [...new Set(page.map((change) => change.subjectId))];
-      const heads = await readLinkRedirects.run(tx, {
-        routes: subjects.map((id) => routeOf(id)!),
-        subjects,
-      });
+      if (direct) {
+        if (!(await receiverReady.run(tx, { receiver: partition, subjects }))?.ready)
+          throw new RelationPublicationSourceUnavailableError();
+        const current = (await readLinkTargetNames(tx, [direct.id])).get(direct.id);
+        if (current?.type !== direct.type || labelOrderKey(current.labels) !== direct.order)
+          throw new RelationPublicationSourceUnavailableError();
+      }
+      const heads = direct
+        ? []
+        : await readLinkRedirects.run(tx, {
+            routes: subjects.map((id) => routeOf(id)!),
+            subjects,
+          });
       const redirects = new Map(heads.map((row) => [row.subject_id, row.target]));
       for (const change of page) {
         const redirect = redirects.get(change.subjectId);
@@ -1310,8 +1322,53 @@ async function applyLinkBatch(pool: Pool, envelopes: readonly Envelope[]): Promi
   }
 }
 
+// A target key change can run before the inverse exists and therefore miss
+// this holder. Ordered recovery checks after the inverse commits, when any
+// later rename can find the edge. Refresh cannot recreate a withdrawn edge.
+async function reconcileInitialTarget(pool: Pool, envelope: Envelope) {
+  const link = initialLink([envelope]);
+  if (!link) return;
+  const [row] = (await readOutboundForTargetReemit.run(pool, {
+    route: link.route,
+    links: [
+      {
+        subject_id: link.subject,
+        context_id: GLOBAL_CONTEXT,
+        property: link.edge.property,
+        statement_id: link.edge.statement,
+        filter_value: NIL_UUID,
+      },
+    ],
+  })) as OutboundProjectionRow[];
+  if (
+    !row ||
+    row.target !== link.target ||
+    row.outbound_order !== 'name' ||
+    row.source_revision !== 1 ||
+    Number(row.source_security_revision) !== 0
+  )
+    return;
+  const current = await withReadTransaction(pool, async (client) => {
+    const target = (await readLinkTargetNames(client, [link.target])).get(link.target);
+    if (!target || (row.target_type === target.type && row.order_key === labelOrderKey(target.labels))) return;
+    const [state] = await readSubjectPageStates(client, partitionOf(routeOf(link.target)!), [link.target]);
+    if (state?.visibility === 'visible' && !state.redirect && state.revision > row.target_revision)
+      return { type: target.type, order: labelOrderKey(target.labels), revision: state.revision };
+  });
+  if (!current) return;
+  await applyOutboundChanges(pool, [
+    {
+      ...outboundProjectionRow(row),
+      refreshKeys: 'target',
+      targetRevision: current.revision,
+      targetOrderKey: current.order,
+      targetType: current.type,
+    },
+  ]);
+}
+
 /** Preserve ordinary prefix coalescing between independently delivered envelopes. */
-async function applyOrderedLinkBatch(pool: Pool, envelopes: readonly Envelope[]): Promise<number> {
+async function applyOrderedLinkBatch(pool: Pool, envelopes: readonly Envelope[], invitation?: string): Promise<number> {
   if (
     !envelopes.some(
       (envelope) =>
@@ -1322,6 +1379,23 @@ async function applyOrderedLinkBatch(pool: Pool, envelopes: readonly Envelope[])
     return envelopes.length;
   }
   const delivered = await readOrdinaryLinkDeliveries(pool, envelopes[0]!, envelopes.at(-1)!);
+  if (invitation && !delivered.size) {
+    const offered = initialLink(envelopes);
+    if (offered?.eventId === invitation) {
+      // Commit the holder first under its own grant. No checkpoint advances
+      // until the ordinary receipt replay or grouped inverse finishes.
+      try {
+        await applyRelationProjection(pool, [offered.origin], undefined, {
+          ...ordinaryLinkPages(offered.origin),
+          remaining: 1,
+          requireDirect: true,
+        });
+        return 0;
+      } catch (error) {
+        if (!(error instanceof RelationPublicationSourceUnavailableError)) throw error;
+      }
+    }
+  }
   let start = 0;
   for (let index = 0; index < envelopes.length; index++) {
     const envelope = envelopes[index]!;
@@ -1332,6 +1406,7 @@ async function applyOrderedLinkBatch(pool: Pool, envelopes: readonly Envelope[])
     if (!already.pages.has('complete')) {
       if (!relationRelayFootprint(envelope)?.ordinary) return index;
       await applyRelationProjection(pool, [envelope], undefined, already);
+      await reconcileInitialTarget(pool, envelope);
     }
     start = index + 1;
   }
@@ -1358,10 +1433,31 @@ export function linkProjection(
 ): Relay {
   const unaffected = (envelopes: readonly Envelope[]) =>
     linksUnaffected(envelopes) && !envelopes.some(mayHaveMinimizedRelationPublication);
+  const initial = initialLinkPage(pool, async (target, origins) => {
+    const partition = partitionOf(routeOf(target.id)!);
+    const inbound = newestChanges(origins);
+    if (inbound.length !== origins.length || inbound.some((change) => change.subjectId !== target.id)) return false;
+    try {
+      await applyChangesAtHome(pool, partition, inbound, undefined, undefined, target);
+      return true;
+    } catch (error) {
+      if (!(error instanceof RelationPublicationSourceUnavailableError)) throw error;
+      return false;
+    }
+  });
   return {
     consumer: LINKS_CONSUMER,
-    projectionPage: { unaffected },
-    scanPriority: (client) => scanLinkReadDemand.run(client, { consumer: LINKS_CONSUMER }),
+    projectionPage: { unaffected, receive: initial.receive },
+    async scanPriority(client) {
+      try {
+        const demand = await scanLinkReadDemand.run(client, { consumer: LINKS_CONSUMER });
+        if (demand.length) initial.reset();
+        return demand;
+      } catch (error) {
+        initial.reset();
+        throw error;
+      }
+    },
     async blockedHomes(client, homes) {
       const waits = await readRelationWaits(client, LINKS_CONSUMER, homes);
       return new Set(
@@ -1381,10 +1477,15 @@ export function linkProjection(
         partition,
         noEffects: unaffected,
         apply: async (envelopes) => {
+          const invitation = initial.take(partition);
           const next = await relationPublicationIndex(pool, envelopes);
           if (next !== 0)
             return {
-              appliedEnvelopes: await applyOrderedLinkBatch(pool, next === -1 ? envelopes : envelopes.slice(0, next)),
+              appliedEnvelopes: await applyOrderedLinkBatch(
+                pool,
+                next === -1 ? envelopes : envelopes.slice(0, next),
+                next === -1 ? invitation : undefined,
+              ),
             };
           if (!repair) throw new Error('Context relation projection requires a repair worker');
           const origin = envelopes[0]!;

@@ -15,6 +15,7 @@ export type OrdinaryLinkPages = {
   pages: Set<string>;
   expected: string[];
   remaining: number;
+  requireDirect?: boolean;
   sparse?: SparseRelationDispatch;
 };
 
@@ -71,7 +72,7 @@ export function ordinaryLinkPageClaim<T>(delivery: OrdinaryLinkPages, page: stri
       } else if (!(await lockOrdered.run(tx, origin))) return false;
       const receiver = currentCommand(tx).partition;
       if (!(await receiverReady.run(tx, { receiver, subjects }))?.ready) {
-        if (sparse) throw new RelationPublicationSourceUnavailableError();
+        if (sparse || delivery.requireDirect) throw new RelationPublicationSourceUnavailableError();
         // Ordered replay still owns redirect forwarding and its receiving effects.
         return true;
       }
