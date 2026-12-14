@@ -48,6 +48,7 @@ export async function enrollRevisionErasureSource(
   subject: string,
   revision: number,
   requireSubjectBirth: boolean,
+  birthReceipt?: string,
 ): Promise<boolean> {
   const { partition, transactionId, basis } = currentCommand(tx);
   if (!basis?.actorAccountId) throw new TypeError('Revision Source enrollment requires an account writer');
@@ -56,7 +57,7 @@ export async function enrollRevisionErasureSource(
   const {
     rows: [original],
   } = await tx.query<{ birth_valid: boolean }>({
-    name: 'semantic_enroll_revision_source_v2',
+    name: 'semantic_enroll_revision_source_v3',
     text: `WITH original AS MATERIALIZED (
       SELECT r.recorded_transaction_id,
         CASE WHEN $7::boolean THEN r.revision=1 AND r.kind='create' AND EXISTS (
@@ -67,7 +68,11 @@ export async function enrollRevisionErasureSource(
       WHERE (r.route,r.subject_id,r.revision,r.recorded_transaction_id)=($3::integer,$4::uuid,$5::integer,$2::uuid)
         AND r.kind IN ('create','propose','terms')
     ), origin AS MATERIALIZED (
-      SELECT set_config('semantic.erasure_native_transaction',recorded_transaction_id::text,true) FROM original
+      SELECT set_config('semantic.erasure_native_transaction',recorded_transaction_id::text,true),
+        -- A transaction-local address only. The deferred enrollment must match
+        -- the genuine receipt and its exact original after the executor fences.
+        CASE WHEN $7 AND $8::text IS NOT NULL THEN set_config('semantic.birth_receipt',$8,true) END
+      FROM original
       WHERE birth_valid
     ), producer AS (
       ${sourceRoleInsert}
@@ -76,7 +81,16 @@ export async function enrollRevisionErasureSource(
       ${sourceCommitInsert} AND EXISTS (SELECT FROM origin) ON CONFLICT DO NOTHING
     )
     SELECT birth_valid FROM original`,
-    values: [partition, transactionId, route, subject, revision, basis.actorAccountId, requireSubjectBirth],
+    values: [
+      partition,
+      transactionId,
+      route,
+      subject,
+      revision,
+      basis.actorAccountId,
+      requireSubjectBirth,
+      birthReceipt ?? null,
+    ],
   });
   if (!original) return false;
   if (original.birth_valid !== true) throw new TypeError('Native subject creation basis is invalid');

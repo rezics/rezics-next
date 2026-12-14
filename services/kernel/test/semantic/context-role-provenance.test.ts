@@ -92,9 +92,19 @@ async function relay(result: Awaited<ReturnType<typeof enroll>>) {
   throw new Error('Context locator page did not finish');
 }
 
-test('one public Book command delivers all its open-fence roles once across a lost source checkpoint', async () => {
+test('a Book missing local enrollment delivers all its open-fence roles once across a lost source checkpoint', async () => {
   const author = await f.author();
-  const created = await f.call(author, 'POST', '/v1/subjects', { type: 'schema:Book', labels: { en: 'Held Book' } });
+  // Losing just the direct proof must leave the full receiving protocol live.
+  await single.query(`CREATE FUNCTION public.withhold_original() RETURNS trigger LANGUAGE plpgsql AS
+    $$BEGIN RETURN NULL; END$$`);
+  await single.query(`CREATE TRIGGER withhold_original BEFORE INSERT ON semantic.erasure_delivery
+    FOR EACH ROW WHEN (NEW.original_transaction_id IS NOT NULL) EXECUTE FUNCTION public.withhold_original()`);
+  const created = await f
+    .call(author, 'POST', '/v1/subjects', { type: 'schema:Book', labels: { en: 'Held Book' } })
+    .finally(async () => {
+      await single.query('DROP TRIGGER withhold_original ON semantic.erasure_delivery');
+      await single.query('DROP FUNCTION public.withhold_original()');
+    });
   expect(created.status, JSON.stringify(created.body)).toBe(201);
   const subject = created.body.subject.id as string;
   const partition = partitionOf(routeOf(subject)!);
@@ -238,6 +248,50 @@ test.each([
     expect(total).toBeGreaterThan(16);
     expect(total > 24).toBe(overflow);
     const effect = createSemanticLocatorEffect(single);
+    if (!overflow) {
+      const state = await single.query(
+        `SELECT d.complete,d.after_account=$3 AS author,d.xmin=c.xmin AS same_command,
+                (SELECT count(*)::int FROM semantic.erasure_source_record r
+                  WHERE r.partition_no=$1 AND r.delivery_position=$2 AND r.source_transaction_id=c.transaction_id
+                    AND r.account_id=$3 AND r.xmin=c.xmin AND r.native_present) AS enrolled
+         FROM semantic.erasure_delivery d JOIN semantic.erasure_source_commit c
+           ON (d.partition_no,d.source_position,d.original_epoch,d.original_transaction_id)=
+              (c.partition_no,c.position,c.epoch,c.transaction_id)
+         WHERE d.partition_no=$1 AND d.source_position=$2`,
+        [partition, position, who.accountId],
+      );
+      expect(state.rows).toEqual([{ complete: true, author: true, same_command: true, enrolled: total }]);
+      await Promise.all([effect.run(original), createSemanticLocatorEffect(f.db.pool).run(original)]);
+      expect(
+        (
+          await single.query('SELECT FROM semantic.erasure_inbox WHERE source_partition=$1 AND delivery_position=$2', [
+            partition,
+            position,
+          ])
+        ).rowCount,
+      ).toBe(0);
+      await expect(
+        single.query(
+          `INSERT INTO semantic.erasure_locator(partition_no,account_id,role,store,record_key,source_transaction_id,source_position,delivery_position)
+         SELECT partition_no,account_id,'owner',store,record_key,source_transaction_id,source_position,delivery_position
+           FROM semantic.erasure_locator WHERE partition_no=$1 AND delivery_position=$2 AND store='subject' LIMIT 1`,
+          [partition, position],
+        ),
+      ).rejects.toMatchObject({ code: '23514' });
+      await expect(
+        single.query(
+          'UPDATE semantic.erasure_delivery SET complete=false WHERE partition_no=$1 AND source_position=$2',
+          [partition, position],
+        ),
+      ).rejects.toMatchObject({ code: '23514' });
+      await expect(
+        single.query('DELETE FROM semantic.erasure_delivery WHERE partition_no=$1 AND source_position=$2', [
+          partition,
+          position,
+        ]),
+      ).rejects.toMatchObject({ code: '23514' });
+      return;
+    }
     let input = original;
     let received = 0;
     while (received < total) {
