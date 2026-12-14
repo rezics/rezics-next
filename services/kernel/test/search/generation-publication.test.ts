@@ -603,7 +603,7 @@ test('Subject validation keeps its PIT coverage for a generic advance only with 
         },
       );
       const after = first.body.aggregations.keys.after_key;
-      expect(after).toEqual({ id: members[0] });
+      expect(after).toEqual({ id: members[0]! });
       await pool.query('UPDATE search.generation_publication SET engine_after=$2 WHERE job=$1', [job, after]);
     };
     await split();
