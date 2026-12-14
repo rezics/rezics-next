@@ -1,4 +1,5 @@
 import type { Pool } from 'pg';
+import { createCatalogueDelivery } from './catalogue-delivery.ts';
 import { nextCatalogueHome, settleCatalogueWithdrawal } from './catalogue-receiver.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
 import { deadlineFor, withRequestDeadline } from '../request/deadline.ts';
@@ -102,8 +103,6 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
   type PublicationPhase = 'prepare' | 'step' | 'activate';
   const unavailable = new Map<PublicationPhase, string>();
   let recoveringClose = false;
-  let settlingCatalogue = false;
-  let lastCatalogueHome = -1;
   const failures = new Map<PreparationLocator['kind'] | 'close' | 'catalogue', string>();
   const reportFailure = (kind: PreparationLocator['kind'] | 'close' | 'catalogue', error: unknown) => {
     const name = error instanceof Error ? error.name : 'Error';
@@ -115,6 +114,17 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
       JSON.stringify({ event: 'search.public_preparation.failed', prefix: options.prefix, kind, name, message }),
     );
   };
+  const catalogue = options.maintainCatalogue
+    ? createCatalogueDelivery({
+        seek: (index, after, deadline) => nextCatalogueHome(options.pool, index, after, deadline),
+        async settle(index, home, deadline) {
+          const settled = await settleCatalogueWithdrawal(options.pool, searchWithin(deadline), index, home, deadline);
+          if (settled) failures.delete('catalogue');
+          return settled;
+        },
+        report: (error) => reportFailure('catalogue', error),
+      })
+    : undefined;
   const reportUnavailable = (
     phase: PublicationPhase,
     generation: number,
@@ -351,6 +361,7 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
 
   return {
     enqueueRepair,
+    ...(catalogue && { wakeCatalogue: catalogue.wake, stopCatalogue: catalogue.stop }),
     async publishBookView(target: DiscoveryTarget, deadline: number) {
       return (await attemptBookPublication(target, deadline)) === 'published';
     },
@@ -510,22 +521,8 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
       if (paused || stopped) return Promise.resolve();
       return track(deadline, async () => {
         await store.due(deadline);
-        if (options.maintainCatalogue && active != null && !paused && !stopped && !settlingCatalogue) {
-          const index = subjectIndexName(options.prefix, active);
-          const until = Math.min(deadline, Date.now() + 2000);
-          settlingCatalogue = true;
-          void track(until, async () => {
-            const home = await nextCatalogueHome(options.pool, index, lastCatalogueHome, until);
-            lastCatalogueHome = home ?? -1;
-            if (home === undefined || stopped || paused) return;
-            await settleCatalogueWithdrawal(options.pool, searchWithin(until), index, home, until);
-            failures.delete('catalogue');
-          })
-            .catch((error) => reportFailure('catalogue', error))
-            .finally(() => {
-              settlingCatalogue = false;
-            });
-        }
+        if (active !== undefined)
+          catalogue?.discover(active === null ? undefined : subjectIndexName(options.prefix, active));
         if (paused || stopped || recoveringClose) return;
         // Closing can wait for a live reference. Keep that wait off the generation
         // discovery turn, but drain the worker-owned task on pause and shutdown.
@@ -596,15 +593,17 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
     },
     async pause() {
       paused = true;
-      await Promise.allSettled([...running]);
+      await Promise.allSettled([catalogue?.pause(), ...running]);
     },
     resume() {
-      if (!stopped) paused = false;
+      if (stopped) return;
+      paused = false;
+      catalogue?.resume();
     },
     async stop() {
       stopped = true;
       paused = true;
-      await Promise.allSettled([...running]);
+      await Promise.allSettled([catalogue?.stop(), ...running]);
     },
   };
 }

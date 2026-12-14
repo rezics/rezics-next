@@ -1656,6 +1656,109 @@ for (let jobIndex = 0; jobIndex < 4; jobIndex++) {
   }, 120_000);
 }
 
+if (process.env.KERNEL_SEARCH_CATALOGUE_WITHDRAWALS === '1') {
+  test('catalogue withdrawal backlog drains thirteen homes on the original publication within 60 seconds', async () => {
+    // Thirteen homes exceed the old one-per-five-second discovery budget.
+    const count = 13;
+    const native = fixture.search!;
+    await grantModeration();
+    const homes = new Map<number, CreatedSubject>();
+    for (let attempt = 0; homes.size < count && attempt < count * 2; attempt++) {
+      const book = await fixture.createSubject('schema:Book', marker('Withdrawalbacklog'));
+      homes.set(partitionOf(routeOf(book.id)!), book);
+    }
+    expect(homes.size).toBe(count);
+    const books = [...homes.values()];
+    await fixture.catchUp(books);
+    const readyBy = performance.now() + 60_000;
+    while ((await native.freshness()).behind !== 0) {
+      assert(performance.now() < readyBy, 'The original Subject writer did not catch up before the burst');
+      await Bun.sleep(100);
+    }
+    const original = await receiverState(books[0]!.id);
+    const { job, bootstrap, receipts } = original;
+    const previous = new Map<string, typeof original>();
+    for (const { id } of books) {
+      const before = await receiverState(id);
+      expect(before).toMatchObject({
+        job,
+        bootstrap,
+        receipts,
+        tracked: true,
+        pinned: true,
+        subscription_protocol: 0,
+        ack_protocol: 0,
+        pending: false,
+        behind: false,
+        latest: true,
+      });
+      expect(before.acknowledged).toBe(before.applied);
+      previous.set(id, before);
+    }
+
+    let resumed: number;
+    await native.indexing('paused');
+    try {
+      for (const { id } of books) {
+        status(
+          await population.request(
+            'editor',
+            'POST',
+            `/v1/subjects/${id}:hide`,
+            { reason: 'Withdraw Book' },
+            discoveryKey(),
+          ),
+          200,
+        );
+      }
+      for (const [id, before] of previous) {
+        const paused = await receiverState(id);
+        expect(paused).toMatchObject({ job, bootstrap, receipts, exact: true, confirmed: false });
+        expect(paused.acknowledged).toBe(before.acknowledged);
+        expect(paused.visible).not.toBe(true);
+      }
+    } finally {
+      resumed = performance.now();
+      await native.indexing('running');
+    }
+
+    const expected = receipts + count;
+    for (;;) {
+      const progress = await receiverState(books[0]!.id);
+      expect(progress.job).toBe(job);
+      expect(progress.bootstrap).toBe(bootstrap);
+      if (progress.receipts >= expected) break;
+      assert(
+        performance.now() - resumed < 60_000,
+        `Only ${progress.receipts - receipts} of ${count} withdrawals settled`,
+      );
+      await Bun.sleep(100);
+    }
+    for (const [id, before] of previous) {
+      const after = await receiverState(id);
+      expect(after).toMatchObject({
+        job,
+        bootstrap,
+        receipts: expected,
+        tracked: true,
+        pinned: true,
+        pending: false,
+        behind: false,
+        latest: true,
+        exact: true,
+        visible: true,
+        confirmed: true,
+      });
+      expect(BigInt(after.generation) > BigInt(before.generation)).toBe(true);
+      expect(BigInt(after.acknowledged)).toBe(BigInt(before.acknowledged) + 1n);
+      expect(after.applied).toBe(after.acknowledged);
+    }
+    const elapsedMs = performance.now() - resumed;
+    console.info('Catalogue withdrawal backlog', JSON.stringify({ homes: count, elapsedMs: Math.round(elapsedMs) }));
+    expect(elapsedMs).toBeLessThanOrEqual(60_000);
+  }, 180_000);
+}
+
 let supported: Promise<string> | undefined;
 async function supportOriginalWithoutState() {
   const { subjects } = await catalogueInputForRead();

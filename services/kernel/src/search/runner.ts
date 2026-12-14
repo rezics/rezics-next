@@ -326,7 +326,9 @@ export async function startSearchIndexing(options: {
               listing: options.listing,
               index: subjectIndexName(options.prefix, generation),
               consumer: subjectConsumer(options.prefix, generation),
-
+              ...(options.publicPreparation?.wakeCatalogue && {
+                wakeCatalogue: options.publicPreparation.wakeCatalogue,
+              }),
               writer: createSearchWriterGuard({
                 consumer: subjectConsumer(options.prefix, generation),
                 pool: options.pool,
@@ -442,7 +444,8 @@ export async function startSearchIndexing(options: {
     const subjectDrain = (previous?.stop() ?? Promise.resolve()).finally(() => relayLifetime.abort(reason));
     lifetime.abort(reason);
     const projection = Promise.all([subjectDrain, mixed?.stop()]);
-    pollingStopped = Promise.all([discovery, projection]).then(async () => {
+    const catalogue = options.publicPreparation?.stopCatalogue?.();
+    pollingStopped = Promise.all([discovery, projection, catalogue]).then(async () => {
       if (current && current !== previous) await current.stop();
       current = undefined;
       currentGenerations = undefined;

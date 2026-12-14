@@ -117,6 +117,7 @@ export function createSubjectIndexer(options: {
   aroundApply?: SubjectApplyGuard;
   /** Trusted native runner composition; independent of aroundApply/privacy repair. */
   writer?: SearchWriterGuard;
+  wakeCatalogue?: (index: string) => void;
   envelopes?: number;
 }): Relay {
   const intake =
@@ -162,6 +163,20 @@ export function createSubjectIndexer(options: {
               await applySubjectKeys(options, partition, ids.slice(offset, offset + 1000), obligation);
           };
           await guardedApply(options.aroundApply, partition, envelopes, apply);
+          // The writer completed this batch. The receiver independently checks
+          // the durable reduction, physical delete and original publication.
+          if (
+            options.wakeCatalogue &&
+            envelopes.some(({ events }) =>
+              events.some(
+                ({ type, data }) =>
+                  type === 'com.rezics.subject.visibility_changed.v1' &&
+                  record(data) &&
+                  (data.visibility === 'hidden' || data.visibility === 'taken_down'),
+              ),
+            )
+          )
+            options.wakeCatalogue(options.index);
         },
       });
     },
