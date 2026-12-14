@@ -1723,16 +1723,21 @@ CREATE FUNCTION semantic.capture_erasure_roles_unfunded(p_home integer, p_store 
     LANGUAGE plpgsql
     AS $_$
 DECLARE b editorial.write_basis; provenance_key bigint; r record; native_position bigint; acting_human uuid;
+ native_tx uuid:=nullif(current_setting('semantic.erasure_native_transaction',true),'')::uuid;
 BEGIN
  IF semantic.capture_current_erasure_roles(p_home,p_store,p_key,p_tx) THEN RETURN; END IF;
+ -- A later delivery must retain the original transaction's outbox address.
+ -- Only the current command can use the native position directly.
  SELECT position INTO native_position FROM core.partition WHERE partition_no=p_home;
  FOR r IN SELECT account_id,role FROM semantic.erasure_copy_role
    WHERE partition_no=p_home AND store=p_store AND record_key=p_key AND transaction_id=p_tx LOOP
-  PERFORM semantic.record_erasure_locator(p_home,r.account_id,r.role,p_store,p_key,p_tx,native_position);
+  PERFORM semantic.record_erasure_locator(p_home,r.account_id,r.role,p_store,p_key,p_tx,
+    CASE WHEN p_tx=native_tx THEN native_position ELSE semantic.erasure_original_role_position(p_home,p_tx) END);
  END LOOP;
  FOR r IN SELECT transaction_id,account_id,role FROM semantic.erasure_source_role
    WHERE partition_no=p_home AND transaction_id IN (p_tx,nullif(current_setting('semantic.erasure_native_transaction',true),'')::uuid) LOOP
-  PERFORM semantic.record_erasure_locator(p_home,r.account_id,r.role,p_store,p_key,r.transaction_id,native_position);
+  PERFORM semantic.record_erasure_locator(p_home,r.account_id,r.role,p_store,p_key,r.transaction_id,
+    CASE WHEN r.transaction_id=native_tx THEN native_position ELSE semantic.erasure_original_role_position(p_home,r.transaction_id) END);
  END LOOP;
  SELECT * INTO b FROM editorial.write_basis WHERE partition_no=p_home AND transaction_id=p_tx;
  IF NOT FOUND THEN RETURN; END IF;

@@ -433,8 +433,13 @@ terminal proof remains part of this slice.
 
 `erasure_shared_custody` keys each account role by source partition, transaction and outbox position. Separate positions
 for a transaction remain independently recoverable. Repeated capture of the same nullable position is
-idempotent. Accounts owns command receipts, outbox and durable-work payloads. The delivered history artifact/role encoders do not
-supply an actual receiving minimizer/commit receipt; current native receipt keys also differ from the future
+idempotent. An inherited copy or source keeps the originating transaction's outbox position on later
+delivery. Earlier delivery keys stay replayable. Their transfer requires custody at the actual original
+position, even if another obligation exists at the delivery position. Refresh restores only the missing
+original and leaves independent custody intact.
+
+Accounts owns command receipts, outbox and durable-work payloads. The delivered history artifact/role
+encoders do not supply an actual receiving minimizer/commit receipt; current native receipt keys also differ from the future
 versioned history locator key. No future callback or successful receipt is inferred. Local cleanup neither
 throws because that export is absent nor calls `acknowledgeErasure`.
 
