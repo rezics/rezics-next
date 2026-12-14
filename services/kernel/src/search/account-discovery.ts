@@ -20,6 +20,7 @@ import {
   type BookBirthWrite,
 } from './discovery-book-dispatch.ts';
 import { discoveryBookRankFilter, type BookRankFilter } from './discovery-book-rank-filter.ts';
+import { bookBirthAnalysisFor } from './book-birth-analysis.ts';
 import { indexedBookTerms } from './book-rank-terms.ts';
 import { isDeepStrictEqual } from 'node:util';
 import type { Pool, PoolClient } from 'pg';
@@ -875,6 +876,7 @@ export function createDiscoveryProjection(options: {
   const accounts = registry.get('account');
   if (accounts.owner !== 'accounts') throw new TypeError('Account source is required');
   const subject = registry.entries.find((entry) => entry.owner === 'semantic');
+  const birthAnalysis = bookBirthAnalysisFor(search, discoveryIndexName(target.prefix, target.generation));
   const bookIndexSource =
     subject?.owner === 'semantic' ? createBookIndexSourceAdmission(subject.source, pool, 'discovery') : undefined;
 
@@ -963,6 +965,8 @@ export function createDiscoveryProjection(options: {
         original.document.kind === 'schema:Book'
           ? original.document
           : undefined;
+      const analysis =
+        ordinaryBookBirth && original?.op === 'index' ? birthAnalysis(target.incarnation, target.uuid) : undefined;
       const rank = originalBook && discoveryBookRankFilter(originalBook);
       const [counts, prepared, terms] = await Promise.allSettled([
         Promise.resolve().then(async () => {
@@ -976,10 +980,10 @@ export function createDiscoveryProjection(options: {
           }
           return values;
         }),
-        Promise.resolve().then(() => prepareBoundedSortKeys(search, index, raw)),
+        Promise.resolve().then(() => prepareBoundedSortKeys(search, index, raw, analysis)),
         // A known empty dimension already proves exclusion for every such view.
         originalBook && rank && rank.keywords?.length !== 0 && rank.wordCount?.length !== 0
-          ? indexedBookTerms(search, target, originalBook)
+          ? indexedBookTerms(search, target, originalBook, analysis)
           : undefined,
       ]);
       // Drain all independent reads before returning. Keep the count at its existing position

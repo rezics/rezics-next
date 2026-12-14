@@ -64,6 +64,7 @@ import {
 import gateSql from './writer-guard-gate.sql';
 import repairWriters from './public-filter-custody-repair-writers.sql';
 import dispatchSql from './writer-guard-dispatch.sql';
+import { bookBirthAnalysisFor, type BookBirthAnalysis } from './book-birth-analysis.ts';
 import { prepareBoundedSortKeys } from './bounded-sort-keys.ts';
 import { documentActions, validateIndexObservation, type IndexAction, type SubjectDocument } from './document.ts';
 import { searchIdentityWriterChanged as changed } from './identity-epoch-participant-events.ts';
@@ -1955,12 +1956,14 @@ export function createSearchWriterGuard(options: {
   const sendBirth = createSubjectBirthWindow(options.search, options.index);
   const readAllocation = () => readSearchWriterPhysicalTarget(options.search, options.index);
   const readBirthAllocation = createSubjectAllocationReader(readAllocation);
+  const birthAnalysis = bookBirthAnalysisFor(options.search, options.index);
   const prepareActions = async (
     partition: number,
     actionIds: readonly string[],
     floor: bigint,
     ordinaryRelay = false,
     bookSource?: BookIndexSourceAdmission,
+    analysis?: BookBirthAnalysis,
   ) => {
     const snapshot = bookSource
       ? await bookSource.read(floor)
@@ -1971,8 +1974,13 @@ export function createSearchWriterGuard(options: {
       return subject?.visibility === 'visible' && subject.redirect === null;
     });
     if (ordinaryRelay && visible.length) {
-      const actions = await prepareSubjectRelayActions(options.search, options.index, snapshot, actionIds, () =>
-        options.listing.read(partition, visible),
+      const actions = await prepareSubjectRelayActions(
+        options.search,
+        options.index,
+        snapshot,
+        actionIds,
+        () => options.listing.read(partition, visible),
+        visible.length === 1 && subjects.get(visible[0]!)?.type === 'schema:Book' ? analysis : undefined,
       );
       return { actions, position: snapshot.position };
     }
@@ -3480,7 +3488,14 @@ export function createSearchWriterGuard(options: {
       };
       try {
         const floor = receipt.position > obligation ? receipt.position : obligation;
-        const { actions, position } = await prepareActions(partition, ids, floor, relay, bookSource);
+        const { actions, position } = await prepareActions(
+          partition,
+          ids,
+          floor,
+          relay,
+          bookSource,
+          initial && birthAnalysis(incarnation, writeAlias),
+        );
         const intents = relay ? actions.map(subjectRelayIntent) : null;
         const singleton = actions[0];
         const ready =

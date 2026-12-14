@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { bookBirthAnalysisFor } from '../../src/search/book-birth-analysis.ts';
 import { prepareBoundedSortKeys } from '../../src/search/bounded-sort-keys.ts';
 import { bulkLines, documentActions } from '../../src/search/document.ts';
 import type { OpenSearch } from '../../src/search/opensearch.ts';
@@ -157,4 +158,61 @@ test('ordinary preparation drains a failing analysis and preserves listing failu
     analysis.resolve();
     await prepared.catch(() => {});
   }
+});
+
+test('the shared Subject name request seals before transport, isolates rotations and preserves each dispatch digest', async () => {
+  const started = Promise.withResolvers<void>();
+  const failed = Promise.withResolvers<void>();
+  const failure = new Error('Initial analysis response lost');
+  let calls = 0;
+  const transport = search(async () => {
+    if (++calls === 1) {
+      started.resolve();
+      await failed.promise;
+      throw failure;
+    }
+  });
+  const forTarget = bookBirthAnalysisFor(transport, index);
+  const first = forTarget('one', 'alias');
+  const prepare = (i: number, birth = first) => {
+    const item = { ...snapshot, subjects: [snapshot.subjects[i]!] };
+    return prepareSubjectRelayActions(transport, index, item, [ids[i]!], async () => new Map([[ids[i]!, i]]), birth);
+  };
+  const pending = Promise.allSettled([prepare(0), prepare(1)]);
+  try {
+    await entered(started.promise);
+    const concurrent = await Promise.all([prepare(0), prepare(1)]);
+    expect(calls).toBe(2);
+    const split = await Promise.all([prepare(0), prepare(1, forTarget('two', 'alias'))]);
+    expect(calls).toBe(4);
+    expect(split).toEqual(concurrent);
+    const rotated = await Promise.all([prepare(0, forTarget('two', 'alias')), prepare(1, forTarget('two', 'new'))]);
+    expect(calls).toBe(6);
+    const intents = (results: Awaited<ReturnType<typeof prepare>>[]) =>
+      results.map((actions) => actions.map(subjectRelayIntent));
+    expect(intents(rotated)).toEqual(intents(concurrent));
+  } finally {
+    failed.resolve();
+  }
+  expect(await pending).toEqual([
+    { status: 'rejected', reason: failure },
+    { status: 'rejected', reason: failure },
+  ]);
+  expect(calls).toBe(6);
+});
+
+test('an unproved owner boundary discards the complete response before independent name preparation', async () => {
+  const native = search(async () => {});
+  let calls = 0;
+  const transport: OpenSearch = {
+    ...native,
+    async request<T>(...args: Parameters<OpenSearch['request']>) {
+      if (++calls === 1) return { status: 200, body: { tokens: [] } as T };
+      return native.request<T>(...args);
+    },
+  };
+  const birth = bookBirthAnalysisFor(transport, index)('one', 'alias');
+  const values = await Promise.all([birth.names(['FIRST']), birth.names(['second'])]);
+  expect(values.map(([group]) => group?.[0]?.token)).toEqual(['first', 'second']);
+  expect(calls).toBe(3);
 });
