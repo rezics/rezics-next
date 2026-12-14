@@ -330,6 +330,16 @@ export async function storedActiveExtension(db: Db, route: number, context: stri
 
 async function readStoredActiveExtension(db: Db, route: number, context: string, mode?: 'native') {
   const active = await pointer.run(db, { route, context_id: context });
+  return extensionAtHead(db, route, context, active, mode);
+}
+
+async function extensionAtHead(
+  db: Db,
+  route: number,
+  context: string,
+  active: { digest: string | null; head: number | null } | null | undefined,
+  mode?: 'native',
+) {
   // A table function types its columns as nullable; the statement returns no row when there is no head.
   if (!active || active.digest === null || active.head === null) return null;
   const { digest, head } = active;
@@ -460,6 +470,55 @@ async function readGlobalParts(db: Db, loadMissing: boolean, observed?: SubjectG
   return { active, extension: { digest: heads.extensionDigest, body: extension } };
 }
 
+// Scope the existing pointer and custody queries to their own routes. Only SQL text
+// is shared. Each Subject or relation read observes the current grant and both layers.
+function scopedHeadsSql() {
+  return memoizedValue(scopedHeadsSql, () => {
+    function bind(query: { sql: string; params: readonly string[] }, global = false) {
+      return query.sql.trim().replace(/;$/, '').replace(/\$(\d+)\b/g, (_, index: string) => {
+        const name = query.params[Number(index) - 1];
+        if (name === 'route') return global ? '0' : '$1';
+        if (name === 'context_id') return global ? '$3' : '$2';
+        throw new TypeError('Unknown scoped release operand');
+      });
+    }
+    return `SELECT base.*, scope.available, scope.digest AS "localDigest", scope.head AS "localHead"
+      FROM (${bind(globalHeads, true)}) base
+      LEFT JOIN (
+        SELECT true AS available, local.digest, local.head
+        FROM (${bind(readCommunity)}) community
+        CROSS JOIN (${bind(readContextOwner)}) custodian
+        LEFT JOIN (${bind(pointer)}) local ON true
+      ) scope ON true`;
+  });
+}
+
+/** Resolve the active release for links or the exact revision for Detail, on the
+ * caller's read snapshot. A live community with no local extension still inherits Global. */
+async function readScopedRelease(db: Db, route: number, context: string, revision?: string) {
+  const { rows: [heads] } = await db.query<SubjectGlobalReleaseHeads & {
+    available: boolean | null;
+    localDigest: string | null;
+    localHead: number | null;
+  }>({
+    name: 'semantic_scoped_release_heads_v1',
+    text: scopedHeadsSql(),
+    values: [route, context, GLOBAL_CONTEXT],
+  });
+  if (!heads) return null;
+  const global = await readGlobalParts(db, true, heads);
+  if (!global) throw new Error('Active definition release is missing');
+  const { active, extension } = global;
+  const base = revision === undefined || revision === active.digest
+    ? baseLayer(active.digest, active.release)
+    : await readReleaseLayer(db, revision);
+  if (!base) throw new Error('Subject revision release is missing');
+  const layer = extension ? await compose(db, base, extension.digest, extension.body, false) : base;
+  if (!heads.available) throw new ProblemError('not_found');
+  const local = await extensionAtHead(db, route, context, { digest: heads.localDigest, head: heads.localHead }, 'native');
+  return { active, layer: local ? await compose(db, layer, local.digest, local.extension, false) : layer };
+}
+
 /** Resolve Subject facts against their stored revision and summaries against the current base. */
 export function readSubjectRevisionReleases(
   db: Db,
@@ -469,6 +528,11 @@ export function readSubjectRevisionReleases(
   observedGlobalHeads?: SubjectGlobalReleaseHeads | null,
 ) {
   return definitionRead(db, async (client) => {
+    const route = includeActive && context !== GLOBAL_CONTEXT ? contextRoute(context) : null;
+    if (route !== null) {
+      const scoped = await readScopedRelease(client, route, context, digest);
+      if (scoped) return scoped;
+    }
     const global =
       includeActive && context === GLOBAL_CONTEXT ? await readGlobalParts(client, true, observedGlobalHeads) : null;
     const active =
@@ -506,6 +570,13 @@ export async function effectiveRelease(
   if (context === GLOBAL_CONTEXT) {
     const result = await activeGlobalRelease(pool, persist, deadline);
     return result && { head: result.active.head, ...result.global };
+  }
+  const route = contextRoute(context);
+  if (!persist && route !== null) {
+    return definitionRead(pool, async (db) => {
+      const scoped = await readScopedRelease(db, route, context);
+      return scoped && { head: scoped.active.head, ...scoped.layer };
+    }, deadline);
   }
   const resolve = async (db: Db) => {
     const active = await activeRelease(db, 'native', deadline);

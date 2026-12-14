@@ -318,6 +318,52 @@ test("a Context's custom relation type pages, filters and counts like a bundled 
   expect((await call('GET', `/v1/subjects/${pupils[0]}?context=${realm}`)).subject.relationCounts).toEqual({});
 });
 
+test('Character detail and links each observe both release layers with live community custody', async () => {
+  const reads: string[] = [];
+  const scoped = await withQueryAccounting(
+    {
+      connection: (dispatch) => dispatch(),
+      query(sql, _operands, dispatch) {
+        if (sql.includes('semantic.definition_activation') || sql.includes('semantic.context_extension_head'))
+          reads.push(sql);
+        return dispatch();
+      },
+    },
+    async () => {
+      const current = (await effectiveRelease(pool, realm))!;
+      const detail = await readSubjectRevisionReleases(pool, baseDigest, realm, true);
+      expect(detail.layer.digest).toBe(current.digest);
+      expect(detail.layer.release.properties[mentorOf]).toBeDefined();
+      expect(detail.active?.digest).toBe(baseDigest);
+      return current;
+    },
+  );
+  expect(reads).toHaveLength(2);
+  for (const sql of reads) {
+    expect(sql.match(/semantic\.context_extension_head/g)).toHaveLength(2);
+    expect(sql).toContain('access.resource_role_grant');
+    expect(sql).toContain('access.account');
+  }
+
+  // Warm immutable bodies must not authorize a new holder snapshot once its owner is fenced.
+  const snapshot = await admin.connect();
+  try {
+    await snapshot.query('BEGIN');
+    const fenced = await snapshot.query(
+      'UPDATE access.account SET authn_fenced=true WHERE route=$1 AND account_id=$2',
+      [routeOf(editor), editor],
+    );
+    expect(fenced.rowCount).toBe(1);
+    await expect(readSubjectRevisionReleases(snapshot, baseDigest, realm, true)).rejects.toMatchObject({
+      code: 'not_found',
+    });
+  } finally {
+    await snapshot.query('ROLLBACK');
+    snapshot.release();
+  }
+  expect((await effectiveRelease(pool, realm))?.digest).toBe(scoped.digest);
+});
+
 test('a Context without an extension reads the active release unchanged', async () => {
   const plain = (await call('POST', '/v1/contexts', { labels: { en: 'Plain' } })).context.id;
   const active = await effectiveRelease(pool);

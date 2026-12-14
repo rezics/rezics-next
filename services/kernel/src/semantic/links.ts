@@ -1794,10 +1794,36 @@ export async function listSubjectLinks(
           coverage === 'scope' ? !!(await readRelatedLinkCoverage(client, options.seen, options.subject)) : coverage;
         const afterSource = typeof cursor?.after[1] === 'string' ? cursor.after[1] : NIL_UUID;
         const afterStatement = typeof cursor?.after[2] === 'string' ? cursor.after[2] : NIL_UUID;
+        const emptyLayer = async (layer: string, properties: string[]) => {
+          const empty = await globalEmptyInversePeers.run(client, {
+            route,
+            subject_id: options.subject,
+            context_id: layer,
+            filter_value: NIL_UUID,
+            after_order: '',
+            after_source: afterSource,
+            after_statement: afterStatement,
+            properties,
+          });
+          return empty.length === properties.length && properties.every((p) => empty.some((row) => row.property === p));
+        };
+        const group = !refreshAuthorization && caughtUp ? peers : undefined;
+        emptyPeers = false;
+        if (group && context !== GLOBAL_CONTEXT && options.property !== null) {
+          // An empty scoped merge alone could hide suppressed keys. Physical absence
+          // on both layers proves the first page as well as its three peers.
+          const properties = [options.property, ...group.peers];
+          emptyPeers =
+            !(await pendingRelationRanges(client, peerRanges)).length &&
+            (await emptyLayer(GLOBAL_CONTEXT, properties)) &&
+            (await emptyLayer(context, properties));
+        }
         let scanCapped = false;
         let scanAfter: CursorKey[] | undefined;
         let rows: { subject: string; property: string; statement: string; type: string; order_key?: string }[];
-        if (options.property === null) {
+        if (emptyPeers) {
+          rows = [];
+        } else if (options.property === null) {
           rows = (await listInboundLinks.run(client, {
             context_id: context,
             route,
@@ -1867,35 +1893,8 @@ export async function listSubjectLinks(
                 ],
           );
         }
-        emptyPeers = false;
-        if (peers && !refreshAuthorization && caughtUp && !rows.length && options.property !== null) {
-          const emptyLayer = async (layer: string, properties: string[]) => {
-            const empty = await globalEmptyInversePeers.run(client, {
-              route,
-              subject_id: options.subject,
-              context_id: layer,
-              filter_value: NIL_UUID,
-              after_order: '',
-              after_source: afterSource,
-              after_statement: afterStatement,
-              properties,
-            });
-            return (
-              empty.length === properties.length && properties.every((p) => empty.some((row) => row.property === p))
-            );
-          };
-          if (context === GLOBAL_CONTEXT) {
-            emptyPeers = await emptyLayer(GLOBAL_CONTEXT, peers.peers);
-          } else {
-            // The scoped merge can consume suppressed keys and return nothing.
-            // Require physical absence on BOTH layers, even for the first key.
-            const properties = [options.property, ...peers.peers];
-            emptyPeers =
-              !(await pendingRelationRanges(client, peerRanges)).length &&
-              (await emptyLayer(GLOBAL_CONTEXT, properties)) &&
-              (await emptyLayer(context, properties));
-          }
-        }
+        if (group && context === GLOBAL_CONTEXT && !rows.length)
+          emptyPeers = await emptyLayer(GLOBAL_CONTEXT, group.peers);
         const privateRows = options.qualifier
           ? []
           : (
