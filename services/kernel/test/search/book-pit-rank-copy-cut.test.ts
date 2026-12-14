@@ -810,6 +810,84 @@ test('a ranked PIT claim supplies the owner and cut, charges one opener and sett
     assert.equal(disjoint.result.status, 'retained');
     assert.deepEqual(disjoint.methods, ['GET', 'POST', 'GET']);
     assert.equal(await state(disjoint.claim), 'retained');
+
+    // The 'ocean' request requires one ASCII term. Equal non-text bounds alone
+    // cannot rule out any of these pending copies, including each old image.
+    const { capture } = (
+      await q('SELECT capture FROM semantic.public_filter_read_definition WHERE read_definition=$1', definition)
+    ).rows[0]!;
+    const requestDigest = createHash('sha256').update(capture).digest('hex');
+    const demand = [1, 0, requestDigest];
+    const screened = async (terms = demand) =>
+      (
+        await q(
+          'SELECT search.discovery_book_rank_registered_cut($1,$2,$3,$4,$5::jsonb) AS cut',
+          physical,
+          uuid,
+          consumer,
+          capture,
+          JSON.stringify(terms),
+        )
+      ).rows[0]?.cut;
+    const proof = async (previous: unknown, current: unknown) =>
+      (
+        await q(
+          'SELECT search.discovery_book_pit_open_excludes($1,$2,$3::jsonb,$4::jsonb,$5) AS ok',
+          physical,
+          consumer,
+          JSON.stringify(previous),
+          JSON.stringify(current),
+          capture,
+        )
+      ).rows[0]?.ok;
+    const beforeTerms = await screened();
+    assert.deepEqual(beforeTerms.demand, demand);
+    assert.equal(await screened([0, 0, requestDigest]), null);
+    assert.equal(await screened([1, 0, 'a'.repeat(64)]), null);
+    const inserted = newId(0);
+    const bounds = (terms?: number[]) => JSON.stringify({ keywords: [requestedTag], wordCount: [100, 500], terms });
+    await q(
+      `INSERT INTO search.discovery_copy
+        (route,source_id,prefix,generation,kind,position,book_rank_previous_filter,book_rank_filter)
+       VALUES (0,$1,$2,1,'schema:Book',1,'{"keywords":[],"wordCount":[]}', $3::jsonb)`,
+      inserted,
+      prefix,
+      bounds([0, 8]),
+    );
+    assert.equal(await liveCut(), null);
+    const during = await screened();
+    assert.deepEqual(during.demand, demand);
+    assert.equal(await proof(beforeTerms, during), true);
+    assert.equal(await proof({ ...beforeTerms, demand: [2, 0, requestDigest] }, during), false);
+    const finish = () =>
+      q('UPDATE search.discovery_copy SET settled=true WHERE prefix=$1 AND source_id=$2', prefix, inserted);
+    await finish();
+    const after = await screened();
+    assert.equal(await proof(beforeTerms, after), true);
+    const update = (planned: number[] | undefined) =>
+      q(
+        `UPDATE search.discovery_copy SET settled=false,position=position+1,
+        book_rank_previous_filter=book_rank_filter,book_rank_filter=$3::jsonb WHERE prefix=$1 AND source_id=$2`,
+        prefix,
+        inserted,
+        bounds(planned),
+      );
+    await update([1, 8]);
+    assert.equal(await screened(), null);
+    await finish();
+    await update([0, 8]);
+    assert.equal(await screened(), null);
+    await finish();
+    assert.equal(await proof(after, await screened()), false);
+    for (const unknown of [undefined, [0, -1], [0], [0, 0]]) {
+      await update(unknown);
+      assert.equal(await screened(), null);
+      await finish();
+      await update([0, 8]);
+      assert.equal(await screened(), null);
+      await finish();
+    }
+    assert.equal(await proof(beforeTerms, await screened()), false);
   } finally {
     await custody.close();
     await pool.end();

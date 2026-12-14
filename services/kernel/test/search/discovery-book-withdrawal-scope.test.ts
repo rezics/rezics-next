@@ -1125,6 +1125,10 @@ async function exerciseMixedCoverage(
       await q('SAVEPOINT before_direct_adoption');
       assert.deepEqual((await retain({ ...item, previous_work: 'different' })).rows, []);
       assert.deepEqual((await retain({ ...item, request_capture: define('a different visitor', true) })).rows, []);
+      // A caller cannot strengthen the original claim while handing over the PIT,
+      // even with an exact digest of the visitor's canonical capture.
+      const demand = [2, 0, createHash('sha256').update(visitorCapture).digest('hex')];
+      assert.deepEqual((await retain({ ...item, book_rank_copy_cut: { ...opened.cut, demand } })).rows, []);
       assert.deepEqual((await retain({ ...item, adoption: { ...adoption, publication: uid() } })).rows, []);
       assert.deepEqual(await state(), opening);
       const laneRevision = async () =>
@@ -1193,6 +1197,7 @@ async function exerciseMixedCoverage(
       exhausted = false,
       prefix = target.prefix,
       statement = exhausted ? sealExhaustedBookFirstWindow : completeStableBookFirstWindow,
+      history = false,
     ) =>
       q(
         statement.text,
@@ -1219,6 +1224,7 @@ async function exerciseMixedCoverage(
         encode(page.queried),
         physicalTarget,
         true,
+        ...(statement === completeStableRetainedBookFirstWindow ? [history] : []),
       );
     const state = async () =>
       (
@@ -1347,7 +1353,8 @@ async function exerciseMixedCoverage(
     assert.equal((await finish(0)).rowCount, 0);
     assert.deepEqual(await state(), reservedFirstWindow);
     await q('ROLLBACK TO moved_pending_rank');
-    const finishRetained = () => finish(0, false, target.prefix, completeStableRetainedBookFirstWindow);
+    const finishRetained = (history = true) =>
+      finish(0, false, target.prefix, completeStableRetainedBookFirstWindow, history);
     await q('SAVEPOINT retained_observation_owned');
     await q(
       'UPDATE search.public_filter_observation SET stock_rank_execution=$2 WHERE observation=$1',
@@ -1377,6 +1384,30 @@ async function exerciseMixedCoverage(
         0,
       );
     };
+    // The visitor uses unrelatedTag, unlike its retained registration. Qualify
+    // a moved lane only from the complete interval on this visitor's capture.
+    for (const scenario of ['disjoint', 'candidate', 'overrun', 'unfunded']) {
+      await q('SAVEPOINT moved_window_interval');
+      for (let step = 0; step < (scenario === 'overrun' ? 5 : 3); step++) {
+        const keyword = scenario === 'candidate' && step === 1 ? unrelatedTag : tagged;
+        await q(`SELECT search.record_discovery_book_rank($1,0,'{"keywords":[]}', $2::jsonb)`, physicalTarget, {
+          keywords: [keyword],
+          wordCount: [150, 150],
+        });
+      }
+      const completed = (await finishRetained(scenario !== 'unfunded')).rows[0];
+      assert.equal(completed.saved, true);
+      assert.equal(completed.rank_seal_execution, execution);
+      assert.deepEqual(completed.rank_seal_cut, opened.cut);
+      assert.equal(completed.book_window_unsealed, scenario !== 'disjoint');
+      assert.equal(completed.book_rank_moved, scenario !== 'disjoint');
+      if (scenario === 'disjoint') {
+        assert.equal((await state()).state, 'sealed');
+        assert.equal((await completionState()).consumer_window, window);
+      } else await assertPaidOpenWindow();
+      await q('ROLLBACK TO moved_window_interval');
+      await q('RELEASE moved_window_interval');
+    }
     await q('SAVEPOINT forward_rank_change');
     await q('SELECT search.advance_discovery_book_rank($1,0,false)', physicalTarget);
     const advanced = (await finishRetained()).rows[0];

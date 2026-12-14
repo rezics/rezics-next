@@ -9,6 +9,7 @@ import { hasExactPublicFilterMeaning, nativePublicFilterMeaning } from './public
 import { publicFilterCaptureDependencies, validateCatalogueCoverage } from './public-filter-capture-dependencies.ts';
 import { publicFilterCatalogue } from './discovery-catalogue.ts';
 import { isBookViewRequest } from './discovery-request.ts';
+import { createRequiredBookTerms } from './book-rank-terms.ts';
 import { hasLiteralBookRankKind, readDiscoveryBookRankDelta, type BookRankDelta } from './discovery-book-rank-delta.ts';
 import { BOOK_RANK_WINDOW_LIMIT } from './book-rank-window.ts';
 import { pruneBookKeywordCandidates, type BookKeywordPruning } from './book-keyword-pruning.ts';
@@ -1172,6 +1173,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
   const binding = config.binding;
   const custody = createPublicFilterCustody(config.pool, binding);
   const pending = new Set<Promise<unknown>>();
+  const requiredTerms = config.search.bookRankTerms && createRequiredBookTerms(config.search);
   const owned = new Map<
     string,
     Readonly<{ queried: PublicFilterQueriedObservation; context: PublicFilterConsumerContext; m: Meter }>
@@ -4241,6 +4243,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         binding.beginBookRequest
       ) {
         const rankRecheckDelayMs = 60;
+        const terms = await requiredTerms?.(m.native, config.discoveryTarget, canonical);
         const scopedRankKeys = DISCOVERY_BOOK_RANK_CLAIM_KEYS + DISCOVERY_BOOK_RANK_SCOPED_KEYS;
         let opening: { work: ConsumerWork; encoded: string; remaining: number } | undefined;
         const named = await binding.beginBookRequest(
@@ -4267,6 +4270,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
               opening = { work, encoded, remaining };
               return {
                 work: encoded,
+                ...(terms && { terms }),
                 scoped: remaining >= scopedRankKeys,
                 ...(waitForRank && remaining >= 2 * scopedRankKeys && context.deadline > Date.now() + rankRecheckDelayMs
                   ? { retryPendingRank: true }
@@ -6777,13 +6781,20 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
               : deferWork
                 ? sealExhaustedBookFirstWindow
                 : completeStableBookFirstWindow;
+            const historyKeys =
+              lockWithWindow &&
+              page.bookRankCut === 'scoped' &&
+              page.m.inputLimit - page.m.cost.inputKeys >=
+                23 + DISCOVERY_BOOK_RANK_OPEN_HISTORY_KEYS + 17 + (shared ? shared.members.length : 0)
+                ? DISCOVERY_BOOK_RANK_OPEN_HISTORY_KEYS
+                : 0;
             const sealed = firstWindow
               ? (
                   await pageSql<ControlRow>(
                     page,
                     {
-                      points: lockWithWindow ? 11 : 10,
-                      keys: lockWithWindow ? 23 : 21,
+                      points: lockWithWindow ? 11 + historyKeys : 10,
+                      keys: lockWithWindow ? 23 + historyKeys : 21,
                       writes: deferWork ? 2 : 4,
                     },
                     completeWindow,
@@ -6805,6 +6816,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                       encodeNative(page.queried!),
                       page.queried!.consumer.physicalTarget,
                       page.bookRankCut === 'scoped',
+                      ...(lockWithWindow ? [historyKeys > 0] : []),
                     ],
                   )
                 ).rows[0]
