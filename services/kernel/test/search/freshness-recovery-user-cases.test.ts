@@ -429,6 +429,51 @@ test('finite sparse native catalogue input yields full deep pages and genuine ex
   }
 }, 180_000);
 
+async function receiverState(id: string) {
+  const { rows } = await fixture.inspect<{
+    job: string;
+    bootstrap: string;
+    behind: boolean;
+    applied: string;
+    acknowledged: string;
+    visible: boolean;
+    subscription_protocol: number;
+    ack_protocol: number;
+    generation: string;
+    exact: boolean;
+  }>(
+    `SELECT j.job,b.bootstrap,j.subscription_protocol,j.ack_protocol,h.behind,
+      h.relevant_position::text AS applied,h.acknowledged_position::text AS acknowledged,
+      h.last_change_generation::text AS generation,
+      (w.dispatch_state='settled' AND w.writer_token IS NULL AND w.visible_position=w.settled_position
+        AND w.visible_transaction_id=w.settled_transaction_id AND w.source_position>=event.position) AS visible,
+      (l.cause='subject' AND l.affected=l.impacts AND l.affected->0->>'subject'=$2::text) AS exact,
+      (h.acknowledged_execution=j.execution) AS original_execution,
+      (h.acknowledged_observation=j.observation) AS original_observation,
+      w.relay_intent IS NOT NULL AS intent,w.relay_receipt IS NOT NULL AS relay,
+      h.acknowledged_settlement IS NOT NULL AS settlement,
+      (h.acknowledged_baseline=b.bootstrap AND h.baseline_bootstrap=b.bootstrap) AS pinned,
+      (n.position=h.relevant_position AND NOT n.population_fenced) AS latest,
+      (h.native_revision IS NULL) AS subjects_only,
+      (event.position>en.creation_position) AS after_cut,
+      EXISTS (SELECT FROM semantic.public_filter_privacy_pending k WHERE k.live AND k.input_key=ANY(d.coverage_keys)) AS pending
+     FROM search.generation_publication j
+     JOIN semantic.public_filter_bootstrap b ON (b.partition_no,b.publication_job)=(0,j.job)
+     JOIN semantic.public_filter_read_definition d ON (d.partition_no,d.read_definition)=(0,b.read_definition)
+     JOIN search.public_filter_observation o ON (o.partition_no,o.observation)=(0,j.observation)
+     JOIN search.public_filter_coverage_home h ON (h.partition_no,h.registration,h.source_home)=(0,o.registration,$3)
+     JOIN semantic.public_filter_home_enrollment en ON (en.partition_no,en.bootstrap)=(h.source_home,b.bootstrap)
+     JOIN semantic.public_filter_privacy_head n ON n.partition_no=h.source_home
+     LEFT JOIN semantic.public_filter_privacy_log l ON (l.partition_no,l.position)=(n.partition_no,n.position)
+     LEFT JOIN editorial.write_basis event ON (event.partition_no,event.transaction_id)=(n.partition_no,l.transaction_id)
+     LEFT JOIN search.identity_writer w ON (w.partition_no,w.physical_target,w.original_id)=(h.source_home,j.physical_target,$2::text::uuid)
+     WHERE j.partition_no=0 AND j.family='subjects' AND j.phase='active' AND j.prefix=$1`,
+    [fixture.search!.indexPrefix, id, partitionOf(routeOf(id)!)],
+  );
+  assert(rows.length === 1);
+  return rows[0]!;
+}
+
 test('privacy reduction has no ordinary freshness grace for positive negative ordered and continued native queries', async () => {
   const text = marker('Privacyfreshness');
   const { harem } = await population.base.classification();
@@ -488,8 +533,9 @@ test('privacy reduction has no ordinary freshness grace for positive negative or
   } finally {
     await population.base.search!.indexing('running');
   }
+  const resumed = performance.now();
   await searchableWithin60Seconds(
-    performance.now(),
+    resumed,
     text,
     positive,
     subjects
@@ -498,6 +544,30 @@ test('privacy reduction has no ordinary freshness grace for positive negative or
       .sort(),
     { byName: subjects.slice(0, 2).map(({ id }) => id) },
   );
+  if (process.env.KERNEL_SEARCH_CATALOGUE_PROPERTIES?.split(',').includes('schema:keywords')) {
+    const hidden = subjects[2]!.id;
+    const first = await receiverState(hidden);
+    console.info('Catalogue receiver after replay', JSON.stringify(first));
+    let state = first;
+    while (
+      (state.behind || !state.exact || !state.visible || state.applied !== state.acknowledged) &&
+      performance.now() - resumed < 60_000
+    ) {
+      await Bun.sleep(250);
+      state = await receiverState(hidden);
+    }
+    console.info(
+      'Catalogue receiver close',
+      JSON.stringify({ elapsed: Math.round(performance.now() - resumed), state }),
+    );
+    expect(state.job).toBe(first.job);
+    expect(state.bootstrap).toBe(first.bootstrap);
+    expect(state.behind).toBe(false);
+    expect(state.visible).toBe(true);
+    expect(state.exact).toBe(true);
+    expect(state.acknowledged).toBe(state.applied);
+    expect(performance.now() - resumed).toBeLessThanOrEqual(60_000);
+  }
 }, 120_000);
 
 test('native suspended old bearer remains invalid credentials with invalid-token challenge on freshness consumers', async () => {
