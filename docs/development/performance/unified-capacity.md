@@ -1164,6 +1164,9 @@ is the count of durable HTTP acknowledgements belonging to the timely dual set.
 | pricedC `a58b684eaef3f` | 2 | 645.30 | 529.75 / 96.95 / 18.60 | 395 / 395 [372] | 186 |
 | directA `ad6180b5ffc88` with addressed rank proof | 2 | 524.55 | 441.75 / 72.65 / 10.15 | 218 / 218 [203] | 101.5 |
 | demandB `43754a554b968` | 1 | 474.60 | 404.80 / 62.95 / 6.85 | 151 / 151 [137] | 68.5 |
+| budgetA `606cf232b8b0f` | 2 | 640.90 | 525.60 / 96.80 / 18.50 | 390 / 390 [370] | 185 |
+| groupedA `cde03e89eec0a` | 2 | 783.55 | 641.20 / 122.90 / 19.45 | 411 / 411 [389] | 194.5 |
+| cohortB `cde03e89eec0a` | 1 | 232.10 | 206.55 / 23.80 / 1.75 | 42 / 42 [35] | 17.5 |
 
 Neither a fast writer nor a short publication tail alone is enough. The 105/s write
 control on pricedC completed 53.65/s in the interval. Only 426 of 1,091 committed
@@ -1206,6 +1209,40 @@ Reproduce with `python3 -B capacity_service.py demandB=/path/to/returned-directo
 in [models](models/capacity_service.py). The historical external collector writes
 `usage.ndjson` beside the returned directory. Never interpolate a missing counter
 from a sibling check. Keep the complete weighted journey in every acceptance offer.
+
+#### Test whether the writer fits
+
+Repeat the two-listener A control with 256 MiB shared buffers, the real publisher and
+the same 20 s offers. Between budgetA and groupedA, isolated Detail went from
+726.6 to 727.4/s and ranking from 133.7 to 146.65/s. In the mixed arm, groupedA
+lost 4,268 arrivals to 503 and 61 to the deadline. Its p95 in ms was 62 for Detail,
+353 for ranking and 1,773.8 for Create. The last of 411 confirmed dual publications
+took 3,081 ms. Only 389 of the original acknowledgements were on time. On cohortB,
+one listener with statement accounting lost 15,294 arrivals to 503. That is a
+separate failure control. TraceB ran a shorter 15 s CPU profile. FourA exceeded
+the 8 GiB limit with four listeners after 341.9 reads/s and 26.05 creates/s in
+its isolated arms. There is no mixed score for that placement.
+
+Use both 15 and 105 original creates/s and count the real commits through drain.
+For each arm let `x = 1000 × commits / elapsed_ms` and `c = CPU_ms / elapsed_ms`.
+The slope `1000 × (c₂ − c₁) / (x₂ − x₁)` is a conditional marginal CPU cost in ms.
+Include failures, retries, issuer, both projections and maintenance. Keep the
+fixed term and the residual even when they contradict extrapolation. Reproduce
+with `python3 -B capacity_service.py --writes budgetA groupedA cohortB` in
+[models](models/capacity_service.py).
+
+| Run | x low / high | Application / PostgreSQL / remaining ms | Total ms | Intercept in cores | Linear estimate for 100/s in cores |
+| --- | --- | --- | ---: | ---: | ---: |
+| budgetA | 13.39 / 40.04 | 31.63 / 73.43 / 0.62 | 105.69 | 1.72 | 12.29 |
+| groupedA | 13.14 / 31.70 | 26.95 / 61.37 / −10.01 | 78.30 | 2.91 | 10.74 |
+| cohortB | 13.20 / 20.02 | 51.72 / 88.08 / −16.12 | 123.69 | 1.59 | 13.96 |
+
+The first A line exceeds the entire 11-core check before public reads. The second
+would leave 0.26 cores for those reads even if its negative residual slope held.
+The B line projects negative residual CPU at 100/s, which is impossible. Grouping,
+idle work and contention change across rates. These pairs reject an assumption of
+spare capacity. They cannot predict a new placement or establish a speedup. Price
+the whole write and publication path again after removing repeated owner work.
 
 ## Decisions to verify
 

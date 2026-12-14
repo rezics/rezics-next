@@ -81,8 +81,51 @@ def reduce_arm(name, path):
     return start, row
 
 
+def write_screen(first, second):
+    """Two-point sensitivity, including issuance, retries and the complete drain.
+
+    Fitting service against *offered* rates prices requests the service never
+    completed. Counting only timely responses misses committed, late originals.
+    """
+    for key in ('series', 'listeners', 'buffers', 'statements', 'seconds', 'collector'):
+        if first[key] != second[key]:
+            raise ValueError('Unmatched write controls')
+    for r in (first, second):
+        if (r['profile'] != 'create-only' or int(r['drained']) != 1 or int(r['stable']) != 1
+                or int(r['births']) <= 0 or int(r['units']) != int(r['births']) or int(r['through_ms']) <= 0):
+            raise ValueError('Missing or incomplete write control')
+    x, y = [1000 * int(r['births']) / int(r['through_ms']) for r in (first, second)]
+    if x >= y or int(first['rate']) >= int(second['rate']):
+        raise ValueError('No positive response to a larger offer')
+    for component in (*COMPONENTS, 'remaining'):
+        a, b = [float(r[component + '_cpu_ms']) / int(r['through_ms']) for r in (first, second)]
+        price = (b - a) / (y - x)
+        constant = a - price * x
+        yield dict(series=first['series'], component=component,
+                   low_per_s=round(x, 4), high_per_s=round(y, 4),
+                   cpu_ms_per_birth=round(price * 1000, 4), constant_cores=round(constant, 4),
+                   cores_at_100=round(constant + 100 * price, 4))
+
+
+def screens(names):
+    with Path(__file__).with_suffix('.csv').open() as stream:
+        rows = list(csv.DictReader(stream))
+    for name in names:
+        pair = [r for r in rows if r['profile'] == 'create-only' and r['series'] == name]
+        if len(pair) != 2:
+            raise ValueError('Expected two write controls for ' + name)
+        yield from write_screen(*sorted(pair, key=lambda r: int(r['rate'])))
+
+
 def main(inputs):
     writer = None
+    if inputs[:1] == ['--writes']:
+        for row in screens(inputs[1:]):
+            if writer is None:
+                writer = csv.DictWriter(sys.stdout, row.keys(), lineterminator='\n')
+                writer.writeheader()
+            writer.writerow(row)
+        return
     for arg in inputs:
         name, directory = arg.split('=', 1)
         arms = sorted(reduce_arm(name, p.parent) for p in Path(directory).glob('book-*/proof.json'))
