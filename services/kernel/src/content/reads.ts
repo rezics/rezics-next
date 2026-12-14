@@ -294,13 +294,14 @@ type Key = { at: string; id: string };
 
 // Server-only observations: never add ancestry or raw candidate keys to a public DTO.
 const contentSourceWitnesses = new WeakMap<object, string>();
-const threadPostSelectionWitnesses = new WeakMap<object, string>();
+type ThreadPostSelectionWitness = Readonly<{ interval: string; fullOpening: boolean }>;
+const threadPostSelectionWitnesses = new WeakMap<object, ThreadPostSelectionWitness>();
 
 export function contentSourceWitness(value: PostEntry | ThreadView): string | undefined {
   return contentSourceWitnesses.get(value);
 }
 
-export function threadPostSelectionWitness(page: Page<PostEntry>): string | undefined {
+export function threadPostSelectionWitness(page: Page<PostEntry>): ThreadPostSelectionWitness | undefined {
   return threadPostSelectionWitnesses.get(page);
 }
 
@@ -3719,6 +3720,7 @@ async function list(
       throw new InvalidThreadPostCursorError();
     after = { at: decoded.after[0], id: decoded.after[1] };
   }
+  const start = after;
   const entries: PostEntry[] = [];
   const finishEntries: (() => Promise<readonly PostEntry[]>)[] = [];
   let completeWindow: readonly PostEntry[] | undefined;
@@ -3846,7 +3848,27 @@ async function list(
     anchor,
     nextCursor: more && after ? await encodeThreadPostsCursor(dependencies, binding, anchor.epoch, after) : null,
   };
-  threadPostSelectionWitnesses.set(page, JSON.stringify([root.anchor.epoch, anchor.epoch, selectedKeys, after, more]));
+  // Lookahead is outside (start, after]. The composer checks cursor presence
+  // separately and can accept a new continuation only beyond a full opening.
+  const fullOpening =
+    owner === 'reading-page' &&
+    cursor === undefined &&
+    context.actor.kind === 'account' &&
+    context.actor.requestedBy === null &&
+    root.value.kind === 'discussion' &&
+    root.value.visibility === 'published' &&
+    root.value.availability === 'available' &&
+    selectedKeys.length === limit &&
+    selectedKeys[0]?.id === root.value.firstPost.id &&
+    currentEntries.length === limit &&
+    currentEntries.every(
+      (entry, i) =>
+        entry.id === selectedKeys[i]!.id && entry.availability === 'available' && entry.visibility === 'published',
+    );
+  threadPostSelectionWitnesses.set(page, {
+    interval: JSON.stringify([root.anchor.epoch, anchor.epoch, start, selectedKeys, after]),
+    fullOpening,
+  });
   return page;
 }
 

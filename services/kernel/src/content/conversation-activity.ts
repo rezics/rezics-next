@@ -195,6 +195,44 @@ function activityReadOptions(deadline: number) {
 
 /** Factory bound at the consumer's selected native key set, before labels/actions are hydrated. */
 export function createConversationActivityBatch(pool: Pool): ConversationActivityBatch {
+  return activityBatch(pool, false);
+}
+
+/** Only for the reading page that independently reopens the entire signed opening interval. */
+export function createDiscussionOpeningActivityBatch(pool: Pool): ConversationActivityBatch {
+  return activityBatch(pool, true);
+}
+
+function sameActivityScope(before: ConversationActivityWitness, after: ConversationActivityWitness): boolean {
+  return (
+    before.threadId === after.threadId &&
+    before.threadSecurityRevision === after.threadSecurityRevision &&
+    before.boardId === after.boardId &&
+    before.boardSecurityRevision === after.boardSecurityRevision &&
+    before.boardGeneration === after.boardGeneration &&
+    before.realmId === after.realmId &&
+    before.sourceHead.epoch === after.sourceHead.epoch &&
+    before.source.partition.partitionNo === after.source.partition.partitionNo &&
+    before.source.epoch === after.source.epoch
+  );
+}
+
+function canReconfirmAdvance(before: ConversationActivityCurrent, after: ConversationActivityCurrent): boolean {
+  const delta = after.replyCount.value - before.replyCount.value;
+  return (
+    before.threadId === after.threadId &&
+    sameActivityScope(before.witness, after.witness) &&
+    before.replyCount.kind === 'exact' &&
+    after.replyCount.kind === 'exact' &&
+    delta > 0 &&
+    BigInt(after.witness.generation) === BigInt(before.witness.generation) + BigInt(delta) &&
+    after.witness.sourceHead.position > before.witness.sourceHead.position &&
+    // A repair cut follows all native events at its position.
+    after.witness.sourceHead.eventSeq < 1000
+  );
+}
+
+function activityBatch(pool: Pool, allowOpeningAdvance: boolean): ConversationActivityBatch {
   async function select(
     threadIds: readonly string[],
     deadline: number,
@@ -250,6 +288,17 @@ export function createConversationActivityBatch(pool: Pool): ConversationActivit
           .map(({ threadId }) => threadId),
         deadline,
       );
+      if (
+        allowOpeningAdvance &&
+        selected.length === 1 &&
+        selected[0]?.status === 'current' &&
+        current[0]?.status === 'current' &&
+        canReconfirmAdvance(selected[0], current[0])
+      ) {
+        // Growth only permits a fresh observation of this one native key. Require
+        // strict confirmation within the original deadline before final disclosure.
+        return createConversationActivityBatch(pool).confirm(current, deadline);
+      }
       const byThread = new Map(current.map((item) => [item.threadId, item]));
       return selected.map((item) => {
         if (item.status !== 'current') return item;
@@ -257,12 +306,7 @@ export function createConversationActivityBatch(pool: Pool): ConversationActivit
         if (
           now?.status !== 'current' ||
           now.witness.generation !== item.witness.generation ||
-          now.witness.threadSecurityRevision !== item.witness.threadSecurityRevision ||
-          now.witness.boardId !== item.witness.boardId ||
-          now.witness.boardSecurityRevision !== item.witness.boardSecurityRevision ||
-          now.witness.boardGeneration !== item.witness.boardGeneration ||
-          now.witness.realmId !== item.witness.realmId ||
-          now.witness.sourceHead.epoch !== item.witness.sourceHead.epoch ||
+          !sameActivityScope(item.witness, now.witness) ||
           now.witness.sourceHead.position !== item.witness.sourceHead.position ||
           now.witness.sourceHead.eventSeq !== item.witness.sourceHead.eventSeq ||
           now.replyCount.kind !== item.replyCount.kind ||

@@ -9,6 +9,11 @@ import {
 } from '../../src/content/conversation-activity.ts';
 import { pendingConversationActivityHomes } from '../../src/content/conversation-activity-repair.ts';
 import { runCommand } from '../../src/command/command.ts';
+import { withConnection } from '../../src/database/pool.ts';
+import { READING_PAGE_REPLY_LIMIT } from '../../src/content/reading-page.ts';
+import counts from '../../src/content/reaction-count-page.sql';
+import activityKeys from '../../src/content/conversation-activity-batch.sql';
+import { observeSql } from './support/sql-observer.ts';
 import { threadTarget } from '../../src/content/commands.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import {
@@ -287,6 +292,95 @@ test.serial(
     }
   },
   600_000,
+);
+
+test.serial(
+  'a signed full discussion follows a reply appended during hydration without moving its selected interval',
+  async () => {
+    const world = await createRankingWorld();
+    try {
+      const { thread } = await world.thread(await world.place(), world.start);
+      const partition = partitionOf(routeOf(thread.id)!);
+      const publish = (index: number) =>
+        world.reply(thread, world.base.author, new Date(Date.parse(world.start) + index * 100).toISOString());
+      const replies: { id: string; revisionId: string; viewerReaction: null }[] = [];
+      for (let i = 1; i <= READING_PAGE_REPLY_LIMIT; i++) {
+        const { id, revisionId } = (await publish(i)).value.post;
+        replies.push({ id, revisionId, viewerReaction: null });
+      }
+      const batch = createConversationActivityBatch(world.pool);
+      for (let i = 0; i < 10; i++) {
+        const page = await repairConversationActivityPage(world.pool, partition, Date.now() + 30_000);
+        if (page.kind === 'idle') break;
+      }
+      const original = await batch.select([thread.id], Date.now() + 30_000);
+      expect(original[0]).toMatchObject({
+        status: 'current',
+        replyCount: { kind: 'exact', value: READING_PAGE_REPLY_LIMIT },
+      });
+      const path = `/v1/threads/${thread.id}/reading-page`;
+      const reader = { bearer: world.base.other.bearer };
+      const observer = observeSql(world.pool);
+      const barrier = observer.hold({ statement: counts.sql }, 'before');
+      const pending = world.call('GET', path, reader);
+      let appended: Awaited<ReturnType<typeof publish>>;
+      try {
+        await Promise.race([
+          barrier.entered,
+          pending.then((result) => {
+            throw new Error(`Signed opening returned ${result.response.status} before hydration`);
+          }),
+        ]);
+        appended = await publish(READING_PAGE_REPLY_LIMIT + 1);
+        // Admit the real publication while the response still holds the old activity observation.
+        const activity = createConversationActivityEffect(world.pool);
+        await withConnection(world.pool, async (client) => {
+          await client.query('BEGIN');
+          try {
+            for (const envelope of appended.envelopes)
+              for (const event of envelope.events)
+                if (activity.types.includes(event.type)) await activity.admit!(client, event);
+            await client.query('COMMIT');
+          } catch (error) {
+            await client.query('ROLLBACK');
+            throw error;
+          }
+        });
+      } finally {
+        barrier.release();
+        await pending.catch(() => {});
+        await observer.close();
+      }
+      const first = await pending;
+      requireStatus(first, 200);
+      expect(observer.records.filter(({ statement }) => statement === activityKeys.sql)).toHaveLength(3);
+      expect(first.value?.conversationActivity).toMatchObject({
+        state: 'current',
+        count: { kind: 'exact', value: READING_PAGE_REPLY_LIMIT + 1 },
+        lastActivityAt: appended.value.post.createdAt,
+      });
+      expect(first.value?.thread.firstPost.id).toBe(thread.postId);
+      expect(first.value?.replies.items).toMatchObject(replies);
+      expect(first.value?.replies.items).toHaveLength(READING_PAGE_REPLY_LIMIT);
+      expect(first.value?.actions.state).toBe('current');
+      expect(first.value?.watch.state).toBe('current');
+      expect(first.value?.replies.next).toBeString();
+      const next = await world.call('GET', path + '?cursor=' + encodeURIComponent(first.value!.replies.next), reader);
+      requireStatus(next, 200);
+      expect(next.value?.replies.items).toMatchObject([
+        { id: appended.value.post.id, revisionId: appended.value.post.revisionId, viewerReaction: null },
+      ]);
+      expect(next.value?.replies.items).toHaveLength(1);
+      expect(next.value?.replies.next).toBeNull();
+      // Other consumers still reject a changed witness.
+      expect(await batch.confirm(original, Date.now() + 30_000)).toMatchObject([
+        { status: 'withheld', reason: 'stale' },
+      ]);
+    } finally {
+      await world.base.system.close();
+    }
+  },
+  240_000,
 );
 
 test('conversation reply count distinguishes exact zero from the disclosed lower bound', () => {

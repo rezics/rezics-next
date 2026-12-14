@@ -35,7 +35,7 @@ import type { ContentRuntime } from './runtime.ts';
 import type { ViewerActionResources } from '../access/viewer-actions.ts';
 import { ItemViewSchema, ErasedPlaceholderSchema, ThreadViewSchema } from './schemas.ts';
 import { routeOf } from '../route/route.ts';
-import { createConversationActivityBatch } from './conversation-activity.ts';
+import { createConversationActivityBatch, createDiscussionOpeningActivityBatch } from './conversation-activity.ts';
 import { ReadingPageActivitySchema, selectReadingPageActivity } from './reading-page-activity.ts';
 import { prepareReadingPageReviewContext, ReadingPageReviewContextSchema } from './reading-page-context.ts';
 import { readReadingPageDocumentMedia, ReadingPageDocumentMediaSchema } from './reading-page-documents.ts';
@@ -474,8 +474,8 @@ function slowModeWitness(value: Awaited<ReturnType<typeof readBoardSlowMode>>) {
   ]);
 }
 
-function replyWitness(entries: readonly PostEntry[], hasNext: boolean) {
-  return JSON.stringify([entries.map(entryWitness), hasNext]);
+function replyWitness(entries: readonly PostEntry[]) {
+  return JSON.stringify(entries.map(entryWitness));
 }
 
 function requireSelectedLimit(thread: ThreadView, entries: readonly PostEntry[]): void {
@@ -1433,6 +1433,7 @@ export async function readContentReadingPage(
   const thread = firstThread.value;
   const replies = selected.replies;
   requireSelectedLimit(thread, replies);
+  const firstWindow = threadPostSelectionWitness(selected.page);
   const identityIds = authorIds(thread.firstPost, replies);
   const actionRefs = [
     { type: 'content.thread' as const, id: thread.id },
@@ -1539,7 +1540,9 @@ export async function readContentReadingPage(
   }
 
   const activity = await selectReadingPageActivity(
-    createConversationActivityBatch(dependencies.pool),
+    firstWindow?.fullOpening
+      ? createDiscussionOpeningActivityBatch(dependencies.pool)
+      : createConversationActivityBatch(dependencies.pool),
     {
       threadId: thread.id,
       boardId: thread.boardId,
@@ -1674,12 +1677,19 @@ export async function readContentReadingPage(
   }
   const finalSelection = await readReplyPage(finalThread);
   const finalPolicy = await observeReadingPolicy(dependencies, finalThread.value, deadline);
+  const finalWindow = threadPostSelectionWitness(finalSelection.page);
+  const nextAppeared =
+    firstWindow?.fullOpening &&
+    finalWindow?.fullOpening &&
+    selected.page.nextCursor === null &&
+    finalSelection.page.nextCursor !== null;
   if (
     threadWitness(thread) !== threadWitness(finalThread.value) ||
     JSON.stringify(firstPolicy.value) !== JSON.stringify(finalPolicy.value) ||
-    threadPostSelectionWitness(selected.page) !== threadPostSelectionWitness(finalSelection.page) ||
-    replyWitness(replies, selected.page.nextCursor !== null) !==
-      replyWitness(finalSelection.replies, finalSelection.page.nextCursor !== null)
+    !firstWindow ||
+    firstWindow.interval !== finalWindow?.interval ||
+    (!nextAppeared && (selected.page.nextCursor === null) !== (finalSelection.page.nextCursor === null)) ||
+    replyWitness(replies) !== replyWitness(finalSelection.replies)
   )
     throw new ProblemError('dependency_unavailable', { detail: 'The reading page changed during hydration' });
 
@@ -1750,7 +1760,10 @@ export async function readContentReadingPage(
     thread: displayThread,
     conversationActivity: confirmedActivity.value,
     documentMedia,
-    replies: { items: countedReplies.map(safeEntry), next: selected.page.nextCursor },
+    replies: {
+      items: countedReplies.map(safeEntry),
+      next: nextAppeared ? finalSelection.page.nextCursor : selected.page.nextCursor,
+    },
     authors: { state: authorState, retryable: authorState === 'unavailable', items: authors },
     mentions,
     actions: {
