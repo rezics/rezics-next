@@ -3133,6 +3133,26 @@ owner epoch, incarnation and visible/settled command positions. The locator bind
 page and item. No repair writes bypass this writer. Native bulk receipts or exact winner/refresh recovery
 are retained there; a lost response retains the dispatched token until recovery.
 
+During first-generation Subject publication and Discovery preparation a complete original Book can already
+have its physical winner. One Source step with one to four ordered locators can use a comparison if each
+locator verifies the same complete projection and has an exact, indexed record. The Book must still be the
+original visible terminal at revision one, with unchanged birth lineage, security revision zero and the same
+meaning. The active home and epoch, exact allocated UUID and writer alias, and the settled Subject writer or
+single live Discovery copy must agree. A pending identity handoff, a prior keyed repair, another retained
+kind or an incomplete page excludes the comparison. The actual writer projection includes the current
+listing and sort inputs. Discovery compares its complete body at the settled copy's recorded source position.
+Both targets require the exact search-visible key, physical index, external version and body between two
+matching owner reads. A comparison miss leaves the ordinary keyed writer responsible.
+
+For a match, the page's `comparedBook` digest binds the observation, consumer, execution, ordinal, original
+step, source and ordered locator receipts to a single `compared-book` effect at item zero. That effect
+identifies the allocation, external version, document key, full body digest and native settlement digest.
+It creates no enrollment, command, dispatch, refresh or event. Replay before advancement must reproduce the
+same comparison. Independent settlement still checks every original locator and reopens the physical
+winner under the ordinary refresh, authority and shard checkpoint checks. A lost witness blocks settlement.
+Any later dispatch for this subject must start after the comparison's Source position. Serving reads and
+withdrawal checks gain no authority from this maintenance record.
+
 `readPublicFilterRepairSettlement(pool, {queried, execution}, context)` in `public-filter-custody.ts`
 returns `PublicFilterRepairSettlementResult`; its settled value contains the retained definition, queried
 observation, original `CustodyExecution`, opaque `NativePublicFilterRepairSettlement` locator and actual

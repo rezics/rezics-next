@@ -33,6 +33,12 @@ import { SearchOperationError } from './operation-outcomes.ts';
 import { hasDispatchableRepairCoverage, type RepairCoverageScope } from './public-filter-repair-coverage.ts';
 import { verifyPublicFilterRepairSourcePage, PublicFilterRepairSourceError } from './public-filter-custody-source.ts';
 import { encodeRepairIntent, encodeStagedRepairWork } from './public-filter-repair-encoding.ts';
+import {
+  bookComparisonDigest,
+  compareOriginalBook,
+  originalBookPage,
+  type ComparedBook,
+} from './existing-book-repair.ts';
 import type {
   FreshPitBookAdoption,
   FreshPitTransfer,
@@ -822,6 +828,8 @@ import { subjectListingSource } from '../library/listing-counts.ts';
 import {
   createSearchWriterGuard,
   createDiscoveryRepairWriter,
+  readPublicFilterRepairPhysicalTarget,
+  readSearchWriterGenerationActions,
   repairWriterPosition,
   type PublicFilterRepairWriterReceipt,
 } from './writer-guard.ts';
@@ -5768,6 +5776,45 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       }
       const subjectPublication = publication !== undefined && !('representation' in retained.definition.capture);
       const repairCoverage = { capture: retained.definition.capture, subjectPublication, mixedPreparation };
+      // Only maintenance with the real original Source can prove that a
+      // first-generation writer has already installed this entire page.
+      const compare = async (intent: RetainedRepairPage) => {
+        if (
+          !(subjectPublication || mixedPreparation) ||
+          !hasNativePublicFilterRepair(binding) ||
+          work.repairPage ||
+          work.repair ||
+          work.dispatch ||
+          work.projectionSource ||
+          work.records.length
+        )
+          return;
+        const source = originalBookPage(intent, q);
+        const projection = intent.repairs[0]?.projection;
+        if (
+          !source ||
+          projection?.status !== 'complete' ||
+          !hasDispatchableRepairCoverage(projection.records, repairCoverage)
+        )
+          return;
+        // Both native custody probes and the independent keyed projection.
+        m.cost.inputKeys += 32;
+        m.cost.dependencyPoints += 32;
+        m.cost.accessPoints++;
+        m.cost.candidates++;
+        m.check();
+        const physical = await readPublicFilterRepairPhysicalTarget(m.pool, m.native, target);
+        return compareOriginalBook(m.pool, m.native, q, source, physical, async () =>
+          subjectPublication
+            ? readSearchWriterGenerationActions(
+                await subjectRepairWriter(m),
+                source.partition,
+                [source.subject],
+                source.position,
+              )
+            : (await mixedRepairProjection(q, m)).prepareRepair(source.subject, source.position),
+        );
+      };
       const progress = () => ({ status: 'progress' as const, job, cost: m.cost });
       let advanced = 0;
       let nextScan: Readonly<{ inputKeys: number; bytes: number }> | undefined;
@@ -5805,6 +5852,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         };
         const page = await repairPageSql.run(m.pool, keys);
         let intent: RetainedRepairPage;
+        let compared: ComparedBook | undefined;
         let emptyPage: { ordinal: number; intent: string } | undefined;
         const charge = (cost?: PublicFilterCost) => {
           if (cost) m.add(cost);
@@ -5845,8 +5893,19 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             charge,
             offerScan,
           );
-          const body = encodeRepairIntent(intent);
+          let body = encodeRepairIntent(intent);
           if (Buffer.byteLength(body) > 1048576) return m.unavailable('source_pending');
+          if (Buffer.byteLength(body) <= 1048576 - 128) {
+            compared = await compare(intent);
+            if (compared) {
+              intent = {
+                ...intent,
+                comparedBook: bookComparisonDigest(q, keys.execution, keys.ordinal, intent, compared),
+              };
+              body = encodeRepairIntent(intent);
+              if (Buffer.byteLength(body) > 1048576) return m.unavailable('source_pending');
+            }
+          }
           const hasRepairs = intent.repairs.length > 0 || intent.account !== undefined || intent.subject !== undefined;
           if ((subjectPublication || mixedPreparation) && !intent.complete && !hasRepairs && !work.repairPage) {
             emptyPage = { ordinal: keys.ordinal, intent: body };
@@ -5856,14 +5915,17 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             if (retainedPage?.intent !== body) return m.unavailable('source_pending');
           }
         } else {
-          intent = await verifyPublicFilterRepairSourcePage(
-            binding,
-            request,
-            decodeNative<RetainedRepairPage>(page.intent),
-            context,
-            charge,
-            offerScan,
-          );
+          const savedIntent = decodeNative<RetainedRepairPage>(page.intent);
+          intent = await verifyPublicFilterRepairSourcePage(binding, request, savedIntent, context, charge, offerScan);
+          if (savedIntent.comparedBook !== undefined) {
+            compared = await compare(intent);
+            if (
+              !compared ||
+              savedIntent.comparedBook !== bookComparisonDigest(q, keys.execution, keys.ordinal, intent, compared)
+            )
+              return m.unavailable('source_pending');
+            intent = savedIntent;
+          }
         }
         const emptyPreparationProgress =
           (subjectPublication || config.discoveryPreparation === 'repair') &&
@@ -5887,7 +5949,14 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         }
         if (intent.predecessor !== state.frontier || (intent.complete ? intent.frontier !== null : !intent.frontier))
           return m.unavailable('source_pending');
-        if (work.repairPage) {
+        if (compared) {
+          // This page has only one physical obligation. No staged command,
+          // synthetic dispatch or invented visibility position.
+          const effect = { ...keys, page: state.pages, item: 0 };
+          const body = encodeNative(compared);
+          await repairEffectSave.run(m.pool, { ...effect, receipt: body });
+          if ((await repairEffectSql.run(m.pool, effect))?.receipt !== body) return m.unavailable('source_pending');
+        } else if (work.repairPage) {
           if (
             !isDeepStrictEqual(work.repairPage.repairs, intent.repairs) ||
             !isDeepStrictEqual(work.repairPage.account, intent.account)
@@ -6125,7 +6194,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       return failure(error, m);
     }
   }
-  async function mixedRepairWriter(q: PublicFilterQueriedObservation, m: Meter) {
+  async function mixedRepairProjection(q: PublicFilterQueriedObservation, m: Meter) {
     const origin = publicFilterSourceOrigin(config.source);
     const mixedTarget = /^(.*)discovery-g([1-9][0-9]*)$/.exec(target);
     if (!origin || !mixedTarget) throw new ConsumerFailure('source_pending');
@@ -6149,17 +6218,21 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       createRatedSubjectSource(m.pool, origin.routeKey, config.creditSearch).source,
       { release: config.meaning.release },
     );
+    return createDiscoveryProjection({
+      pool: m.pool,
+      search: m.native,
+      registry,
+      listing: subjectListingSource(m.pool),
+      target: { prefix, generation, uuid: row.uuid, incarnation: row.incarnation },
+    });
+  }
+  async function mixedRepairWriter(q: PublicFilterQueriedObservation, m: Meter) {
+    const projection = await mixedRepairProjection(q, m);
     return createDiscoveryRepairWriter({
       pool: m.pool,
       search: m.native,
-      consumer: discoveryConsumer(prefix, generation),
-      projection: createDiscoveryProjection({
-        pool: m.pool,
-        search: m.native,
-        registry,
-        listing: subjectListingSource(m.pool),
-        target: { prefix, generation, uuid: row.uuid, incarnation: row.incarnation },
-      }),
+      consumer: discoveryConsumer(projection.target.prefix, projection.target.generation),
+      projection,
     });
   }
   async function subjectRepairWriter(m: Meter) {

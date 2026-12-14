@@ -20,6 +20,12 @@ import { encodeGenerationPublicationQueried } from './generation-publication-pin
 import { hasExactPublicFilterMeaning, nativePublicFilterMeaning } from './public-filter-meaning.ts';
 import { canonicalDiscoveryCatalogue, publicFilterCatalogue } from './discovery-catalogue.ts';
 import { verifyPublicFilterRepairSourcePage, PublicFilterRepairSourceError } from './public-filter-custody-source.ts';
+import {
+  bookComparisonDigest,
+  originalBookPage,
+  reopenOriginalBook,
+  type ComparedBook,
+} from './existing-book-repair.ts';
 import { readRepairWinnerCheckpointDigest } from './public-filter-repair-checkpoint.ts';
 import { withNativePublicFilterRepairReadBatch } from './native-bindings.ts';
 import repairTransaction from './public-filter-custody-repair-transaction.sql';
@@ -1083,6 +1089,17 @@ export async function readPublicFilterRepairSettlement(
     };
     const remainingBytes = () => capacity().bytes;
     const coordinates = (page: RetainedRepairPage) => (page.account || page.subject ? 1 : page.repairs.length);
+    const comparisonSource = (page: RetainedRepairPage, ordinal: number, proof: ComparedBook) => {
+      const source = originalBookPage(page, q);
+      if (
+        !source ||
+        proof.kind !== 'compared-book' ||
+        page.comparedBook !== bookComparisonDigest(q, keys.execution, ordinal, page, proof) ||
+        'representation' in initial.definition.capture !== (q.snapshot.kind === 'pit')
+      )
+        throw new Failure('binding_mismatch');
+      return source;
+    };
     const validatePage = (page: RetainedRepairPage, ordinal: number, terminal: number) => {
       if (
         ordinal < 0 ||
@@ -1164,8 +1181,32 @@ export async function readPublicFilterRepairSettlement(
           values.set(subject, { ...previous, pending_source: source });
           continue;
         }
-        const writer = decode<PublicFilterRepairWriterReceipt>(receipt!.receipt);
+        const writer = decode<PublicFilterRepairWriterReceipt | ComparedBook>(receipt!.receipt);
+        if ('kind' in writer) {
+          const original = comparisonSource(page, ordinal, writer);
+          if (
+            item !== 0 ||
+            effects.length !== 1 ||
+            end !== coordinates(page) ||
+            previous.pending_source !== null ||
+            previous.completion !== null ||
+            (previous.position !== null && original.position < BigInt(previous.position))
+          )
+            throw new Failure('binding_mismatch');
+          // Source verified every locator before this fold. A comparison is
+          // not a command. Any subsequent enrollment must follow this cut.
+          values.set(subject, {
+            ...previous,
+            page: ordinal,
+            item,
+            position: String(original.position),
+            completion: null,
+          });
+          item = end;
+          break;
+        }
         if (
+          page.comparedBook !== undefined ||
           writer.locator !==
             encode({
               observation: keys.observation,
@@ -1186,7 +1227,7 @@ export async function readPublicFilterRepairSettlement(
               !isDeepStrictEqual({ ...writer.account, position: account.position }, account))) ||
           (previous.position !== null &&
             (repairWriterPosition(writer) < BigInt(previous.position) ||
-              writer.enrollment.position <= BigInt(previous.completion!)))
+              writer.enrollment.position <= BigInt(previous.completion ?? previous.position)))
         )
           throw new Failure('binding_mismatch');
         validatePublicFilterRepairWriterEvidence(q.consumer.physicalTarget, writer);
@@ -1271,7 +1312,22 @@ export async function readPublicFilterRepairSettlement(
         item: coordinate.item!,
       });
       if (!stored) throw new Failure('owner_unavailable');
-      let receipt = decode<PublicFilterRepairWriterReceipt>(stored.receipt);
+      const proof = decode<PublicFilterRepairWriterReceipt | ComparedBook>(stored.receipt);
+      if ('kind' in proof) {
+        meter.inputKeys += 16;
+        meter.dependencyPoints += 16;
+        meter.accessPoints++;
+        admit();
+        const ordinal = coordinate.page!;
+        const retained = await repairPage.run(db, { ...keys, ordinal });
+        if (!retained || coordinate.item !== 0) throw new Failure('binding_mismatch');
+        const page = decode<RetainedRepairPage>(retained.intent);
+        const source = comparisonSource(page, ordinal, proof);
+        if (subject !== source.subject || !(await reopenOriginalBook(db, search, q, source, physical, proof)))
+          throw new Failure('identity_pending');
+        return;
+      }
+      let receipt = proof;
       if (
         q.snapshot.kind === 'prepared' &&
         !isDiscoveryRepairWriterReceipt(receipt) &&
