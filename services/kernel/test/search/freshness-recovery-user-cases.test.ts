@@ -441,6 +441,12 @@ async function receiverState(id: string) {
     ack_protocol: number;
     generation: string;
     exact: boolean;
+    confirmed: boolean;
+    latest: boolean;
+    pending: boolean;
+    pinned: boolean;
+    tracked: boolean;
+    receipts: number;
   }>(
     `SELECT j.job,b.bootstrap,j.subscription_protocol,j.ack_protocol,h.behind,
       h.relevant_position::text AS applied,h.acknowledged_position::text AS acknowledged,
@@ -450,7 +456,13 @@ async function receiverState(id: string) {
       (l.cause='subject' AND l.affected=l.impacts AND l.affected->0->>'subject'=$2::text) AS exact,
       (h.acknowledged_execution=j.execution) AS original_execution,
       (h.acknowledged_observation=j.observation) AS original_observation,
-      w.relay_intent IS NOT NULL AS intent,w.relay_receipt IS NOT NULL AS relay,
+      semantic.catalogue_origin_current(b.bootstrap) AS tracked,
+      EXISTS (SELECT FROM semantic.catalogue_withdrawal a
+        JOIN semantic.catalogue_target t ON t.fingerprint=a.target_hash AND t.claimed_by=a.bootstrap AND NOT t.referenced
+        WHERE (a.bootstrap,a.home,a.epoch,a.through_position,a.change_generation,a.reduction)=
+          (b.bootstrap,h.source_home,h.source_epoch,n.position,h.last_change_generation,l.transaction_id)
+          AND a.target_hash=sha256(uuid_send($2::text::uuid)) AND a.source_position>=event.position) AS confirmed,
+      (SELECT count(*)::integer FROM semantic.catalogue_withdrawal a WHERE a.bootstrap=b.bootstrap) AS receipts,
       h.acknowledged_settlement IS NOT NULL AS settlement,
       (h.acknowledged_baseline=b.bootstrap AND h.baseline_bootstrap=b.bootstrap) AS pinned,
       (n.position=h.relevant_position AND NOT n.population_fenced) AS latest,
@@ -507,6 +519,13 @@ test('privacy reduction has no ordinary freshness grace for positive negative or
     assert(first.next !== null);
     cursors.set(persona, first.next);
   }
+  const hidden = subjects[2]!.id;
+  const original = process.env.KERNEL_SEARCH_CATALOGUE_WITHDRAWALS === '1' ? await receiverState(hidden) : undefined;
+  if (original) {
+    expect(original.tracked).toBe(true);
+    expect(original.behind).toBe(false);
+    expect(original.pinned).toBe(true);
+  }
   await grantModeration();
   await population.base.search!.indexing('paused');
   try {
@@ -530,6 +549,13 @@ test('privacy reduction has no ordinary freshness grace for positive negative or
       ])
         readiness(await population.request(persona, 'POST', '/v1/subjects:search', { text, limit: 2, ...query }));
     }
+    if (original) {
+      const paused = await receiverState(hidden);
+      expect(paused.acknowledged).toBe(original.acknowledged);
+      expect(paused.receipts).toBe(original.receipts);
+      expect(paused.confirmed).toBe(false);
+      expect(paused.visible).not.toBe(true);
+    }
   } finally {
     await population.base.search!.indexing('running');
   }
@@ -544,8 +570,7 @@ test('privacy reduction has no ordinary freshness grace for positive negative or
       .sort(),
     { byName: subjects.slice(0, 2).map(({ id }) => id) },
   );
-  if (process.env.KERNEL_SEARCH_CATALOGUE_WITHDRAWALS === '1') {
-    const hidden = subjects[2]!.id;
+  if (original) {
     const first = await receiverState(hidden);
     console.info('Catalogue receiver after replay', JSON.stringify(first));
     let state = first;
@@ -560,13 +585,37 @@ test('privacy reduction has no ordinary freshness grace for positive negative or
       'Catalogue receiver close',
       JSON.stringify({ elapsed: Math.round(performance.now() - resumed), state }),
     );
-    expect(state.job).toBe(first.job);
-    expect(state.bootstrap).toBe(first.bootstrap);
+    expect(state.job).toBe(original.job);
+    expect(state.bootstrap).toBe(original.bootstrap);
+    expect(state.tracked).toBe(true);
+    expect(state.pinned).toBe(true);
+    expect(state.pending).toBe(false);
+    expect(state.latest).toBe(true);
+    expect(state.confirmed).toBe(true);
+    expect(state.receipts).toBe(original.receipts + 1);
+    expect(BigInt(state.generation) > BigInt(original.generation)).toBe(true);
+    expect(BigInt(state.acknowledged)).toBe(BigInt(original.acknowledged) + 1n);
     expect(state.behind).toBe(false);
     expect(state.visible).toBe(true);
     expect(state.exact).toBe(true);
     expect(state.acknowledged).toBe(state.applied);
     expect(performance.now() - resumed).toBeLessThanOrEqual(60_000);
+    // A new clean receiver may serve a new visit. It must never renew the old page.
+    for (const [persona, cursor] of cursors) {
+      const old = await population.request(persona, 'POST', '/v1/subjects:search', {
+        text,
+        filter: positive,
+        sort: 'name',
+        limit: 2,
+        cursor,
+      });
+      if (old.status === 503) readiness(old);
+      else {
+        expect([old.status, old.body.code]).toEqual([409, 'search_restart_required']);
+        expect(old.body).not.toHaveProperty('subjects');
+        expect(old.body).not.toHaveProperty('next');
+      }
+    }
   }
 }, 120_000);
 
@@ -1528,6 +1577,7 @@ for (let jobIndex = 0; jobIndex < 4; jobIndex++) {
     } while (cursor);
     const elapsedMs = Math.round(performance.now() - started);
     expect(ids).toEqual(job.ids);
+    if (process.env.KERNEL_SEARCH_CATALOGUE_WITHDRAWALS === '1') expect(coverage).toBe('published-coverage');
     console.info(
       'Catalogue visit',
       JSON.stringify({
