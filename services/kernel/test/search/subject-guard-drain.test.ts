@@ -2842,7 +2842,7 @@ test('an enrolled first writer revoked by the generation owner cannot launch aft
     f.routeKey,
     createKernelCreditSearchSource(f.pool, f.routeKey),
   ).source;
-  const options = { ...f.options(t.prefix), ...t, source: native, recoverRelayEnrollment: true };
+  const options = { ...f.options(t.prefix), ...t, source: native, recoverRelayEnrollment: true as const };
   const owner = createSearchWriterGuard(options);
   let reviewed = false;
   let sends = 0;
