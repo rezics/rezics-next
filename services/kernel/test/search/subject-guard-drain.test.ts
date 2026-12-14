@@ -2460,7 +2460,7 @@ test('an acknowledged mixed Subject bulk retains the successful original and rep
   expect(await checkpoint(t)).toBeGreaterThan(previous);
 }, 60_000);
 
-test.each(['available', 'one lookup fails'] as const)(
+test.each(['available', 'shared lookup fails', 'one lookup fails'] as const)(
   'scheduled Subject births share allocation before independent enrollment when %s',
   async (mode) => {
     const prefix = f.fresh();
@@ -2489,8 +2489,20 @@ test.each(['available', 'one lookup fails'] as const)(
        SELECT partition_no,$2,$3,$4,$5,epoch FROM core.partition WHERE partition_no=$1`,
       [warm, index, consumer, incarnation, writeAlias],
     );
+    const previous = new Map(
+      (
+        await f.admin.query<{ partition_no: number; position: string }>(
+          'SELECT partition_no,position::text FROM core.consumer_checkpoint WHERE consumer=$1 AND partition_no=ANY($2::integer[])',
+          [consumer, [...births.keys()]],
+        )
+      ).rows.map((row) => [row.partition_no, row.position]),
+    );
+    expect(previous.size).toBe(births.size);
     const parked = new Set<number>();
     const ready = Promise.withResolvers<void>();
+    const both = Promise.withResolvers<void>();
+    const sent = Promise.withResolvers<void>();
+    const arrivals: number[] = [];
     const terminal = Promise.withResolvers<void>();
     const outcomes = new Map<number, string>();
     const enrollers = new Set<number>();
@@ -2501,9 +2513,10 @@ test.each(['available', 'one lookup fails'] as const)(
       async request<T>(...args: Parameters<typeof f.search.request>) {
         if (!opened && args[0] === 'GET' && args[1] === `/${index}`) {
           openingReads++;
+          sent.resolve();
           await ready.promise;
           opened = true;
-          if (mode === 'one lookup fails') throw new Error('Injected initial Subject allocation lookup failure');
+          if (mode !== 'available') throw new Error('Injected initial Subject allocation lookup failure');
         }
         return f.search.request<T>(...args);
       },
@@ -2514,9 +2527,21 @@ test.each(['available', 'one lookup fails'] as const)(
       consumer,
       source: createRatedSubjectSource(f.pool, f.routeKey, createKernelCreditSearchSource(f.pool, f.routeKey)).source,
     };
+    const writer = createSearchWriterGuard({ ...config, recoverRelayEnrollment: true });
     const relay = createSubjectIndexer({
       ...config,
-      writer: createSearchWriterGuard({ ...config, recoverRelayEnrollment: true }),
+      writer: {
+        write: writer.write,
+        async writeBornSubject(home, id, obligation) {
+          // Arrange only readiness. Claims ready before send share the GET.
+          // A later claim must open its own physical read.
+          const order = arrivals.push(home);
+          if (order === births.size) both.resolve();
+          await both.promise;
+          if (mode === 'one lookup fails' && order === 2) await sent.promise;
+          return writer.writeBornSubject!(home, id, obligation);
+        },
+      },
     });
     const controller = startRelays(
       f.pool,
@@ -2554,6 +2579,8 @@ test.each(['available', 'one lookup fails'] as const)(
       },
     );
     const timeout = setTimeout(() => {
+      both.resolve();
+      sent.resolve();
       ready.resolve();
       terminal.reject(new Error('The two scheduled Subject births did not complete'));
     }, 15_000);
@@ -2564,7 +2591,14 @@ test.each(['available', 'one lookup fails'] as const)(
       await controller.stop();
     }
     expect(openingReads).toBe(1);
-    expect([...outcomes.values()].sort()).toEqual(mode === 'available' ? ['read', 'read'] : ['failed', 'read']);
+    expect(arrivals).toHaveLength(births.size);
+    expect(arrivals.map((home) => outcomes.get(home))).toEqual(
+      mode === 'available'
+        ? ['read', 'read']
+        : mode === 'shared lookup fails'
+          ? ['failed', 'failed']
+          : ['failed', 'read'],
+    );
     expect([...enrollers].sort()).toEqual(
       [...outcomes]
         .filter(([, result]) => result === 'read')
@@ -2587,6 +2621,7 @@ test.each(['available', 'one lookup fails'] as const)(
       );
       if (outcomes.get(home) === 'failed') {
         expect(row.writer_position).toBeNull();
+        expect(row.checkpoint).toBe(previous.get(home));
         continue;
       }
       expect(row).toMatchObject({
