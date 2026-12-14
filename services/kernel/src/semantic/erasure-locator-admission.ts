@@ -1,6 +1,6 @@
 import type { PoolClient } from 'pg';
 import { openLocatorWork } from '../access/erasure.ts';
-import type { LocatorSlot } from '../events/effects.ts';
+import type { EffectSlot } from '../events/effects.ts';
 import { SEMANTIC_LOCATOR_ADVANCED } from './erasure-locator-receipt.ts';
 import {
   CANONICAL_GENERATION_DELIVERED,
@@ -19,7 +19,7 @@ const progress = new Set<string>([CANONICAL_GENERATION_DELIVERED, LINKS_PROJECTE
 /** A locator page belongs to (partition, position). Birth companions address the
  * exact same page as slot zero, including every actor, late role and continuation.
  * Never group scheduled continuations, which name an earlier source position. */
-export async function transferLocatorSources(client: PoolClient, slots: readonly LocatorSlot[]) {
+export async function transferLocatorSources(client: PoolClient, slots: readonly EffectSlot[]) {
   const births = new Map(
     slots
       .filter(({ envelope, eventSeq }) => eventSeq === 0 && envelope.events[0]?.type === created)

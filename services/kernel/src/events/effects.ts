@@ -21,7 +21,7 @@ export const EFFECTS_QUEUE = 'effects';
 export const EFFECTS_CONSUMER = 'effects';
 
 export type EffectCoordinates = Pick<CloudEvent, 'source' | 'sequence' | 'type'>;
-export type LocatorSlot = {
+export type EffectSlot = {
   envelope: Envelope;
   eventSeq: number;
   workflowId: string;
@@ -37,7 +37,13 @@ export type Effect = {
   isNoop?: (event: Readonly<CloudEvent>) => boolean;
   /** Same-position delivery receipts owned by the installed Semantic locator.
    * Only new source slots can transfer. A previously opened job keeps its own ID. */
-  transferLocatorSources?: (client: PoolClient, slots: readonly LocatorSlot[]) => Promise<readonly string[]>;
+  transferLocatorSources?: (client: PoolClient, slots: readonly EffectSlot[]) => Promise<readonly string[]>;
+  /** The owner may close a fresh receipt after proving its committed original
+   * has no dependents. Later dependents must supply their own durable wake. */
+  emptyOriginals?: {
+    types: readonly string[];
+    confirm(client: PoolClient, slots: readonly EffectSlot[]): Promise<readonly string[]>;
+  };
   coordinateInput?: {
     types: readonly string[];
     run(event: EffectCoordinates): Promise<void>;
@@ -89,16 +95,20 @@ const maxReceiptBatch = 128;
 const insertConsumerReceipt =
   'INSERT INTO core.history_event_consumer(partition_no,position,event_seq,consumer,workflow_id)';
 
-async function insertConsumerReceipts(client: PoolClient, receipts: ConsumerReceipt[]): Promise<void> {
+async function insertConsumerReceipts(client: PoolClient, receipts: ConsumerReceipt[], trackNew = false) {
+  const returning = trackNew ? ' RETURNING workflow_id' : '';
   if (receipts.length === 1) {
-    await client.query(`${insertConsumerReceipt} VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING`, receipts[0]);
+    return client.query<{ workflow_id: string }>(
+      `${insertConsumerReceipt} VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING${returning}`,
+      receipts[0],
+    );
   } else if (receipts.length > 1) {
-    await client.query(
+    return client.query<{ workflow_id: string }>(
       `${insertConsumerReceipt}
        SELECT partition_no,position,event_seq,consumer,workflow_id
        FROM unnest($1::integer[],$2::bigint[],$3::integer[],$4::text[],$5::text[])
        WITH ORDINALITY AS items(partition_no,position,event_seq,consumer,workflow_id,ordinal)
-       ORDER BY ordinal ON CONFLICT DO NOTHING`,
+       ORDER BY ordinal ON CONFLICT DO NOTHING${returning}`,
       [
         receipts.map(([partition]) => partition),
         receipts.map(([, position]) => position),
@@ -116,6 +126,10 @@ export function registerEffects(effects: RegisteredEffect[], pool?: Pool): Regis
   const byName = new Map<string, RegisteredEffect>();
   const subscribers = new Map<string, RegisteredEffect[]>();
   const noops = new Map<RegisteredEffect, NonNullable<Effect['isNoop']>>();
+  const originals = new Map<
+    RegisteredEffect,
+    { types: Set<string>; confirm: NonNullable<Effect['emptyOriginals']>['confirm'] }
+  >();
   let locator: { effect: Effect; transfer: NonNullable<Effect['transferLocatorSources']> } | undefined;
   const inventory = new Map<RegisteredEffect, { types: Set<string>; idle: (client: PoolClient) => Promise<boolean> }>();
   for (const effect of effects) {
@@ -132,6 +146,23 @@ export function registerEffects(effects: RegisteredEffect[], pool?: Pool): Regis
       throw new TypeError(`Invalid no-op declaration for effect ${effect.name}`);
     if (effect.delivery === 'native' && 'transferLocatorSources' in effect)
       throw new TypeError(`Invalid native locator receiver for effect ${effect.name}`);
+    if ('emptyOriginals' in effect && effect.emptyOriginals !== undefined) {
+      const { types, confirm } = effect.emptyOriginals;
+      if (
+        effect.delivery === 'native' ||
+        !types.length ||
+        typeof confirm !== 'function' ||
+        effect.admit ||
+        effect.isNoop ||
+        effect.coordinateInput ||
+        effect.queue ||
+        effect.transferLocatorSources ||
+        ERASURE_LOCATOR_EFFECTS.has(effect.name) ||
+        types.some((type) => !effect.types.includes(type) || isIdentityOriginalEffect(effect, { type }))
+      )
+        throw new TypeError(`Invalid empty original declaration for effect ${effect.name}`);
+      originals.set(effect, { types: new Set(types), confirm });
+    }
     if (effect.delivery !== 'native' && effect.transferLocatorSources !== undefined) {
       if (
         effect.name !== 'semantic_erasure_locator' ||
@@ -244,9 +275,12 @@ export function registerEffects(effects: RegisteredEffect[], pool?: Pool): Regis
     const pending: ConsumerReceipt[] = [];
     const completed: string[] = [];
     const wakes = new Map<RegisteredEffect, string[]>();
-    const locators: LocatorSlot[] = [];
+    const locators: EffectSlot[] = [];
+    const candidates = new Map<RegisteredEffect, EffectSlot[]>();
+    const inserted = new Set<string>();
     const flush = async () => {
-      await insertConsumerReceipts(client, pending);
+      const result = await insertConsumerReceipts(client, pending, candidates.size > 0);
+      if (result) for (const row of result.rows) inserted.add(row.workflow_id);
       pending.length = 0;
       if (!completed.length) return;
       // Also closes an exact receipt left open by a crash before enqueue.
@@ -273,6 +307,11 @@ export function registerEffects(effects: RegisteredEffect[], pool?: Pool): Regis
             pending.push(receipt);
             if (isNoop(effect, event)) completed.push(receipt[4]);
             if (close && effect === locator?.effect) locators.push({ envelope, eventSeq, workflowId: receipt[4] });
+            if (close && originals.get(effect)?.types.has(event.type)) {
+              const slots = candidates.get(effect) ?? [];
+              slots.push({ envelope, eventSeq, workflowId: receipt[4] });
+              candidates.set(effect, slots);
+            }
             if (close && inventory.get(effect)?.types.has(event.type)) {
               const ids = wakes.get(effect) ?? [];
               ids.push(receipt[4]);
@@ -295,10 +334,36 @@ export function registerEffects(effects: RegisteredEffect[], pool?: Pool): Regis
       }
     }
     if (pending.length) await flush();
-    if (!wakes.size && !locators.length) return;
+    if (!wakes.size && !locators.length && !candidates.size) return;
     // The source envelopes committed before this inventory snapshot. Run at most one
     // indexed frontier check per subscriber, after all native admissions in the batch.
     const closed = new Set<string>();
+    for (const [effect, candidatesForOwner] of candidates) {
+      for (let offset = 0; offset < candidatesForOwner.length; offset += maxReceiptBatch) {
+        const slots = candidatesForOwner.slice(offset, offset + maxReceiptBatch);
+        const fresh = slots.filter(({ workflowId }) => inserted.has(workflowId));
+        const empty = new Set(fresh.length ? await originals.get(effect)!.confirm(client, fresh) : []);
+        const settle = fresh.filter(({ workflowId }) => empty.has(workflowId)).map(({ workflowId }) => workflowId);
+        const replay = slots.filter(({ workflowId }) => !inserted.has(workflowId)).map(({ workflowId }) => workflowId);
+        if (!settle.length && !replay.length) continue;
+        // An earlier open receipt may already have a dispatched workflow. Only
+        // recover the permanent terminal disposition after an uncertain commit.
+        const { rows } = await client.query<{ workflow_id: string }>({
+          name: 'effect_confirm_empty_originals_v1',
+          text: `WITH settled AS (
+            UPDATE core.history_event_consumer SET state='completed',coordinate_only=true
+            WHERE consumer=$1 AND workflow_id=ANY($2::text[]) AND state='open'
+            RETURNING workflow_id
+          )
+          SELECT workflow_id FROM settled
+          UNION ALL
+          SELECT workflow_id FROM core.history_event_consumer
+          WHERE consumer=$1 AND workflow_id=ANY($3::text[]) AND state='completed' AND coordinate_only`,
+          values: [effect.name, settle, replay],
+        });
+        for (const row of rows) closed.add(row.workflow_id);
+      }
+    }
     if (locator) {
       for (let offset = 0; offset < locators.length; offset += maxReceiptBatch) {
         const slots = locators.slice(offset, offset + maxReceiptBatch);
@@ -359,7 +424,9 @@ export function registerEffects(effects: RegisteredEffect[], pool?: Pool): Regis
             if (effect.delivery !== 'native' && !isNoop(effect, event)) {
               if (
                 closed?.[committed] === envelopes &&
-                (effect === locator?.effect || inventory.get(effect)?.types.has(event.type)) &&
+                (effect === locator?.effect ||
+                  inventory.get(effect)?.types.has(event.type) ||
+                  originals.get(effect)?.types.has(event.type)) &&
                 closed.workflows.has(effectWorkflowId(envelope, eventSeq, effect.name))
               )
                 continue;

@@ -78,6 +78,8 @@ test('native Book card delivery warms locale changes and statement visibility be
     };
     const created = 'com.rezics.subject.created.v1';
     const original = await event(book, created);
+    expect(effect.isNoop(original)).toBe(true);
+    expect(effect.isNoop({ ...original, type: 'com.rezics.subject.visibility_changed.v1' })).toBe(false);
     const bilingual = ['zh-Hant', 'en'];
     const detail = async (id = book, languages = bilingual, stockRelations = false) => {
       const trace = observeSql(fixture.pool);

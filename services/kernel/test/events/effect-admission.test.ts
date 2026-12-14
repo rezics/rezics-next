@@ -27,6 +27,7 @@ const CONTEXT_CREATED = 'com.rezics.semantic.context.created.v1';
 const UNOBSERVED = 'com.rezics.economy.market.repair_accepted.v1';
 const PUBLISHED = 'com.rezics.definitions.published.v1';
 const WAKE = 'com.rezics.semantic.identity-epoch.bootstrap-scheduled.v1';
+const ORIGINAL = 'com.rezics.semantic.canonical-generation.continuation.v1';
 
 type Draft = { type: string; id: string; data: { id: string } };
 type Appended = { epoch: number; position: bigint; eventIds: string[]; time: string };
@@ -121,7 +122,27 @@ const inventoryEffect: Effect = {
     },
   },
 };
-const subscribers = [ownerEffect, legacyEffect, rollbackEffect, nativeEffect, inventoryEffect];
+const emptyIds = new Set<string>();
+const inspected: string[] = [];
+const received: string[] = [];
+const originalEffect: Effect = {
+  name: 'empty_original',
+  types: [ORIGINAL],
+  emptyOriginals: {
+    types: [ORIGINAL],
+    async confirm(_, slots) {
+      return slots.flatMap(({ envelope, eventSeq, workflowId }) => {
+        const id = envelope.events[eventSeq]!.id;
+        inspected.push(id);
+        return emptyIds.has(id) ? [workflowId] : [];
+      });
+    },
+  },
+  async run(event) {
+    received.push(event.id);
+  },
+};
+const subscribers = [ownerEffect, legacyEffect, rollbackEffect, nativeEffect, inventoryEffect, originalEffect];
 const effects = registerEffects(subscribers);
 const enqueue = effects.enqueue.bind(effects);
 
@@ -170,11 +191,13 @@ async function append(partition: number, types: readonly string[]): Promise<Appe
           JSON.stringify(
             event.type === WAKE
               ? { partition }
-              : event.type === UNOBSERVED
-                ? {}
-                : event.type === PUBLISHED
-                  ? { digest: `sha256:${'1'.repeat(64)}` }
-                  : event.data,
+              : event.type === ORIGINAL
+                ? { after: partition, limit: 1 }
+                : event.type === UNOBSERVED
+                  ? {}
+                  : event.type === PUBLISHED
+                    ? { digest: `sha256:${'1'.repeat(64)}` }
+                    : event.data,
           ),
           time,
         ],
@@ -627,3 +650,45 @@ test.serial('only a committed idle inventory can close this batch of coordinate 
   expect(coordinates).toEqual([String(later.position).padStart(19, '0')]);
   expect(probes).toBe(3);
 });
+
+test.serial(
+  'only fresh exact receipts can retire empty originals and a lost checkpoint preserves that decision',
+  async () => {
+    const partition = freshPartition();
+    const first = await append(partition, [ORIGINAL, ORIGINAL, ORIGINAL]);
+    const target = (slot: number) =>
+      effectWorkflowId(envelopeAt(partition, first.epoch, first.position), slot, originalEffect.name);
+    emptyIds.add(first.eventIds[0]!);
+    emptyIds.add(first.eventIds[2]!);
+    // Dispatch could already have started for this receipt, even if the gate is now empty.
+    await admin.query(
+      'INSERT INTO core.history_event_consumer(partition_no,position,event_seq,consumer,workflow_id) VALUES ($1,$2,2,$3,$4)',
+      [partition, String(first.position), originalEffect.name, target(2)],
+    );
+    const dispatch = () => relayEffects(relayPool, effects, partition);
+    expect((await dispatch()).status).toBe('read');
+    await waitForWorkflow(target(1));
+    await waitForWorkflow(target(2));
+    emptyIds.clear();
+    await admin.query(
+      'UPDATE core.consumer_checkpoint SET epoch=NULL,position=0 WHERE consumer=$1 AND partition_no=$2',
+      [EFFECTS_CONSUMER, partition],
+    );
+    expect((await dispatch()).status).toBe('read');
+    expect(await DBOS.getWorkflowStatus(target(0))).toBeFalsy();
+    expect(inspected).toEqual(first.eventIds.slice(0, 2));
+    expect(received.sort()).toEqual(first.eventIds.slice(1).sort());
+    expect(
+      (
+        await admin.query(
+          'SELECT state,coordinate_only FROM core.history_event_consumer WHERE partition_no=$1 AND consumer=$2 ORDER BY event_seq',
+          [partition, originalEffect.name],
+        )
+      ).rows,
+    ).toEqual([
+      { state: 'completed', coordinate_only: true },
+      { state: 'completed', coordinate_only: false },
+      { state: 'completed', coordinate_only: false },
+    ]);
+  },
+);

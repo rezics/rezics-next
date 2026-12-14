@@ -493,6 +493,9 @@ export function createBookCardPublicationEffect(runtime: PublicationRuntime, evi
   return {
     name: 'semantic_book_card_publication',
     types: [created, SUBJECT_REVISED, SUBJECT_MERGED, visibilityChanged, statementVisibilityChanged],
+    // There is no prior rendition to invalidate at birth. The native warmer
+    // covers absent cards and a cold read resolves the authoritative sources.
+    isNoop: (event: Readonly<CloudEvent>) => event.type === created,
     async run(event: CloudEvent) {
       if (event.type === SUBJECT_REVISED) {
         const kind = (event.data as { kind?: string } | null)?.kind;
