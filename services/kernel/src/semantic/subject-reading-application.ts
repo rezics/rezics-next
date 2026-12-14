@@ -100,6 +100,7 @@ import {
 } from './current-relations.ts';
 import { readSourceRecords } from './source-records.ts';
 import { LINKS_CONSUMER, linksCaughtUp, subjectLinksCovered, subjectLinkWaitDeadline } from './link-freshness.ts';
+import type { readBookDisplayPoint } from './book-detail-display.ts';
 import { readBookDetailLabel } from './book-detail-label.ts';
 import { readBookDetailBirthKeyword } from './book-detail-birth.ts';
 import readSubjectIdentity from './read-subject-identity.sql';
@@ -172,6 +173,7 @@ export type SubjectReadingPorts = SubjectReadingNativePort<
 > &
   Readonly<{
     readBookRelatedReference?: typeof readBookRelatedReference;
+    readBookDisplayPoint?: typeof readBookDisplayPoint;
     readPublishedBookSummary?(
       runtime: SubjectReadingRuntime,
       original: string,
@@ -2179,7 +2181,40 @@ async function readSubjectNative(
   if (!snapshot) return null;
   const { rows, component, release, layerDigest, resolution, relationCounts, active, members } = snapshot;
   const reuseBookVisibility = summaries.reuseSnapshotEvidence && rows[0]!.type === 'schema:Book' && !members.length;
+  const directDisplay =
+    active &&
+    reuseBookVisibility &&
+    summaries.shareCoverlessReference &&
+    ports.readBookDisplayPoint &&
+    rows.length === 1 &&
+    rows[0]!.revision === 1 &&
+    rows[0]!.security_revision === '0' &&
+    rows[0]!.native_revision &&
+    rows[0]!.kind === 'label' &&
+    !currentReadSnapshot(pool) &&
+    !readsPrivateStatements() &&
+    !hasQueryAccounting(pool) &&
+    snapshot.supported.every(({ source }) => source === null)
+      ? ports.readBookDisplayPoint
+      : undefined;
   async function readRootSummary() {
+    if (active && directDisplay && summaries.prepareSummaryBatch) {
+      const access = (await summaries.prepareSummaryBatch()).anonymousSubjectRead;
+      const display = access && (await directDisplay(pool, 'summary', id, active, access, deadline));
+      if (display) {
+        const { type, types, labels } = display;
+        return display.allowed
+          ? {
+              id,
+              type,
+              types,
+              label: chooseLabel(labels, summaries.languages ?? []),
+              creativeWork: types.includes('schema:CreativeWork'),
+              cover: null,
+            }
+          : null;
+      }
+    }
     if (
       active &&
       reuseBookVisibility &&
@@ -2256,6 +2291,13 @@ async function readSubjectNative(
           // Close the reference after the independently current root Summary, at the presentation cut.
           rootSummary = await readRootSummary();
           if (rootSummary?.cover) return;
+          const display =
+            active && directDisplay && (await directDisplay(pool, 'reference', target, active, native, deadline));
+          if (display) {
+            const { id, labels, allowed, type, types } = display;
+            coverlessReference = { id, allowed, reference: { labels }, summary: { type, types, cover: null } };
+            return coverlessReference;
+          }
           coverlessReference = await withBookDetailObservation(
             pool,
             async (client) => (await observeBookRelatedReference(client, target, readBookReference, native)).coverless,
