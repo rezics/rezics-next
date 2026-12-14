@@ -429,6 +429,8 @@ test('finite sparse native catalogue input yields full deep pages and genuine ex
   }
 }, 180_000);
 
+let recoveredCatalogue: { job: string; bootstrap: string } | undefined;
+
 async function receiverState(id: string) {
   const { rows } = await fixture.inspect<{
     job: string;
@@ -620,6 +622,7 @@ test('privacy reduction has no ordinary freshness grace for positive negative or
     expect(state.visible).toBe(true);
     expect(state.exact).toBe(true);
     expect(state.acknowledged).toBe(state.applied);
+    recoveredCatalogue = { job: original.job, bootstrap: '0:' + original.bootstrap };
     expect(performance.now() - resumed).toBeLessThanOrEqual(60_000);
     // Exercise the clean generation even when keyword reads recovered before its ACK.
     if (first.behind) {
@@ -1546,8 +1549,8 @@ for (let jobIndex = 0; jobIndex < 4; jobIndex++) {
     const job = jobs[jobIndex]!;
     const {
       rows: [parent],
-    } = await fixture.inspect<{ properties: string[] }>(
-      `SELECT ARRAY(SELECT k->>'property' FROM jsonb_array_elements(d.dependency_keys) k
+    } = await fixture.inspect<{ job: string; bootstrap: string; properties: string[] }>(
+      `SELECT j.job,j.bootstrap,ARRAY(SELECT k->>'property' FROM jsonb_array_elements(d.dependency_keys) k
                      WHERE k->>'kind'='property' ORDER BY 1) AS properties
        FROM search.generation_publication j
        JOIN semantic.public_filter_read_definition d ON d.partition_no=0 AND d.read_definition=(j.consumer->>'readDefinition')::uuid
@@ -1555,7 +1558,9 @@ for (let jobIndex = 0; jobIndex < 4; jobIndex++) {
       [fixture.search!.indexPrefix],
     );
     assert(parent);
+    if (recoveredCatalogue) expect({ job: parent.job, bootstrap: parent.bootstrap }).toEqual(recoveredCatalogue);
     let coverage: string | undefined;
+    const captures: Array<{ keys: number; writes: number; candidates: number | null }> = [];
     const started = performance.now();
     const ids: string[] = [];
     const cursors = new Set<string>();
@@ -1570,6 +1575,9 @@ for (let jobIndex = 0; jobIndex < 4; jobIndex++) {
         }),
       );
       coverage ??= stages[0]?.coverage;
+      for (const { inputKeys, frontierWrites, candidates } of stages)
+        if (inputKeys !== undefined && frontierWrites !== undefined)
+          captures.push({ keys: inputKeys, writes: frontierWrites, candidates: candidates ?? null });
       if (value.status !== 200)
         console.info(
           'Catalogue interruption',
@@ -1611,6 +1619,7 @@ for (let jobIndex = 0; jobIndex < 4; jobIndex++) {
         pages: cursors.size + 1,
         results: ids.length,
         elapsedMs,
+        captures,
         properties: parent.properties,
         coverage,
       }),
