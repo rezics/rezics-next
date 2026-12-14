@@ -18,6 +18,8 @@ import {
 } from '../../src/http/body.ts';
 import { LIBRARY_ARCHIVE_LIMITS } from '../../src/library/library-archive.ts';
 import { createKernel } from '../../src/http/kernel.ts';
+import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import { createRealAccess } from '../semantic/real-access.ts';
 import { customMethodPath } from '../../src/http/custom-method.ts';
 import { openApiDocument } from '../../src/http/openapi.ts';
 
@@ -158,7 +160,7 @@ test('a maximum canonical release in its compact envelope reaches native release
   release.generator.name = 'x'.repeat(RELEASE_LIMITS.bytes - Buffer.byteLength(canonicalize(release)!));
   expect(Buffer.byteLength(canonicalize(release)!)).toBe(RELEASE_LIMITS.bytes);
   expect(validateRelease(release)).toEqual([]);
-  // An equal-width invalid format produces a release-validation pointer, before any database effect.
+  // An equal-width invalid format must reach release validation without publishing.
   release.format = RELEASE_FORMAT.replace(/1$/, '0');
   const releasePool = createPool(process.env.DATABASE_URL!);
   try {
@@ -168,42 +170,36 @@ test('a maximum canonical release in its compact envelope reaches native release
        VALUES (0, 'definition_publication', '[2020-01-01,)', $1)`,
       [Bun.randomUUIDv7()],
     );
+    const fixture = await createRealAccess(
+      releasePool,
+      { publisher: '019a1b2c-3d4e-7000-8000-000000000001' },
+      ['definitions:publish'],
+    );
     const kernel = createKernel({
       pool: releasePool,
       receiptKeys: testReceiptKeys(),
       routeKey: new Uint8Array(32),
-      access: {
-        async authenticate() {
-          return {
-            kind: 'account',
-            accountId: '019a1b2c-3d4e-7000-8000-000000000001',
-            clientId: 'body-limit',
-            requestedBy: null,
-            authnEpoch: 0,
-            scopes: ['definitions:publish'],
-          };
-        },
-        async authorize() {
-          throw new Error('release validation must precede command authorization');
-        },
-      },
-      writeRate: {
-        async spend() {
-          return { allowed: true };
-        },
-      },
+      access: fixture.access,
+      writeRate: fixture.writeRate,
     });
-    const response = await kernel.handle(
-      new Request('http://kernel.test/v1/definitions/releases', {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          authorization: 'Bearer probe',
-          'idempotency-key': '"maximum-release"',
-        },
-        body: JSON.stringify({ release }),
-      }),
-    );
+    const publish = () =>
+      kernel.handle(
+        new Request('http://kernel.test/v1/definitions/releases', {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            authorization: `Bearer ${fixture.bearer('publisher')}`,
+            'idempotency-key': '"maximum-release"',
+          },
+          body: JSON.stringify({ release }),
+        }),
+      );
+    // Receipt preflight must refuse an unauthorized account before expensive validation.
+    const denied = await publish();
+    expect(denied.status).toBe(403);
+    expect(await denied.json()).toMatchObject({ code: 'forbidden' });
+    await fixture.grant({ route: 0, id: GLOBAL_CONTEXT }, 'publisher', 'definitions:publish');
+    const response = await publish();
     expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject({
       code: 'invalid_request',
