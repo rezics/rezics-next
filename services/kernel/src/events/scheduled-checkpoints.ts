@@ -12,7 +12,7 @@ type Checkpoint = Home & {
   maintenance?: { event: string; limit: number };
 };
 
-const scheduler = new AsyncLocalStorage<Pool>();
+const scheduler = new AsyncLocalStorage<{ pool: Pool; consumer?: string | undefined }>();
 const key = (partition: number, consumer: string) => `${partition}:${consumer}`;
 
 function compareCheckpoints(client: PoolClient, inputs: readonly Checkpoint[]) {
@@ -46,12 +46,17 @@ export async function tryAdvanceCheckpoint(client: PoolClient, input: Checkpoint
   return (await compareCheckpoints(client, [input])).length > 0;
 }
 
-export function withScheduledRelay<T>(pool: Pool, run: () => Promise<T>): Promise<T> {
-  return scheduler.run(pool, run);
+export function withScheduledRelay<T>(pool: Pool, run: () => Promise<T>, consumer?: string): Promise<T> {
+  return scheduler.run({ pool, consumer }, run);
+}
+
+/** Diagnostic label only. Nested work never acquires admission from a name. */
+export function scheduledConsumer() {
+  return scheduler.getStore()?.consumer;
 }
 
 export function isScheduledRelay(pool: Pool): boolean {
-  return scheduler.getStore() === pool;
+  return scheduler.getStore()?.pool === pool;
 }
 
 /** Consumer checkpoints on one partition share a freshness row. Keeping each
@@ -87,7 +92,7 @@ function scheduledRelayBatch<Input extends Home, Result>(
   }
 
   return (pool: Pool, input: Input): Promise<Result> | undefined => {
-    if (scheduler.getStore() !== pool) return undefined;
+    if (!isScheduledRelay(pool)) return undefined;
     let homes = pending.get(pool);
     if (!homes) {
       homes = new Map();

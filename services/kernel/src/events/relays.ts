@@ -285,10 +285,13 @@ export function startRelays(
             }
           };
         }
-        const result = await withScheduledRelay(pool, () =>
-          withRelayTransportParking(pool, maxTransportHomes === undefined ? undefined : park, () =>
-            trace ? relay.run(partition, trace) : relay.run(partition),
-          ),
+        const result = await withScheduledRelay(
+          pool,
+          () =>
+            withRelayTransportParking(pool, maxTransportHomes === undefined ? undefined : park, () =>
+              trace ? relay.run(partition, trace) : relay.run(partition),
+            ),
+          relay.consumer,
         );
         outcome = result.status;
         const advanced = result.status === 'read' && (covered === undefined || result.position > covered);
