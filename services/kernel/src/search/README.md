@@ -2639,6 +2639,19 @@ checks every current pending image and the complete intervening lane interval.
 Each page still pays for its own live parent, release, access and disclosure.
 [Concurrent visitors, changed meaning and cleanup](../../test/search/discovery-book-withdrawal-scope.test.ts)
 
+The [named PIT interval check](../../db/search/migrations/20261214190058_seal_continuous_book_rank.sql)
+can cover a lane beyond the four detailed transitions through the same continuous
+term bounds as a public opening. This applies to PIT retention, the paid first
+window seal and roster members opening page one. It uses the original history
+allowance for four lane keys and one definition. The opening claim must already
+bind the demand to this capture. Each advanced lane must still cover the original
+tip at or above its loss floor and certify the exact terminal tip. A previous or
+planned image with enough terms in a family blocks exclusion by that family even
+after the detailed transition ages out. Without the certificate, require complete
+detailed history or leave the ordinary changed-rank checks in force. The original
+physical PIT, its score order and its expiry stay fixed.
+[Physical allocation and lost demand](../../test/search/book-pit-rank-copy-cut.test.ts)
+
 ### Public Book rank publication
 
 The [public query contract](discovery-query.md#request-ordering-and-currentness) permits an

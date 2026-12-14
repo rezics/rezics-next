@@ -1085,9 +1085,9 @@ async function exerciseMixedCoverage(
       ).rows[0]?.cut.scope,
       true,
     );
-    const openShared = () =>
+    const openShared = (demand?: (number | string)[]) =>
       q(
-        'SELECT * FROM search.open_ranked_book_pit_claim($1,$2,$3,$4,$5,$6,$7,true)',
+        'SELECT * FROM search.open_ranked_book_pit_claim($1,$2,$3,$4,$5,$6,$7,true,$8)',
         registration,
         requestAttempt,
         clauses(namedId),
@@ -1095,6 +1095,7 @@ async function exerciseMixedCoverage(
         clauses(namedId),
         target.uuid,
         'opening-shared',
+        demand ? JSON.stringify(demand) : null,
       );
     const rankCut = async (capture: string, locator: string) =>
       (
@@ -1134,6 +1135,7 @@ async function exerciseMixedCoverage(
       { keywords: [tagged], wordCount: [150, 150] },
       { keywords: [] },
     );
+    await q('SAVEPOINT before_named_claim');
     const opened = (await openShared()).rows[0];
     assert.equal(opened?.consumer, clauses(namedId));
     assert.equal(opened.cut.scope, true);
@@ -1161,15 +1163,19 @@ async function exerciseMixedCoverage(
     const proveInterval = async (capture = visitorCapture) => {
       const intervalEnd = withDemand(await rankCut(visitorCapture, requestAttempt));
       const { rows } = await q(
-        `SELECT ${bookRankTermRunSql('$1', '$2', '$3::jsonb', '$4::jsonb')} AS accepted`,
+        `SELECT ${bookRankTermRunSql('$1', '$2', '$3::jsonb', '$4::jsonb')} AS accepted,
+          search.discovery_book_pit_open_excludes($1,$5,$3::jsonb,$4::jsonb,$2,$6) AS named`,
         physicalTarget,
         capture,
         intervalStart,
         intervalEnd,
+        clauses(namedId),
+        requestAttempt,
       );
+      assert.equal(rows[0].named, rows[0].accepted);
       return rows[0].accepted;
     };
-    for (const change of ['none', 'winner', 'withdrawn', 'unknown', 'gap', 'lost'] as const) {
+    for (const change of ['none', 'winner', 'withdrawn', 'unknown', 'gap', 'lost', 'empty', 'stale'] as const) {
       await q('SAVEPOINT competing_image');
       if (change === 'winner') await recordRank(short, long);
       if (change === 'withdrawn') await recordRank(long, short);
@@ -1177,6 +1183,14 @@ async function exerciseMixedCoverage(
       if (change === 'gap' || change === 'lost')
         await q('SELECT search.advance_discovery_book_rank($1,0,$2)', physicalTarget, change === 'lost');
       await recordRank(short, short, 12);
+      if (change === 'empty' || change === 'stale')
+        await q(
+          `UPDATE search.public_filter_repair_authority SET book_rank_term_frontier=
+            CASE WHEN $2 THEN '{}'::bigint[] ELSE ARRAY[book_rank_tip-1]||book_rank_term_frontier[2:7] END
+            WHERE (physical_target,lane)=($1,0)`,
+          physicalTarget,
+          change === 'empty',
+        );
       assert.equal(await proveInterval(), change === 'none', change);
       assert.equal(await proveInterval(define('other visitor', true)), false);
       await q('ROLLBACK TO competing_image');
@@ -1250,7 +1264,7 @@ async function exerciseMixedCoverage(
         request_capture: visitorCapture,
         adoption,
       };
-      const retain = (request: typeof item) =>
+      const retain = (request: typeof item & { allow_rank_history?: boolean }) =>
         q(
           'SELECT * FROM search.retain_serving_filter_pits($1,$2,$3)',
           physicalTarget,
@@ -1316,6 +1330,21 @@ async function exerciseMixedCoverage(
       await q('ROLLBACK TO before_direct_adoption');
       assert.deepEqual(await state(), opening);
       assert.equal(await laneRevision(), before);
+      // Bind the demand on the original claim. Only funded retention can
+      // cross the interval, even when the exact same PIT remains available.
+      await q('ROLLBACK TO before_named_claim');
+      await recordRank(short, short);
+      const qualified = (await openShared(demand)).rows[0];
+      assert.deepEqual(qualified.cut.demand, demand);
+      await recordRank(short, short, 12);
+      const moved = { ...item, book_rank_copy_cut: qualified.cut, allow_rank_history: true };
+      assert.deepEqual((await retain({ ...moved, allow_rank_history: false })).rows, []);
+      assert.deepEqual(await state(), opening);
+      assert.deepEqual((await retain(moved)).rows, [
+        { id: requestedObservation, reference_token: reference, rank_scoped: true, rank_history_used: true },
+      ]);
+      assert.equal((await state()).claim, 'handed');
+      assert.equal(await laneRevision(), before + 1);
       return;
     }
     const page = await startPage(namedId, requestAttempt, define('book', false), 3, epoch, false, registration);
@@ -1566,6 +1595,32 @@ async function exerciseMixedCoverage(
       } else await assertPaidOpenWindow();
       await q('ROLLBACK TO moved_window_interval');
       await q('RELEASE moved_window_interval');
+    }
+    // A paid complete First may seal past the four detailed transitions.
+    // Any intervening possible winner, or missing funding, leaves it unsealed.
+    for (const scenario of ['shortage', 'entrant', 'unfunded']) {
+      await q('SAVEPOINT moved_term_interval');
+      await recordRank(short, short);
+      const original = withDemand(await rankCut(visitorCapture, requestAttempt));
+      await q(
+        'UPDATE search.public_filter_observation SET book_rank_copy_cut=$2 WHERE observation=$1',
+        page.obs,
+        original,
+      );
+      if (scenario === 'entrant') await recordRank(short, long);
+      await recordRank(short, short, 12);
+      const completed = (await finishRetained(scenario !== 'unfunded')).rows[0];
+      assert.equal(completed.saved, true);
+      assert.equal(completed.rank_seal_execution, execution);
+      assert.deepEqual(completed.rank_seal_cut, original);
+      assert.equal(completed.book_window_unsealed, scenario !== 'shortage');
+      assert.equal(completed.book_rank_moved, scenario !== 'shortage');
+      if (scenario === 'shortage') {
+        assert.equal((await state()).state, 'sealed');
+        assert.equal((await completionState()).consumer_window, window);
+      } else await assertPaidOpenWindow();
+      await q('ROLLBACK TO moved_term_interval');
+      await q('RELEASE moved_term_interval');
     }
     await q('SAVEPOINT forward_rank_change');
     await q('SELECT search.advance_discovery_book_rank($1,0,false)', physicalTarget);
