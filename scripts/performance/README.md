@@ -513,6 +513,21 @@ execution, WAL and block costs with `KERNEL_CHECK_STATEMENTS=1`. Use `REZICS_CAP
 with one listener to capture lease and query intervals, or `REZICS_CAPACITY_PROFILE=1` to profile CPU.
 Repeat without attribution tools for the acceptance run.
 
+With a unique run label, `REZICS_CAPACITY_WORKER=1` loads the
+[publisher sampler](../../services/kernel/test/performance/support/native-publisher.mjs)
+only in the disposable worker. One record per second in `publisher.ndjson` contains
+process CPU counters and aggregate completed PostgreSQL and transport intervals.
+Charge work to the scheduling context that submitted it. The `other` bucket includes
+shared discovery, unlabelled maintenance and workflow activity. Concurrent waits
+overlap. A bulk count measures newline-delimited frames, including metadata.
+Keep this diagnostic separate from the uninstrumented launcher.
+
+Reduce a returned directory with
+`python3 -B docs/development/performance/models/window_service.py series=PATH`.
+The joined 15-second count requires both observations of the same durable event.
+The elapsed rate includes sampling and drain through the final observation.
+Publish any missing arms or incomplete runs alongside the reduced rows.
+
 For separate controls on the same installation, set
 `REZICS_CAPACITY_ARMS=read,write,mixed,mixed,mixed` alongside
 `REZICS_CAPACITY_RATE=900,105,120,300,1000`. Supply one arm for each rate
