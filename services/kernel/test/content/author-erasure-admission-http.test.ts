@@ -114,11 +114,7 @@ test('author erasure read admission keeps actual statements and rows constant at
   try {
     const scope = await f.scope(2, 1);
     const unrelated = await f.scope(1, 1);
-    const endpoints = await f.pool.query<{ post_id: string; at: string }>(
-      'SELECT post_id,created_at::text AS at FROM content.post WHERE route=$1 AND post_id=ANY($2::uuid[]) ORDER BY created_at,post_id',
-      [scope.route, scope.posts.map(({ id }) => id)],
-    );
-    expect(endpoints.rows).toHaveLength(2);
+    const opening = scope.posts[0]!.id;
     db = await openGrowthDatabase(f.pool.options.connectionString!);
     const app = createKernel({
       pool: db.pool,
@@ -134,17 +130,27 @@ test('author erasure read admission keeps actual statements and rows constant at
       repetitions: 2,
       bounds: { rows: 'constant', statements: 'constant', blocks: 'logarithmic' },
       async grow(_db, scale, previous) {
+        // Keep the authorizing first Post fixed. Let the upper endpoint advance
+        // with native replies and verify both seeks at each scale.
+        let latest: string | undefined;
         for (let index = previous; index < scale; index++) {
           const post = await f.reply(scope, f.author, `Same-thread author history ${index}`);
+          latest = post.id;
           await f.reply(unrelated, f.author, `Unrelated thread author history ${index}`);
-          // Fixture ordering holds both actual selected endpoints fixed. No row
-          // in the chain or Access membership/grant population changes.
-          await f.pool.query(
-            `UPDATE content.post SET created_at=($3::timestamptz + ($4::timestamptz-$3::timestamptz)/2)
-            WHERE route=$1 AND post_id=$2`,
-            [scope.route, post.id, endpoints.rows[0]!.at, endpoints.rows[1]!.at],
-          );
         }
+        const current = await f.pool.query<{ post_id: string; upper_post_id: string }>(
+          readEndpoints.sql,
+          readEndpoints.params.map(
+            (name) =>
+              ({
+                route: scope.route,
+                thread_id: scope.threadId,
+                author_id: f.author.actor.accountId,
+                at: new Date().toISOString(),
+              })[name],
+          ),
+        );
+        expect(current.rows).toMatchObject([{ post_id: opening, upper_post_id: latest }]);
       },
       async operation() {
         const response = await app.handle(
@@ -163,21 +169,6 @@ test('author erasure read admission keeps actual statements and rows constant at
         expect(cost.statements).toBeGreaterThan(0);
         expect(cost.relations['content.post']).toBeDefined();
       }
-    const current = await f.pool.query<{ post_id: string; upper_post_id: string }>(
-      readEndpoints.sql,
-      readEndpoints.params.map(
-        (name) =>
-          ({
-            route: scope.route,
-            thread_id: scope.threadId,
-            author_id: f.author.actor.accountId,
-            at: new Date().toISOString(),
-          })[name],
-      ),
-    );
-    expect(current.rows).toMatchObject([
-      { post_id: endpoints.rows[0]!.post_id, upper_post_id: endpoints.rows[1]!.post_id },
-    ]);
   } finally {
     await closeDatabaseResources(
       () => db?.close(),
