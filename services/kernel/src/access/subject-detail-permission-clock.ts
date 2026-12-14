@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Pool } from 'pg';
 import type { AccessCheck, AccessClient, AccessContext, Actor, Resource } from '../request/access.ts';
-import { requireAccessDeadline } from './unavailable.ts';
+import { AccessUnavailableError, requireAccessDeadline } from './unavailable.ts';
 import { withDeadlineClientOrigin } from './deadline.ts';
 import type { ResourceEligibility, ResourceEligibilityPrepareContext } from './eligibility.ts';
 
@@ -151,20 +151,18 @@ export function takeBookDetailCheck(check: object, pool: Pool, subject: string) 
   if (!entry) return;
   bookChecks.delete(check);
   const { clock, eligibility } = entry;
-  if (
-    clock.pool !== pool ||
-    clock.subject !== subject ||
-    clock.eligibility !== eligibility ||
-    !currentSample(clock.holder)
-  )
-    return;
+  const sample = currentSample(clock.holder);
+  if (clock.pool !== pool || clock.subject !== subject || clock.eligibility !== eligibility || !sample) return;
   let used = false;
   return async (client: AccessClient, at: string) => {
     requireAccessDeadline(clock.deadline);
     const observed = Date.parse(at);
-    if (used || !Number.isFinite(observed) || clock.eligibility !== eligibility || !currentSample(clock.holder))
+    if (used || !Number.isFinite(observed) || clock.eligibility !== eligibility || clock.holder !== sample)
       return false;
     used = true;
+    // The prepared evidence can expire while the holder statement is running,
+    // before the longer HTTP deadline. Match the ordinary Access deadline path.
+    if (!currentSample(sample)) throw new AccessUnavailableError('deadline');
     return withDeadlineClientOrigin(client, async (owns) => {
       holderReads.set(eligibility, { owns, at: observed });
       try {

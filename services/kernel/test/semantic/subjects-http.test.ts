@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { createAccess } from '../../src/access/index.ts';
+import { ACCESS_EVIDENCE_TTL_MS } from '../../src/access/evidence-deadline.ts';
 import { createPool } from '../../src/database/pool.ts';
 import { beginIdentityBirthTransaction } from '../../src/command/gate.ts';
 import { composeSubjectReadingApplication } from '../../src/composition/semantic.ts';
@@ -1011,6 +1012,36 @@ test('distinct ready Details share holder reads and independently disclose their
     await trace.close();
   }
 }, 60_000);
+
+test('expired public holder evidence reports unavailability without concealing an existing Book as absent', async () => {
+  const book = await createReadFixture({ labels: { en: 'Expired observation' } });
+  const id = book.body.subject.id as string;
+  await catchUpLinks(id);
+  const app = createKernel({ pool, access: realAccess.access, tokens, receiptKeys, routeKey });
+  const read = () => app.handle(new Request(`http://kernel.test/v1/subjects/${id}`));
+  expect((await read()).status).toBe(200);
+  const trace = observeSql(pool);
+  const held = trace.hold({ statement: subjectDetailSingleHolderSql }, 'after');
+  const response = read();
+  try {
+    await Promise.race([
+      held.entered,
+      response.then(() => {
+        throw new Error('Expected the public holder statement');
+      }),
+    ]);
+    await Bun.sleep(ACCESS_EVIDENCE_TTL_MS + 50);
+    held.release();
+    const expired = await response;
+    expect(expired.status).toBe(503);
+    expect(await expired.json()).toMatchObject({ code: 'deadline_exceeded' });
+    expect((await read()).status).toBe(200);
+  } finally {
+    held.release();
+    await response;
+    await trace.close();
+  }
+}, 30_000);
 
 test('queued anonymous Detail shares one read while later arrivals observe a committed hide', async () => {
   const book = await createReadFixture({ labels: { en: 'Read before withdrawal' } });
