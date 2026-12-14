@@ -226,8 +226,19 @@ test('contributor proposals preserve native decisions and pending abstentions', 
   }
   const native = status(await f.call('GET', `/v1/subjects/${abstained.id}/candidates?property=schema:inLanguage`), 200);
   expect(native.candidates[0]).toMatchObject({ id: abstained.candidate, decision: 'abstained', head: 1, rank: null });
-  const rejectedSubject = status(await f.call('GET', `/v1/subjects/${proposals[1]!.id}`), 200);
-  expect(rejectedSubject.statements['schema:inLanguage'][0].rank).toBe('deprecated');
+  // An unselected proposal has a native candidate decision, independent of
+  // whether the public Subject has an adopted statement for this slot.
+  const declined = proposals[1]!;
+  const rejectedCandidates = status(
+    await f.call('GET', `/v1/subjects/${declined.id}/candidates?property=schema:inLanguage`),
+    200,
+  );
+  expect(rejectedCandidates.candidates[0]).toMatchObject({
+    id: declined.candidate,
+    decision: 'rejected',
+    head: 1,
+    rank: 'deprecated',
+  });
 
   const acceptedPage = status(
     await f.call('GET', `${reviewEndpoint}&status=accepted_unselected`, undefined, 'editor'),
