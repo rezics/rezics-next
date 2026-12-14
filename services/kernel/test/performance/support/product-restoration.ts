@@ -1,4 +1,5 @@
 import { Pool } from 'pg';
+import { recoverRestoredBook } from '../../../scripts/book-recovery.ts';
 import { subjectConsumer } from '../../../src/search/consumer-name.ts';
 import { readBookReadiness } from '../../../src/search/book-readiness.ts';
 import { createOpenSearch, type OpenSearch } from '../../../src/search/opensearch.ts';
@@ -35,11 +36,14 @@ async function caughtUp(pool: Pool, consumer: string) {
 }
 
 // Generic Discovery can return 200 before the named Book cut can certify a reader.
-async function waitForBookView(pool: Pool, search: OpenSearch, prefix: string) {
+async function waitForBookView(databaseUrl: string, pool: Pool, search: OpenSearch, prefix: string) {
   const started = Date.now();
+  const deadline = started + 360000;
+  let previousStall: number | undefined;
+  let attempted = false;
   let reportAt = started;
   for (;;) {
-    const state = await readBookReadiness(pool, search, prefix, Date.now() + 5000);
+    const state = await readBookReadiness(pool, search, prefix, Math.min(deadline, Date.now() + 5000));
     const {
       rows: [job],
     } = await pool.query<{ generation: number; phase: string; fenced: boolean }>(
@@ -48,15 +52,27 @@ async function waitForBookView(pool: Pool, search: OpenSearch, prefix: string) {
       [prefix],
     );
     const elapsedMs = Date.now() - started;
-    if (
-      state.status === 'ready' &&
+    const settled =
+      (state.status === 'ready' || state.reason === 'current-proof') &&
       job?.phase === 'active' &&
       !job.fenced &&
-      (await caughtUp(pool, subjectConsumer(prefix, job.generation)))
-    ) {
+      (await caughtUp(pool, subjectConsumer(prefix, job.generation)));
+    if (state.status === 'ready' && settled) {
       console.info('Product Book ready', { generation: state.generation, elapsedMs });
       return;
     }
+    // A settled clone can need explicit recovery. Only a fresh passive check can admit the arm.
+    const stall = settled && state.status === 'waiting' ? job.generation : undefined;
+    if (!attempted && stall !== undefined && previousStall === stall) {
+      attempted = true;
+      const result = await recoverRestoredBook(databaseUrl, pool, search, prefix, Math.min(deadline, Date.now() + 15000));
+      console.info(
+        'Product Book recovery',
+        JSON.stringify({ elapsedMs: Date.now() - started, result: result.status === 'ready' ? 'ready' : result.reason }),
+      );
+      continue;
+    }
+    previousStall = stall;
     if (Date.now() >= reportAt) {
       const { rows } = await pool.query(
         'SELECT after_home FROM search.public_filter_coverage_preparation ORDER BY after_home',
@@ -72,7 +88,7 @@ async function waitForBookView(pool: Pool, search: OpenSearch, prefix: string) {
       );
       reportAt = Date.now() + 30000;
     }
-    if (elapsedMs >= 360000)
+    if (Date.now() + 500 >= deadline)
       throw new Error('Publisher preparation failed: ' + (state.status === 'ready' ? 'subject' : state.reason));
     await Bun.sleep(500);
   }
@@ -99,7 +115,7 @@ export async function freezeProductTemplate() {
       try {
         pool = new Pool({ connectionString: database.url, max: 1, idleTimeoutMillis: 0 });
         worker = await template.startWorker(database.url, { url, prefix });
-        await waitForBookView(pool, search, prefix);
+        await waitForBookView(database.url, pool, search, prefix);
         return { pool, databaseUrl: database.url, prefix, close };
       } catch (error) {
         try {

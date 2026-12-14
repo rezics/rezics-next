@@ -270,7 +270,8 @@ async function bookReady(): Promise<void> {
   if (!databaseUrl) throw new ConfigError('DATABASE_URL');
   const config = readSearchConfig(process.env);
   if (!config) throw new ConfigError('OPENSEARCH_URL');
-  const { readBookReadiness, recoverBookReadiness } = await import('../src/search/book-readiness.ts');
+  const { readBookReadiness } = await import('../src/search/book-readiness.ts');
+  const { recoverRestoredBook } = await import('./book-recovery.ts');
   const { createPool } = await import('../src/database/pool.ts');
   const { createOpenSearch } = await import('../src/search/opensearch.ts');
   const pool = createPool(databaseUrl);
@@ -280,21 +281,7 @@ async function bookReady(): Promise<void> {
     const observed = await readBookReadiness(pool, search, config.prefix, deadline);
     const result =
       mode === '--recover' && observed.status === 'waiting' && observed.reason === 'current-proof'
-        ? await recoverBookReadiness(pool, search, config.prefix, deadline, async (job) => {
-            const { createWorkClient } = await import('../src/work/client.ts');
-            const { createPublicPreparationStore } = await import('../src/search/public-preparation-store.ts');
-            const work = await createWorkClient(databaseUrl, pool);
-            try {
-              const store = createPublicPreparationStore(pool, work, config.prefix);
-              await store.retain(
-                { kind: 'repair', key: JSON.stringify(job), job },
-                Date.now() + 24 * 60 * 60 * 1000,
-                deadline,
-              );
-            } finally {
-              await work.close();
-            }
-          })
+        ? await recoverRestoredBook(databaseUrl, pool, search, config.prefix, deadline)
         : observed;
     console.log(JSON.stringify(result));
     if (result.status !== 'ready') process.exitCode = 1;
