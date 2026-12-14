@@ -67,13 +67,25 @@ test('explicit derived preparation builds a real native page; GET does no bootst
       .rowCount,
   ).toBe(0);
   await startQueueWorker();
-  status(await f.call('POST', '/v1/review-candidates:prepare', { source: provider, extra: true }), 422);
+  expect(
+    status(await f.call('POST', '/v1/review-candidates:prepare', { source: provider, extra: true }), 400),
+  ).toMatchObject({ code: 'invalid_request', errors: [{ pointer: '/extra' }] });
   expect(status(await f.call('POST', '/v1/review-candidates:prepare', { source: provider }), 202)).toEqual({
     preparing: true,
   });
   const [work] = await client.listWorkflows({ workflowName: 'semantic.provider-review.prepare', limit: 1 });
   expect(work).toBeDefined();
   await client.retrieveWorkflow(work!.workflowID).getResult({ pollingIntervalMs: 10 });
+  const {
+    rows: [coverage],
+  } = await db.admin.query(
+    `SELECT (SELECT count(*)::int FROM semantic.provider_review_queue_ready WHERE route=0 AND source=$1) ready,
+            (SELECT count(*)::int FROM semantic.provider_review_queue_bootstrap WHERE source=$1) scanned`,
+    [provider],
+  );
+  expect(coverage.ready).toBe(4096);
+  expect(coverage.scanned).toBeGreaterThan(0);
+  expect(coverage.scanned).toBeLessThanOrEqual(books.length);
   const page = status(await f.call('GET', endpoint), 200);
   expect(Object.keys(page).sort()).toEqual(['candidates', 'freshness', 'next']);
   expect(page.candidates).toHaveLength(3);
@@ -138,7 +150,9 @@ test('native scope-bound continuation rejects changed viewer/source/Context/stat
   status(await f.call('GET', `${endpoint}&cursor=${cursor}`, undefined, 'ordinary'), 400);
   status(await f.call('GET', `${endpoint}&cursor=invalid`), 400);
   status(await f.call('GET', `${endpoint}&context=${newId(32100)}`), 404);
-  status(await f.call('GET', '/v1/review-candidates?source=Bad%20Provider'), 422);
+  expect(status(await f.call('GET', '/v1/review-candidates?source=Bad%20Provider'), 400)).toMatchObject({
+    code: 'invalid_request',
+  });
   await f.real.revoke(global, 'ordinary', 'context:accept');
   status(await f.call('GET', endpoint, undefined, 'ordinary'), 403);
 });
