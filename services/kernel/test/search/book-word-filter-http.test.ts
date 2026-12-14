@@ -1088,6 +1088,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     expect(queries('stock_book_rank_opening_v2')).toHaveLength(0);
     expect(queries('stock_book_rank_disclosure_v1')).toHaveLength(0);
     expect(queries(sharedOpeningRead)).toHaveLength(2);
+    const sessionName = 'search_public_book_session_v2';
     const checks = sql.mock.calls.flatMap(([query]: readonly unknown[]) => {
       const plan = query as { text?: string; values?: unknown[] };
       return plan?.text?.includes('search:public-book-session') && plan.values
@@ -1095,6 +1096,12 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
         : [];
     });
     expect(checks).toHaveLength(2);
+    expect(queries(sessionName)).toHaveLength(2);
+    expect(checks[1]!.text).toBe(checks[0]!.text);
+    const role = checks[0]!.text.match(/\$(\d+)::boolean AS fresh_opening/);
+    expect(role).not.toBeNull();
+    const roleIndex = Number(role![1]) - 1;
+    expect(checks.map((check) => check.values[roleIndex])).toEqual([true, false]);
     // Even the same two-hit window used to read all 4096 privacy heads on every visit.
     // Exercise the real final checks with their original parameters on both pages.
     const reader = new Client({ connectionString: writerUrl.href });
@@ -1130,6 +1137,30 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
         visit(rows[0]!['QUERY PLAN'][0].Plan);
         expect(seen).toEqual(new Set(evidence));
       }
+      // Exercise normal promotion on the pinned native fixture. A forced
+      // generic query also worked when the live plan stayed custom forever.
+      expect((await reader.query('SHOW plan_cache_mode')).rows[0]?.plan_cache_mode).toBe('auto');
+      const pair = async () => {
+        for (const check of checks) {
+          const { rows } = await reader.query({ ...check, name: sessionName });
+          expect(rows[0]?.projection?.companion).toMatchObject({
+            parent: true,
+            stock: true,
+            stamp: expect.any(String),
+          });
+        }
+      };
+      const genericReads = async () => {
+        const { rows } = await reader.query<{ reads: number }>(
+          'SELECT generic_plans::integer AS reads FROM pg_prepared_statements WHERE name=$1',
+          [sessionName],
+        );
+        return rows[0]!.reads;
+      };
+      for (let i = 0; i < 3; i++) await pair();
+      const previous = await genericReads();
+      await pair();
+      expect(await genericReads()).toBe(previous + 2);
       await reader.query('ROLLBACK');
     } finally {
       await reader.end();
@@ -1178,8 +1209,9 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
           expect(observation).toMatchObject({ result, generation: selected.generation });
       }
       expect(queries(sharedOpeningRead)).toHaveLength(2);
-      expect(queries('search_public_book_first_v1')).toHaveLength(cursors ? 1 : 2);
-      expect(queries('search_public_book_next_v1')).toHaveLength(cursors ? 1 : 0);
+      expect(
+        queries(sessionName).map(([query]: readonly unknown[]) => (query as { values: unknown[] }).values[roleIndex]),
+      ).toEqual([true, !cursors]);
       expect(queries(bookGlobalPeerAccess)).toHaveLength(0);
       expect(
         observations

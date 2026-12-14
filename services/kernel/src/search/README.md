@@ -2811,6 +2811,28 @@ must authenticate the exact original state and recheck all originals. Only its
 membership interval is fixed. A matching birth joins a fresh opening. A withdrawal
 can invalidate both pages even if the first page already passed that Book.
 
+First and Next use [one named statement](stock-book-rank-window.ts) per
+database connection. The server binds the role after checking any signed
+continuation. The completed public window requires an absent temporary
+roster member in SQL. That member belongs only to the earlier opening
+protocol, which still checks it. Each execution binds the role to the one
+retained row and compares the complete original copy set. Only First computes
+the current cut for the four-lane interval check. Next keeps the authenticated
+order. Each release still checks current authority. PostgreSQL owns plan
+selection and invalidation. The [mounted reader](../../test/search/book-word-filter-http.test.ts)
+checks both bindings, bounded privacy probes and automatic plan reuse on the
+fixed native fixture.
+
+In `mxntu6ul-1c3c1f76`, eight alternating First and Next pairs on one new
+connection used five custom plans and eleven generic executions. The separate
+names had used ten custom plans and six generic executions. The paired
+statement time fell from 255.21 to 167.69 ms. The last four calls took
+24.86 and 26.09 ms respectively. The gain was in initial planning. Generic
+First used 400 shared block hits against 416 previously, with 370 on Next
+in both arms. Although the visited relation rows matched, estimated generic
+cost rose from about 26,200 to 76,500. Check plan choice, compilation and
+actual area again on a larger population or after statistics change.
+
 For a published pair, the signed window's `publication` field carries the original
 UTC ranking time and public freshness state. Only anonymous complete PIT continuations
 accept it. An oversized locator skips publication and keeps its ordinary cursor.
