@@ -220,6 +220,45 @@ test('product refusals distinguish changed pages without copying arbitrary probl
   assert.equal(productHttpFailure(503, problem('index_not_ready', 'private').toString()), 'HTTP 503 index_not_ready');
 });
 
+test('a forum visit grades its own private opening vote across out-of-order and lost replies', async () => {
+  const { openingVoteWindows, scoreProductBlock } = await import('./product-journeys.mjs');
+  const votes = openingVoteWindows();
+  votes.read(0)(null);
+  assert.throws(() => votes.read(0)('upvote'), /thread private choice/);
+  const before = votes.read(0);
+  const first = votes.dispatch(0);
+  const during = votes.read(0);
+  const second = votes.dispatch(1);
+  second();
+  votes.read(1)('upvote');
+  // A response carrying the other viewer's still-empty private slot must fail
+  // both the complete visit and the 150 ms milestone, even if it was fast.
+  let error;
+  try {
+    votes.read(1)(null);
+  } catch (failure) {
+    error = failure.message;
+  }
+  assert.equal(error, 'thread private choice');
+  const row = { name: 'forum', dueMs: 0, dispatchedMs: 1, completedMs: 20, budgetMs: 5000, error };
+  const result = scoreProductBlock([row], [{}]);
+  for (const group of [result.complete, result.milestones]) {
+    assert.equal(group.forum.failed, 1);
+    assert.equal(group.forum.timely, 0);
+  }
+  const unaffected = votes.read(2);
+  first();
+  assert.throws(() => unaffected('upvote'), /thread private choice/);
+  before('upvote');
+  during(null);
+  assert.throws(() => votes.read(0)(null), /thread private choice/);
+  votes.dispatch(2); // A lost acknowledgement leaves both outcomes possible.
+  votes.read(2)(null);
+  votes.read(2)('upvote');
+  assert.throws(() => votes.read(2)(undefined), /thread private choice/);
+  votes.read(10)('upvote'); // No initial choice supplied for an extra reader.
+});
+
 test('a fast first page cannot hide a failed second page or a lost arrival in the product mix', async () => {
   const { scoreProductBlock } = await import('./product-journeys.mjs');
   const search = { name: 'search', dueMs: 10, dispatchedMs: 25, completedMs: 500, budgetMs: 5000 };

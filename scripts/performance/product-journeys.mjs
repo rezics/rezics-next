@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { closeSync, openSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { documentVersion, normalizeDocument, serializeDocument } from '@rezics/document';
+import { CONTENT_REACTION_KINDS } from '../../services/kernel/src/content/contract/bounds.ts';
 import {
   clientOccupancy,
   replayJourneys,
@@ -18,6 +19,7 @@ import {
 } from './book-journey.js';
 
 const wikiBudgetMs = 100;
+const voterCount = 10;
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const uuid = (v) => typeof v === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(v);
 const hash = (v) => typeof v === 'string' && /^[a-f0-9]{64}$/.test(v);
@@ -30,7 +32,7 @@ function validate({ blockId, accounts, thread, posts, chapter, books }) {
   requireResult(uuid(blockId), 'Need a block UUID');
   requireResult(
     Array.isArray(accounts) &&
-      accounts.length >= 10 &&
+      accounts.length >= voterCount &&
       accounts.every((a) => uuid(a.id) && typeof a.bearer === 'string' && a.bearer.trim()) &&
       new Set(accounts.map((a) => a.id)).size === accounts.length &&
       new Set(accounts.map((a) => a.bearer)).size === accounts.length,
@@ -68,6 +70,30 @@ function matchesPost(post, expected, thread) {
 // Restored arms see the same write bodies and command keys even when a prior dispatch is lost.
 export function productCommandKey(blockId, operation, i) {
   return digest([blockId, operation, i].join('/')).slice(0, 32);
+}
+
+// One opening upvote per voter. Compare actual dispatch and acknowledgement
+// order, independent of planned arrivals and other viewers' writes.
+export function openingVoteWindows() {
+  const states = Array(voterCount).fill('initial');
+  return {
+    dispatch(index) {
+      states[index] = 'uncertain';
+      return () => {
+        states[index] = 'acknowledged';
+      };
+    },
+    read(index) {
+      const atStart = states[index];
+      return (choice) => {
+        requireResult(choice === null || CONTENT_REACTION_KINDS.includes(choice), 'thread private choice');
+        // A lost response does not prove rollback. An overlapping visit can
+        // legitimately precede or follow the write. Later accounts have no baseline.
+        if (!atStart || atStart === 'uncertain' || states[index] !== atStart) return;
+        requireResult((choice === 'upvote') === (atStart === 'acknowledged'), 'thread private choice');
+      };
+    },
+  };
 }
 
 function actions(origin, { blockId, accounts, thread, posts, chapter, books }, overviews, evidence) {
@@ -118,9 +144,12 @@ function actions(origin, { blockId, accounts, thread, posts, chapter, books }, o
     };
   };
   const postPath = '/v1/posts/' + posts[0].id;
+  const votes = openingVoteWindows();
   return {
     async forum(i) {
-      const actor = accounts[i % accounts.length];
+      const index = i % accounts.length;
+      const actor = accounts[index];
+      const verifyVote = votes.read(index);
       const { value, headers } = await call('/v1/threads/' + thread + '/reading-page', { actor });
       const page = [value.thread.firstPost, ...value.replies.items];
       requireResult(
@@ -137,6 +166,7 @@ function actions(origin, { blockId, accounts, thread, posts, chapter, books }, o
       requireResult(value.watch.state === 'current', 'thread watch');
       for (const key of ['authors', 'actions', 'reactions', 'slowMode'])
         requireResult(value.currentness[key] === 'current', 'thread ' + key);
+      verifyVote(value.thread.firstPost.viewerReaction);
     },
     async wiki(i) {
       const visit = overviews[i % overviews.length];
@@ -173,6 +203,7 @@ function actions(origin, { blockId, accounts, thread, posts, chapter, books }, o
     },
     async vote(i, mark) {
       const actor = accounts[i];
+      const acknowledge = votes.dispatch(i);
       const { value } = await call(postPath + '/reaction', {
         method: 'PUT',
         actor,
@@ -180,6 +211,7 @@ function actions(origin, { blockId, accounts, thread, posts, chapter, books }, o
         body: { kind: 'upvote' },
       });
       requireResult(value.kind === 'upvote', 'choice');
+      acknowledge();
       mark('ack');
       const { value: confirmed, headers } = await call(postPath, { actor });
       requireResult(

@@ -42,7 +42,11 @@ A zero residual cannot bound peak lag.
 
 For unissued arrivals, record a full client (`concurrency`), a missed interval (`window`), or `both`.
 Count each original once. A forum response must pass separate viewer, content, reply, watch and
-currentness checks. Distinguish a changed reading page from other 503 responses using fixed
+currentness checks. For the first ten viewers, check the opening Post's private choice against
+that viewer's actual vote. Require no upvote before dispatch and an upvote on visits started after
+acknowledgement. An overlap or missing acknowledgement leaves the choice uncertain. Still require
+a valid private slot and keep the vote's independent readback and failure in the score.
+Distinguish a changed reading page from other 503 responses using fixed
 [error classes](product-failure.mjs). Apply the same classes to the independent guest publication
 observations. Keep raw problems, bodies and identities out of the report.
 These cases use the test database settings and a small, repeated population. They do not qualify
