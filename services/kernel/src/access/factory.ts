@@ -1,4 +1,5 @@
 import { ACCOUNT_AUTHENTICATOR_GATE } from '@rezics/auth-contract';
+import { installSubjectPreparation } from './subject-birth-admission.ts';
 import { directViewerReader, installDirectViewerReader } from './direct-viewer-policy.ts';
 import { bindPublicSubjectPolicy, forwardAnonymousSubjectRead } from './anonymous-subject-read.ts';
 import { bindGlobalReadPreparation, installBookGlobalAuthorizer } from './global-read-preparation.ts';
@@ -1083,6 +1084,7 @@ export function createAccess(config: AccessConfig): Access {
       floor: String(identity.account.minimumAuthnEpoch),
     };
   });
+  installSubjectPreparation(access, (actor, pool) => privateSubjectBearer(access, actor, pool) !== null);
   return access;
 }
 

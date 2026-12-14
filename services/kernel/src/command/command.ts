@@ -1,9 +1,10 @@
-import { subjectOpening, openAfterReceiptLookup } from './subject-opening.ts';
+import { hasSubjectOpening, subjectOpening, openAfterReceiptLookup } from './subject-opening.ts';
 import {
   IndirectSubjectBirth,
   offerSubjectBirth,
   orderedSubjectBirth,
   subjectAdmission,
+  subjectSession,
   subjectBirthInstall,
   submitSubjectBirth,
 } from './subject-birth.ts';
@@ -213,7 +214,8 @@ export type CommandAttempt = Readonly<{
 }>;
 export type CommandAuthorizationMode = 'execute' | 'receipt-only';
 /** Trusted service binding, never operation JSON. prepare runs with no resource
- * connection held; it can check a separately anchored parent at this attempt's T.
+ * transaction open. The native Subject path can retain a physical session
+ * across separately settled read snapshots before the writer takes its home.
  * authorize makes the final resource check before any receipt is read.
  */
 export type CommandAuthorization = {
@@ -970,6 +972,7 @@ async function executeCommand<T>(
     coordinatesBirth && options.basis?.requestedBy === null && !hasQueryAccounting(pool)
       ? subjectAdmission(authorization, pool)
       : undefined;
+  const localPreparation = admission && hasSubjectOpening(body) ? subjectSession(admission) : undefined;
   let directSubject = admission !== undefined;
   while (Date.now() < deadline) {
     if (singleAttempt.getStore() && singleAttemptCount++ > 0)
@@ -988,7 +991,7 @@ async function executeCommand<T>(
           account && client.pipeline && client.getTransactionStatus() === 'I'
             ? account(client, subjectTime(client, deadline, options.clock))
             : boundedRead(client, deadline, () => mintTime(client, options.clock));
-        time = await measureCommandPhase('time_mint', () =>
+        time ??= await measureCommandPhase('time_mint', () =>
           leased
             ? readTime(leased)
             : withBoundedCommandConnection(pool, deadline, readTime, {
@@ -1008,8 +1011,7 @@ async function executeCommand<T>(
       let callbackState: CallbackState | undefined;
       let commitPending = false;
       let commitResponse: ReturnType<typeof observeCommitResponse> | undefined;
-      const checkout = async <R>(work: (client: PoolClient) => Promise<R>): Promise<R> => {
-        if (coordinatesBirth && !waitForBirth) await prepare();
+      const lease = async <R>(work: (client: PoolClient) => Promise<R>): Promise<R> => {
         dispatch?.checkout();
         const run = (client: PoolClient) => {
           // Actual acquisition boundary, inside withConnection's release custody.
@@ -1034,6 +1036,28 @@ async function executeCommand<T>(
               },
             })
           : withConnection(pool, run);
+      };
+      const checkout = async <R>(work: (client: PoolClient) => Promise<R>): Promise<R> => {
+        if (!coordinatesBirth || waitForBirth) return lease(work);
+        if (ordinary && directSubject && admission && localPreparation) {
+          // Independently settled read snapshots can use the same backend.
+          // No home lock or writer transaction exists during Access preparation.
+          const retained = await lease(async (client) => {
+            if (!client.pipeline || client.getTransactionStatus() !== 'I') return;
+            const observed = await measureCommandPhase('time_mint', () =>
+              admission(client, subjectTime(client, deadline, options.clock)),
+            );
+            time = observed;
+            if (!localPreparation(observed)) return;
+            await withPretransactionReads(pool, client, prepare);
+            return { result: await work(client) };
+          });
+          if (retained) return retained.result;
+        }
+        // Group or external authority uses a released account point and its
+        // own checkouts. Only this attempt can retain its original T.
+        await prepare();
+        return lease(work);
       };
       const result = await checkout(async (client) => {
         if (prepareBeforeBegin) {

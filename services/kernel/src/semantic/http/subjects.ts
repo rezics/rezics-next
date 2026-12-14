@@ -56,6 +56,7 @@ import { DATA_TYPES, type DataType, type Release } from '@rezics/definitions';
 import { GrantDeniedError } from '../../access/grant-commands.ts';
 import { resourceAuthorization, type AuthorizationAnchor } from '../../access/resource-authorization.ts';
 import { createResourceCreationManifest } from '../../access/creation-manifest.ts';
+import { offerSubjectPreparation } from '../../access/subject-birth-admission.ts';
 import { parentCreationAuthorization } from '../../access/parent-creation.ts';
 import { activeRelease } from '../definition-release-read.ts';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from '../contract/subject-values.ts';
@@ -937,13 +938,15 @@ function subjectRoutes(
               creation,
               nativeCreationEntry(firstRevision, 'semantic.revision', account.accountId, target.id, 1),
             ]);
+            const installed = access();
             const authorization = parentCreationAuthorization({
-              access: access(),
+              access: installed,
               actor: account,
               action: 'subject:create',
               parent: globalContextAnchor,
               context: { pool, deadline: job.deadline, resource: target, creation: creation.creation, manifest },
             });
+            if (body.type === 'schema:Book') offerSubjectPreparation(authorization, installed, account, pool);
             return createSubject(pool, {
               actor: account,
               target,

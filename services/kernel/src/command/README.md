@@ -37,8 +37,13 @@ The common Global Book request observes both live definition heads before select
 definitions. After the local gate, the next exchange mints T and reads the acting account and its
 complete empty-inverse predicate on the account lease. Access checks its authenticated snapshot,
 including the current floor and operator. Permission evidence expires from the start of observation.
-A nonempty or incomplete inverse still requires normal group preparation. The released Global lease
-checks both the seeded anchor and the full formula at T. Each retry repeats the current checks.
+For a mounted direct Book with the original authenticated Access ports, two-entry manifest,
+native opening and complete empty inverse, the Global anchor and ACL run on the same physical
+backend after the bounded account reads. Each read settles independently. Only then may the writer
+acquire its home lock and open a serializable transaction. Reuse removes two pool queue entries.
+A nonempty or incomplete inverse releases the account lease before group preparation. A different
+pool, wrapped authority, metered request or unplanned body keeps separate preparation. Each retry
+repeats the current checks. A busy home still uses the fresh admission after its wait.
 A cold release, changed target, cross-home reference set, missing coverage or private input can require
 additional consultations. None can reuse a prior attempt's authority.
 
@@ -123,7 +128,7 @@ barrier and a native progress anchor. No receipt enumeration, account-prefix inv
 The native acceptance is `test/history/command-custody.test.ts`; `growth-command-custody.test.ts` uses the shared
 harness/catalog classifier with unrelated same-partition receipts, locators and history at 64/512/4096.
 `runCommand` validates native identity, partition, key and digest, prepares separately anchored authorization
-without holding the resource connection, and runs the final authorization inside each serializable attempt.
+before taking the resource transaction, and runs the final authorization inside each serializable attempt.
 Authorization precedes own-receipt lookup and body execution. A matching receipt replays before the body;
 a changed digest raises `IdempotencyConflictError`. Receipt-only authorization retains its existing meaning.
 Current principal kind/id, partition, command kind and native idempotency key identify the receipt; token bytes

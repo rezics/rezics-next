@@ -1,9 +1,9 @@
 import type { Pool } from 'pg';
-import { bindSubjectAdmission } from '../command/subject-birth.ts';
+import { bindSubjectAdmission, offerSubjectSession } from '../command/subject-birth.ts';
 import type { AuthoritativeTime, CommandAuthorization } from '../command/command.ts';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { routeOf } from '../route/route.ts';
-import type { AccountActor } from './check.ts';
+import type { Access, AccountActor } from './check.ts';
 import { permissionReadTransport } from './permission-read-connection.ts';
 import { type Account, readAccount } from './account-data.ts';
 import timeEmptyInverse from './permission-time-empty-inverse.sql';
@@ -13,9 +13,39 @@ type Observation = {
   pool: Pool;
   deadline: number;
   current: Account | null;
+  retained?: true;
   recorded: { databaseAt: string; at: string; observedAt: number; emptyInverse: boolean };
 };
 const observations = new WeakMap<AuthoritativeTime, Observation>();
+
+type Native = (actor: AccountActor, pool: Pool) => boolean;
+const nativePreparations = new WeakMap<Access, Native>();
+export function installSubjectPreparation(access: Access, authenticated: Native) {
+  const { prepare, authorize } = access;
+  nativePreparations.set(
+    access,
+    (actor, pool) => access.prepare === prepare && access.authorize === authorize && authenticated(actor, pool),
+  );
+}
+
+/** Only the mounted Subject route supplies the native Global validator and
+ * two-entry creation manifest. A nonempty inverse may need foreign owners.
+ * Return the account lease before entering that preparation. */
+export function offerSubjectPreparation(
+  authorization: CommandAuthorization,
+  access: Access,
+  actor: AccountActor,
+  pool: Pool,
+) {
+  const native = nativePreparations.get(access);
+  if (!native?.(actor, pool)) return;
+  offerSubjectSession(authorization, pool, (time) => {
+    const observed = observedSubjectAccount(time, actor, pool);
+    if (!observed?.recorded.emptyInverse || !native(actor, pool)) return false;
+    observed.retained = true;
+    return true;
+  });
+}
 
 /** The executor opens a fresh T for every attempt. Both observations are from
  * this one actor home after T. They grant nothing. The installed authenticator

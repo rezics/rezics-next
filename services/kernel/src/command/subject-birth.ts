@@ -75,9 +75,25 @@ export async function submitSubjectBirth(operations: readonly Operation[]): Prom
 }
 
 type Admission = (client: PoolClient, clock: Promise<AuthoritativeTime>) => Promise<AuthoritativeTime>;
+const sessions = new WeakMap<Admission, (time: AuthoritativeTime) => boolean>();
 const admissions = new WeakMap<CommandAuthorization, { pool: Pool; prepare: Admission }>();
 export function bindSubjectAdmission(authorization: CommandAuthorization, pool: Pool, prepare: Admission) {
   admissions.set(authorization, { pool, prepare });
+}
+
+/** The mounted owner may retain only this exact unwrapped admission. Its
+ * first read must prove that all subsequent preparation is local and bounded. */
+export function offerSubjectSession(
+  authorization: CommandAuthorization,
+  pool: Pool,
+  local: (time: AuthoritativeTime) => boolean,
+) {
+  const admission = subjectAdmission(authorization, pool);
+  if (admission) sessions.set(admission, local);
+}
+
+export function subjectSession(admission: Admission) {
+  return sessions.get(admission);
 }
 
 /** The actor observation belongs to Access's exact pool. A different
