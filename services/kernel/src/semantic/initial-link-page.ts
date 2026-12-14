@@ -1,4 +1,5 @@
 import type { Pool } from 'pg';
+import type { CommandOutcome } from '../command/command.ts';
 import type { Envelope } from '../events/log.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { LINKS_CHANGED, SUBJECT_PAGE_DEPENDENCIES_CHANGED } from './events.ts';
@@ -90,9 +91,10 @@ type Holder = {
   target_type: string | null;
   dependency_ready: boolean;
 };
-type Candidate = Initial & { transaction?: string };
+export type InitialHolderCommit = Pick<CommandOutcome<unknown>, 'transactionId' | 'position'>;
+type Candidate = Initial & { commit?: InitialHolderCommit };
 type Group = {
-  writing: Map<number, { link: Initial; holder: Promise<string> }>;
+  writing: Map<number, { link: Initial; holder: Promise<InitialHolderCommit> }>;
   result?: Promise<Set<number>>;
 };
 
@@ -108,7 +110,7 @@ export function initialLinkPage(
   async function deliver(cohort: Candidate[]) {
     const covered = new Set<number>();
     const { rows } = await pool.query<Holder>({
-      name: 'semantic_links_initial_holders_v2',
+      name: 'semantic_links_initial_holders_v3',
       text: readHolders.sql,
       values: [
         cohort.map((i) => i.origin.partition),
@@ -123,8 +125,9 @@ export function initialLinkPage(
         cohort.map((i) => i.edge.statement),
         cohort.map((i) => i.target),
         cohort.map((i) => i.edge.slot_id),
-        cohort.map((i) => i.transaction ?? null),
+        cohort.map((i) => i.commit?.transactionId ?? null),
         cohort.map((i) => i.origin.events[2]!.id),
+        cohort.map((i) => (i.commit ? String(i.commit.position) : null)),
       ],
     });
     const states = new Map(rows.map((r) => [r.partition_no, r]));
@@ -157,13 +160,13 @@ export function initialLinkPage(
     if (priority || admitted.length < 2) return new Set<number>();
     const results = await Promise.allSettled(admitted.map((entry) => entry.holder));
     const ready = results.flatMap((result, index) =>
-      result.status === 'fulfilled' ? [{ ...admitted[index]!.link, transaction: result.value }] : [],
+      result.status === 'fulfilled' ? [{ ...admitted[index]!.link, commit: result.value }] : [],
     );
     return ready.length < 2 ? new Set<number>() : (await deliver(ready)).covered;
   }
 
   return {
-    async join(link: Initial, holder: Promise<string>): Promise<'joined' | 'solo' | 'retry'> {
+    async join(link: Initial, holder: Promise<InitialHolderCommit>): Promise<'joined' | 'solo' | 'retry'> {
       const group: Group = active.get(link.target) ?? { writing: new Map() };
       const home = link.origin.partition;
       if (priority || group.writing.size >= 32 || group.writing.has(home)) {

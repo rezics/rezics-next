@@ -4,9 +4,9 @@
 WITH requested AS (
   SELECT * FROM unnest($1::integer[], $2::integer[], $3::bigint[], $4::bigint[], $5::uuid[], $6::text[],
                        $7::integer[], $8::uuid[], $9::text[], $10::uuid[], $11::uuid[], $12::uuid[],
-                       $13::uuid[], $14::uuid[])
+                       $13::uuid[], $14::uuid[], $15::bigint[])
     AS i(partition_no, epoch, after_position, origin_position, envelope_id, outbound,
-         route, holder, property, statement_id, target, slot_id, live_transaction, dependency_event)
+         route, holder, property, statement_id, target, slot_id, live_transaction, dependency_event, live_position)
 )
 SELECT i.partition_no, link.order_key IS NOT NULL AS prepared, link.order_key, link.target_type,
   coalesce(dependency.ready,false) AS dependency_ready
@@ -48,8 +48,10 @@ LEFT JOIN LATERAL (
 ) page ON true
 LEFT JOIN LATERAL (
   SELECT c.transaction_id FROM semantic.erasure_source_commit c
-  WHERE (c.partition_no,c.transaction_id)=(i.partition_no,i.live_transaction)
-    AND c.epoch=i.epoch AND c.position>i.origin_position
+  -- Both the native position and the transaction index have exact keys.
+  WHERE (c.partition_no,c.epoch,c.position,c.transaction_id)
+      = (i.partition_no,i.epoch,i.live_position,i.live_transaction)
+    AND i.live_position>i.origin_position
   LIMIT 1
 ) live ON true
 LEFT JOIN LATERAL (

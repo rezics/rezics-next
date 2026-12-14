@@ -8,7 +8,7 @@ import {
   mayHaveMinimizedRelationPublication,
   relationRelayFootprint,
 } from './link-projection-inputs.ts';
-import { initialLink, initialLinkPage, type InitialTarget } from './initial-link-page.ts';
+import { initialLink, initialLinkPage, type InitialHolderCommit, type InitialTarget } from './initial-link-page.ts';
 import receiverReady from './links-ordinary-receiver-ready.sql';
 import { applySubjectPageDependencyPage, type ReceivedDependency } from './subject-page-publication-store.ts';
 import type { Source } from '@rezics/definitions/bulk';
@@ -533,7 +533,7 @@ async function applyOutboundChanges(
   changes: StoredOutboundChange[],
   publication?: RelationProjectionClaim,
   ordinary?: OrdinaryLinkPages,
-  join?: (holder: Promise<string>) => Promise<void>,
+  join?: (holder: Promise<InitialHolderCommit>) => Promise<void>,
 ): Promise<void> {
   const routes = new Map<number, StoredOutboundChange[]>();
   for (const change of changes) {
@@ -653,7 +653,7 @@ async function applyOutboundChanges(
           events: [{ type: LINKS_PROJECTED, data: { subjects: [...new Set(page.map((change) => change.subjectId))] } }],
         };
       });
-      if (join) await join(writing.then((command) => command.transactionId));
+      if (join) await join(writing);
       else await writing;
       ordinary?.pages.add(pageKey);
     }
