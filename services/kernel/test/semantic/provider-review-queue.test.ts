@@ -75,6 +75,7 @@ test('explicit derived preparation builds a real native page; GET does no bootst
   });
   const [work] = await client.listWorkflows({ workflowName: 'semantic.provider-review.prepare', limit: 1 });
   expect(work).toBeDefined();
+  expect(work!.queuePartitionKey).toMatch(/^provider-review:[0-9]+$/);
   await client.retrieveWorkflow(work!.workflowID).getResult({ pollingIntervalMs: 10 });
   const {
     rows: [coverage],

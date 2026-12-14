@@ -86,6 +86,7 @@ export async function prepareProviderReviewQueue(
     async (tx) => {
       await enqueueIntent(tx, {
         queue: 'effects',
+        queuePartitionKey: `provider-review:${partition}`,
         workflowName: WORKFLOW,
         workflowId: `${WORKFLOW}:${options.source}:${generation}:${options.actor.accountId}:${options.actor.authnEpoch}`,
         input: { source: options.source, accounts: [options.actor.accountId] },
