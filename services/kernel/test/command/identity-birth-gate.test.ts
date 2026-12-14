@@ -1,5 +1,6 @@
 import { afterAll, expect, test } from 'bun:test';
 import { randomInt } from 'node:crypto';
+import type { PoolClient } from 'pg';
 import { beginIdentityBirthTransaction } from '../../src/command/gate.ts';
 import {
   createPool,
@@ -137,22 +138,44 @@ test('a rejected preparation releases its confirmed native lease and preserves t
   });
 });
 
+// The original deadline retires the local checkout. PostgreSQL can still
+// be serving its blocked lock request while the socket closes. Observe
+// that exact backend's exit before the one independent writer probe.
+async function expectBackendRetired(observer: PoolClient, retired: number) {
+  expect(retired).toBeGreaterThan(0);
+  const until = Date.now() + 2_000;
+  for (;;) {
+    const { rows } = await observer.query(
+      `SELECT pg_backend_pid() AS observer,
+              EXISTS (SELECT FROM pg_stat_activity WHERE pid=$1) AS connected,
+              EXISTS (SELECT FROM pg_locks WHERE pid=$1 AND locktype='advisory') AS locked`,
+      [retired],
+    );
+    expect(rows[0]!.observer).not.toBe(retired);
+    if (rows[0]!.connected === false && rows[0]!.locked === false) return;
+    if (Date.now() >= until) throw new Error('Retired birth checkout still owns a backend or advisory lock');
+    await Bun.sleep(10);
+  }
+}
+
 test('the original deadline retires a blocked checkout before its preparation can run', async () => {
   const blocker = await pool.connect();
   const home = randomInt(0, 64);
   let prepared = false;
+  let retiring = 0;
   const deadline = Date.now() + 200;
   try {
     expect(await beginIdentityBirthTransaction(blocker, home)).toBe('writer');
     await expect(
-      withBoundedCommandConnection(pool, deadline, (client) =>
-        beginIdentityBirthTransaction(client, home, {
+      withBoundedCommandConnection(pool, deadline, async (client) => {
+        retiring = (await client.query('SELECT pg_backend_pid() AS pid')).rows[0]!.pid;
+        return beginIdentityBirthTransaction(client, home, {
           deadline,
           prepare: async () => {
             prepared = true;
           },
-        }),
-      ),
+        });
+      }),
     ).rejects.toThrow();
     expect(prepared).toBe(false);
   } finally {
@@ -160,6 +183,8 @@ test('the original deadline retires a blocked checkout before its preparation ca
     blocker.release();
   }
   await withConnection(pool, async (client) => {
+    await expectBackendRetired(client, retiring);
+    expect(prepared).toBe(false);
     expect(await beginIdentityBirthTransaction(client, home)).toBe('writer');
     await client.query('ROLLBACK');
   });
@@ -189,10 +214,8 @@ test.each(['pg_try_advisory_lock(', 'pg_advisory_lock(', 'pg_advisory_xact_lock(
           }),
       ),
     ).rejects.toThrow('Lost native birth lock reply');
-    expect(lostPid).toBeGreaterThan(0);
     await withConnection(pool, async (client) => {
-      const { pid } = (await client.query('SELECT pg_backend_pid() AS pid')).rows[0]!;
-      expect(pid).not.toBe(lostPid);
+      await expectBackendRetired(client, lostPid);
       expect(await beginIdentityBirthTransaction(client, home)).toBe('writer');
       await client.query('ROLLBACK');
       expect(
