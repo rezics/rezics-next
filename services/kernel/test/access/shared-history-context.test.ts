@@ -8,7 +8,7 @@ import {
 } from '../../src/access/shared-history-context.ts';
 import { noEffect, runCommand, type CommandEvent } from '../../src/command/command.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
-import { createWorkClient } from '../../src/work/client.ts';
+import { openErasureOperationalClient } from '../../src/access/erasure-operational-client.ts';
 import { createDeletionFixture } from '../semantic/support/deletion-fixture.ts';
 import { HistoryRegistry } from '../../src/history/contract/registry.ts';
 import { admitSharedHistory } from '../../src/access/shared-history.ts';
@@ -25,11 +25,11 @@ import type { WorkClient } from '../../src/work/client.ts';
 
 // Reuse real Context creation and grant mutation; no alternate receiving/source harness.
 const f = await createDeletionFixture();
-let client: Awaited<ReturnType<typeof createWorkClient>>;
+let client: Awaited<ReturnType<typeof openErasureOperationalClient>>;
 const createdHomes = new Set<number>();
 beforeAll(async () => {
   await f.setup();
-  client = await createWorkClient(process.env.DATABASE_URL!, f.pool);
+  client = await openErasureOperationalClient(f.pool);
 });
 afterAll(async () => {
   await client?.close();
@@ -205,7 +205,7 @@ test('Actual native Context OLD NEW creator occurrence delivery enrolls genuine 
     f.admin.query(
       `SELECT occurrence::text,context_key::text AS "contextKey",side,
        grant_transaction::text AS "grantTransaction",source_transaction::text AS "sourceTransaction"
-     FROM semantic.context_role_enrollment WHERE route=$1 AND context_key=$2 ORDER BY occurrence`,
+     FROM semantic.context_role_enrollment WHERE route=$1 AND context_key=$2 ORDER BY context_role_enrollment.occurrence`,
       [resource.route, contextKey],
     );
   const enrolled = (await enrollment()).rows;
@@ -228,9 +228,15 @@ test('Actual native Context OLD NEW creator occurrence delivery enrolls genuine 
       [partitionOf(resource.route), contextKey],
     );
   const historicalParties = (await locators()).rows;
-  expect(historicalParties).toHaveLength(3);
+  expect(historicalParties).toHaveLength(4);
   expect(historicalParties).toEqual(
     expect.arrayContaining([
+      {
+        account_id: f.accounts.owner,
+        role: 'actor',
+        record_key: contextKey,
+        source_transaction_id: original.sourceTransaction,
+      },
       {
         account_id: f.accounts.owner,
         role: 'author',
@@ -328,7 +334,7 @@ async function unresolvedContextRoles(route: number, count: number) {
   const before = (
     await f.admin.query<{ route: number; occurrence: string }>(
       `SELECT route,occurrence::text FROM access.resource_role_provenance
-     WHERE route=$1 AND resource_id=$2 ORDER BY occurrence`,
+     WHERE route=$1 AND resource_id=$2 ORDER BY resource_role_provenance.occurrence`,
       [route, resource.id],
     )
   ).rows;
@@ -340,6 +346,9 @@ test('native pending partial index redrive examines eight exact inputs, wraps af
   // in a different home from every Context created above, even on a routing collision.
   let route = 0x6d20;
   while (createdHomes.has(partitionOf(route))) route += 16;
+  // The two pages cross a decimal boundary beyond JavaScript's safe
+  // integer range. Sorting the text projection would skip or repeat rows.
+  await f.admin.query("SELECT setval('access.resource_role_provenance_occurrence_seq',9999999999999995,false)");
   const { resource, sourceTransaction, before } = await unresolvedContextRoles(route, 10);
   expect(before).toHaveLength(10);
   const holder = await f.admin.connect();
@@ -368,6 +377,9 @@ test('native pending partial index redrive examines eight exact inputs, wraps af
   });
   expect(firstPage).toHaveLength(8);
   expect(lastPage).toHaveLength(2);
+  expect([...firstPage, ...lastPage].map((row) => row.occurrence)).toEqual(
+    Array.from({ length: 10 }, (_, i) => (9999999999999995n + BigInt(i)).toString()),
+  );
   for (const row of [...firstPage, ...lastPage]) {
     expect(row.sourceTransaction).toBe(sourceTransaction);
     expect(row.grantTransaction).toBe(sourceTransaction);

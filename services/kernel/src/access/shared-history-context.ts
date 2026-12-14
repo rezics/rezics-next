@@ -63,7 +63,7 @@ export async function readContextRoleProvenance(
        context_key::text AS "contextKey",delivery
      FROM access.resource_role_provenance
      WHERE route=$1 AND account_id=$2 AND resource_id=$3 AND resource_type='semantic.context' AND occurrence>$4
-     ORDER BY occurrence LIMIT 8`,
+     ORDER BY resource_role_provenance.occurrence LIMIT 8`,
     [input.resource.route, input.accountId, input.resource.id, input.after ?? '0'],
   );
   return result.rows;
@@ -175,7 +175,7 @@ export async function advancePendingContextRoleProvenance(
         `SELECT route,occurrence::text FROM access.resource_role_provenance
          WHERE delivery='pending' AND route >= $1 AND route < $2
            AND (route,occurrence)>($3::integer,$4::bigint)
-         ORDER BY route,occurrence LIMIT 8 FOR UPDATE SKIP LOCKED`,
+         ORDER BY route,resource_role_provenance.occurrence LIMIT 8 FOR UPDATE SKIP LOCKED`,
         [firstRoute, firstRoute + 16, input.after?.route ?? firstRoute, input.after?.occurrence ?? '0'],
       );
       return selected.rows;
