@@ -55,13 +55,14 @@ export async function admitIdentityTerminalCapture(
   });
   if (local.length > 100) throw new RangeError('Capture page exceeds 100');
   if (!local.length) return;
-  // A mapping's CHECK fixes the route from its original UUID. The ordinary
-  // one-key capture needs no range on the other fifteen routes of this home.
+  // Keep the native home guard even when this is the first protected read.
+  // A mapping's CHECK fixes the exact route from its original UUID.
   const { rows } =
     local.length === 1
       ? await tx.query(
-          'SELECT * FROM semantic.identity_epoch_mapping WHERE route=$1 AND original=$2::uuid FOR UPDATE',
-          [routeOf(local[0]!), local[0]],
+          `SELECT * FROM semantic.identity_epoch_mapping
+           WHERE $2::integer / 16 = $1::integer AND route=$2 AND original=$3::uuid FOR UPDATE`,
+          [command.partition, routeOf(local[0]!), local[0]],
         )
       : await tx.query(
           `SELECT * FROM semantic.identity_epoch_mapping

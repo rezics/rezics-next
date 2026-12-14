@@ -342,9 +342,15 @@ test('authored Book birth confirms one native name and captures its full erasure
       expect(writes.filter((sql) => sql.includes('INSERT INTO semantic.record_source_set('))).toHaveLength(0);
       expect(writes.filter((sql) => sql.includes('AS agent_verified'))).toHaveLength(1);
       expect(writes.filter((sql) => sql.includes('SELECT * FROM semantic.identity_epoch_mapping'))).toEqual([
-        expect.stringContaining('WHERE route=$1 AND original=$2::uuid FOR UPDATE'),
+        expect.stringContaining('WHERE $2::integer / 16 = $1::integer AND route=$2 AND original=$3::uuid FOR UPDATE'),
       ]);
+      const transfer = writes.find((sql) => sql.includes('FROM pg_advisory_xact_lock($1::integer, $2::integer)'));
+      expect(transfer).toContain("set_config('lock_timeout','200ms',true)");
+      expect(transfer).toContain("set_config('statement_timeout',$3,true)");
       const opening = openBookPage['~standard'].query.text;
+      expect(opening).toContain('semantic.write_initial_book_body(');
+      expect(writes.some((sql) => sql.includes('semantic.append_record_source_set('))).toBe(false);
+      expect(writes.some((sql) => sql.includes('INSERT INTO semantic.fact ('))).toBe(false);
       expect(writes.filter((sql) => sql === opening)).toHaveLength(1);
       for (const separate of [countSubject, readTargets, readPageSources, initializePoint, sealSource]) {
         expect(writes).not.toContain(separate['~standard'].query.text);
@@ -435,7 +441,7 @@ test('authored Book birth confirms one native name and captures its full erasure
       );
       expect(committed.rows[0]).toMatchObject({
         counted: 1,
-        home_writes: 2,
+        home_writes: 1,
         population: 1,
         generation: 4,
         source_batches: [3],

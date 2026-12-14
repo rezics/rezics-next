@@ -71,6 +71,7 @@ export async function beginIdentityBirthTransaction(
   client: PoolClient,
   home: number,
   wait?: { deadline: number; prepare: () => Promise<void> },
+  preparedTimeoutMs?: () => number,
 ): Promise<'writer' | 'receipt'> {
   const key = [IDENTITY_BIRTH_LOCK, home];
   let preparing = false;
@@ -92,10 +93,14 @@ export async function beginIdentityBirthTransaction(
       }
     }
     await client.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
+    // A prepared writer already has its authoritative time. Install its
+    // transaction-local limits on the transfer after any wait and new proof.
     const transfer = await client.query<{ released: boolean }>(
-      `SELECT pg_advisory_unlock($1::integer, $2::integer) AS released
+      `SELECT pg_advisory_unlock($1::integer, $2::integer) AS released,
+          CASE WHEN $3::text IS NOT NULL THEN set_config('lock_timeout','200ms',true) END,
+          CASE WHEN $3::text IS NOT NULL THEN set_config('statement_timeout',$3,true) END
        FROM pg_advisory_xact_lock($1::integer, $2::integer)`,
-      key,
+      [...key, preparedTimeoutMs ? `${preparedTimeoutMs()}ms` : null],
     );
     if (!transfer.rows[0]?.released) throw new Error('Missing identity birth session lock');
     return 'writer';
