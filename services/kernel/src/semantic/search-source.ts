@@ -527,8 +527,9 @@ export function subjectSource(
         if (emptyCredit === undefined) continue;
         appendSearchSourceRelations(subject, related.get(subject.id));
         const partition = partitionOf(routeOf(subject.id)!);
+        const { epoch, position } = opening.homes.get(partition)!;
         output.set(subject.id, {
-          snapshot: { partition, position: opening.homes.get(partition)!.position, subjects: [subject] },
+          snapshot: { partition, epoch, position, subjects: [subject] },
           emptyCredit,
         });
       }

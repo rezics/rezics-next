@@ -76,6 +76,42 @@ export async function beginIdentityBirthTransaction(
   const key = [IDENTITY_BIRTH_LOCK, home];
   let preparing = false;
   try {
+    if (!wait && client.pipeline && preparedTimeoutMs) {
+      // The session lock statement ends *before* the serializable snapshot.
+      // Only the boolean hint crosses that boundary. It avoids waiting for a
+      // foreign session during the transfer and cannot grant ownership.
+      const timeout = preparedTimeoutMs();
+      const [lock, begin, transfer] = await Promise.allSettled([
+        client.query<{ acquired: boolean }>(
+          `WITH attempt AS MATERIALIZED (
+             SELECT pg_try_advisory_lock($1::integer,$2::integer) AS acquired
+           )
+           SELECT acquired,set_config('core.transfer_birth',acquired::text,false) FROM attempt`,
+          key,
+        ),
+        client.query('BEGIN ISOLATION LEVEL SERIALIZABLE'),
+        client.query<{ released: boolean }>(
+          `SELECT CASE WHEN current_setting('core.transfer_birth',true)='true'
+                 THEN (SELECT pg_advisory_unlock($1::integer,$2::integer)
+                       FROM pg_advisory_xact_lock($1::integer,$2::integer))
+                 ELSE false END AS released,
+             set_config('lock_timeout','200ms',true), set_config('statement_timeout',$3,true)`,
+          [...key, `${timeout}ms`],
+        ),
+      ]);
+      if (lock.status === 'rejected') throw lock.reason;
+      if (begin.status === 'rejected') throw begin.reason;
+      if (transfer.status === 'rejected') throw transfer.reason;
+      const acquired = lock.value.rows[0]?.acquired;
+      if (
+        typeof acquired !== 'boolean' ||
+        transfer.value.rows[0]?.released !== acquired ||
+        begin.value.command !== 'BEGIN' ||
+        client.getTransactionStatus() !== 'T'
+      )
+        throw new Error('Unconfirmed identity birth lock transfer');
+      return acquired ? 'writer' : 'receipt';
+    }
     if (wait) {
       await client.query(
         `SELECT pg_advisory_lock($1::integer, $2::integer)

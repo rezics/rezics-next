@@ -40,7 +40,7 @@ import { readNativeAccountStates, readNativePermissionAccount, type PermissionAc
 import { readAccount, type Account } from './account-data.ts';
 import { readAccountActionStates, accountProfileAuthorityAnchor } from './account-viewer-actions.ts';
 import { installAccountStandingCheck } from './account-standing.ts';
-import { accessCommandAttempt } from './command-admission.ts';
+import { accessCommandAttempt, admittedSubjectObservation } from './command-admission.ts';
 import {
   authoritativeTimeValue,
   mintReadTime,
@@ -965,8 +965,7 @@ export function createAccess(config: PermissionConfig): NativePermissionAccess {
   ) {
     const evidence = Object.freeze({});
     const shared = globalReadPreparation(context.pool);
-    const deadline = shared?.deadline ?? accessEvidenceDeadline(context.deadline, ACCESS_EVIDENCE_TTL_MS);
-    const source = permissionReadClient(context.pool, deadline);
+    let deadline = shared?.deadline ?? accessEvidenceDeadline(context.deadline, ACCESS_EVIDENCE_TTL_MS);
     try {
       requireAccessDeadline(deadline);
       const metadata = actions.get(action);
@@ -1004,6 +1003,23 @@ export function createAccess(config: PermissionConfig): NativePermissionAccess {
       // The native read caller owns mintReadTime/releaseOperationalTime. Access
       // does not introduce another clock or a hidden time lifetime for benefits.
       if (benefit && !time) return evidence;
+      const admission =
+        action === 'subject:create' &&
+        !page &&
+        !shared &&
+        !benefit &&
+        !context.work &&
+        attempt &&
+        actor.kind === 'account'
+          ? admittedSubjectObservation(attempt.time, actor)
+          : undefined;
+      // An earlier owner observation must never gain a fresh TTL by
+      // reaching the generic permission evaluator later in the request.
+      if (admission) {
+        deadline = Math.min(deadline, admission.recorded.observedAt + ACCESS_EVIDENCE_TTL_MS);
+        requireAccessDeadline(deadline);
+      }
+      const source = permissionReadClient(context.pool, deadline);
       const ownAccount = metadata.authority === 'own-account';
       const binding = bind(actor, action, resource, page);
       let account: PermissionAccount | null | undefined;
@@ -1037,11 +1053,11 @@ export function createAccess(config: PermissionConfig): NativePermissionAccess {
           !compiledPermissionChecks.getStore() &&
           verifyFloor !== undefined);
       const inverseAccount =
-        (compactSubjectDetail || boundedRead) &&
+        (compactSubjectDetail || boundedRead || admission) &&
         !page &&
         !shared &&
         !benefit &&
-        !attempt &&
+        (!attempt || admission) &&
         actor.kind === 'account' &&
         actor.requestedBy === null &&
         account?.operatorAccountId === null
@@ -1073,6 +1089,7 @@ export function createAccess(config: PermissionConfig): NativePermissionAccess {
           : undefined;
       const recorded =
         shared?.clock ??
+        admission?.recorded ??
         holderTime ??
         (selfRead
           ? await readSelfPreparation(source, resource, config.clock)

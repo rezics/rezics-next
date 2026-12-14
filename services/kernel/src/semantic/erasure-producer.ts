@@ -1,3 +1,4 @@
+import { prepareSubjectBirth } from '../command/subject-birth.ts';
 import type { Pool } from 'pg';
 import {
   currentCommand,
@@ -41,6 +42,8 @@ export async function recordSemanticProducerRole(
   );
 }
 
+const openings = new WeakMap<CommandTransaction, { route: number; subject: string; receipt: string }>();
+
 /** Enroll the creator and fence of a revision that this command actually wrote. */
 export async function enrollRevisionErasureSource(
   tx: CommandTransaction,
@@ -49,15 +52,30 @@ export async function enrollRevisionErasureSource(
   revision: number,
   requireSubjectBirth: boolean,
   birthReceipt?: string,
+  opening = false,
 ): Promise<boolean> {
   const { partition, transactionId, basis } = currentCommand(tx);
+  const prior = openings.get(tx);
+  if (prior) {
+    openings.delete(tx);
+    if (
+      opening ||
+      prior.route !== route ||
+      prior.subject !== subject ||
+      revision !== 1 ||
+      !requireSubjectBirth ||
+      prior.receipt !== birthReceipt
+    )
+      throw new TypeError('Mismatched Subject allocation');
+    return true;
+  }
   if (!basis?.actorAccountId) throw new TypeError('Revision Source enrollment requires an account writer');
   // A declared Subject birth and its original revision must come from the
   // same command. Check both before enrolling the original Source.
   const {
     rows: [original],
-  } = await tx.query<{ birth_valid: boolean }>({
-    name: 'semantic_enroll_revision_source_v3',
+  } = await tx.query<{ birth_valid: boolean; epoch: number | null; position: string | null }>({
+    name: 'semantic_enroll_revision_source_v4',
     text: `WITH original AS MATERIALIZED (
       SELECT r.recorded_transaction_id,
         CASE WHEN $7::boolean THEN r.revision=1 AND r.kind='create' AND EXISTS (
@@ -67,6 +85,11 @@ export async function enrollRevisionErasureSource(
       FROM semantic.revision r
       WHERE (r.route,r.subject_id,r.revision,r.recorded_transaction_id)=($3::integer,$4::uuid,$5::integer,$2::uuid)
         AND r.kind IN ('create','propose','terms')
+        AND (NOT $9::boolean OR EXISTS (
+          SELECT FROM semantic.record_source_set s
+          WHERE s.partition_no=$1 AND s.transaction_id=$2 AND NOT s.sealed
+            AND s.native_xid=pg_current_xact_id_if_assigned()::text
+        ))
     ), origin AS MATERIALIZED (
       SELECT set_config('semantic.erasure_native_transaction',recorded_transaction_id::text,true),
         -- A transaction-local address only. The deferred enrollment must match
@@ -79,8 +102,9 @@ export async function enrollRevisionErasureSource(
       SELECT $1::integer,$2::uuid,$6::uuid,'operator' FROM origin ON CONFLICT DO NOTHING
     ), fence AS (
       ${sourceCommitInsert} AND EXISTS (SELECT FROM origin) ON CONFLICT DO NOTHING
+      RETURNING epoch,position
     )
-    SELECT birth_valid FROM original`,
+    SELECT birth_valid,fence.epoch,fence.position::text FROM original LEFT JOIN fence ON true`,
     values: [
       partition,
       transactionId,
@@ -90,10 +114,14 @@ export async function enrollRevisionErasureSource(
       basis.actorAccountId,
       requireSubjectBirth,
       birthReceipt ?? null,
+      opening,
     ],
   });
   if (!original) return false;
   if (original.birth_valid !== true) throw new TypeError('Native subject creation basis is invalid');
+  if (opening && birthReceipt) openings.set(tx, { route, subject, receipt: birthReceipt });
+  if (birthReceipt && requireSubjectBirth && original.epoch !== null && original.position !== null)
+    prepareSubjectBirth(tx, original.epoch, BigInt(original.position));
   return true;
 }
 

@@ -1,3 +1,5 @@
+import { subjectBirthInstall } from '../command/subject-birth.ts';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { authoritativeTimeValue, currentCommand, type CommandTransaction } from '../command/command.ts';
 import type { Resource } from '../request/access.ts';
 import { GrantDeniedError } from './resource-access-errors.ts';
@@ -54,7 +56,7 @@ export async function initializeSubjectBirthGrants(
   if (subject.route !== revision.route) throw new GrantDeniedError();
   const author = await prepareResourceGrants(tx, { resource: revision, type: 'semantic.revision', creator });
   const ballot = await prepareResourceGrants(tx, { resource: subject, type: 'semantic.subject', creator });
-  const rows = await initializeSubjectBirth.run(tx, {
+  const input = {
     route: subject.route,
     revision_id: revision.id,
     subject_id: subject.id,
@@ -63,17 +65,25 @@ export async function initializeSubjectBirthGrants(
     revision_grants: author.grants,
     subject_grants: ballot.grants,
     transaction_id: currentCommand(tx).transactionId,
-  });
-  if (rows.length !== 2) throw new GrantDeniedError();
-  for (const { resource, grants } of [
-    { resource: revision, grants: author.grants },
-    { resource: subject, grants: ballot.grants },
-  ]) {
-    const applied = rows.find((row) => row.resource_id === resource.id)?.grant_roles;
-    const expected = grants.map((grant) => grant.grant_role).sort();
-    if (applied?.length !== expected.length || applied.toSorted().some((role, index) => role !== expected[index]))
-      throw new GrantDeniedError();
-  }
-  author.capability.complete();
-  ballot.capability.complete();
+  };
+  const install = subjectBirthInstall(tx);
+  const apply = async () => {
+    const rows = install
+      ? await nativeSourceQuery(tx, initializeSubjectBirth, input, { name: 'access_subject_birth_grants_v1' })
+      : await initializeSubjectBirth.run(tx, input);
+    if (rows.length !== 2) throw new GrantDeniedError();
+    for (const { resource, grants } of [
+      { resource: revision, grants: author.grants },
+      { resource: subject, grants: ballot.grants },
+    ]) {
+      const applied = rows.find((row) => row.resource_id === resource.id)?.grant_roles;
+      const expected = grants.map((grant) => grant.grant_role).sort();
+      if (applied?.length !== expected.length || applied.toSorted().some((role, index) => role !== expected[index]))
+        throw new GrantDeniedError();
+    }
+    author.capability.complete();
+    ballot.capability.complete();
+  };
+  if (install) install.operations.grants = apply;
+  else await apply();
 }

@@ -2498,42 +2498,63 @@ DECLARE
   p_home integer:=NEW.partition_no;
   p_tx uuid:=NEW.transaction_id;
   xid_now text := pg_current_xact_id()::text;
+  origin record;
+  home_route integer;
   head record;
   items semantic.original_role_image[];
   basis_key bigint;
 BEGIN
-  SELECT b.principal_id AS actor,s.subject_id AS item,s.route,c.position,
-         s.erasure_key AS subject_key,r.erasure_key AS revision_key,r.release,
-         m.terminal,m.epoch AS identity_epoch,m.erasure_key AS mapping_key,
-         g.erasure_key AS gate_key,ss.erasure_key AS set_key INTO head
+  -- The native transaction fixes the only possible Subject address. Keep
+  -- each witness on its primary key, including when the planner first
+  -- encounters a newly populated home.
+  SELECT c.position,c.epoch,
+         (SELECT b.principal_id FROM editorial.write_basis b
+          WHERE (b.partition_no,b.transaction_id)=(p_home,p_tx)
+            AND (b.epoch,b.position)=(c.epoch,c.position)
+            AND b.principal_kind='account' AND b.requested_by IS NULL
+            AND b.principal_id NOT IN ('00000000-0000-0000-0000-000000000000','00000000-0000-8000-8000-000000000001')
+            AND b.xmin::text=xid_now) AS actor,
+         (SELECT ss.erasure_key FROM semantic.record_source_set ss
+          WHERE (ss.partition_no,ss.transaction_id)=(p_home,p_tx)
+            AND ss.sealed AND ss.native_xid=xid_now AND ss.members<=6) AS set_key,
+         (SELECT o.subject::uuid FROM core.outbox o
+          WHERE (o.partition_no,o.position,o.event_seq)=(p_home,c.position,0)
+            AND (o.epoch,o.type,o.payload_state)=(c.epoch,'com.rezics.subject.created.v1','present')
+            AND o.xmin::text=xid_now) AS item
+    INTO origin
     FROM semantic.erasure_source_commit c
-    JOIN core.partition h ON (h.partition_no,h.epoch,h.position)=(c.partition_no,c.epoch,c.position)
-    JOIN editorial.write_basis b ON (b.partition_no,b.transaction_id)=(c.partition_no,c.transaction_id)
-    JOIN core.receipt receipt ON (receipt.partition_no,receipt.principal_kind,receipt.principal_id,receipt.command_kind,receipt.idempotency_key)=
-      (c.partition_no,'account',b.principal_id,'subject.create',current_setting('semantic.birth_receipt',true))
-    JOIN core.outbox o ON (o.partition_no,o.position,o.event_seq)=(c.partition_no,c.position,0)
-    JOIN semantic.subject s ON s.subject_id=o.subject::uuid AND s.route=
-      get_byte(uuid_send(o.subject::uuid),10)*256+get_byte(uuid_send(o.subject::uuid),11)
-    JOIN semantic.revision r ON (r.route,r.subject_id,r.revision)=(s.route,s.subject_id,1)
-    JOIN semantic.identity_epoch_mapping m ON (m.route,m.original)=(s.route,s.subject_id)
-    JOIN semantic.identity_epoch_home_gate g ON (g.route,g.destination,g.original)=(s.route,s.subject_id,s.subject_id)
-    JOIN semantic.record_source_set ss ON (ss.partition_no,ss.transaction_id)=(c.partition_no,c.transaction_id)
-   WHERE (c.partition_no,c.transaction_id)=(p_home,p_tx)
-     AND h.write_state='active' AND (b.epoch,b.position)=(c.epoch,c.position)
-     AND b.principal_kind='account' AND b.requested_by IS NULL
-     AND b.principal_id NOT IN ('00000000-0000-0000-0000-000000000000','00000000-0000-8000-8000-000000000001')
-     AND (receipt.transaction_id,receipt.epoch,receipt.position,receipt.payload_state)=(p_tx,c.epoch,c.position,'present')
-     AND (o.epoch,o.type,o.payload_state)=(c.epoch,'com.rezics.subject.created.v1','present')
-     AND s.route/16=p_home AND s.recorded_transaction_id=p_tx AND r.recorded_transaction_id=p_tx AND r.kind='create'
-     AND g.recorded_transaction_id=p_tx AND m.recorded_transaction_id=p_tx
-     AND m.terminal=s.subject_id AND g.terminal=s.subject_id AND m.epoch=g.epoch
-     AND ss.sealed AND ss.native_xid=xid_now AND ss.members<=6
-     AND c.xmin::text=xid_now AND h.xmin::text=xid_now AND b.xmin::text=xid_now
-     AND receipt.xmin::text=xid_now AND o.xmin::text=xid_now AND s.xmin::text=xid_now
-     AND r.xmin::text=xid_now AND m.xmin::text=xid_now AND g.xmin::text=xid_now
-     AND NOT EXISTS (SELECT FROM semantic.erasure_source_seal WHERE partition_no=p_home AND account_id=b.principal_id)
-     AND NOT EXISTS (SELECT FROM semantic.erasure_home WHERE partition_no=p_home AND account_id=b.principal_id);
-  IF NOT FOUND THEN RETURN NULL; END IF;
+   WHERE (c.partition_no,c.transaction_id)=(p_home,p_tx) AND c.xmin::text=xid_now
+     AND EXISTS (SELECT FROM core.partition h WHERE (h.partition_no,h.epoch,h.position)=(p_home,c.epoch,c.position)
+                   AND h.write_state='active' AND h.xmin::text=xid_now);
+  IF NOT FOUND OR origin.actor IS NULL OR origin.set_key IS NULL OR origin.item IS NULL
+    THEN RETURN NULL; END IF;
+  home_route:=get_byte(uuid_send(origin.item),10)*256+get_byte(uuid_send(origin.item),11);
+  IF home_route/16<>p_home
+     OR NOT EXISTS (SELECT FROM core.receipt r
+                    WHERE (r.partition_no,r.principal_kind,r.principal_id,r.command_kind,r.idempotency_key)=
+                      (p_home,'account',origin.actor,'subject.create',current_setting('semantic.birth_receipt',true))
+                      AND (r.transaction_id,r.epoch,r.position,r.payload_state)=(p_tx,origin.epoch,origin.position,'present')
+                      AND r.xmin::text=xid_now)
+     OR EXISTS (SELECT FROM semantic.erasure_source_seal WHERE partition_no=p_home AND account_id=origin.actor)
+     OR EXISTS (SELECT FROM semantic.erasure_home WHERE partition_no=p_home AND account_id=origin.actor)
+    THEN RETURN NULL; END IF;
+  SELECT origin.actor, origin.item, home_route AS route, origin.position, origin.set_key,
+         r.erasure_key AS revision_key, r.release,
+         (SELECT s.erasure_key FROM semantic.subject s
+          WHERE (s.route,s.subject_id)=(home_route,origin.item) AND s.recorded_transaction_id=p_tx
+            AND s.xmin::text=xid_now) AS subject_key,
+         m.terminal,m.epoch AS identity_epoch,m.erasure_key AS mapping_key,
+         (SELECT g.erasure_key FROM semantic.identity_epoch_home_gate g
+          WHERE (g.route,g.destination,g.original)=(home_route,origin.item,origin.item)
+            AND g.recorded_transaction_id=p_tx AND g.xmin::text=xid_now
+            AND g.terminal=origin.item AND m.epoch=g.epoch) AS gate_key
+    INTO head
+    FROM semantic.revision r, semantic.identity_epoch_mapping m
+   WHERE (r.route,r.subject_id,r.revision)=(home_route,origin.item,1)
+     AND r.recorded_transaction_id=p_tx AND r.kind='create' AND r.xmin::text=xid_now
+     AND (m.route,m.original)=(home_route,origin.item)
+     AND m.recorded_transaction_id=p_tx AND m.terminal=origin.item AND m.xmin::text=xid_now;
+  IF NOT FOUND OR head.subject_key IS NULL OR head.gate_key IS NULL THEN RETURN NULL; END IF;
   IF NOT EXISTS (SELECT FROM semantic.erasure_source_role
       WHERE (partition_no,transaction_id,account_id,role)=(p_home,p_tx,head.actor,'operator') AND xmin::text=xid_now)
      OR EXISTS (SELECT FROM semantic.erasure_source_role WHERE partition_no=p_home AND transaction_id=p_tx
@@ -4958,28 +4979,37 @@ CREATE FUNCTION semantic.identity_basis_birth(g semantic.identity_epoch_group) R
     AND g.closure_state='open' AND g.closure_claim IS NULL AND g.closure_after IS NULL
     AND g.closure_close_transaction IS NULL AND g.closure_seal_transaction IS NULL AND NOT g.closure_cleanup_complete
     AND EXISTS (
+      -- One Subject supplies the physical birth xid and the recorded command.
+      -- Each scalar proof has a complete primary key. No missing row can pass.
       SELECT 1 FROM semantic.subject s
-      JOIN semantic.revision r ON (r.route,r.subject_id,r.revision)=(s.route,s.subject_id,1)
-      JOIN semantic.identity_epoch_mapping m ON (m.route,m.original)=(s.route,s.subject_id)
-      JOIN semantic.identity_epoch_home_gate h ON (h.route,h.destination,h.original)=(s.route,s.subject_id,s.subject_id)
-      JOIN semantic.identity_epoch_original o ON (o.partition_no,o.generation,o.original)=(g.partition_no,g.generation,s.subject_id)
-      JOIN core.partition p ON p.partition_no=g.partition_no
       WHERE s.route=get_byte(uuid_send(g.terminal),10)*256+get_byte(uuid_send(g.terminal),11)
         AND s.subject_id=g.terminal AND s.route/16=g.partition_no
-        AND p.write_state='active' AND p.epoch=g.owner_epoch AND m.owner_epoch=p.epoch
-        AND s.xmin=pg_current_xact_id()::xid AND r.xmin=s.xmin AND m.xmin=s.xmin AND h.xmin=s.xmin AND o.xmin=s.xmin
-        AND r.kind='create' AND r.recorded_transaction_id=s.recorded_transaction_id
-        AND m.recorded_transaction_id=r.recorded_transaction_id AND h.recorded_transaction_id=r.recorded_transaction_id
-        AND m.origin='creation' AND m.terminal=g.terminal AND m.control_group=g.terminal AND m.control_partition=p.partition_no
-        AND m.epoch=g.published_epoch AND h.terminal=g.terminal AND h.epoch=m.epoch
-        AND h.pending_job IS NULL AND h.pending_epoch IS NULL
-        AND o.present AND o.terminal=g.terminal AND o.source_partition=p.partition_no AND o.source_generation=0
-        AND o.closure_state='legacy' AND m.closure_state='legacy'
-        AND NOT EXISTS (SELECT 1 FROM semantic.identity_epoch_original peer
-          WHERE peer.partition_no=g.partition_no AND peer.generation=g.generation AND peer.original<>g.terminal)
-        AND NOT EXISTS (SELECT 1 FROM semantic.revision later
-          WHERE later.route=s.route AND later.subject_id=s.subject_id AND later.revision>1)
-        AND NOT EXISTS (SELECT 1 FROM semantic.redirect d WHERE (d.route,d.subject_id)=(s.route,s.subject_id))
+        AND s.xmin=pg_current_xact_id()::xid
+        AND (SELECT p.write_state='active' AND p.epoch=g.owner_epoch
+             FROM core.partition p WHERE p.partition_no=g.partition_no)
+        AND (SELECT r.xmin=s.xmin AND r.kind='create' AND r.recorded_transaction_id=s.recorded_transaction_id
+             FROM semantic.revision r WHERE (r.route,r.subject_id,r.revision)=(s.route,s.subject_id,1))
+        AND (SELECT m.xmin=s.xmin AND m.recorded_transaction_id=s.recorded_transaction_id
+               AND m.owner_epoch=g.owner_epoch AND m.epoch=g.published_epoch AND m.origin='creation'
+               AND m.terminal=g.terminal AND m.control_group=g.terminal AND m.control_partition=g.partition_no
+               AND m.closure_state='legacy'
+             FROM semantic.identity_epoch_mapping m WHERE (m.route,m.original)=(s.route,s.subject_id))
+        AND (SELECT h.xmin=s.xmin AND h.recorded_transaction_id=s.recorded_transaction_id
+               AND h.terminal=g.terminal AND h.epoch=g.published_epoch
+               AND h.pending_job IS NULL AND h.pending_epoch IS NULL
+             FROM semantic.identity_epoch_home_gate h
+             WHERE (h.route,h.destination,h.original)=(s.route,s.subject_id,s.subject_id))
+        AND (SELECT o.xmin=s.xmin AND o.present AND o.terminal=g.terminal
+               AND o.source_partition=g.partition_no AND o.source_generation=0 AND o.closure_state='legacy'
+             FROM semantic.identity_epoch_original o
+             WHERE (o.partition_no,o.generation,o.original)=(g.partition_no,g.generation,s.subject_id))
+        -- The first competing row invalidates the singleton in this same snapshot.
+        AND (SELECT 1 FROM semantic.identity_epoch_original peer
+             WHERE peer.partition_no=g.partition_no AND peer.generation=g.generation
+               AND peer.original<>g.terminal LIMIT 1) IS NULL
+        AND (SELECT 1 FROM semantic.revision later
+             WHERE later.route=s.route AND later.subject_id=s.subject_id AND later.revision>1 LIMIT 1) IS NULL
+        AND (SELECT 1 FROM semantic.redirect d WHERE (d.route,d.subject_id)=(s.route,s.subject_id) LIMIT 1) IS NULL
     );
 $$;
 
@@ -8520,13 +8550,43 @@ $$;
 
 CREATE FUNCTION semantic.subject_page_bootstrap_population() RETURNS trigger
     LANGUAGE plpgsql
+    SET enable_seqscan TO 'off'
     AS $$
+DECLARE
+  original record;
+  birth_xid xid;
 BEGIN
-  IF NEW.visible>0 AND (TG_OP='INSERT' OR OLD.visible=0) THEN
-    UPDATE semantic.subject_page_bootstrap
-    SET version=version+1, source_key=NULL, state='pending', available_at=now(), worker=NULL, lease_until=NULL
-    WHERE partition_no=NEW.partition_no AND state='done';
+  -- The first visible row need not be the first physical row. Inspect the
+  -- same unfiltered source order as the bootstrap, stopping at a second key.
+  IF TG_OP='UPDATE' AND NEW.visible=1 AND NEW.canonical_count=1
+     AND nullif(current_setting('semantic.erasure_native_transaction',true),'') IS NOT NULL THEN
+    birth_xid:=pg_current_xact_id()::xid;
+    SELECT candidate.*,count(*) OVER () AS physical INTO original
+    FROM (
+      SELECT s.route,s.subject_id,s.recorded_transaction_id,s.visibility,s.xmin AS native_xid
+      FROM semantic.subject s
+      WHERE s.route>=NEW.partition_no*16 AND s.route<(NEW.partition_no+1)*16
+      ORDER BY s.route,s.subject_id LIMIT 2
+    ) candidate
+    LIMIT 1;
+    IF FOUND AND original.physical=1 AND original.native_xid=birth_xid AND original.visibility='visible'
+       AND original.recorded_transaction_id::text=current_setting('semantic.erasure_native_transaction',true) THEN
+      -- An initial Page is complete only after its components have been
+      -- installed. Never rely on the empty ready point or a retained Page.
+      PERFORM 1 FROM semantic.revision r, semantic.erasure_source_commit c, semantic.subject_page_publication p
+      WHERE (r.route,r.subject_id,r.revision)=(original.route,original.subject_id,1)
+        AND r.xmin=birth_xid AND r.kind='create' AND r.recorded_transaction_id=original.recorded_transaction_id
+        AND (c.partition_no,c.transaction_id)=(NEW.partition_no,original.recorded_transaction_id)
+        AND c.xmin=birth_xid
+        AND (p.route,p.subject_id)=(original.route,original.subject_id) AND p.xmin=birth_xid
+        AND p.generation=1 AND p.readiness='ready' AND p.change_position>0
+        AND p.completed_position=p.change_position AND p.evidence='known';
+      IF FOUND THEN RETURN NEW; END IF;
+    END IF;
   END IF;
+  UPDATE semantic.subject_page_bootstrap
+  SET version=version+1, source_key=NULL, state='pending', available_at=now(), worker=NULL, lease_until=NULL
+  WHERE partition_no=NEW.partition_no AND state='done';
   RETURN NEW;
 END $$;
 
@@ -21690,7 +21750,14 @@ CREATE CONSTRAINT TRIGGER subject_erasure_capture AFTER INSERT OR UPDATE ON sema
 -- Name: partition_subjects subject_page_bootstrap_population; Type: TRIGGER; Schema: semantic; Owner: -
 --
 
-CREATE TRIGGER subject_page_bootstrap_population AFTER INSERT OR UPDATE OF visible ON semantic.partition_subjects FOR EACH ROW EXECUTE FUNCTION semantic.subject_page_bootstrap_population();
+CREATE TRIGGER subject_page_bootstrap_population AFTER INSERT ON semantic.partition_subjects FOR EACH ROW WHEN ((new.visible > 0)) EXECUTE FUNCTION semantic.subject_page_bootstrap_population();
+
+
+--
+-- Name: partition_subjects subject_page_bootstrap_transition; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER subject_page_bootstrap_transition AFTER UPDATE OF visible ON semantic.partition_subjects DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (((old.visible = 0) AND (new.visible > 0))) EXECUTE FUNCTION semantic.subject_page_bootstrap_population();
 
 
 --

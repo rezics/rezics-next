@@ -268,6 +268,16 @@ checkpoint advancement replays safely. It does not atomically commit source and
 destination homes. `events/relays.ts:startRelays` supplies existing lifecycle,
 retry and shutdown; no new kernel mechanism is needed.
 
+When Links and Page run under one scheduler, a grouped direct inverse may
+install its single matching version-one dependency at the same owner. The
+Page checkpoint must independently precede that exact birth. The Link receiver checks
+the source, relation and owner identities and passes the admitted event ID and
+original evidence. The store skips any previously changed owner. The ordinary Page
+receipt still runs its version comparison and advances its own checkpoint.
+An equal or newer version requires no new original. A prior owner change
+still requires independent repair. The combined transaction retains the full
+Links copy and erasure contract and cannot issue a role-free Page marker.
+
 The native store slice owns the producer schemas in
 `semantic/events.ts:SEMANTIC_EVENTS`, already spread into
 `events/catalogue.ts:productEventTypes` before catalogue sealing:
@@ -287,7 +297,8 @@ silently skipped.
 The store exports `applySubjectPageDependencyDelta(tx, { owner, subject,
 component, sourceVersion: string, eventId: string, present: boolean,
 time: EvidenceTime, outbox: CommandEvent[] }): Promise<void>`. Its transaction belongs to the owner's
-partition. It is the sole writer of `subject_page_owner_dependency`; SQL
+partition. This port and its bounded set equivalent `applySubjectPageDependencyPage`
+are the only writers of `subject_page_owner_dependency`. Their SQL
 compares source versions per full membership key and retains removal tombstones
 and event identity, preventing replay/out-of-order resurrection. The row's
 `route` equals `owner.route`, not `source_route`. Forward rows are never queried

@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { nativeIdentityCapabilities } from '../../src/semantic/identity-adapter-bind.ts';
 import { createIdentityReaders } from '../../src/semantic/identity-adapters/identity-epoch-read.ts';
+import { bootstrapRelease } from '../../src/semantic/definitions.ts';
 import { createSubject } from '../../src/semantic/subject.ts';
 import { newId } from '../../src/route/route.ts';
 import { readIdentityBasis, readIdentityHome } from '../../src/semantic/identity-basis.ts';
@@ -120,6 +121,89 @@ test('fresh shards bind native topology, ignore ordinary positions and invalidat
   }
 }, 180_000);
 
+const singletonMigration = new URL(
+  '../../db/semantic/migrations/20261214194857_verify_singleton_birth_by_primary_keys.sql',
+  import.meta.url,
+);
+
+test('a singleton birth needs the active owner, current transaction and no competing row', async () => {
+  const db = await identityEpochDatabase();
+  const client = await db.admin.connect();
+  const route = 0x5210;
+  const original = newId(route);
+  const peer = newId(route);
+  const keys = [route / 16, original];
+  const proof = async () =>
+    (
+      await client.query(
+        'SELECT semantic.identity_basis_birth(g) AS certified FROM semantic.identity_epoch_group g WHERE (g.partition_no,g.terminal)=($1,$2)',
+        keys,
+      )
+    ).rows;
+  try {
+    await bootstrapRelease(db.pool, release.release);
+    await client.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
+    await client.query(
+      "SELECT semantic.create_subject_and_revision($1,$2,'schema:Person',$3,0,$4,NULL,NULL,NULL,NULL)",
+      [route, original, Bun.randomUUIDv7(), release.digest],
+    );
+    expect(
+      (await client.query('SELECT status FROM semantic.initialize_identity_birth($1,$2)', [route, original])).rows,
+    ).toEqual([{ status: 'created' }]);
+    expect(await proof()).toEqual([{ certified: true }]);
+    const meta = await client.query(
+      `SELECT
+       semantic.identity_basis_birth(jsonb_populate_record(g,jsonb_build_object('owner_epoch',owner_epoch+1))) AS moved,
+       semantic.identity_basis_birth(jsonb_populate_record(g,jsonb_build_object('generation',gen_random_uuid()))) AS missing
+       FROM semantic.identity_epoch_group g WHERE (g.partition_no,g.terminal)=($1,$2)`,
+      keys,
+    );
+    expect(meta.rows[0]!.moved).toBe(false);
+    expect(meta.rows[0]!.missing).toBe(false);
+    for (const [sql, values] of [
+      [
+        `INSERT INTO semantic.identity_epoch_original (partition_no,generation,original,terminal,source_partition,source_generation,present)
+        SELECT partition_no,generation,$3,terminal,partition_no,0,true FROM semantic.identity_epoch_group WHERE (partition_no,terminal)=($1,$2)`,
+        [...keys, peer],
+      ],
+      [
+        `INSERT INTO semantic.revision(route,subject_id,revision,kind,release,recorded_transaction_id)
+        VALUES($1,$2,2,'propose',$3,gen_random_uuid())`,
+        [route, original, release.digest],
+      ],
+      [
+        `INSERT INTO semantic.redirect(route,subject_id,sequence,target,recorded_transaction_id)
+        VALUES($1,$2,1,$3,gen_random_uuid())`,
+        [route, original, peer],
+      ],
+    ] as const) {
+      await client.query('SAVEPOINT contested');
+      expect((await client.query(sql, [...values])).rowCount).toBe(1);
+      expect(await proof()).toEqual([{ certified: false }]);
+      await client.query('ROLLBACK TO contested');
+      await client.query('RELEASE SAVEPOINT contested');
+      expect(await proof()).toEqual([{ certified: true }]);
+    }
+    // Keep the gate's native xid identical and change only the command identity.
+    // A savepoint here would also change xmin and mask a missing command check.
+    const changed = await client.query(
+      `UPDATE semantic.identity_epoch_home_gate SET recorded_transaction_id=gen_random_uuid()
+       WHERE (route,destination,original)=($1,$2,$2)
+       RETURNING xmin=pg_current_xact_id()::xid AS same`,
+      [route, original],
+    );
+    expect(changed.rows).toEqual([{ same: true }]);
+    expect(await proof()).toEqual([{ certified: false }]);
+  } finally {
+    try {
+      await client.query('ROLLBACK');
+    } finally {
+      client.release();
+      await db.close();
+    }
+  }
+}, 180_000);
+
 const birthProofMigration = new URL(
   '../../db/semantic/migrations/20261121030000_identity_basis_birth.sql',
   import.meta.url,
@@ -186,6 +270,13 @@ test('an unbound ranked page accepts only certified fresh self births between in
       const cursor = await encodeSearchCursor(ring, binding(initial), { generation: 1, after: ['selected'] });
       expect(await between(false, () => createBook('Strict observation'))).toEqual({ state: 'not_ready' });
       const original = await createBook('First original', true);
+      // Matching durable rows alone cannot certify a later transaction.
+      const stale = await db.admin.query(
+        `SELECT semantic.identity_basis_birth(g) AS certified FROM semantic.identity_epoch_group g
+         WHERE (g.partition_no,g.terminal)=($1,$2)`,
+        [0x5210 / 16, original],
+      );
+      expect(stale.rows).toEqual([{ certified: false }]);
       const terminal = await createBook('Second original');
       const born = await between(true, async () => {
         await createBook('First overlapping birth');
@@ -325,10 +416,11 @@ test('forward migration captures retained redirects and off-page claims and foll
       const committed = await ready(db.pool);
       expect(committed).not.toBe(groupBasis);
       expect((await decodeSearchCursor(ring, binding(committed), token)).ok).toBe(false);
+      const [singletonUp, singletonDown] = (await Bun.file(singletonMigration).text()).split('-- migrate:down');
       const [guardUp, guardDown] = (await Bun.file(birthIntervalMigration).text()).split('-- migrate:down');
       const [proofUp, proofDown] = (await Bun.file(birthProofMigration).text()).split('-- migrate:down');
       const [homeUp, homeDown] = (await Bun.file(homeBirthMigration).text()).split('-- migrate:down');
-      await db.admin.query(`BEGIN;\n${homeDown}\n${guardDown}\n${proofDown}\n${down}\nCOMMIT;`);
+      await db.admin.query(`BEGIN;\n${singletonDown}\n${homeDown}\n${guardDown}\n${proofDown}\n${down}\nCOMMIT;`);
       const {
         job,
         survivor,
@@ -347,7 +439,7 @@ test('forward migration captures retained redirects and off-page claims and foll
       ).rows;
       expect(expected.some((row) => BigInt(row.pending) > 0n)).toBe(true);
       expect(await f.nativeDirectRedirect(alias)).toBe(target);
-      await db.admin.query(`BEGIN;\n${up}\n${proofUp}\n${guardUp}\n${homeUp}\nCOMMIT;`);
+      await db.admin.query(`BEGIN;\n${up}\n${proofUp}\n${guardUp}\n${homeUp}\n${singletonUp}\nCOMMIT;`);
       expect(
         (
           await db.admin.query(

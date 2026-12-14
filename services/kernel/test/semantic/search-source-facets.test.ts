@@ -7,6 +7,7 @@ import { subjectPartition } from '../../src/search/source.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { subjectSource } from '../../src/semantic/search-source.ts';
 import type { KeyRing } from '../../src/tokens/seal.ts';
+import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { openSemanticTestDatabase } from './support/database.ts';
 
 const { pool, admin } = openSemanticTestDatabase();
@@ -32,6 +33,7 @@ const kernel = createKernel({
   pool,
   access: realAccess.access,
   tokens,
+  receiptKeys: testReceiptKeys(),
   routeKey: new Uint8Array(32).fill(22),
   writeRate: realAccess.writeRate,
 });

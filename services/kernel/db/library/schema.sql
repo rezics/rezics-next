@@ -5016,6 +5016,11 @@ CREATE TABLE library.follow_count_health (
     oldest_pending_at timestamp with time zone,
     members integer DEFAULT 0 NOT NULL,
     ready boolean DEFAULT false NOT NULL,
+    idle_at timestamp with time zone,
+    idle_effect_at timestamp with time zone,
+    idle_placement uuid,
+    idle_restore uuid,
+    CONSTRAINT follow_count_health_idle CHECK ((((idle_at IS NULL) AND (idle_effect_at IS NULL) AND (idle_placement IS NULL) AND (idle_restore IS NULL)) OR ((node = 0) AND (idle_at IS NOT NULL) AND (idle_effect_at IS NOT NULL) AND (idle_effect_at <= idle_at) AND (idle_placement IS NOT NULL) AND (idle_restore IS NOT NULL)))),
     CONSTRAINT follow_count_health_members_check CHECK ((members >= 0)),
     CONSTRAINT follow_count_health_node_check CHECK (((node >= 0) AND (node <= 4368)))
 );

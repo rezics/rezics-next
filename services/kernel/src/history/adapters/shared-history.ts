@@ -1,6 +1,6 @@
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import type { CommandTransaction } from '../../command/command.ts';
-import { withConnection } from '../../database/pool.ts';
+import { isPostgresTransactionAbort, withConnection } from '../../database/pool.ts';
 import { PARTITIONS, routeOf } from '../../route/route.ts';
 import { LINKS_CHANGED } from '../../semantic/events.ts';
 import { LINK_HISTORY_WORK_PENDING, stageSemanticLinkHistory } from './semantic-link-history-work.ts';
@@ -28,6 +28,7 @@ import {
   recordSelectedHistoryOriginalProgress,
   withSelectedHistoryOriginalChild,
   guardSelectedHistoryOriginalTransaction,
+  HISTORY_SELECTION_ATTEMPTS,
 } from '../../access/identity-original-admission.ts';
 import {
   currentAgentIdentityHistoryUnit,
@@ -135,7 +136,7 @@ export async function advanceSharedHistory(
   const original = currentIdentityOriginalTransfer(deps, jobId);
   if (original) await consumeSelectedHistoryOriginal(deps, original, jobId);
   const originalDeadline = original ? identityOriginalRemainder(deps, original, jobId).deadline : null;
-  const deferred = await withConnection(deps.pool, async (connection) => {
+  const select = async (connection: PoolClient, attempt: number) => {
     const tx = original ? guardSelectedHistoryOriginalTransaction(deps, original, jobId, connection) : connection;
     if (original) identityOriginalRemainder(deps, original, jobId);
     await tx.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
@@ -366,7 +367,17 @@ export async function advanceSharedHistory(
       return answer;
     } catch (error) {
       await tx.query('ROLLBACK');
+      // A committed entry cannot be admitted a second time. Retry only a
+      // confirmed local abort with the same live transfer, before releasing
+      // work to a child. A lost COMMIT reply stays ambiguous.
+      if (original && attempt < HISTORY_SELECTION_ATTEMPTS && isPostgresTransactionAbort(error)) return null;
       throw error;
+    }
+  };
+  const deferred = await withConnection(deps.pool, async (connection) => {
+    for (let attempt = 1; ; attempt++) {
+      const next = await select(connection, attempt);
+      if (next !== null) return next;
     }
   });
   if ('receiving' in deferred) {

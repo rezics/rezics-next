@@ -1,3 +1,4 @@
+import { observedSubjectAccount } from './subject-birth-admission.ts';
 import { accessEvidence, throwEvidenceFailure } from './evidence.ts';
 import { AccessUnavailableError, requireAccessDeadline, throwAccessUnavailable } from './unavailable.ts';
 import { commandAccessContext } from './command-admission.ts';
@@ -214,8 +215,26 @@ function authorizeResource(input: ResourceAuthorizationInput, page?: ResourcePag
             proofDeadline,
             async (client) => {
               const bounded = deadlineClient(client, proofDeadline);
-              if (!(await accessEvidence(() => validate(bounded, attempt.time), denied, proofDeadline))) throw denied();
-              if (!(await authorize(bounded, actor, action, resource, evidence, attempt.time))) throw denied();
+              const anchor = () => accessEvidence(() => validate(bounded, attempt.time), denied, proofDeadline);
+              const formula = async () => authorize(bounded, actor, action, resource, evidence, attempt.time);
+              if (
+                client.pipeline &&
+                actor.kind === 'account' &&
+                !context.work &&
+                !page &&
+                action === 'subject:create' &&
+                resource.route === 0 &&
+                resource.id === '00000000-0000-8000-8000-000000000000' &&
+                observedSubjectAccount(attempt.time, actor, pool)
+              ) {
+                // Both checks are read-only on the same Global lease. Even a
+                // definitive denial drains the other reply before release.
+                const [exists, grant] = await Promise.allSettled([anchor(), formula()]);
+                if (exists.status === 'rejected') throw exists.reason;
+                if (!exists.value) throw denied();
+                if (grant.status === 'rejected') throw grant.reason;
+                if (!grant.value) throw denied();
+              } else if (!(await anchor()) || !(await formula())) throw denied();
               governanceReach = governanceReachUse(evidence, actor, action, resource);
             },
             authorizationReadOptions,

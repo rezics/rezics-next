@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { visibleBooks } from './book-publication-observer.mjs';
+import { timelyOriginals, visibleBooks } from './book-publication-observer.mjs';
 
 const id = '019a1b2c-3d4e-7f00-8a00-ed170e000193';
 const index = 'test-index-1';
@@ -31,6 +31,18 @@ function response(...hits) {
     },
   };
 }
+
+test('only the same on-time native commit can earn both the HTTP and publication credit', () => {
+  const originals = batch.map((b, i) => ({ ...b, epoch: 1, transactionId: String(i) }));
+  const first = { ...originals[0], timely: true };
+  const late = { ...originals[1], timely: false };
+  assert.deepEqual(timelyOriginals(originals, [late, first]), new Set([id]));
+  assert.deepEqual(timelyOriginals(originals, [late]), new Set());
+  for (const key of ['transactionId', 'partitionNo', 'epoch', 'position', 'subjectId', 'timely'])
+    assert.throws(() => timelyOriginals(originals, [{ ...first, [key]: 'wrong' }]));
+  assert.throws(() => timelyOriginals(originals, [first, first]));
+  assert.throws(() => timelyOriginals([originals[0], originals[0]], []));
+});
 
 test('a physical page covers only the originals actually visible in that family', () => {
   assert.deepEqual(visibleBooks('subject', index, batch, response(hit)), new Set([id]));

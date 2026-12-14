@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
-import { runCommand } from '../../src/command/command.ts';
+import { newId } from '../../src/route/route.ts';
 import { insertAcceptance, slotId } from '../../src/semantic/slots.ts';
 import { startRelays } from '../../src/events/relays.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
@@ -211,15 +210,35 @@ test('contributor proposals preserve native decisions and pending abstentions', 
   expect(accepted.acceptance.decision).toBe('accept');
   expect(rejected.acceptance.decision).toBe('reject');
   const abstained = proposals[3]!;
-  await runCommand(db.pool, { partition: partitionOf(routeOf(abstained.id)!) }, async (tx) => {
+  // The public decision commands expose accept and reject only. Seed the existing
+  // native abstention atomically without inventing a public revision or event.
+  const tx = await db.pool.connect();
+  try {
+    await tx.query('BEGIN');
     const slot = slotId(abstained.id, 'schema:inLanguage');
     await insertAcceptance(tx, abstained.id, abstained.candidate, GLOBAL_CONTEXT, null, 'abstain', 2, slot);
-    return { value: null, events: [] };
-  });
+    await tx.query('COMMIT');
+  } catch (error) {
+    await tx.query('ROLLBACK');
+    throw error;
+  } finally {
+    tx.release();
+  }
   const native = status(await f.call('GET', `/v1/subjects/${abstained.id}/candidates?property=schema:inLanguage`), 200);
   expect(native.candidates[0]).toMatchObject({ id: abstained.candidate, decision: 'abstained', head: 1, rank: null });
-  const rejectedSubject = status(await f.call('GET', `/v1/subjects/${proposals[1]!.id}`), 200);
-  expect(rejectedSubject.statements['schema:inLanguage'][0].rank).toBe('deprecated');
+  // An unselected proposal has a native candidate decision, independent of
+  // whether the public Subject has an adopted statement for this slot.
+  const declined = proposals[1]!;
+  const rejectedCandidates = status(
+    await f.call('GET', `/v1/subjects/${declined.id}/candidates?property=schema:inLanguage`),
+    200,
+  );
+  expect(rejectedCandidates.candidates[0]).toMatchObject({
+    id: declined.candidate,
+    decision: 'rejected',
+    head: 1,
+    rank: 'deprecated',
+  });
 
   const acceptedPage = status(
     await f.call('GET', `${reviewEndpoint}&status=accepted_unselected`, undefined, 'editor'),

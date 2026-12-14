@@ -421,7 +421,7 @@ test('source identity is immutable, unavailable delivery cannot be forged, and n
     ).rejects.toThrow('Invalid role occurrence');
 }, 30000);
 
-test('committed selected History progress survives losing the worker before lease settlement', async () => {
+test('selected History retries a local abort on one debit and retains progress across a lost settlement', async () => {
   const { advanceSharedHistory } = await import('../../src/history/adapters/shared-history.ts');
   const account = f.accounts.platform;
   const home = partitionOf(routeOf(account)!);
@@ -449,6 +449,20 @@ test('committed selected History progress survives losing the worker before leas
     [job, registry.digest(), generation],
   );
   const deps = { pool: f.pool, client, registry, env: {}, clock: f.clock };
+  // Sequences survive rollback. Fail after choosing the successor and before
+  // committing it so a fresh admission or a skipped retry would both be visible.
+  await f.admin.query(`
+    CREATE SEQUENCE core.history_progress_attempt;
+    CREATE FUNCTION core.abort_first_history_progress() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN
+      IF nextval('core.history_progress_attempt')=1 THEN
+        RAISE EXCEPTION 'synthetic selection conflict' USING ERRCODE='40001';
+      END IF;
+      RETURN NEW;
+    END $$;
+    CREATE TRIGGER abort_first_history_progress BEFORE UPDATE OF advanced ON core.identity_history_original
+      FOR EACH ROW WHEN (NEW.advanced AND NOT OLD.advanced) EXECUTE FUNCTION core.abort_first_history_progress()
+  `);
   const started = Date.now();
   const interruption = new Error('Interrupted after the job transaction committed');
   await expect(
@@ -457,6 +471,15 @@ test('committed selected History progress survives losing the worker before leas
       throw interruption;
     }),
   ).rejects.toBe(interruption);
+  expect((await f.admin.query('SELECT last_value::int AS attempts FROM core.history_progress_attempt')).rows).toEqual([
+    { attempts: 2 },
+  ]);
+  expect((await f.admin.query('SELECT 1 FROM core.identity_history_original WHERE job_id=$1', [job])).rowCount).toBe(1);
+  await f.admin.query(`
+    DROP TRIGGER abort_first_history_progress ON core.identity_history_original;
+    DROP FUNCTION core.abort_first_history_progress();
+    DROP SEQUENCE core.history_progress_attempt
+  `);
   const first = (
     await f.admin.query(
       `SELECT original_id,dispatched,advanced,deadline::text

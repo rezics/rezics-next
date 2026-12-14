@@ -527,6 +527,11 @@ Reduce a returned directory with
 The joined 15-second count requires both observations of the same durable event.
 The elapsed rate includes sampling and drain through the final observation.
 Publish any missing arms or incomplete runs alongside the reduced rows.
+When the publisher sampler was enabled, run
+`python3 -B docs/development/performance/models/publication_work.py series=PATH`
+on the same directory. This charges worker calls, CPU, SQL conflicts and
+original events through the last observed sample. Compare these with the
+[fixed proportions and joint observations](../../docs/development/performance/unified-capacity.md#can-reads-acknowledged-originals-and-both-indexes-keep-up-together).
 
 For separate controls on the same installation, set
 `REZICS_CAPACITY_ARMS=read,write,mixed,mixed,mixed` alongside

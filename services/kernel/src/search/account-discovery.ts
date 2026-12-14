@@ -876,7 +876,7 @@ export function createDiscoveryProjection(options: {
   if (accounts.owner !== 'accounts') throw new TypeError('Account source is required');
   const subject = registry.entries.find((entry) => entry.owner === 'semantic');
   const bookIndexSource =
-    subject?.owner === 'semantic' ? createBookIndexSourceAdmission(subject.source, pool) : undefined;
+    subject?.owner === 'semantic' ? createBookIndexSourceAdmission(subject.source, pool, 'discovery') : undefined;
 
   function checkDocumentMapping() {
     // A transient mapping error must leave this installed projection retryable.

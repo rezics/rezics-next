@@ -6,6 +6,24 @@ import type { SubjectDocument } from '../../src/search/document.ts';
 
 const childFlag = 'REZICS_SUBJECT_SCHEDULE_OBSERVATION_CHILD';
 
+// These scheduling exercises own no database and register no projection page.
+// Keep the native composition out of the isolated process's five-second budget.
+if (process.env[childFlag] === '1') {
+  const unexpectedHomeRead = () => {
+    throw new Error('A scheduling probe cannot open a native home');
+  };
+  mock.module('../../src/partition/partition.ts', () => ({
+    readPartition: unexpectedHomeRead,
+    readPartitions: unexpectedHomeRead,
+  }));
+  mock.module('../../src/events/change-page.ts', () => ({
+    CHANGE_SCAN_LIMIT: 256,
+    settleReadyChanges: () => {
+      throw new Error('A Subject scheduling probe cannot acknowledge a native change page');
+    },
+  }));
+}
+
 async function until(observed: () => boolean, detail: string) {
   const deadline = performance.now() + 1_000;
   while (!observed()) {
@@ -629,11 +647,13 @@ function isolatedScheduleTest(name: string, exercise: () => Promise<void>) {
         return;
       }
       // Bun module mocks are process-wide. Keep the real relay modules visible to the other test files.
+      const env: NodeJS.ProcessEnv = { ...process.env, [childFlag]: '1' };
+      delete env.DATABASE_URL;
       const child = spawnSync(
         process.execPath,
         ['--no-env-file', 'test', import.meta.path, '--test-name-pattern', name],
         {
-          env: { ...process.env, [childFlag]: '1' },
+          env,
           encoding: 'utf8',
           timeout: 5_000,
         },

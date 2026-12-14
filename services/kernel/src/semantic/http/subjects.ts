@@ -1,4 +1,5 @@
 import { requireLiveJob, type Admission, type AdmissionYield, type JobContext } from '../../http/admission.ts';
+import { runSubjectCreation } from './create-admission.ts';
 import { BOOK_DETAIL_ADMISSION_HEADER, claimBookDetailAdmission } from '../../http/book-detail-admission.ts';
 import { memoizedValue } from '../../memoized.ts';
 import { parseSelectedSynopsis } from '../selected-synopsis.ts';
@@ -922,7 +923,7 @@ function subjectRoutes(
       },
       async ({ body, headers, actor, request, runWritePreflight, admission, job, session, set }) => {
         try {
-          const result = await admission.run('normal', job, async (permit) => {
+          const result = await runSubjectCreation(admission, job, body.type, async (permit, conflict) => {
             await runWritePreflight(request);
             if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
             const account: AccountActor = actor;
@@ -955,6 +956,7 @@ function subjectRoutes(
               clock,
               ...(body.type === 'schema:Book' && {
                 async waitForContentionRetry(wait: () => Promise<void>) {
+                  conflict();
                   try {
                     await permit(wait, { reserveReturn: true });
                   } catch (error) {

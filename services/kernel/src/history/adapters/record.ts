@@ -1,3 +1,4 @@
+import { IndirectSubjectBirth, subjectBirthInstall } from '../../command/subject-birth.ts';
 import { HistoryReceiptTooLargeError } from '../contract/errors.ts';
 import { jsonParameter } from '../../database/json.ts';
 import { captureAgentIdentityInventory, finalizeAgentIdentityInventory } from './agent-identity-inventory.ts';
@@ -105,7 +106,12 @@ export async function declareCommandHistory(
   );
   // The cap applies to the entire production unit, not independently to each artifact.
   const all = unionHistoryScope('command-receipt/v1', response.accounts, ...events.map((scope) => scope.accounts));
-  await guardHistoryAccounts(tx, command.partition, all.accounts);
+  const install = subjectBirthInstall(tx);
+  if (install) {
+    if (all.accounts.length !== 1 || all.accounts[0]?.accountId !== command.basis?.actorAccountId)
+      throw new IndirectSubjectBirth();
+    install.operations.history = () => guardHistoryAccounts(tx, command.partition, all.accounts);
+  } else await guardHistoryAccounts(tx, command.partition, all.accounts);
   declarations.set(tx, { kind, partition: command.partition, response, events });
 }
 
@@ -157,7 +163,8 @@ export function validateCommandHistory(
   }
 }
 
-/** Called only after the native fence has produced its actual persisted position, before COMMIT. */
+/** The association always runs after the native fence. An ordered Subject
+ * installation must confirm its predicted position before COMMIT. */
 export async function recordCommandHistory(
   tx: CommandTransaction,
   input: {
@@ -187,12 +194,23 @@ export async function recordCommandHistory(
   // can bind all generated receipt/event coordinates in this transaction.
   const setCopies: ScopedHistoryCopy[] | undefined =
     hasCommandRecordSourceSet(tx) && !commandAgentIdentitySource(tx) ? [] : undefined;
-  if (setCopies) beginRecordHistorySerialization(tx);
-  const write = async (scope: HistoryScope, locator: Uint8Array) => {
-    if (setCopies) {
+  const eventLocator = (eventSeq: number) =>
+    encodeLocator({
+      artifactType: 'outbox-event/v1',
+      partitionNo: declaration.partition,
+      position: input.position,
+      eventSeq,
+    });
+  if (setCopies) {
+    beginRecordHistorySerialization(tx);
+    const append = (scope: HistoryScope, locator: Uint8Array) =>
       setCopies.push({ artifactType: scope.artifactType, locator: Buffer.from(locator), accounts: scope.accounts });
-      return;
-    }
+    append(declaration.response, receipt);
+    declaration.events.forEach((scope, index) => append(scope, eventLocator(index)));
+    await recordScopedSourceSetCopies(tx, setCopies, input.position);
+    return finalizeAgentIdentityInventory(tx, input.position);
+  }
+  const write = async (scope: HistoryScope, locator: Uint8Array) => {
     await insert.run(tx, {
       partition_no: declaration.partition,
       artifact_type: scope.artifactType,
@@ -214,16 +232,7 @@ export async function recordCommandHistory(
   };
   await write(declaration.response, receipt);
   for (let eventSeq = 0; eventSeq < declaration.events.length; eventSeq++)
-    await write(
-      declaration.events[eventSeq]!,
-      encodeLocator({
-        artifactType: 'outbox-event/v1',
-        partitionNo: declaration.partition,
-        position: input.position,
-        eventSeq,
-      }),
-    );
-  if (setCopies) await recordScopedSourceSetCopies(tx, setCopies, input.position);
+    await write(declaration.events[eventSeq]!, eventLocator(eventSeq));
   await finalizeAgentIdentityInventory(tx, input.position);
 }
 

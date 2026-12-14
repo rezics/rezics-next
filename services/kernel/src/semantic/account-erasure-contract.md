@@ -32,7 +32,12 @@ is `participants.semantic = { outcome: 'pending', retained: [] }` until actual a
 A direct account-authored Subject original can finish local enrollment in its own serializable commit.
 The first eligible deferred native capture checks the sealed Source set. It binds the executor's actual
 `subject.create` receipt, write basis, event zero, original Subject, Source commit, home, epoch and position.
-The transaction-local receipt key is only an address. The immutable `erasure_original` row
+The transaction-local receipt key is only an address. The receiving trigger starts at the exact
+home commit. Its first event supplies the Subject address, its write basis the actor. On that
+same transaction it verifies active placement, original receipt, sealed Source set, Subject,
+initial revision, mapping and home gate at their native keys. A missing or mismatched witness
+leaves the original on the expanded path. No actor or role is inferred from a caller's key.
+The immutable `erasure_original` row
 holds at most twelve native images with a common original, terminal and identity epoch. The creator
 owns separate actor and operator roles per record, and the basis has only its independent actor role.
 A sentinel excludes overflow. The receipt requires all these roles, no additional scalar delivery, and
