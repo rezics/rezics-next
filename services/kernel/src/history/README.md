@@ -63,6 +63,25 @@ outbox event as Semantic's owner test, and the sealed copies keep `command-recei
 
 Decision: `installNativeHistory` binds Semantic's typed record-source-set producer before installing the History capability. Test preloads and worker startup use that same explicit composition path.
 
+## Consumer receipt advancement
+
+- Touches: `core.history_event_consumer` keeps its per-row identity enrollment before any mutation, including
+  an attempted insert that conflicts. After insertion, the actual inserted rows supply the exact outbox
+  coordinates. Each affected account receives one family invalidation carrying its full count of new
+  associations. Conflicts add zero. Updates and deletes use the actual row pair so a moved consumer cannot
+  borrow a different receipt's prior state. A state change wakes pending preference work before invalidating
+  coverage. A coordinate-only update or deletion still invalidates coverage.
+- Bound: one reverse lookup per distinct inserted event, one per update or deletion. A lookup examines up
+  to 65 ordered roles and wakes at most 64. A fresh empty `access.erasure` observation excludes both effects
+  because every preference job references its account barrier and only erased accounts have History coverage.
+  The check never exempts identity enrollment. With barriers present the reverse lookup is planned against
+  current directory size, including on a connection first used with an empty directory. The Effects owner
+  keeps its 128-receipt admission limit and independent fresh and replay proofs.
+- Growth check: `test/history/growth-consumer-advancement.test.ts` covers empty and live barriers, repeated
+  consumers of the same event, multiple roles, conflict replay, address changes, rollback and unrelated
+  outbox history at 256, 1,024 and 4,096 keys in the same partition. A separate same-session check grows
+  the heap by 500 receipt locators after planning on three outbox roles and before statistics refresh.
+
 ## Zone receipts, outbox events and current closure boundary
 
 The delivered Zone producer cut is the native command receipts `zone.create`, `zone.configure`,
