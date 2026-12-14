@@ -461,7 +461,9 @@ async function receiverState(id: string) {
         JOIN semantic.catalogue_target t ON t.fingerprint=a.target_hash AND t.claimed_by=a.bootstrap AND NOT t.referenced
         WHERE (a.bootstrap,a.home,a.epoch,a.through_position,a.change_generation,a.reduction)=
           (b.bootstrap,h.source_home,h.source_epoch,n.position,h.last_change_generation,l.transaction_id)
-          AND a.target_hash=sha256(uuid_send($2::text::uuid)) AND a.source_position>=event.position) AS confirmed,
+          AND a.target_hash=sha256(uuid_send($2::text::uuid)) AND a.source_position>=event.position
+          AND (a.delete_token,a.source_position,a.visible_transaction,a.visible_position)=
+              (w.catalogue_delete_token,w.source_position,w.visible_transaction_id,w.visible_position)) AS confirmed,
       (SELECT count(*)::integer FROM semantic.catalogue_withdrawal a WHERE a.bootstrap=b.bootstrap) AS receipts,
       h.acknowledged_settlement IS NOT NULL AS settlement,
       (h.acknowledged_baseline=b.bootstrap AND h.baseline_bootstrap=b.bootstrap) AS pinned,
@@ -527,7 +529,15 @@ test('privacy reduction has no ordinary freshness grace for positive negative or
     expect(original.pinned).toBe(true);
   }
   await grantModeration();
-  await population.base.search!.indexing('paused');
+  const native = population.base.search!;
+  const interrupt = process.env.KERNEL_SEARCH_CATALOGUE_RESTART === '1';
+  if (interrupt) {
+    assert(original, 'Restart verification requires an enrolled catalogue receiver');
+    expect(native.workerKind).toBe('owned-child');
+  }
+  let killed = false;
+  let resumed: number;
+  await native.indexing('paused');
   try {
     status(
       await population.request(
@@ -555,11 +565,22 @@ test('privacy reduction has no ordinary freshness grace for positive negative or
       expect(paused.receipts).toBe(original.receipts);
       expect(paused.confirmed).toBe(false);
       expect(paused.visible).not.toBe(true);
+      if (interrupt) {
+        const exit = await native.crash();
+        killed = true;
+        expect(exit).toEqual({ code: null, signal: 'SIGKILL' });
+        expect(await receiverState(hidden)).toEqual(paused);
+      }
     }
   } finally {
-    await population.base.search!.indexing('running');
+    resumed = performance.now();
+    if (killed) {
+      const restarted = await native.restart();
+      expect(restarted.searchStarterInvocations).toBe(1);
+      expect(restarted.stopped).toBe(false);
+      console.info('Catalogue interruption', JSON.stringify({ restartMs: Math.round(performance.now() - resumed) }));
+    } else await native.indexing('running');
   }
-  const resumed = performance.now();
   await searchableWithin60Seconds(
     resumed,
     text,
@@ -600,6 +621,11 @@ test('privacy reduction has no ordinary freshness grace for positive negative or
     expect(state.exact).toBe(true);
     expect(state.acknowledged).toBe(state.applied);
     expect(performance.now() - resumed).toBeLessThanOrEqual(60_000);
+    // Exercise the clean generation even when keyword reads recovered before its ACK.
+    if (first.behind) {
+      const byName = subjects.slice(0, 2).map(({ id }) => id);
+      await searchableWithin60Seconds(resumed, text, positive, [...byName].sort(), { byName });
+    }
     // A new clean receiver may serve a new visit. It must never renew the old page.
     for (const [persona, cursor] of cursors) {
       const old = await population.request(persona, 'POST', '/v1/subjects:search', {
