@@ -2612,6 +2612,11 @@ keyword must still be public singletons. Compare restore lineage, home revisions
 latest editorial writes, selection and account state, the anchored Global link range
 and the complete standard Rating inputs, including absent rows. Check every original
 copy, the exact retained execution, erasure clock, writer revision and custody expiry.
+Apply [List coverage](../semantic/list-presentation.ts) at each Book's current editorial
+write position and epoch. Require a covering links checkpoint on every read and retain
+the complete present Global range. A later maintenance position in the same home
+does not identify a new Book revision. A missing or behind checkpoint takes the
+ordinary path, which can independently prove an unaffected event suffix.
 Only after that check can a page use its public bytes. Issue fresh signed cursors
 with the original issue time and a separate continuation credit. A continuation
 must authenticate the exact original state and recheck all originals. Only its

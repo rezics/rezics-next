@@ -24,7 +24,10 @@ export function publicBookInputs(ids: readonly string[], positions: readonly str
       FROM jsonb_to_recordset($1::jsonb) AS k(route integer,id uuid,position bigint)
     ), activation AS MATERIALIZED (${publicActivationSql}),
     inputs AS MATERIALIZED (
-      SELECT k.id,k.tag,point,selection.witness,identity_guard,latest
+      -- A List has no Detail session anchor. Compare the current link range,
+      -- title revision and the List owner's latest editorial write. Unrelated
+      -- maintenance can advance this home between two page disclosures.
+      SELECT k.id,k.tag,to_jsonb(point)-'position'-'covered' AS point,selection.witness,identity_guard,latest
       FROM required k CROSS JOIN LATERAL (${publicSubjectPointSql('k.route', 'k.id')}) point
       CROSS JOIN LATERAL (
         SELECT g.generation,g.closure_incarnation,o.closure_state,n.transaction_id,
@@ -88,8 +91,13 @@ export function publicBookInputs(ids: readonly string[], positions: readonly str
         AND NOT EXISTS (SELECT FROM semantic.acceptance_current v
             WHERE (v.route,v.subject_id,v.context_id)=(k.route,k.id,'${GLOBAL_SUBJECT_CONTEXT}'::uuid) AND verdict='reject')
         AND (k.tag OR (
-          point.type='schema:Book' AND point.covered AND selection.witness IS NOT NULL
-          AND latest.epoch=point.epoch AND latest.position<=k.position
+          point.type='schema:Book' AND selection.witness IS NOT NULL
+          AND latest.epoch=point.epoch AND latest.position<=k.position AND latest.position<=point.position::bigint
+          AND EXISTS (
+            SELECT FROM core.consumer_checkpoint c
+            WHERE (c.partition_no,c.consumer,c.epoch)=(k.route/16,'semantic_links',latest.epoch)
+              AND c.position>=latest.position
+          )
           AND NOT EXISTS (
             SELECT FROM (
               SELECT relation,target_subject_id,property FROM semantic.outbound_link
