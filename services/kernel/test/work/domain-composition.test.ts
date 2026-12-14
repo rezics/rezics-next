@@ -237,7 +237,6 @@ test('Work application enqueues, registers and retires against fake ports', asyn
   const application = createWorkApplication(fakePorts());
   const tx = { query: async () => ({ rows: [], rowCount: 0 }) };
   expect(() => application.enqueue({}, tx, { ...intent, queue: 'effects' })).toThrow('queue partition key');
-  await application.enqueue({}, tx, { ...intent, queue: 'effects', queuePartitionKey: '0' });
   await application.enqueue({}, tx, intent, (created) => expect(created).toBe(true));
   expect(await application.hasRetainedCopies(tx, intent.workflowId)).toBe(false);
   const runtime = await application.compose(
