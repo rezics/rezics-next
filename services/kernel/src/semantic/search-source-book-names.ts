@@ -28,6 +28,7 @@ type SelectedLanguage = {
 type NameRow = {
   id: string;
   route: number;
+  epoch: number | null;
   position: string | null;
   writeState: string | null;
   movedTo: string | null;
@@ -77,11 +78,17 @@ export function bookCandidateNames(
         for (const row of rows) {
           if (!wanted.delete(row.id) || routeOf(row.id) !== row.route) throw new Error('Unexpected Book candidate key');
           const partition = partitionOf(row.route);
-          if (row.position === null || row.writeState === null) throw new CommandUnavailableError('fenced', partition);
+          if (row.epoch === null || row.position === null || row.writeState === null)
+            throw new CommandUnavailableError('fenced', partition);
           if (row.writeState === 'moved') throw new CommandUnavailableError('moved', partition, row.movedTo);
           let snapshot = snapshots.get(partition);
           if (!snapshot) {
-            snapshot = { partition, position: BigInt(row.position), subjects: [] };
+            snapshot = {
+              partition,
+              position: BigInt(row.position),
+              ...(row.writeState === 'active' && { epoch: row.epoch }),
+              subjects: [],
+            };
             snapshots.set(partition, snapshot);
           }
           if (row.type === null) continue;

@@ -1,9 +1,9 @@
 WITH home AS MATERIALIZED (
-  SELECT position, write_state FROM core.partition WHERE partition_no=:partition_no::integer
+  SELECT epoch, position, write_state FROM core.partition WHERE partition_no=:partition_no::integer
 ), requested AS MATERIALIZED (
   SELECT :subject_id::uuid AS id, :route::integer AS route
 )
-SELECT i.id::text AS id,home.position::text AS position,home.write_state AS home,
+SELECT i.id::text AS id,home.epoch,home.position::text AS position,home.write_state AS home,
        s.type,s.visibility,s.security_revision::text AS revision,redirect.target::text AS redirect,
        COALESCE(state.ready,false) AS ready,
        EXISTS (SELECT 1 FROM semantic.search_selected sel
