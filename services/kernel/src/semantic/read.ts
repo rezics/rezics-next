@@ -128,6 +128,48 @@ export function withReadStatement<T>(
   );
 }
 
+/** Each public Detail observation materializes its own evidence in one
+ * native SELECT on the ordinary path. A cold release, redirect, changed home or
+ * dependent cover can need more evidence. Admit no second statement on
+ * this checkout. Discard the incomplete result and reopen the whole close
+ * on a fresh RR snapshot, under the same deadline. */
+export async function withBookDetailObservation<T>(
+  pool: Pool,
+  read: (client: PoolClient) => Promise<T>,
+  deadline: number,
+  expanded: (client: PoolClient) => Promise<T> = read,
+): Promise<T> {
+  const expand = () => withReadTransaction(pool, expanded, deadline, { batchTransactionSetup: true });
+  if (currentReadSnapshot(pool) || hasQueryAccounting(pool)) return expand();
+  const needsSnapshot = Symbol('expand Book observation');
+  const value = await withBoundedReadConnection(
+    pool,
+    deadline,
+    async (client): Promise<T | typeof needsSnapshot> => {
+      if (client.getTransactionStatus() !== 'I') {
+        client.release(true);
+        throw new AccessUnavailableError('overloaded');
+      }
+      const single = Object.create(client) as PoolClient;
+      let probes = 0;
+      single.query = ((...args: unknown[]) => {
+        if (++probes > 1) throw needsSnapshot;
+        return Reflect.apply(client.query, client, args);
+      }) as PoolClient['query'];
+      try {
+        const observed = await read(single);
+        return probes > 1 ? needsSnapshot : observed;
+      } catch (error) {
+        if (error === needsSnapshot) return needsSnapshot;
+        throw error;
+      }
+    },
+    readLifetimeOptions,
+  );
+  requireAccessDeadline(deadline);
+  return value === needsSnapshot ? expand() : value;
+}
+
 /** Run one fixed, parameter-free SELECT with a local timeout in one Simple Query exchange. */
 export function withStaticReadStatement<T>(
   pool: Pool,

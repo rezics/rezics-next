@@ -23,6 +23,7 @@ import type {
   CopyWorkSearchEvidencePort,
 } from './copy-work-reader-port.ts';
 import { prepareSubjectReadDecisions } from './eligibility.ts';
+import { chooseLabel } from './language.ts';
 import { fenceKey } from './fences.ts';
 import {
   bookListPublicationView,
@@ -163,10 +164,12 @@ async function prepareSummaryClose(
     lookahead,
     retainedSummary,
     onStaleCover,
+    detailLabels,
     prepared,
   }: {
     lookahead?: BookCardLookahead | undefined;
     retainedSummary?: SubjectSummaryBatchAuthorizer;
+    detailLabels?: Record<string, string> | null | undefined;
     onStaleCover?: ((original: string) => void) | undefined;
     prepared?: Promise<ReadDecisions>;
   } = {},
@@ -241,7 +244,18 @@ async function prepareSummaryClose(
       };
       // The home clock also advances for unrelated subjects. Both Detail and list
       // readers can prove the exact selections again inside this closing snapshot.
-      if (advanced(original)) changedBooks.push({ original, languages, label: summary.label, inputs: summaryInputs });
+      if (advanced(original)) {
+        if (
+          detailLabels &&
+          cards.length === 1 &&
+          !edition &&
+          summaryInputs.representatives?.length === 0 &&
+          summaryInputs.media === null &&
+          summaryInputs.reference === null
+        ) {
+          if (!isDeepStrictEqual(chooseLabel(detailLabels, languages), summary.label)) return false;
+        } else changedBooks.push({ original, languages, label: summary.label, inputs: summaryInputs });
+      }
       if (edition && advanced(edition)) changedEditions.push({ id: edition, media: summaryInputs.media });
     }
     allowed ??= await decideVisible();
@@ -304,6 +318,7 @@ export async function preparePublishedBookSummary(
     card: PublishedBookSummary,
     observedInputs: BookSummaryClosingObservation,
     observedDecide?: AnonymousSubjectDecision,
+    detailLabels?: Record<string, string> | null,
   ) => {
     if (
       card.original !== original ||
@@ -313,7 +328,7 @@ export async function preparePublishedBookSummary(
       !isDeepStrictEqual(card.languages, languages)
     )
       return;
-    const close = await prepareSummaryClose(deps, [card], { retainedSummary: decide });
+    const close = await prepareSummaryClose(deps, [card], { retainedSummary: decide, detailLabels });
     const native =
       card.summaryInputs.media === null && card.summaryInputs.reference === null ? observedDecide : undefined;
     return (await close(client, observedInputs, native)) ? card.summary : undefined;

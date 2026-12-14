@@ -1,11 +1,13 @@
 import type { PoolClient } from 'pg';
 import type { CommandTransaction } from '../command/command.ts';
-import { routeOf } from '../route/route.ts';
+import { partitionOf, routeOf } from '../route/route.ts';
 import { GLOBAL_SUBJECT_CONTEXT } from './contract/subject-values.ts';
 import { currentSemanticRecordSourceSet } from './record-source-set.ts';
 import { candidateFact, slotId, type Candidate, type GlobalPropertySlotReader } from './slots.ts';
 import { readsPrivateStatements, statementAudience } from './statement-disclosure.ts';
 import type { SubjectReadRow } from './subject-reading-application.ts';
+import type { SubjectDetailIdentity } from './eligibility.ts';
+import identity from './read-subject-identity.sql';
 import holder from './read-subject.sql';
 import hidden from './slots-read-hidden.sql';
 import preview from './subject-global-link-previews.sql';
@@ -40,7 +42,7 @@ export function createBookHolderRead<R extends { property: string }, P>(
     ...subject, ...audience, page_limit: '13', prove_native: 'true',
     properties: 'ARRAY(SELECT DISTINCT property FROM compact_links)',
   });
-  const sql = `SELECT request.ordinal,holder.*,
+  const select = `SELECT request.ordinal,holder.*,
     CASE WHEN holder.type='schema:Book' AND holder.revision=1 AND holder.security_revision='0'
       AND holder.has_global_properties AND NOT holder.has_members AND holder.redirect IS NULL
       AND holder.native_revision AND holder.fact_revision=1
@@ -76,10 +78,35 @@ export function createBookHolderRead<R extends { property: string }, P>(
           OR f.recorded_transaction_id<>birth.recorded_transaction_id
           OR (f.kind='statement' AND octet_length(f.body::text)>8192))
         AND NOT EXISTS (${withheld})
-    ) END AS compact
-  FROM jsonb_to_recordset($1::jsonb) AS request(ordinal integer, route integer, subject_id uuid)
-  CROSS JOIN LATERAL (${read}) holder
+    ) END AS compact`;
+  const scope = `CROSS JOIN LATERAL (${read}) holder
   ORDER BY request.ordinal,holder.slot_id,holder.log_seq`;
+  const input = 'jsonb_to_recordset($1::jsonb) AS request(ordinal integer, route integer, subject_id uuid)';
+  const sql = `${select} FROM ${input} ${scope}`;
+
+  // The ordinary public eligibility probe observed a visible Book at security
+  // revision zero. Prove that state and Link coverage again before entering
+  // the holder. Keep wide or edited objects on the general transaction path.
+  const singleSql = `WITH original AS MATERIALIZED (
+    SELECT request.*,to_jsonb(i) AS identity
+    FROM ${input} CROSS JOIN LATERAL (${bind(identity.sql, identity.params, {
+      ...subject,
+      partition_no: '$4',
+      link_consumer: '$5',
+      observe_global_heads: 'true',
+    })}) i
+    WHERE i.visibility='visible' AND i."securityRevision"='0' AND i.revision=1
+      AND i.redirect IS NULL AND i."anchorLinksCovered"
+      AND NOT EXISTS (SELECT 1 FROM semantic.fact f
+        WHERE (f.route,f.subject_id)=(request.route,request.subject_id) OFFSET 8)
+  ), packet AS MATERIALIZED (
+    ${select} FROM original request ${scope}
+  ), finished AS MATERIALIZED (
+    SELECT count(*) AS size,clock_timestamp()::text AS checked_at FROM packet
+  )
+  SELECT packet.*,original.identity,finished.checked_at FROM packet
+    JOIN original USING (ordinal) CROSS JOIN finished
+  WHERE finished.size>0 ORDER BY packet.slot_id,packet.log_seq`;
 
   type Packet = {
     slots: { slot: string; property: string | null; candidate: Candidate | null }[];
@@ -107,6 +134,44 @@ export function createBookHolderRead<R extends { property: string }, P>(
       if (compact) observations.set(member, { client, packet: compact });
     }
     return terms;
+  }
+
+  async function single(client: PoolClient, id: string, consumer: string) {
+    const route = routeOf(id);
+    if (route === null || readsPrivateStatements() || currentSemanticRecordSourceSet(client)) return;
+    const viewer = await statementAudience(client);
+    const { rows } = await client.query<
+      SubjectReadRow & {
+        ordinal: number;
+        compact: Packet | null;
+        identity: SubjectDetailIdentity;
+        checked_at: string;
+      }
+    >({
+      name: 'semantic_detail_single_holder_v1',
+      text: singleSql,
+      values: [
+        JSON.stringify([{ ordinal: 0, subject_id: id, route }]),
+        viewer.viewer_moderator,
+        viewer.viewer_account,
+        partitionOf(route),
+        consumer,
+      ],
+    });
+    const first = rows[0];
+    if (
+      !first ||
+      first.id !== id ||
+      first.type !== 'schema:Book' ||
+      first.has_members ||
+      first.security_revision !== '0' ||
+      first.revision !== 1 ||
+      (first.has_global_properties && !first.compact)
+    )
+      return;
+    const terms = rows.map(({ ordinal, compact, identity, checked_at, ...row }) => row);
+    if (first.compact) observations.set(terms, { client, packet: first.compact });
+    return { identity: first.identity, checkedAt: first.checked_at, terms };
   }
 
   function properties(
@@ -141,5 +206,5 @@ export function createBookHolderRead<R extends { property: string }, P>(
     }
     return { views, previews: expose(client, id, links) };
   }
-  return { sql, load, properties };
+  return { sql, load, properties, singleSql, single };
 }

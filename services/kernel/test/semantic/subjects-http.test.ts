@@ -20,7 +20,10 @@ import { bundledRelease } from '@rezics/definitions/bundled';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { activeRelease } from '../../src/semantic/definition-release-read.ts';
 import { linkProjection } from '../../src/semantic/links.ts';
-import { subjectDetailHolderBatchSql } from '../../src/semantic/subject-detail-primary-batch.ts';
+import {
+  subjectDetailHolderBatchSql,
+  subjectDetailSingleHolderSql,
+} from '../../src/semantic/subject-detail-primary-batch.ts';
 
 import { observeSql } from '../content/support/sql-observer.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
@@ -645,7 +648,8 @@ test('public Detail shares one normal permit and one current permission observat
     const rootSummary = trace.records.findIndex(
       ({ statement }) =>
         [readSummaries['~standard'].query.text, readLanguageSummaries['~standard'].query.text].includes(statement) ||
-        statement.includes('c.publication_release='),
+        statement.includes('c.publication_release=') ||
+        statement.includes('FROM selected WHERE labels IS NOT NULL'),
     );
     expect(rootSummary).toBeGreaterThanOrEqual(0);
     expect(rootSummary).toBeLessThan(trace.records.indexOf(packets[0]!));
@@ -706,9 +710,16 @@ test('public Detail shares one normal permit and one current permission observat
       expect(run.mock.calls.slice(first).filter(([lane]) => lane === 'normal')).toHaveLength(1);
       expect(decodeSession(tokens, 'anonymous', result.headers.get(SESSION_HEADER)!)).toHaveLength(1);
       const statements = trace.records.slice(firstStatement);
+      expect(statements.filter(({ statement }) => statement === subjectDetailSingleHolderSql)).toHaveLength(1);
       expect(
         statements.filter(({ statement }) => statement === readSubjectIdentity['~standard'].query.text),
-      ).toHaveLength(1);
+      ).toHaveLength(0);
+      expect(
+        statements.filter(
+          ({ statement, parameters }) =>
+            statement === anonymousPermission['~standard'].query.text && JSON.stringify(parameters).includes(id),
+        ),
+      ).toHaveLength(0);
       expect(
         statements.filter(({ statement }) => statement === readLinkCheckpoint['~standard'].query.text),
       ).toHaveLength(0);
@@ -789,7 +800,7 @@ test('public Detail shares one normal permit and one current permission observat
         expect(signedBody).not.toContain(hiddenId);
         expect(run.mock.calls.slice(signedStart).filter(([lane]) => lane === 'normal')).toHaveLength(1);
         const beforeWithdrawal = trace.records.length;
-        const afterHolder = trace.hold({ statement: subjectDetailHolderBatchSql }, 'after');
+        const afterHolder = trace.hold({ statement: subjectDetailSingleHolderSql }, 'after');
         const inFlight = app.handle(new Request(`http://kernel.test${path}`));
         try {
           await Promise.race([
@@ -799,9 +810,7 @@ test('public Detail shares one normal permit and one current permission observat
             }),
           ]);
           expect(
-            trace.records
-              .slice(beforeWithdrawal)
-              .some(({ statement }) => statement === readSubjectIdentity['~standard'].query.text),
+            trace.records.slice(beforeWithdrawal).some(({ statement }) => statement === subjectDetailSingleHolderSql),
           ).toBe(true);
           const result = await admin.query(
             "UPDATE semantic.subject SET visibility='hidden',security_revision=security_revision+1 WHERE (route,subject_id)=($1,$2)",
@@ -987,7 +996,7 @@ test('queued anonymous Detail shares one read while later arrivals observe a com
   });
   const trace = observeSql(pool);
   const identity = readSubjectIdentity['~standard'].query.text;
-  const afterIdentity = trace.hold({ statement: identity }, 'after');
+  const afterIdentity = trace.hold({ statement: subjectDetailSingleHolderSql }, 'after');
   const blocker = Promise.withResolvers<void>();
   const held = admission.run('normal', { deadline: Date.now() + 12_000 }, () => blocker.promise);
   const requests: Promise<Response>[] = [];
@@ -1016,14 +1025,20 @@ test('queued anonymous Detail shares one read while later arrivals observe a com
       ),
     ).not.toContain(id);
     expect(trace.records.filter(({ statement }) => statement === identity)).toHaveLength(0);
+    expect(trace.records.filter(({ statement }) => statement === subjectDetailSingleHolderSql)).toHaveLength(0);
     const waiting = request();
     await waitForQueue(2);
     expect((await request()).status).toBe(503);
 
     blocker.resolve();
-    await afterIdentity.entered;
+    await Promise.race([
+      afterIdentity.entered,
+      first.then(() => {
+        throw new Error('Detail completed before its authorized holder');
+      }),
+    ]);
     expect(admission.waitingNormal).toBe(0);
-    expect(trace.records.filter(({ statement }) => statement === identity)).toHaveLength(1);
+    expect(trace.records.filter(({ statement }) => statement === subjectDetailSingleHolderSql)).toHaveLength(1);
     const hidden = await admin.query(
       "UPDATE semantic.subject SET visibility='hidden', security_revision=security_revision+1 WHERE (route,subject_id)=($1,$2)",
       [routeOf(id), id],
@@ -1038,13 +1053,50 @@ test('queued anonymous Detail shares one read while later arrivals observe a com
     expect(await joined.text()).toBe(await original.text());
     for (const header of ['etag', 'cache-control', 'content-type', SESSION_HEADER])
       expect(joined.headers.get(header)).toBe(original.headers.get(header));
-    expect(trace.records.filter(({ statement }) => statement === identity)).toHaveLength(2);
+    expect(trace.records.filter(({ statement }) => statement === subjectDetailSingleHolderSql)).toHaveLength(1);
+    expect(trace.records.filter(({ statement }) => statement === identity)).toHaveLength(1);
     expect(admission.waiting).toBe(0);
     expect(admission.running.normal).toBe(0);
   } finally {
     blocker.resolve();
     afterIdentity.release();
     await Promise.allSettled([held, ...requests]);
+    await trace.close();
+  }
+});
+
+test('a visible Book cannot reuse a prepared public floor across a security revision', async () => {
+  const book = await createReadFixture({ labels: { en: 'Changed public eligibility' } });
+  const id = book.body.subject.id as string;
+  await catchUpLinks(id);
+  const trace = observeSql(pool);
+  const prepared = trace.hold({ statement: subjectDetailEligibilityClockSql() }, 'after');
+  const read = () => call('GET', `/v1/subjects/${id}`);
+  const initial = read();
+  try {
+    await Promise.race([
+      prepared.entered,
+      initial.then(() => {
+        throw new Error('Detail skipped public eligibility preparation');
+      }),
+    ]);
+    const changed = await admin.query(
+      'UPDATE semantic.subject SET security_revision=security_revision+1 WHERE (route,subject_id)=($1,$2)',
+      [routeOf(id), id],
+    );
+    expect(changed.rowCount).toBe(1);
+    prepared.release();
+    const stale = await initial;
+    expect(stale.response.status).toBe(404);
+    expect(stale.bytes).not.toContain('Changed public eligibility');
+    expect(trace.records.filter(({ statement }) => statement === subjectDetailSingleHolderSql)).toHaveLength(1);
+    const current = await read();
+    expect(current.response.status).toBe(200);
+    expect(current.body.subject.labels.en).toBe('Changed public eligibility');
+    expect(trace.records.filter(({ statement }) => statement === subjectDetailSingleHolderSql)).toHaveLength(1);
+  } finally {
+    prepared.release();
+    await initial.catch(() => {});
     await trace.close();
   }
 });

@@ -22,6 +22,7 @@ function perRequest(query: { sql: string; params: readonly string[] }) {
 const identities = `SELECT request.ordinal,identity.*
 FROM ${requests} CROSS JOIN LATERAL (${perRequest(readIdentity)}) identity`;
 export const subjectDetailHolderBatchSql = publicBookHolders.sql;
+export const subjectDetailSingleHolderSql = publicBookHolders.singleSql;
 
 type Read<T> = (
   client: PoolClient,

@@ -35,13 +35,8 @@ export function anonymousSubjectObservationSql(ids: string, deadline: string) {
     'live',clock_timestamp() < ${deadline}::timestamptz)`;
 }
 
-/** The unmetered anonymous formula has no principal, assignment, grant rows or explicit branch. */
-export function installAnonymousSubjectRead(
-  handle: ReadDecisions,
-  catalogue: PolicyCatalogue,
-  deadline: number,
-  databaseDeadline: string,
-) {
+/** Public Subject points and batches use the same native policy. */
+export function anonymousSubjectPolicy(catalogue: PolicyCatalogue) {
   const action = catalogue.actionByName['subject:read'];
   if (
     !action ||
@@ -50,7 +45,7 @@ export function installAnonymousSubjectRead(
     !action.resourceTypes.includes('semantic.subject')
   )
     return;
-  const allowed = (publicFloor: boolean) =>
+  return (publicFloor: boolean) =>
     decidePolicy(
       catalogue,
       {
@@ -72,6 +67,17 @@ export function installAnonymousSubjectRead(
         global: { denial: null, actor: noGlobalGrants },
       },
     ).decision === 'allow';
+}
+
+/** The unmetered anonymous formula has no principal, assignment, grant rows or explicit branch. */
+export function installAnonymousSubjectRead(
+  handle: ReadDecisions,
+  catalogue: PolicyCatalogue,
+  deadline: number,
+  databaseDeadline: string,
+) {
+  const allowed = anonymousSubjectPolicy(catalogue);
+  if (!allowed) return;
   let byVisibility: Readonly<{ visible: boolean; hidden: boolean }> | undefined;
   installed.set(handle, {
     async read(client, load, close) {
