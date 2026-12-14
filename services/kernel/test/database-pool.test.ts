@@ -4,7 +4,7 @@ import { createPool, NestedPoolCheckoutError, withConnection } from '../src/data
 import { newId } from '../src/route/route.ts';
 import { configureTestReceiptKeys, testReceiptKeysEnv } from './support/receipt-keys.ts';
 import { configuredReceiptKeys } from '../src/command/receipt-key.ts';
-import { fillPool } from '../src/database/http-pool.ts';
+import { fillPool, httpWriteSessions } from '../src/database/http-pool.ts';
 import { createApp } from '../src/http/app.ts';
 import { withIndependentReadSnapshots, withReadTransaction, withRequestDeadline } from '../src/semantic/read.ts';
 import { AccessUnavailableError } from '../src/access/unavailable.ts';
@@ -97,6 +97,7 @@ test('a started server fills its pool before serving and retains every connectio
 
 test('isolated HTTP sessions follow mounted work through bearer verification, queueing and shutdown', async () => {
   const pool = createPool(databaseUrl!, { httpPolicy: 'separate', max: 4, min: 4, connectionTimeoutMillis: 5000 });
+  expect(httpWriteSessions(pool)).toBe(1);
   configureTestReceiptKeys(pool);
   const seen = { opened: 0, removed: 0, acquired: 0, released: 0 };
   pool.on('connect', () => seen.opened++);
@@ -182,6 +183,7 @@ test('isolated HTTP sessions follow mounted work through bearer verification, qu
 
 test('serialized writers leave a pool slot for other targets and continue after a failed writer', async () => {
   const pool = createPool(databaseUrl!, { max: 2 });
+  expect(httpWriteSessions(pool)).toBeUndefined();
   const acquired = Promise.withResolvers<void>();
   const finish = Promise.withResolvers<void>();
   const failure = new Error('writer failed');

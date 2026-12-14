@@ -7,7 +7,7 @@ const later = () => ({ deadline: Date.now() + 5000 });
 test('conflicted Book writers wait before checkout, release aborted slots and grow again after clean commits', async () => {
   const admission = new Admission({ permits: 8, reserved: 1, queue: 12 });
   const birth = (work: (conflict: () => void) => Promise<void>, context: JobContext = later()) =>
-    runSubjectCreation(admission, context, 'schema:Book', async (_, conflict) => {
+    runSubjectCreation(admission, context, 'schema:Book', undefined, async (_, conflict) => {
       await work(conflict);
       return { replayed: false };
     });
@@ -45,7 +45,7 @@ test('conflicted Book writers wait before checkout, release aborted slots and gr
   await expect(birth(async () => {})).rejects.toMatchObject({ code: 'overloaded' });
   expect(admission.waitingNormal).toBe(6);
   expect(admission.running.normal).toBe(1);
-  await runSubjectCreation(admission, later(), 'schema:Person', async () => ({ replayed: false }));
+  await runSubjectCreation(admission, later(), 'schema:Person', undefined, async () => ({ replayed: false }));
   await admission.run('normal', later(), () => expect(started).toEqual([0]));
   first.open();
   await Promise.all([hold, ...waiting]);
@@ -58,6 +58,35 @@ test('conflicted Book writers wait before checkout, release aborted slots and gr
   expect(admission.waiting).toBe(0);
   expect(admission.running.normal).toBe(0);
 });
+test('clean Book commits never move a dedicated pool backlog into normal permits', async () => {
+  const admission = new Admission({ permits: 8, reserved: 1, queue: 16 });
+  const first = gate();
+  const start = (wait: Promise<void>) =>
+    runSubjectCreation(admission, later(), 'schema:Book', 2, async () => {
+      await wait;
+      return { replayed: false };
+    });
+  // Eight clean commits with demand waiting would otherwise widen to three.
+  const ready = Array.from({ length: 8 }, () => start(first.opened));
+  expect(admission.running.normal).toBe(2);
+  expect(admission.waitingNormal).toBe(6);
+  first.open();
+  await Promise.all(ready);
+  const next = gate();
+  const requests = Array.from({ length: 4 }, () => start(next.opened));
+  try {
+    await admission.run('normal', later(), () => {
+      expect(admission.running.normal).toBe(3);
+      expect(admission.waitingNormal).toBe(2);
+    });
+  } finally {
+    next.open();
+    await Promise.all(requests);
+  }
+  expect(admission.waiting).toBe(0);
+  expect(admission.running.normal).toBe(0);
+});
+
 function gate() {
   let open!: () => void;
   const opened = new Promise<void>((resolve) => (open = resolve));

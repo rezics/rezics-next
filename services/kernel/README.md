@@ -307,6 +307,13 @@ The mounted operation selects its queue before bearer verification. Each queue o
 checkout timeout even when another queue has idle sessions. [The logical pool](src/database/http-pool.ts)
 warms all sessions and reports aggregate counts. Health stays separate.
 
+In separate mode the [Book writer queue](src/semantic/http/create-admission.ts)
+limits active originals to the number of dedicated write sessions on this listener.
+Clean commits still allow recovery after a burst of conflicts. Additional writers
+wait in the existing bounded queue before taking a Normal permit. The limit creates
+no claim on a particular connection. Other operations keep their own deadlines
+and can still need the same write pool.
+
 On Linux, set `KERNEL_HTTP_WORKERS` to 2 through 8 to run direct HTTP listeners on one address in separate Bun
 worker isolates. The default is one listener. In a group the [CLI](src/server.ts) reads only the listener
 address and budgets. Each serving isolate validates the full configuration and loads the [HTTP host](src/server-host.ts)

@@ -50,6 +50,7 @@ import { EditorialConflictError, SubjectNotFoundError } from '../contract/subjec
 import { PageCursorError } from '../page.ts';
 import type { Pool } from 'pg';
 import { withBoundedReadConnection, withBoundedReadOnlyTransaction } from '../../database/pool.ts';
+import { httpWriteSessions } from '../../database/http-pool.ts';
 import { isRelationProperty, relationSlotForApi, SubjectInputError } from '../item.ts';
 import { createSubject, SubjectAccessDeniedError, subjectTarget } from '../subject.ts';
 import { DATA_TYPES, type DataType, type Release } from '@rezics/definitions';
@@ -768,6 +769,7 @@ function subjectRoutes(
   { pool, routeKey, tokens, access, clock, viewerActionBindings, reading }: SubjectRouteDependencies,
 ) {
   const subjectReading = reading ?? nativeSubjectReadingApplication();
+  const writeSlots = httpWriteSessions(pool);
   const pendingDetails = isInstalledSubjectReadingApplication(subjectReading) ? new PendingSubjectDetails() : undefined;
 
   const bookPages = new WeakMap<Access, PublicBookDetails>();
@@ -924,7 +926,7 @@ function subjectRoutes(
       },
       async ({ body, headers, actor, request, runWritePreflight, admission, job, session, set }) => {
         try {
-          const result = await runSubjectCreation(admission, job, body.type, async (permit, conflict) => {
+          const result = await runSubjectCreation(admission, job, body.type, writeSlots, async (permit, conflict) => {
             await runWritePreflight(request);
             if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
             const account: AccountActor = actor;

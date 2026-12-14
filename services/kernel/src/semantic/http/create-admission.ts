@@ -15,13 +15,20 @@ class Writers {
   private readonly queue = new Set<Waiter>();
   private active = 0;
   private limit: number;
+  private readonly ceiling: number;
   private generation = 0;
   private completed = 0;
   private conflicts = 0;
   private constrained = false;
 
-  constructor(private readonly admission: Admission) {
-    this.limit = Math.min(2, admission.normalConcurrency);
+  constructor(
+    private readonly admission: Admission,
+    sessions: number | undefined,
+  ) {
+    // A clean commit is evidence about conflicts, not available backends.
+    // Keep excess originals ahead of Normal when their lane is full.
+    this.ceiling = Math.min(admission.normalConcurrency, sessions ?? admission.normalConcurrency);
+    this.limit = Math.min(2, this.ceiling);
   }
 
   private enter(context: JobContext) {
@@ -74,8 +81,7 @@ class Writers {
     const width = this.limit;
     if (this.completed + this.conflicts < Math.max(8, 2 * width)) return;
     if (this.conflicts * 2 > this.completed) this.limit = Math.max(1, Math.floor(width / 2));
-    else if (this.constrained && this.conflicts * 4 <= this.completed)
-      this.limit = Math.min(this.admission.normalConcurrency, width + 1);
+    else if (this.constrained && this.conflicts * 4 <= this.completed) this.limit = Math.min(this.ceiling, width + 1);
     this.generation++;
     this.completed = this.conflicts = 0;
     this.constrained = this.queue.size !== 0;
@@ -112,10 +118,11 @@ export function runSubjectCreation<T extends { replayed: boolean }>(
   admission: Admission,
   context: JobContext,
   type: string,
+  sessions: number | undefined,
   execute: Execute<T>,
 ): Promise<T> {
   if (type !== 'schema:Book') return admission.run('normal', context, (permit) => execute(permit, quiet));
   let lane = writers.get(admission);
-  if (!lane) writers.set(admission, (lane = new Writers(admission)));
+  if (!lane) writers.set(admission, (lane = new Writers(admission, sessions)));
   return lane.run(context, execute);
 }

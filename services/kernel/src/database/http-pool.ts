@@ -50,6 +50,11 @@ export function createSeparateHttpPool(options: PoolConfig & { max: number }): P
   return pool;
 }
 
+/** Only a separate pool promises dedicated write sessions on this listener. */
+export function httpWriteSessions(pool: Pool): number | undefined {
+  return splits.get(pool)?.pools.write.options.max;
+}
+
 /** Elysia resolves the mounted operation inside dispatch. Bind a new cell for
  * each invocation before its first await so concurrent siblings never share it. */
 export function httpPoolRequests(pool: Pool) {
