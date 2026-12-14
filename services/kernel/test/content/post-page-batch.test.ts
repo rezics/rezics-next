@@ -15,6 +15,7 @@ import chain from '../../src/content/read-chain.sql';
 import posts from '../../src/content/read-post-batch.sql';
 import range from '../../src/content/page-posts.sql';
 import discussionHeads from '../../src/content/read-discussion-heads.sql';
+import erasurePost from '../../src/content/read-first-erasure-post.sql';
 import revisions from '../../src/content/read-revision-batch.sql';
 import { createReactionRelayBase, type ReactionRelayBase } from './reaction-relay-convergence-fixture.ts';
 import { seedResourceDenial } from './support/disclosure-fixtures.ts';
@@ -206,15 +207,25 @@ test('a reply page rechecks its off-page ancestors and exact buyer evidence befo
           statement === chain.sql && parameters[chain.params.indexOf('include_body')] === true,
       );
       expect(openings.map((row) => row.parameters[chain.params.indexOf('id')])).toEqual([revisionId]);
-      // Each half opens the Thread and reopens it across author erasure. The
-      // fully authorized interval must also close it without a third point read.
+      // Each half discloses the opening before private admission. Only the
+      // independently reopened set can close it afterwards on this path.
       const linked = listing.records.filter(
         ({ statement, parameters }) =>
           statement === chain.sql &&
           parameters[chain.params.indexOf('kind')] === 'thread_post' &&
           parameters[chain.params.indexOf('id')] === openingId,
       );
-      expect(linked).toHaveLength(4);
+      expect(linked).toHaveLength(2);
+      const erasures = listing.records.filter(({ statement }) => statement === erasurePost.sql);
+      const points = listing.records.filter(({ statement }) => statement.startsWith('SELECT 1 FROM content.thread_watch'));
+      expect(erasures).toHaveLength(2);
+      expect(points).toHaveLength(2);
+      const order = [
+        linked[0]!, erasures[0]!, heads[0]!, heads[1]!, points[0]!,
+        linked[1]!, points[1]!, erasures[1]!, heads[2]!, heads[3]!,
+      ].map((record) => listing.records.indexOf(record));
+      expect(order).toEqual([...order].sort((a, b) => a - b));
+      expect(result.value?.authorErasure).toEqual({ authorId: world.other.accountId, mayErase: false });
       // Eligibility may use a matched row only inside the checkout that
       // reopened it. Neither side of hydration should select that row twice.
       for (const current of [...linked, heads[1]!, heads[3]!]) {
@@ -303,7 +314,14 @@ test('a reply page rechecks its off-page ancestors and exact buyer evidence befo
     }
     // Neither a new revision nor withdrawn eligibility may return an old
     // document or its personal controls under the original reply key.
-    for (const change of ['member deletion', 'guest deletion', 'member denial', 'member edit', 'thread denial']) {
+    for (const change of [
+      'member deletion',
+      'guest deletion',
+      'member denial',
+      'member edit',
+      'thread denial',
+      'opening denial',
+    ]) {
       const signed = change !== 'guest deletion';
       const replacement = fromPlainText('Replacement reply');
       const separate = await world.createThread(world.mainBoardId, 'Withdraw while reading');
@@ -313,9 +331,12 @@ test('a reply page rechecks its off-page ancestors and exact buyer evidence befo
         { body: fromPlainText('Temporary reply'), subjectIds: [], licence: 'CC0-1.0' },
       );
       const observation = observeSql(pool);
-      // Revoke the Thread after selection but before the new interval snapshot.
+      // Losing just the opening during the second erasure probe leaves a
+      // readable reply. A partial set must still lose the enclosing Thread.
       const paused = observation.hold(
-        { statement: change === 'thread denial' ? discussionHeads.sql : counts.sql },
+        change === 'opening denial'
+          ? { statement: erasurePost.sql, occurrence: 2 }
+          : { statement: change === 'thread denial' ? discussionHeads.sql : counts.sql },
         'after',
       );
       const pending = world.call('GET', `/v1/threads/${separate.threadId}/reading-page`, signed ? member : {});
@@ -323,11 +344,13 @@ test('a reply page rechecks its off-page ancestors and exact buyer evidence befo
         await Promise.race([
           paused.entered,
           pending.then(() => {
-            throw new Error('The page completed before the count read');
+            throw new Error(`The page completed before ${change}`);
           }),
         ]);
         if (change === 'thread denial')
           await seedResourceDenial(pool, routeOf(post.id)!, separate.threadId, world.other.accountId, ['thread:read']);
+        else if (change === 'opening denial')
+          await seedResourceDenial(pool, separate.postRoute, separate.postId, world.other.accountId, ['post:read']);
         else if (change === 'member denial')
           await seedResourceDenial(pool, routeOf(post.id)!, post.id, world.other.accountId, ['post:read']);
         else if (change === 'member edit')
@@ -343,8 +366,12 @@ test('a reply page rechecks its off-page ancestors and exact buyer evidence befo
         await observation.close();
       }
       const withdrawn = await pending;
-      expect(withdrawn.response.status, withdrawn.text).toBe(change === 'thread denial' ? 404 : 503);
-      if (change !== 'thread denial') expect(withdrawn.value?.code).toBe('dependency_unavailable');
+      const concealed = change === 'thread denial' || change === 'opening denial';
+      expect(withdrawn.response.status, withdrawn.text).toBe(concealed ? 404 : 503);
+      if (!concealed) expect(withdrawn.value?.code).toBe('dependency_unavailable');
+      expect(withdrawn.value).not.toHaveProperty('thread');
+      expect(withdrawn.value).not.toHaveProperty('authorErasure');
+      expect(withdrawn.value).not.toHaveProperty('watch');
       expect(withdrawn.value).not.toHaveProperty('replies');
       expect(withdrawn.text).not.toContain('Temporary reply');
       expect(withdrawn.text).not.toContain(post.id);

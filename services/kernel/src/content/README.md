@@ -5095,13 +5095,11 @@ and 20 replies). The opening's post reaction remains distinct from the thread re
 summary gives context. Reply eligibility comes only from the mounted parent-thread action, and the command remains
 authoritative for admission. Author review citation retains the existing disclosed `readThread` value.
 
-Only the mounted page places the native [Watch point](watch.ts) directly after a Thread disclosure it already
-needs. For a signed reader, close the first selected page's Thread and complete the synchronous envelope bounds
-before querying that reader's exact edge. After hydration, open the same Thread afresh and probe the edge again
-before selecting Posts and closing the Thread one last time. Keep the anchor of the last successful disclosure
-paired with a point. Either edge failure or a changed value makes Watch retryable. A lost Thread still conceals
-the page. Charge up to two viewer-home seeks. Guests issue none. The standalone Watch read and selected-card
-paths retain their own authority checks.
+The mounted signed page closes the first interval and checks envelope bounds before the first
+[Watch point](watch.ts). After hydration, probe the edge directly after fresh Thread disclosure,
+before the last interval closes. Keep the last successful point's Thread anchor. An edge failure
+or change makes Watch retryable. A lost Thread conceals the page. Charge up to two viewer-home
+seeks, none for guests. Standalone Watch and selected cards retain independent checks.
 
 The page reads personal choices independently of public totals. A successful signed-in slot read supplies
 `viewerReaction` on each available target. A kind records the reader's choice and `null` confirms no choice.
@@ -5243,11 +5241,12 @@ Block ineligible subtrees. Fail closed. Purchases never grant ancestors or Threa
 
 For direct members read the range and [heads](read-discussion-heads.sql) on one snapshot.
 Reopen after Access preparation. Read revisions and restrictions together without bodies.
-Use those rows for eligibility only on this checkout. Check erasure, policy and Thread before and
-after hydration. Only an exact uncited opening with unchanged chain, place, home epochs and full
-order without refill or enrichment can close in the Post snapshot. Decide all Posts then the Thread
-before bytes. Recheck Realm. Else close separately. Keep individual survivor
-checks for lists, delegation, barriers and other compositions.
+Use those rows for eligibility only on this checkout. On each side of hydration disclose the
+Thread, then probe author erasure before the range. Only an exact uncited published opening
+with unchanged chain, place, home epochs and complete order without refill or enrichment can
+close in the Post snapshot. Decide all Posts then the Thread before bytes. Recheck Realm
+independently around each disclosure. Otherwise close separately. Keep list, delegation,
+barrier and other compositions' individual checks.
 
 Retain at most 21 decoded unrestricted published uncited documents per member request. Match chain,
 revision, epoch and [SHA-256](../../db/content/schema.sql) after fresh authorization. Rebuild metadata.
@@ -5284,7 +5283,7 @@ run separately.
   (partition and account) and one [Access decision](../access/README.md#read-decisions-prepare)
   over at most 100 Posts per phase. An unchanged, uncited signed opening with 20 unrestricted
   replies uses two decisions including the opening, no Commerce probes, one opening body,
-  four point reopens across two erasure checks and one batch of 20 reply bodies. Its two range seeks
+  two point reopens, two erasure checks and one batch of 20 reply bodies. Its two range seeks
   and four metadata sets require four Thread snapshots. The sets read 84 selected heads and check
   their restrictions once each. Charge any off-page ancestors separately. A full continuation
   loads its own opening and 20 replies. Charge fallback metadata, exact reads and buyer facts.

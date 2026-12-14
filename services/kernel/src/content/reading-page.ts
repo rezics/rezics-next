@@ -1670,8 +1670,8 @@ export async function readContentReadingPage(
       : undefined;
   const finalThread = await open();
   if (finalThread.value.firstPost.availability === 'withheld') throw new ContentNotFoundError();
-  // The fresh open includes author erasure admission. Probe again before the
-  // last Post selection, whose independent Thread close still gates the response.
+  // Probe directly after fresh disclosure. A signed opening can perform
+  // erasure admission next, before the Post selection closes the Thread.
   if (actor.kind === 'account' && watch.state === 'current') {
     try {
       if ((await readOwnWatch(finalThread.anchor)) !== watch.watching)

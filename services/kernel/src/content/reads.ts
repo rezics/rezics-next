@@ -1920,6 +1920,8 @@ export async function readRealmRecentActionEvidence(
 /** A first-page selection may reuse its own authorized opening chain. The
  * selected Post still needs a separate buyer decision on both fresh reads. */
 type OpeningEntry = {
+  owner: 'reading-page' | 'list';
+  admit?: () => Promise<void>;
   read?: (beforeEnrichment: boolean) => Promise<Anchored<PostEntry | null>>;
   // Original identities only. Never carry a permission result into the interval.
   source?: Readonly<{ epoch: number; realmEpoch: number | undefined; witness: string }>;
@@ -2286,13 +2288,44 @@ async function disclose(
       firstPost: item,
     };
   };
+  const first = initial?.posts[0];
+  const openingSource =
+    openingEntry?.owner === 'reading-page' &&
+    threadDetail &&
+    publication &&
+    context.actor.kind === 'account' &&
+    context.actor.requestedBy === null &&
+    readingPagePlans.getStore()?.context === context &&
+    !dependencies.disclosureBarrier &&
+    !dependencies.pageDisclosureBarrier &&
+    initial?.posts.length === 1 &&
+    first?.id === initial.thread.first_post_id &&
+    first?.parent_id === null
+      ? { epoch: observed.anchor.epoch, realmEpoch: publication.anchors[0]?.epoch, witness: fingerprint(initial)! }
+      : undefined;
   const disclosed = await withReadChecks(async (checks) => {
     await dependencies.disclosureBarrier?.({ threadId, ...(postId === undefined ? {} : { postId }) });
     let current = await snapshot(dependencies, threadId, context, (client) =>
       discloseCurrent(client, checks, observeBodyBytes !== undefined),
     );
-    // Admission consults independent anchors only after ordinary disclosure releases its connections.
-    if (beforeFinal && current.value) {
+    // The composer always selects and closes its interval before exposing the
+    // Thread. Place private admission inside that fence. A partial set must
+    // still close the original opening separately through finishRoot.
+    if (
+      beforeFinal &&
+      openingEntry &&
+      openingSource &&
+      memberOpening &&
+      initial?.revision?.availability === 'available' &&
+      !initial.revision.vote_citation &&
+      current.anchor.epoch === openingSource.epoch &&
+      current.value &&
+      'firstPost' in current.value &&
+      current.value.firstPost.availability === 'available' &&
+      readCitationDisclosure(current.value) === 'absent'
+    ) {
+      openingEntry.admit = beforeFinal;
+    } else if (beforeFinal && current.value) {
       if (!(await publication!.recheck())) return { ...current, value: null };
       await beforeFinal();
       const scope = currentRealmDisclosureScope();
@@ -2338,30 +2371,15 @@ async function disclose(
       }, selected),
     );
   retainCurrent?.((qualify) => finish(qualify));
-  const first = initial?.posts[0];
   if (
     openingEntry &&
-    threadDetail &&
-    publication &&
+    openingSource &&
     disclosed.value &&
     'firstPost' in disclosed.value &&
     readCitationDisclosure(disclosed.value) === 'absent' &&
-    context.actor.kind === 'account' &&
-    context.actor.requestedBy === null &&
-    readingPagePlans.getStore()?.context === context &&
-    !dependencies.disclosureBarrier &&
-    !dependencies.pageDisclosureBarrier &&
-    initial?.posts.length === 1 &&
-    first?.id === initial.thread.first_post_id &&
-    first?.parent_id === null &&
-    observed.anchor.epoch === disclosed.anchor.epoch
-  ) {
-    openingEntry.source = {
-      epoch: observed.anchor.epoch,
-      realmEpoch: publication.anchors[0]?.epoch,
-      witness: fingerprint(initial)!,
-    };
-  }
+    openingSource.epoch === disclosed.anchor.epoch
+  )
+    openingEntry.source = openingSource;
   if (
     openingEntry &&
     disclosed.value &&
@@ -3855,7 +3873,7 @@ async function preparePostSelection(
 ) {
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new RangeError('Page limit must be 1 to 100');
   let finishRoot!: Parameters<RetainContentRead<ThreadView>>[0];
-  const openingEntry: OpeningEntry = {};
+  const openingEntry: OpeningEntry = { owner };
   const observed = await observeThreadRoot(
     dependencies,
     threadId,
@@ -3869,10 +3887,12 @@ async function preparePostSelection(
   const root = { value: observed.value, anchor: observed.anchor };
   return {
     ...root,
-    posts: (beforeFinal?: PostPageEnrichment) =>
-      withPostListing(dependencies.pool, () =>
+    posts: async (beforeFinal?: PostPageEnrichment) => {
+      if (openingEntry.admit) await openingEntry.admit();
+      return withPostListing(dependencies.pool, () =>
         list(dependencies, threadId, context, cursor, limit, root, finishRoot, owner, beforeFinal, openingEntry),
-      ),
+      );
+    },
   };
 }
 
