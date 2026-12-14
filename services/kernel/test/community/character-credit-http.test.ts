@@ -5,6 +5,8 @@ import globalRanges from '../../src/semantic/global-inbound-links-by-property.sq
 import emptyPeers from '../../src/semantic/global-empty-inverse-peers.sql';
 import { SESSION_HEADER } from '../../src/http/request.ts';
 import { actorOf } from '../../src/request/access.ts';
+import { partitionOf, routeOf } from '../../src/route/route.ts';
+import { encodeSession } from '../../src/tokens/session.ts';
 import { closePublicInverseVisit } from '../../src/semantic/public-inverse.ts';
 import readPending from '../../src/semantic/merge-read-projection-pending.sql';
 import readIdentities from '../../src/semantic/read-related-identities.sql';
@@ -105,7 +107,7 @@ test('readers browse a Character’s linked works in both directions and immedia
             calls.filter(
               ({ statement }) => statement === globalRanges.sql || statement === globalRanges['~standard'].query.text,
             ),
-          ).toHaveLength(2);
+          ).toHaveLength(1);
           const statements = observer.records.slice(offset, pageOffset);
           samples.push([
             linked - start,
@@ -199,6 +201,105 @@ test('readers browse a Character’s linked works in both directions and immedia
   }
 }, 180_000);
 
+test('a paged author credit proves different-sized empty lists only with the observed Subject home', async () => {
+  const driver = await createCommunityDriver();
+  const { system, kernel } = communityFixtureRuntime();
+  const { subjectOwner, subject } = await driver.provision();
+  const { authorId: id } = subject;
+  await bootstrapProfile(system.database.pool, platformProfile());
+  await characterRequest(
+    driver,
+    {
+      actor: subjectOwner,
+      method: 'POST',
+      path: '/v1/subjects',
+      body: {
+        type: 'schema:Book',
+        labels: { en: 'A second work by the same author' },
+        statements: { 'schema:author': [{ property: { id: 'schema:author' }, value: { type: 'value', content: id } }] },
+      },
+    },
+    201,
+  );
+  await settleJourneyEffects();
+  const session = { ring: system.tokenKeys, scope: 'anonymous' };
+  // A token for an unused partition could stall the ordinary projection wait.
+  // Select a real covered checkpoint to isolate only the Subject-home mismatch.
+  const {
+    rows: [foreign],
+  } = await system.database.pool.query<{ partition: number; epoch: number; position: string }>(
+    `SELECT p.partition_no AS partition, p.epoch, c.position::text FROM core.consumer_checkpoint c
+     JOIN core.partition p USING (partition_no)
+     WHERE c.consumer='semantic_links' AND c.position>0 AND p.partition_no<>$1 AND p.write_state='active'
+     ORDER BY p.partition_no LIMIT 1`,
+    [partitionOf(routeOf(id)!)],
+  );
+  if (!foreign) throw new Error('Missing covered foreign home');
+  const reads = {
+    side: { kind: 'links', id, property: 'rezics:sideStoryOf', limit: 24 },
+    works: { kind: 'links', id, property: 'schema:author', limit: 1 },
+    version: { kind: 'links', id, property: 'rezics:alternativeVersion', limit: 3 },
+  } as const;
+  for (const otherHome of [false, true]) {
+    const incoming = new Request('https://content.test/v1/pages:read');
+    const budget = new PageReadBudget();
+    const visit = publicInverseVisit(id, { kind: 'anonymous' }, incoming);
+    const calls: string[] = [];
+    const nativePeers = new Map<string, unknown>();
+    const page = await readPage({
+      incoming,
+      session,
+      budget,
+      reads,
+      inverse: { visit, unlikely: (property) => property !== 'schema:author' },
+      async dispatch(request) {
+        const property = new URL(request.url).searchParams.get('property')!;
+        calls.push(property);
+        const response = await kernel.handle(request);
+        if (property !== 'schema:author') nativePeers.set(property, await response.clone().json());
+        if (otherHome && property === 'schema:author')
+          response.headers.set(
+            SESSION_HEADER,
+            encodeSession(session.ring, session.scope, [
+              { partition: foreign.partition, epoch: foreign.epoch, position: BigInt(foreign.position) },
+            ]),
+          );
+        return response;
+      },
+    });
+    expect(calls[0]).toBe('schema:author');
+    expect(calls).toHaveLength(otherHome ? 3 : 1);
+    expect(budget.reads).toBe(3);
+    expect(budget.cost).toBe(28);
+    expect(page.results.works!.body).toMatchObject({ links: [expect.any(Object)], next: expect.any(String) });
+    expect(nativePeers.size).toBe(otherHome ? 2 : 0);
+    for (const key of ['side', 'version'] as const) {
+      const item = page.results[key]!;
+      expect(item.status).toBe(200);
+      expect(item.body).toMatchObject({ links: [], next: null });
+      // A fallback must preserve the native freshness even if the receiver is still behind.
+      if (otherHome) expect(item.body).toEqual(nativePeers.get(reads[key].property));
+      else
+        expect(item.body).toEqual({
+          links: [],
+          next: null,
+          freshness: { consistency: 'eventual', target_seconds: 10, caught_up: true },
+        });
+    }
+    expect(visit.complete()).toBe(otherHome);
+    const guard = new Request(incoming);
+    guard.headers.set(SESSION_HEADER, page.session!);
+    const closed = await readPage({
+      incoming: guard,
+      session,
+      reads: { guard: { kind: 'subject', id } },
+      dispatch: (native) => visit.dispatch(native, async (bound) => kernel.handle(bound)),
+    });
+    expect(closed.results.guard!.status).toBe(200);
+    expect(visit.complete()).toBeTrue();
+  }
+}, 180_000);
+
 test('each property needs its own native Global proof and the page still needs a fresh closing reader', async () => {
   const driver = await createCommunityDriver();
   const { system, kernel, observer } = communityFixtureRuntime();
@@ -240,12 +341,13 @@ test('each property needs its own native Global proof and the page still needs a
         return kernel.handle(mode === 'unbound' ? new Request(native) : native);
       },
     });
-    const grouped = ['empty', 'detached', 'changed'].includes(mode);
-    expect(calls).toHaveLength(grouped ? 1 : 4);
+    const grouped = ['empty', 'populated', 'detached', 'changed'].includes(mode);
+    if (mode === 'populated') expect(calls).toEqual([names[0]!, 'schema:character']);
+    else expect(calls).toHaveLength(grouped ? 1 : 4);
     const probes = observer.records
       .slice(offset)
       .filter(({ statement }) => statement === emptyPeers.sql || statement === emptyPeers['~standard'].query.text);
-    expect(probes).toHaveLength(grouped || mode === 'populated' ? 1 : 0);
+    expect(probes).toHaveLength(grouped ? 1 : 0);
     expect(budget.reads).toBe(4);
     expect(budget.cost).toBe(48);
     expect(page.results.alias).toBe(page.results.g0);
@@ -256,12 +358,14 @@ test('each property needs its own native Global proof and the page still needs a
       expect(visit.complete()).toBe(mode !== 'credential');
       continue;
     }
-    for (const child of Object.values(page.results))
+    for (const [key, child] of Object.entries(page.results)) {
+      if (mode === 'populated' && key === 'g3') continue;
       expect(child.body).toEqual({
         links: [],
         next: null,
         freshness: { consistency: 'eventual', target_seconds: 10, caught_up: true },
       });
+    }
     expect(page.results.g0!.body).not.toBe(page.results.g1!.body);
     expect(visit.complete()).toBeFalse();
     const incoming = new Request(request);
@@ -277,7 +381,7 @@ test('each property needs its own native Global proof and the page still needs a
         }),
     });
     expect(closed.results.guard!.status).toBe(200);
-    expect(visit.complete()).toBe(mode === 'empty');
+    expect(visit.complete()).toBe(mode === 'empty' || mode === 'populated');
   }
 
   // Keep the same genuine bearer and same visible Subject. Model a changed

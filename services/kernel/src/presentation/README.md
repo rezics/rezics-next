@@ -96,19 +96,18 @@ for subject, reaction or account identity, and the validated native limit for li
 plan before any dispatch. Dispatch still runs at most four reads at once, forwards only authorization and session
 credentials, retains public statement hydration, and merges all observed session tokens with the caller's token.
 
-A Global or Realm Subject Overview already requiring a separate closing Subject read may predeclare four distinct,
-equal-size, unfiltered initial inverse properties in one mounted public `subject:read`. The Subject, credentials,
-language, session minimum and deadline are fixed before that operation starts. The operation authenticates,
-resolves every property on the current effective release and waits for coverage before preparing its own check.
-For Global, the first raw page and three [ordered range proofs](../semantic/global-empty-inverse-peers.sql)
-use that same authorized snapshot. For a selected Realm bind the exact Context to all four descriptors,
-the grouped request and the closing Subject. Probe all four ranges on **both** Global and the local layer,
-including suppressed rows that the ordered merge could skip. Observe pending receiver work for the other
-three properties at both native Context checks. A pending peer keeps its own dispatch and failure result.
-Only a complete, covered empty set can discharge the four admitted reads. The original closing Subject GET
-checks the same authenticated viewer, current authority and identical body before publication.
-A type declaration predicts cost only. A present key, missing proof or non-empty response leaves the other
-descriptors on fresh native dispatches. All slots, aliases, session forwarding and absolute deadlines remain.
+An Overview with a separate closing Subject GET can group distinct unfiltered inverse first pages.
+Keep each validated limit and slot cost. One public `subject:read` can carry [empty range checks](../semantic/README.md#inverse-reads)
+for predicted misses. Types guide scheduling only. Keep compatible lists parallel until measured.
+An author with no other credits may benefit from probing first, but several roles would cost an
+extra probe and dispatch round. Preserve the lead list's full native response and cursor.
+
+The exact Subject, Context, credentials, language, session minimum and deadline bind the operation. Each peer
+needs its own Semantic proof and a returned session covering the observed Subject home. A missing proof leaves
+that descriptor on its own dispatch, including its ordinary failure result. A proved peer receives an independent
+empty page with the observed freshness. The initial Subject read and separate closing GET still establish the
+same authenticated viewer, current authority and identical body before publication. A selected Realm also
+requires its closing Context guard. Aliases, session forwarding and absolute deadlines remain unchanged.
 
 A subject `308` can follow once, using the same GET operation, to an exact canonical same-origin
 `/v1/subjects/<id>` Location (root-relative or absolute). Credentials in the URL, query strings, fragments, encoded

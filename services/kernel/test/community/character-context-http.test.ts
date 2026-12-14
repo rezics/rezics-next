@@ -1,8 +1,14 @@
 import { afterAll, expect, test } from 'bun:test';
+import { runCommand } from '../../src/command/command.ts';
 import { publicInverseVisit, readPage, type PageRead } from '../../src/presentation/reads.ts';
 import { SESSION_HEADER } from '../../src/http/request.ts';
+import { actorOf } from '../../src/request/access.ts';
+import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import type { Subject } from '../../../../specs/semantic-driver.ts';
 import { ensureAccountAgent } from '../../src/semantic/account-agents.ts';
+import { LINKS_PROJECTED } from '../../src/semantic/events.ts';
+import emptyPeers from '../../src/semantic/global-empty-inverse-peers.sql';
+import { armRelationReceiver, settleRelationReceiver } from '../../src/semantic/relation-receiver-coverage.ts';
 import listOutboundLinks from '../../src/semantic/list-outbound-links-by-property.sql';
 import privateLinks from '../../src/semantic/private-links.sql';
 import readSources from '../../src/semantic/read-subject-property-sources.sql';
@@ -121,7 +127,7 @@ test('a fandom can add a local Character relation while another reader has an em
   });
   await settleJourneyEffects();
 
-  // A local-only credit must defeat a group that is still entirely empty on Global.
+  // A local-only credit must keep its own read even when every Global range is empty.
   const incomingLinks = async (closingContext?: string) => {
     const incoming = new Request('https://content.test/v1/pages:read');
     const visit = publicInverseVisit(target, { kind: 'anonymous' }, incoming, context);
@@ -147,7 +153,7 @@ test('a fandom can add a local Character relation while another reader has an em
         return kernel.handle(request);
       },
     });
-    if (calls === 1) {
+    if (calls < properties.length) {
       expect(visit.complete()).toBeFalse();
       const guard = new Request(incoming);
       guard.headers.set(SESSION_HEADER, page.session!);
@@ -165,6 +171,34 @@ test('a fandom can add a local Character relation while another reader has an em
   expect(await incomingLinks(context)).toMatchObject({ calls: 1, local: { status: 200, body: { links: [] } } });
   // The same authorized Subject in Global cannot close a community observation.
   expect((await incomingLinks()).calls).toBe(1);
+
+  // The same empty range needs current coverage on both snapshots. Arm it
+  // between them, then settle it between the next pair in the opposite order.
+  const route = routeOf(target)!;
+  const publication = { id: newId(route), generation: 1 };
+  const ranges = [{ route, subject: target, inbound: true, property }];
+  for (const change of [armRelationReceiver, settleRelationReceiver]) {
+    const seek = observer.hold({ statement: emptyPeers['~standard'].query.text }, 'after');
+    const opening = incomingLinks(context);
+    try {
+      await Promise.race([
+        seek.entered,
+        opening.then(() => {
+          throw new Error('Missing scoped inverse probe');
+        }),
+      ]);
+      await runCommand(system.database.pool, { partition: partitionOf(route) }, async (tx) => {
+        expect(await change(tx, publication, ranges)).toBeTrue();
+        return { value: null, events: [{ type: LINKS_PROJECTED, data: { subjects: [target] } }] };
+      });
+    } finally {
+      seek.release();
+    }
+    const page = await opening;
+    expect(page.calls).toBe(2);
+    expect(page.local!.status).toBe(change === armRelationReceiver ? 503 : 200);
+  }
+  expect((await incomingLinks(context)).calls).toBe(1);
 
   // The holder and its relation checks must agree on one authorized snapshot.
   const barrier = observer.hold({ statement: readSlots['~standard'].query.text }, 'after');
@@ -195,7 +229,7 @@ test('a fandom can add a local Character relation while another reader has an em
   expect((await pending).statements[property] ?? []).toEqual([]);
   await settleJourneyEffects();
   expect(await incomingLinks(context)).toMatchObject({
-    calls: 4,
+    calls: 2,
     local: { status: 200, body: { links: [{ subject: characterId, statement: candidate }] } },
   });
   for (const actor of [null, owner]) {
@@ -208,7 +242,7 @@ test('a fandom can add a local Character relation while another reader has an em
 test('a Context reading keeps private account assertions isolated across disclosure and retraction', async () => {
   const driver = await createCommunityDriver();
   const { owner, subjectOwner, outsider, contextId } = await driver.provision();
-  const { system } = communityFixtureRuntime();
+  const { system, kernel, observer } = communityFixtureRuntime();
   const target = (
     await ensureAccountAgent(system.database.pool, { account: owner.id, kind: 'person', name: 'Author of the reading' })
   ).subject.id;
@@ -244,6 +278,30 @@ test('a Context reading keeps private account assertions isolated across disclos
       expect((subject.statements[property] ?? []).map(({ id }) => id)).toEqual(allowed ? [candidate] : []);
       if (!allowed) expect(JSON.stringify(subject)).not.toContain(target);
     }
+    // An ordinary account reader can see its private inverse. Even an exact
+    // mounted request with the same credentials cannot join a public set here.
+    const request = new Request(`https://content.test/v1/subjects/${target}/links?property=${property}&limit=2`, {
+      headers: { authorization: `Bearer ${owner.bearer}` },
+    });
+    const actor = await actorOf(system.access, request, {
+      pool: system.database.pool,
+      deadline: Date.now() + 30_000,
+      signal: request.signal,
+    });
+    const visit = publicInverseVisit(target, actor, request);
+    const offset = observer.records.length;
+    const response = await visit.dispatch(request, async (native) => kernel.handle(native), [
+      { property, limit: 2 },
+      { property: 'rezics:alternativeVersion', limit: 12 },
+    ]);
+    expect(response.status).toBe(200);
+    const { links } = (await response.json()) as { links: { statement: string }[] };
+    expect(links.map(({ statement }) => statement)).toEqual(disclosed || privateAccess ? [candidate] : []);
+    expect(
+      observer.records
+        .slice(offset)
+        .some(({ statement }) => statement === emptyPeers.sql || statement === emptyPeers['~standard'].query.text),
+    ).toBeFalse();
   };
   await verify(false, true);
   await characterRequest(driver, { actor: owner, method: 'POST', path: `/v1/statements/${candidate}/disclose` });

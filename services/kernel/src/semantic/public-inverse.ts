@@ -1,17 +1,24 @@
+import { MAX_PAGE_READS } from '@rezics/composition';
 import { accessRoot } from '../access/derived-access.ts';
 import { nativePolicyCatalogueForAccess } from '../access/policy-core.ts';
 import { snapshotReadActor, type Access, type Actor } from '../request/access.ts';
+import type { SessionComponent } from '../tokens/session.ts';
 import { GLOBAL_SUBJECT_CONTEXT } from './contract/subject-values.ts';
 import { inPublicStatementScope } from './statement-disclosure.ts';
 
 type Dispatch = (request: Request) => Promise<Response>;
-type Selection = { properties: readonly string[]; limit: number };
+type Selection = readonly { property: string; limit: number }[];
+type EmptyProof = {
+  properties: readonly string[];
+  component: SessionComponent;
+  freshness: { consistency: 'eventual'; target_seconds: 10; caught_up: boolean };
+};
 type Offer = {
   subject: string;
   context: string | undefined;
   selection?: Selection;
   current: (actor: Actor) => boolean;
-  observe: () => void;
+  observe: (proof?: EmptyProof) => void;
 };
 const mounted = new WeakMap<Request, Offer>();
 const claims = new WeakMap<Offer, Selection>();
@@ -36,7 +43,7 @@ export function publicInverseVisit(subject: string, actor: Actor, incoming: Requ
   const bearer = incoming.headers.get('authorization');
   let changed = false;
   let started = false;
-  let proved = false;
+  let proved: EmptyProof | undefined;
   let used = false;
   let closed = false;
   const dispatch = async (request: Request, send: Dispatch, selection?: Selection) => {
@@ -58,15 +65,15 @@ export function publicInverseVisit(subject: string, actor: Actor, incoming: Requ
       subject,
       context,
       ...(selection
-        ? { selection: { limit: selection.limit, properties: Object.freeze([...selection.properties]) } }
+        ? { selection: Object.freeze(selection.map(({ property, limit }) => Object.freeze({ property, limit }))) }
         : {}),
       current(actual) {
         if (!intact() || !sameViewer(expected, actual)) changed = true;
         return !changed;
       },
-      observe() {
-        if (selection) proved = true;
-        else closed = true;
+      observe(proof) {
+        if (!selection) closed = true;
+        else if (proof?.freshness.caught_up && proof.properties.length && inPublicStatementScope()) proved = proof;
       },
     };
     mounted.set(request, offer);
@@ -82,10 +89,17 @@ export function publicInverseVisit(subject: string, actor: Actor, incoming: Requ
     subject,
     context,
     dispatch,
-    use() {
-      if (used || changed || !proved) return false;
+    use(components: readonly SessionComponent[]) {
+      if (used || changed || !proved || !sameViewer(expected, actor) || !inPublicStatementScope()) return;
+      const { component, properties, freshness } = proved;
+      if (
+        !components.some(
+          (c) => c.partition === component.partition && c.epoch === component.epoch && c.position >= component.position,
+        )
+      )
+        return;
       used = true;
-      return true;
+      return { properties, body: { links: [], next: null, freshness } };
     },
     complete: () =>
       !started ||
@@ -110,16 +124,18 @@ export function claimPublicInverseSet(
   const offer = mounted.get(request);
   if (!offer?.selection) return;
   mounted.delete(request);
-  const { properties } = offer.selection;
+  const properties = offer.selection.map(({ property }) => property);
   if (
     !offer.current(actor) ||
     !inPublicStatementScope() ||
     offer.subject !== subject ||
     offer.context !== context ||
-    offer.selection.limit !== limit ||
+    offer.selection[0]?.limit !== limit ||
     properties[0] !== property ||
-    properties.length !== 4 ||
-    new Set(properties).size !== 4 ||
+    properties.length < 2 ||
+    properties.length > MAX_PAGE_READS ||
+    new Set(properties).size !== properties.length ||
+    offer.selection.some(({ limit }) => !Number.isInteger(limit) || limit < 1 || limit > 100) ||
     properties.some((key) => key === 'schema:exampleOfWork' || !Object.hasOwn(definitions, key))
   )
     return;
@@ -136,10 +152,10 @@ export function takePublicInverseSet(offer: Offer, subject: string, property: st
     inPublicStatementScope() &&
     offer.subject === subject &&
     (offer.context ?? GLOBAL_SUBJECT_CONTEXT) === context &&
-    selection?.limit === limit &&
-    selection.properties[0] === property
+    selection?.[0]?.limit === limit &&
+    selection[0]?.property === property
   )
-    return { peers: selection.properties.slice(1), observe: offer.observe };
+    return { peers: selection.slice(1).map(({ property }) => property), observe: offer.observe };
 }
 
 /** Called only on native Subject success, after its fresh authorization. */

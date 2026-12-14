@@ -764,41 +764,40 @@ function inverseGroup(reads: readonly PreparedRead[], { visit, unlikely }: Publi
   if (
     reads.some(
       ({ descriptor: d }) =>
-        (d.kind !== 'links' && d.kind !== 'subjectThreads' && d.kind !== 'collections') || d.id !== visit.subject,
+        (d.kind !== 'links' && d.kind !== 'relations' && d.kind !== 'subjectThreads' && d.kind !== 'collections') ||
+        d.id !== visit.subject,
     )
   )
     return;
-  const members = reads.filter(
-    ({ descriptor: d }) =>
+  const eligible = reads.filter((read): read is PreparedRead<Extract<StandaloneRead, { kind: 'links' }>> => {
+    const d = read.descriptor;
+    return (
       d.kind === 'links' &&
-      d.id === visit.subject &&
       d.context === visit.context &&
       d.type === undefined &&
       d.filter === undefined &&
       d.cursor === undefined &&
-      d.property !== 'schema:exampleOfWork' &&
-      unlikely(d.property),
-  );
-  const first = members[0];
-  if (members.length !== 4 || first?.descriptor.kind !== 'links') return;
-  const limit = first.descriptor.limit;
-  const properties: string[] = [];
-  for (const { descriptor: d } of members) {
-    if (d.kind !== 'links' || d.limit !== limit || properties.includes(d.property)) return;
-    properties.push(d.property);
-  }
-  return { first, peers: members.slice(1), visit, selection: { limit, properties } };
+      d.property !== 'schema:exampleOfWork'
+    );
+  });
+  // Keep likely populated lists parallel. One normal list can carry the
+  // negative probes, even when it has a different limit or returns a cursor.
+  const candidates = eligible.filter(({ descriptor }) => unlikely(descriptor.property));
+  const first = eligible.find((read) => !candidates.includes(read)) ?? candidates.shift();
+  if (!first || !candidates.length) return;
+  const selection = [first, ...candidates].map(({ descriptor: { property, limit } }) => ({ property, limit }));
+  if (new Set(selection.map(({ property }) => property)).size !== selection.length) return;
+  return { first, peers: candidates, visit, selection };
 }
 
-function exactEmpty({ status, body, headers }: PageResult) {
+function coveredLinksPage({ status, body, headers }: PageResult) {
   return (
     status === 200 &&
     !headers &&
     isObject(body) &&
     Object.keys(body).length === 3 &&
     Array.isArray(body.links) &&
-    body.links.length === 0 &&
-    body.next === null &&
+    (body.next === null || typeof body.next === 'string') &&
     isObject(body.freshness) &&
     Object.keys(body.freshness).length === 3 &&
     body.freshness.consistency === 'eventual' &&
@@ -1050,22 +1049,26 @@ async function executePageReads(options: Parameters<typeof readPage>[0], lifetim
           completed[index] = observed;
           lifetime.check();
           const token = observed.tokens[0];
-          if (
-            !exactEmpty(observed.result) ||
-            !token ||
-            !decodeSession(options.session.ring, options.session.scope, token)?.length ||
-            !group.visit.use()
-          )
-            return;
+          if (!coveredLinksPage(observed.result) || !token) return;
+          const proof = group.visit.use(decodeSession(options.session.ring, options.session.scope, token) ?? []);
+          if (!proof) return;
           for (const peer of group.peers) {
+            if (!proof.properties.includes(peer.descriptor.property)) continue;
             budget.charge(nativeCost(peer));
-            completed[distinctReads.indexOf(peer)] = { result: structuredClone(observed.result), tokens: [] };
+            completed[distinctReads.indexOf(peer)] = {
+              result: { status: 200, body: structuredClone(proof.body) },
+              tokens: [],
+            };
           }
         },
         () => lifetime.check(),
       );
-    await run(group ? distinctReads.filter((read) => !group.peers.includes(read)) : distinctReads);
-    if (group && !completed[distinctReads.indexOf(group.peers[0]!)]) await run(group.peers);
+    const deferred: readonly PreparedRead[] | undefined = group?.peers;
+    await run(deferred ? distinctReads.filter((read) => !deferred.includes(read)) : distinctReads);
+    if (group) {
+      const missing = group.peers.filter((peer) => !completed[distinctReads.indexOf(peer)]);
+      if (missing.length) await run(missing);
+    }
   });
 
   const byCanonical = new Map(observed);

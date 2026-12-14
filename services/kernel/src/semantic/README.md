@@ -1005,19 +1005,28 @@ The relation properties a subject can take, with their labels and admitted quali
 
 ### Inverse reads
 
-The value side of a relation is read through an indexed inverse read: the subjects whose statements with a given property point at a given subject, filtered by type and qualifier, ordered by a declared key (credit order, series position, date, name) and paged with an opaque continuation. An inverse read includes a count when it proves the complete disclosed set. Inverse reads never load the holding subjects' other facts.
+An indexed inverse read finds holders pointing at a Subject. Order by the declared key (credit order,
+series position, date or name). Count only a complete disclosed set. Never load unrelated holder facts.
 
-Decision: Labelled forward and property-filtered inverse windows retain the exact current disclosed assertion and authorized related summaries regardless of qualifiers; item citations keep their related labels on reference-only statements, and cross-property and `includeLabels=false` shapes remain compatible.
+`GET /v1/subjects/:id/links` without `property` keeps its cross-property listing and shape. Property
+pages accept one Subject `filter` across declared qualifiers, a `type` CURIE including released subtypes,
+`limit` 1–100 (default 20) and an opaque `cursor` bound to anchor, property, filter, type and ordered
+language ranges. Include each holder's shared summary with original-language fallback. Copy its
+`type` and `label`. Preserve `includeLabels=false`. Labelled forward and property-filtered inverse
+windows retain the exact disclosed assertion, authorized summaries and reference-only item citation
+labels regardless of qualifiers.
 
-`GET /v1/subjects/:id/links` retains the cross-property listing and response shape when `property` is absent. A property page accepts `filter` (one subject id across its declared qualifiers), `type` (a type CURIE, including its subtypes in the active release), `limit` (1–100, default 20), and an opaque `cursor`. Cursors bind the anchor, property, filter, type and the reader's ordered language ranges. Every returned link includes the holder's shared display summary; compatibility `type` and `label` fields copy its values. Summary labels follow the shared label rule below, including the original-language fallback, without reading unrelated facts.
+On links, relations and graphs, prepare one `subject:read` policy per summary set under the existing permit.
+Each snapshot or changed selection rechecks visibility and role grants in batches of up to 200 routed
+identities. Use individual checks without native batch authority. Keep foreground eligibility, freshness
+and cursor checks. [Credit, language and takedown tests](../../test/community/character-credit-http.test.ts)
 
-On links, relations and the Subject graph, the installed Access reader prepares one `subject:read` policy
-for a selected summary set under the existing request permit. Each summary snapshot verifies the current
-related Subject visibility and role grants in groups of at most 200 routed identities. Each new snapshot or
-changed representative selection needs its own decisions. The foreground Subject keeps its separate
-eligibility, freshness and cursor checks. An adapter without native batch authority retains per-item checks.
-The [Character credit test](../../test/community/character-credit-http.test.ts) exercises both languages,
-guest and signed-in reads, and a work takedown while the inverse projection is stale.
+On a public [Overview](../presentation/README.md), check released unfiltered first-page properties by
+[first key](global-empty-inverse-peers.sql) regardless of limit. Exclude type filters, qualifiers and
+release cards. Require physical absence on Global and any selected Context, including suppressed keys.
+Discard [pending ranges](../../test/community/character-context-http.test.ts) at either observation and
+all proofs after a source wait. Bind proofs to Subject home, epoch, position and freshness. Private readers
+and unproved ranges retain ordinary selection, disclosure, source and related Subject checks.
 
 Every module embedding a chosen subject label uses `languageRanges` and `chooseLabel` from `language.ts`, including inverse and forward pages, previews and `readSubjectSummaries`. Reads returning all labels retain that shape. The label choice rule is:
 
