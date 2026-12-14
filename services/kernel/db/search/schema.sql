@@ -3065,6 +3065,33 @@ $$;
 
 
 --
+-- Name: retain_catalogue_delete(); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.retain_catalogue_delete() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  NEW.catalogue_delete_token:=NULL;
+  IF TG_OP='UPDATE' AND OLD.writer_token IS NOT NULL AND OLD.dispatch_state='dispatched'
+    AND NEW.dispatch_state='settled' AND NEW.writer_token IS NULL AND NEW.closed_job IS NULL
+    AND (NEW.partition_no,NEW.original_id,NEW.physical_target,NEW.incarnation,NEW.owner_epoch,
+         NEW.writer_transaction_id,NEW.writer_position)=
+        (OLD.partition_no,OLD.original_id,OLD.physical_target,OLD.incarnation,OLD.owner_epoch,
+         OLD.writer_transaction_id,OLD.writer_position)
+    AND NEW.visible_transaction_id=NEW.settled_transaction_id AND NEW.visible_position=NEW.settled_position
+    AND NEW.visible_position>NEW.source_position AND NEW.source_position>=OLD.writer_position
+    AND OLD.relay_intent=NEW.source_position::text||':delete' AND OLD.relay_receipt IS NOT NULL
+    AND OLD.relay_receipt::jsonb->>'op'='delete'
+    AND OLD.relay_receipt::jsonb->>'version'=NEW.source_position::text
+    AND NEW.relay_receipt IS NULL AND NEW.relay_intent IS NULL THEN
+    NEW.catalogue_delete_token:=OLD.writer_token;
+  END IF;
+  RETURN NEW;
+END $$;
+
+
+--
 -- Name: retain_pending_freshness_home(); Type: FUNCTION; Schema: search; Owner: -
 --
 
@@ -4368,6 +4395,7 @@ CREATE TABLE search.identity_writer (
     relay_receipt text,
     relay_intent text,
     relay_rejected_action text,
+    catalogue_delete_token uuid,
     CONSTRAINT identity_writer_check CHECK (((writer_transaction_id IS NULL) = (writer_position IS NULL))),
     CONSTRAINT identity_writer_check1 CHECK (((writer_token IS NULL) OR (writer_transaction_id IS NOT NULL))),
     CONSTRAINT identity_writer_check2 CHECK (((settled_transaction_id IS NULL) = (settled_position IS NULL))),
@@ -6984,6 +7012,15 @@ ALTER TABLE search.book_rank_grant ENABLE ALWAYS TRIGGER book_rank_grant_retain;
 CREATE TRIGGER book_rank_grant_transition BEFORE DELETE OR UPDATE ON search.book_rank_grant FOR EACH ROW EXECUTE FUNCTION search.guard_book_rank_grant();
 
 ALTER TABLE search.book_rank_grant ENABLE ALWAYS TRIGGER book_rank_grant_transition;
+
+
+--
+-- Name: identity_writer catalogue_delete; Type: TRIGGER; Schema: search; Owner: -
+--
+
+CREATE TRIGGER catalogue_delete BEFORE INSERT OR UPDATE ON search.identity_writer FOR EACH ROW EXECUTE FUNCTION search.retain_catalogue_delete();
+
+ALTER TABLE search.identity_writer DISABLE TRIGGER catalogue_delete;
 
 
 --

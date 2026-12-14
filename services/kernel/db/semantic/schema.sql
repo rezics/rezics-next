@@ -3722,6 +3722,7 @@ BEGIN
   IF EXISTS (SELECT FROM semantic.fact WHERE kind='statement') OR EXISTS (SELECT FROM semantic.candidate)
     OR EXISTS (SELECT FROM semantic.redirect) OR EXISTS (SELECT FROM search.public_filter_coverage_preparation)
   THEN RAISE EXCEPTION 'Catalogue tracking requires an empty statement and publication store'; END IF;
+  ALTER TABLE search.identity_writer ENABLE ALWAYS TRIGGER catalogue_delete;
   ALTER TABLE semantic.fact ENABLE ALWAYS TRIGGER catalogue_fact;
   ALTER TABLE semantic.candidate ENABLE ALWAYS TRIGGER catalogue_candidate;
   ALTER TABLE semantic.redirect ENABLE ALWAYS TRIGGER catalogue_alias;
@@ -6338,6 +6339,8 @@ WHERE (SELECT count(*) FROM candidates)=1
     SELECT FROM semantic.catalogue_origin origin WHERE origin.bootstrap=b.bootstrap
       AND NOT semantic.catalogue_origin_current(origin.bootstrap)
   )
+  AND (NOT EXISTS (SELECT FROM semantic.catalogue_withdrawal a WHERE a.bootstrap=b.bootstrap)
+    OR EXISTS (SELECT FROM semantic.catalogue_origin o WHERE o.bootstrap=b.bootstrap))
   AND child.coverage_keys <@ (d.coverage_keys || $5)
 $_$;
 
@@ -6458,12 +6461,17 @@ CREATE FUNCTION semantic.record_catalogue_targets() RETURNS trigger
 DECLARE body jsonb;
 BEGIN
   IF TG_TABLE_NAME='redirect' THEN
-    INSERT INTO semantic.catalogue_target AS t VALUES(sha256(uuid_send(NEW.target)),true,NULL)
+    INSERT INTO semantic.catalogue_target AS t
+      SELECT sha256(uuid_send(NEW.target)),true,NULL
+      WHERE NOT EXISTS (SELECT FROM semantic.catalogue_target
+        WHERE fingerprint=sha256(uuid_send(NEW.target)) AND referenced)
       ON CONFLICT (fingerprint) DO UPDATE SET referenced=true WHERE NOT t.referenced;
   ELSE
     IF TG_TABLE_NAME='candidate' THEN body:=NEW.statement; ELSE body:=NEW.body; END IF;
     INSERT INTO semantic.catalogue_target AS t
-      SELECT key,true,NULL FROM semantic.catalogue_targets(body) key ORDER BY key
+      SELECT key,true,NULL FROM semantic.catalogue_targets(body) key
+      WHERE NOT EXISTS (SELECT FROM semantic.catalogue_target WHERE fingerprint=key AND referenced)
+      ORDER BY key
       ON CONFLICT (fingerprint) DO UPDATE SET referenced=true WHERE NOT t.referenced;
   END IF;
   RETURN NULL;
@@ -9165,6 +9173,7 @@ CREATE TABLE semantic.catalogue_withdrawal (
     target_hash bytea NOT NULL,
     reduction uuid NOT NULL,
     source_position bigint NOT NULL,
+    delete_token uuid NOT NULL,
     visible_transaction uuid NOT NULL,
     visible_position bigint NOT NULL,
     CONSTRAINT catalogue_withdrawal_check CHECK (((epoch > 0) AND (source_position > 0) AND (visible_position > source_position))),
