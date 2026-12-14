@@ -9,9 +9,11 @@ test('only exact Semantic deadline controls pass the unforced plan check', () =>
     expect(control.match(/\bset_config\s*\(/gi)).toHaveLength(1);
     expect(control).toContain("set_config('statement_timeout',");
   }
-  expect(initializeTime.sql.match(/\bset_config\s*\(/gi)).toHaveLength(2);
-  expect(initializeTime.sql).toContain("set_config('lock_timeout', '200ms', true)");
-  expect(initializeTime.sql).toContain("set_config('statement_timeout', $2::text, true)");
+  const command = initializeTime['~standard'].query.text;
+  expect(command).toContain("%2Fcommand%2Finitialize-time.sql'*/;");
+  expect(command.match(/\bset_config\s*\(/gi)).toHaveLength(2);
+  expect(command).toContain("set_config('lock_timeout', '200ms', true)");
+  expect(command).toContain("set_config('statement_timeout', $2::text, true)");
   const refused = [
     'SET LOCAL enable_seqscan = off',
     "SELECT set_config('enable_indexscan', 'on', false)",
@@ -19,14 +21,15 @@ test('only exact Semantic deadline controls pass the unforced plan check', () =>
     "SELECT set_config('statement_timeout', '0', false)",
     `${readTimeout.sql} SELECT set_config('work_mem','1GB',true)`,
     `${restoreTimeout.sql} SET enable_hashjoin TO off`,
-    initializeTime.sql.replace("'lock_timeout'", "'plan_cache_mode'"),
-    initializeTime.sql.replace("'200ms'", "'0'"),
-    `${initializeTime.sql} SELECT set_config('work_mem','1GB',true)`,
+    command.replace("'lock_timeout'", "'plan_cache_mode'"),
+    command.replace("'200ms'", "'0'"),
+    initializeTime.sql,
+    command.replace('initialize-time.sql', 'other.sql'),
+    `${command} /* extra */`,
+    `${command} SELECT set_config('work_mem','1GB',true)`,
     'SELECT set_config($1, $2, true)',
   ];
-  expect(
-    semanticPlannerControls([readTimeout.sql, 'SELECT 1', restoreTimeout.sql, initializeTime.sql, ...refused]),
-  ).toEqual({
+  expect(semanticPlannerControls([readTimeout.sql, 'SELECT 1', restoreTimeout.sql, command, ...refused])).toEqual({
     deadlineControls: { bound: 1, restored: 1, command: 1 },
     plannerSettings: refused,
   });

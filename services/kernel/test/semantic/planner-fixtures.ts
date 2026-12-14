@@ -340,7 +340,8 @@ export function semanticPlannerControls(statements: readonly string[]) {
     if (/\benable_[a-z_]+\b/i.test(statement)) plannerSettings.push(statement);
     else if (statement === readTimeout.sql) deadlineControls.bound++;
     else if (statement === restoreTimeout.sql) deadlineControls.restored++;
-    else if (statement === initializeTime.sql) deadlineControls.command++;
+    // Command calls Reylo.run with its generated origin. The two native reads send bare SQL.
+    else if (statement === initializeTime['~standard'].query.text) deadlineControls.command++;
     else if (/\bset_config\s*\(/i.test(statement)) plannerSettings.push(statement);
   }
   return { plannerSettings, deadlineControls };
