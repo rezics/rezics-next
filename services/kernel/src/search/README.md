@@ -3249,8 +3249,11 @@ matching owner reads. A comparison miss leaves the ordinary keyed writer respons
 
 For a match, the page's `comparedBook` digest binds the observation, consumer, execution, ordinal, original
 step, source and ordered locator receipts to a single `compared-book` effect at item zero. That effect
-identifies the allocation, external version, document key, full body digest and native settlement digest.
-Intent and effect commit together. It creates no enrollment, command, dispatch, refresh or event. Replay
+identifies the allocation, external version, document key, full body digest, encoded body size and native settlement digest.
+A settled Subject writer binds either its positioned enrollment or its reservation. The latter
+binds the observed home cut, original event ID and position, checkpoint reset revision and reservation
+timestamp. Both bind the writer transaction and actual positive settlement. Intent and effect commit
+together. The comparison creates no enrollment, command, dispatch, refresh or event. Replay
 before advancement must recover that exact comparison. Independent settlement checks every original
 locator and reopens the physical winner under the ordinary refresh, authority and shard checkpoint checks.
 
@@ -3299,6 +3302,24 @@ transaction compares the staged custody identity and evidence revision before it
 effect coordinate per subject. A later call resumes from that cursor. The original intents, writer receipts
 and settlement locator keep their existing encoding. A terminal Source read verifies the original complete
 seal again before each attempt to authorize acknowledgement.
+
+For the first generation, [native maintenance](public-filter-custody.ts) can stage up to eight
+effect-bearing pages for distinct original Books. Each page must have exactly its item-zero comparison.
+An ordinary receipt, a replacement, a duplicate Subject or a larger input ends the run in order.
+The batch admits at most 64 KiB per intent, 4 KiB per comparison and 64 KiB per encoded document.
+The ordinary reader handles larger items. Source can share its immutable execution join. Each step,
+predecessor, current projection and ordered locator still needs independent verification outside the
+Search transaction. Reopen the same custody identity, authority revision, evidence revision and progress.
+Only the verified prefix can commit together. Each Subject must still have no unfinished projection,
+no prior command completion and no newer position in that revision.
+
+The [physical pass](existing-book-repair.ts) can reopen a separate run of at most eight such
+comparisons in home and Subject order. Keep the same per-key gate, owner, writer and copy locks.
+Check every current custody digest and require one versioned hit per original from a complete physical
+search. Match by document key and check every index, version and body regardless of hit order.
+A failed member earns the group no progress. A proven superseding writer returns one coordinate
+to the ordinary replacement path. The [native case](../../test/search/existing-book-repair.test.ts)
+covers a shared fold beside a replacement, reversed physical hits and rejection of a changed winner.
 
 Winner checks read the original receipts and exact native Search winners in bounded batches. Source-head
 and owner changes invalidate the page proof. Writer, gate, copy and native shard checkpoint changes
