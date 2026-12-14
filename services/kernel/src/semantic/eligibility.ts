@@ -19,7 +19,7 @@ import { addAccessWork, EMPTY_ACCESS_WORK, type AccessWork, type AccessWorkProdu
 import { AccessUnavailableError, classifyUnavailability, throwAccessUnavailable } from '../access/unavailable.ts';
 import type { Pool, PoolClient, QueryResultRow } from 'pg';
 import { nativeSourceQuery, preparedStatementClient } from '../database/native-source-query.ts';
-import { withBoundedReadConnection } from '../database/pool.ts';
+import { hasPretransactionReadSession, hasQueryAccounting, withBoundedReadConnection } from '../database/pool.ts';
 import {
   prepareReadDecisions,
   type Access,
@@ -152,29 +152,89 @@ export function subjectDetailEligibilityClockSql() {
   });
 }
 
-async function publicState(
-  client: ResourceEligibilityVerifyContext<unknown>['client'],
-  identity: Identity,
-  checkout: boolean,
-  captureClock?: (databaseAt: string, observedAt: number, publicBook: boolean) => void,
-): Promise<{ value: PublicState; usage: AccessWork }> {
-  const input = { route: identity.route, subject_id: identity.id };
-  let row: PublicState;
-  if (captureClock) {
-    const observedAt = Date.now();
-    const {
-      rows: [observed],
-    } = await client.query<NonNullable<PublicState> & { databaseAt: string; book: boolean }>({
-      name: 'semantic_detail_eligibility_with_clock_v2',
-      text: subjectDetailEligibilityClockSql(),
-      values: [...subjectPublicEvidence['~standard'].query.encode(input)],
-    });
-    if (observed) {
-      const { databaseAt, book, ...state } = observed;
-      captureClock(databaseAt, observedAt, book && state.visibility === 'visible' && state.security_revision === '0');
-      row = state;
-    } else row = null;
-  } else row = await point(client, subjectPublicEvidence, input);
+// One indexed probe per requesting original. Preserve duplicate ids, empty
+// probes and separate database clocks. Neither a grant nor an authorization
+// result can enter this queue.
+export const subjectDetailEligibilityBatchSql = `WITH observed AS MATERIALIZED (
+  SELECT key.ordinal,s.subject_id::text AS id,s.visibility,s.security_revision::text AS security_revision,
+         s.type='schema:Book' AS book
+  FROM jsonb_to_recordset($1::jsonb) key(ordinal integer, route integer, subject_id uuid)
+  CROSS JOIN LATERAL (
+    SELECT subject_id,visibility,security_revision,type FROM semantic.subject
+    WHERE route=key.route AND subject_id BETWEEN key.subject_id AND key.subject_id
+    ORDER BY subject_id LIMIT 1
+  ) s
+) SELECT observed.*,clock_timestamp()::text AS "databaseAt" FROM observed`;
+
+type ClockedState = NonNullable<PublicState> & { databaseAt: string; book: boolean };
+type EligibilityPoint = {
+  identity: Identity;
+  deadline: number;
+  result: PromiseWithResolvers<{ row?: ClockedState; observedAt: number } | undefined>;
+};
+const waiting = new WeakMap<Pool, EligibilityPoint[]>();
+
+async function dispatchEligibility(pool: Pool, roster: EligibilityPoint[]) {
+  if (waiting.get(pool) !== roster) return;
+  waiting.delete(pool);
+  const now = Date.now();
+  const ready = roster.filter((point) => point.deadline > now);
+  for (const point of roster) if (point.deadline <= now) point.result.reject(new AccessUnavailableError('deadline'));
+  if (ready.length < 2) {
+    ready[0]?.result.resolve(undefined);
+    return;
+  }
+  const deadline = Math.min(...ready.map((point) => point.deadline));
+  try {
+    const keys = ready.map(({ identity }, ordinal) => ({ ordinal, route: identity.route, subject_id: identity.id }));
+    const { rows, observedAt } = await withBoundedReadConnection(
+      pool,
+      deadline,
+      async (client) => {
+        const observedAt = Date.now();
+        const { rows } = await client.query<ClockedState & { ordinal: number; id: string }>({
+          name: 'semantic_detail_eligibility_points_v1',
+          text: subjectDetailEligibilityBatchSql,
+          values: [JSON.stringify(keys)],
+        });
+        return { rows, observedAt };
+      },
+      eligibilityReadOptions(deadline),
+    );
+    const points = new Map<number, ClockedState>();
+    for (const { ordinal, id, ...row } of rows) {
+      if (keys[ordinal]?.subject_id !== id || points.has(ordinal)) throw new AccessUnavailableError('overloaded');
+      points.set(ordinal, row);
+    }
+    for (const [ordinal, point] of ready.entries()) {
+      const row = points.get(ordinal);
+      point.result.resolve({ observedAt, ...(row && { row }) });
+    }
+  } catch (error) {
+    for (const point of ready) {
+      // A shorter peer's timeout cannot extend this original's evidence
+      // lifetime. Its normal point read still uses the original deadline.
+      if (error instanceof AccessUnavailableError && error.reason === 'deadline' && point.deadline > Date.now())
+        point.result.resolve(undefined);
+      else point.result.reject(error);
+    }
+  }
+}
+
+function enrollEligibility(pool: Pool, identity: Identity, deadline: number) {
+  let roster = waiting.get(pool);
+  if (!roster) {
+    roster = [];
+    waiting.set(pool, roster);
+    setImmediate(dispatchEligibility, pool, roster);
+  }
+  const result: EligibilityPoint['result'] = Promise.withResolvers();
+  roster.push({ identity, deadline, result });
+  if (roster.length === 4) void dispatchEligibility(pool, roster);
+  return result.promise;
+}
+
+function measuredPoint(identity: Identity, checkout: boolean, row: PublicState) {
   return {
     value: row,
     usage: {
@@ -183,6 +243,39 @@ async function publicState(
       emptySeeks: row === null ? 1 : 0,
     },
   };
+}
+
+function clockedState(
+  identity: Identity,
+  capture: NonNullable<ReturnType<typeof captureSubjectDetailPermissionClock>>,
+  observed: ClockedState | undefined,
+  observedAt: number,
+) {
+  if (!observed) return measuredPoint(identity, true, null);
+  const { databaseAt, book, ...state } = observed;
+  capture.record(databaseAt, observedAt, book && state.visibility === 'visible' && state.security_revision === '0');
+  return measuredPoint(identity, true, state);
+}
+
+async function publicState(
+  client: ResourceEligibilityVerifyContext<unknown>['client'],
+  identity: Identity,
+  checkout: boolean,
+  capture?: ReturnType<typeof captureSubjectDetailPermissionClock>,
+): Promise<{ value: PublicState; usage: AccessWork }> {
+  const input = { route: identity.route, subject_id: identity.id };
+  if (capture) {
+    const observedAt = Date.now();
+    const {
+      rows: [observed],
+    } = await client.query<ClockedState>({
+      name: 'semantic_detail_eligibility_with_clock_v2',
+      text: subjectDetailEligibilityClockSql(),
+      values: [...subjectPublicEvidence['~standard'].query.encode(input)],
+    });
+    return clockedState(identity, capture, observed, observedAt);
+  }
+  return measuredPoint(identity, checkout, await point(client, subjectPublicEvidence, input));
 }
 
 export type GlobalReadAction = 'subject:read' | 'definitions:read' | 'presentation:read';
@@ -479,16 +572,25 @@ export function subjectReadEligibility(
 ): ResourceEligibility {
   const prepare = measured<Prepare, PublicState>(
     ({ resource }) => pointWork(resource, publicStateBytes, true),
-    (context) => {
+    async (context) => {
       const { pool, resource, deadline, work } = context;
+      const capture =
+        !observeTermCandidate && clock ? captureSubjectDetailPermissionClock(clock, eligibility, context) : undefined;
+      if (
+        capture?.pool &&
+        !hasQueryAccounting(capture.pool) &&
+        !hasQueryAccounting(pool) &&
+        !hasPretransactionReadSession(capture.pool) &&
+        !currentReadSnapshot(capture.pool)
+      ) {
+        const grouped = await enrollEligibility(capture.pool, resource, deadline);
+        if (grouped) return clockedState(resource, capture, grouped.row, grouped.observedAt);
+      }
       return withBoundedReadConnection(
         pool,
         deadline,
         async (client) => {
-          if (!observeTermCandidate || work) {
-            const captureClock = clock && captureSubjectDetailPermissionClock(clock, eligibility, context);
-            return publicState(client, resource, true, captureClock);
-          }
+          if (!observeTermCandidate || work) return publicState(client, resource, true, capture);
           const row = await point(client, detailEligibility, { route: resource.route, subject_id: resource.id });
           observeTermCandidate(row?.no_statements === true);
           const pointUsage = pointWork(resource, bytes(row), true);

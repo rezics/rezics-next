@@ -3,7 +3,8 @@ import type { CommandTransaction } from '../command/command.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { GLOBAL_SUBJECT_CONTEXT } from './contract/subject-values.ts';
 import { currentSemanticRecordSourceSet } from './record-source-set.ts';
-import { candidateFact, slotId, type Candidate, type GlobalPropertySlotReader } from './slots.ts';
+import { candidateFact, type Candidate, type GlobalPropertySlotReader } from './slots.ts';
+import { detailSlotId } from './item.ts';
 import { readsPrivateStatements, statementAudience } from './statement-disclosure.ts';
 import type { SubjectReadRow } from './subject-reading-application.ts';
 import type { SubjectDetailIdentity } from './eligibility.ts';
@@ -220,7 +221,7 @@ export function createBookHolderRead<R extends { property: string }, P>(
     // candidate. Every term and relation slot is present for collision checks.
     const views: Awaited<ReturnType<GlobalPropertySlotReader>> = new Map();
     for (const property of scalars) {
-      const entry = bySlot.get(slotId(id, property));
+      const entry = bySlot.get(detailSlotId(id, property));
       if (!entry) views.set(property, { facts: [] });
       else if (entry.property === property && entry.candidate)
         views.set(property, { facts: [candidateFact(property, entry.candidate)] });

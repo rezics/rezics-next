@@ -18,7 +18,7 @@ import { readSubjectReference } from '../../src/semantic/references.ts';
 import { createSubject } from '../../src/semantic/subject.ts';
 import { actorFixture, type ActorFixture } from '../access/actor-side-fixture.ts';
 import { observeSql } from '../content/support/sql-observer.ts';
-import { createRealAccess } from './real-access.ts';
+import { createRealAccess, subjectIdentityEditor } from './real-access.ts';
 
 const pool = createPool(process.env.DATABASE_URL!);
 const admin = createPool(process.env.DATABASE_URL!);
@@ -29,14 +29,17 @@ afterAll(async () => {
 });
 
 async function subject(f: ActorFixture, target = f.resource) {
+  const editor = await createRealAccess(admin, { editor: f.actorId }, ['subject:create'], {
+    registered: ['editor'],
+    clientId: f.actor.clientId,
+  });
+  await editor.grant({ route: 0, id: GLOBAL_CONTEXT }, 'editor', 'subject:create');
   return createSubject(pool, {
-    actor: f.actor,
+    ...(await subjectIdentityEditor(pool, editor, 'editor')),
     target,
-    idempotencyKey: randomUUID(),
     digest: new Uint8Array(32),
     item: { type: 'schema:Book', labels: { en: 'Native reference' } },
     release: { digest: bundledDigest, release: bundledRelease },
-    authorize: async () => true,
   });
 }
 

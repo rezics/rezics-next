@@ -1943,14 +1943,18 @@ async function readSubjectNative(
         )
           return retryFreshness();
         if (properties.length > 0 && rows[0]!.has_global_properties !== false) {
-          const relations = properties.filter((property) => isRelationProperty(release, property));
+          const relations: string[] = [];
+          const scalars: string[] = [];
+          for (const property of properties) {
+            if (isRelationProperty(release, property)) relations.push(property);
+            else scalars.push(property);
+          }
           if (context !== GLOBAL_SUBJECT_CONTEXT)
             await requireRelationRanges(
               client,
               relations.map((property) => ({ route, subject: subjectId, inbound: false, property })),
               terminal ? 'merged-member' : 'subject',
             );
-          const scalars = properties.filter((property) => !isRelationProperty(release, property));
           const publicGlobal =
             summaries.anonymousDetail && !terminal && context === GLOBAL_SUBJECT_CONTEXT && !readsPrivateStatements();
           const compact =

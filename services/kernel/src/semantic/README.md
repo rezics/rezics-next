@@ -2652,11 +2652,20 @@ scalar and item-relation decisions, revisions 1/2/3 and unchanged authorized rec
 - Bound: Rows, blocks and statements constant in M. In-process work uses the type's relation properties, descriptive facts and bounded preview. A cold release read is linear in release bytes, once per digest per process.
 - Growth check: `test/semantic/expansion.test.ts`: `subject commands and reads stay within budget at 10 and at 100 vertical manifests`, scales `[1, 10, 100]`.
 
-An ordinary anonymous Global Book Detail prepares visible security evidence first. A lone
-revision-one Book at security revision zero can then read identity, Link coverage and at most
-eight Facts and eight present Global links in one snapshot. Access still verifies the original
-eligibility, native policy and database deadline on that observation. Ready peers keep their
-bounded group read. A new security revision, private reader or wider holder takes the full path.
+Anonymous Global Detail first prepares current visibility and security revisions. Up to four
+unmetered same-pool requests ready together can share one [point query](eligibility.ts).
+Each original keeps its own eligibility binding, database clock, deadline and Access check.
+Use the shortest checkout deadline. A lone request, meter or private reader keeps its own
+preparation. [Growth coverage](../../test/semantic/growth-subject-reference.test.ts) requires
+constant rows and statements and logarithmic blocks as unrelated Subjects grow on that route.
+
+A later snapshot can group up to four revision-one Books at security revision zero. Check
+current identity, Link coverage, up to eight Facts and eight present Global links. Access
+verifies the original eligibility, native policy and database deadline on that observation.
+A changed security revision, private reader or wider holder takes the full path.
+The [item reader](item.ts) may retain deterministic slot UUIDs for 256 Subjects per
+application, with up to 64 property names of at most 256 characters per Subject. It still
+reads current slots and checks collisions against the complete holder.
 
 Summary and related labels use later independent snapshots. For a native one-label Book,
 [each observation](book-detail-display.ts) may group up to four ready requests. Reopen live
@@ -2664,6 +2673,23 @@ visibility, revision one, security zero, active home, release, label and absence
 merge, image and representative link. Require at most eight Facts. Every caller supplies its
 own database deadline and Access decision. Only after Summary closes can its one related
 noncreative Subject enter a separate group. Keep the ordinary readers for all other cases.
+
+B listener diagnostic `mxnh2xhq-bf66364a` served 24 published Books over HTTP with
+eight concurrent clients, one listener, 32 Normal permits and 40 database sessions.
+Each variant ran eight balanced rounds of 384 timed calls, plus 96 separately traced
+calls per round. Compare every response byte against independent live reads, count one
+Normal permit per call, then withdraw the keyword and Book. All controls passed.
+
+| Cumulative change | Listener CPU ms/call | Normal hold ms/call | Statements / 768 |
+| --- | ---: | ---: | ---: |
+| `f915af398f44b` | 1.762 | 16.218 | 2,245 |
+| Four-point eligibility | 1.723 | 16.741 | 1,546 |
+| Bounded slot reuse and single property pass | 1.414 | 13.413 | 1,436 |
+| Lazy per-handle policy variant, withdrawn | 1.499 | 13.519 | 1,453 |
+
+The retained combination reduced both costs in seven of eight rounds. Eligibility alone
+increased mean hold time. Slot reuse alone was unmeasured. This closed-loop diagnostic
+missed both 0.65 ms CPU and 9 ms hold and supplies no scheduled mixed capacity result.
 
 A cold Summary or advanced home can prove the selected label when language and cover are
 unambiguous. Published packets require current lineage, release, home epochs, selected values,
