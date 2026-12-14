@@ -951,6 +951,73 @@ Use [forum_instrument.py](models/forum_instrument.py) with the private
 the slot schedule, exact keys for each operation group, twelve confirmations
 and the closing receipt. Reject a partial ledger or a changed schedule.
 
+### Where the signed opening still waits
+
+The [seven-journey replay](../../../scripts/performance/README.md#native-diagnostic) on shared B
+used `594fd55280e37`, 20 originals/s, shared admission and `REZICS_PRODUCT_READS=1`. All three
+issued blocks below missed the full score. Each demonstrated publication and cursor continuity.
+Count every attempt separately. A second attempt uses a new disposable population.
+
+| Run and attempt | Issued / correct of 100 | Forum started / HTTP 200 / correct of 35 | Forum handler p50 / p95 ms |
+| --- | ---: | ---: | ---: |
+| `mxnl316m-21c5155f` 1 | 79 / 30 | 28 / 2 / 2 | 2,006 / 2,027 |
+| `mxnl316m-21c5155f` 2 | 97 / 95 | 35 / 35 / 34 | 1,621 / 1,955 |
+| `mxnm2q5y-4f36d502` 1 | 82 / 43 | 28 / 9 / 8 | 2,002 / 2,042 |
+
+Two further attempts stopped [before arrivals](../../../services/kernel/test/performance/support/settle-journey-effects.ts).
+`mxnlsjmf-ba9d4847` had one pending workflow and the retry of `mxnm2q5y-4f36d502` had two.
+Both had current effects and links checkpoints. Neither supplied a visit.
+
+In the first run's second attempt all 35 signed Forum reads returned 200. One reader lost
+current slow-mode advice. One pair of permit observations changed from clear to pending.
+The aggregate counts cannot match that transition to an individual response. Keep the failure.
+
+Those 35 reads submitted 8,347 driver calls, including 1,040 BEGIN and 1,040 COMMIT calls.
+The median and p95 were 234 and 252, with one outstanding at a time. Driver intervals covered
+1,562 / 1,902 ms. Holding the rest fixed and cutting every SQL interval to one eighth
+still puts only one handler within 150 ms. The listener used 5,699 CPU ms in 6,040 ms across
+all journeys. Data connection demand peaked at 36 of 40 with no sampled waiter.
+These intervals include scheduling delays. They cannot identify database CPU.
+
+Run `mxnm2q5y-4f36d502` added temporary aggregate timers to the [HTTP observer](../../../services/kernel/test/performance/support/product-reads.ts).
+The timers grouped driver calls during each [opening and Post selection](../../../services/kernel/src/content/reads.ts)
+on both sides of [hydration](../../../services/kernel/src/content/reading-page.ts). Each mean divides
+the sum of the stage intervals, including preparation, by **all 28 started reads**. The sample
+includes 19 non-200 responses and 11 handlers with queries still outstanding on return. Many
+reads ended before the final checks.
+
+| Stage | Driver calls | Mean ms per start |
+| --- | ---: | ---: |
+| Thread openings on either side | 1,531 | 558.1 |
+| Post selections on either side including author erasure | 1,865 | 586.4 |
+| Watch, activity, authors, actions, slow mode, reactions and related fields | 1,426 | 625.4 |
+| HTTP, policy, preflight, poll, reply closure and output | 294 | 114.2 |
+
+**Keep the existing Post decision.** The 21 published Posts already share one ACL statement per
+completed pass. Removing even the entire Post formula interval would save just 43.1 of 1,884.2 ms per
+start at these prices. The viewer's private reaction slots cost 18.9 ms. Never share these slots,
+action answers or a prior account decision across viewers. Actions cost 231.1 ms, authors
+135.6 ms and independent Realm observations during opening and selection 359.9 ms. These
+measurements are subsets of the table above.
+
+**Next comparison.** Move complete source decisions to their owners. The two source stages
+account for 3,396 of 5,116 submissions. Test a local executor per home with one bounded request
+per observation. Supply the Thread ID and authenticated cursor or opening bound. Content selects
+the root and, after private erasure admission, the ordered range with one lookahead. For each,
+release the source before fresh actor, membership and Realm preparation. Have Content reopen
+the exact chain, check moderation and live Access and select authorized bytes in its local
+transaction. Confirm the Realm independently. Repeat both decisions after hydration. Preserve
+Watch ordering, exact raw timestamps, ancestry, account fences, erasure and purchase fallback.
+A denial or changed witness must still withhold the affected result. Never hold a source
+connection across owners.
+
+Budget seven listener exchanges per decision including independent preparation and closing.
+At 28 starts and four decisions each, 784 exchanges in place of 3,396 would remove 51% of
+all listener calls. Even free source work leaves 1,720 calls, above the 511 allowed for a
+tenfold reduction. Measure account and action owners separately too. Charge local queries,
+owner CPU, queues and fallback to the original arrivals. Reject changed bodies, cursors,
+controls or post-acknowledgement choices and any reduction that only relocates the wait.
+
 ## J7 participation and return
 
 The [17 first-public cases](../../../apps/web/scripts/first-public-journeys-paths.ts) still require
