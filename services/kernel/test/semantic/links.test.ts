@@ -14,7 +14,8 @@ import { createSubjectPagePublicationRelay } from '../../src/semantic/subject-pa
 import { labelOrderKey } from '../../src/semantic/link-keys.ts';
 import { linksCaughtUp } from '../../src/semantic/link-freshness.ts';
 import type { KeyRing } from '../../src/tokens/seal.ts';
-import { openGrowthDatabase } from '../support/growth.ts';
+import { capture, openGrowthDatabase } from '../support/growth.ts';
+import { explainPlanEntries, walkPlanTree } from '../support/growth-plan-walk.ts';
 import { captureUnforcedIndexes } from './planner-fixtures.ts';
 import { key, semanticRequests } from './support/http.ts';
 
@@ -632,8 +633,34 @@ test('overlapping ordered grants pair initial inverse and Page membership with i
     expect(middle - before).toBe(8);
     // No discovery invitations or delayed grants. Only already running
     // holders can share this native receiver.
-    const outcomes = await Promise.all(concurrent.map((home) => links.run(home)));
+    const { value: outcomes, capture: measured } = await capture(growth, () =>
+      Promise.all(concurrent.map((home) => links.run(home))),
+    );
     expect(outcomes.map((result) => result.status)).toEqual(concurrent.map(() => 'read'));
+    // Keep only relation, index and row counts. Bind values and row images
+    // from the native holder and owner probes must stay out of diagnostics.
+    const relations = ['consumer_checkpoint', 'erasure_source_commit', 'subject_page_owner'];
+    const probes = [];
+    for (const raw of measured.plans) {
+      for (const { plan, queryText } of explainPlanEntries(raw)) {
+        if (!queryText?.includes('i.live_transaction') && !queryText?.includes('prior.changed')) continue;
+        for (const { node } of walkPlanTree(plan)) {
+          const relation = String(node['Relation Name']);
+          if (!relations.includes(relation)) continue;
+          if (Number(node['Actual Loops']) > 0)
+            probes.push({
+              relation,
+              index: node['Index Name'] ?? node['Node Type'],
+              loops: Number(node['Actual Loops']),
+              rows: Number(node['Actual Rows']),
+              removed: Number(node['Rows Removed by Filter'] ?? 0),
+            });
+        }
+      }
+    }
+    console.info('semantic-receiver-probes', JSON.stringify(probes));
+    expect(new Set(probes.map((p) => p.relation))).toEqual(new Set(relations));
+    expect(probes.every((p) => p.rows <= 1)).toBe(true);
     expect(
       (
         await admin.query(

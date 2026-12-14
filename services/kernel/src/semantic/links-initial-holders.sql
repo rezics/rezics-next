@@ -9,12 +9,7 @@ WITH requested AS (
          route, holder, property, statement_id, target, slot_id, live_transaction, dependency_event)
 )
 SELECT i.partition_no, link.order_key IS NOT NULL AS prepared, link.order_key, link.target_type,
-  EXISTS (
-    SELECT FROM core.consumer_checkpoint p
-    WHERE p.partition_no=i.partition_no AND p.consumer='semantic_subject_page_publication'
-      AND (p.epoch=i.epoch OR (p.epoch IS NULL AND p.position=0 AND i.epoch=1))
-      AND p.position=i.origin_position-1
-  ) AS dependency_ready
+  coalesce(dependency.ready,false) AS dependency_ready
 FROM requested i
 CROSS JOIN LATERAL (
   SELECT 1 FROM core.consumer_checkpoint c
@@ -34,6 +29,13 @@ CROSS JOIN LATERAL (
   HAVING count(*)=3
 ) original
 LEFT JOIN LATERAL (
+  SELECT true AS ready FROM core.consumer_checkpoint p
+  WHERE (p.partition_no,p.consumer)=(i.partition_no,'semantic_subject_page_publication')
+    AND (p.epoch=i.epoch OR (p.epoch IS NULL AND p.position=0 AND i.epoch=1))
+    AND p.position=i.origin_position-1
+  LIMIT 1
+) dependency ON true
+LEFT JOIN LATERAL (
   SELECT d.page_key, d.envelope_id, proof.transaction_id
   FROM semantic.ordinary_link_delivery d
   LEFT JOIN semantic.erasure_source_commit proof
@@ -44,9 +46,12 @@ LEFT JOIN LATERAL (
     AND d.page_key=i.outbound
   LIMIT 1
 ) page ON true
-LEFT JOIN semantic.erasure_source_commit live
-  ON (live.partition_no,live.epoch,live.transaction_id)=(i.partition_no,i.epoch,i.live_transaction)
-  AND live.position>i.origin_position
+LEFT JOIN LATERAL (
+  SELECT c.transaction_id FROM semantic.erasure_source_commit c
+  WHERE (c.partition_no,c.transaction_id)=(i.partition_no,i.live_transaction)
+    AND c.epoch=i.epoch AND c.position>i.origin_position
+  LIMIT 1
+) live ON true
 LEFT JOIN LATERAL (
   SELECT l.order_key, l.target_type FROM semantic.outbound_link l
   WHERE (l.route,l.subject_id,l.property,l.statement_id,l.target_subject_id,l.slot_id)
