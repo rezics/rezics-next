@@ -145,6 +145,16 @@ generation. A receipt selects the path. The active publication, current dependen
 live predicate and complete window must still agree at both observations. The changed receiver generation
 also separates new Subject captures from earlier request keys. No earlier signed continuation is revived.
 
+On the opt-in catalogue, a successful Subject relay batch containing a hide or takedown
+[wakes the receiver](catalogue-delivery.ts) for the current index. Discovery also checks for
+missed wakes and restart work. The worker retains one timer or one running turn. Each turn
+has two seconds for one indexed seek and at most one verified receipt. It yields at least
+10 ms between turns. A pass visits dirty homes in order, wrapping after progress so a long
+home shares the worker with other homes. Refusals and settlement errors back off per home
+from 250 ms to five seconds. A failed seek retains its cursor for one second before retry.
+The worker keeps at most 4,096 retry hints, discards them on index replacement and disarms
+after an empty pass. Pause and stop drain any admitted turn. A wake carries no proof.
+
 ## Terminal lexical Discovery reads
 
 An ordinary mixed relevance query can use terminal execution when its mandatory posting is bounded and every

@@ -59,7 +59,7 @@ test('one writer wake drains a burst fairly, including a longer home, and leaves
   worker.wake('retired');
   expect(time.due()).toBeUndefined();
   withRequestDeadline(1, () => {
-    for (const _ of homes) worker.wake('current');
+    for (let i = 0; i < homes.length; i++) worker.wake('current');
   });
   for (let turn = 0; time.due() !== undefined && turn < 25; turn++) await time.tick();
   expect(errors).toEqual([]);
@@ -93,12 +93,12 @@ test('a blocked receiver and a failed receipt back off independently of ready ho
     time,
   );
   worker.discover('current');
-  while (time.due()! < 250) await time.tick();
+  while ((time.due() ?? Infinity) < 250) await time.tick();
   expect(errors).toEqual([failure]);
   expect(attempts).toEqual([1, 2, 3]);
   dirty.add(4);
   worker.wake('current');
-  while (time.due()! < 250) await time.tick();
+  while ((time.due() ?? Infinity) < 250) await time.tick();
   expect(attempts).toEqual([1, 2, 3, 4]);
   for (let i = 0; i < 5; i++) await time.tick();
   expect(attempts).toEqual([1, 2, 3, 4, 1, 2]);
@@ -109,7 +109,7 @@ test('a blocked receiver and a failed receipt back off independently of ready ho
   await worker.stop();
 });
 
-test('pause and shutdown drain the admitted receipt and replacement drops a stale seek', async () => {
+test('pause drains the admitted receipt, replacement drops a stale seek and shutdown cancels resume', async () => {
   const time = timers();
   const seeking = Promise.withResolvers<number>();
   const admitted = Promise.withResolvers<void>();
@@ -158,4 +158,43 @@ test('pause and shutdown drain the admitted receipt and replacement drops a stal
   worker.discover('new');
   expect(time.due()).toBeUndefined();
   expect(errors).toEqual([]);
+});
+
+test('failed seeks retain their cursor and a paused refresh replaces the target without work', async () => {
+  const time = timers();
+  const seeks: [string, number][] = [];
+  const failure = new Error('database unavailable');
+  const errors: unknown[] = [];
+  const worker = createCatalogueDelivery(
+    {
+      async seek(index, after) {
+        seeks.push([index, after]);
+        if (seeks.length === 2) throw failure;
+        return seeks.length === 1 ? 4 : undefined;
+      },
+      settle: async () => true,
+      report: (error) => errors.push(error),
+    },
+    time,
+  );
+  worker.discover('old');
+  await time.tick();
+  await time.tick();
+  worker.wake('old');
+  expect(time.due()).toBe(time.now() + 1000);
+  await time.tick();
+  await worker.pause();
+  worker.discover('new');
+  expect(time.due()).toBeUndefined();
+  worker.resume();
+  await time.tick();
+  expect(seeks).toEqual([
+    ['old', -1],
+    ['old', 4],
+    ['old', 4],
+    ['new', -1],
+  ]);
+  expect(errors).toEqual([failure]);
+  expect(time.due()).toBeUndefined();
+  await worker.stop();
 });

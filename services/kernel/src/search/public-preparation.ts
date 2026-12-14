@@ -518,11 +518,11 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
       });
     },
     discover(deadline = deadlineFor(30_000), active?: number | null) {
+      if (active !== undefined)
+        catalogue?.discover(active === null ? undefined : subjectIndexName(options.prefix, active));
       if (paused || stopped) return Promise.resolve();
       return track(deadline, async () => {
         await store.due(deadline);
-        if (active !== undefined)
-          catalogue?.discover(active === null ? undefined : subjectIndexName(options.prefix, active));
         if (paused || stopped || recoveringClose) return;
         // Closing can wait for a live reference. Keep that wait off the generation
         // discovery turn, but drain the worker-owned task on pause and shutdown.

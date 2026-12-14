@@ -5267,6 +5267,23 @@ Delegation, a pending page barrier, any sparse or extended interval, and standal
 Post lists retain the separate check of the initial survivors. No permission or
 personal choice is cached between the observations.
 
+For a direct signed reader, a full published discussion opening can gain a continuation during
+hydration. Both rounds must return the opening and all 20 replies in raw order. Compare the exclusive
+start, every selected time and ID, the inclusive end, both source epochs and all disclosure witnesses.
+An extra row beyond that end lets the final round supply its newly encrypted continuation at the same
+end key. A disappearing continuation, a displaced key or a changed disclosure still fails. Guests,
+delegates, sparse pages, short pages and continuations retain the original cursor-presence check.
+
+On that same opening, a newer native activity head can trigger one strict confirmation of the new
+observation. Both observations must be current for the same Thread, policy, security revisions, Realm,
+board generation, partition and epochs. Exact count and coverage generation must grow by the same
+positive amount and the new head must be an event after the old position. A repair cut or another
+change during confirmation still fails. Only the producer supplies the activity figure. All page
+authorization, ancestry, order and private controls retain their independent checks.
+The [native append interleaving](../../test/content/conversation-activity-native-source.test.ts)
+admits a published reply during reaction hydration, checks the exact original revisions and signed
+choices, then follows the new cursor to that reply.
+
 The [native reply-page check](../../test/content/post-page-batch.test.ts) exercises two children sharing off-page
 ancestors, an independent sibling and a Commerce failure on a protected reply. It checks both signed batches,
 denies a reader during hydration and retains the guest's independent result. It also changes client, account and
@@ -5290,6 +5307,8 @@ run separately.
   for the reached metadata and exact reader work. The four root disclosures load four opening bodies;
   the two account-only outer erasure-admission confirmations add two more. Count additional native source reads
   inside Accounts, Semantic/citations, watch, slow-mode, actions and reactions separately, across their own homes.
+  Charge one activity selection and at most two confirmations of one Thread and policy under the same
+  deadline. Each uses its own [native snapshot](#installed-conversation-activity-batch).
 - Bound: preserve both original rounds of at most 200 raw candidates, one 21-row initial output interval or 20-row
   continuation interval per round, at most 21 authors and 22 action/reaction targets, the existing document/identity
   and response byte caps, and the encrypted post cursor. Candidate/frontier witnesses retain at most 200 ordered

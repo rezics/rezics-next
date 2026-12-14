@@ -122,7 +122,9 @@ export function createCatalogueDelivery(delivery: Delivery, clock: Timers = time
 
   return {
     discover(index: string | undefined) {
-      if (stopped || paused) return;
+      // An explicit paused refresh may replace the active target. Remember it
+      // without admitting any work until resume.
+      if (stopped) return;
       if (current?.index !== index) {
         cancel?.();
         cancel = undefined;
