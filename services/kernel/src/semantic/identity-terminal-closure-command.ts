@@ -55,13 +55,19 @@ export async function admitIdentityTerminalCapture(
   });
   if (local.length > 100) throw new RangeError('Capture page exceeds 100');
   if (!local.length) return;
-  const rows = (
-    await tx.query(
-      `SELECT * FROM semantic.identity_epoch_mapping
-    WHERE route BETWEEN $1*16 AND $1*16+15 AND original=ANY($2::uuid[]) ORDER BY original FOR UPDATE`,
-      [command.partition, local],
-    )
-  ).rows;
+  // A mapping's CHECK fixes the route from its original UUID. The ordinary
+  // one-key capture needs no range on the other fifteen routes of this home.
+  const { rows } =
+    local.length === 1
+      ? await tx.query(
+          'SELECT * FROM semantic.identity_epoch_mapping WHERE route=$1 AND original=$2::uuid FOR UPDATE',
+          [routeOf(local[0]!), local[0]],
+        )
+      : await tx.query(
+          `SELECT * FROM semantic.identity_epoch_mapping
+           WHERE route BETWEEN $1*16 AND $1*16+15 AND original=ANY($2::uuid[]) ORDER BY original FOR UPDATE`,
+          [command.partition, local],
+        );
   const scope = scopes.getStore();
   const pending = [];
   for (const row of rows) {

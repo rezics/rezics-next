@@ -54,6 +54,11 @@ test('authored Book birth confirms one native name and captures its full erasure
       BEGIN INSERT INTO public.book_birth_authority_writes VALUES(NEW.home_no); RETURN NULL; END $$;
       CREATE TRIGGER observe_book_birth_authority AFTER UPDATE ON core.publication_authority_epoch
       FOR EACH ROW EXECUTE FUNCTION public.observe_book_birth_authority();
+      CREATE TABLE public.book_birth_source_batches (members integer);
+      CREATE FUNCTION public.observe_book_birth_members() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN INSERT INTO public.book_birth_source_batches SELECT count(*) FROM appended; RETURN NULL; END $$;
+      CREATE TRIGGER observe_book_birth_members AFTER INSERT ON semantic.record_source_set_member
+      REFERENCING NEW TABLE AS appended FOR EACH STATEMENT EXECUTE FUNCTION public.observe_book_birth_members();
       CREATE TABLE public.book_birth_partition_writes (home_no integer, canonical bigint, population bigint, visible bigint);
       CREATE FUNCTION public.observe_book_birth_partition() RETURNS trigger LANGUAGE plpgsql AS $$
       BEGIN
@@ -133,9 +138,7 @@ test('authored Book birth confirms one native name and captures its full erasure
       expect(submissions.filter((statement) => statement.startsWith('INSERT INTO semantic.revision ('))).toHaveLength(
         0,
       );
-      expect(submissions.filter((statement) => statement.includes('AS agent_verified'))).toHaveLength(
-        labelCount === 1 ? 0 : 1,
-      );
+      expect(submissions.filter((statement) => statement.includes('AS agent_verified'))).toHaveLength(0);
       expect(
         submissions.filter(
           (statement) =>
@@ -270,7 +273,7 @@ test('authored Book birth confirms one native name and captures its full erasure
         kind_version: String(2 + labelCount),
         updates: 0,
         authority_writes: 1,
-        partition_writes: labelCount === 1 ? 1 : 4,
+        partition_writes: labelCount === 1 ? 1 : 2,
         canonical_generation_delta: 2 + 2 * labelCount,
         canonical_count_delta: 1,
         visible_delta: 1,
@@ -337,6 +340,10 @@ test('authored Book birth confirms one native name and captures its full erasure
       const writes = trace.records.map(({ statement }) => statement);
       expect(writes.filter((sql) => sql.includes('FROM semantic.create_subject_and_revision('))).toHaveLength(1);
       expect(writes.filter((sql) => sql.includes('INSERT INTO semantic.record_source_set('))).toHaveLength(0);
+      expect(writes.filter((sql) => sql.includes('AS agent_verified'))).toHaveLength(1);
+      expect(writes.filter((sql) => sql.includes('SELECT * FROM semantic.identity_epoch_mapping'))).toEqual([
+        expect.stringContaining('WHERE route=$1 AND original=$2::uuid FOR UPDATE'),
+      ]);
       const opening = openBookPage['~standard'].query.text;
       expect(writes.filter((sql) => sql === opening)).toHaveLength(1);
       for (const separate of [countSubject, readTargets, readPageSources, initializePoint, sealSource]) {
@@ -412,6 +419,13 @@ test('authored Book birth confirms one native name and captures its full erasure
       const committed = await admin.query(
         `SELECT (SELECT sum(w.visible)::int FROM public.book_birth_partition_writes w
                  WHERE w.home_no=b.route/16 AND w.xmin=b.xmin) AS counted,
+                (SELECT count(*)::int FROM public.book_birth_partition_writes w
+                 WHERE w.home_no=b.route/16 AND w.xmin=b.xmin) AS home_writes,
+                (SELECT sum(w.population)::int FROM public.book_birth_partition_writes w
+                 WHERE w.home_no=b.route/16 AND w.xmin=b.xmin) AS population,
+                (SELECT sum(w.canonical)::int FROM public.book_birth_partition_writes w
+                 WHERE w.home_no=b.route/16 AND w.xmin=b.xmin) AS generation,
+                ARRAY(SELECT m.members FROM public.book_birth_source_batches m WHERE m.xmin=b.xmin) AS source_batches,
                 ARRAY(SELECT o.type FROM core.outbox o WHERE (o.partition_no,o.position)=(r.partition_no,r.position)
                       ORDER BY o.event_seq) AS events
          FROM semantic.subject b JOIN core.receipt r
@@ -419,7 +433,13 @@ test('authored Book birth confirms one native name and captures its full erasure
          WHERE (b.route,b.subject_id)=($1,$2)`,
         [route, id],
       );
-      expect(committed.rows[0]?.counted).toBe(1);
+      expect(committed.rows[0]).toMatchObject({
+        counted: 1,
+        home_writes: 2,
+        population: 1,
+        generation: 4,
+        source_batches: [3],
+      });
       expect(committed.rows[0]?.events).toEqual([
         'com.rezics.subject.created.v1',
         LINKS_CHANGED,
