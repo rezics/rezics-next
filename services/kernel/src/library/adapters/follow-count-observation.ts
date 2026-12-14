@@ -18,8 +18,17 @@ export async function readFollowCountHealthObservation(tx: AccessClient): Promis
       sampled_at: string | null;
       oldest_pending_at: string | null;
     }>(
-      `SELECT ready,members,clock_timestamp()::text AS now,sampled_at::text,oldest_pending_at::text
-       FROM library.follow_count_health WHERE node=0`,
+      // Retain the conservative Effects cut until every individual sample
+      // postdates the common observation. Never replace readiness or pending age.
+      `SELECT h.ready,h.members,clock_timestamp()::text AS now,h.oldest_pending_at::text,
+         CASE WHEN h.members=4096 AND h.sampled_at<=h.idle_at AND placement.ready
+                 AND placement.generation=h.idle_placement AND restore.restore_generation=h.idle_restore
+              THEN CASE WHEN h.idle_at<=clock_timestamp() THEN h.idle_effect_at END
+              ELSE h.sampled_at END::text AS sampled_at
+       FROM library.follow_count_health h
+       LEFT JOIN core.partition_coverage placement ON placement.singleton
+       LEFT JOIN dbos.workflow_writer_fence_domain restore ON restore.singleton
+       WHERE h.node=0`,
     )
   ).rows[0];
   if (!row || !row.ready || !row.members || !row.sampled_at) throw new FollowCountUnavailableError();

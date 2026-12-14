@@ -8,7 +8,11 @@ import {
   bootstrapNextFollowCountOwner,
   discoverFollowCountOwners,
 } from './follow-count-bootstrap.ts';
-import { sampleFollowCountHealth, sampleFollowCountHealthPage } from './follow-count-health.ts';
+import {
+  sampleFollowCountHealth,
+  sampleFollowCountHealthPage,
+  sampleIdleFollowCountTree,
+} from './follow-count-health.ts';
 import { admitFollowCountAccount, reconcileFollowCountAccountPage } from './follow-count-lifecycle.ts';
 import { FOLLOW_COUNT_ACCOUNT_EVENTS } from '../contract/index.ts';
 import { bootstrapFollowCountOwner, pendingFollowCountKeys } from './follow-count-source.ts';
@@ -130,6 +134,10 @@ export async function registerFollowCountWork(context: WorkContext) {
       }),
     { name: 'library.followCountHomes', ...COMMAND_STEP_RETRIES },
   );
+  const sampleIdle = DBOS.registerStep(() => sampleIdleFollowCountTree(deps), {
+    name: 'library.followCountIdleTree',
+    ...COMMAND_STEP_RETRIES,
+  });
   const samplePage = DBOS.registerStep((partitions: number[]) => sampleFollowCountHealthPage(deps, partitions), {
     name: 'library.followCountSamplePage',
     ...COMMAND_STEP_RETRIES,
@@ -160,6 +168,14 @@ export async function registerFollowCountWork(context: WorkContext) {
       const root = DBOS.workflowID!;
       let after = -1;
       let failure: PromiseRejectedResult | undefined;
+      if (await DBOS.patch('library-follow-count-idle-tree')) {
+        try {
+          if (await sampleIdle()) return;
+        } catch (reason) {
+          // A failed optimization must not suppress pending native work.
+          failure = { status: 'rejected', reason };
+        }
+      }
       const sample = (await DBOS.patch('library-follow-count-sample-before-batch')) ? samplePage : undefined;
       for (;;) {
         const partitions = await homes(after);
