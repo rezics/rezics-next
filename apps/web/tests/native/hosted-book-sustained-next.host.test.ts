@@ -394,11 +394,80 @@ function observe(page: Page) {
 }
 type Counts = ReturnType<typeof observe>;
 
-function paid(rows: readonly NativeKernelRequest[], f: Fixture, chapter: Chapter, version: string) {
+// Proofs stay inside this driver. Export only the fixed reason names and counts.
+function descriptor(row: NativeKernelRequest, path: string, params: Record<string, string>) {
+  const { pathname, searchParams } = new URL(row.url, stack.web);
+  return row.method === 'GET' && pathname === path && searchParams.size === Object.keys(params).length &&
+    Object.entries(params).every(([k, v]) => searchParams.getAll(k).length === 1 && searchParams.get(k) === v);
+}
+
+// A language switch can leave an explicit preference on later navigation.
+// It never changes the selected publication or the navigated occurrence.
+function neighbour(row: NativeKernelRequest, slot: string, version: string, direction: string) {
+  const url = new URL(row.url, stack.web);
+  const params: Record<string, string> = { kind: 'publication', direction, revisionId: version, limit: '1' };
+  for (const key of ['language', 'preferredLanguages']) {
+    const value = url.searchParams.get(key);
+    if (value) params[key] = value;
+  }
+  return descriptor(row, slot + '/navigation', params);
+}
+
+function belongsToReader(row: NativeKernelRequest, f: Fixture) {
+  return row.method === 'GET' && !!row.authorization &&
+    row.access?.authenticated === true && row.access.actorId === f.member;
+}
+
+function exactSelection(chapter: Chapter) {
+  return { targetPostId: chapter.post.postId, targetRevisionId: chapter.post.revisionId,
+    targetSha256: chapter.post.sha256, ...(chapter.language ? { language: chapter.language } : {}) };
+}
+
+// This link is emitted only after unavailable saved metadata and a successful
+// independent public catalogue read. Inspect the actual panel after timing.
+async function showsRecovery(page: Page, f: Fixture) {
+  const wanted = hostedBookHref(f.catalogueId, 'en', { subject: f.subjectId, view: 'contents' });
+  return save(page).evaluate((button, href) => {
+    const panel = button.closest('section');
+    const links = panel?.querySelectorAll('a[href]');
+    return links?.length === 1 && links[0]!.getAttribute('href') === href &&
+      links[0]!.getClientRects().length > 0 && links[0]!.textContent?.trim() === 'All contents' &&
+      !!panel?.querySelector('[role="status"]')?.textContent?.includes(
+        'Your saved chapter is currently unavailable. The checkpoint is kept.',
+      );
+  }, wanted);
+}
+
+// The selected release still owns exact bytes and navigation. The ancestor
+// path follows current placement unless the selected occurrence is omitted.
+function placementProof(
+  rows: readonly NativeKernelRequest[], path: NativeKernelRequest, f: Fixture, chapter: Chapter,
+  action: Action, version: string, current: string,
+) {
+  if (action !== 'old-next' && action !== 'old-previous') return version === current;
+  const omitted = action === 'old-next';
+  if (version !== f.release || version === current || chapter !== (omitted ? f.second : f.first)) return false;
+  const slot = '/v1/hostedCatalogues/' + f.catalogueId + '/occurrences/' + chapter.occurrenceId;
+  const exact = { kind: 'publication', revisionId: version, ...exactSelection(chapter) };
+  const placed = { kind: 'publication', revisionId: current, ...(chapter.language ? { language: chapter.language } : {}) };
+  const at = rows.indexOf(path);
+  const body = rows.findIndex(row => descriptor(row, slot + '/body', exact));
+  const admission = rows.findIndex(row => descriptor(row, slot + '/metadata', exact));
+  const placement = rows.findIndex(row => descriptor(row, slot + '/metadata', placed));
+  if (!(0 <= admission && admission < body && body < placement && placement < at)) return false;
+  if (![admission, body, placement].every(i => belongsToReader(rows[i]!, f) &&
+      rows[i]!.responseStatus === (i === placement && omitted ? 404 : 200))) return false;
+  const nav = rows.filter(row => new URL(row.url, stack.web).pathname === slot + '/navigation');
+  return nav.length === 2 && ['previous', 'next'].every(direction => nav.some(row =>
+    belongsToReader(row, f) && row.responseStatus === 200 && rows.indexOf(row) > placement &&
+    neighbour(row, slot, version, direction)));
+}
+
+function paid(rows: readonly NativeKernelRequest[], f: Fixture, chapter: Chapter, version: string, action: Action, current: string) {
   const cost = {
     openingHead: 0, closingHead: 0, openingPinned: 0, closingPinned: 0,
     all: 0, catalogue: 0, title: 0, metadata: 0, exactBody: 0, otherBody: 0, previous: 0, next: 0,
-    path: 0, languages: 0, privateRead: 0, ownerRead: 0, writes: 0, unexpectedActor: 0, outstanding: 0, refusals: 0,
+    placement: 0, recovery: 0, path: 0, languages: 0, privateRead: 0, ownerRead: 0, writes: 0, unexpectedActor: 0, outstanding: 0, refusals: 0,
   };
   const base = '/v1/hostedCatalogues/' + f.catalogueId;
   for (const row of rows) {
@@ -422,7 +491,13 @@ function paid(rows: readonly NativeKernelRequest[], f: Fixture, chapter: Chapter
         // Bracket the exact body in the ordered request ledger. Exclude loader
         // descriptors before occurrence admission and control traffic before the path.
         const opening = cost.metadata > 0 && cost.exactBody === 0;
-        const closing = cost.exactBody === 1 && cost.previous > 0 && cost.next > 0 && cost.path > 0;
+        // An anonymous recovery read cannot close a signed visit.
+        const closing = cost.exactBody === 1 && cost.previous > 0 && cost.next > 0 && cost.path > 0 &&
+          belongsToReader(row, f);
+        if (action === 'current-next' && cost.ownerRead > 0 && cost.closingHead > 0 &&
+            descriptor(row, base, { kind: 'publication' }) && row.authorization === null && row.session === null &&
+            row.ifMatch === null && row.idempotencyKey === null && row.body === undefined &&
+            (!row.access || (!row.access.authenticated && row.access.actorId === null))) cost.recovery++;
         if (!query.has('revisionId')) {
           if (opening) cost.openingHead++;
           if (closing) cost.closingHead++;
@@ -433,7 +508,13 @@ function paid(rows: readonly NativeKernelRequest[], f: Fixture, chapter: Chapter
       }
     }
     if (!pathname.startsWith(base + '/occurrences/')) continue;
-    if (pathname.endsWith('/partPath')) cost.path++;
+    if (pathname.endsWith('/partPath')) {
+      cost.path++;
+      const revisionId = action === 'old-next' ? version : current;
+      if (row.responseStatus === 200 && belongsToReader(row, f) &&
+          descriptor(row, base + '/occurrences/' + f.parts.at(-1)!.occurrenceId + '/partPath', { revisionId }) &&
+          placementProof(rows, row, f, chapter, action, version, current)) cost.placement++;
+    }
     if (pathname.endsWith('/languages')) cost.languages++;
     if (pathname.endsWith('/metadata')) cost.metadata++;
     if (pathname.endsWith('/navigation')) {
@@ -486,6 +567,7 @@ async function turn(
   action: Action,
   chapter: Chapter,
   version = f.release,
+  current = version,
 ) {
   await stack.syncKernelRequests();
   const before = stack.kernelRequests().length;
@@ -540,7 +622,9 @@ async function turn(
   } finally {
     let flushed = true;
     await stack.syncKernelRequests().catch(() => { flushed = false; });
-    const cost = paid(stack.kernelRequests().slice(before), f, chapter, version);
+    const rows = stack.kernelRequests().slice(before).filter(row => !row.fixtureRequest);
+    const cost = paid(rows, f, chapter, version, action, current);
+    const recovery = action !== 'current-next' || (cost.recovery === 1 && await showsRecovery(page, f));
     const browser = Object.fromEntries(Object.keys(counts).map((k) =>
       [k, counts[k as keyof Counts] - prior[k as keyof Counts]]));
     const oldRelease = action === 'old-next' || action === 'old-previous' || action === 'denied';
@@ -552,9 +636,9 @@ async function turn(
         ordinary ? cost.catalogue === 3 : cost.catalogue >= 3);
     const paidBody = action === 'denied'
       ? cost.exactBody === 0 && cost.otherBody === 0 && cost.metadata > 0 && cost.title > 0 && cost.catalogue >= 2
-      : cost.exactBody === 1 && cost.path > 0 && cost.previous > 0 && cost.next > 0 && cost.privateRead > 0 &&
+      : cost.exactBody === 1 && cost.path === 1 && cost.placement === 1 && cost.previous > 0 && cost.next > 0 && cost.privateRead > 0 &&
         cost.title > 0 && cuts && cost.metadata >= (oldRelease ? 2 : 1);
-    const safe = flushed && paidBody && cost.unexpectedActor === 0 && cost.writes === 0 &&
+    const safe = flushed && paidBody && recovery && cost.unexpectedActor === 0 && cost.writes === 0 &&
       cost.outstanding === 0 && counts.errors === prior.errors && counts.documents === prior.documents &&
       cost.otherBody === 0 && (action === 'denied' || cost.ownerRead > 0);
     valid &&= safe;
@@ -654,8 +738,8 @@ async function run() {
     await memory(0);
     const windowStart = stack.kernelRequests().length;
     let presentationFailures = 0;
-    const step = async (action: Action, chapter: Chapter, version?: string) => {
-      if (!(await turn(page, f, counts, action, chapter, version))) presentationFailures++;
+    const step = async (action: Action, chapter: Chapter, version?: string, current?: string) => {
+      if (!(await turn(page, f, counts, action, chapter, version, current))) presentationFailures++;
     };
     phase('navigation');
     for (let cycle = 1; cycle <= runs; cycle++) {
@@ -683,8 +767,8 @@ async function run() {
       .occurrences({ occurrenceId: f.second.occurrenceId }).metadata.get({ query: { kind: 'publication', revisionId: changed } });
     requireProof(omitted.status === 404);
     await f.verify(f.guest, f.second);
-    await step('old-next', f.second);
-    await step('old-previous', f.first);
+    await step('old-next', f.second, f.release, changed);
+    await step('old-previous', f.first, f.release, changed);
     phase('withdraw');
     const revoked = data(await fresh.posts({ id: f.second.post.postId }).$revokeRevisionDisclosure.post({
       disclosureId: f.consent, catalogueId: f.catalogueId, target: target(f.second),
