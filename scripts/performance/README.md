@@ -516,6 +516,12 @@ execution, WAL and block costs with `KERNEL_CHECK_STATEMENTS=1`. Use `REZICS_CAP
 with one listener to capture lease and query intervals, or `REZICS_CAPACITY_PROFILE=1` to profile CPU.
 Repeat without attribution tools for the acceptance run.
 
+On a matching check-host slice, `samples.json` records cumulative `cpuUs` for the complete run,
+the application scope including the issuer, and the bound PostgreSQL container. Compare deltas
+on the same interval, retain the sampling offsets, and count the application and database
+as parts of the total. Remaining service includes the search engine and any other children.
+An absent sample cannot establish CPU capacity.
+
 With a unique run label, `REZICS_CAPACITY_WORKER=1` loads the
 [publisher sampler](../../services/kernel/test/performance/support/native-publisher.mjs)
 only in the disposable worker. One record per second in `publisher.ndjson` contains

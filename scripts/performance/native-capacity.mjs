@@ -11,6 +11,28 @@ import { publicationObserver, timelyOriginals } from './book-publication-observe
 const sql = (name) => readFileSync(new URL('./' + name + '.sql', import.meta.url), 'utf8');
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
+// Read the verified run's cumulative service, including exited children.
+// A listener's process ticks omit the issuer, workers and both databases.
+function capacityCpu() {
+  const database = process.env.KERNEL_DATABASE_CONTAINER;
+  if (!/^[a-f0-9]{64}$/.test(database ?? '')) return;
+  const current = readFileSync('/proc/self/cgroup', 'utf8').trim();
+  const match = /^0::(\/[\w./-]+)\/(rezics-check-([a-z0-9-]+)\.scope)$/.exec(current);
+  if (!match || !match[1].endsWith('/rezics-check-' + match[3].replaceAll('-', '_') + '.slice')) return;
+  const slice = join('/sys/fs/cgroup', match[1]);
+  const usage = (unit) => {
+    const stat = readFileSync(join(slice, unit, 'cpu.stat'), 'utf8');
+    const value = Number(/^usage_usec (\d+)$/m.exec(stat)?.[1]);
+    if (!Number.isSafeInteger(value)) throw new Error('Missing CPU accounting');
+    return value;
+  };
+  return () => ({
+    total: usage('.'),
+    application: usage(match[2]),
+    postgres: usage('docker-' + database + '.scope'),
+  });
+}
+
 // Keep normalized SQL, raw parameters and bodies inside the disposable database. A profile
 // exports only counters, query identifiers and references to catalogued objects.
 async function statementCosts(pool) {
@@ -148,6 +170,7 @@ export async function nativeCapacity({
     page: { consumer: 'semantic_subject_page_publication' },
   };
   const samples = [];
+  const cpu = capacityCpu();
   let observer;
   const statements = process.env.KERNEL_CHECK_STATEMENTS === '1';
   const writeOnly = arm === 'write';
@@ -190,6 +213,7 @@ export async function nativeCapacity({
   }
   async function sample() {
     const time = Date.now();
+    const cpuUs = cpu?.();
     const stat = readFileSync('/proc/' + pid + '/stat', 'utf8')
       .split(') ')[1]
       .split(' ');
@@ -207,7 +231,7 @@ export async function nativeCapacity({
       (SELECT count(*)::int FROM pg_stat_activity WHERE datname=current_database() AND state='active') AS active
       FROM pg_stat_database WHERE datname=current_database()`);
     const publication = await observer?.sample();
-    samples.push({ time, ticks, queues, engine, publication, cost: Date.now() - time });
+    samples.push({ time, ticks, cpuUs, queues, engine, publication, cost: Date.now() - time });
   }
   await prices('tables-before');
   await sample();
