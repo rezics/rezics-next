@@ -4,6 +4,9 @@
 and an audit of the evidence available to [Performance](../development/performance/product-serving.md#which-book-visits-count).
 [First public scope](../scope.md#public-systems) owns release inclusion.
 
+This study addresses investment in the book experience. The [shared index](../architecture.md#reusing-the-common-index)
+has independent requirements across kinds, including classification, ratings and reviews.
+
 **Recommendation.** Give a reader a reason to keep a personal library before the community
 is busy. A person who has already found a book should be able to find the same edition again,
 read what is available, and return to the right place even when the author has published

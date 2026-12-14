@@ -3,7 +3,7 @@
 This document owns the shared membership, freshness, disclosure, admission, identity-list and cost contract for
 Zone pages, TypeLists, Collection browsing and the library. Owner documents specify their obligations and native
 integration. This is required behavior, not a claim that the existing stubs, helpers or native ports implement it.
-[Scope](scope.md) includes the architectural capability wherever these abstractions appear.
+[Scope](scope.md#what-a-release-promises) determines which list operations ship.
 
 ## Meaning and indexed observations
 

@@ -1,7 +1,7 @@
 # Architecture principles
 
-REZICS shares identities, knowledge, references, permissions and a search entry across products. A new
-vertical normally adds definitions and presentation. Each reading experience can choose its own projection,
+REZICS builds a [shared index](README.md#the-shared-index) of things people value. A new catalogue
+vertical normally adds definitions and presentation. Each experience can choose its own projection,
 consistency window, storage and serving budget. Preserve one authority for each decision.
 
 Choose the simplest design that meets the requirement. Prefer mature engines, extensions, libraries and standards.
@@ -53,8 +53,9 @@ Decision: adopt the distinction between step bounds and supported data size abov
 [follow-up](research/universal-scalability-follow-up.md). Use them as an owner-review queue and evidence index;
 adoption does not establish implementation.
 
-A capability must hold wherever its abstraction appears. Inclusion in public scope means the complete architectural
-capability across its surfaces, rather than one working example.
+Keep the same meaning and guarantees wherever a capability is used. Verify every path promised for
+[this release](scope.md#what-a-release-promises). Other kinds and interfaces can adopt the capability
+and improve their experience independently over time.
 
 One capability has one authority. Verticals, Realms, Zones and clients consume shared contracts rather than copying
 their storage, query, permission or lifecycle mechanisms. Derived indexes and views do not become another authority.
@@ -69,6 +70,36 @@ interactions and presentation. When the same API operation works with the same i
 multiple interfaces, trace the shared client boundary first. Fix the earliest shared transport, state adapter,
 interaction or component that causes the failure, and verify representative consumers. Use a page-local fix only
 when the failure is specific to that page. Representation does not determine semantic meaning or authority.
+
+### Reusing the common index
+
+For each new kind of information, identify what a person can classify, rate, review or discuss.
+If a meaningful action requires a second taxonomy, voting system or review store solely because of the
+kind of target, fix the shared contract. When the contract already fits, identify the missing type
+declaration, integration or interface and plan that work with its owner.
+Record any deliberate restriction with its product or access rule. [Launch scope](scope.md) governs
+availability independently of this design check.
+
+Start with the target's stable identity and owner. Keep the thing, a particular release, a reference
+to it and the place showing it distinct. A review of a software release in a Realm concerns the release.
+A review of the Realm itself would need the Realm's identity and disclosure rules. A route, a synthetic
+catalogue entry or a copy in a private Library cannot stand in for either target.
+
+- **Classification.** Reuse the [Concept and scheme vocabulary](../packages/definitions/catalogue/classification.yaml).
+  The owner of the classified thing records the assignment and its evidence. Classifying a private copy
+  leaves the shared entry unchanged.
+- **Rating.** Check that the [question](../services/kernel/src/rating/README.md#questions-votes-and-populations)
+  applies to the target. Preserve its scale and revision. Identify whose votes each aggregate counts.
+  A release vote stays separate from the application's score.
+- **Reviews and replies.** Preserve the review's target, author and publication place. A reply addresses
+  the conversation. Discovery through another page preserves the [original moderation and access rules](../services/kernel/src/content/README.md#subject-community-feed).
+
+When extending a capability, trace the supported paths from a contribution through an independent read,
+[discovery](search-conditions.md#one-request-and-configured-kinds), correction and withdrawal.
+Check each supported kind alone and then together. A mixed query can succeed when only
+one kind supports a condition. Check [current disclosure](filtered-lists.md#meaning-and-indexed-observations)
+for results, counts and ordering, including private state. The [cross-kind audit](research/shared-index-capabilities-codex.md)
+shows how to locate the first missing capability.
 
 ### Serving a shared Subject
 

@@ -1,13 +1,30 @@
 # How REZICS works
 
-REZICS is a community platform where people discuss what they care about, build a shared encyclopedia
-and publish and read books. Each of these works on its own. A reader can also bookmark a passage, look up
-a character, join a discussion about that character and use the bookmark to return to the same paragraph.
+REZICS helps people index information they find valuable and use it together. A reader can bookmark a
+passage, look up a character, join a discussion about that character and return to the same paragraph.
+
+## The shared index
+
+People give things stable identities, describe them with evidence and connect them to other things.
+The Wiki, Zones, Realms and personal libraries use those identities in different ways. Books and software
+both belong here. A shared taxonomy lets people refer to the same concept across languages and communities.
+Ratings and reviews let people share judgments about the exact thing they used.
+
+Consider a screen reader. An editor classifies the application under assistive technology in the Wiki.
+A Zone helps people find it. A Realm member reviews version 3 and rates that release. Another member
+replies to the review. Someone saves version 3 in their private Library. When version 4 appears, the
+review, rating and saved copy still refer to version 3. A visitor can learn about the software without
+learning who owns a copy.
+
+This example describes the [architecture we need](architecture.md#reusing-the-common-index).
+REZICS will grow over successive releases. A shared capability can work for many kinds before each has
+a polished interface or opens to the public. [First public scope](scope.md#what-a-release-promises)
+identifies what people can expect at launch.
 
 ## Where things belong
 
-- **What are we talking about?** A **Subject** identifies a work, person, character or idea. Different
-  communities can refer to the same Subject and make different editorial choices about it.
+- **What are we talking about?** A **Subject** identifies a work, software release, person, character or
+  idea. Communities can refer to the same Subject and make different editorial choices about it.
 - **Where are we talking?** A discussion lives in the general forum or in one **Realm**. Its home determines
   who can participate and who moderates it. A post can refer to several Subjects or none at all.
 - **How did I find it?** A **Zone** can bring works and communities together for a particular audience.
@@ -22,8 +39,6 @@ a character, join a discussion about that character and use the bookmark to retu
 A writer can start a discussion in the general forum without choosing a Realm or a Subject. A reader can open a
 public book without joining a community. When a Realm restricts a discussion, a link from a public page cannot
 make that conversation public.
-
-The examples below describe the product. [First public scope](scope.md) identifies which parts open at launch.
 
 ## Posts and communities
 

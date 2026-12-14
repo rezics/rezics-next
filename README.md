@@ -1,7 +1,8 @@
 # REZICS
 
-REZICS is a platform for running communities, building a shared encyclopedia, and publishing and
-reading books. People can use each part on its own.
+REZICS is a platform for building a [shared index](docs/README.md#the-shared-index) of anything people
+find valuable. Its encyclopedia, communities, themed sites and personal libraries are designed to share
+identities, references, classification, ratings and reviews. Each part also works on its own.
 
 - **[Posts and communities](docs/README.md#posts-and-communities).** Browse a feed, share a short
   post, or follow a long discussion. Start a group with its own membership, rules, and moderation.
@@ -13,8 +14,8 @@ reading books. People can use each part on its own.
 Where these activities meet, a reader can follow a link from a reply to a character, check the
 source, open the novel, and return to the same conversation.
 
-The first release focuses on books and hosted novels. The same model connects people, works, characters,
-and credits across film, games, music, and other fields. REZICS is in development.
+REZICS is in development. The [first release](docs/scope.md) focuses on books and hosted novels.
+The index also describes software and its releases, films, games, music, people, characters and credits.
 
 **[How REZICS works](docs/README.md)** · [First release scope](docs/scope.md) ·
 [Architecture](docs/architecture.md) · [Development setup](docs/development/README.md#commands)

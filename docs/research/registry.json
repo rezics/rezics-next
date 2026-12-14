@@ -1,6 +1,13 @@
 {
   "reports": [
     {
+      "path": "docs/research/shared-index-capabilities-codex.md",
+      "topic": "shared-index-capabilities",
+      "researcher": "codex",
+      "state": "adopted",
+      "decision": "docs/architecture.md#reusing-the-common-index"
+    },
+    {
       "path": "docs/research/first-public-book-journeys-codex.md",
       "topic": "first-public-book-journeys",
       "researcher": "codex",

@@ -1,8 +1,8 @@
 # Feature design
 
-Before briefing an interface, state the user's job and concrete outcomes. Map them to REZICS's graph, definitions
-and shared capabilities. Derive what must work wherever those abstractions appear. Survey relevant products and
-standards, then adopt the behaviour and acceptance in its owning document.
+Before briefing an interface, map the user's task and outcomes to the graph, definitions and shared
+capabilities. Separate [release scope](../scope.md#what-a-release-promises) from future uses. Review
+relevant products and standards. Adopt behaviour and acceptance in the owner document.
 
 For a complete product structure, use the [reference-led design guide](reference-audit.md) and the
 [reference library](../../ref/README.md).
