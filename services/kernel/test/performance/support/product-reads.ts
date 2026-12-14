@@ -10,6 +10,7 @@ type Visit = {
   intervals: QueryIntervals;
   groups: Map<string, number>;
   operations: Map<string, number>;
+  permits: boolean[];
 };
 
 // A group describes the first matching SQL template. Never retain SQL, operands or identifiers.
@@ -78,6 +79,12 @@ function summary(rows: Visit[]) {
   }
   const totals = new Map<string, number>();
   const operations = new Map<string, number>();
+  const permits = { clear: 0, pending: 0, entered: 0, left: 0, incomplete: 0 };
+  for (const row of complete) {
+    if (row.permits.length !== 2) permits.incomplete++;
+    else if (row.permits[0]) permits[row.permits[1] ? 'pending' : 'left']++;
+    else permits[row.permits[1] ? 'entered' : 'clear']++;
+  }
   for (const row of complete)
     for (const [key, count] of row.operations) operations.set(key, (operations.get(key) ?? 0) + count);
   for (const { groups } of complete) for (const [key, count] of groups) totals.set(key, (totals.get(key) ?? 0) + count);
@@ -106,6 +113,7 @@ function summary(rows: Visit[]) {
     peak: sizes((r) => r.intervals.peak),
     groups: Object.fromEntries(totals),
     operations: Object.fromEntries(operations),
+    ...(rows[0]?.family === 'forum' ? { permits } : {}),
   };
 }
 
@@ -130,16 +138,39 @@ export function observeProductReads() {
       row.operations.set(label, (row.operations.get(label) ?? 0) + 1);
       row.groups.set(key, (row.groups.get(key) ?? 0) + 1);
       const end = row.intervals.begin(performance.now());
+      // Only the two pending bits from this diagnostic's signed discussion read.
+      // Never retain the actor, the last posting time, or the driver's result.
+      const permit =
+        row.family === 'forum' &&
+        text.includes('FROM content.publication_slow_actor') &&
+        text.includes('FROM content.publication_slow_permit');
+      const recordPermit = (result: unknown) => {
+        const pending = (result as { rows?: { pending?: unknown }[] } | undefined)?.rows?.[0]?.pending;
+        if (!row.closed && typeof pending === 'boolean') row.permits.push(pending);
+      };
       try {
         const callback = args.at(-1);
         if (typeof callback === 'function') {
           args[args.length - 1] = function (this: unknown, ...result: unknown[]) {
             end(performance.now());
+            if (permit && !result[0]) recordPermit(result[1]);
             return Reflect.apply(callback, this, result);
           };
           return Reflect.apply(query, client, args);
         }
         const result = Reflect.apply(query, client, args);
+        if (permit && result && typeof result.then === 'function')
+          return result.then(
+            (value: unknown) => {
+              end(performance.now());
+              recordPermit(value);
+              return value;
+            },
+            (error: unknown) => {
+              end(performance.now());
+              throw error;
+            },
+          );
         if (result && typeof result.finally === 'function') return result.finally(() => end(performance.now()));
         end(performance.now());
         return result;
@@ -167,6 +198,7 @@ export function observeProductReads() {
           intervals: new QueryIntervals(),
           groups: new Map(),
           operations: new Map(),
+          permits: [],
         };
         rows.push(visit);
         try {

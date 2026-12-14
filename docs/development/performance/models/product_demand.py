@@ -105,6 +105,10 @@ def extract(path):
                             "misclassified transaction control")
                     result[lane]["operations"] = operations
                 result[lane]["finished"] = read["finished"]
+                if "permits" in read:
+                    permits = counts(read["permits"], {"clear", "pending", "entered", "left", "incomplete"})
+                    require(lane == "forum" and sum(permits.values()) == read["finished"], "bad permit count")
+                    result[lane]["permits"] = permits
                 result[lane]["pendingAtReturn"] = read["pendingAtReturn"]
                 result[lane]["calls50"] = read["calls"][0] if read["calls"] else None
                 result[lane]["busy95"] = read["busyMs"][1] if read["busyMs"] else None
