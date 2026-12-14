@@ -24,8 +24,11 @@ Run shared, eight dedicated to Search, eight again, then shared. Leave bearer an
 Restore the sealed database, then let the ordinary worker publish fresh one-shard indexes under a
 new prefix. Wait for the named Book proof, an active unfenced Subject job and current consumer
 checkpoints before capturing the reference. On two consecutive `current-proof` waits with the same settled
-Subject generation, attempt the [explicit recovery](../../services/kernel/scripts/book-recovery.ts) once
-inside the original six minutes. Record the attempt and require a fresh passive check. A setup failure
+Subject generation, request [explicit recovery](../../services/kernel/scripts/book-recovery.ts) once
+inside the original six minutes. Recovery may try the same original up to four times within its
+15-second deadline when a current proof is unavailable. Release the connection between attempts
+and stop on changed evidence, publication or the first repair handoff. Record the recovery
+and require a fresh passive check. A setup failure
 issues no arrivals. Issue new credentials for the same ten accounts through
 ordinary Auth. Keep the submitted documents and command keys fixed. The two qualifying Books and four negative controls establish
 the expected order before the first query. Require the same evidence and Detail bytes on every restore.
@@ -512,6 +515,12 @@ before the offer. Allocate a longer remote deadline for a large population. Reco
 execution, WAL and block costs with `KERNEL_CHECK_STATEMENTS=1`. Use `REZICS_CAPACITY_COSTS=1`
 with one listener to capture lease and query intervals, or `REZICS_CAPACITY_PROFILE=1` to profile CPU.
 Repeat without attribution tools for the acceptance run.
+
+On a matching check-host slice, `samples.json` records cumulative `cpuUs` for the complete run,
+the application scope including the issuer, and the bound PostgreSQL container. Compare deltas
+on the same interval, retain the sampling offsets, and count the application and database
+as parts of the total. Remaining service includes the search engine and any other children.
+An absent sample cannot establish CPU capacity.
 
 With a unique run label, `REZICS_CAPACITY_WORKER=1` loads the
 [publisher sampler](../../services/kernel/test/performance/support/native-publisher.mjs)

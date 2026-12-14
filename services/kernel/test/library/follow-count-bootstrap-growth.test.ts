@@ -73,7 +73,8 @@ test('native bootstrap first pages retain bounded work and durable continuation 
       includeBackends: true,
       // runOperationalTransaction commits the read-only authority clock first,
       // then one serializable owner page with its continuation on the same client.
-      attempts: { commands: 2, serialStatements: [1, 9] },
+      // Include the transaction-local scan settings before both ordered reads.
+      attempts: { commands: 2, serialStatements: [1, 10] },
       async grow(_db, scale) {
         while (targets.length < 128 * scale) {
           const headers = {
@@ -116,6 +117,9 @@ test('native bootstrap first pages retain bounded work and durable continuation 
     for (const sample of report.samples) {
       expect(sample.cost.plans).toBeGreaterThan(0);
       expect(sample.attempts?.commands).toBe(2);
+      // A large cost at the smallest scale can mask a suffix sort under a
+      // growth-only check. Each run reads one upper key and one full page.
+      for (const run of sample.repetitions) expect(run.relations['library.follow']?.rows).toBe(101);
     }
   } finally {
     await driver.close();

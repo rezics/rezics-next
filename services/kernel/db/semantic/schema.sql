@@ -6868,6 +6868,9 @@ BEGIN
   END IF;
   RAISE EXCEPTION 'Semantic erased Source role admission is sealed' USING ERRCODE='23514';
  END IF;
+ -- A sealed role must still fail above. A nonpersonal actor has no locator
+ -- and needs no observation of a future Source commit or projected link.
+ IF p_account IS NULL OR p_account='00000000-0000-0000-0000-000000000000' OR p_account='00000000-0000-8000-8000-000000000001' THEN RETURN; END IF;
  -- A command-body Source enrollment has a deferred native fence, never a setting as proof.
  SELECT coalesce((SELECT c.position FROM semantic.erasure_source_commit c
    WHERE c.partition_no=p_home AND c.epoch=p.epoch AND c.position=p.position+1
@@ -6876,7 +6879,6 @@ BEGIN
  IF p_position IS NULL THEN SELECT position INTO p_position FROM core.partition WHERE partition_no=p_home; END IF;
  IF p_store='outbound_link' THEN SELECT context_id='00000000-0000-8000-8000-000000000000' INTO is_global FROM semantic.outbound_link WHERE route BETWEEN p_home*16 AND p_home*16+15 AND erasure_key=p_key;
  ELSIF p_store='inbound_link' THEN SELECT context_id='00000000-0000-8000-8000-000000000000' INTO is_global FROM semantic.inbound_link WHERE route BETWEEN p_home*16 AND p_home*16+15 AND erasure_key=p_key; END IF;
- IF p_account IS NULL OR p_account='00000000-0000-0000-0000-000000000000' OR p_account='00000000-0000-8000-8000-000000000001' THEN RETURN; END IF;
  INSERT INTO semantic.erasure_locator(partition_no,account_id,role,store,record_key,source_transaction_id,source_position,delivery_position,projection_global)
  VALUES(p_home,p_account,p_role,p_store,p_key,p_tx,p_position,delivery,coalesce(is_global,false))
  ON CONFLICT(partition_no,account_id,role,store,record_key) DO UPDATE

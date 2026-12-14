@@ -47,6 +47,10 @@ The resulting `erasure_delivery` row carries `original_transaction_id` and `orig
 It needs neither an account inbox copy nor a second source checkpoint or terminal event. A replacement
 gets a new position. Appending a role to the completed original is forbidden.
 
+For each scalar role, check the Source seal first. A null or reserved nonpersonal actor owns
+no locator. Stop there without observing the next command's position or reading a Link.
+Personal roles on the same copy still establish their own delivery and original positions.
+
 Every new actor sweep closes the account fence before walking the 4,096 homes. In each home, local
 discovery records the individual late obligation before minimizing its payload. The home gate serializes
 enrollment against the final pending-role check and Source seal, including when a commit races the sweep.

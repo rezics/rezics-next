@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { Pool, QueryConfig } from 'pg';
-import { readBookReadiness } from '../../src/search/book-readiness.ts';
+import { readBookReadiness, recoverBookReadiness } from '../../src/search/book-readiness.ts';
 import { observeDiscoveryShardCheckpoint } from '../../src/search/discovery-shard-custody.ts';
 import type { OpenSearch } from '../../src/search/opensearch.ts';
 import { CALENDAR_INDEX_FORMAT } from '../../src/search/release-search-calendar.ts';
@@ -57,7 +57,11 @@ function engine(position = 5, replica = true): OpenSearch {
   };
 }
 
-function database(views: readonly (typeof view | undefined)[], proof?: Record<string, unknown>) {
+function database(
+  views: readonly (typeof view | undefined)[],
+  proof?: Record<string, unknown>,
+  lockedReceipt?: string,
+) {
   let read = 0;
   const substantive: string[] = [];
   const pool = {
@@ -66,6 +70,10 @@ function database(views: readonly (typeof view | undefined)[], proof?: Record<st
         async query(input: string | QueryConfig, params?: unknown[]) {
           const sql = typeof input === 'string' ? input : input.text;
           const values = typeof input === 'string' ? params : input.values;
+          if (lockedReceipt && sql.includes('b.receiver_receipt,b.privacy_head_lineage')) {
+            substantive.push('locked-view');
+            return { rows: [{ receiver_receipt: lockedReceipt }] };
+          }
           if (sql.includes('FROM search.discovery_book_view b')) {
             substantive.push('view');
             expect(values).toEqual([view.prefix]);
@@ -88,7 +96,15 @@ function database(views: readonly (typeof view | undefined)[], proof?: Record<st
             ]);
             return { rows: proof ? [proof] : [] };
           }
-          if (sql.startsWith('BEGIN') || sql === 'COMMIT') return { rows: [] };
+          if (sql.includes('pg_try_advisory_xact_lock')) {
+            substantive.push(lockedReceipt ? 'lock' : 'busy');
+            return { rows: [{ locked: !!lockedReceipt }] };
+          }
+          if (sql === 'ROLLBACK') {
+            substantive.push('rollback');
+            return { rows: [] };
+          }
+          if (sql.startsWith('BEGIN') || sql === 'COMMIT') return { command: sql.split(' ')[0], rows: [] };
           throw new Error('Unexpected readiness query');
         },
         release() {},
@@ -97,6 +113,21 @@ function database(views: readonly (typeof view | undefined)[], proof?: Record<st
   } as unknown as Pool;
   return { pool, substantive };
 }
+
+test('restore retries a busy publisher but cannot follow a replacement receipt', async () => {
+  const db = database([view, view, { ...view, receiverReceipt: 'new-receiver' }]);
+  const observed = await recoverBookReadiness(db.pool, engine(), view.prefix, Date.now() + 4000, async () => {
+    throw new Error('A busy publisher cannot authorize repair');
+  });
+  expect(observed).toEqual({ status: 'waiting', reason: 'view-changed' });
+  expect(db.substantive).toEqual(['view', 'busy', 'rollback', 'view', 'busy', 'rollback', 'view']);
+  const raced = database([view], undefined, 'new-receiver');
+  const held = await recoverBookReadiness(raced.pool, engine(), view.prefix, Date.now() + 2000, async () => {
+    throw new Error('A changed receiver cannot authorize repair');
+  });
+  expect(held).toEqual({ status: 'waiting', reason: 'view-changed' });
+  expect(raced.substantive).toEqual(['view', 'lock', 'locked-view']);
+});
 
 test('cold Book admission requires a matching published receiver and every searchable shard copy', async () => {
   const search = engine();

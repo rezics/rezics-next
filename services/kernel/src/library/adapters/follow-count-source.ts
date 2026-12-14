@@ -50,6 +50,10 @@ export async function bootstrapFollowCountOwner(deps: CountRuntime, accountId: s
       )
     ).rows[0]!;
     if (coverage.bootstrap_complete) return { examined: 0, complete: true };
+    // The feed indexes share a prefix with the owner key. Even a single
+    // incremental sort on that prefix can walk the entire history. Favor
+    // ordered access for both bounds in this dedicated page transaction.
+    await tx.query("SELECT set_config('enable_sort','off',true), set_config('enable_incremental_sort','off',true)");
     let upper = coverage.bootstrap_upper;
     if (!coverage.bootstrap_started) {
       upper =
@@ -64,29 +68,36 @@ export async function bootstrapFollowCountOwner(deps: CountRuntime, accountId: s
         [owner.route, accountId, upper],
       );
     }
-    // The cursor follows the input page, including conflicts. Count only
-    // inserted positives, so an older seed cannot overwrite a replacement.
+    // Both endpoints have the same owner in the exact primary-key order.
+    // The cursor includes conflicts. Only inserted positives change the count.
     const page = await tx.query<{ examined: number; complete: boolean; after_key: string | null }>(
-      `WITH RECURSIVE page AS (
-          (SELECT route,account_id,target_type,target_id,state='following' AS live,1 AS step
-           FROM library.follow WHERE route=$1 AND account_id=$2
-             AND target_id>$3 AND target_id<=$4 ORDER BY target_id LIMIT 1)
-          UNION ALL
-          SELECT next_row.*, prior.step+1 FROM page prior
-          CROSS JOIN LATERAL (
-            SELECT route,account_id,target_type,target_id,state='following' AS live
-            FROM library.follow WHERE route=$1 AND account_id=$2
-              AND target_id>prior.target_id AND target_id<=$4 ORDER BY target_id LIMIT 1
-          ) next_row WHERE prior.step<100
+      `WITH page AS MATERIALIZED (
+          SELECT route,account_id,target_type,target_id,state='following' AS live
+          FROM library.follow
+          WHERE (route,account_id,target_id)>($1,$2,$3)
+            AND (route,account_id,target_id)<=($1,$2,$4)
+          ORDER BY route,account_id,target_id LIMIT 100
+        ), boundary AS (
+          SELECT target_id FROM page ORDER BY target_id DESC LIMIT 1
+        ), retained AS MATERIALIZED (
+          -- A trigger-installed page should not pay 100 separate unique
+          -- checks. Extra negative keys can fill this read, so an absence
+          -- is only a candidate for insertion. The native constraint wins.
+          SELECT target_id,target_type FROM library.follow_count_source
+          WHERE (route,account_id,target_id)>($1,$2,$3)
+            AND (route,account_id,target_id)<=($1,$2,(SELECT target_id FROM boundary))
+          ORDER BY route,account_id,target_id,target_type LIMIT 100
         ), seeded AS (
           INSERT INTO library.follow_count_source
             (route,account_id,target_type,target_id,revision,source_following,desired_eligible,pending_since)
           SELECT route,account_id,target_type,target_id,1,live,$5::boolean AND live,statement_timestamp()
-          FROM page ORDER BY target_id
+          FROM page p
+          WHERE NOT EXISTS (SELECT FROM retained r WHERE (r.target_id,r.target_type)=(p.target_id,p.target_type))
+          ORDER BY target_id
           ON CONFLICT DO NOTHING RETURNING source_following
         ), progress AS (
           SELECT (SELECT count(*)::integer FROM page) AS examined,
-                 (SELECT target_id FROM page ORDER BY target_id DESC LIMIT 1) AS after_key,
+                 (SELECT target_id FROM boundary) AS after_key,
                  (SELECT count(*) FROM seeded WHERE source_following) AS positives
         )
         UPDATE library.follow_count_owner o

@@ -21,7 +21,7 @@ const progress = new Set<string>([CANONICAL_GENERATION_DELIVERED, LINKS_PROJECTE
 async function deliveredOriginals(client: PoolClient, births: Map<EffectSlot['envelope'], string>) {
   if (!births.size) return new Set<string>();
   const { rows } = await client.query<{ workflow_id: string }>({
-    name: 'semantic_locator_delivered_originals_v1',
+    name: 'semantic_locator_delivered_originals_v2',
     text: `WITH requested AS (
        SELECT * FROM unnest($1::integer[],$2::integer[],$3::bigint[],$4::uuid[],$5::text[])
          AS r(partition_no,epoch,position,event_id,job)
@@ -38,7 +38,7 @@ async function deliveredOriginals(client: PoolClient, births: Map<EffectSlot['en
             (r.partition_no,r.position,0,$6,r.job)
         AND o.type=$7 AND o.payload_state='present' AND d.complete
         AND (h.state='open' OR (h.state='completed' AND h.coordinate_only))
-        AND NOT EXISTS (SELECT FROM access.erasure_locator_work w WHERE w.workflow_id=r.job)
+        AND (SELECT true FROM access.erasure_locator_work w WHERE w.workflow_id=r.job LIMIT 1) IS NULL
       RETURNING h.workflow_id`,
     values: [
       [...births.keys()].map((e) => e.partition),
@@ -101,51 +101,73 @@ export async function transferLocatorSources(client: PoolClient, slots: readonly
       client,
       [...anchors].map((workflow_id) => ({ workflow_id, effect })),
     );
+  // Keep each absence or witness probe tied to one admitted coordinate. Under
+  // these OR arms, EXISTS can pre-hash an entire owner's history even for one
+  // slot. Leave mutable receipt state on the UPDATE target for concurrent replay.
   const { rows } = await client.query<{ workflow_id: string }>({
-    name: 'semantic_locator_source_handoff_v3',
+    name: 'semantic_locator_source_handoff_v4',
     text: `WITH input AS MATERIALIZED (
-       SELECT * FROM jsonb_to_recordset($1::jsonb)
-       AS i(partition_no integer,epoch integer,position bigint,slot integer,job text,anchor text,event_id uuid,
-            event_type text,check_empty boolean)
+       SELECT * FROM unnest($1::integer[],$2::integer[],$3::bigint[],$4::integer[],$5::text[],
+                            $6::text[],$7::uuid[],$8::text[],$9::boolean[])
+         AS i(partition_no,epoch,position,slot,job,anchor,event_id,event_type,check_empty)
      )
      UPDATE core.history_event_consumer h
         SET state=CASE WHEN i.anchor IS NULL THEN 'completed' ELSE 'transferred' END,
             coordinate_only=(i.anchor IS NULL)
        FROM input i
-       JOIN core.outbox source ON (source.partition_no,source.epoch,source.position,source.event_seq,source.id)
-                                 =(i.partition_no,i.epoch,i.position,i.slot,i.event_id)
+       CROSS JOIN LATERAL (
+         SELECT o.event_count,o.subject FROM core.outbox o
+          WHERE (o.partition_no,o.epoch,o.position,o.event_seq,o.id)
+                =(i.partition_no,i.epoch,i.position,i.slot,i.event_id)
+            AND o.payload_state='present' AND o.type=i.event_type
+          LIMIT 1
+       ) source
       WHERE (h.partition_no,h.position,h.event_seq,h.consumer,h.workflow_id)
-            =(i.partition_no,i.position,i.slot,$2,i.job)
-        AND source.payload_state='present' AND source.type=i.event_type
-        AND NOT EXISTS (SELECT FROM access.erasure_locator_work old WHERE old.workflow_id=i.job)
+            =(i.partition_no,i.position,i.slot,$10,i.job)
+        AND h.workflow_id=ANY($5::text[])
+        AND (SELECT true FROM access.erasure_locator_work old WHERE old.workflow_id=i.job LIMIT 1) IS NULL
         AND ((i.check_empty AND (h.state='open' OR (h.state='completed' AND h.coordinate_only))
               AND i.slot=0 AND source.event_count=1 AND source.subject IS NULL
-              AND EXISTS (SELECT FROM core.partition p
-                           WHERE p.partition_no=i.partition_no AND p.epoch=i.epoch AND p.position>=i.position)
-              AND NOT EXISTS (SELECT FROM semantic.erasure_delivery d
-                               WHERE d.partition_no=i.partition_no AND d.source_position=i.position)
-              AND NOT EXISTS (SELECT FROM semantic.erasure_locator l
-                               WHERE l.partition_no=i.partition_no AND l.delivery_position=i.position))
+              AND (SELECT true FROM core.partition p
+                    WHERE p.partition_no=i.partition_no AND p.epoch=i.epoch AND p.position>=i.position LIMIT 1) IS TRUE
+              AND (SELECT true FROM semantic.erasure_delivery d
+                    WHERE d.partition_no=i.partition_no AND d.source_position=i.position LIMIT 1) IS NULL
+              AND (SELECT true FROM semantic.erasure_locator l
+                    WHERE l.partition_no=i.partition_no AND l.delivery_position=i.position LIMIT 1) IS NULL)
           OR (NOT i.check_empty AND i.anchor IS NULL AND (h.state='open' OR (h.state='completed' AND h.coordinate_only))
-              AND EXISTS (SELECT FROM semantic.erasure_delivery d
-                           WHERE d.partition_no=i.partition_no AND d.source_position=i.position AND d.complete)
-              AND EXISTS (SELECT FROM core.outbox receipt
-                           WHERE (receipt.partition_no,receipt.epoch,receipt.position,receipt.event_seq)
-                                 =(i.partition_no,i.epoch,i.position,1)
-                             AND receipt.type=$3 AND receipt.payload_state='present'
-                             AND receipt.data->>'position'=lpad(i.position::text,19,'0')))
+              AND (SELECT true FROM semantic.erasure_delivery d
+                    WHERE d.partition_no=i.partition_no AND d.source_position=i.position AND d.complete LIMIT 1) IS TRUE
+              AND (SELECT true FROM core.outbox receipt
+                    WHERE (receipt.partition_no,receipt.epoch,receipt.position,receipt.event_seq)
+                          =(i.partition_no,i.epoch,i.position,1)
+                      AND receipt.type=$11 AND receipt.payload_state='present'
+                      AND receipt.data->>'position'=lpad(i.position::text,19,'0') LIMIT 1) IS TRUE)
           OR (i.anchor IS NOT NULL AND h.state IN ('open','transferred')
-              AND EXISTS (SELECT FROM core.history_event_consumer parent
-                            JOIN core.outbox birth USING (partition_no,position,event_seq)
-                            LEFT JOIN access.erasure_locator_work w ON w.workflow_id=parent.workflow_id AND w.effect=parent.consumer
-                           WHERE (parent.partition_no,parent.position,parent.event_seq,parent.consumer,parent.workflow_id)
-                                 =(i.partition_no,i.position,0,$2,i.anchor)
-                             AND ((parent.state IN ('open','completed') AND w.workflow_id IS NOT NULL)
-                               OR (parent.state='completed' AND parent.coordinate_only AND parent.workflow_id=ANY($5::text[])))
-                             AND birth.epoch=i.epoch
-                             AND birth.type=$4 AND birth.payload_state='present')))
+              AND (SELECT true FROM core.history_event_consumer parent
+                     JOIN core.outbox birth USING (partition_no,position,event_seq)
+                     LEFT JOIN access.erasure_locator_work w ON w.workflow_id=parent.workflow_id AND w.effect=parent.consumer
+                    WHERE (parent.partition_no,parent.position,parent.event_seq,parent.consumer,parent.workflow_id)
+                          =(i.partition_no,i.position,0,$10,i.anchor)
+                      AND ((parent.state IN ('open','completed') AND w.workflow_id IS NOT NULL)
+                        OR (parent.state='completed' AND parent.coordinate_only AND parent.workflow_id=ANY($13::text[])))
+                      AND birth.epoch=i.epoch
+                      AND birth.type=$12 AND birth.payload_state='present' LIMIT 1) IS TRUE))
       RETURNING h.workflow_id`,
-    values: [JSON.stringify(claims), effect, SEMANTIC_LOCATOR_ADVANCED, created, [...terminal]],
+    values: [
+      claims.map((c) => c.partition_no),
+      claims.map((c) => c.epoch),
+      claims.map((c) => c.position),
+      claims.map((c) => c.slot),
+      claims.map((c) => c.job),
+      claims.map((c) => c.anchor),
+      claims.map((c) => c.event_id),
+      claims.map((c) => c.event_type),
+      claims.map((c) => c.check_empty),
+      effect,
+      SEMANTIC_LOCATOR_ADVANCED,
+      created,
+      [...terminal],
+    ],
   });
   return [...terminal, ...rows.map(({ workflow_id }) => workflow_id)];
 }
