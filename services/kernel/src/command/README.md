@@ -220,6 +220,29 @@ Test barriers observe and control timing; they never replace native receipt, que
   zero-lookup path. It requires constant rows/statements/bytes, logarithmic blocks and no receipt sequential scan.
   The separate expired-context test requires zero receipt statements. The check log records the measured samples.
 
+## Projection commands
+
+The three [Subject custody operations](projection.ts) are receipt-free mechanical
+commands. Each advances exactly one owned position and appends one independently
+validated, non-personal writer event. The operation list and statement names are
+fixed. The caller supplies a JSON object of at most 256 KiB. A projection cannot
+carry an actor, user receipt, authorization callback, association, work reservation
+or publisher capability. The [executor](command.ts) retains its actual home gate,
+bounded checkout, serializable transaction, event and history validation, deadline,
+rollback, retry and uncertain-commit rules.
+
+An attempt uses three client submissions. Begin with both local timeouts and the
+authoritative transaction clock. Run the owning native function on the current
+active home and conditionally advance **that same** epoch and position and append
+the event. Then send the explicit commit. A miss at the fence rolls everything back.
+The Search functions own generation, dispatch and settlement checks. Each phase
+has a separate durable outcome. Count every native statement, trigger and retry in
+addition to these three submissions. A lost final reply supplies only the attempted
+native coordinate. Verify the actual writer before continuing. Only a definite
+decline during enrollment permits the ordinary path to start from the beginning.
+See [projection tests](../../test/command/projection.test.ts) and the
+[scheduled writer](../../test/search/subject-guard-drain.test.ts).
+
 ## Operational transactions
 
 Library follow-count source bootstrap and current-source work are active work-step consumers. Their owner-local

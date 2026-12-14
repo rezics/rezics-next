@@ -3,6 +3,7 @@ import { DBOS } from '@dbos-inc/dbos-sdk';
 import pg, { type PoolClient } from 'pg';
 import {
   EFFECTS_CONSUMER,
+  effectsRelay,
   effectWorkflowId,
   launchWork,
   registerEffects,
@@ -12,6 +13,7 @@ import {
   type NativeEffect,
 } from '../../src/events/effects.ts';
 import type { CloudEvent, Envelope } from '../../src/events/log.ts';
+import { settleChangePage } from '../../src/events/change-page.ts';
 import { withConnection, withQueryAccounting } from '../../src/database/pool.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -249,6 +251,64 @@ function eventFor(id: string, time: string): CloudEvent {
 async function waitForWorkflow(id: string): Promise<void> {
   await DBOS.retrieveWorkflow(id).getResult();
 }
+
+test.serial(
+  'one receipt transaction closes independently proved homes across a lost reply without covering active work',
+  async () => {
+    const homes = [];
+    const ids: string[] = [];
+    for (let index = 0; index < 16; index++) {
+      const partition = freshPartition();
+      const item = await append(partition, [index === 15 ? PUBLISHED : ORIGINAL]);
+      homes.push({ partition_no: partition, position: item.position });
+      ids.push(item.eventIds[0]!);
+      if (index < 14) emptyIds.add(item.eventIds[0]!);
+    }
+    const relay = effectsRelay(relayPool, effects);
+    const work = [{ consumer: EFFECTS_CONSUMER, projection: relay.projectionPage!, homes }];
+    const calls: string[] = [];
+    const admit = (lose: boolean) =>
+      withQueryAccounting(
+        {
+          connection: (dispatch) => dispatch(),
+          async query(text, _, dispatch) {
+            calls.push(text);
+            const response = await dispatch();
+            if (text === 'COMMIT' && lose) throw new Error('Lost receipt commit response');
+            return response;
+          },
+        },
+        () => settleChangePage(relayPool, work),
+      );
+    try {
+      await expect(admit(true)).rejects.toThrow('Lost receipt commit response');
+      for (const { partition_no: home } of homes) expect(await checkpoint(home)).toBe('0');
+      expect(calls.filter((text) => text === 'COMMIT')).toHaveLength(1);
+      expect(inspected).toEqual(ids.slice(0, 15));
+      calls.length = 0;
+      emptyIds.clear();
+      const done = await admit(false);
+      expect(calls.filter((text) => text === 'COMMIT')).toHaveLength(1);
+      expect(done.get(EFFECTS_CONSUMER)?.size).toBe(14);
+      for (const [i, { partition_no: home, position }] of homes.entries())
+        expect(await checkpoint(home)).toBe(i < 14 ? String(position) : '0');
+      expect(inspected).toEqual(ids.slice(0, 15));
+      expect(await ownerItem(ids[15]!)).toBeUndefined();
+      const { rows } = await admin.query(
+        `SELECT state,coordinate_only,count(*)::int AS total
+      FROM core.history_event_consumer WHERE partition_no=ANY($1::integer[]) GROUP BY state,coordinate_only ORDER BY state`,
+        [homes.map((h) => h.partition_no)],
+      );
+      expect(rows).toEqual([
+        { state: 'completed', coordinate_only: true, total: 14 },
+        { state: 'open', coordinate_only: false, total: 1 },
+      ]);
+    } finally {
+      emptyIds.clear();
+      inspected.length = 0;
+    }
+  },
+);
 
 test.serial('a sealed subscription set skips empty admissions and still transfers native-only events', async () => {
   const partition = freshPartition();

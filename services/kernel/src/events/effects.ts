@@ -83,6 +83,8 @@ const identityOriginalPreparations = new WeakMap<
   RegisteredEffects,
   (envelopes: readonly Envelope[]) => Promise<void>
 >();
+type ReceiptPage = (pool: Pool, sources: ReadonlyMap<number, readonly Envelope[]>) => Promise<ReadonlySet<number>>;
+const receiptPages = new WeakMap<RegisteredEffects, ReceiptPage>();
 
 type WorkOptions = { databaseUrl: string; executorId?: string; systemDatabasePool?: Pool };
 
@@ -487,7 +489,78 @@ export function registerEffects(effects: RegisteredEffect[], pool?: Pool): Regis
     envelopes.some((envelope) => envelope.events.some((event) => subscribers.has(event.type))),
   );
   identityOriginalPreparations.set(registered, prepareIdentityOriginals);
+  const enqueue = registered.enqueue;
+  receiptPages.set(registered, async (pool, sources) => {
+    // Only the registry that owns the complete delivery contract can prove
+    // a page terminal. Receipt metadata is shared. Native owner callbacks,
+    // identity associations and actual workflow dispatch stay single-home.
+    const covered = new Set<number>();
+    if (registered.admit !== admit || registered.enqueue !== enqueue || sources.size > 32) return covered;
+    const selected: Envelope[] = [];
+    const needs = new Map<number, string[]>();
+    let budget = maxReceiptBatch;
+    next: for (const [home, slice] of sources) {
+      let count = 0;
+      const required: string[] = [];
+      for (const envelope of slice) {
+        if (envelope.partition !== home) continue next;
+        for (const [index, event] of envelope.events.entries()) {
+          for (const effect of subscribers.get(event.type) ?? []) {
+            if (
+              ++count > budget ||
+              effect.delivery === 'native' ||
+              effect.admit ||
+              isIdentityOriginalEffect(effect, event)
+            )
+              continue next;
+            if (isNoop(effect, event)) continue;
+            if (
+              effect !== locator?.effect &&
+              !inventory.get(effect)?.types.has(event.type) &&
+              !originals.get(effect)?.types.has(event.type)
+            )
+              continue next;
+            required.push(effectWorkflowId(envelope, index, effect.name));
+          }
+        }
+      }
+      if (!count) continue;
+      needs.set(home, required);
+      selected.push(...slice);
+      budget -= count;
+    }
+    if (needs.size < 2) return covered;
+    const closed = await admitReceipts(pool, registered, admit, selected);
+    for (const [home, ids] of needs) if (ids.every((id) => closed?.workflows.has(id))) covered.add(home);
+    return covered;
+  });
   return registered;
+}
+
+async function admitReceipts(
+  pool: Pool,
+  effects: RegisteredEffects,
+  admit: NonNullable<RegisteredEffects['admit']>,
+  envelopes: readonly Envelope[],
+): Promise<AdmittedReceipts | undefined> {
+  return withConnection(pool, async (client) => {
+    await client.query('BEGIN');
+    try {
+      let workflows: ReadonlySet<string> | undefined;
+      await admit.call(effects, client, envelopes, (ids) => {
+        workflows = ids;
+      });
+      await client.query('COMMIT');
+      if (workflows) return { [committed]: envelopes, workflows };
+    } catch (error) {
+      try {
+        await client.query('ROLLBACK');
+      } catch (rollbackError) {
+        discardConnection(client, rollbackError instanceof Error ? rollbackError : new Error(String(rollbackError)));
+      }
+      throw error;
+    }
+  });
 }
 
 let worker: { stop(): Promise<void> } | undefined;
@@ -560,27 +633,7 @@ export function relayEffects(
       let closed: AdmittedReceipts | undefined;
       if (admit && hasAdmissionSubscribers.get(admit)?.(envelopes) !== false) {
         observe?.({ stage: 'admit' });
-        await withConnection(pool, async (client) => {
-          await client.query('BEGIN');
-          try {
-            let workflows: ReadonlySet<string> | undefined;
-            await admit.call(effects, client, envelopes, (ids) => {
-              workflows = ids;
-            });
-            await client.query('COMMIT');
-            if (workflows) closed = { [committed]: envelopes, workflows };
-          } catch (error) {
-            try {
-              await client.query('ROLLBACK');
-            } catch (rollbackError) {
-              discardConnection(
-                client,
-                rollbackError instanceof Error ? rollbackError : new Error(String(rollbackError)),
-              );
-            }
-            throw error;
-          }
-        });
+        closed = await admitReceipts(pool, effects, admit, envelopes);
       }
       observe?.({ stage: 'enqueue' });
       await effects.enqueue(envelopes, closed);
@@ -603,10 +656,16 @@ export function effectsRelay(
       }
     });
   const subscribed = effects.admit && hasAdmissionSubscribers.get(effects.admit);
+  const receive = receiptPages.get(effects);
   return {
     consumer: EFFECTS_CONSUMER,
     ...(subscribed &&
-      !probe && { projectionPage: { unaffected: (envelopes: readonly Envelope[]) => !subscribed(envelopes) } }),
+      !probe && {
+        projectionPage: {
+          unaffected: (envelopes: readonly Envelope[]) => !subscribed(envelopes),
+          ...(receive && { receive: (sources: ReadonlyMap<number, readonly Envelope[]>) => receive(pool, sources) }),
+        },
+      }),
     ...(effects.scanPriority && { scanPriority: effects.scanPriority }),
     run(partition) {
       if (partition !== probe?.partition || !observe) return relayEffects(pool, effects, partition);

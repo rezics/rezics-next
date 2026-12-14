@@ -121,6 +121,23 @@ identity original or payload-bearing continuation qualifies. Identity bootstrap 
 frontier, unfinished homes and dirty originals. Canonical generation delivery uses the native population
 index directly. Only startup pagination subscribes to a canonical continuation.
 
+When the registered owner can prove an empty original, only a freshly inserted
+receipt can use that proof. A previously open receipt may already have a workflow.
+Replay can recover its exact completed coordinate-only disposition. Review discovery
+checks every retained dependency, including a removed one. A later dependent has
+its own durable original. An ordinary new Book also has an authoritative card read
+while its bounded warming scan is pending. A missing card cannot suppress the Book.
+
+The [shared intake](#shared-changes-at-discovery) can take one receipt transaction
+for two to 32 ready homes with at most 128 subscribed slots in total. Only the sealed
+registry can select it. Include a home only if its entire range can close by an
+immutable no-op, the locator rule, an empty original or an idle inventory. Run the
+ordinary admission proofs and compare the actual committed IDs separately per home.
+No transaction in this path runs a native owner callback, attaches a foreign original
+or dispatches a job. A remaining open slot leaves its whole range for normal delivery.
+The [admission tests](../../test/events/effect-admission.test.ts) lose the receipt
+commit reply before checkpoint movement, then mix terminal, busy and native deliveries.
+
 The Semantic locator has a separate [source delivery rule](../semantic/account-erasure-contract.md#effect-locators-and-terminal-closure).
 One position can have several subscribed slots. The owner can transfer a new companion only to the
 same position's durable locator barrier, close an already delivered reverse page with native proof,
