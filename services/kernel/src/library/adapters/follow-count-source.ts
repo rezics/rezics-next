@@ -77,15 +77,27 @@ export async function bootstrapFollowCountOwner(deps: CountRuntime, accountId: s
           WHERE (route,account_id,target_id)>($1,$2,$3)
             AND (route,account_id,target_id)<=($1,$2,$4)
           ORDER BY route,account_id,target_id LIMIT 100
+        ), boundary AS (
+          SELECT target_id FROM page ORDER BY target_id DESC LIMIT 1
+        ), retained AS MATERIALIZED (
+          -- A trigger-installed page should not pay 100 separate unique
+          -- checks. Extra negative keys can fill this read, so an absence
+          -- is only a candidate for insertion. The native constraint wins.
+          SELECT target_id,target_type FROM library.follow_count_source
+          WHERE (route,account_id,target_id)>($1,$2,$3)
+            AND (route,account_id,target_id)<=($1,$2,(SELECT target_id FROM boundary))
+          ORDER BY route,account_id,target_id,target_type LIMIT 100
         ), seeded AS (
           INSERT INTO library.follow_count_source
             (route,account_id,target_type,target_id,revision,source_following,desired_eligible,pending_since)
           SELECT route,account_id,target_type,target_id,1,live,$5::boolean AND live,statement_timestamp()
-          FROM page ORDER BY target_id
+          FROM page p
+          WHERE NOT EXISTS (SELECT FROM retained r WHERE (r.target_id,r.target_type)=(p.target_id,p.target_type))
+          ORDER BY target_id
           ON CONFLICT DO NOTHING RETURNING source_following
         ), progress AS (
           SELECT (SELECT count(*)::integer FROM page) AS examined,
-                 (SELECT target_id FROM page ORDER BY target_id DESC LIMIT 1) AS after_key,
+                 (SELECT target_id FROM boundary) AS after_key,
                  (SELECT count(*) FROM seeded WHERE source_following) AS positives
         )
         UPDATE library.follow_count_owner o

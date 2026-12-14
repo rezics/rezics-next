@@ -299,8 +299,11 @@ sort can consume all 2,048 rows of the first owner. Discourage both kinds of sor
 inside this bootstrap transaction only, charging the settings statement with the
 other nine serializable statements of the first full page. Require the native
 plan to examine one upper key and 100 inputs for a full first page at each scale.
-The same statement inserts missing source
-rows, increments the counter by newly inserted positives and advances through the last examined key even
+Read up to 100 installed source keys in that same interval. This avoids a separate unique-index
+descent for every already captured pair. Retained negatives can occupy extra slots in that second
+range. Only an exact key match can skip an insert. The uniqueness check still decides each
+remaining attempt. The same statement inserts missing source rows, increments the counter
+by newly inserted positives and advances through the last examined Follow key even
 when every insert conflicts. It never overwrites a newer replacement. The operational step commits a
 read-only clock observation and then the serializable page with any continuation. The
 [growth check](../services/kernel/test/library/follow-count-bootstrap-growth.test.ts) charges both commits
