@@ -4437,14 +4437,13 @@ cannot be associated with an account after migration; they contain no identifier
 ### Cost: board slow-mode status
 
 - Touches: bearer authentication; the existing before/after Board and Realm disclosure; two policy samples; each
-  sample reads one mode row, probes the current and legacy actor digests, probes one active permit, and performs the
+  sample reads one mode row, checks the current and legacy digests for activity and permits, and performs the
   explicit `moderation:takedown` Access check. The final sample supplies the response. Reading pages repeat the
   policy sample after thread, reply, Board, author, action, reaction and watch hydration.
 - Bound: four mode/actor/permit Content statements across the two samples, plus the two existing bounded Board and
-  Realm disclosures and two explicit Access checks. Each actor lookup examines at most two primary-key rows; the
-  permit probe returns one boolean through `board_slow_permit_one_active_actor_idx`, which excludes completed
-  history. The response and its serialization are fixed-size. B-tree blocks grow logarithmically; `LIMIT` does not
-  prove a physical bound.
+  Realm disclosures and two explicit Access checks. Check up to two actor rows by primary key. Seek each digest
+  separately on `board_slow_permit_one_active_actor_idx` until one matches. Completed history can skew the
+  estimates for a combined lookup. Return one boolean. Inspect the physical plan for logarithmic growth.
 - Growth check: `test/content/board-slow-policy-journey.test.ts` holds the selected Board and actor fixed while
   completed permits and unrelated active reservations grow independently at 256, 1024 and 4096. It checks stable
   statement counts and response bytes, then inspects the actor primary-key and active-permit physical paths. The

@@ -1052,13 +1052,19 @@ export async function readBoardSlowMode(
     let retryAt: string | null = null;
     let pending = false;
     if (actor.kind === 'account' && !exempt) {
+      // Probe the active-only index once per digest. With both keys in an IN
+      // list, a frequent actor in completed history can induce a full scan.
       const state = await client.query<{ posted_at: string | null; pending: boolean }>(
         `SELECT (SELECT a.posted_at::text FROM content.publication_slow_actor a
                  WHERE a.route=$1 AND a.board_id=$2 AND a.actor_key IN ($3,$4)
                  ORDER BY a.posted_at DESC NULLS LAST LIMIT 1) AS posted_at,
-           EXISTS (SELECT 1 FROM content.publication_slow_permit p
-                   WHERE p.route=$1 AND p.board_id=$2 AND p.actor_key IN ($3,$4)
-                     AND p.state IN ('reserved','in_flight','reconciling')) AS pending`,
+           EXISTS (SELECT 1 FROM (VALUES ($3::bytea), ($4::bytea)) AS k(digest)
+                   CROSS JOIN LATERAL (
+                     SELECT 1 FROM content.publication_slow_permit p
+                     WHERE p.route=$1 AND p.board_id=$2 AND p.actor_key=k.digest
+                       AND p.state IN ('reserved','in_flight','reconciling')
+                     LIMIT 1
+                   ) AS active) AS pending`,
         [board.route, board.id, actorKey(deps, actor), legacyActorKey(deps.routeKey, boardId, actor)],
       );
       const row = state.rows[0];
