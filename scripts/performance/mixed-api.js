@@ -132,6 +132,10 @@ const profiles = {
     'subject inbox subject search create inbox subject search subject inbox subject search replay subject inbox create search subject inbox subject',
   capacity: capacitySlots,
   'book-journey': capacitySlots,
+  'book-reads': capacitySlots
+    .split(' ')
+    .filter((op) => op !== 'create')
+    .join(' '),
   'search-only': Array(20).fill('search').join(' '),
   'create-only': Array(20).fill('create').join(' '),
 };
@@ -139,9 +143,10 @@ const profile = __ENV.MIXED_PROFILE ?? 'extended';
 if (!Object.hasOwn(profiles, profile)) throw new Error('Invalid MIXED_PROFILE');
 const searchOnly = profile === 'search-only';
 const createOnly = profile === 'create-only';
-const measureVisibility = !searchOnly && !createOnly;
+const bookReads = profile === 'book-reads';
+const measureVisibility = !searchOnly && !createOnly && !bookReads;
 const capacityProfile = profile === 'capacity' || profile === 'book-journey';
-if (!createOnly && (profile === 'book-journey') !== Boolean(bookJourney))
+if (!createOnly && (profile === 'book-journey' || bookReads) !== Boolean(bookJourney))
   throw new Error('The book-journey profile requires MIXED_BOOK_JOURNEY_FIXTURE and its SHA-256');
 if (bookJourney && (rawCorpus || rankFixture || detailFixture || typeLabelFixture))
   throw new Error('The Book journey fixture owns its Search and Detail references');

@@ -12,6 +12,9 @@ import { seedSignedBookPopulation, verifySignedBookPublication } from './support
 
 const root = resolve(import.meta.dir, '../../../..');
 const rates = (process.env.REZICS_CAPACITY_RATE ?? '').split(',').map(Number);
+const arms =
+  process.env.REZICS_CAPACITY_ARMS?.split(',') ??
+  rates.map(() => (process.env.REZICS_CAPACITY_WRITES === '1' ? 'write' : 'mixed'));
 const seconds = Number(process.env.REZICS_CAPACITY_SECONDS ?? 20);
 const listeners = Number(process.env.REZICS_CAPACITY_LISTENERS ?? 1);
 const label = process.env.REZICS_CAPACITY_RUN;
@@ -76,6 +79,9 @@ test.skipIf(!process.env.REZICS_CAPACITY_RATE)(
       population < 0 ||
       population > 10000 ||
       rates.length > 5 ||
+      arms.length !== rates.length ||
+      arms.some((arm) => !['read', 'write', 'mixed'].includes(arm)) ||
+      (process.env.REZICS_CAPACITY_WRITES === '1' && process.env.REZICS_CAPACITY_ARMS !== undefined) ||
       rates.some((rate) => !Number.isSafeInteger(rate) || rate < 1 || rate > 2500) ||
       !Number.isSafeInteger(seconds) ||
       seconds < 5 ||
@@ -225,6 +231,7 @@ test.skipIf(!process.env.REZICS_CAPACITY_RATE)(
           { mode: 0o600 },
         );
         const result = await nativeCapacity({
+          arm: arms[index],
           root,
           output,
           scratch,
@@ -265,8 +272,5 @@ test.skipIf(!process.env.REZICS_CAPACITY_RATE)(
       }
     }
   },
-  preparationMs +
-    330000 +
-    Math.max(0, rates.length - 1) * 280000 +
-    (process.env.REZICS_CAPACITY_WRITES === '1' ? rates.length * 120000 : 0),
+  preparationMs + 330000 + Math.max(0, rates.length - 1) * 280000 + arms.filter((a) => a === 'write').length * 120000,
 );

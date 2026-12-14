@@ -100,6 +100,7 @@ export async function nativeCapacity({
   pool,
   origin,
   reference: priorReference,
+  arm,
   prefix,
   expected,
   rate,
@@ -130,7 +131,8 @@ export async function nativeCapacity({
   const samples = [];
   let observer;
   const statements = process.env.KERNEL_CHECK_STATEMENTS === '1';
-  const writeOnly = process.env.REZICS_CAPACITY_WRITES === '1';
+  const writeOnly = arm === 'write';
+  const readOnly = arm === 'read';
   if (statements) await pool.query('CREATE EXTENSION IF NOT EXISTS pg_stat_statements');
   async function prices(name) {
     const sql = statements ? await statementCosts(pool) : undefined;
@@ -221,7 +223,7 @@ export async function nativeCapacity({
           PATH: process.env.PATH,
           KERNEL_URL: origin,
           MIXED_FIXTURE: join(scratch, 'actors.json'),
-          MIXED_PROFILE: writeOnly ? 'create-only' : 'book-journey',
+          MIXED_PROFILE: writeOnly ? 'create-only' : readOnly ? 'book-reads' : 'book-journey',
           MIXED_BOOK_JOURNEY_FIXTURE: file,
           MIXED_BOOK_JOURNEY_SHA256: digest(reference),
           MIXED_READY_MS: '60000',
@@ -232,9 +234,9 @@ export async function nativeCapacity({
           MIXED_SECONDS: String(seconds),
           MIXED_VUS: '400',
           MIXED_RUN_ID: run,
-          MIXED_ACK_CAPTURE_ID: capture,
+          ...(!readOnly && { MIXED_ACK_CAPTURE_ID: capture }),
           MIXED_REPORT: reportFile,
-          ...(!writeOnly && rate >= 1000 && { MIXED_MIN_RPS: '1000' }),
+          ...(arm === 'mixed' && rate >= 1000 && { MIXED_MIN_RPS: '1000' }),
         },
         stdin: 'ignore',
         stdout: Bun.file(join(scratch, 'issuer.out')),
@@ -302,11 +304,13 @@ export async function nativeCapacity({
   };
   console.info('Capacity score', JSON.stringify(brief));
   if (error) throw error;
-  const acks = readMixedAcks(log, report);
-  const proof = await snapshot(pool, capture, async (db, after) => {
-    const { rows } = await db.query(sql('mixed-create-births'), [JSON.stringify(acks)]);
-    return proveFreshBirths(acks, rows, before, after, report);
-  });
+  const proof = readOnly
+    ? undefined
+    : await snapshot(pool, capture, async (db, after) => {
+        const acks = readMixedAcks(log, report);
+        const { rows } = await db.query(sql('mixed-create-births'), [JSON.stringify(acks)]);
+        return proveFreshBirths(acks, rows, before, after, report);
+      });
   const db = await pool.connect();
   let census;
   try {
@@ -315,7 +319,20 @@ export async function nativeCapacity({
     db.release();
   }
   const ids = new Set(census.births.map((b) => b.subjectId));
-  if (proof.births.some((b) => !ids.has(b.subjectId))) throw new Error('Missing durable Book event');
+  if (
+    readOnly &&
+    (ids.size ||
+      report.operations.create ||
+      report.profile !== 'book-reads' ||
+      report.bookJourney?.fixtureSha256 !== digest(reference) ||
+      !report.detailBodyChecked ||
+      !report.searchOrderChecked ||
+      !report.searchExhaustionChecked ||
+      !report.operations.search ||
+      !report.operations.subject)
+  )
+    throw new Error('Invalid Book read control');
+  if (proof?.births.some((b) => !ids.has(b.subjectId))) throw new Error('Missing durable Book event');
   const deadline = Date.now() + (writeOnly ? 180000 : 60000);
   // Child effects can enqueue more native positions after both Search queues hit zero.
   const settled = (s) =>
@@ -336,23 +353,25 @@ export async function nativeCapacity({
     ...brief,
     referenceSha256: digest(reference),
     settings,
-    durable: proof.durableAckCount,
-    fresh: proof.totalSuccessfulThroughDrain,
+    durable: proof?.durableAckCount,
+    fresh: proof?.totalSuccessfulThroughDrain,
     allBooks: census.bookBirthCount,
     publication: publication?.grades,
-    withinPublicationDeadline: publication?.complete ?? null,
+    withinPublicationDeadline: readOnly ? null : (publication?.complete ?? null),
     stable: isDeepStrictEqual(lanes, final),
     drained: quiet === 2 && samples.at(-1).engine.failed === 0,
     unfinished: samples.at(-1).engine.unfinished,
     failed: samples.at(-1).engine.failed,
     closing: samples.at(-1).queues,
-    durableDigest: proof.durableAckCohortSha256,
+    durableDigest: proof?.durableAckCohortSha256,
     censusDigest: census.bookCohortSha256,
   };
   record('samples', samples);
   record('proof', outcome);
   await prices('tables-drained');
   console.info('Capacity audit', JSON.stringify(outcome));
+  if (readOnly)
+    return { reference, correct: status === 0 && outcome.stable && outcome.drained && outcome.allBooks === 0 };
   return {
     reference,
     correct:

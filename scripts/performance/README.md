@@ -513,6 +513,17 @@ execution, WAL and block costs with `KERNEL_CHECK_STATEMENTS=1`. Use `REZICS_CAP
 with one listener to capture lease and query intervals, or `REZICS_CAPACITY_PROFILE=1` to profile CPU.
 Repeat without attribution tools for the acceptance run.
 
+For separate controls on the same installation, set
+`REZICS_CAPACITY_ARMS=read,write,mixed,mixed,mixed` alongside
+`REZICS_CAPACITY_RATE=900,105,120,300,1000`. Supply one arm for each rate
+and omit `REZICS_CAPACITY_WRITES`. The `book-reads` control keeps the 15 exact
+Details and three complete two-page visits with linked Detail in each 18 originals.
+It admits no writes or publication probes. The native census must remain empty.
+Its publication verdict is null. The separate `create-only` control uses the
+same keyword and quantity as mixed originals. Neither control can earn credit
+for mixed service. Report their order, earlier births and cold costs with the
+results. An isolated pass may still fail when the two loads share resources.
+
 ## Database controls
 
 Run the PostgreSQL control on the test host with Docker. The script starts a private, disk-backed instance,
