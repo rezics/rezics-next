@@ -5237,14 +5237,19 @@ probes. Keep identity, scopes, membership, denials and live time. Verify signed
 account home, state, creation, fence and epoch. Check Realm, Thread, access and chain fingerprints.
 Block ineligible subtrees. Fail closed. Purchases never grant ancestors or Threads.
 
-For direct members read the range and [heads](read-discussion-heads.sql) on one snapshot.
-Reopen after Access preparation. Read revisions and restrictions together without bodies.
-Use those rows for eligibility only on this checkout. On each side of hydration disclose the
-Thread, then probe author erasure before the range. Only an exact uncited published opening
-with unchanged chain, place, home epochs and complete order without refill or enrichment can
-close in the Post snapshot. Decide all Posts then the Thread before bytes. Recheck Realm
-independently around each disclosure. Otherwise close separately. Keep list, delegation,
-barrier and other compositions' individual checks.
+On each side of hydration disclose the Thread and probe author erasure before the range.
+For direct members the [opening seek](read-discussion-heads.sql) keeps raw microsecond keys,
+including one lookahead before any filtering. Join only consumed rows to current revisions and
+restrictions. Release before Access preparation. Reopen exact IDs on another snapshot. Only an
+uncited published opening with unchanged chain, place, epochs and complete order without refill
+or enrichment may close in that snapshot. Decide Posts then Thread before bytes. Recheck Realm
+independently. Keep separate checks for lists, delegation, barriers and other compositions.
+
+For a full direct opening the [action reader](viewer-actions.ts) reopens all 21 exact heads
+under its own snapshot. Require all ancestors in the set. Resolve one publication place and
+ban, then evaluate Realm, Thread and every Post path. Share preparation only between the two
+native owners here. Consume the Post results once on this client and instant. Keep every
+mounted operation check. Changed or incomplete paths use the ordinary source readers.
 
 Retain at most 21 decoded unrestricted published uncited documents per member request. Match chain,
 revision, epoch and [SHA-256](../../db/content/schema.sql) after fresh authorization. Rebuild metadata.
@@ -5281,10 +5286,10 @@ run separately.
   (partition and account) and one [Access decision](../access/README.md#read-decisions-prepare)
   over at most 100 Posts per phase. An unchanged, uncited signed opening with 20 unrestricted
   replies uses two decisions including the opening, no Commerce probes, one opening body,
-  two point reopens, two erasure checks and one batch of 20 reply bodies. Its two range seeks
-  and four metadata sets require four Thread snapshots. The sets read 84 selected heads and check
-  their restrictions once each. Charge any off-page ancestors separately. A full continuation
-  loads its own opening and 20 replies. Charge fallback metadata, exact reads and buyer facts.
+  two point reopens, two erasure checks and one batch of 20 reply bodies. Two opening seeks
+  and two exact reopens check 84 heads and restrictions across four Thread snapshots. The action
+  snapshot checks 21 more, with one container key for 22 references. Charge fallback sources,
+  off-page ancestors, exact reads and buyer facts. Continuations read their own opening and replies.
   Count Accounts, Semantic/citations, watch, slow-mode, action and reaction reads on their own homes.
   Charge one activity selection and at most two confirmations of one Thread and policy under the same
   deadline. Each uses its own [native snapshot](#installed-conversation-activity-batch).
