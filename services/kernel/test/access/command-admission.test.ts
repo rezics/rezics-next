@@ -182,12 +182,24 @@ async function denied(promise: Promise<unknown>) {
     ),
   ).toBe(true);
 }
-function assertOneRead(f: Fixture) {
-  const reads = statements.filter(({ text }) => actorRead(text));
-  expect(reads).toHaveLength(1);
-  expect(reads[0]!.values).toEqual([routeOf(f.id), f.id]);
-  const read = statements.indexOf(reads[0]!);
+function assertOneRead(f: Fixture, prior?: 'account-profile-target') {
+  // readAccount uses the PostgreSQL text transport. Keep both operands exact.
+  const address = [String(routeOf(f.id)), f.id];
+  const time = statements.findIndex(({ text }) => text.includes('transaction_timestamp()'));
   const checkout = statements.findIndex(({ text }) => text === 'BEGIN ISOLATION LEVEL SERIALIZABLE');
+  expect(time).toBeGreaterThanOrEqual(0);
+  const reads = statements.filter(({ text }) => actorRead(text));
+  if (prior) {
+    // updateAccount resolves the profile authority before preparing the command.
+    // Its target can be the actor itself, but never supplies admission at T.
+    const target = reads.shift()!;
+    expect(target.values).toEqual(address);
+    expect(statements.indexOf(target)).toBeLessThan(time);
+  }
+  expect(reads).toHaveLength(1);
+  expect(reads[0]!.values).toEqual(address);
+  const read = statements.indexOf(reads[0]!);
+  expect(read).toBeGreaterThan(time);
   expect(read).toBeLessThan(checkout);
 }
 for (const local of [false, true]) {
@@ -286,7 +298,7 @@ test('captured lifecycle check stays stable while evidence refreshes per attempt
     { actor: f.actor, deadline: f.context.deadline },
     { accountId: f.id, key: Bun.randomUUIDv7(), patch: { displayName: 'fresh' } },
   );
-  assertOneRead(f);
+  assertOneRead(f, 'account-profile-target');
   await admin.query('UPDATE access.account SET minimum_authn_epoch=2 WHERE route=$1 AND account_id=$2', [
     routeOf(f.id),
     f.id,
