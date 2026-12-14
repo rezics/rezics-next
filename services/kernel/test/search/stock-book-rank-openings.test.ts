@@ -3,7 +3,10 @@ import type { AuthoritativeTime } from '../../src/command/command.ts';
 import type { AccessClient } from '../../src/request/access.ts';
 import { Admission } from '../../src/http/admission.ts';
 import { ProblemError } from '../../src/http/problem-error.ts';
-import { createStockBookRankOpenings } from '../../src/search/http/stock-book-rank-openings.ts';
+import {
+  createBookRankContinuations,
+  createStockBookRankOpenings,
+} from '../../src/search/http/stock-book-rank-openings.ts';
 import type { StockBookPageShare, StockBookRankLocator } from '../../src/search/stock-book-rank-window.ts';
 
 async function holdNormalPermit(admission: Admission, job: { deadline: number }) {
@@ -33,7 +36,7 @@ test('a Book group seals peers after capture and admits later requests independe
     async check() {
       return true;
     },
-    reply(page: string, { next }: { next: string }) {
+    reply(page: string, { next }: { next: string | null }) {
       return page + next;
     },
   };
@@ -99,6 +102,74 @@ test('a Book group seals peers after capture and admits later requests independe
   ]);
   expect(await independent).toBe('independent');
   expect(admission.waiting).toBe(0);
+});
+
+test('only first uses of sibling cursors can join their own returning group on the issuing listener', () => {
+  const admission = new Admission();
+  const credits = createBookRankContinuations();
+  credits.issue(admission, 'exact request', 'first cursor', 'first group');
+  credits.issue(admission, 'exact request', 'peer cursor', 'first group');
+  credits.issue(admission, 'exact request', 'other cursor', 'second group');
+  expect(credits.claim(new Admission(), 'exact request', 'peer cursor')).toBeUndefined();
+  expect(credits.claim(admission, 'changed request', 'peer cursor')).toBeUndefined();
+  expect(credits.claim(admission, 'exact request', 'peer cursor')?.group).toBe('first group');
+  expect(credits.claim(admission, 'exact request', 'peer cursor')).toBeUndefined();
+  expect(credits.claim(admission, 'exact request', 'other cursor')?.group).toBe('second group');
+  expect(credits.claim(admission, 'exact request', 'first cursor')?.group).toBe('first group');
+});
+
+test('returning Book visitors each require live final permission and never borrow a failed page', async () => {
+  for (const fail of [false, true]) {
+    const admission = new Admission({ permits: 1, reserved: 1, queue: 4 });
+    const job = { deadline: Date.now() + 5_000 };
+    const unblock = await holdNormalPermit(admission, job);
+    const open = createStockBookRankOpenings<string, string>();
+    const reads: string[] = [];
+    const replies: string[] = [];
+    const visit = (cursor: string) =>
+      open('same retained page', admission, job, {
+        cursor,
+        joinDuringCapture: true,
+        async prepare() {
+          return cursor;
+        },
+        async read(_permit, prepared, stock) {
+          reads.push(prepared);
+          if (stock?.kind !== 'continue') throw new Error('Expected a returning visitor');
+          await stock.seal();
+          const accepted = new Set<string>();
+          expect(stock.share!.peers.map((peer) => peer.cursor)).toEqual(['allowed', 'revoked']);
+          for (const peer of stock.share!.peers)
+            if (await peer.check({} as AccessClient, {} as AuthoritativeTime)) accepted.add(peer.member.id);
+          stock.share!.retainCursors(async () => ({ next: null, kindsNext: null }));
+          if (fail) throw new ProblemError('search_restart_required');
+          stock.share!.confirm(accepted);
+          return 'last';
+        },
+        share: {
+          async check(member) {
+            return member !== 'revoked';
+          },
+          reply(page, tokens) {
+            expect(tokens.next).toBeNull();
+            replies.push(cursor);
+            return page;
+          },
+        },
+      });
+    const answers = Promise.allSettled([visit('leader'), visit('allowed'), visit('revoked')]);
+    await unblock();
+    const refused = { status: 'rejected', reason: expect.objectContaining({ code: 'search_restart_required' }) };
+    const delivered = { status: 'fulfilled', value: 'last' };
+    expect(await answers).toEqual(
+      fail
+        ? [refused, refused, refused]
+        : [delivered, delivered, { status: 'rejected', reason: expect.objectContaining({ code: 'forbidden' }) }],
+    );
+    expect(reads).toEqual(['leader']);
+    expect(replies).toEqual(fail ? [] : ['allowed']);
+    expect(admission.waiting).toBe(0);
+  }
 });
 
 test('the Book opener runs before its followers prepare their independent Access', async () => {

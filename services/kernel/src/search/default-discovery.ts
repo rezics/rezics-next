@@ -164,6 +164,7 @@ export type DefaultDiscoverySearchConfig = DefaultPublicFilterRuntimeConfig & {
       waitForRank?: AdmissionYield;
       signal?: AbortSignal;
       resume?: BookRankWindowCursor;
+      stockUntil?: number;
       stockFirst?: StockBookRankBorrow;
       observeRefusal?(reason: BookRankDisclosureRefusal): void;
     }>,
@@ -461,6 +462,11 @@ export function createDefaultDiscoverySearch(
     const execute = async () => {
       let operations: PublicDiscoveryConsumerOperations | undefined;
       const bookRequest = isBookViewRequest(request);
+      // Seal returning visitors before selecting any current owner or release.
+      // A later visitor must make a new selection even for the same held rank.
+      const returning = context.bookStockRank?.kind === 'continue' ? context.bookStockRank : undefined;
+      if (returning) await returning.seal();
+      const returningPeers = returning?.share?.peers;
       const current = bookRequest
         ? await readBookDiscoveryScope(
             config.pool,
@@ -984,6 +990,9 @@ export function createDefaultDiscoverySearch(
                     ...(ownerAdmission.job.signal && { signal: ownerAdmission.job.signal }),
                   }),
                 ...(resume && { resume }),
+                ...(returningPeers && {
+                  stockUntil: Math.max(deadline, ...returningPeers.map(({ member }) => member.deadline)),
+                }),
                 ...(context.bookStockRank?.kind === 'borrow' && { stockFirst: context.bookStockRank }),
                 ...(config.observeServing && { observeRefusal: (reason) => observe('final', reason) }),
               });
@@ -997,7 +1006,10 @@ export function createDefaultDiscoverySearch(
                     const close = await presentation?.();
                     try {
                       await result.finish(async (client, confirmOriginalAnchors, activation, identityClose) => {
-                        await mountedBookDisclosure.check(client);
+                        if (returningPeers) {
+                          if (!mountedBookDisclosure.checkGroup) throw new ProblemError('index_not_ready');
+                          await mountedBookDisclosure.checkGroup(client);
+                        } else await mountedBookDisclosure.check(client);
                         await close?.(client, confirmOriginalAnchors, activation, identityClose);
                       });
                     } catch (error) {

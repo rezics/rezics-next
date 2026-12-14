@@ -2444,6 +2444,18 @@ ordinary starts separate preferred starts. A missing credit follows ordinary adm
 current native Source, Access and disclosure checks. [Admission scheduler](../http/admission.ts) ·
 [Continuation binding](http/stock-book-rank-openings.ts)
 
+When one opening serves several anonymous visitors, the listener tags their individual credits
+with a local group ID. Up to eight returning visitors with unspent credits for that group and
+the same request can share a new read. Enrollment ends before selecting the current Book
+publication. There is no fill timer. Decrypt each cursor under the same anonymous request and
+require identical complete PIT state, including release, registry, observation, execution and
+consumed position. Require rank custody through the latest member deadline. Check each visitor's
+opening and final Access under its own job. A failed shared disclosure cannot issue a reply to
+a peer. Each accepted visitor gets its own next cursor when applicable and its own Detail credit
+bound to that visitor's incoming cursor. Replays, arrivals after the seal and other listeners
+need a new read. [Mounted case](../../test/search/book-word-filter-http.test.ts) ·
+[Cancellation and refusal](../../test/search/stock-book-rank-openings.test.ts)
+
 A confirmed anonymous Book continuation can return `X-Rezics-Book-Detail-Admission`.
 Forward it on an ordinary anonymous Global Detail read of a Book from that page. The credit
 can fund one read, uses the same listener's preferred continuation queue, and expires after
@@ -2519,6 +2531,13 @@ at the exhaustive opening. Authenticate the principal and request before dispatc
 [stock execution](stock-book-rank-window.ts) or [prepared segments](book-rank-window.ts) under the
 original observation and expiry. A roster member opening page one still checks current index membership.
 An authenticated continuation needs no new engine comparison against unrelated pending or settled copies.
+
+The [stock opener](book-rank-window-reader.ts) reads the retained execution, direct keyword
+identity and Source parent in one bounded statement. If direct identity cannot settle the
+scope, reopen all three under repeatable read before following the general identity lookup.
+Keep the separate closing transaction in both cases. The single statement saves transaction
+setup and commit on direct openings. Sharing removes repeated rank and presentation reads
+only for overlapping sibling visits. [Capacity limits](../../../../docs/development/performance/search-service.md)
 
 On the same read-only snapshot as FINAL, check the original index UUID, allocation, restore lineage,
 identity writers and four repair lanes. Each original lane tip must still lie between the current history

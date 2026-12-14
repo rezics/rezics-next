@@ -631,6 +631,33 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       ).rows;
     const paid = await retainedRank();
     expect(paid).toEqual([{ observation: expect.any(String), execution: expect.any(String), children: 1, members: 7 }]);
+    // Sibling tokens arriving during opening owe one new disclosure together.
+    // A grouped first page alone must not fund five independent rank reads.
+    const returning = { reached: Promise.withResolvers<void>(), released: Promise.withResolvers<void>() };
+    pauseOpening = returning;
+    const siblings = [send(1, opened[3]!.body.next!)];
+    try {
+      await reach(returning.reached.promise, 'The returning reader did not start its opening', 2_000);
+      siblings.push(...opened.slice(4).map(({ body }) => send(1, body.next!)));
+      await Bun.sleep(75);
+    } finally {
+      returning.released.resolve();
+    }
+    const linkedCredits = new Set<string>();
+    for (const { response, detail, body } of await Promise.all(siblings)) {
+      expect(response.status, detail).toBe(200);
+      expect(body.bookDisclosureChecked).toBe(true);
+      expect(body.hits).toEqual(first.hits.slice(1));
+      expect(body.next).toBeNull();
+      const token = response.headers.get(BOOK_DETAIL_ADMISSION_HEADER);
+      expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+      linkedCredits.add(token!);
+    }
+    expect(linkedCredits.size).toBe(5);
+    expect(queries('stock_book_rank_opening_v1')).toHaveLength(1);
+    expect(queries('stock_book_rank_disclosure_v1')).toHaveLength(1);
+    const rankCheck = sql.mock.calls.indexOf(queries('stock_book_rank_disclosure_v1')[0]!);
+    expect(sql.mock.calls.slice(rankCheck).map(nameOf)).toContain(bookGlobalPeerAccess);
     const crowded = blockAtPit();
     const active = send(10);
     const ordinary: Promise<Awaited<ReturnType<typeof send>>>[] = [];
