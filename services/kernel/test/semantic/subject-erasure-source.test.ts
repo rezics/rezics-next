@@ -871,16 +871,19 @@ test('equal-delivery original and native origins traverse into distinct held Sou
       )
     ).rows;
     expect(holds.map((row) => row.origin_key)).toEqual(expected);
+    // Three immutable delivery keys refer to two actual outbox events. The
+    // inherited key with a later delivery cannot mint a third obligation.
+    const custody = await f.db.admin.query(
+      `SELECT transaction_id::text,outbox_position::text AS position FROM semantic.erasure_shared_custody
+       WHERE partition_no=$1 AND account_id=$2 AND role='actor' AND transaction_id IN ($3,$4)
+       ORDER BY outbox_position`,
+      [partition, author.accountId, revision.transaction_id, captured.transactionId],
+    );
+    expect(custody.rows).toEqual([
+      { transaction_id: revision.transaction_id, position: revision.position },
+      { transaction_id: captured.transactionId, position: captured.position.toString() },
+    ]);
     for (const origin of captured.value) {
-      expect(
-        (
-          await f.db.admin.query(
-            `SELECT 1 FROM semantic.erasure_shared_custody WHERE partition_no=$1 AND account_id=$2
-          AND role='actor' AND transaction_id=$3 AND outbox_position=$4`,
-            [partition, author.accountId, origin.transaction_id, origin.position],
-          )
-        ).rowCount,
-      ).toBe(1);
       // Replay identifies the stored origin even when the physical queue most
       // recently carried the other transaction. No current actor/body is borrowed.
       const replay = await runCommand(
@@ -922,7 +925,7 @@ test('equal-delivery original and native origins traverse into distinct held Sou
               author.accountId,
               revision.key,
               origin.transaction_id,
-              (BigInt(origin.position) + 1n).toString(),
+              (BigInt(captured.position) + 1n).toString(),
             ]);
             return noEffect(true);
           },
@@ -1011,7 +1014,7 @@ test('account agent Subject roles retain the source transaction position across 
 test('a retained inherited Subject resumes at its pre-upgrade key with the original transaction receipt', async () => {
   const author = await f.author();
   const captureMigration = await Bun.file(
-    new URL('../../db/semantic/migrations/20261120233000_erasure_original_role_position.sql', import.meta.url),
+    new URL('../../db/semantic/migrations/20261214172729_retain_inherited_role_positions.sql', import.meta.url),
   ).text();
   const [up, down] = captureMigration.split('-- migrate:down');
   await f.db.admin.query(down!);
@@ -1051,8 +1054,8 @@ test('a retained inherited Subject resumes at its pre-upgrade key with the origi
     if (!records.some((r) => r.key === firstKey)) return;
     // The preceding delivery has been consumed. Neither a wrong nor a lost obligation may transfer the next one.
     for (const fault of [
-      `UPDATE semantic.erasure_shared_custody SET outbox_position=$4 WHERE ${exact}`,
       `DELETE FROM semantic.erasure_shared_custody WHERE ${exact}`,
+      `UPDATE semantic.erasure_shared_custody SET outbox_position=$4 WHERE ${exact}`,
     ]) {
       const args = fault.startsWith('UPDATE') ? [...identity, origin.delivery_position] : identity;
       expect((await f.db.admin.query(fault, args)).rowCount).toBe(1);
@@ -1063,10 +1066,16 @@ test('a retained inherited Subject resumes at its pre-upgrade key with the origi
         context: context(),
       });
       expect(pending.status).toBe('pending');
-      expect(
-        (await f.db.admin.query(`SELECT outbox_position FROM semantic.erasure_shared_custody WHERE ${exact}`, identity))
-          .rows,
-      ).toEqual([{ outbox_position: origin.position }]);
+      // Refresh restores only the required original. Another position
+      // cannot satisfy it, nor can refresh delete independent custody.
+      const held = await f.db.admin.query(
+        `SELECT outbox_position FROM semantic.erasure_shared_custody WHERE ${exact} ORDER BY outbox_position`,
+        identity,
+      );
+      expect(held.rows).toEqual([
+        { outbox_position: origin.position },
+        ...(fault.startsWith('UPDATE') ? [{ outbox_position: origin.delivery_position }] : []),
+      ]);
       expect(
         (
           await f.db.admin.query(
