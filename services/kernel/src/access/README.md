@@ -3734,7 +3734,9 @@ ordinary record SourceSet/purge. The native key is `{route:number, occurrence:st
 canonical decimal PostgreSQL bigint. The producer records `resourceId`, `resourceType:'semantic.context'`,
 `originalCreator`, `accountId`, `grantRole`, `valid`, `side:'creator'|'new'|'former'`, `grantTransaction` and
 `sourceTransaction`. `contextKey` and `delivery` are receiving state. These fields are metadata, never permission.
-OLD before DELETE and NEW after INSERT are separate occurrences; current ownership cannot replace either.
+Context initialization records its creator independently of the first grant. OLD before DELETE and NEW
+after INSERT retain each holder. Both delivery and history seek and sort the native bigint. Only the
+returned cursor uses decimal text, so a change of digit count cannot reorder a page.
 
 The original deferred `resource_role_provenance_deliver` trigger calls
 `access.try_deliver_resource_role_provenance(route,occurrence)`. It locks and validates the genuine native row,

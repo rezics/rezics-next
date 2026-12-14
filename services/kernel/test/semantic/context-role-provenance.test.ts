@@ -407,33 +407,53 @@ test('Native Access Context creator new and former owner occurrences enroll exac
   ).toEqual(before);
   expect((await f.call(creator, 'GET', `/v1/contexts/${resource.id}`)).status).toBe(200);
 
-  // The original native producer and Source insertion also share an uncommitted command.
+  // Before the executor writes its basis a just-staged grant is pending.
+  // The real deferred receiver must bind it in that same commit.
   const another = await f.person();
-  await runCommand(single, { partition: delivered.partition, basis: platform }, async (tx, { transactionId }) => {
-    await tx.query(
-      `INSERT INTO access.resource_role_grant(route,resource_id,subject_kind,subject_id,subject_role,grant_role,valid,transaction_id)
+  const produced = await runCommand(
+    single,
+    { partition: delivered.partition, basis: platform },
+    async (tx, { transactionId }) => {
+      await tx.query(
+        `INSERT INTO access.resource_role_grant(route,resource_id,subject_kind,subject_id,subject_role,grant_role,valid,transaction_id)
       VALUES($1,$2,'identity',$3,'','semantic.context.owner','(,)',$4)`,
-      [resource.route, resource.id, another.accountId, transactionId],
-    );
-    const row = (await occurrences(tx, resource, another.accountId))[0]!;
-    expect(row.sourceTransaction).toBe(transactionId);
-    expect(await enrollContextRoleProvenance(tx, { route: resource.route, occurrence: row })).toEqual({
-      state: 'enrolled',
-      contextKey: key,
-    });
-    const native = await tx.query(
-      `SELECT e.xmin=l.xmin AS same_transaction,e.enrollment_transaction::text,l.delivery_position::text
-      FROM semantic.context_role_enrollment e JOIN semantic.erasure_locator l ON l.partition_no=e.route/16 AND l.record_key=e.context_key
-      WHERE e.route=$1 AND e.occurrence=$2 AND l.store='context' AND l.account_id=$3 AND l.role='owner'`,
-      [resource.route, row.occurrence, another.accountId],
-    );
-    expect(native.rows[0]?.same_transaction).toBe(true);
-    expect(native.rows[0]?.enrollment_transaction).toBe(transactionId);
-    return {
-      value: null,
-      events: [{ type: SEMANTIC_LOCATOR_SCHEDULED, data: { position: native.rows[0]!.delivery_position } }],
-    };
-  });
+        [resource.route, resource.id, another.accountId, transactionId],
+      );
+      const row = (await occurrences(tx, resource, another.accountId))[0]!;
+      expect(row.sourceTransaction).toBe(transactionId);
+      expect(await enrollContextRoleProvenance(tx, { route: resource.route, occurrence: row })).toEqual({
+        state: 'pending',
+      });
+      const position = (
+        await tx.query('SELECT (position+1)::text AS position FROM core.partition WHERE partition_no=$1', [
+          delivered.partition,
+        ])
+      ).rows[0]!.position;
+      return {
+        value: row.occurrence,
+        events: [{ type: SEMANTIC_LOCATOR_SCHEDULED, data: { position } }],
+      };
+    },
+  );
+  const native = await single.query(
+    `SELECT e.xmin=l.xmin AND e.xmin=p.xmin AND e.xmin=b.xmin AS same_transaction,
+       e.enrollment_transaction::text,l.delivery_position::text,p.delivery,e.context_key::text
+     FROM semantic.context_role_enrollment e
+     JOIN access.resource_role_provenance p USING(route,occurrence)
+     JOIN editorial.write_basis b ON (b.partition_no,b.transaction_id)=(e.route/16,e.enrollment_transaction)
+     JOIN semantic.erasure_locator l ON l.partition_no=e.route/16 AND l.record_key=e.context_key
+     WHERE e.route=$1 AND e.occurrence=$2 AND l.store='context' AND l.account_id=$3 AND l.role='owner'`,
+    [resource.route, produced.value, another.accountId],
+  );
+  expect(native.rows).toEqual([
+    {
+      same_transaction: true,
+      enrollment_transaction: produced.transactionId,
+      delivery_position: produced.position.toString(),
+      delivery: 'delivered',
+      context_key: key,
+    },
+  ]);
 });
 
 test('late native Context generations reopen local obligations and the existing account-home receiver without a final ACK', async () => {
@@ -570,20 +590,47 @@ test('unresolved native Context keys stay pending and caller rollback removes bo
   const holder = await f.person();
   const resource = await context(creator);
   let rolledBack: ContextRoleProvenance | undefined;
-  await expect(
-    runCommand(single, { partition: partitionOf(resource.route), basis: platform }, async (tx, { transactionId }) => {
-      await tx.query(
-        `INSERT INTO access.resource_role_grant(route,resource_id,subject_kind,subject_id,subject_role,grant_role,valid,transaction_id)
-      VALUES($1,$2,'identity',$3,'','semantic.context.owner','(,)',$4)`,
-        [resource.route, resource.id, holder.accountId, transactionId],
-      );
-      rolledBack = (await occurrences(tx, resource, holder.accountId))[0]!;
-      expect((await enrollContextRoleProvenance(tx, { route: resource.route, occurrence: rolledBack })).state).toBe(
-        'enrolled',
-      );
-      throw new Error('caller rollback');
-    }),
-  ).rejects.toThrow('caller rollback');
+  // Abort from the real deferred enrollment, after the executor's basis
+  // exists. A throw in the earlier grant body cannot test this rollback.
+  await single.query(`CREATE FUNCTION public.interrupt_context_enrollment() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN
+      IF EXISTS (SELECT FROM access.resource_role_provenance p JOIN editorial.write_basis b
+                   ON (b.partition_no,b.transaction_id)=(p.route/16,p.source_transaction)
+                 WHERE p.route=NEW.route AND p.occurrence=NEW.occurrence AND p.xmin=b.xmin
+                   AND p.source_transaction=NEW.enrollment_transaction AND b.xmin::text=pg_current_xact_id()::text)
+        THEN RAISE EXCEPTION 'caller rollback'; END IF;
+      RETURN NEW;
+    END; $$`);
+  await single.query(`CREATE TRIGGER interrupt_context_enrollment AFTER INSERT ON semantic.context_role_enrollment
+    FOR EACH ROW WHEN (NEW.route=${resource.route} AND NEW.side='new') EXECUTE FUNCTION public.interrupt_context_enrollment()`);
+  try {
+    await expect(
+      runCommand(single, { partition: partitionOf(resource.route), basis: platform }, async (tx, { transactionId }) => {
+        await tx.query(
+          `INSERT INTO access.resource_role_grant(route,resource_id,subject_kind,subject_id,subject_role,grant_role,valid,transaction_id)
+          VALUES($1,$2,'identity',$3,'','semantic.context.owner','(,)',$4)`,
+          [resource.route, resource.id, holder.accountId, transactionId],
+        );
+        rolledBack = (await occurrences(tx, resource, holder.accountId))[0]!;
+        expect((await enrollContextRoleProvenance(tx, { route: resource.route, occurrence: rolledBack })).state).toBe(
+          'pending',
+        );
+        const position = (
+          await tx.query('SELECT (position+1)::text AS position FROM core.partition WHERE partition_no=$1', [
+            partitionOf(resource.route),
+          ])
+        ).rows[0]!.position;
+        return { value: null, events: [{ type: SEMANTIC_LOCATOR_SCHEDULED, data: { position } }] };
+      }),
+    ).rejects.toMatchObject({
+      name: 'CommandCommitUncertainError',
+      partition: partitionOf(resource.route),
+      cause: { message: 'caller rollback', code: 'P0001' },
+    });
+  } finally {
+    await single.query('DROP TRIGGER interrupt_context_enrollment ON semantic.context_role_enrollment');
+    await single.query('DROP FUNCTION public.interrupt_context_enrollment()');
+  }
   expect(
     (
       await f.db.admin.query('SELECT 1 FROM semantic.context_role_enrollment WHERE route=$1 AND occurrence=$2', [
