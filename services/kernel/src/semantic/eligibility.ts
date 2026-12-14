@@ -243,6 +243,60 @@ const bookSearchOpeningSql = `SELECT admission.open, context.kind, clock_timesta
 const bookGlobalReadSql = `SELECT EXISTS (${contextPublicExists.sql.trim().replace(/;$/, '')}) AS active,
   clock_timestamp() < $3::timestamptz AS live`;
 
+/** The Global reader owns its query, parameters and verdict. A public
+ * projection may append its own static SELECT on the same closing cut.
+ * No decision returned by that projection can supply an Access fact. */
+type PublicBookStatement = { text: string; values: readonly unknown[]; name?: string };
+export type BookGlobalCompanion = (
+  client: AccessClient,
+  dispatch: <Row extends Record<string, unknown>>(statement: PublicBookStatement) => Promise<Row>,
+) => Promise<void>;
+
+const publicAdmissionSql = openingAdmission.sql
+  .trim()
+  .replace(/;$/, '')
+  .replace(/\$1\b/g, '$4')
+  .replace(/\$2\b/g, '$5');
+
+async function closePublicBook(
+  client: AccessClient,
+  deadline: string,
+  groups: readonly string[],
+  clock: () => Date,
+  close: BookGlobalCompanion,
+) {
+  let decision: { active: boolean; live: boolean } | undefined;
+  let used = false;
+  await close(client, async <Row extends Record<string, unknown>>(projection: PublicBookStatement) => {
+    if (used) throw new Error('Book disclosure observation already used');
+    used = true;
+    const text = projection.text.replace(/\$(\d+)/g, (_match, index: string) => '$' + (Number(index) + 5));
+    const {
+      rows: [row],
+    } = await client.query<{ active: boolean; live: boolean; open: boolean; projection: Row }>({
+      ...(projection.name && { name: projection.name }),
+      text: `SELECT access.*, admission.open AND EXISTS (
+                    SELECT FROM core.partition WHERE partition_no=0 AND write_state='active' AND moved_to IS NULL
+                  ) AS open, (SELECT row_to_json(checked) FROM (${text}) checked) AS projection
+                  FROM (${bookGlobalReadSql}) access CROSS JOIN (${publicAdmissionSql}) admission`,
+      values: [0, GLOBAL_CONTEXT, deadline, groups, clock().toISOString(), ...projection.values],
+    });
+    if (
+      !row ||
+      typeof row.active !== 'boolean' ||
+      typeof row.live !== 'boolean' ||
+      typeof row.open !== 'boolean' ||
+      !row.projection
+    )
+      throw new Error('Book disclosure observation is invalid');
+    if (!row.open) throw new PlatformClosedError();
+    decision = { active: row.active, live: row.live };
+    return row.projection;
+  });
+  if (!decision) throw new Error('Missing Book disclosure observation');
+  return decision;
+}
+
 async function readBookGlobalContextDeadline(client: AccessClient, databaseDeadline: string) {
   const {
     rows: [observed],
@@ -278,6 +332,8 @@ export async function observeAnonymousBookSearchOpening(
   context: AccessContext,
   groups: readonly ['search', 'search_advanced'],
   at: Date,
+  companion?: BookGlobalCompanion,
+  disclosureClock?: () => Date,
 ) {
   const instant = at.toISOString();
   const { pool, deadline } = context;
@@ -298,7 +354,21 @@ export async function observeAnonymousBookSearchOpening(
     const eligibility = globalReadEligibility('subject:read');
     if (request.pool === pool && request.deadline <= deadline) {
       retainGlobalReadPreparation(actor, request, eligibility, currentContext, clock);
-      if (actor.kind === 'anonymous') installBookGlobalRead(eligibility, currentBookGlobalRead);
+      if (actor.kind === 'anonymous') {
+        if (!companion) installBookGlobalRead(eligibility, currentBookGlobalRead);
+        else {
+          let read: BookGlobalCompanion | undefined = companion;
+          installBookGlobalRead(eligibility, {
+            ...currentBookGlobalRead,
+            async check(client, deadline) {
+              if (!read) return readBookGlobalContextDeadline(client, deadline);
+              const close = read;
+              read = undefined;
+              return closePublicBook(client, deadline, groups, disclosureClock ?? (() => new Date()), close);
+            },
+          });
+        }
+      }
     }
     return eligibility;
   };

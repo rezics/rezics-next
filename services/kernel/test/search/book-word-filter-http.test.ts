@@ -356,8 +356,30 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       properties: ['schema:datePublished', 'schema:birthDate', 'schema:startDate'],
       emptyRecoveryActions: [{ kind: 'edit-query' }],
     };
-    async function send(limit: number, cursor?: string, form: 'facets' | 'editor' = 'facets') {
-      const submitted = form === 'editor' ? editorRequest : request;
+    function narrowed(range: { gte: number; lte?: number }) {
+      return {
+        ...request,
+        filter: {
+          and: [
+            ...request.filter.and.slice(0, 2),
+            { statement: { property: 'schema:wordCount', range: { ...range, unit: '1' } } },
+          ],
+        },
+      };
+    }
+    async function send(
+      limit: number,
+      cursor?: string,
+      form: 'facets' | 'editor' | 'distinct' | 'originals' = 'facets',
+    ) {
+      const submitted =
+        form === 'editor'
+          ? editorRequest
+          : form === 'distinct'
+            ? narrowed({ gte: 100_001 })
+            : form === 'originals'
+              ? narrowed({ gte: 100_000, lte: 100_001 })
+              : request;
       const before = observations.length;
       const start = performance.now();
       const response = await fetch(new URL('/v1/subjects:search', origin), {
@@ -365,8 +387,13 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ ...submitted, limit, ...(cursor ? { cursor } : {}) }),
       });
-      const body: { hits?: SubjectHttpHit[]; next?: string | null; code?: string; bookDisclosureChecked?: true } =
-        await response.json();
+      const body: {
+        hits?: SubjectHttpHit[];
+        next?: string | null;
+        code?: string;
+        bookDisclosureChecked?: true;
+        as_of?: string;
+      } = await response.json();
       const ms = performance.now() - start;
       const timing = observations.slice(before);
       const serving = timing.map(({ observation }) => observation);
@@ -763,6 +790,9 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     writerUrl.pathname = '/' + database!.name;
     const rankWriter = new Client({ connectionString: writerUrl.href });
     await rankWriter.connect();
+    // Invalidate any shared page from the preceding visitors before placing
+    // this barrier inside a new, independent PIT owner.
+    await rankWriter.query('SELECT search.advance_discovery_book_rank($1,0,false)', [predecessor.index]);
     const closingBarrier = { reached: Promise.withResolvers<void>(), released: Promise.withResolvers<void>() };
     pauseFinal = closingBarrier;
     const movingRank = send(1);
@@ -944,9 +974,51 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     await until('Unrelated birth did not become visible', 30_000, async () =>
       (await visibleOn(selected.index, [disjointId])) === 1 ? true : undefined,
     );
-    const beforeCreate = page(await send(1), selected.generation);
+    const originalVisit = await send(1);
+    const beforeCreate = page(originalVisit, selected.generation);
     exactHits(beforeCreate.hits, ordered.slice(0, 1));
     expect(beforeCreate.next).toEqual(expect.any(String));
+    const beforeCreateNext = page(await send(1, beforeCreate.next!), selected.generation);
+    exactHits(beforeCreateNext.hits, ordered.slice(1));
+    sql.mockClear();
+    const laterFirst = await send(1);
+    const sharedFirst = page(laterFirst, selected.generation);
+    expect(
+      laterFirst.serving.some(({ result }) => result === 'session_reused'),
+      laterFirst.detail,
+    ).toBe(true);
+    expect(sharedFirst.next).toEqual(expect.any(String));
+    expect(sharedFirst.next).not.toEqual(beforeCreate.next);
+    exactHits(sharedFirst.hits, ordered.slice(0, 1));
+    const laterNext = await send(1, sharedFirst.next!);
+    expect(
+      laterNext.serving.some(({ result }) => result === 'session_reused'),
+      laterNext.detail,
+    ).toBe(true);
+    expect(laterFirst.body.as_of).toEqual(originalVisit.body.as_of);
+    expect(laterNext.body.as_of).toEqual(originalVisit.body.as_of);
+    const sharedLast = page(laterNext, selected.generation);
+    exactHits(sharedLast.hits, ordered.slice(1));
+    expect(sharedLast.next).toBeNull();
+    expect(laterNext.response.headers.get(BOOK_DETAIL_ADMISSION_HEADER)).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(plannedOpenings()).toHaveLength(0);
+    expect(queries('stock_book_rank_opening_v2')).toHaveLength(0);
+    expect(queries('stock_book_rank_disclosure_v1')).toHaveLength(0);
+    expect(queries(sharedOpeningRead)).toHaveLength(2);
+    expect(
+      sql.mock.calls.filter(([query]) =>
+        (typeof query === 'string' ? query : (query as { text?: string })?.text)?.includes(
+          'search:public-book-session',
+        ),
+      ),
+    ).toHaveLength(2);
+    const heldVisit = await send(1);
+    expect(
+      heldVisit.serving.some(({ result }) => result === 'session_reused'),
+      heldVisit.detail,
+    ).toBe(true);
+    const heldBeforeBirth = page(heldVisit, selected.generation);
+    expect(heldBeforeBirth.next).toEqual(expect.any(String));
     const createKey = discoveryKey();
     const createInput = {
       type: 'schema:Book',
@@ -1016,6 +1088,19 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       JSON.stringify({ elapsedMs: performance.now() - acknowledged }),
     );
     // A new matching Book joins a fresh search, never an already ranked visit.
+    const heldAfterBirth = page(await send(1, heldBeforeBirth.next!), selected.generation);
+    exactHits(heldAfterBirth.hits, ordered.slice(1));
+    expect(heldAfterBirth.next).toBeNull();
+    const freshVisit = await send(1);
+    expect(
+      freshVisit.serving.some(({ result }) => result === 'session_reused'),
+      freshVisit.detail,
+    ).toBe(false);
+    const freshRank = page(freshVisit, selected.generation);
+    exactHits(freshRank.hits, withNewBook.slice(0, 1));
+    const freshSecond = page(await send(1, freshRank.next!), selected.generation);
+    exactHits(freshSecond.hits, withNewBook.slice(1, 2));
+    expect(freshSecond.next).toEqual(expect.any(String));
     sql.mockClear();
     const afterCreate = page(await send(1, beforeCreate.next!), selected.generation);
     exactHits(afterCreate.hits, ordered.slice(1));
@@ -1023,6 +1108,27 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     expect(queries('stock_book_rank_disclosure_v1')).toHaveLength(1);
     expect(queries('search_discovery_book_rank_delta_v6')).toHaveLength(0);
     expect(queries('search_discovery_book_rank_delta_scoped_v3')).toHaveLength(0);
+    // Preserve the actual OpenSearch order across non-identical titles.
+    const distinctFirst = await send(1, undefined, 'distinct');
+    const firstTitle = page(distinctFirst, selected.generation);
+    const otherTitle = page(await send(1, firstTitle.next!, 'distinct'), selected.generation);
+    exactHits(
+      [...firstTitle.hits, ...otherTitle.hits],
+      withNewBook.filter((id) => id !== edge.id),
+    );
+    expect(otherTitle.next).toBeNull();
+    const repeatTitle = await send(1, undefined, 'distinct');
+    expect(
+      repeatTitle.serving.some(({ result }) => result === 'session_reused'),
+      repeatTitle.detail,
+    ).toBe(true);
+    expect(page(repeatTitle, selected.generation).hits).toEqual(firstTitle.hits);
+    const repeatEnd = await send(1, repeatTitle.body.next!, 'distinct');
+    expect(page(repeatEnd, selected.generation).hits).toEqual(otherTitle.hits);
+    expect(
+      repeatEnd.serving.some(({ result }) => result === 'session_reused'),
+      repeatEnd.detail,
+    ).toBe(true);
     const replayed = await create();
     expect(replayed.status, JSON.stringify(replayed.body)).toBe(201);
     expect(replayed.body).toEqual(created.body);
@@ -1076,6 +1182,16 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     };
     const survivors = expanded.filter((id) => id !== edge.id);
     await fixture.grant('editor', ['moderation:hide'], GLOBAL_CONTEXT);
+    const openingPair = page(await send(1, undefined, 'originals'), selected.generation);
+    const endingPair = page(await send(1, openingPair.next!, 'originals'), selected.generation);
+    exactHits([...openingPair.hits, ...endingPair.hits], ordered);
+    expect(endingPair.next).toBeNull();
+    const retainedPair = await send(1, undefined, 'originals');
+    expect(
+      retainedPair.serving.some(({ result }) => result === 'session_reused'),
+      retainedPair.detail,
+    ).toBe(true);
+    exactHits(page(retainedPair, selected.generation).hits, ordered.slice(0, 1));
     // A worker shutdown closes its dependency gates. Restart through normal worker boot.
     await native.backgroundWork('paused');
     try {
@@ -1092,6 +1208,14 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       const evidence = await withdrawalEvidence();
       expect(evidence.status).not.toBe('settled');
       expect(evidence.withdrawals).toEqual([]);
+      const withdrawnPair = await send(1, retainedPair.body.next!, 'originals');
+      expect(withdrawnPair.serving.some(({ result }) => result === 'session_reused')).toBe(false);
+      expect([
+        [409, 'search_restart_required'],
+        [503, 'index_not_ready'],
+      ]).toContainEqual([withdrawnPair.response.status, withdrawnPair.body.code ?? '']);
+      expect(withdrawnPair.body.hits).toBeUndefined();
+      expect(withdrawnPair.body.next).toBeUndefined();
       const current = await send(10);
       if (current.response.status === 200) {
         exactHits(page(current, selected.generation).hits, survivors);

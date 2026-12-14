@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { newId } from '../../src/route/route.ts';
 import { decode, encode, encodeRetainedWindow, tree } from '../../src/search/public-filter-codec.ts';
 import { createPublicFilterCustody } from '../../src/search/public-filter-custody.ts';
+import { bookRankTermRunSql } from '../../src/search/stock-book-rank-window.ts';
 import {
   bookReservedWindowDispatch,
   closeExhaustedBookFirstWindow,
@@ -1116,6 +1117,52 @@ async function exerciseMixedCoverage(
     assert.equal(opened?.consumer, clauses(namedId));
     assert.equal(opened.cut.scope, true);
     assert.deepEqual(await rankCut(visitorCapture, requestAttempt), opened.cut);
+    // The ordinary four-entry history cannot certify a long disjoint run.
+    // The new proof must preserve earlier matching candidates even after they
+    // fall out of that history, including a previous matching image.
+    await q('SAVEPOINT long_book_interval');
+    const short = { keywords: [unrelatedTag], wordCount: [150, 150], terms: [1, 1] };
+    const long = { ...short, terms: [3, 1] };
+    const recordRank = (previous: object, planned: object, count = 1) =>
+      q(
+        'SELECT search.record_discovery_book_rank($1,0,$2,$3) FROM generate_series(1,$4::integer)',
+        physicalTarget,
+        previous,
+        planned,
+        count,
+      );
+    const withDemand = (cut: typeof opened.cut) => ({
+      ...cut,
+      demand: [2, 0, createHash('sha256').update(visitorCapture).digest('hex')],
+    });
+    await recordRank(short, short);
+    const intervalStart = withDemand(await rankCut(visitorCapture, requestAttempt));
+    const proveInterval = async (capture = visitorCapture) => {
+      const intervalEnd = withDemand(await rankCut(visitorCapture, requestAttempt));
+      const { rows } = await q(
+        `SELECT ${bookRankTermRunSql('$1', '$2', '$3::jsonb', '$4::jsonb')} AS accepted`,
+        physicalTarget,
+        capture,
+        intervalStart,
+        intervalEnd,
+      );
+      return rows[0].accepted;
+    };
+    for (const change of ['none', 'winner', 'withdrawn', 'unknown', 'gap', 'lost'] as const) {
+      await q('SAVEPOINT competing_image');
+      if (change === 'winner') await recordRank(short, long);
+      if (change === 'withdrawn') await recordRank(long, short);
+      if (change === 'unknown') await recordRank(short, { keywords: [unrelatedTag] });
+      if (change === 'gap' || change === 'lost')
+        await q('SELECT search.advance_discovery_book_rank($1,0,$2)', physicalTarget, change === 'lost');
+      await recordRank(short, short, 12);
+      assert.equal(await proveInterval(), change === 'none', change);
+      assert.equal(await proveInterval(define('other visitor', true)), false);
+      await q('ROLLBACK TO competing_image');
+      await q('RELEASE competing_image');
+    }
+    await q('ROLLBACK TO long_book_interval');
+    await q('RELEASE long_book_interval');
     await q('SAVEPOINT changed_meaning');
     const replacement = 'sha256:' + uid().replaceAll('-', '').repeat(2);
     await q(

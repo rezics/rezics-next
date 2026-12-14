@@ -61,7 +61,17 @@ export async function realmDiscoveryDependencyReadiness(pool: Pool): Promise<Rea
   return withConnection(pool, async (client) => (await observeReadiness(client)).realm);
 }
 
-type Companion = Readonly<{ text: string; values: readonly unknown[] }>;
+type Companion = Readonly<{ text: string; values: readonly unknown[]; name?: string }>;
+type ReadinessRow = {
+  snapshot: string;
+  storage: string;
+  coverage: PartitionCoverage | null;
+  producer_generation: string | null;
+  producer_cut: string | null;
+  producer_complete: boolean | null;
+  companion?: unknown;
+};
+type NativeDispatch = <Row extends Record<string, unknown>>(statement: Companion) => Promise<Row>;
 const readers = new WeakMap<() => Promise<RealmDiscoveryDependencyReadiness>, Pool>();
 
 export function nativeRealmDependencyReader(pool: Pool) {
@@ -75,10 +85,15 @@ export function nativeRealmDependencyReader(pool: Pool) {
  */
 export function companionRealmDependencyReader(pool: Pool, read: () => Promise<RealmDiscoveryDependencyReadiness>) {
   if (readers.get(read) !== pool) return;
-  return (client: PoolClient, companion: Companion) => observeReadiness(client, companion);
+  return (client: Pick<PoolClient, 'query'>, companion: Companion, dispatch?: NativeDispatch) =>
+    observeReadiness(client, companion, dispatch);
 }
 
-async function observeReadiness(client: PoolClient, companion?: Companion) {
+async function observeReadiness(
+  client: Pick<PoolClient, 'query'> & Partial<Pick<PoolClient, 'connection'>>,
+  companion?: Companion,
+  dispatch?: NativeDispatch,
+) {
   const scalar = companion?.text.replace(/\$(\d+)/g, (_, index: string) => '$' + (Number(index) + 2));
   // Each bounded lease wraps the same session in a fresh query facade. Scope
   // this immutable census to the physical connection, never the whole pool.
@@ -87,17 +102,9 @@ async function observeReadiness(client: PoolClient, companion?: Companion) {
   // The change rows hold the last top-level writer for each authority partition.
   // Look for writers newer than the cached snapshot and writers that were still
   // active in it. A visible writer above xmin can already be in the cached census.
-  const row = (
-    await client.query<{
-      snapshot: string;
-      storage: string;
-      coverage: PartitionCoverage | null;
-      producer_generation: string | null;
-      producer_cut: string | null;
-      producer_complete: boolean | null;
-      companion?: unknown;
-    }>(
-      `WITH native AS MATERIALIZED (
+  const statement = {
+    ...(companion?.name && { name: companion.name }),
+    text: `WITH native AS MATERIALIZED (
            SELECT pg_current_snapshot() AS snapshot, ARRAY[
              pg_relation_filenode('community.realm_discovery_dependency_install'),
              pg_relation_filenode('community.realm_discovery_tuple_capability')
@@ -136,9 +143,11 @@ async function observeReadiness(client: PoolClient, companion?: Companion) {
                   FROM installation CROSS JOIN tuple_coverage
                 ) END AS coverage${scalar ? `, (${scalar}) AS companion` : ''}
          FROM native LEFT JOIN community.realm_discovery_tuple_producer producer ON producer.singleton=true`,
-      [cached?.snapshot ?? null, cached?.storage ?? null, ...(companion?.values ?? [])],
-    )
-  ).rows[0]!;
+    values: [cached?.snapshot ?? null, cached?.storage ?? null, ...(companion?.values ?? [])],
+  };
+  const row = dispatch
+    ? await dispatch<ReadinessRow>(statement)
+    : (await client.query<ReadinessRow>(statement.text, statement.values)).rows[0]!;
   if (row.coverage) {
     coverageBySession.set(session, {
       snapshot: row.snapshot,

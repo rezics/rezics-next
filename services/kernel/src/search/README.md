@@ -2426,7 +2426,8 @@ lend its opening proof to already enrolled peers in that group. An exact memo hi
 of the original rank. Each reader still reads its own identity evidence and proves its roster entry, current
 rank, Source, Access and disclosure at FINAL. It encodes its own cursor position. The original execution
 owns expiry, and the close worker can release its physical PIT before those cursors finish. A request arriving
-after the roster seal joins a fresh opening. [HTTP admission](http/stock-book-rank-openings.ts) ·
+after the roster seal joins a fresh opening unless the [whole public result](#public-book-rank-publication)
+has separately qualified. [HTTP admission](http/stock-book-rank-openings.ts) ·
 [Native rank custody](stock-book-rank-window.ts)
 
 At both page openings, [composition](../composition/discovery-adapters.ts) can bind the
@@ -2582,6 +2583,60 @@ checks every current pending image and the complete intervening lane interval.
 Each page still pays for its own live parent, release, access and disclosure.
 [Concurrent visitors, changed meaning and cleanup](../../test/search/discovery-book-withdrawal-scope.test.ts)
 
+### Public Book rank publication
+
+The [public query contract](discovery-query.md#request-ordering-and-currentness) permits an
+anonymous two-page Book result to retain the original exhaustive relevance order and BM25
+statistics for up to five seconds. The five seconds start before the first HTTP admission
+wait. Both wall time and elapsed time bound reuse. This interval buys no additional index
+lag. Each independent opening still proves that no pending or settled edit could add or
+remove a predicate member. The ordinary PIT still scores every new publication. Term
+exclusion by itself never chooses a past scorer.
+
+The [listener](public-book-session.ts) observes the ordinary signed cursor on a complete,
+single-round PIT with 2–32 originals. It can finish publication only after the original
+Next request succeeds. Both native closing snapshots must agree on their complete
+[Semantic input set](../semantic/search-public-book-inputs.ts). Every raw hit must appear
+in the same order in the two disclosed pages. Omitted or hidden rows, a refill, different
+language or properties, private fields and unsupported relationships exclude this path.
+The provisional and complete pools each hold at most 64 entries, 4 MiB total and
+192 KiB per entry including input identities. They store no signed visitor tokens,
+authorization verdicts or grants. Timeouts, capacity eviction and process loss return
+requests to ordinary custody.
+
+For a new visitor, admission opens the current exposure groups and Global Context.
+Its own anonymous Access decision observes current visibility on the same final
+statement as the native Realm witness, empty Review prefix, active release, selected
+physical identity, Source parent and privacy heads. Every holder and the direct
+keyword must still be public singletons. Compare restore lineage, home revisions,
+latest editorial writes, selection and account state, the anchored Global link range
+and the complete standard Rating inputs, including absent rows. Check every original
+copy, the exact retained execution, erasure clock, writer revision and custody expiry.
+Only after that check can a page use its public bytes. Issue fresh signed cursors
+with the original issue time and a separate continuation credit. A continuation
+must authenticate the exact original state and recheck all originals. Only its
+membership interval is fixed. A matching birth joins a fresh opening. A withdrawal
+can invalidate both pages even if the first page already passed that Book.
+
+For an independent opening the live registered cut checks pending images first.
+The [four lanes](../../db/search/migrations/20261214164500_book_rank_term_frontier.sql)
+each store seven integers on the existing authority row. Beside the certified tip,
+each stores the last previous or new image capable of supplying at least 1, 2 or
+4 distinct required terms in either analyzer family. One required family above
+the certified maximum for the whole interval suffices. Unknown images advance
+the corresponding bounds conservatively. A gap, loss floor, incompatible capture,
+changed allocation or possible winner needs the ordinary bounded history or a new
+opening. No transition log grows with publication rate.
+
+The warm path uses two database submissions and no engine call. With `h ≤ 32` original
+Books it checks four lanes, the bounded registration and owner points, up to three
+active selection rows, nine Global link rows and the first 65 fact rows per Book,
+plus one tag. Each point or ordered prefix adds logarithmic B-tree block work.
+This bound excludes the native Realm installation census on a cold or changed
+connection and the ordinary fallback. Measure the actual statement cost and cold
+share separately. [Mounted publication and withdrawal](../../test/search/book-word-filter-http.test.ts)
+· [Long intervals and history loss](../../test/search/discovery-book-withdrawal-scope.test.ts)
+
 ### Complete Book continuations
 
 [Discovery](discovery-query.md#request-ordering-and-currentness) fixes membership and score order
@@ -2595,7 +2650,7 @@ identity and Source parent in one bounded statement. If direct identity cannot s
 scope, reopen all three under repeatable read before following the general identity lookup.
 Keep the separate closing transaction in both cases. The single statement saves transaction
 setup and commit on direct openings. Sharing removes repeated rank and presentation reads
-only for overlapping sibling visits. [Capacity limits](../../../../docs/development/performance/search-service.md)
+for overlapping sibling visits. [Capacity limits](../../../../docs/development/performance/search-service.md)
 
 The reader keeps at most 128 SHA-256 digests of validated Book request shapes.
 Each digest covers the release, the complete canonical capture and both proposed JSON

@@ -76,6 +76,7 @@ import {
   type DeferBookOpeningCheck,
 } from './stock-book-rank-openings.ts';
 import type { StockBookRankOpening } from '../stock-book-rank-window.ts';
+import { PublicBookSessions } from '../public-book-session.ts';
 import type { GeoClusterPage } from '@rezics/geo-contract';
 import {
   geoClusterPageSchema,
@@ -248,6 +249,7 @@ export function searchRoutes<App>(
       ),
   );
   const bookRankContinuations = createBookRankContinuations();
+  const publicBooks = new PublicBookSessions(pool);
 
   const trending = createTrendingSearchesService({ pool, clock });
   const mounted = knowledgeDiscoveryRoutes(app, {
@@ -477,6 +479,7 @@ export function searchRoutes<App>(
           return { ...page, facetPreview: result };
         }
         const geoClusters = body.geoClusters;
+        const openedAt = { wall: Date.now(), monotonic: performance.now() };
         const { emptyRecoveryActions: _emptyRecoveryActions, geoClusters: _geoClusters, ...nativeBody } = body;
         const openBookGroups = () => admitAnonymousGroups(pool, bookSearchOpeningGroups, clock(), job.deadline);
         async function admitOpening(groupsOpened?: true, openBook: () => Promise<void> = openBookGroups) {
@@ -762,6 +765,10 @@ export function searchRoutes<App>(
           if (!discovery) throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
           const ownerAccess: Access | undefined = routeAccess();
           if (!ownerAccess) throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
+          const session =
+            rankRequest && canShareBookGlobalRead(check) && stock?.kind !== 'borrow'
+              ? publicBooks.capture(rankRequest, openedAt)
+              : undefined;
           const observeRelationRelease = createActiveRelationReleaseObserver(pool, job.deadline);
           const bookDisclosure: { state: 'pending' | 'checked' | 'confirmed' } = { state: 'pending' };
           let continuedRank: string | undefined;
@@ -812,6 +819,7 @@ export function searchRoutes<App>(
                         },
                         ...(stock && { bookStockRank: stock }),
                         bookDisclosure: {
+                          ...(session && { session }),
                           check: (client: Parameters<AccessCheck>[0]) => checkBook(client),
                           ...((opening?.share || opening?.seal) && {
                             checkGroup: (client: Parameters<AccessCheck>[0]) => checkBook(client, true),
@@ -843,6 +851,7 @@ export function searchRoutes<App>(
           if (emptyRecovery !== undefined && !emptyRecoveryCheck().Check(emptyRecovery))
             throw new ProblemError('index_not_ready');
           if (bookDisclosure.state === 'confirmed') opening?.share?.confirm(authorized);
+          if (bookDisclosure.state === 'confirmed') session?.finish(page);
           if (rankRequest && continuedRank && page.next === continuedRank && bookDisclosure.state === 'confirmed')
             bookRankContinuations.issue(admission, rankRequest, continuedRank, opening?.share?.group);
           if (rankRequest && body.cursor && bookDisclosure.state === 'confirmed') detailCredit(page, body.cursor);
@@ -873,6 +882,50 @@ export function searchRoutes<App>(
             const credit =
               rankRequest && cursor ? bookRankContinuations.claim(admission, rankRequest, cursor) : undefined;
             credited = !!credit;
+            const access = rankRequest && includeEligibility && (!cursor || credit?.session) && routeAccess();
+            const session =
+              access &&
+              rankRequest &&
+              publicBooks.lookup(rankRequest, cursor, access, actor, job.deadline, clock().getTime());
+            if (session && rankRequest) {
+              const request = rankRequest;
+              return admission.run(
+                'normal',
+                job,
+                async (permit) => {
+                  const available = await session.eligible();
+                  const opening = available
+                    ? await observeAnonymousBookSearchOpening(
+                        { pool, deadline: job.deadline },
+                        bookSearchOpeningGroups,
+                        clock(),
+                        session.close,
+                        clock,
+                      )
+                    : undefined;
+                  const prepared = await prepareMixed(permit, opening);
+                  const held = available && canShareBookGlobalRead(prepared.check) && (await session.reply());
+                  if (held) {
+                    if (held.next) bookRankContinuations.issue(admission, request, held.next, undefined, true);
+                    if (cursor) detailCredit(held, cursor);
+                    return held;
+                  }
+                  return readMixed(
+                    permit,
+                    prepared,
+                    cursor
+                      ? undefined
+                      : {
+                          kind: 'open',
+                          members: [],
+                          retained() {},
+                        },
+                    request,
+                  );
+                },
+                credited ? 'continuation' : 'entry',
+              );
+            }
             if (rankRequest && (cursor === undefined || credit?.group)) {
               const request = rankRequest;
               return bookRankOpenings(credit?.group ? 'continue:' + credit.group : request, admission, job, {

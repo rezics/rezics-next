@@ -51,3 +51,19 @@ export function closingBookRealm(pool: Pool, realm: DiscoveryMetadataProducer) {
   const owners = installed.get(realm);
   if (owners?.pool === pool && owners.current()) return owners.realm;
 }
+
+/** A sealed Book page still needs new Review and Realm observations. Only
+ * their native pair can lend the closing statement to the signed reader. */
+export function publicBookOwners(pool: Pool, producers: DiscoveryMetadataProducers) {
+  const owners = producers.realm && installed.get(producers.realm);
+  if (
+    !owners ||
+    owners.pool !== pool ||
+    owners.review !== producers.review ||
+    !owners.current() ||
+    producers.collection?.pageCapabilityWitness !== 'none' ||
+    producers.template?.pageCapabilityWitness !== 'none'
+  )
+    return;
+  return owners;
+}

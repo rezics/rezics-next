@@ -238,7 +238,8 @@ type StockRankRow = {
   currentCut: Readonly<Record<string, unknown>> | null;
 };
 
-const readRank = `WITH retained AS (
+function rankSelection(reopen = false) {
+  return `WITH retained AS (
   SELECT e.consumer_window AS payload,e.page_raw AS count,o.registration,
     o.book_rank_copy_cut AS original,b.bootstrap,o.expires_at ${firstStockRank} AND o.stock_rank_execution::text=e.id
     AND ($13::jsonb IS NULL OR EXISTS (
@@ -248,9 +249,9 @@ const readRank = `WITH retained AS (
       WHERE member=$13::jsonb))
 )
   SELECT retained.payload,retained.count,retained.registration,retained.expires_at::text AS "expiresAt",
-    retained.original AS "originalCut",CASE WHEN $13::jsonb IS NOT NULL THEN retained.bootstrap END AS request_bootstrap,
+    retained.original AS "originalCut",retained.bootstrap AS request_bootstrap,
     a.erasure_revision::text AS "erasureRevision",coalesce(w.revision::text,'0') AS "writerRevision",
-    CASE WHEN $13::jsonb IS NULL THEN NULL
+    CASE WHEN $13::jsonb IS NULL AND ${reopen ? 'false' : 'true'} THEN NULL
       WHEN $12::boolean OR retained.original @> '{"scope":true}'::jsonb
       THEN search.discovery_book_rank_registered_cut($4,$5,$6,$8,retained.original->'demand',retained.bootstrap)
       ELSE search.discovery_book_rank_copy_cut($4,$5) END AS "currentCut"
@@ -260,6 +261,37 @@ const readRank = `WITH retained AS (
     WHERE (c.partition_no,c.prefix,c.kind,c.locator->>'key')=(0,$10,'close',$11)
       AND c.locator->'stockWindow'=jsonb_build_object('registration',retained.registration,
         'incarnation',$5::text,'execution',$3::text,'expiresAt',retained.expires_at))`;
+}
+const readRank = rankSelection();
+
+// One continuous lane segment since a known cut. Each cell is the last
+// possible supplier of at least its indicated number of required terms.
+// Never apply this proof to a changed allocation or to an intervening gap.
+/** All parameters are developer-owned SQL expressions. */
+export function bookRankTermRunSql(target: string, capture: string, original: string, current: string) {
+  return `EXISTS (
+  SELECT FROM (SELECT ${original} AS opening,${current} AS closing) cuts
+  WHERE opening->'demand'=closing->'demand'
+    AND search.book_rank_term_demand_valid(opening->'demand',${capture})
+    AND opening->>'allocation'=closing->>'allocation' AND opening->>'lineage'=closing->>'lineage'
+    AND jsonb_array_length(opening->'lanes')=4 AND jsonb_array_length(closing->'lanes')=4
+    AND NOT EXISTS (
+      SELECT FROM generate_series(0,3) AS l(n)
+      LEFT JOIN search.public_filter_repair_authority a ON (a.physical_target,a.lane)=(${target},l.n)
+      CROSS JOIN LATERAL (SELECT (opening->'lanes'->>l.n)::bigint AS since,
+                                 (closing->'lanes'->>l.n)::bigint AS through) range
+      WHERE (since=through OR (
+        since<through AND since>=a.book_rank_floor AND a.book_rank_tip=through
+        AND a.book_rank_term_frontier[1]=through AND EXISTS (
+          SELECT FROM (VALUES (0,1,2),(1,1,3),(0,2,4),(1,2,5),(0,4,6),(1,4,7)) AS term(axis,minimum,cell)
+          WHERE (opening->'demand'->>term.axis)::int>=term.minimum
+            AND a.book_rank_term_frontier[term.cell]<=since
+        )
+      )) IS NOT TRUE
+    )
+)`;
+}
+const continuousExclusion = bookRankTermRunSql('$4', '$8', 'stock."originalCut"', 'stock."currentCut"');
 
 export function prepareStockBookRankWindow(
   prefix: string,
@@ -348,4 +380,39 @@ export function stockBookRankWindowProof(
       stock.copies,
     ],
   };
+}
+
+/** Same stock custody as an original continuation. Retain the hash of the
+ * immutable payload, never the whole possibly private raw Search response.
+ * An independent arrival must also re-establish the complete rank interval. */
+export function publicStockRankProof(
+  proof: NonNullable<ReturnType<typeof publicStockRankInputs>>,
+  first: boolean,
+  deadline: number,
+) {
+  const values = [...proof.values];
+  values[6] = Math.ceil(deadline);
+  if (values[12] !== null) throw new TypeError('Public sessions require a signed continuation');
+  values[11] = first;
+  return {
+    text: `SELECT 1 FROM (${rankSelection(first)}) stock
+      WHERE encode(sha256(convert_to(stock.payload,'UTF8')),'hex')=$14 AND stock."erasureRevision"=$15
+        AND stock."writerRevision"=$16 AND stock."originalCut"=$17::jsonb AND $18::jsonb IS NULL
+        AND ${retainedBookCopiesSql('stock')}
+        ${
+          first
+            ? `AND stock."currentCut" IS NOT NULL AND (stock."originalCut"=stock."currentCut"
+          OR ${continuousExclusion}
+          OR search.discovery_book_pit_open_excludes($4,$6,stock."originalCut",stock."currentCut",$8,stock.request_bootstrap))`
+            : ''
+        }`,
+    values,
+  };
+}
+
+export function publicStockRankInputs(proof: NonNullable<ReturnType<typeof stockBookRankWindowProof>>) {
+  const values = [...proof.values];
+  if (values[12] !== null || typeof values[13] !== 'string' || values[17] !== null) return;
+  values[13] = observationHash(values[13]);
+  return { values };
 }
