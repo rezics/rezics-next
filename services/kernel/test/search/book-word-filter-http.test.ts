@@ -410,6 +410,18 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       }));
       const detail = JSON.stringify({ http: response.status, elapsedMs: ms, code: body.code, serving, stages });
       console.info('Published Book filter request', detail);
+      const moved = serving.find(({ result }) => result === 'subject_home_position_changed')?.subjectHome;
+      if (moved) {
+        // Report only command families for the refused interval. Never expose
+        // a payload, a subject or the signed continuation in diagnostics.
+        const suffix = await fixture.inspect(
+          `SELECT CASE WHEN payload_state='present' THEN type END AS type,subject IS NOT NULL AS has_subject
+           FROM core.outbox WHERE partition_no=$1 AND position>$2 AND position<=$3
+           ORDER BY position,event_seq LIMIT 33`,
+          [moved.partition, moved.openingPosition, moved.closing.position],
+        );
+        console.info('Book refusal interval', JSON.stringify(suffix.rows));
+      }
       return { response, body, serving, ms, detail };
     }
     function page({ response, body, serving, detail, ms }: Awaited<ReturnType<typeof send>>, generation: number) {

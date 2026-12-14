@@ -16,7 +16,11 @@ import {
   CANONICAL_GENERATION_DELIVERED,
 } from '../../src/semantic/canonical-generation-events.ts';
 import { SEMANTIC_LOCATOR_ADVANCED, SEMANTIC_LOCATOR_SCHEDULED } from '../../src/semantic/erasure-locator-receipt.ts';
-import { SUBJECT_PAGE_DEPENDENCIES_CHANGED } from '../../src/semantic/events.ts';
+import {
+  SEMANTIC_EVENTS,
+  SUBJECT_PAGE_DEPENDENCIES_CHANGED,
+  SUBJECT_PAGE_WORK_COMMITTED,
+} from '../../src/semantic/events.ts';
 import identityMappingPage from '../../src/semantic/identity-epoch-page-mappings.sql';
 import identityMappingSources from '../../src/semantic/identity-epoch-read-sources.sql';
 import { readIdentitySubjectScope } from '../../src/semantic/identity-subject-scope.ts';
@@ -309,6 +313,38 @@ test('native Book card anchors ignore only complete standalone publication notif
       expect((await changeRoute(home * 16)).rowCount).toBe(1);
     }
 
+    // The page worker can move this home during a ranked visit. A new
+    // producer role needs an explicit review before it can cross that cut.
+    const roles = ['bootstrap', 'subject', 'fanout', 'dependency', 'owner', 'delivery'];
+    const declared = SEMANTIC_EVENTS[SUBJECT_PAGE_WORK_COMMITTED].properties.kind.anyOf;
+    expect(declared.map((role) => role.const).sort()).toEqual([...roles].sort());
+    const pageWork = (kind: string) => ({ type: SUBJECT_PAGE_WORK_COMMITTED, data: { partition: home, kind } });
+    for (const kind of roles)
+      await runCommand(f.db.pool, { partition: home }, async () => ({ value: null, events: [pageWork(kind)] }));
+    const published = (await read()).get(home)!;
+    expect(published).toEqual({ ...afterReview, position: afterReview.position + BigInt(roles.length) });
+    expect(await close()).toEqual(published);
+    const changeProgress = (partition: number, kind: string, subject: string | null = null) =>
+      f.db.admin.query(
+        `UPDATE core.outbox SET data=$4::jsonb, subject=$5
+         WHERE (partition_no,position,type)=($1,$2,$3) AND event_seq=0 AND event_count=1`,
+        [home, published.position.toString(), SUBJECT_PAGE_WORK_COMMITTED, { partition, kind }, subject],
+      );
+    try {
+      for (const [partition, kind, subject] of [
+        [missingHome, 'delivery', null],
+        [home, 'unknown', null],
+        [home, 'delivery', id],
+      ] as const) {
+        expect((await changeProgress(partition, kind, subject)).rowCount).toBe(1);
+        expect((await read()).get(home)?.bookUnchangedSince).toBeUndefined();
+        expect((await close())?.bookUnchangedSince).toBeUndefined();
+      }
+    } finally {
+      expect((await changeProgress(home, 'delivery')).rowCount).toBe(1);
+    }
+    expect(await close()).toEqual(published);
+
     await f.post(`/v1/subjects/${id}:hide`, { reason: 'Withdraw the Book card' });
     const withdrawn = (await read()).get(home)!;
     expect(withdrawn.position).toBeGreaterThan(continued.position);
@@ -320,7 +356,14 @@ test('native Book card anchors ignore only complete standalone publication notif
     expect(foreign.bookUnchangedSince).toBeUndefined();
     const afterForeign = new Map([[home, { epoch: foreign.epoch!, position: foreign.position }]]);
     await notifyDelivery(home, '9223372036854775808');
-    expect((await read(afterForeign)).get(home)!.bookUnchangedSince).toBeUndefined();
+    const invalid = (await read(afterForeign)).get(home)!;
+    expect(invalid.bookUnchangedSince).toBeUndefined();
+    const afterInvalid = new Map([[home, { epoch: invalid.epoch!, position: invalid.position }]]);
+    await runCommand(f.db.pool, { partition: home }, async () => ({
+      value: null,
+      events: [pageWork('subject'), continuation],
+    }));
+    expect((await read(afterInvalid)).get(home)!.bookUnchangedSince).toBeUndefined();
     await f.db.admin.query(
       "UPDATE core.partition SET write_state='moved',moved_to='test-other-node' WHERE partition_no=$1",
       [missingHome],

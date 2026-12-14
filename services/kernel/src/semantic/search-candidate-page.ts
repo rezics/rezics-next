@@ -30,7 +30,12 @@ import {
   CANONICAL_GENERATION_CONTINUATION,
   CANONICAL_GENERATION_DELIVERED,
 } from './canonical-generation-events.ts';
-import { LINKS_CHANGED, SUBJECT_PAGE_DEPENDENCIES_CHANGED, type SEMANTIC_EVENTS } from './events.ts';
+import {
+  LINKS_CHANGED,
+  SUBJECT_PAGE_DEPENDENCIES_CHANGED,
+  SUBJECT_PAGE_WORK_COMMITTED,
+  type SEMANTIC_EVENTS,
+} from './events.ts';
 import {
   activeRelease,
   ownsActiveRelationReleaseObserver,
@@ -80,6 +85,8 @@ type BookIdentityHeader = CandidateHeader & {
 };
 type CandidateSnapshot = SubjectSnapshot & { bookUnchangedSince?: bigint };
 type BookBirth = { id: string; route: number; home: number; epoch: number; position: string };
+// An added work kind must be reviewed for effects on the Book predicate and anchors.
+const bookPageProgress = new Set(['bootstrap', 'subject', 'fanout', 'dependency', 'owner', 'delivery']);
 
 function unrelatedBookBirth(
   { partition, epoch, position, events }: Envelope,
@@ -161,6 +168,13 @@ async function bookAnchorsUnaffected(
         return route === partition * 16 && id === event.subject && BigInt(version) <= 9223372036854775807n;
       }
       if (events.length === 1 && event && event.subject === undefined) {
+        if (bookHeaders && event.type === SUBJECT_PAGE_WORK_COMMITTED) {
+          // Page publication maintains its own checkpoints, presentation and
+          // reverse edges. Subject edits emit their own events. Its canonical
+          // generation and any locator delivery retain independent checks.
+          const notice = event.data as Static<(typeof SEMANTIC_EVENTS)[typeof SUBJECT_PAGE_WORK_COMMITTED]>;
+          return Object.keys(notice).length === 2 && notice.partition === partition && bookPageProgress.has(notice.kind);
+        }
         if (event.type === CANONICAL_GENERATION_CONTINUATION)
           return (event.data as { after: number }).after === partition;
         if (event.type === CANONICAL_GENERATION_COMMITTED)
