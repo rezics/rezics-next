@@ -1491,6 +1491,7 @@ export async function readPublicSearchPage<T>(options: {
     const page = await collectRetainedUsefulPage({
       limit,
       prepared: queried.snapshot.kind === 'prepared',
+      freshIdPage: !options.continuation && queried.snapshot.kind === 'pit' && plan.sort === 'id',
       ...(previous
         ? {
             continuation: previous.window,

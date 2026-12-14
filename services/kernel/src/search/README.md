@@ -1959,11 +1959,10 @@ The transactional Book path already holds the lock. Keep every paid reservation 
 dispatch charged. [Concurrent and delayed requests](../../test/search/mixed-discovery.test.ts)
 exercise both sides of the page claim.
 
-Direct reads share three rounds and `min(600, 6s+3)` raw work. Prepared reads share two rounds and
-`2s+2` raw work. These are combined allowances across ordinary/rating phases and all rejects;
-the native producer additionally owns the lower operation, SQL, point and byte ceilings and
-retains root accounting across requests. Every useful capture sets `pageSize` to public `s`,
-separately from its derived batch size (at most 200). Legacy two-argument queries remain valid.
+Direct reads share three rounds and `min(600, 6s+3)` candidates, prepared reads two and `2s+2`.
+With `d` slots left request `2d+1`, or `6d+1` on a fresh ID PIT's third read. Cap at the remaining
+budget and `min(200, 2s+1)` for public `pageSize` s. Charge rejects, unused suffixes and both
+rating phases across requests. Native operation, SQL, point and byte ceilings still apply.
 
 Segmented Discovery preparation preserves every rejected raw ordinal and removes readable output
 ordinals only for candidates the current public catalogue predicate proves false. Thus the prepared tagged-work serving
@@ -2451,7 +2450,7 @@ can fund one read, uses the same listener's preferred continuation queue, and ex
 one normal request deadline. Detail performs its ordinary live authority, Source, and
 disclosure checks after scheduling. [Credit binding](../http/book-detail-admission.ts)
 
-The pinned Search image packages the [Book rank receiver](../../db/search/opensearch/book-rank-receiver).
+The pinned Search image packages the [Book rank receiver](../../db/search/opensearch/book-rank-receiver/src/BookRankReceiver.java).
 It registers its native interfaces only when the engine process receives distinct 32-byte hex keys in
 `REZICS_BOOK_RANK_REQUEST_KEY` and `REZICS_BOOK_RANK_RECEIPT_KEY`. A new engine process creates a new
 receiver boot. Changing those keys requires a new process and grants bound to that boot.

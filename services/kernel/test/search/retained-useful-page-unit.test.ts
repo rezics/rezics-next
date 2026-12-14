@@ -262,6 +262,78 @@ test('retained windows consume trailing rejects after a filled page and leave un
   expect(result.frontier).toEqual({ after: [4] });
 });
 
+test('a sparse ID page can reach the fourth remaining match without consuming the next one', async () => {
+  const pit: PublicFilterQueriedObservation = {
+    consumer,
+    snapshot: { kind: 'pit', observation: 'sparse', pit: 'original' },
+  };
+  const widths: number[] = [];
+  const checked: number[] = [];
+  let closed = false;
+  const native = operations({
+    query: async (observed, _context, refill) => {
+      expect(observed).toEqual(pit);
+      const round = widths.length;
+      const start = widths.reduce((sum, n) => sum + n, 0);
+      const examined = refill?.size ?? 41;
+      if (round) {
+        expect(refill?.execution).toBe('window-' + round);
+        expect(refill?.consumed).toBe(widths[round - 1]!);
+      }
+      widths.push(examined);
+      // Rejected raw ordinals are invisible to the page but still consume its budget.
+      const positions = (
+        round === 0 ? Array.from({ length: 12 }, (_, i) => i * 3) : round === 1 ? [2, 5, 9, 14] : [1, 6, 11, 16, 22]
+      ).filter((i) => i < examined);
+      return {
+        status: 'queried',
+        queried: pit,
+        execution: 'window-' + widths.length,
+        start: { observation: 'sparse' },
+        result: {
+          hits: positions.map((i) => hit('subject-' + (start + i), start + i)),
+          total: { value: 1000, relation: 'lower_bound' },
+        },
+        window: { positions, examined, exhausted: false },
+        cost,
+      };
+    },
+    readStatus: async () => {
+      closed = true;
+      return {
+        status: 'observed',
+        queried: pit,
+        covered: { observation: 'covered' },
+        pending: [],
+        changed: [],
+        blocking: [],
+        cost,
+      };
+    },
+  });
+  const answer = await readPublicSearchPage({
+    operations: native,
+    plan: { ...plan, sort: 'id', size: 41, pageSize: 20 },
+    context: context(),
+    capture: { status: 'captured', queried: pit, repair, cost },
+    check: async (hits) => {
+      checked.push(hits.length);
+      return check(hits);
+    },
+    canonicalId: (id) => id,
+  });
+  expect(widths).toEqual([41, 17, 25]);
+  expect(checked).toEqual([12, 4, 5]);
+  expect(answer.page.status).toBe('filled');
+  expect(answer.page.values).toHaveLength(20);
+  expect(answer.page.values.slice(-4)).toEqual(['subject-59', 'subject-64', 'subject-69', 'subject-74']);
+  expect(answer.continuation.window).toEqual({ execution: 'window-3', consumed: 17 });
+  expect(answer.continuation.work).toEqual({ rounds: 3, candidates: 83 });
+  expect(closed).toBe(false);
+  await answer.finalize();
+  expect(closed).toBe(true);
+});
+
 test('empty filtered windows charge hidden raw prefixes and never certify EOF', async () => {
   let round = 0;
   const result = await collectRetainedUsefulPage({

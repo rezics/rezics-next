@@ -396,35 +396,46 @@ The [window model](../development/performance/models/search_window.py) follows t
 Assume a long stream and full raw windows. Each raw position independently contributes a
 distinct, currently disclosable matching Subject with probability `p`. Start with `s` slots.
 Spend at most three rounds and `min(600, 6s + 3)` candidates on the direct point-in-time (PIT)
-path or two rounds and `2s + 2` on the prepared path. With `d` slots still empty, read up to
-`2d + 1` positions subject to the remaining budget and the 200-position limit. For each
+path or two rounds and `2s + 2` on the prepared path. With `d` slots still empty, request up to
+`2d + 1` positions. Only the final round of a fresh direct ID page uses `6d + 1`. Cap every
+window at the remaining allowance and `min(200, 2s + 1)`. The first native read also caps
+at 101. The earlier wide-window calculation missed the [producer's per-query cap](../../services/kernel/src/search/public-filter-consumer.ts).
+That proposal could not spend the entire remainder on one refill. For each
 possible binomial count, recurse on the remaining slots, rounds and budget. Charge the full
 window including unused suffixes. Real end evidence, correlated duplicates, refusal at FINAL,
 continuations, time, point and byte limits require separate observations.
 
-| Current reader | Slots | Minimum p for 95% fill | Fill at p = 0.30 | Mean examined at p = 0.30 |
+| Reader | Slots | Minimum p for 95% fill | Fill at p = 0.30 | Mean examined at p = 0.30 |
 | --- | ---: | ---: | ---: | ---: |
-| Direct PIT | 2 | 33.30% | 92.19% | 7.61 |
-| Direct PIT | 20 | 44.18% | 46.37% | 63.96 |
+| Prior PIT | 2 | 33.30% | 92.19% | 7.61 |
+| Last ID refill | 2 | 29.45% | 95.41% | 7.98 |
+| Prior PIT | 20 | 44.18% | 46.37% | 63.96 |
+| Last ID refill | 20 | 28.90% | 95.85% | 75.09 |
 | Prepared | 2 | 58.18% | 57.98% | 5.53 |
 | Prepared | 20 | 58.99% | 1.21% | 41.99 |
 
-For two slots I enumerated all 32,768 direct and 64 prepared accept/reject sequences against
-the actual TypeScript collector with distinct synthetic identities and no end evidence.
-At p = 0.50 both fill probabilities and both mean examined counts matched the recurrence
-exactly. This checks window accounting, with no claim about actual yield in any language.
+For two slots, all 32,768 direct accept/reject sequences under each rule and 64 prepared
+sequences matched both recurrence outputs at p = 0.50. The TypeScript collector received
+distinct synthetic identities without end evidence. For 20 slots a
+[paired synthetic replay](../../scripts/performance/search-window.mjs)
+of 10,000 streams at p = 0.30 filled 4,712 and 9,603 pages, examining 63.99 and 75.05
+candidates on average. Each new stream used the same positions under both policies.
+The [regression](../../services/kernel/test/search/retained-useful-page-unit.test.ts) checks
+three windows of 41, 17 and 25, a fourth match past the former budget of nine, an unconsumed
+successor, and the final check. Extra positions still count against all producer budgets.
 
-At a constant p = 0.50 the direct 20-slot path fills 98.92%. Split visits equally between p = 0.20
-and p = 0.80 and the same mean yield now gives 52.30%. Record the distribution by query shape,
+At a constant p = 0.50 the prior and revised 20-slot paths fill 98.92% and 99.95%. Split visits equally
+between p = 0.20 and p = 0.80 and the same mean yield gives 52.30% and 81.14%. Record by query shape,
 language, edge degree, original kind and publication age. A mixed two-slot success is insufficient.
 An exhausted stream with fewer real matches can be a correct answer. Fill is only a workload
 diagnostic for streams known to have enough results.
 
-Two experimental policies change only the final PIT round. At p = 0.30 and 20 slots, spending
-the entire remaining allowance fills 99.99% at 112.62 candidates. Choosing the smallest final
-window forecast to fill the remaining slots with 95% probability, clipped to budget, yields
-96.20% at 74.79 candidates with perfect knowledge. Forecasting 0.40 instead gives 85.18% at
-69.97. At p = 0.10 even exhausting the allowance fills only 2.02%. Both policies stay offline.
+Two alternatives remain offline. At p = 0.30 and 20 slots, requesting the maximum last window
+fills 99.72% at 92.32 candidates. Growing that window to the forecast 95% quantile within
+the same caps yields 96.14% at 74.75 candidates with perfect knowledge. Forecasting 0.40
+instead gives 85.18% at 69.97. At p = 0.10 even the widest last refill fills only 0.58%.
+Keep the fixed rule for ID order. Leave prepared results, existing cursors, suggestions and
+other orders alone. The model cannot establish the cost of live disclosure or recovery.
 
 Prefer a necessary selective posting shared by every eligible branch when the expected savings
 cover maintenance. Verify that multiple properties of a relation hold on the same edge. Preserve

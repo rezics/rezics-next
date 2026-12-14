@@ -3,10 +3,10 @@ from functools import lru_cache
 from math import comb, fsum
 
 
-def estimate(slots, probability, prepared=False, *, final="current", forecast=None):
+def estimate(slots, probability, prepared=False, *, final="sparse", forecast=None):
     if not 1 <= slots <= 100 or not 0 <= probability <= 1:
         raise ValueError("invalid page or acceptance probability")
-    if final not in ("current", "wide", "target") or (prepared and final != "current"):
+    if final not in ("prior", "wide", "target", "sparse") or (prepared and final not in ("prior", "sparse")):
         raise ValueError("experimental windows apply only to independent PIT reads")
     forecast = probability if forecast is None else forecast
     if not 0 <= forecast <= 1:
@@ -32,9 +32,16 @@ def estimate(slots, probability, prepared=False, *, final="current", forecast=No
         if not left or not rounds_left:
             return 0.0, 0.0
         width = 2 * needed + 1
-        if rounds_left == 1 and final != "current":
-            width = left if final == "wide" else target_width(needed)
-        size = min(200, width, left)
+        if rounds_left == 1 and not prepared:
+            if final == "sparse":
+                width = 6 * needed + 1
+            elif final == "wide":
+                width = left
+            elif final == "target":
+                width = max(width, target_width(needed))
+        # queryPlan caps every refill relative to the original public page.
+        # The first native page also limits its reservation to 101 candidates.
+        size = min(101 if rounds_left == rounds else 200, 2 * slots + 1, width, left)
         # Each additional useful unique hit shrinks the next window. Charge lookahead in full.
         weights = [comb(size, k) * probability**k * (1 - probability)**(size - k) for k in range(size + 1)]
         mass = fsum(weights)
@@ -46,7 +53,7 @@ def estimate(slots, probability, prepared=False, *, final="current", forecast=No
     return window(slots, cap, rounds)
 
 
-def required(slots, prepared, target=0.95, *, final="current"):
+def required(slots, prepared, target=0.95, *, final="sparse"):
     if final == "target":
         raise ValueError("variable widths have discontinuities as yield changes")
     lo, hi = 0.0, 1.0
@@ -60,9 +67,9 @@ def required(slots, prepared, target=0.95, *, final="current"):
 
 
 if __name__ == "__main__":
-    for strategy in ("current", "wide", "target", "prepared"):
+    for strategy in ("prior", "sparse", "wide", "target", "prepared"):
         prepared = strategy == "prepared"
-        options = dict(prepared=prepared, final="current" if prepared else strategy)
+        options = dict(prepared=prepared, final="prior" if prepared else strategy)
         for slots in (2, 20):
             if strategy == "target":
                 print(strategy, slots, "oracle")

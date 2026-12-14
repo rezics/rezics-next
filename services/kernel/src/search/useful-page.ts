@@ -113,6 +113,8 @@ export type RetainedUsefulPage<T> = Omit<UsefulPage<T>, 'frontier'> &
 export async function collectRetainedUsefulPage<T>(options: {
   limit: number;
   prepared?: boolean;
+  /** A fresh, independently captured ID-order page can spend its last refill on sparse matches. */
+  freshIdPage?: boolean;
   continuation?: SearchConsumedWindow;
   spent?: SearchWindowWork;
   frontier?: SearchFrontier;
@@ -150,13 +152,17 @@ export async function collectRetainedUsefulPage<T>(options: {
   )
     throw new RangeError('Invalid retained Search allowance');
   let continuation = options.continuation;
+  const sparse = options.freshIdPage && !options.prepared && !continuation && !options.spent;
   let frontier = options.frontier ?? {};
   const finish = (status: UsefulPage<T>['status']): RetainedUsefulPage<T> => {
     if (!continuation) throw new Error('Missing retained Search execution');
     return { status, values, frontier, continuation, candidates, rounds };
   };
   while (rounds < roundLimit && candidates < candidateLimit) {
-    const size = Math.min(200, 2 * (limit - values.length) + 1, candidateLimit - candidates);
+    // After two partial windows the last one cannot refill. Give each missing
+    // slot its full six-candidate allowance, still capped by one native window.
+    const perSlot = sparse && rounds === roundLimit - 1 ? 6 : 2;
+    const size = Math.min(200, 2 * limit + 1, perSlot * (limit - values.length) + 1, candidateLimit - candidates);
     const page = await options.read(size, continuation && { ...continuation, size });
     rounds++;
     const { window } = page;
