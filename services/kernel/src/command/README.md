@@ -20,17 +20,12 @@ An expired or uncertain checkout is retired and its underlying pool client is re
 with an error; late body or callback code has no further SQL dispatch authority. The
 executor retains custody of the original callback and its eventual settlement.
 
-A fresh `subject.create` takes the exact command home lock on its original bounded checkout before
-starting the serializable writer. A busy home admits an authorized receipt lookup. A hit returns the
-existing result. After a miss, the next attempt waits on the original home before its writer snapshot.
-While holding that lease it mints a new time and prepares current authorization. Same-pool bounded point reads reuse the
-leased backend before writer BEGIN. A distinct authority pool retains its own connection. A prepared writer
-sets its local 200 ms lock timeout and remaining statement deadline on the advisory transfer after BEGIN.
-A busy-home receipt attempt has no transfer and retains its separate limits. The writer checks the receipt
-again before applying its effect. Explicit single-attempt operations and commands with a
-predeclared work budget retain their original executor. The request deadline covers the wait and all native
-work. PostgreSQL releases the transferred advisory
-lock at transaction completion. A lost acquisition or transfer discards the underlying session.
+A fresh `subject.create` holds its exact home before taking the serializable writer snapshot. A busy
+home admits an authorized receipt lookup. A miss releases the attempt. The next attempt waits for that
+home, mints a fresh time and prepares current authorization on the retained lease. Bounded local reads
+finish before writer BEGIN. Distinct authority pools retain their own connections. The writer checks
+the receipt again before applying any effect. Explicit single-attempt and predeclared work operations
+retain their separate executor. The request deadline covers all waits and native work.
 
 The HTTP data pool uses ordered PostgreSQL submissions on each existing connection. Every query retains
 its own parameter binding, response, accounting and deadline. Custom query streams and partial portals
@@ -38,13 +33,32 @@ are unsupported on this pool. No command can submit COMMIT while a prior query r
 batch drains all its replies before rollback. An uncertain or timed-out checkout is discarded. Worker
 and health pools keep their own transports.
 
-For eligible Book originals, the ordered installation submits creator grants, identity, facts, Page
-components, account guard, fence, History and deferred constraints on that same writer. History uses the
-expected next position observed during Source enrollment. Commit requires agreement with the actual
-epoch and position, every owner's successful reply, sealed Source and completed creation capabilities.
-Missing direct evidence discards provisional work and re-enters ordinary validation once with fresh
-authority. Only a separate acknowledged COMMIT releases the response. These turns overlap transport waits.
-Each SQL statement, trigger and unsuccessful attempt still consumes service.
+The common Global Book request observes both live definition heads before selecting immutable
+definitions. After the local gate, the next exchange mints T and reads the acting account and its
+complete empty-inverse predicate on the account lease. Access checks its authenticated snapshot,
+including the current floor and operator. Permission evidence expires from the start of observation.
+A nonempty or incomplete inverse still requires normal group preparation. The released Global lease
+checks both the seeded anchor and the full formula at T. Each retry repeats the current checks.
+A cold release, changed target, cross-home reference set, missing coverage or private input can require
+additional consultations. None can reuse a prior attempt's authority.
+
+For an immediate prepared Subject attempt, the lock probe, BEGIN and transfer can travel together. The
+probe ends before BEGIN and leaves only a boolean hint for the conditional transfer. Writer admission
+requires a successful session acquisition, a confirmed serializable transaction and the matching
+release after acquiring its transaction lock. A failed or lost response discards the session. A busy
+probe never grants a writer. Local limits remain 200 ms for locks and the remaining request budget for
+statements. PostgreSQL releases the transferred home at transaction completion.
+
+Final authorization runs inside the serializable transaction before the receipt lookup. For eligible
+[Book originals](../semantic/subject-birth-opening.ts), that lookup guards a scalar allocation. An existing
+receipt cannot evaluate the allocation. Only a revision in this native transaction's unsealed Source set
+can enroll. The ordered installation submits creator grants, identity, facts, Page components, account
+guard, fence, History and deferred constraints on that same writer. History uses the expected epoch and
+next position observed during Source enrollment. Commit requires agreement with the actual fence, every
+owner's successful reply, sealed Source and completed creation capabilities. Missing direct evidence
+discards provisional work and re-enters ordinary validation once with fresh authority. Only a separate
+acknowledged COMMIT releases the response. These turns overlap transport waits. Each SQL statement,
+trigger and unsuccessful attempt still consumes service.
 
 PostgreSQL can reject a writing `COMMIT` when it checks a deferred integrity constraint.
 An ordinary command propagates the original class 23 server error after observing it on

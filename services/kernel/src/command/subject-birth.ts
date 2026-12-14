@@ -1,4 +1,5 @@
-import type { CommandTransaction } from './command.ts';
+import type { PoolClient } from 'pg';
+import type { AuthoritativeTime, CommandAuthorization, CommandTransaction } from './command.ts';
 
 type Operation = () => Promise<unknown>;
 type Owner = 'grants' | 'identity' | 'facts' | 'components' | 'history';
@@ -71,4 +72,14 @@ export async function submitSubjectBirth(operations: readonly Operation[]): Prom
     indirect ??= outcome.reason;
   }
   if (indirect) throw indirect;
+}
+
+type Admission = (client: PoolClient, clock: Promise<AuthoritativeTime>) => Promise<AuthoritativeTime>;
+const admissions = new WeakMap<CommandAuthorization, Admission>();
+export function bindSubjectAdmission(authorization: CommandAuthorization, prepare: Admission) {
+  admissions.set(authorization, prepare);
+}
+
+export function subjectAdmission(authorization: CommandAuthorization) {
+  return admissions.get(authorization);
 }

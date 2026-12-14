@@ -158,10 +158,12 @@ test('simultaneous signed Book births settle independent receipts and replay the
   const db = await openIsolatedDatabase();
   const pool = createPool(db.url, { pipeline: true });
   let ordered = 0;
+  let guarded = 0;
   pool.on('connect', (client) => {
     const native = client.query;
     client.query = ((...args: unknown[]) => {
       const statement = args[0] as { name?: string } | undefined;
+      if (statement?.name === 'core_open_subject_v1') guarded++;
       if (statement?.name === 'core_book_fence_v1') ordered++;
       return Reflect.apply(native, client, args);
     }) as typeof native;
@@ -231,11 +233,14 @@ test('simultaneous signed Book births settle independent receipts and replay the
     );
     const first = await Promise.all(items.map(({ writer, key }) => create(writer, key)));
     expect(ordered).toBeGreaterThanOrEqual(items.length);
+    expect(guarded).toBeGreaterThanOrEqual(items.length);
     const beforeReplay = ordered;
     for (const [index, { writer, key, home }] of items.entries()) {
       const initial = first[index]!;
       expect(initial.status).toBe(201);
+      const probes = guarded;
       const settled = await create(writer, key);
+      expect(guarded).toBeGreaterThan(probes);
       expect(settled.status).toBe(201);
       const { subject } = JSON.parse(settled.bytes);
       expect(subject.labels.en).toBe(key);
@@ -268,6 +273,14 @@ test('simultaneous signed Book births settle independent receipts and replay the
         },
       ]);
     }
+    // Once the current parent grant is gone the completed original gives
+    // no authority to run a receipt probe, let alone another installation.
+    const published = items[0]!;
+    const beforeRevocation = guarded;
+    await access.revoke({ route: 0, id: GLOBAL_CONTEXT }, published.writer, 'subject:create');
+    expect((await create(published.writer, published.key)).status).toBe(403);
+    expect(guarded).toBe(beforeRevocation);
+    expect(ordered).toBe(beforeReplay);
   } finally {
     await pool.end();
     await db.close();

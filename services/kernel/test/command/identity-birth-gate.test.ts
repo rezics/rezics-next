@@ -250,3 +250,34 @@ test('the HTTP writer drains a failed installation before releasing its only che
     await data.end();
   }
 });
+
+test('an immediate ordered birth confirms both sides of the transfer and never grants a busy writer', async () => {
+  const data = createPool(url!, { max: 2, pipeline: true });
+  try {
+    const home = randomInt(0, 64);
+    const first = await data.connect();
+    const second = await data.connect();
+    try {
+      const enter = (client: typeof first) => beginIdentityBirthTransaction(client, home, undefined, () => 603);
+      expect(await enter(first)).toBe('writer');
+      expect(await enter(second)).toBe('receipt');
+      await second.query('COMMIT');
+      expect(await enter(second)).toBe('receipt');
+      await second.query('ROLLBACK');
+      await first.query('COMMIT');
+      expect(await enter(second)).toBe('writer');
+      const row = await second.query(
+        "SELECT current_setting('transaction_isolation') AS isolation, current_setting('statement_timeout') AS timeout",
+      );
+      expect(row.rows).toEqual([{ isolation: 'serializable', timeout: '603ms' }]);
+      await second.query('ROLLBACK');
+      expect(await enter(first)).toBe('writer');
+      await first.query('ROLLBACK');
+    } finally {
+      second.release(true);
+      first.release(true);
+    }
+  } finally {
+    await data.end();
+  }
+});

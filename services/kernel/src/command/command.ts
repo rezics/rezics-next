@@ -1,7 +1,9 @@
+import { subjectOpening, openAfterReceiptLookup } from './subject-opening.ts';
 import {
   IndirectSubjectBirth,
   offerSubjectBirth,
   orderedSubjectBirth,
+  subjectAdmission,
   subjectBirthInstall,
   submitSubjectBirth,
 } from './subject-birth.ts';
@@ -31,6 +33,7 @@ import readTime from './time.sql';
 import initializeTime from './initialize-time.sql';
 import {
   discardConnection,
+  hasQueryAccounting,
   withBoundedCommandConnection,
   withConnection,
   withPretransactionReads,
@@ -418,6 +421,24 @@ async function mintTime(
       ? await runCompiledCommandControl(client, readTime, parameters)
       : await readTime.run(client, parameters);
   return retainTime(row);
+}
+
+/** This Simple Query owns only the clock. The implicit read-only transaction
+ * restores its own timeout. No attempt input enters the SQL, only the validated
+ * service Date and the remaining execution budget. Account reads follow it
+ * on the same lease with independent, bounded Read Committed snapshots.
+ */
+async function subjectTime(client: PoolClient, deadline: number, clock?: () => Date) {
+  const at = configuredTime(clock);
+  if (at && !/^[+0-9:.TZ-]+$/.test(at)) throw new TypeError('Invalid command clock');
+  const result = await client.query(
+    `SET TRANSACTION READ ONLY;
+     SET LOCAL statement_timeout = '${Math.min(200, remaining(deadline))}ms';
+     SELECT COALESCE(NULLIF('${at}', '')::timestamptz, transaction_timestamp())::text AS at`,
+  );
+  if (!Array.isArray(result) || result.length !== 3 || result[2]?.command !== 'SELECT')
+    throw new TypeError('Incomplete Subject clock');
+  return retainTime(result[2].rows[0]);
 }
 
 /** Mints an authoritative time for a read outside a command, with no command context. */
@@ -926,7 +947,12 @@ async function executeCommand<T>(
       const waitForBirth = coordinatesBirth && birthReceiptChecked;
       const prepare = async (leased?: PoolClient) => {
         if (!authorization?.prepare) return;
-        const readTime = (client: PoolClient) => boundedRead(client, deadline, () => mintTime(client, options.clock));
+        const account =
+          directSubject && !leased && !hasQueryAccounting(pool) ? subjectAdmission(authorization) : undefined;
+        const readTime = (client: PoolClient) =>
+          account && client.pipeline && client.getTransactionStatus() === 'I'
+            ? account(client, subjectTime(client, deadline, options.clock))
+            : boundedRead(client, deadline, () => mintTime(client, options.clock));
         time = await measureCommandPhase('time_mint', () =>
           leased
             ? readTime(leased)
@@ -1092,13 +1118,26 @@ async function executeCommand<T>(
             );
           const receiptInput = options.receipt;
           if (receiptInput && receiptDigest) {
-            const row = await readReceipt.run(client, {
+            const address = {
               partition_no: partition,
               principal_kind: receiptInput.principal.kind,
               principal_id: receiptInput.principal.id,
               command_kind: receiptInput.kind,
               idempotency_keys: receiptCandidates,
-            });
+            };
+            const direct =
+              directSubject && authorization?.finalize && client.pipeline && mode === 'execute' && !checkBirthReceipt;
+            if (direct) offerSubjectBirth(tx);
+            const opening = direct
+              ? subjectOpening(
+                  body,
+                  tx,
+                  receiptCandidates.find((key) => key.startsWith(`rk1.${receiptKeys!.current}.`))!,
+                )
+              : undefined;
+            const row = opening
+              ? await openAfterReceiptLookup(tx, address, opening)
+              : await readReceipt.run(client, address);
             if (row) {
               if (!Buffer.from(row.requestDigest).equals(receiptDigest)) throw new IdempotencyConflictError(partition);
               if (row.payloadState === 'minimized') throw new CommandResultErasedError();
@@ -1140,7 +1179,6 @@ async function executeCommand<T>(
                 storageKey: receiptCandidates.find((key) => key.startsWith(`rk1.${receiptKeys!.current}.`))!,
               }),
             );
-          if (directSubject && authorization?.finalize && client.pipeline && mode === 'execute') offerSubjectBirth(tx);
           const rawResponse = dispatch
             ? await dispatch.body(() => body(tx, { transactionId, time: time! }))
             : publisher
