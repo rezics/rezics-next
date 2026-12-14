@@ -4,6 +4,7 @@ import { AccessUnavailableError } from '../../src/access/unavailable.ts';
 import { eraseAccountNoticesPage } from '../../src/content/notices.ts';
 import { readContentReadingPage } from '../../src/content/reading-page.ts';
 import chain from '../../src/content/read-chain.sql';
+import discussionHeads from '../../src/content/read-discussion-heads.sql';
 import counts from '../../src/content/reaction-count-page.sql';
 import { routeOf } from '../../src/route/route.ts';
 import { createReactionRelayBase, type CallResult } from './reaction-relay-convergence-fixture.ts';
@@ -68,7 +69,9 @@ test('private Watch points bracket hydration and the closing Thread still gates 
     expect(signed.indexOf(points[0]!)).toBeLessThan(total);
     expect(total).toBeLessThan(signed.indexOf(roots[1]!));
     expect(signed.indexOf(roots[1]!)).toBeLessThan(signed.indexOf(points[1]!));
-    expect(signed.slice(signed.indexOf(points[1]!) + 1).some(({ statement }) => statement === chain.sql)).toBeTrue();
+    // After the second Watch point the complete opening closes in the reply set.
+    const closing = signed.slice(signed.indexOf(points[1]!) + 1);
+    expect(closing.filter(({ statement }) => statement === discussionHeads.sql)).toHaveLength(2);
 
     const native = await readContentReadingPage(
       { pool, access: system.access, tokens: system.tokenKeys, clock: () => new Date(), routeKey: system.routeKey },
