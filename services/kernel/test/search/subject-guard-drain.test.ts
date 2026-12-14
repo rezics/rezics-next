@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { runCommand } from '../../src/command/command.ts';
+import { isUnconfirmedCommandCommit, projectionCommandAttempt, runCommand } from '../../src/command/command.ts';
 import { createPool, withQueryAccounting } from '../../src/database/pool.ts';
 import { createKernelCreditSearchSource } from '../../src/composition/runtime-defaults.ts';
 import type { RelayProjectionObservation, RelayScheduleObservation } from '../../src/events/relays.ts';
@@ -26,6 +26,8 @@ import {
 } from '../../src/search/subject-relay-recovery.ts';
 import { CREDIT_SEARCH_LIMITS } from '../../src/search/credit-search.ts';
 import type { CreditSearchFields } from '../../src/search/credit-search-document.ts';
+import { prepareSearchIdentityOriginalSql } from '../../src/search/identity-search-writer-plan-sql.ts';
+import { dispatchSearchIdentityOriginalSql } from '../../src/search/identity-search-writer-dispatch-sql.ts';
 import { createSearchWriterGuard } from '../../src/search/writer-guard.ts';
 import { retainTypeCollectionRankActions } from '../../src/search/type-collection-rank-intake.ts';
 import { advanceWriterPublicationAdmission, lockPublicationFence } from '../../src/search/publication-admission.ts';
@@ -2637,9 +2639,264 @@ test.each(['available', 'shared lookup fails', 'one lookup fails'] as const)(
   60_000,
 );
 
+async function firstSubject(type: 'schema:Book' | 'schema:Person' = 'schema:Book') {
+  // Make the exact predecessor observable without assuming a random
+  // routed Subject lands in an empty partition.
+  const occupied = new Set(
+    (await f.admin.query('SELECT partition_no FROM core.partition WHERE position>0')).rows.map(
+      (row) => row.partition_no,
+    ),
+  );
+  let key = crypto.randomUUID();
+  for (let remaining = 512; occupied.has(subjectTarget(f.routeKey, f.accountId, key).route >>> 4); remaining--) {
+    if (remaining === 0) throw new Error('No fresh Subject partition available');
+    key = crypto.randomUUID();
+  }
+  const { subject } = await f.post('/v1/subjects', { type, labels: { en: 'Reservation' } }, key);
+  return target(subject.id);
+}
+
+async function ageReservation(t: Awaited<ReturnType<typeof target>>, token: string) {
+  const aged = await f.admin.query(
+    `UPDATE search.identity_writer SET reserved_at=statement_timestamp()-interval '1 minute'
+     WHERE (partition_no,physical_target,original_id,writer_token)=($1,$2,$3,$4)
+       AND dispatch_state='enrolled' AND reservation_origin IS NOT NULL`,
+    [t.partition, t.index, t.id, token],
+  );
+  expect(aged.rowCount).toBe(1);
+}
+
+test.each(['Person', 'hidden Book', 'cancellation rollback', 'cancellation reply lost'] as const)(
+  'unsent first writer exits once to ordinary custody after %s',
+  async (mode) => {
+    const hidden = mode === 'hidden Book';
+    const t = await firstSubject(hidden ? 'schema:Book' : 'schema:Person');
+    const native = createRatedSubjectSource(
+      f.pool,
+      f.routeKey,
+      createKernelCreditSearchSource(f.pool, f.routeKey),
+    ).source;
+    const original = [t.partition, t.index, t.id];
+    const row = async () =>
+      (
+        await f.admin.query(
+          `SELECT writer_token,dispatch_state,reservation_origin,relay_intent,source_position
+       FROM search.identity_writer WHERE (partition_no,physical_target,original_id)=($1,$2,$3)`,
+          original,
+        )
+      ).rows[0];
+    const openings: string[] = [];
+    let sends = 0;
+    const options = {
+      ...f.options(t.prefix),
+      ...t,
+      search: {
+        ...f.search,
+        async bulk<T>(...args: Parameters<typeof f.search.bulk>) {
+          expect(args[0][0]).toMatchObject({ [hidden ? 'delete' : 'index']: { _id: t.id, version_type: 'external' } });
+          expect((await row()).reservation_origin).toBeNull();
+          sends++;
+          return f.search.bulk<T>(...args);
+        },
+      },
+      source: {
+        ...native,
+        async readForIndex(partition: number, ids: readonly string[]) {
+          const opening = await row();
+          expect(opening.dispatch_state).toBe('enrolled');
+          openings.push(opening.reservation_origin ? 'reservation' : 'ordinary');
+          if (hidden && openings.length === 1)
+            await f.post(`/v1/subjects/${t.id}:hide`, { reason: 'Withdraw before the original Source read' });
+          return native.readForIndex!(partition, ids);
+        },
+      },
+    };
+    const writer = createSearchWriterGuard({ ...options, recoverRelayEnrollment: true });
+    const relay = createSubjectIndexer({ ...options, writer });
+    const grant = () => withScheduledRelay(f.pool, () => relay.run(t.partition));
+    if (mode === 'cancellation rollback' || mode === 'cancellation reply lost') {
+      const lost = new Error('Interrupted reservation cancellation');
+      let cancelling = false;
+      const failure = await withQueryAccounting(
+        {
+          connection: (dispatch) => dispatch(),
+          async query(sql, _args, dispatch) {
+            const result = await dispatch();
+            if (sql.includes("SET writer_token=NULL, relay_intent=NULL, dispatch_state='cancelled'")) {
+              cancelling = true;
+              if (mode === 'cancellation rollback') throw lost;
+            }
+            if (cancelling && sql === 'COMMIT') throw lost;
+            return result;
+          },
+        },
+        grant,
+      ).catch((error) => error);
+      expect(cancelling).toBe(true);
+      expect(sends).toBe(0);
+      expect(openings).toEqual(['reservation']);
+      expect(await checkpoint(t)).toBe(0n);
+      const pending = await row();
+      expect(pending).toMatchObject({ relay_intent: null, source_position: null });
+      if (mode === 'cancellation rollback') {
+        expect(failure).toBe(lost);
+        expect(pending.dispatch_state).toBe('enrolled');
+        expect(pending.writer_token).toBeString();
+        await ageReservation(t, pending.writer_token);
+      } else {
+        expect(isUnconfirmedCommandCommit(failure)).toBe(true);
+        expect(pending).toMatchObject({ dispatch_state: 'cancelled', writer_token: null });
+      }
+    }
+    expect((await grant()).status).toBe('read');
+    expect(sends).toBe(1);
+    expect(openings).toEqual(['reservation', 'ordinary']);
+    expect(await row()).toMatchObject({ dispatch_state: 'settled', writer_token: null, reservation_origin: null });
+    expect(await checkpoint(t)).toBeGreaterThan(0n);
+    // The later hide is an independent ordinary obligation. The writer must
+    // exhaust it and any own maintenance suffix without another reservation.
+    let next = await grant();
+    if (next.status === 'read' && next.envelopes) next = await grant();
+    expect(next).toMatchObject({ status: 'read', envelopes: 0 });
+    expect(openings.filter((opening) => opening === 'reservation')).toHaveLength(1);
+    const visible = await f.search.request<{ hits: { hits: { _id: string }[] } }>(
+      'POST',
+      `/${t.index}/_search`,
+      {
+        query: { ids: { values: [t.id] } },
+      },
+      { query: { allow_partial_search_results: false } },
+    );
+    assertCompleteSearch(visible);
+    expect(visible.body.hits.hits.map((hit) => hit._id)).toEqual(hidden ? [] : [t.id]);
+  },
+  60_000,
+);
+
+// Probe the identity owner's actual replacement statements under rollback.
+// A live token resists takeover. A later positioned writer cannot inherit
+// the former reservation clock, origin or reset revision.
+async function verifyPositionedReplacement(t: Awaited<ReturnType<typeof target>>, settled: boolean) {
+  const rollback = new Error('Discard identity writer probe');
+  const probe = runCommand(f.pool, { partition: t.partition }, async (tx, context) => {
+    const original = [t.partition, t.index, t.id];
+    const {
+      rows: [row],
+    } = await tx.query(
+      `SELECT w.incarnation,p.epoch,(p.position+1)::text AS next
+       FROM search.identity_writer w JOIN core.partition p USING(partition_no)
+       WHERE (w.partition_no,w.physical_target,w.original_id)=($1,$2,$3) FOR UPDATE OF w`,
+      original,
+    );
+    const plan = crypto.randomUUID();
+    const prepared = await tx.query(prepareSearchIdentityOriginalSql, [
+      ...original,
+      row.incarnation,
+      row.epoch,
+      crypto.randomUUID(),
+      '1',
+      context.transactionId,
+      row.next,
+      plan,
+      JSON.stringify({ op: 'delete', id: t.id, version: row.next }),
+      null,
+    ]);
+    expect(prepared.rowCount).toBe(settled ? 1 : 0);
+    const dispatched = await tx.query(dispatchSearchIdentityOriginalSql, [
+      ...original,
+      plan,
+      crypto.randomUUID(),
+      context.transactionId,
+      row.next,
+    ]);
+    expect(dispatched.rowCount).toBe(settled ? 1 : 0);
+    if (settled) {
+      expect(
+        (
+          await tx.query(
+            `SELECT reservation_origin,reservation_position,reservation_revision,reserved_at,writer_transaction_id
+         FROM search.identity_writer WHERE (partition_no,physical_target,original_id)=($1,$2,$3)`,
+            original,
+          )
+        ).rows,
+      ).toEqual([
+        {
+          reservation_origin: null,
+          reservation_position: null,
+          reservation_revision: null,
+          reserved_at: null,
+          writer_transaction_id: context.transactionId,
+        },
+      ]);
+    }
+    throw rollback;
+  });
+  await expect(probe).rejects.toBe(rollback);
+}
+
+test('an enrolled first writer revoked by the generation owner cannot launch after its Source read', async () => {
+  const t = await firstSubject();
+  const native = createRatedSubjectSource(
+    f.pool,
+    f.routeKey,
+    createKernelCreditSearchSource(f.pool, f.routeKey),
+  ).source;
+  const options = { ...f.options(t.prefix), ...t, source: native, recoverRelayEnrollment: true };
+  const owner = createSearchWriterGuard(options);
+  let reviewed = false;
+  let sends = 0;
+  const writer = createSearchWriterGuard({
+    ...options,
+    search: {
+      ...f.search,
+      async bulk<T>(...args: Parameters<typeof f.search.bulk>) {
+        sends++;
+        return f.search.bulk<T>(...args);
+      },
+    },
+    source: {
+      ...native,
+      async readForIndex(partition, ids) {
+        const observed = await native.readForIndex!(partition, ids);
+        const barrier = await owner.closeGeneration(t.partition);
+        expect(barrier.ordinary).toBe('draining');
+        const first = await owner.readRetainedCopy(barrier.locator, t.id, Date.now() + 5_000);
+        expect(first).toMatchObject({
+          original: t.id,
+          sourcePosition: null,
+          visible: null,
+          state: 'enrolled',
+          enrollment: { kind: 'reservation', partition: t.partition, through: 1n },
+        });
+        expect((await owner.readRetainedCopies(barrier.locator, null)).copies).toEqual([first!]);
+        expect(await owner.recoverInterrupted(barrier.locator, null)).toEqual({
+          examined: 1,
+          revoked: 1,
+          uncertain: 0,
+          next: null,
+        });
+        expect((await owner.adoptGenerationPublicationBarrier(barrier.locator)).ordinary).toBe('drained');
+        reviewed = true;
+        return observed;
+      },
+    },
+  });
+  const relay = createSubjectIndexer({ ...options, writer });
+  await expect(withScheduledRelay(f.pool, () => relay.run(t.partition))).rejects.toThrow(
+    'Search writer enrollment changed before custody',
+  );
+  expect(reviewed).toBe(true);
+  expect(sends).toBe(0);
+  expect(await checkpoint(t)).toBe(0n);
+}, 60_000);
+
 test.each([
   'control',
   'combined',
+  'reserved',
+  'reservation reply lost',
+  'launch reply lost',
+  'checkpoint reset',
   'dispatch rolled back',
   'bulk reply lost',
   'allocation lost',
@@ -2648,7 +2905,9 @@ test.each([
 ] as const)(
   'scheduled Book terminal custody with %s',
   async (mode) => {
-    const t = await target();
+    const t = await firstSubject();
+    const reserved = mode !== 'control' && mode !== 'combined';
+    const opened = reserved ? ['reserve', 'launch'] : ['enroll', 'dispatch'];
     const dirty = await admitTypeCollectionRank(t);
     const source = createRatedSubjectSource(
       f.pool,
@@ -2670,9 +2929,17 @@ test.each([
       ...f.search,
       async bulk<T>(...args: Parameters<typeof f.search.bulk>) {
         if (mode !== 'control') {
-          expect(transitions).toEqual(['enroll', 'dispatch']);
+          expect(transitions).toEqual(opened);
           const before = await nativeRow();
           expect(before).toMatchObject({ dispatch_state: 'dispatched', relay_receipt: null, source_position: null });
+          if (reserved) {
+            expect(before.reservation_origin).toBe(before.birth_id);
+            expect(before.reserved_at).not.toBeNull();
+            expect(before.writer_position).toBe('1');
+            expect(before.head).toBe('1');
+            expect(await checkpoint(t)).toBe(0n);
+          }
+          if (mode === 'reserved') await verifyPositionedReplacement(t, false);
           expect(before.writer_token).toBeString();
           expect(before.relay_intent).toBeString();
         }
@@ -2690,12 +2957,26 @@ test.each([
     const relay = (search = transport) => {
       const options = { ...f.options(t.prefix, search), ...t, source };
       const writer = createSearchWriterGuard({ ...options, recoverRelayEnrollment: true });
+      // An adapter forwarding a copied observation remains a positioned
+      // projection. The control omitting the birth hook is a regular writer.
+      if (mode === 'combined')
+        return createSubjectIndexer({
+          ...options,
+          writer: {
+            write: writer.write,
+            writeBornSubject: (partition, id, obligation, observation) =>
+              writer.writeBornSubject!(partition, id, obligation, observation && { ...observation }),
+          },
+        });
       return createSubjectIndexer({ ...options, writer: mode === 'control' ? { write: writer.write } : writer });
     };
     const nativeRow = async () =>
       (
         await f.admin.query(
           `SELECT writer_token,relay_receipt,relay_intent,dispatch_state,writer_position::text,source_position::text,
+                  reservation_origin,reserved_at,
+                  (SELECT id FROM core.outbox WHERE partition_no=$1 AND position=1 AND event_seq=0) AS birth_id,
+                  (SELECT position::text FROM core.partition WHERE partition_no=$1) AS head,
                   settled_position::text,visible_position::text, settled_transaction_id,visible_transaction_id
            FROM search.identity_writer WHERE (partition_no,physical_target,original_id)=($1,$2,$3)`,
           [t.partition, t.index, t.id],
@@ -2704,15 +2985,38 @@ test.each([
     let afterBulkCommits = 0;
     let settling = false;
     let lostCommit = false;
+    let reset = false;
     const run = withQueryAccounting(
       {
         async query(sql, _args, dispatch) {
-          const stage = /search\.subject_birth_(enroll|dispatch|settle)\(/.exec(sql)?.[1];
+          const stage = /search\.subject_birth_(reserve|launch|enroll|dispatch|settle)\(/.exec(sql)?.[1];
           if (stage) transitions.push(stage);
           if (stage === 'settle') settling = true;
           const result = await dispatch();
+          if (mode === 'checkpoint reset' && !reset && sql === 'COMMIT' && transitions.at(-1) === 'reserve') {
+            // Restore the same key and predecessor between native transactions.
+            // The second transaction must notice the reset even without a serialization failure.
+            reset = true;
+            await f.admin.query('DELETE FROM core.consumer_checkpoint WHERE partition_no=$1 AND consumer=$2', [
+              t.partition,
+              t.consumer,
+            ]);
+            await f.admin.query('INSERT INTO core.consumer_checkpoint(partition_no,consumer) VALUES ($1,$2)', [
+              t.partition,
+              t.consumer,
+            ]);
+          }
+          if (
+            sql === 'COMMIT' &&
+            !lostCommit &&
+            ((mode === 'reservation reply lost' && transitions.at(-1) === 'reserve') ||
+              (mode === 'launch reply lost' && transitions.at(-1) === 'launch'))
+          ) {
+            lostCommit = true;
+            throw lost;
+          }
           if (mode === 'settlement rolled back' && stage === 'settle') throw lost;
-          if (mode === 'dispatch rolled back' && stage === 'dispatch') throw lost;
+          if (mode === 'dispatch rolled back' && stage === 'launch') throw lost;
           if (sql === 'COMMIT' && sends) {
             afterBulkCommits++;
             if (mode === 'commit reply lost' && settling && !lostCommit) {
@@ -2726,9 +3030,38 @@ test.each([
       },
       () => withScheduledRelay(f.pool, () => relay().run(t.partition)),
     );
-    if (mode === 'dispatch rolled back' || mode === 'bulk reply lost') {
+    if (mode === 'reservation reply lost' || mode === 'launch reply lost' || mode === 'checkpoint reset') {
+      const failure = await run.catch((error) => error);
+      if (mode === 'checkpoint reset') {
+        expect(reset).toBe(true);
+        expect(failure).toMatchObject({ code: 'PBR01' });
+      } else {
+        expect(lostCommit).toBe(true);
+        expect(isUnconfirmedCommandCommit(failure)).toBe(true);
+        expect(projectionCommandAttempt(failure)).toBeUndefined();
+      }
+      expect(transitions).toEqual(mode === 'reservation reply lost' ? ['reserve'] : opened);
+      expect(sends).toBe(0);
+      expect(await checkpoint(t)).toBe(0n);
+      expect(await dirty()).toBeUndefined();
+      const held = await nativeRow();
+      expect(held.reservation_origin).toBe(held.birth_id);
+      if (mode === 'reservation reply lost') {
+        expect(held).toMatchObject({ dispatch_state: 'enrolled', head: '1', relay_intent: null });
+        expect(held.writer_token).toBeString();
+        await expect(withScheduledRelay(f.pool, () => relay(f.search).run(t.partition))).rejects.toThrow(
+          'Search writer is enrolled',
+        );
+        expect((await nativeRow()).writer_token).toBe(held.writer_token);
+        await ageReservation(t, held.writer_token);
+      } else {
+        expect(held).toMatchObject({ dispatch_state: 'cancelled', writer_token: null, relay_intent: null });
+      }
+      expect((await withScheduledRelay(f.pool, () => relay(f.search).run(t.partition))).status).toBe('read');
+      expect((await nativeRow()).reservation_origin).toBeNull();
+    } else if (mode === 'dispatch rolled back' || mode === 'bulk reply lost') {
       await expect(run).rejects.toBe(lost);
-      expect(transitions).toEqual(['enroll', 'dispatch']);
+      expect(transitions).toEqual(opened);
       expect(await checkpoint(t)).toBe(0n);
       expect(await dirty()).toBeUndefined();
       const pending = await nativeRow();
@@ -2753,17 +3086,33 @@ test.each([
       expect((await withScheduledRelay(f.pool, () => relay(f.search).run(t.partition))).status).toBe('read');
     } else {
       expect((await run).status).toBe('read');
-      expect(transitions).toEqual(mode === 'control' ? [] : ['enroll', 'dispatch', 'settle']);
+      expect(transitions).toEqual(mode === 'control' ? [] : [...opened, 'settle']);
       expect(afterBulkCommits).toBe(mode === 'control' ? 2 : 1);
       expect(lostCommit).toBe(mode === 'commit reply lost');
       expect(await authority()).toEqual(atBulk!);
     }
-    expect(sends).toBe(mode === 'dispatch rolled back' ? 0 : 1);
+    expect(sends).toBe(
+      ['reservation reply lost', 'launch reply lost', 'checkpoint reset', 'dispatch rolled back'].includes(mode)
+        ? 0
+        : 1,
+    );
     const settled = await nativeRow();
     expect(settled).toMatchObject({ dispatch_state: 'settled', relay_receipt: null, relay_intent: null });
     expect(settled.visible_transaction_id).toBe(settled.settled_transaction_id);
     expect(BigInt(settled.source_position)).toBeGreaterThanOrEqual(BigInt(settled.writer_position));
     expect(BigInt(settled.visible_position)).toBeGreaterThan(BigInt(settled.source_position));
+    if (mode === 'reserved') await verifyPositionedReplacement(t, true);
+    if (mode === 'reserved' || mode === 'commit reply lost') {
+      expect(settled).toMatchObject({ head: '2', writer_position: '1', source_position: '1', settled_position: '2' });
+      expect(
+        (
+          await f.admin.query(
+            `SELECT position::text,type,subject,data FROM core.outbox WHERE partition_no=$1 AND position>1`,
+            [t.partition],
+          )
+        ).rows,
+      ).toEqual([{ position: '2', ...searchIdentityWriterChanged()[0]!, subject: null }]);
+    }
     if (mode === 'combined') {
       const events = await f.admin.query(
         `SELECT position::text,type,subject,data FROM core.outbox

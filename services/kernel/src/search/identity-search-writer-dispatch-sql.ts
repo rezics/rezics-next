@@ -33,7 +33,8 @@ export const readSearchIdentityDispatchBasisSql = `SELECT h.hold_id::text,n.sour
   ($1,$2,$3,$4,$5,$6,$7) AND h.accepted_epoch=c.epoch AND h.accepted_position<=c.position`;
 
 export const dispatchSearchIdentityOriginalSql = `UPDATE search.identity_writer
- SET writer_token=$5,writer_transaction_id=$6,writer_position=$7,dispatch_state='dispatched',repair_receipt=NULL
+ SET writer_token=$5,writer_transaction_id=$6,writer_position=$7,dispatch_state='dispatched',repair_receipt=NULL,
+     reservation_origin=NULL,reservation_position=NULL,reservation_revision=NULL,reserved_at=NULL
  WHERE (partition_no,physical_target,original_id,repair_locator)=($1,$2,$3,$4)
  AND writer_token IS NULL AND dispatch_state IN ('settled','cancelled')
  RETURNING original_id`;

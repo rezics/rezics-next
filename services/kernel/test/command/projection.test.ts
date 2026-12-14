@@ -3,7 +3,9 @@ import {
   isProjectionCommandDeclined,
   isUnconfirmedCommandCommit,
   projectionCommandAttempt,
+  runCommand,
   runProjectionCommand,
+  runProjectionReservation,
 } from '../../src/command/command.ts';
 import { createPool, withQueryAccounting } from '../../src/database/pool.ts';
 import { newId } from '../../src/route/route.ts';
@@ -112,4 +114,91 @@ test('the mechanical owner refuses a foreign event, home or oversized payload be
   expect(refusal).toMatchObject({ code: '22023' });
   expect(isProjectionCommandDeclined(refusal)).toBe(false);
   expect(await evidence(command)).toEqual([]);
+});
+
+test('reservation requires the complete pending original, current source and the same live token', async () => {
+  const { partition, payload } = enrollment(3905);
+  const { original, consumer, target } = payload;
+  await pool.query(
+    `INSERT INTO core.consumer_checkpoint(partition_no,consumer,epoch,position)
+     SELECT partition_no,$2,CASE WHEN position>0 THEN epoch END,position FROM core.partition WHERE partition_no=$1`,
+    [partition, consumer],
+  );
+  const birth = await runCommand(pool, { partition }, async () => ({
+    value: null,
+    events: [
+      { type: 'com.rezics.subject.created.v1', subject: original, data: { id: original } },
+      ...searchIdentityWriterChanged(),
+    ],
+  }));
+  const { rows } = await pool.query<{ id: string }>(
+    'SELECT id FROM core.outbox WHERE partition_no=$1 AND position=$2 ORDER BY event_seq',
+    [partition, String(birth.position)],
+  );
+  const observation = { epoch: birth.epoch, position: String(birth.position), ids: rows.map(({ id }) => id) };
+  const reserve = (observed = observation) =>
+    runProjectionReservation(pool, {
+      partition,
+      operation: 'search_subject_reserve',
+      payload: { ...payload, observation: observed },
+    });
+  for (const wrong of [
+    { ...observation, ids: observation.ids.slice(0, 1) },
+    { ...observation, ids: observation.ids.toReversed() },
+    { ...observation, epoch: birth.epoch + 1 },
+    { ...observation, position: String(birth.position + 1n) },
+  ]) {
+    expect(isProjectionCommandDeclined(await reserve(wrong).catch((error) => error))).toBe(true);
+  }
+  const inspect = async () =>
+    (
+      await pool.query(
+        `SELECT p.position::text AS head, g.enrollment_generation::text AS generation,w.dispatch_state,w.reservation_origin
+       FROM core.partition p
+       LEFT JOIN search.identity_writer_gate g ON g.partition_no=p.partition_no AND g.physical_target=$2
+       LEFT JOIN search.identity_writer w ON (w.partition_no,w.physical_target,w.original_id)=(p.partition_no,$2,$3)
+       WHERE p.partition_no=$1`,
+        [partition, target, original],
+      )
+    ).rows[0];
+  expect(await inspect()).toMatchObject({ head: observation.position, generation: null, dispatch_state: null });
+  const hold = await reserve();
+  expect(hold).toMatchObject({ kind: 'reservation', partition, epoch: birth.epoch, through: birth.position });
+  expect('position' in hold).toBe(false);
+  const before = {
+    head: observation.position,
+    generation: '1',
+    dispatch_state: 'enrolled',
+    reservation_origin: rows[0]!.id,
+  };
+  expect(await inspect()).toEqual(before);
+  const intent = (position: bigint) => String(position) + ':' + 'a'.repeat(64);
+  const launch = (change: object) =>
+    runProjectionReservation(pool, {
+      partition,
+      operation: 'search_subject_launch',
+      payload: {
+        ...payload,
+        observation,
+        writerEpoch: hold.epoch,
+        writerPosition: String(hold.through),
+        writerTransaction: hold.transactionId,
+        sourcePosition: String(hold.through),
+        intent: intent(hold.through),
+        ...change,
+      },
+    });
+  for (const wrong of [
+    { token: crypto.randomUUID() },
+    { writerTransaction: crypto.randomUUID() },
+    { alias: payload.alias + '_other' },
+    { sourcePosition: String(hold.through + 1n), intent: intent(hold.through + 1n) },
+    { sourcePosition: String(hold.through - 1n), intent: intent(hold.through - 1n) },
+  ]) {
+    expect(isProjectionCommandDeclined(await launch(wrong).catch((error) => error))).toBe(true);
+    expect(await inspect()).toEqual(before);
+  }
+  await launch({});
+  expect(await inspect()).toEqual({ ...before, dispatch_state: 'dispatched' });
+  expect(isProjectionCommandDeclined(await launch({}).catch((error) => error))).toBe(true);
 });

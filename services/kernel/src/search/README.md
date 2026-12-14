@@ -1393,14 +1393,30 @@ For a single new Subject on the scheduled rated relay, [birth custody](subject-b
 attempts an insert-only enrollment in the original home. An existing writer, closed
 admission or publication fence requires a rolled-back decline before ordinary
 enrollment or recovery can run. No Source read or sort preparation precedes the
-committed enrollment. A visible Book can then use two more fixed projection
-commands, one for the exact dispatch and one for its positive acknowledgement
-and settlement. Other actions, ready-to-send retention, replays and repairs use
-the ordinary writer. All three commands retain their own serializable transaction,
-active owner fence, position, notification and explicit commit. A successful
-uncontended attempt costs three database submissions per command, including
-transaction setup and commit. This counts neither engine requests nor Source,
-listing, intake or checkpoint calls.
+committed enrollment.
+
+For one parsed envelope with at most 16 present events, one original and a
+registered creation in slot zero, the indexer offers the observed envelope
+once to its own scheduled writer. A copied observation cannot enter this path.
+The native owner reserves the first writer at the active home cut only after
+it verifies the pending checkpoint, epoch, created key
+and complete ordered event IDs. A visible Book can commit its dispatch intent
+after a second check of that envelope, checkpoint, reset revision, gate,
+allocation, writer and fresh Source floor. The event carries no type or visibility
+proof. A non-Book or newly hidden Subject therefore pays for a positioned
+cancellation and another Source read under ordinary enrollment. That call
+omits the birth offer. If cancellation rolls back, recovery must first revoke
+the enrolled token or satisfy the usual 30-second replacement rule. If only
+the cancellation reply was lost, the retained row already excludes first
+absence. Multi-envelope births use positioned commands. Existing writers, ready-to-send retention, replays and repairs retain
+their ordinary custody rules.
+
+Each phase retains its own serializable transaction, active owner fence and
+explicit commit. The two operational reservations change only native custody.
+The original stays pending until a regular settlement advances the home and
+appends the writer notification. A successful uncontended path still uses
+three database submissions per phase, plus engine, Source, listing, intake
+and checkpoint calls. See [interruption and recovery](identity-epoch-participant.md#native-ordering-and-non-resurrection).
 
 Validate the current physical allocation before dispatch and again after bulk.
 For an ordinary original, up to 32 already waiting Subject probes on the
@@ -1416,7 +1432,7 @@ Outside this interval keep the immediate ready turn. The leader releases its
 relay grant during the timed gather, seals the roster and resumes before
 any physical custody or intent. Every item retains its own winner check.
 
-Dispatch compares the writer token, transaction and position, then retains the
+Dispatch compares the writer token, transaction and admission cut, then retains the
 original external version and document digest. Settlement revalidates the compact
 native acknowledgement against that action. Store and consume those same bytes
 in two ordered updates inside one command so repair observers see the original
