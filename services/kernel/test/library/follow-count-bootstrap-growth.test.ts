@@ -37,7 +37,8 @@ test('native bootstrap first pages retain bounded work and durable continuation 
       }
       return response;
     }
-    async function seedOwner(as: Principal, scale: number) {
+    async function seedOwner(owner: Principal, scale: number) {
+      const as = await driver.reauthenticate(owner);
       for (const id of targets.slice(0, 128 * scale)) {
         const headers = { 'Idempotency-Key': JSON.stringify(crypto.randomUUID()) };
         const response = await seed(() =>
@@ -86,13 +87,16 @@ test('native bootstrap first pages retain bounded work and durable continuation 
       // Include the transaction-local scan settings before both ordered reads.
       attempts: { commands: 2, serialStatements: [1, 10] },
       async grow(_db, scale) {
+        // A complete signed scale can outlive the previous access token.
+        // Obtain ordinary credentials for the same identities before use.
+        const manager = await driver.reauthenticate(fixture.manager);
         while (targets.length < 128 * scale) {
           const headers = {
             'Idempotency-Key': JSON.stringify(crypto.randomUUID()),
             'content-type': 'application/json',
           };
           const response = await seed(() =>
-            driver.request(fixture.manager.credential, '/v1/collections', {
+            driver.request(manager.credential, '/v1/collections', {
               method: 'POST',
               headers,
               body: JSON.stringify({ title: 'Native bootstrap target', visibility: 'public' }),
