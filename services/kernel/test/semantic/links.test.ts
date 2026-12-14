@@ -9,6 +9,7 @@ import { createRealAccess } from './real-access.ts';
 import { newId, routeOf, partitionOf } from '../../src/route/route.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { linkProjection, LINKS_CONSUMER } from '../../src/semantic/links.ts';
+import { initialLink } from '../../src/semantic/initial-link-page.ts';
 import { labelOrderKey } from '../../src/semantic/link-keys.ts';
 import { linksCaughtUp } from '../../src/semantic/link-freshness.ts';
 import type { KeyRing } from '../../src/tokens/seal.ts';
@@ -488,6 +489,13 @@ test('an interrupted set of Book holders resumes under one target commit and ret
       {
         ...restarted.projectionPage!,
         async receive(sources) {
+          const [origin] = sources.get(lost)!;
+          expect(initialLink([origin!])?.target).toBe(target);
+          expect(initialLink([{ ...origin!, partition: receiver }])).toBeUndefined();
+          const malformed = structuredClone(origin!);
+          const relation = malformed.events[1]!.data as { changes: { target: string }[] };
+          relation.changes[0]!.target = '00000000-0000-0000-0000-000000000000';
+          expect(initialLink([malformed])).toBeUndefined();
           const received = await restarted.projectionPage!.receive!(sources);
           expect(received).toEqual(new Set(batch));
           return new Set(batch.filter((home) => home !== lost));
