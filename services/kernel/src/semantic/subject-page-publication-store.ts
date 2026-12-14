@@ -1,3 +1,5 @@
+import { IndirectSubjectBirth, subjectBirthInstall } from '../command/subject-birth.ts';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { closeInitialBookFacts, type InitialBookBody, type SemanticRecordSourceSet } from './record-source-set.ts';
 import { jsonParameter } from '../database/json.ts';
 import workHomes from './subject-page-publication-homes.sql';
@@ -312,9 +314,17 @@ export async function recordInitialBookPage(
 ) {
   home(tx, subject.route);
   const point = await closeInitialBookFacts(tx, set, subject.id, targets, candidates, body);
-  const components = await project(point.direct === true);
+  // In the ordered installation this is only a proposal. The native Page
+  // statement checks direct visibility and all dependency sources after
+  // the Fact triggers. Its rejection discards this entire transaction.
+  const components = await project(point === null || point.direct === true);
   bounded(components.length, 512);
-  await recordAtPoint(tx, { subject, changeId: currentCommand(tx).transactionId, components, outbox }, point as Point);
+  const input = { subject, changeId: currentCommand(tx).transactionId, components, outbox };
+  if (point === null) {
+    if (!(await recordInitialComponents(tx, input))) throw new IndirectSubjectBirth();
+    return;
+  }
+  await recordAtPoint(tx, input, point as Point);
 }
 
 async function recordAtPoint(
@@ -406,7 +416,7 @@ async function recordInitialComponents(
       });
     }
   }
-  const row = await initializeComponents.run(tx, {
+  const opening = {
     route: input.subject.route,
     subject_id: input.subject.id,
     effective_at: effectiveAt,
@@ -420,8 +430,14 @@ async function recordInitialComponents(
       })),
     ),
     witnesses: jsonParameter(current.slice(-8)),
-  });
-  if (row?.applied !== true) return false;
+  };
+  const install = subjectBirthInstall(tx);
+  if (install) {
+    install.operations.components = async () => {
+      const row = await nativeSourceQuery(tx, initializeComponents, opening, { name: 'semantic_book_components_v1' });
+      if (row?.applied !== true) throw new IndirectSubjectBirth();
+    };
+  } else if ((await initializeComponents.run(tx, opening))?.applied !== true) return false;
   appendDependencyDeltas(input.outbox, deltas);
   return true;
 }

@@ -47,10 +47,17 @@ type Connect = Pool['connect'];
 
 export function createPool(
   url: string,
-  options: { connectionTimeoutMillis?: number; idleTimeoutMillis?: number; min?: number; max?: number } = {},
+  options: {
+    connectionTimeoutMillis?: number;
+    idleTimeoutMillis?: number;
+    min?: number;
+    max?: number;
+    pipeline?: boolean;
+  } = {},
 ): Pool {
   const pool = new pg.Pool({
     connectionString: url,
+    pipeline: options.pipeline ?? false,
     max: options.max ?? KERNEL_POOL_MAX,
     ...(options.min === undefined ? {} : { min: options.min }),
     connectionTimeoutMillis: options.connectionTimeoutMillis ?? readPoolAcquireTimeoutMillis(),

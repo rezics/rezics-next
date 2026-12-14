@@ -1,3 +1,4 @@
+import { prepareSubjectBirth } from '../command/subject-birth.ts';
 import type { Pool } from 'pg';
 import {
   currentCommand,
@@ -56,8 +57,8 @@ export async function enrollRevisionErasureSource(
   // same command. Check both before enrolling the original Source.
   const {
     rows: [original],
-  } = await tx.query<{ birth_valid: boolean }>({
-    name: 'semantic_enroll_revision_source_v3',
+  } = await tx.query<{ birth_valid: boolean; epoch: number | null; position: string | null }>({
+    name: 'semantic_enroll_revision_source_v4',
     text: `WITH original AS MATERIALIZED (
       SELECT r.recorded_transaction_id,
         CASE WHEN $7::boolean THEN r.revision=1 AND r.kind='create' AND EXISTS (
@@ -79,8 +80,9 @@ export async function enrollRevisionErasureSource(
       SELECT $1::integer,$2::uuid,$6::uuid,'operator' FROM origin ON CONFLICT DO NOTHING
     ), fence AS (
       ${sourceCommitInsert} AND EXISTS (SELECT FROM origin) ON CONFLICT DO NOTHING
+      RETURNING epoch,position
     )
-    SELECT birth_valid FROM original`,
+    SELECT birth_valid,fence.epoch,fence.position::text FROM original LEFT JOIN fence ON true`,
     values: [
       partition,
       transactionId,
@@ -94,6 +96,8 @@ export async function enrollRevisionErasureSource(
   });
   if (!original) return false;
   if (original.birth_valid !== true) throw new TypeError('Native subject creation basis is invalid');
+  if (birthReceipt && requireSubjectBirth && original.epoch !== null && original.position !== null)
+    prepareSubjectBirth(tx, original.epoch, BigInt(original.position));
   return true;
 }
 

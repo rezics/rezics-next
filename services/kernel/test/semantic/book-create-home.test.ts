@@ -156,7 +156,16 @@ test('ordinary Book birth waits for its own home and crosses a held historical s
 
 test('simultaneous signed Book births settle independent receipts and replay their full responses', async () => {
   const db = await openIsolatedDatabase();
-  const pool = createPool(db.url);
+  const pool = createPool(db.url, { pipeline: true });
+  let ordered = 0;
+  pool.on('connect', (client) => {
+    const native = client.query;
+    client.query = ((...args: unknown[]) => {
+      const statement = args[0] as { name?: string } | undefined;
+      if (statement?.name === 'core_book_fence_v1') ordered++;
+      return Reflect.apply(native, client, args);
+    }) as typeof native;
+  });
   try {
     await bootstrapRelease(pool, bundledRelease);
     const accounts: Record<string, string> = {};
@@ -221,6 +230,8 @@ test('simultaneous signed Book births settle independent receipts and replay the
       [[...homes]],
     );
     const first = await Promise.all(items.map(({ writer, key }) => create(writer, key)));
+    expect(ordered).toBeGreaterThanOrEqual(items.length);
+    const beforeReplay = ordered;
     for (const [index, { writer, key, home }] of items.entries()) {
       const initial = first[index]!;
       expect(initial.status).toBe(201);
@@ -234,6 +245,7 @@ test('simultaneous signed Book births settle independent receipts and replay the
       expect(settled.location).toBe('/v1/subjects/' + subject.id);
       expect(partitionOf(routeOf(subject.id)!)).toBe(home);
       expect(settled).toEqual(initial);
+      expect(ordered).toBe(beforeReplay);
       const { rows } = await pool.query(
         `SELECT s.subject_id::text AS id,r.position=o.position AS same_position,m.sealed,m.members,p.visible::text
            FROM semantic.subject s

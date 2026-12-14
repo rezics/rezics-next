@@ -32,9 +32,19 @@ predeclared work budget retain their original executor. The request deadline cov
 work. PostgreSQL releases the transferred advisory
 lock at transaction completion. A lost acquisition or transfer discards the underlying session.
 
-Ordinary fresh Subject creation runs its deferred constraints after recording its receipt, outbox and
-History sources. The original transaction remains open while these checks run. An expired request can
-still roll back during source capture. The separate writing `COMMIT` retains its native acknowledgment boundary.
+The HTTP data pool uses ordered PostgreSQL submissions on each existing connection. Every query retains
+its own parameter binding, response, accounting and deadline. Custom query streams and partial portals
+are unsupported on this pool. No command can submit COMMIT while a prior query remains unsettled. A failed
+batch drains all its replies before rollback. An uncertain or timed-out checkout is discarded. Worker
+and health pools keep their own transports.
+
+For eligible Book originals, the ordered installation submits creator grants, identity, facts, Page
+components, account guard, fence, History and deferred constraints on that same writer. History uses the
+expected next position observed during Source enrollment. Commit requires agreement with the actual
+epoch and position, every owner's successful reply, sealed Source and completed creation capabilities.
+Missing direct evidence discards provisional work and re-enters ordinary validation once with fresh
+authority. Only a separate acknowledged COMMIT releases the response. These turns overlap transport waits.
+Each SQL statement, trigger and unsuccessful attempt still consumes service.
 
 PostgreSQL can reject a writing `COMMIT` when it checks a deferred integrity constraint.
 An ordinary command propagates the original class 23 server error after observing it on

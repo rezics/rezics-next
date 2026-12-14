@@ -1,3 +1,10 @@
+import {
+  IndirectSubjectBirth,
+  offerSubjectBirth,
+  orderedSubjectBirth,
+  subjectBirthInstall,
+  submitSubjectBirth,
+} from './subject-birth.ts';
 import { ANONYMOUS_PRINCIPAL_ID, normalizeCommandKey, type CommandPrincipal } from './key.ts';
 import { jsonParameter } from '../database/json.ts';
 import {
@@ -906,6 +913,7 @@ async function executeCommand<T>(
     options.receipt?.kind === 'subject.create' &&
     authorization?.action === 'subject:create';
   let birthReceiptChecked = false;
+  let directSubject = coordinatesBirth && options.basis?.requestedBy === null;
   while (Date.now() < deadline) {
     if (singleAttempt.getStore() && singleAttemptCount++ > 0)
       throw new CommandUnavailableError('contention', partition);
@@ -1132,6 +1140,7 @@ async function executeCommand<T>(
                 storageKey: receiptCandidates.find((key) => key.startsWith(`rk1.${receiptKeys!.current}.`))!,
               }),
             );
+          if (directSubject && authorization?.finalize && client.pipeline && mode === 'execute') offerSubjectBirth(tx);
           const rawResponse = dispatch
             ? await dispatch.body(() => body(tx, { transactionId, time: time! }))
             : publisher
@@ -1177,7 +1186,8 @@ async function executeCommand<T>(
                 return { type, subject, data, id: Bun.randomUUIDv7() };
               });
           validateCommandHistory(tx, options.receipt?.kind, response.value, events);
-          await authorization?.finalize?.(tx, attempt, evidence);
+          const install = subjectBirthInstall(tx);
+          if (!install) await authorization?.finalize?.(tx, attempt, evidence);
           dispatch?.checkpoint();
           if (noEffect && state.callbacks.length > 0) throw new TypeError('A no-effect command registers no work');
           const runCallbacks = async () => {
@@ -1187,7 +1197,7 @@ async function executeCommand<T>(
             }
           };
           if (dispatch?.admitsCallbacks()) await dispatch.callbacks(runCallbacks);
-          else await runCallbacks();
+          else if (!install) await runCallbacks();
           let receipt: Record<string, unknown> | null = null;
           let value = response.value;
           if (options.receipt && receiptDigest) {
@@ -1208,7 +1218,8 @@ async function executeCommand<T>(
             await dispatch.control('finalStatementTimeout', () =>
               client.query(`SET LOCAL statement_timeout = '${remaining(deadline)}ms'`),
             );
-          else if (!projection) await client.query(`SET LOCAL statement_timeout = '${remaining(deadline)}ms'`);
+          else if (!projection && !install)
+            await client.query(`SET LOCAL statement_timeout = '${remaining(deadline)}ms'`);
           const noEffectFence = () => {
             const parameters: (typeof noEffectFenceStatement)['~reylo']['input'] = {
               partition_no: partition,
@@ -1233,13 +1244,54 @@ async function executeCommand<T>(
                 : null,
               receipt: jsonParameter(receipt),
             };
+            if (install) return nativeSourceQuery(client, fenceStatement, parameters, { name: 'core_book_fence_v1' });
             return dispatch || compiled
               ? runCompiledCommandControl(client, fenceStatement, parameters)
               : fenceStatement.run(client, parameters);
           };
-          const row = noEffect
-            ? await (dispatch ? dispatch.control('noEffectFence', noEffectFence) : noEffectFence())
-            : await (dispatch ? dispatch.control('eventFence', eventFence) : eventFence());
+          let orderedFence: Awaited<ReturnType<typeof eventFence>> | undefined;
+          if (install) {
+            if (
+              !directSubject ||
+              !options.receipt ||
+              !receipt ||
+              noEffect ||
+              !hasCommandRecordSourceSet(tx) ||
+              commandRecordSources(tx).length ||
+              commandAgentIdentitySource(tx)
+            )
+              throw new TypeError('Incomplete native Subject installation');
+            const history = {
+              principal: options.receipt.principal,
+              kind: options.receipt.kind,
+              storageKey: receipt.key as string,
+              position: install.position,
+            };
+            await submitSubjectBirth([
+              () => client.query(`SET LOCAL statement_timeout = '${remaining(deadline)}ms'`),
+              ...orderedSubjectBirth(install.operations),
+              async () => {
+                const result = await eventFence();
+                if (
+                  result.length !== 1 ||
+                  result[0]!.epoch !== install.epoch ||
+                  BigInt(result[0]!.position) !== install.position
+                )
+                  throw new IndirectSubjectBirth();
+                orderedFence = result;
+              },
+              () => recordCommandHistory(tx, history),
+              () => client.query('SET CONSTRAINTS ALL IMMEDIATE'),
+            ]);
+            if (!orderedFence) throw new TypeError('Missing ordered Subject fence');
+            await authorization!.finalize!(tx, attempt, evidence);
+            await runCallbacks();
+          }
+          const row =
+            orderedFence ??
+            (noEffect
+              ? await (dispatch ? dispatch.control('noEffectFence', noEffectFence) : noEffectFence())
+              : await (dispatch ? dispatch.control('eventFence', eventFence) : eventFence()));
           if (row.length === 0) {
             if (dispatch || singleAttempt.getStore()) throw new CommandUnavailableError('contention', partition);
             receiptOwners.delete(tx);
@@ -1261,7 +1313,7 @@ async function executeCommand<T>(
             throw new CommandUnavailableError('deadline', partition);
           }
           receiptOwners.delete(tx);
-          if (options.receipt && receipt)
+          if (options.receipt && receipt && !install)
             await recordCommandHistory(tx, {
               principal: options.receipt.principal,
               kind: options.receipt.kind,
@@ -1284,7 +1336,7 @@ async function executeCommand<T>(
             publisher.assertLive();
           }
           // The remaining Source and History checks can still roll back until COMMIT is sent.
-          if (coordinatesBirth && !noEffect) await client.query('SET CONSTRAINTS ALL IMMEDIATE');
+          if (coordinatesBirth && !noEffect && !install) await client.query('SET CONSTRAINTS ALL IMMEDIATE');
           if (projection)
             projection.attempted = Object.freeze({
               transactionId,
@@ -1362,6 +1414,10 @@ async function executeCommand<T>(
       if (time) times.delete(time);
       if (preparationFailed) throw error;
       if (confirmedEffect) throw new AppliedCommandResponseError(error);
+      if (directSubject && error instanceof IndirectSubjectBirth) {
+        directSubject = false;
+        continue;
+      }
       if (dispatch) {
         // Preserve native single-attempt classifications without retrying or
         // dropping the original failure/uncertain COMMIT evidence.

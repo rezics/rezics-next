@@ -1,3 +1,4 @@
+import { IndirectSubjectBirth, subjectBirthInstall } from '../command/subject-birth.ts';
 import { jsonParameter } from '../database/json.ts';
 import { admitIdentityTerminalCapture, runIdentityTerminalCommand } from './identity-terminal-closure-command.ts';
 import {
@@ -201,6 +202,25 @@ export function writeSubject(tx: CommandTransaction, transactionId: string, opti
   return writeSubjectNative(tx, transactionId, options);
 }
 
+function simpleBookFacts(facts: readonly import('./item.ts').Fact[], selection: DefinitionReleaseSelection) {
+  return (
+    facts.length <= 256 &&
+    facts.some((fact) => fact.kind === 'statement') &&
+    facts.every((fact) => {
+      if (fact.kind !== 'statement') return true;
+      const statement = fact.body as { qualifiers: unknown[]; references: unknown[] };
+      const property = selection.release.properties[fact.property!];
+      return (
+        property &&
+        property.datatype !== 'document' &&
+        property.disclosure !== 'sourceOrConsent' &&
+        !statement.qualifiers.length &&
+        !statement.references.length
+      );
+    })
+  );
+}
+
 async function writeSubjectNative(
   tx: CommandTransaction,
   transactionId: string,
@@ -335,8 +355,20 @@ async function writeSubjectNative(
       revision: 1,
       birthReceipt: ordinaryCreate ? currentCommandReceipt(tx).storageKey : undefined,
       batchInitialGrants: ordinaryCreate !== undefined && type === 'schema:Book',
+      directBook:
+        ordinaryBookBirth &&
+        !finishFollowsReservation &&
+        !options.routeKey &&
+        subjectInput.source === null &&
+        privateAccounts.size === 0 &&
+        (!domain ||
+          (domain.ports.facts.initializeIdentity === nativeFactStore().initializeIdentity &&
+            domain.ports.facts.writeFacts === nativeFactStore().writeFacts)) &&
+        simpleBookFacts(facts, options.release),
     });
-  if (domain) await domain.subjects.initializeIdentity(tx, subjectId);
+  const install = subjectBirthInstall(tx);
+  if (install) install.operations.identity = () => initializeIdentitySubject(tx, subjectId);
+  else if (domain) await domain.subjects.initializeIdentity(tx, subjectId);
   else await initializeIdentitySubject(tx, subjectId);
   const events: { type: string; subject: string; data: unknown }[] = [
     { type: 'com.rezics.subject.created.v1', subject: subjectId, data: { id: subjectId } },
@@ -419,6 +451,7 @@ async function writeSubjectNative(
     initialBook && (!domain || domain.ports.facts.writeFacts === nativeFactStore().writeFacts)
       ? await prepareInitialBookBody(tx, sourceSet, subjectId, stored())
       : undefined;
+  if (install && !body) throw new IndirectSubjectBirth();
   if (!body) {
     await collectSemanticRecordFacts(tx, subjectId, facts, 1);
     if (domain && plan) {

@@ -1,3 +1,5 @@
+import { IndirectSubjectBirth, subjectBirthInstall } from '../command/subject-birth.ts';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { jsonParameter } from '../database/json.ts';
 import type { Pool } from 'pg';
 import { createHash } from 'node:crypto';
@@ -59,7 +61,7 @@ type TermReference = Readonly<{
 type Building = {
   tx: CommandTransaction;
   locator: SemanticRecordSourceSetLocator;
-  seal: 'building' | 'scoped-history' | 'separate';
+  seal: 'building' | 'closing' | 'scoped-history' | 'separate';
   // Only document identities returned by an actual Content append in this command.
   documents: Set<string>;
 };
@@ -151,7 +153,7 @@ export async function beginSemanticRecordSourceSet(
   // The deferred constraint still checks the native fence before commit.
   registerCommandCallback(tx, async (transactionId) => {
     building(tx, set);
-    if (state.seal === 'building' || transactionId !== state.locator.transactionId)
+    if (state.seal === 'building' || state.seal === 'closing' || transactionId !== state.locator.transactionId)
       throw new TypeError('Unsealed or mismatched native Semantic source set');
     if (state.seal === 'scoped-history' && !commandAgentIdentitySource(tx)) return;
     if (!(await guard.run(tx, locatorInput(state.locator))))
@@ -290,7 +292,7 @@ export async function closeInitialBookFacts(
   if (sourceHome(subject) !== state.locator.partition || targets.length > 256 || candidates.length > 512)
     throw new TypeError('Invalid initial Book Page inputs');
   const routes = targets.map((id) => routeOf(id)!);
-  const row = await initialBookPageInputs.run(tx, {
+  const input = {
     ...locatorInput(state.locator),
     route: routeOf(subject)!,
     subject_id: subject,
@@ -300,7 +302,20 @@ export async function closeInitialBookFacts(
     candidate_ids: candidates,
     members: body ? jsonParameter(body.members) : null,
     facts: body ? jsonParameter(body.facts) : null,
-  });
+  };
+  const install = subjectBirthInstall(tx);
+  if (install) {
+    if (!body) throw new IndirectSubjectBirth();
+    state.seal = 'closing';
+    install.operations.facts = async () => {
+      const point = await nativeSourceQuery(tx, initialBookPageInputs, input, { name: 'semantic_book_point_v1' });
+      if (!point?.direct || point.generation !== '1' || point.change_position !== '0') throw new IndirectSubjectBirth();
+      state.seal = 'scoped-history';
+      state.documents.clear();
+    };
+    return null;
+  }
+  const row = await initialBookPageInputs.run(tx, input);
   if (!row) throw new Error('Missing initial Book Page point');
   state.seal = 'scoped-history';
   state.documents.clear();
@@ -329,7 +344,8 @@ export function semanticRecordSourceSetLocator(
 
 /** The scoped History write must verify the seal on the native connection. */
 export function requiresScopedSourceSetSeal(tx: CommandTransaction, set: SemanticRecordSourceSet): boolean {
-  return building(tx, set).seal === 'scoped-history';
+  const { seal } = building(tx, set);
+  return seal === 'scoped-history' || seal === 'closing';
 }
 
 async function readAt<T>(
