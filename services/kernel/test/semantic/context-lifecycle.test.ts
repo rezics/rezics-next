@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { afterAll, beforeAll, beforeEach, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { EXTENSION_FORMAT, termPrefix } from '@rezics/definitions/extension';
 import { routeOf } from '../../src/route/route.ts';
@@ -11,6 +11,9 @@ afterAll(fixture.close);
 
 const { admin, accounts, clock, real, call, status, person, proposal, path, setNow } = fixture;
 const day = 86_400_000;
+// The strict restoration case advances the domain clock by almost sixty days.
+// Other cases create fresh statements at the current publication time.
+beforeEach(() => setNow(new Date()));
 
 test('community Context deletion uses its real owner and restores the same identity', async () => {
   const created = await call('POST', '/v1/contexts', 'owner', { labels: { en: 'Owned editorial context' } });

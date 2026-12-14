@@ -67,6 +67,15 @@ the custodian inside a transaction denied the next revision read. Rolling it bac
 An absence check can avoid the inverse link merge on empty layers. A nonempty layer can add probes.
 Count the cost of resolving the whole view, including evidence and correction work.
 
+Ten of twelve focused files passed on B. Follow-ups on C addressed three failures in the other
+two files. The retained board takedown lacked its moderation decision, so the party locator could
+never finish. Committing that source alongside the event let the original activity case pass at
+`be79ebbaf027e`. Two Context lifecycle cases needed their initial link projection. Once published,
+one exposed a 500 when the request looked up a private composition that no write had registered.
+Using the layer already proved for that revision fixed the read. Resetting the test clock between
+cases kept the strict restoration deadline local to its case. Both cases passed together at
+`96510a83c853c` with that clock change. These checks were separate from the mixed run.
+
 ## Can a shared catalogue recover?
 
 I used the [five-property fixture](../development/performance/product-serving.md#incremental-catalogue-receiver)
