@@ -1389,6 +1389,33 @@ Relay discovery, freshness, reconciliation and retirement use cross-partition SQ
 
 ### Document build, bulk and erasure
 
+For a single new Subject on the scheduled rated relay, [birth custody](subject-birth-custody.ts)
+attempts an insert-only enrollment in the original home. An existing writer, closed
+admission or publication fence requires a rolled-back decline before ordinary
+enrollment or recovery can run. No Source read or sort preparation precedes the
+committed enrollment. A visible Book can then use two more fixed projection
+commands, one for the exact dispatch and one for its positive acknowledgement
+and settlement. Other actions, ready-to-send retention, replays and repairs use
+the ordinary writer. All three commands retain their own serializable transaction,
+active owner fence, position, notification and explicit commit. A successful
+uncontended attempt costs three database submissions per command, including
+transaction setup and commit. This counts neither engine requests nor Source,
+listing, intake or checkpoint calls.
+
+Validate the current physical allocation before dispatch and again after bulk.
+Dispatch compares the writer token, transaction and position, then retains the
+original external version and document digest. Settlement revalidates the compact
+native acknowledgement against that action. Store and consume those same bytes
+in two ordered updates inside one command so repair observers see the original
+transitions. Register the corresponding Collection rank effect under its publication
+lock before the event fence. A lost settlement commit requires the exact committed
+transaction, position and visible version. On an uncertain transport the dispatcher
+retains custody until ordinary recovery proves the outcome. Only the existing
+checkpoint owner can acknowledge the batch.
+[Native custody tests](../../test/search/subject-guard-drain.test.ts) exercise the
+committed intent, pre-send rollback, post-send loss, allocation loss, settlement
+rollback and lost commit response.
+
 The scheduled Subject relay can share a physical refresh across independent first
 Book writes. Each home commits its own dispatch before joining the
 [window](subject-birth-window.ts). One alias, distinct homes and distinct IDs are

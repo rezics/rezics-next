@@ -2511,7 +2511,7 @@ test.each(['available', 'one lookup fails'] as const)(
             return withQueryAccounting(
               {
                 query(sql, _args, dispatch) {
-                  if (sql.startsWith('/* search:subject:enroll-born */')) enrollers.add(home);
+                  if (sql.includes('search.subject_birth_enroll(')) enrollers.add(home);
                   return dispatch();
                 },
                 connection: (dispatch) => dispatch(),
@@ -2586,7 +2586,15 @@ test.each(['available', 'one lookup fails'] as const)(
   60_000,
 );
 
-test.each(['control', 'combined', 'allocation lost', 'settlement rolled back', 'commit reply lost'] as const)(
+test.each([
+  'control',
+  'combined',
+  'dispatch rolled back',
+  'bulk reply lost',
+  'allocation lost',
+  'settlement rolled back',
+  'commit reply lost',
+] as const)(
   'scheduled Book terminal custody with %s',
   async (mode) => {
     const t = await target();
@@ -2596,7 +2604,7 @@ test.each(['control', 'combined', 'allocation lost', 'settlement rolled back', '
       f.routeKey,
       createKernelCreditSearchSource(f.pool, f.routeKey),
     ).source;
-    const lost = new Error('Injected failure after an exact Book bulk receipt');
+    const lost = new Error('Injected failure in a scheduled Book writer');
     const authority = async () =>
       (
         await f.admin.query(
@@ -2606,12 +2614,21 @@ test.each(['control', 'combined', 'allocation lost', 'settlement rolled back', '
       ).rows;
     let atBulk: Awaited<ReturnType<typeof authority>> | undefined;
     let sends = 0;
+    const transitions: string[] = [];
     const transport: typeof f.search = {
       ...f.search,
       async bulk<T>(...args: Parameters<typeof f.search.bulk>) {
+        if (mode !== 'control') {
+          expect(transitions).toEqual(['enroll', 'dispatch']);
+          const before = await nativeRow();
+          expect(before).toMatchObject({ dispatch_state: 'dispatched', relay_receipt: null, source_position: null });
+          expect(before.writer_token).toBeString();
+          expect(before.relay_intent).toBeString();
+        }
         const result = await f.search.bulk<T>(...args);
         atBulk = await authority();
         sends++;
+        if (mode === 'bulk reply lost') throw lost;
         return result;
       },
       async request<T>(...args: Parameters<typeof f.search.request>) {
@@ -2639,9 +2656,12 @@ test.each(['control', 'combined', 'allocation lost', 'settlement rolled back', '
     const run = withQueryAccounting(
       {
         async query(sql, _args, dispatch) {
-          if (sql.startsWith('/* search:identity-writer:settle */')) settling = true;
+          const stage = /search\.subject_birth_(enroll|dispatch|settle)\(/.exec(sql)?.[1];
+          if (stage) transitions.push(stage);
+          if (stage === 'settle') settling = true;
           const result = await dispatch();
-          if (mode === 'settlement rolled back' && sql.startsWith('/* search:identity-writer:settle */')) throw lost;
+          if (mode === 'settlement rolled back' && stage === 'settle') throw lost;
+          if (mode === 'dispatch rolled back' && stage === 'dispatch') throw lost;
           if (sql === 'COMMIT' && sends) {
             afterBulkCommits++;
             if (mode === 'commit reply lost' && settling && !lostCommit) {
@@ -2655,7 +2675,22 @@ test.each(['control', 'combined', 'allocation lost', 'settlement rolled back', '
       },
       () => withScheduledRelay(f.pool, () => relay().run(t.partition)),
     );
-    if (mode === 'allocation lost' || mode === 'settlement rolled back') {
+    if (mode === 'dispatch rolled back' || mode === 'bulk reply lost') {
+      await expect(run).rejects.toBe(lost);
+      expect(transitions).toEqual(['enroll', 'dispatch']);
+      expect(await checkpoint(t)).toBe(0n);
+      expect(await dirty()).toBeUndefined();
+      const pending = await nativeRow();
+      expect(pending).toMatchObject({ source_position: null, relay_receipt: null });
+      if (mode === 'dispatch rolled back') {
+        expect(pending).toMatchObject({ dispatch_state: 'cancelled', writer_token: null, relay_intent: null });
+      } else {
+        expect(pending).toMatchObject({ dispatch_state: 'dispatched' });
+        expect(pending.writer_token).toBeString();
+        expect(pending.relay_intent).toBeString();
+      }
+      expect((await withScheduledRelay(f.pool, () => relay(f.search).run(t.partition))).status).toBe('read');
+    } else if (mode === 'allocation lost' || mode === 'settlement rolled back') {
       await expect(run).rejects.toBe(lost);
       const pending = await nativeRow();
       expect(pending).toMatchObject({ dispatch_state: 'dispatched', source_position: null });
@@ -2667,16 +2702,32 @@ test.each(['control', 'combined', 'allocation lost', 'settlement rolled back', '
       expect((await withScheduledRelay(f.pool, () => relay(f.search).run(t.partition))).status).toBe('read');
     } else {
       expect((await run).status).toBe('read');
+      expect(transitions).toEqual(mode === 'control' ? [] : ['enroll', 'dispatch', 'settle']);
       expect(afterBulkCommits).toBe(mode === 'control' ? 2 : 1);
       expect(lostCommit).toBe(mode === 'commit reply lost');
       expect(await authority()).toEqual(atBulk!);
     }
-    expect(sends).toBe(1);
+    expect(sends).toBe(mode === 'dispatch rolled back' ? 0 : 1);
     const settled = await nativeRow();
     expect(settled).toMatchObject({ dispatch_state: 'settled', relay_receipt: null, relay_intent: null });
     expect(settled.visible_transaction_id).toBe(settled.settled_transaction_id);
     expect(BigInt(settled.source_position)).toBeGreaterThanOrEqual(BigInt(settled.writer_position));
     expect(BigInt(settled.visible_position)).toBeGreaterThan(BigInt(settled.source_position));
+    if (mode === 'combined') {
+      const events = await f.admin.query(
+        `SELECT position::text,type,subject,data FROM core.outbox
+         WHERE partition_no=$1 AND position BETWEEN $2 AND $3 ORDER BY position,event_seq`,
+        [t.partition, settled.writer_position, settled.settled_position],
+      );
+      expect(events.rows).toEqual(
+        [0n, 1n, 2n].map((delta) => ({
+          position: String(BigInt(settled.writer_position) + delta),
+          type: 'com.rezics.search.identity_writer.changed.v1',
+          subject: null,
+          data: {},
+        })),
+      );
+    }
     expect(await checkpoint(t)).toBeGreaterThanOrEqual(BigInt(settled.settled_position));
     expect(await dirty()).toMatchObject({
       source_position: settled.source_position,
