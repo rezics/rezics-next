@@ -173,6 +173,93 @@ test('public Detail keeps point visibility and caps the complete link proof at a
     },
   });
   expect(report.samples).toHaveLength(3);
+
+  // A maximum-size warmup hides the plan chosen on a connection serving
+  // ordinary Book + Concept pairs. Give a different Subject a dense reject
+  // history, then revisit each roster size on one fresh prepared statement.
+  const reject = ids[4]!;
+  await db.admin.query(
+    `INSERT INTO semantic.revision(route,subject_id,revision,kind,release,recorded_transaction_id)
+     VALUES ($1,$2,1,'create',$3,$4)`,
+    [route, reject, bundledDigest, randomUUID()],
+  );
+  await seed(
+    db,
+    {
+      name: 'public-detail-rejections',
+      hotPartition: partitionOf(route),
+      hotShare: 1,
+      rows: () => {
+        const slot = newId(route);
+        const candidate = newId(route);
+        const acceptance = {
+          route,
+          subject_id: reject,
+          candidate_id: candidate,
+          context_id: GLOBAL_CONTEXT,
+          head: 1,
+          verdict: 'reject',
+          revision: 1,
+        };
+        return {
+          'semantic.candidate': [
+            {
+              route,
+              subject_id: reject,
+              candidate_id: candidate,
+              slot_id: slot,
+              property: 'schema:inLanguage',
+              rank: 'normal',
+              statement: { value: { type: 'value', content: 'ja' }, qualifiers: [], references: [] },
+              release: bundledDigest,
+              revision: 1,
+              origin: 'proposal',
+              view_order: 0,
+            },
+          ],
+          'semantic.acceptance': [acceptance],
+          'semantic.acceptance_current': [{ ...acceptance, slot_id: slot }],
+        };
+      },
+    },
+    { from: 0, to: 1024 },
+  );
+  const client = await db.pool.connect();
+  try {
+    const name = 'public_detail_pair_then_batch';
+    const read = (roster: string[]) =>
+      client.query<{ id: string; links: string | null }>({
+        name,
+        text: currentPublicBookSql,
+        values: [roster.map(() => route), roster],
+      });
+    const plans = async () =>
+      (
+        await client.query<{ generic: number; custom: number }>(
+          'SELECT generic_plans::int AS generic,custom_plans::int AS custom FROM pg_prepared_statements WHERE name=$1',
+          [name],
+        )
+      ).rows[0]!;
+    const pair = ids.slice(2, 4);
+    const refused = [hidden, ids[31]!, reject];
+    for (let i = 0; i < 10; i++) await read(pair);
+    const before = await plans();
+    const probes = [pair.slice(0, 1), pair, refused, ids];
+    for (const roster of probes) {
+      const measured = await capture(db, () => read(roster));
+      const rows = measured.value.rows;
+      expect(rows.map((r) => r.id).sort()).toEqual(roster.filter((id) => !refused.includes(id)).sort());
+      if (roster.includes(wide)) expect(rows.find((r) => r.id === wide)?.links).toBeNull();
+      const cost = costOf(measured.capture);
+      expect(cost.statements).toBe(1);
+      for (const table of ['semantic.subject', 'semantic.acceptance_current', 'semantic.outbound_link'])
+        expect(cost.relations[table]!.sequentialScans).toBe(0);
+      expect(cost.relations['semantic.acceptance_current']!.rows).toBeLessThanOrEqual(roster.length);
+    }
+    expect(await plans()).toEqual({ generic: before.generic + probes.length, custom: before.custom });
+  } finally {
+    client.release();
+  }
 }, 60_000);
 
 test('reference resolution stays bounded as unrelated history and relation degree grow', async () => {
