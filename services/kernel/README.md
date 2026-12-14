@@ -299,7 +299,10 @@ The [earlier queue rotation](../../docs/development/performance/neon-qualificati
 lost timely results. This split still needs a matched measurement before selecting a default.
 
 On Linux, set `KERNEL_HTTP_WORKERS` to 2 through 8 to run direct HTTP listeners on one address in separate Bun
-worker isolates. The default is one listener. The configured native permits, foreground sessions, health sessions,
+worker isolates. The default is one listener. In a group the [CLI](src/server.ts) reads only the listener
+address and budgets. Each serving isolate validates the full configuration and loads the [HTTP host](src/server-host.ts)
+with its native SQL before binding. A programmatic import still exposes the same synchronous host functions.
+The configured native permits, foreground sessions, health sessions,
 bearer permits, waiting slots and reserved return positions are totals for this launch. Each listener needs at
 least one permit or connection from each configured running budget. For example, four listeners on an isolated
 host can use `KERNEL_HTTP_WORKERS=4 KERNEL_HTTP_PERMITS=32 KERNEL_HTTP_POOL_SIZE=40 KERNEL_HTTP_HEALTH_PERMITS=4`,

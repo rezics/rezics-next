@@ -135,6 +135,37 @@ test('a started server answers health and the subject routes over HTTP, then sto
 });
 
 test.skipIf(process.platform !== 'linux')(
+  'the CLI refuses a listener-only configuration error before announcing the group',
+  async () => {
+    const invalid = key(31);
+    const child = Bun.spawn({
+      cmd: [process.execPath, new URL('../src/server.ts', import.meta.url).pathname],
+      cwd: new URL('..', import.meta.url).pathname,
+      env: { ...process.env, ...env, KERNEL_PORT: '0', KERNEL_HTTP_WORKERS: '2', KERNEL_ROUTE_KEY: invalid },
+      stdout: 'pipe',
+      stderr: 'pipe',
+    });
+    const timeout = setTimeout(() => child.kill('SIGTERM'), 65_000);
+    try {
+      const [code, stdout, stderr] = await Promise.all([
+        child.exited,
+        new Response(child.stdout).text(),
+        new Response(child.stderr).text(),
+      ]);
+      expect(code).toBe(1);
+      expect(stdout).not.toContain('http://');
+      expect(stderr).toContain('KERNEL_ROUTE_KEY');
+      expect(stderr).not.toContain(invalid);
+    } finally {
+      clearTimeout(timeout);
+      if (child.exitCode === null) child.kill('SIGTERM');
+      await child.exited;
+    }
+  },
+  90_000,
+);
+
+test.skipIf(process.platform !== 'linux')(
   'four CLI listeners share one port and the configured database budget',
   async () => {
     const observer = new Pool({ connectionString: databaseUrl, max: 1 });
@@ -151,7 +182,12 @@ test.skipIf(process.platform !== 'linux')(
     try {
       const before = await connections();
       const running = Bun.spawn({
-        cmd: [process.execPath, new URL('../src/server.ts', import.meta.url).pathname],
+        cmd: [
+          process.execPath,
+          '--preload',
+          new URL('./support/http-supervisor.ts', import.meta.url).pathname,
+          new URL('../src/server.ts', import.meta.url).pathname,
+        ],
         cwd: new URL('..', import.meta.url).pathname,
         env: {
           ...process.env,

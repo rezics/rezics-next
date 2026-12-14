@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import pg, { type Pool, type PoolClient } from 'pg';
-import { ConfigError } from '../commerce/config.ts';
+import { KERNEL_POOL_MAX, readPoolAcquireTimeoutMillis } from './pool-settings.ts';
 import { checkoutWithPostHistoryTiming } from '../request/post-history-timing.ts';
 import { bindKernelTelemetry, kernelTelemetryEnabled } from '../telemetry.ts';
 import { observePostgresClient } from './telemetry.ts';
@@ -18,20 +18,7 @@ export {
   type NativeReadQueryConfig,
 } from './bounded-read-lifetime.ts';
 
-export const KERNEL_POOL_MAX = 10;
-const DEFAULT_ACQUIRE_TIMEOUT_MILLIS = 200;
-const ACQUIRE_TIMEOUT_VARIABLE = 'KERNEL_POOL_ACQUIRE_TIMEOUT_MS';
-
-export function readPoolAcquireTimeoutMillis(env: NodeJS.ProcessEnv = process.env): number {
-  const value = env[ACQUIRE_TIMEOUT_VARIABLE];
-  if (value === undefined) return DEFAULT_ACQUIRE_TIMEOUT_MILLIS;
-  if (!/^\d+$/.test(value)) throw new ConfigError(ACQUIRE_TIMEOUT_VARIABLE);
-  const timeout = Number(value);
-  if (!Number.isInteger(timeout) || timeout < 50 || timeout > 10_000) {
-    throw new ConfigError(ACQUIRE_TIMEOUT_VARIABLE);
-  }
-  return timeout;
-}
+export { KERNEL_POOL_MAX, readPoolAcquireTimeoutMillis };
 
 export class NestedPoolCheckoutError extends Error {
   constructor() {

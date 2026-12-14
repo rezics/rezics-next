@@ -3051,6 +3051,10 @@ on the same client; Global has no personal owner. Creator, adopter, provenance a
   fixed 4096-home routing discovery plus work proportional to this account's source records. Subject source pages
   compose mapping source/control collects and Source fence children, including hidden write_basis and outbox
   writes, before effects, and persist continuation so an affordable call finishes the native all-home walk.
+  A [retained original gate](account-erasure-source-gate.ts) needs a committed mapping effect and its exact
+  receipt at the published job's active control home. Before and after the hold, fund six local points
+  and four control points per claimed gate. The held Subject must still match the gate creator, transaction,
+  job and epoch. Changed evidence or an open source hold leaves the cursor pending.
   Empty sealed homes charge a page/seek read then one hold and one transfer command; the independent terminal
   proof is walked after the page cursor. Permanent applicability,
   per-home receipts and delivery cursors survive process loss and workflow replay. Native growth captures all SQL

@@ -20,6 +20,21 @@ import { deletePersona } from '../../support/account-deletion.ts';
 /** One kernel database and one real Auth host. No model registry or fabricated account/barrier/ACK rows. */
 export async function accountErasureFixture() {
   const db = await openGrowthDatabase();
+  // A live worker can advance the erasure frontier immediately after commit.
+  // Compare the two native row versions at insertion, before that update is legal.
+  await db.admin.query(`
+    CREATE FUNCTION access.check_test_tombstone() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN
+      IF NOT EXISTS (
+        SELECT 1 FROM access.account a JOIN access.erasure e USING(route,account_id)
+        WHERE a.route=NEW.route AND a.account_id=NEW.account_id AND a.state='deleted'
+          AND a.xmin=e.xmin AND e.xmin=pg_current_xact_id()::xid
+      ) THEN RAISE EXCEPTION 'The native erasure barrier and account tombstone must commit together'; END IF;
+      RETURN NEW;
+    END $$;
+    CREATE TRIGGER check_test_tombstone AFTER INSERT ON access.erasure
+      FOR EACH ROW EXECUTE FUNCTION access.check_test_tombstone();
+  `);
   const pair = await generateKeyPair('ES256', { extractable: true });
   const actions = new Map(actionCatalogue(testKernel({ pool: db.pool })));
   // The native binding invokes this existing internal action outside the HTTP route catalogue.
@@ -190,11 +205,11 @@ export async function accountErasureFixture() {
     expect(events.rows).toHaveLength(1);
     expect(events.rows[0].data).toMatchObject({ accountId: who.accountId });
     const barrier = await db.admin.query(
-      `SELECT e.xmin::text AS erasure_tx,a.xmin::text AS account_tx FROM access.erasure e
+      `SELECT a.transaction_id FROM access.erasure e
        JOIN access.account a USING(route,account_id) WHERE e.route=$1 AND e.account_id=$2`,
       [routeOf(who.accountId), who.accountId],
     );
-    expect(barrier.rows[0].erasure_tx).toBe(barrier.rows[0].account_tx);
+    expect(barrier.rows).toEqual([{ transaction_id: events.rows[0].transaction_id }]);
     return { result, eventTransaction: events.rows[0].transaction_id, status };
   }
   return {

@@ -1,4 +1,5 @@
 import { Worker } from 'node:worker_threads';
+import { KERNEL_POOL_MAX } from '../database/pool-settings.ts';
 import { ConfigError } from '../commerce/config.ts';
 import { Admission, ADMISSION_LIMITS, ADMISSION_RETURN_LIMIT } from './admission.ts';
 
@@ -19,6 +20,60 @@ export type HttpListener = {
   limits: ListenerLimits;
   ingressBody: { permits: number; queue: number; shared: SharedArrayBuffer };
 };
+
+export function readHttpLimit(value: string | number | undefined, name: string, fallback: number, max: number): number {
+  if (value === undefined) return fallback;
+  if (typeof value === 'string' && !/^\d+$/.test(value)) throw new ConfigError(name);
+  const size = Number(value);
+  if (!Number.isSafeInteger(size) || size < 1 || size > max) throw new ConfigError(name);
+  return size;
+}
+
+export function readHttpBudgets(env: NodeJS.ProcessEnv) {
+  const httpPermits = readHttpLimit(env.KERNEL_HTTP_PERMITS, 'KERNEL_HTTP_PERMITS', ADMISSION_LIMITS.permits, 128);
+  const httpPoolSize = readHttpLimit(env.KERNEL_HTTP_POOL_SIZE, 'KERNEL_HTTP_POOL_SIZE', KERNEL_POOL_MAX, 100);
+  const httpHealthPermits = readHttpLimit(
+    env.KERNEL_HTTP_HEALTH_PERMITS,
+    'KERNEL_HTTP_HEALTH_PERMITS',
+    ADMISSION_LIMITS.reserved,
+    8,
+  );
+  const httpBearerPermits = readHttpLimit(
+    env.KERNEL_HTTP_BEARER_PERMITS,
+    'KERNEL_HTTP_BEARER_PERMITS',
+    ADMISSION_LIMITS.bearer,
+    32,
+  );
+  let httpSearchPermits: number | undefined;
+  if (env.KERNEL_HTTP_SEARCH_PERMITS !== undefined) {
+    httpSearchPermits = readHttpLimit(env.KERNEL_HTTP_SEARCH_PERMITS, 'KERNEL_HTTP_SEARCH_PERMITS', 1, 128);
+    requireSearchBudget(httpPermits, httpBearerPermits, httpSearchPermits);
+  }
+  return {
+    httpPermits,
+    ...(httpSearchPermits === undefined ? {} : { httpSearchPermits }),
+    httpPoolSize,
+    httpHealthPermits,
+    httpBearerPermits,
+  };
+}
+
+export function readHttpAddress(env: NodeJS.ProcessEnv) {
+  const hostname = env.KERNEL_HOSTNAME ?? '127.0.0.1';
+  const portValue = env.KERNEL_PORT ?? '4100';
+  if (!/^\d+$/.test(portValue)) throw new ConfigError('KERNEL_PORT');
+  const port = Number(portValue);
+  if (!Number.isInteger(port) || port < 0 || port > 65535) throw new ConfigError('KERNEL_PORT');
+
+  const queueValue = env.KERNEL_NORMAL_QUEUE_LIMIT;
+  let normalQueueLimit: number | undefined;
+  if (queueValue !== undefined) {
+    normalQueueLimit = Number(queueValue);
+    if (!/^\d+$/.test(queueValue) || normalQueueLimit > ADMISSION_LIMITS.queue)
+      throw new ConfigError('KERNEL_NORMAL_QUEUE_LIMIT');
+  }
+  return { hostname, port, ...(normalQueueLimit === undefined ? {} : { normalQueueLimit }) };
+}
 
 export function requireSearchBudget(permits: number, bearer: number, search: number, listeners = 1) {
   if (!Number.isSafeInteger(search) || search < listeners || permits - search < listeners)
