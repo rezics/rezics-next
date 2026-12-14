@@ -2539,6 +2539,24 @@ Keep the separate closing transaction in both cases. The single statement saves 
 setup and commit on direct openings. Sharing removes repeated rank and presentation reads
 only for overlapping sibling visits. [Capacity limits](../../../../docs/development/performance/search-service.md)
 
+The reader keeps at most 128 SHA-256 digests of validated Book request shapes.
+Each digest covers the release, the complete canonical capture and both proposed JSON
+values for the kind domain and ranked predicate. On a miss PostgreSQL decodes the
+capture with the immutable `semantic.discovery_book_view_shape` function. Both values
+must equal the native JSON before the reader can reuse that decoding. A miss or
+eviction costs a new decode. The retained child must still match the exact request
+bytes under the 1 MiB limit. Every independent opening checks the live Source
+parent, keyword identity and publication guards. No title, rank or parent row
+is retained by this optimization. [Shape and refusal cases](../../test/search/book-rank-window-reader.test.ts)
+
+The [protocol-zero ACK reader](../../db/semantic/migrations/20261214144601_seek_unsettled_home_keys.sql)
+selects up to nine ordered keys from the pending-home index before retrieving
+the complete receipts in the same statement. Selecting whole rows first can make
+the planner visit every settled home to prove an empty pending set. A named
+opening and its FINAL still query that set separately. Single-home reads, shared
+subscriptions and explicit ACKs keep their own proofs.
+[Receipt ordering and limits](../../test/search/discovery-book-withdrawal-scope.test.ts)
+
 On the same read-only snapshot as FINAL, check the original index UUID, allocation, restore lineage,
 identity writers and four repair lanes. Each original lane tip must still lie between the current history
 floor and tip. Probe one Discovery copy primary key per raw candidate, including previously consumed and

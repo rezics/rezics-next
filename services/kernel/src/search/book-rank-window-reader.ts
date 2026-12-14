@@ -32,6 +32,7 @@ import { assertCompleteSearch } from './complete-search.ts';
 import type { DefaultDiscoverySearchConfig } from './default-discovery.ts';
 import { hasLiteralBookRankKind, readDiscoveryBookRankDelta } from './discovery-book-rank-delta.ts';
 import { compileDiscoveryConsumerCapture } from './discovery-filter.ts';
+import { discoveryKindDirectory } from './discovery-registry.ts';
 import { readProjectedDiscoveryHits } from './discovery-query.ts';
 import type { BookRankGrantHint } from './discovery-owner-registry.ts';
 import type { BookRankWindowCursor } from './discovery-service.ts';
@@ -49,10 +50,11 @@ import {
   type StockBookRankMember,
 } from './stock-book-rank-window.ts';
 
-export const readBookRankParentSql = `WITH shape AS MATERIALIZED (
-  SELECT domain,rank_predicate FROM semantic.discovery_book_view_shape($7,true)
-  WHERE octet_length($7)<=1048576
-)
+const readBookShapeSql = `SELECT domain,rank_predicate FROM semantic.discovery_book_view_shape($7,true)
+  WHERE octet_length($7)<=1048576`;
+
+function bookRankParentSql(shape: string) {
+  return `WITH shape AS MATERIALIZED (${shape})
 SELECT to_jsonb(p)::text AS parent,
   jsonb_build_array(p.job,p.bootstrap,p.registration,p.definition,p.consumer)::text AS identity,
   p.registration,p.definition::text,p.consumer,s.domain::text AS domain,p.rank_predicate::text AS predicate
@@ -65,6 +67,18 @@ WHERE (SELECT (a.digest,a.head)=($6::text,$10::integer)
   AND NOT EXISTS (SELECT FROM search.identity_writer_gate
     WHERE partition_no=0 AND physical_target=$1::text||'discovery-g'||$2::bigint::text
       AND publication_fence IS NOT NULL)`;
+}
+
+export const readBookRankParentSql = bookRankParentSql(readBookShapeSql);
+
+// Only the immutable decoding of this exact capture can be reused. PostgreSQL
+// must first accept both proposed JSON values, including the compiled kind set.
+// The retained child still compares the entire capture. Parent, activation,
+// identity and publication guards run for every opening, including a warm one.
+const stockBookRankParentSql = `SELECT p.*,
+    (p.domain::jsonb=$11::jsonb AND p.predicate::jsonb=$12::jsonb) AS shape_matches
+  FROM (${bookRankParentSql(`${readBookShapeSql} AND NOT $13::boolean
+    UNION ALL SELECT $11::jsonb,$12::jsonb WHERE $13::boolean AND octet_length($7)<=1048576`)}) p`;
 
 export const closeBookRankParentSql = `WITH parent AS MATERIALIZED (
   SELECT p.registration,p.bootstrap
@@ -116,20 +130,26 @@ async function readStockBookOpening(
   rank: NonNullable<ReturnType<typeof prepareStockBookRankWindow>>,
   keyword: string,
   parentValues: readonly unknown[],
+  shape: { domain: string; predicate: string; validated: boolean },
 ) {
   const identity = prepareDirectIdentitySubjectScope(keyword);
   const values: unknown[] = [...rank.values];
   const identitySql = appendBookStatement(values, identity.text, identity.values);
-  const parentSql = appendBookStatement(values, readBookRankParentSql, parentValues);
+  const parentSql = appendBookStatement(values, stockBookRankParentSql, [
+    ...parentValues,
+    shape.domain,
+    shape.predicate,
+    shape.validated,
+  ]);
   const {
     rows: [row],
   } = await client.query<
     NonNullable<Parameters<typeof rank.decode>[0]> & {
-      binding: BookRankParent | null;
+      binding: (BookRankParent & { shape_matches: boolean }) | null;
       keyword: Parameters<typeof identity.decode>[0] | null;
     }
   >({
-    name: 'stock_book_rank_opening_v1',
+    name: 'stock_book_rank_opening_v2',
     text: `SELECT retained.*,
       (SELECT row_to_json(evidence) FROM (${identitySql}) evidence) AS keyword,
       (SELECT row_to_json(binding_row) FROM (${parentSql}) binding_row) AS binding
@@ -217,6 +237,7 @@ const BOOK_RANK_REFUSAL_ENTRIES = 128;
 const BOOK_RANK_REFUSAL_MS = 5_000;
 const BOOK_RANK_PENDING_GROUPS = 32;
 const BOOK_RANK_GROUP_MEMBERS = 8;
+const BOOK_RANK_SHAPES = 128;
 
 async function waitForSharedRank<T>(result: Promise<T>, deadline: number, signal?: AbortSignal): Promise<T> {
   signal?.throwIfAborted();
@@ -249,6 +270,8 @@ export function createBookRankWindowReader(
   const routeDigest = createHash('sha256').update(routeKey).digest('hex');
   const derive = createSearchSourceBindingAdapter().deriveDependencyKeys;
   const refusals = new Map<string, number>();
+  // No query terms, subject ids, principal data or parent receipts survive here.
+  const validatedShapes = new Set<string>();
   const pendingRanks = new Map<string, PendingRankGroup>();
   const stockOpenings = new WeakMap<readonly StockBookRankMember[], { key: string; opening: StockRankOpening }>();
   function enroll(key: string) {
@@ -352,6 +375,23 @@ export function createBookRankWindowReader(
     const projection = { digest: meaning.digest, release: meaning.release };
     const compiled = compileDiscoveryConsumerCapture(plan, projection, registry);
     const requestCapture = JSON.stringify(tree(compiled.capture, 'value'));
+    const shape = stockRead
+      ? {
+          domain: JSON.stringify({ kinds: discoveryKindDirectory(registry).map(({ kind }) => kind), complete: true }),
+          predicate: JSON.stringify({ keywords: [keyword], wordCount }),
+        }
+      : undefined;
+    const shapeKey =
+      shape &&
+      createHash('sha256')
+        .update(meaning.digest)
+        .update('\0')
+        .update(requestCapture)
+        .update('\0')
+        .update(shape.domain)
+        .update('\0')
+        .update(shape.predicate)
+        .digest('hex');
     const targetArgs = [target.prefix, target.generation, target.uuid, target.incarnation, routeDigest, meaning.digest];
     const size = BOOK_RANK_WINDOW_LIMIT + 1;
     const keywordBasis = async (
@@ -414,7 +454,12 @@ export function createBookRankWindowReader(
       ];
       const parentValues = [...targetArgs, requestCapture, ...coverageArgs, meaning.head];
       const packet =
-        stockStatement && (await readStockBookOpening(client, stockStatement, requestedKeyword, parentValues));
+        stockStatement && shape && shapeKey !== undefined
+          ? await readStockBookOpening(client, stockStatement, requestedKeyword, parentValues, {
+              ...shape,
+              validated: validatedShapes.has(shapeKey),
+            })
+          : undefined;
       const stock = packet?.stock;
       if (singleStatement && packet && packet.scope?.state !== 'ready') return null;
       const saved =
@@ -494,6 +539,10 @@ export function createBookRankWindowReader(
           (saved && bookRankParentDigest(binding.identity) !== saved.parentDigest)
         )
           return;
+        if (shapeKey && packet?.binding?.shape_matches === true && !validatedShapes.has(shapeKey)) {
+          if (validatedShapes.size === BOOK_RANK_SHAPES) validatedShapes.delete(validatedShapes.values().next().value!);
+          validatedShapes.add(shapeKey);
+        }
         const hits = resume && saved ? await readBookRankWindowHits(client, resume, saved) : stock!.hits;
         return { binding, coverageArgs, basis, saved, stock, hits };
       }

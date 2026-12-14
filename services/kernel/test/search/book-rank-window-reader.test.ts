@@ -119,6 +119,8 @@ function fixture(nativeReply?: (index: string) => unknown) {
   let stockParentCurrent = true;
   let includeDirectOpeningScope = true;
   const stockOpenings: string[] = [];
+  const shapeReuse: unknown[] = [];
+  let shapeMatches = true;
   const snapshots: string[] = [];
   const custodyDeadlines: unknown[] = [];
   const stockClosures: number[] = [];
@@ -148,7 +150,7 @@ function fixture(nativeReply?: (index: string) => unknown) {
         async query(input: string | { text: string; name?: string; values?: readonly unknown[] }) {
           const query = typeof input === 'string' ? { text: input } : input;
           if (/^(BEGIN|COMMIT|ROLLBACK)\b/.test(query.text)) snapshots.push(query.text.split(' ')[0]!);
-          if (query.name === 'stock_book_rank_opening_v1' || query.name === 'stock_book_rank_disclosure_v1')
+          if (query.name === 'stock_book_rank_opening_v2' || query.name === 'stock_book_rank_disclosure_v1')
             custodyDeadlines.push(query.values?.[6]);
           if (/^(BEGIN|SET LOCAL|COMMIT|ROLLBACK)\b/.test(query.text))
             return { command: query.text.split(' ')[0], rows: [] };
@@ -197,8 +199,9 @@ function fixture(nativeReply?: (index: string) => unknown) {
             stockOpenings.push(query.name);
             return { rows: keywordIdentityRows(keywordCount) };
           }
-          if (query.name === 'stock_book_rank_opening_v1') {
+          if (query.name === 'stock_book_rank_opening_v2') {
             stockOpenings.push(query.name);
+            shapeReuse.push(query.values?.at(-1));
             const cut = { allocation: target.incarnation, lineage: 'book-copy-cut', lanes: ['0', '0', '0', '0'] };
             return {
               rows: [
@@ -211,7 +214,7 @@ function fixture(nativeReply?: (index: string) => unknown) {
                   writerRevision: '0',
                   originalCut: cut,
                   currentCut: null,
-                  binding: parent,
+                  binding: { ...parent, shape_matches: shapeMatches },
                   keyword: includeDirectOpeningScope ? keywordIdentityRows(keywordCount)[0] : null,
                 },
               ],
@@ -351,6 +354,10 @@ function fixture(nativeReply?: (index: string) => unknown) {
       };
     },
     stockOpenings,
+    shapeReuse,
+    setShapeMatch(matches: boolean) {
+      shapeMatches = matches;
+    },
     snapshots,
     custodyDeadlines,
     stockClosures,
@@ -579,10 +586,23 @@ test('a page-one borrower still needs current membership when the same retained 
     }),
   ).rejects.toMatchObject({ code: 'index_not_ready' });
   expect(f.stockOpenings).toEqual([
-    'stock_book_rank_opening_v1',
-    'stock_book_rank_opening_v1',
+    'stock_book_rank_opening_v2',
+    'stock_book_rank_opening_v2',
     'search_discovery_book_rank_delta_v6',
   ]);
+});
+
+test('only an identical Book capture with both native shape values confirmed can skip decoding', async () => {
+  const f = fixture();
+  const resume = f.stockContinuation();
+  f.setShapeMatch(false);
+  expect(await f.visit({ resume })).toBeDefined();
+  f.setShapeMatch(true);
+  expect(await f.visit({ resume })).toBeDefined();
+  expect(await f.visit({ resume })).toBeDefined();
+  const plan = { ...f.plan, text: { kind: 'term' as const, value: 'another title' } };
+  await f.visit({ resume, plan });
+  expect(f.shapeReuse).toEqual([false, false, true, false]);
 });
 
 test.each([
@@ -610,7 +630,7 @@ test.each([
   await opened.finish(disclose);
   expect(refused).toEqual([]);
   expect(f.stockClosures).toEqual([2]);
-  expect(f.stockOpenings).toEqual(['stock_book_rank_opening_v1']);
+  expect(f.stockOpenings).toEqual(['stock_book_rank_opening_v2']);
   expect(f.snapshots).toEqual(['BEGIN', 'COMMIT']);
   expect(f.custodyDeadlines).toEqual([stockUntil, stockUntil]);
 
@@ -619,10 +639,11 @@ test.each([
   // The direct row did not settle identity. Reopen the parent, retained rank
   // and general identity proof together on a single repeatable-read snapshot.
   expect(f.stockOpenings.slice(1)).toEqual([
-    'stock_book_rank_opening_v1',
-    'stock_book_rank_opening_v1',
+    'stock_book_rank_opening_v2',
+    'stock_book_rank_opening_v2',
     'semantic_identity_subject_scope_point_v1',
   ]);
+  expect(f.shapeReuse).toEqual([false, true, true]);
   expect(f.snapshots).toEqual(['BEGIN', 'COMMIT', 'BEGIN', 'COMMIT']);
   f[change]();
   await expect(pending.finish(unused)).rejects.toMatchObject({ code: 'search_restart_required' });

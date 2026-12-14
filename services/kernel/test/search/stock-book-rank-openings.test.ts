@@ -159,8 +159,11 @@ test('returning Book visitors each require live final permission and never borro
       });
     const answers = Promise.allSettled([visit('leader'), visit('allowed'), visit('revoked')]);
     await unblock();
-    const refused = { status: 'rejected', reason: expect.objectContaining({ code: 'search_restart_required' }) };
-    const delivered = { status: 'fulfilled', value: 'last' };
+    const refused = {
+      status: 'rejected',
+      reason: expect.objectContaining({ code: 'search_restart_required' }),
+    } as const;
+    const delivered = { status: 'fulfilled', value: 'last' } as const;
     expect(await answers).toEqual(
       fail
         ? [refused, refused, refused]

@@ -718,6 +718,34 @@ async function exerciseMixedCoverage(
       observation,
       changedHome,
     );
+    // The ACK reader limits the ordered keys before fetching full receipts.
+    // A settled home zero cannot conceal a later pending home.
+    const pendingHomes = async (limit: number) =>
+      (await q('SELECT * FROM semantic.public_filter_effective_homes($1,$2,NULL,$3)', registration, parent, limit))
+        .rows;
+    const currentHomes = async () =>
+      (
+        await q(
+          `SELECT * FROM search.public_filter_coverage_home
+        WHERE partition_no=0 AND registration=$1 AND behind ORDER BY source_home`,
+          registration,
+        )
+      ).rows;
+    const later = await currentHomes();
+    assert.equal(later.length, 1);
+    assert.deepEqual(await pendingHomes(1), later);
+    await q('SAVEPOINT two_pending_homes');
+    await q(
+      `UPDATE search.public_filter_coverage_home
+      SET behind=true,relevant_position=acknowledged_position+1 WHERE (partition_no,registration,source_home)=(0,$1,0)`,
+      registration,
+    );
+    const both = await currentHomes();
+    assert.equal(both.length, 2);
+    assert.deepEqual(await pendingHomes(1), both.slice(0, 1));
+    assert.deepEqual(await pendingHomes(2), both);
+    await q('ROLLBACK TO two_pending_homes');
+    await q('RELEASE two_pending_homes');
     if (population === 'home') {
       // A clean home zero can still locate a settled original after a different home advances.
       assert.deepEqual(await readMixedParent(null), originalParent);

@@ -553,7 +553,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     expect(preparation).not.toContain(contextPublicEvidence.sql);
     expect(preparation).not.toContain('access_permission_time_v1');
     // The paid opener commits a complete packet for all eight independently admitted originals.
-    expect(queries('stock_book_rank_opening_v1')).toHaveLength(0);
+    expect(queries('stock_book_rank_opening_v2')).toHaveLength(0);
     expect(queries('book_rank_first_parent_v2')).toHaveLength(0);
     expect(queries('stock_book_rank_disclosure_v1')).toHaveLength(0);
     expect(
@@ -654,7 +654,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       linkedCredits.add(token!);
     }
     expect(linkedCredits.size).toBe(5);
-    expect(queries('stock_book_rank_opening_v1')).toHaveLength(1);
+    expect(queries('stock_book_rank_opening_v2')).toHaveLength(1);
     expect(queries('stock_book_rank_disclosure_v1')).toHaveLength(1);
     const rankCheck = sql.mock.calls.indexOf(queries('stock_book_rank_disclosure_v1')[0]!);
     expect(sql.mock.calls.slice(rankCheck).map(nameOf)).toContain(bookGlobalPeerAccess);
@@ -726,6 +726,15 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     expect(fromLastReader.hits).toEqual(ordinaryLast.body.hits!);
     expect(fromLastReader.next).toBeNull();
     expect(queries('stock_book_rank_disclosure_v1').length).toBeGreaterThan(0);
+    expect(
+      queries('stock_book_rank_opening_v2')
+        .slice(-3)
+        .map(([query]: readonly unknown[]) =>
+          query && typeof query === 'object' && 'values' in query && Array.isArray(query.values)
+            ? query.values.at(-1)
+            : undefined,
+        ),
+    ).toEqual([true, true, true]);
     expect(await retainedRank()).toEqual(paid);
     sql.mockClear();
     const {
