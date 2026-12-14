@@ -29,7 +29,8 @@ initiator. Exact replay is immutable/no-effect; a conflicting outcome is refused
 an ACK. Observe the real record with `readErasureStatus(client, accountId)`, not an invented HTTP route; the value
 is `participants.semantic = { outcome: 'pending', retained: [] }` until actual acknowledgement.
 
-Before an account fence closes, the locator effect can register up to 16 consecutive roles from one source
+Before an account fence closes, the locator effect can register up to 16 consecutive roles (24 on a
+Subject birth's first page) from one source
 position for the same account in one account-home command. Every native inbox row keeps its original home,
 store, key, role and delivery position. The source checkpoint transaction reads the next 17 source keys in
 index order and advances only past the contiguous confirmed prefix. It emits the terminal event on exhaustion
@@ -37,6 +38,31 @@ or one continuation for the remaining work. A replay after a lost checkpoint reu
 A closed account fence processes one late role with its existing child and minimization receipts.
 
 ## Effect locators and terminal closure
+
+The delivery cursor belongs to the source partition and position. When a Subject birth in slot zero
+also emits Links or Subject Page dependency events, the relay opens the birth's locator barrier in the
+admission transaction. Each new companion transfers to that same delivery, preserving its own history
+receipt. Every role, including a late role or another account, still goes through its own receiving
+fence. A continuation naming a different position always runs independently. Failed enqueue leaves
+the barrier open and the checkpoint behind. A previously registered companion retains its own job.
+
+A reverse Subject Page update can finish in its original transaction. The relay can complete the
+coordinate receipt only for the exact work event with a same-epoch, same-position terminal event in
+slot one and a complete native delivery. Missing evidence leaves normal delivery in place. Replay
+rechecks those proofs. Direct enqueue has no admission decision to reuse.
+
+The committed log may contain a single canonical delivery, Link projection or Subject Page
+progress notice. After all deferred capture triggers have run, admission checks the exact event,
+epoch and committed position. It seeks the first locator by home and delivery position. With
+zero roles, no opened workflow and no existing page cursor, the completed coordinate receipt
+is the full terminal evidence. No empty page, continuation or new command position is needed.
+An existing role, including a minimized one, takes the ordinary delivery path. The check excludes
+mixed envelopes, actor events and every continuation. A later capture has its own native delivery
+position even when the original role belongs to an earlier source.
+
+An account-agent record can have separate actor and subject obligations. When the locked
+backlink is already unverified and has no receipt, advance the locator without a new identity
+mutation. Clearing a verified link still requires terminal capture and the worker wake.
 
 Close the per-account native fence **first**, retaining the exact native T. Then enumerate and handle copies
 located in another home by an effect. The fence and locator locks must serialize against the actual producing

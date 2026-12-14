@@ -190,6 +190,14 @@ erasure barrier, retire the outbox payload and insert the exact receiving proof.
 back effects to the copy savepoint and reschedules the same indexed key. A remaining key
 blocks the home proof. Source and Library allocations are independent of this native work.
 
+For a Link slot, History requires exactly the registered Semantic locator receipt. A direct
+delivery must complete from coordinates. A birth companion can transfer only to slot zero
+of the same home, epoch and position. Its own workflow barrier must be absent and the birth
+locator must have completed with a closed barrier. In both cases the original delivery must
+have a completed native cursor. Extra consumers, an unfinished relation publication or a
+lagging Links or Effects checkpoint still prevent minimization. Canonical announcements
+consume the native population counter and receive no Link payload.
+
 In `durable.ts`, the eight-table physical inspection's complete 148/8/12/11888 bound (including its controls and
 rollback slot) is reserved before checkout whenever it runs inside a Source frame. The mapping-only reservation is
 also charged before `minimizeHistoryWork` checks out its first connection. `receiving.ts` command-resource calls

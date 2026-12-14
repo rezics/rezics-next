@@ -51,6 +51,7 @@ import { registerRecordRetentionWork } from './retention-work.ts';
 import { registerIdentityScopedObservationWork } from './identity-scoped-observations.ts';
 import { providerReviewProjection, registerProviderReviewWork } from './provider-review-queue.ts';
 import {
+  createCanonicalGenerationSource,
   createCanonicalGenerationWakeEffect,
   resumeCanonicalGenerationDelivery,
   type EmptyCanonicalReceiver,
@@ -215,6 +216,7 @@ export function createSemanticWorkModule(
           { concurrency: relayConcurrencyForPool(context.pool), ...importCatalogueLinkRelayObservers(LINKS_CONSUMER) },
         );
       });
+      context.addService(() => createCanonicalGenerationSource(context.pool, coverEmpty).start());
     },
   };
 }

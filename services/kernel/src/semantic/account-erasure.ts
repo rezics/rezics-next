@@ -37,6 +37,7 @@ import {
 import type { Effect, EffectCoordinates } from '../events/effects.ts';
 import type { CloudEvent } from '../events/log.ts';
 import { recordSemanticSourceCommit, recordSemanticSourceDisposition } from './erasure-producer.ts';
+import { transferLocatorSources } from './erasure-locator-admission.ts';
 
 export const SEMANTIC_ERASURE_SCHEDULED = 'com.rezics.semantic.erasure.scheduled.v1';
 export { SEMANTIC_LOCATOR_ADVANCED, SEMANTIC_LOCATOR_SCHEDULED };
@@ -512,12 +513,14 @@ async function minimizePayload(
     await tx.query(`DELETE FROM semantic.account_agent_moved_link WHERE ${where}`, values);
   } else if (store === 'account_agent_subject') {
     const backlink = (
-      await tx.query<{ subject_id: string }>(
-        `SELECT subject_id FROM semantic.account_agent_subject WHERE ${where} FOR UPDATE`,
+      await tx.query<{ subject_id: string; verified: boolean; receipt_id: string | null }>(
+        `SELECT subject_id,verified,receipt_id FROM semantic.account_agent_subject WHERE ${where} FOR UPDATE`,
         values,
       )
     ).rows[0];
-    if (!backlink) return;
+    // The same record can have both subject and actor obligations. Retain the
+    // row lock and close each locator, without reopening an already cleared link.
+    if (!backlink || (!backlink.verified && backlink.receipt_id === null)) return;
     await admitIdentityTerminalCapture(tx, [backlink.subject_id]);
     await tx.query(`UPDATE semantic.account_agent_subject SET verified=false,receipt_id=NULL WHERE ${where}`, values);
     // The backlink trigger advances the source head. Its worker wake must commit with this mutation.
@@ -1300,5 +1303,5 @@ export function createSemanticLocatorEffect(pool: Pool): Effect {
       });
     },
   };
-  return { ...effect, coordinateInput: { types: [LINKS_CHANGED], run: effect.run } };
+  return { ...effect, coordinateInput: { types: [LINKS_CHANGED], run: effect.run }, transferLocatorSources };
 }

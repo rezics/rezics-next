@@ -465,7 +465,7 @@ export const erasureWorkModule: WorkModule = {
 
 /** Commit the locator batch before the relay enqueues any workflow. */
 export async function openLocatorWork(
-  pool: Pool,
+  pool: Pick<Pool, 'query'>,
   rows: readonly { workflow_id: string; effect: string }[],
 ): Promise<void> {
   await pool.query(

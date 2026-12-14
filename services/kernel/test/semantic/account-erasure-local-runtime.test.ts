@@ -493,12 +493,22 @@ test('native nonowner Zone editor records exact source roles and minimizes its p
     const deadline = Date.now() + 90_000;
     for (;;) {
       const completion = await f.db.admin.query(
-        `SELECT p.state,w.status FROM semantic.erasure_progress p
+        `SELECT p.state,w.status,EXISTS (
+           SELECT FROM dbos.operation_outputs o WHERE o.workflow_uuid=w.workflow_uuid
+            AND o.function_name='semantic.erasure.custody.step' AND o.error IS NULL
+            AND o.output::jsonb->'json'->>'state'='pending'
+            AND o.output::jsonb->'json'->>'reason' IN ('source-progress','producer-contract-unavailable')
+         ) AS observed_pending FROM semantic.erasure_progress p
         JOIN dbos.workflow_status w ON w.workflow_uuid=p.workflow_id
         WHERE p.route=$1 AND p.account_id=$2`,
         [routeOf(editor.accountId), editor.accountId],
       );
-      if (completion.rows[0]?.state === 'pending-shared-custody' && completion.rows[0]?.status === 'SUCCESS') break;
+      // The workflow must stay live until the receiving producers can close the
+      // shared copies. Require a persisted custody observation after local cleanup.
+      if (completion.rows[0]?.state === 'pending-shared-custody' && completion.rows[0]?.observed_pending) {
+        expect(completion.rows[0].status).toBe('PENDING');
+        break;
+      }
       if (Date.now() > deadline) throw new Error('Default nonowner-editor cleanup did not converge');
       await Bun.sleep(20);
     }

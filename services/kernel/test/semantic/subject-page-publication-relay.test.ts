@@ -6,6 +6,8 @@ import { createPool } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { noEffect, runCommand, type CommandEvent, type CommandTransaction } from '../../src/command/command.ts';
 import { projectBatch, type CloudEvent } from '../../src/events/log.ts';
+import { effectWorkflowId, registerEffects } from '../../src/events/effects.ts';
+import { openLocatorWork } from '../../src/access/erasure.ts';
 import type { Relay } from '../../src/events/relays.ts';
 import type { Access } from '../../src/request/access.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
@@ -274,6 +276,93 @@ function checkpointFault(pool: Pool) {
     count: () => failures,
   };
 }
+
+test('locator admission transfers only undispatched companions to a durable birth and honors an inline terminal receipt', async () => {
+  const { owner, subject } = await pair();
+  const home = partitionOf(routeOf(subject.id)!);
+  const ownerHome = partitionOf(routeOf(owner.id)!);
+  const locator = createSemanticLocatorEffect(db.pool);
+  const consumer = registerEffects([locator], db.pool);
+  const p = await ports();
+  await drainRelay(p.relay, home);
+  const notice = { type: SUBJECT_PAGE_WORK_COMMITTED, data: { partition: home, kind: 'delivery' } };
+  await runCommand(db.pool, { partition: home, clock }, async () => ({ value: null, events: [notice] }));
+  await runCommand(db.pool, { partition: home, clock }, async () => ({ value: null, events: [notice, notice] }));
+  const source = await observed(home);
+  const destination = await observed(ownerHome);
+  const forward = source.find(e => e.type === dependencyType && e.subject === subject.id)!;
+  const reverse = destination.find(e => e.type === SUBJECT_PAGE_WORK_COMMITTED &&
+    (e.data as { kind: string }).kind === 'dependency')!;
+  const envelope = (partition: number, all: CloudEvent[], event: CloudEvent) => ({
+    partition, epoch: Number(event.source.split('.').at(-1)), position: BigInt(event.sequence),
+    events: all.filter(e => e.sequence === event.sequence),
+  });
+  const birth = envelope(home, source, forward);
+  const done = envelope(ownerHome, destination, reverse);
+  const empty = envelope(home, source, source.at(-3)!);
+  const mixed = envelope(home, source, source.at(-1)!);
+  expect(empty.events.map(e => e.type)).toEqual([notice.type]);
+  expect(mixed.events.map(e => e.type)).toEqual([notice.type, notice.type]);
+  const emptyId = effectWorkflowId(empty, 0, locator.name);
+  expect(birth.events[0]!.type).toBe('com.rezics.subject.created.v1');
+  const id = (seq: number) => effectWorkflowId(birth, seq, locator.name);
+  const sibling = id(birth.events.indexOf(forward));
+  const reverseId = effectWorkflowId(done, 0, locator.name);
+  const client = await db.pool.connect();
+  try {
+    await client.query('BEGIN');
+    const admitted = async () => {
+      let jobs: ReadonlySet<string> = new Set();
+      await consumer.admit!(client, [birth, done, empty, mixed], (ids) => { jobs = ids; });
+      return jobs;
+    };
+    await client.query('SAVEPOINT before_handoff');
+    const closed = await admitted();
+    expect(closed.has(id(0))).toBe(false);
+    expect(closed.has(sibling)).toBe(true);
+    expect(closed.has(reverseId)).toBe(true);
+    expect(closed.has(emptyId)).toBe(true);
+    expect(closed.has(effectWorkflowId(mixed, 0, locator.name))).toBe(false);
+    expect(closed.has(effectWorkflowId(mixed, 1, locator.name))).toBe(false);
+    expect(await admitted()).toEqual(closed);
+    const receipts = async () => (await client.query(
+      `SELECT h.workflow_id,h.state,h.coordinate_only,w.state AS barrier
+       FROM core.history_event_consumer h LEFT JOIN access.erasure_locator_work w USING(workflow_id)
+       WHERE h.workflow_id=ANY($1::text[])`, [[id(0), sibling, reverseId]])).rows;
+    expect(await receipts()).toEqual(expect.arrayContaining([
+      { workflow_id: id(0), state: 'open', coordinate_only: false, barrier: 'open' },
+      { workflow_id: sibling, state: 'transferred', coordinate_only: false, barrier: null },
+      { workflow_id: reverseId, state: 'completed', coordinate_only: true, barrier: null },
+    ]));
+    await client.query('ROLLBACK TO before_handoff');
+    expect(await receipts()).toEqual([]);
+    // The same notice can have a locator, an unfinished cursor or an earlier
+    // dispatch. No event kind proves that a projection carries zero roles.
+    const moved = await client.query(
+      'UPDATE semantic.erasure_locator SET delivery_position=$3 WHERE partition_no=$1 AND delivery_position=$2',
+      [home, birth.position, empty.position]);
+    expect(moved.rowCount).toBeGreaterThan(0);
+    expect((await admitted()).has(emptyId)).toBe(false);
+    await client.query('ROLLBACK TO before_handoff');
+    await client.query('INSERT INTO semantic.erasure_delivery(partition_no,source_position,complete) VALUES ($1,$2,false)',
+      [home, empty.position]);
+    expect((await admitted()).has(emptyId)).toBe(false);
+    await client.query('ROLLBACK TO before_handoff');
+    await openLocatorWork(client, [{ workflow_id: emptyId, effect: locator.name }]);
+    expect((await admitted()).has(emptyId)).toBe(false);
+    await client.query('ROLLBACK TO before_handoff');
+    await openLocatorWork(client, [{ workflow_id: sibling, effect: locator.name }]);
+    await client.query('UPDATE semantic.erasure_delivery SET complete=false WHERE partition_no=$1 AND source_position=$2',
+      [ownerHome, done.position]);
+    const retry = await admitted();
+    expect(retry.has(sibling)).toBe(false);
+    expect(retry.has(reverseId)).toBe(false);
+    expect(await receipts()).toContainEqual({ workflow_id: sibling, state: 'open', coordinate_only: false, barrier: 'open' });
+  } finally {
+    await client.query('ROLLBACK');
+    client.release();
+  }
+}, 60_000);
 
 test('durable Relay delivers dependency and original-time owner changes with restart replay and late membership', async () => {
   at(1);

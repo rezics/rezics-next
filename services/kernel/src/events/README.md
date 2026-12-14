@@ -91,8 +91,16 @@ Every later change must provide a fresh durable wake. After the batch's owner ho
 exact open receipts as coordinate-only, in groups of at most 128. Only a successful commit authorizes the
 relay to omit those workflows on this dispatch. A failed proof rolls the transaction back. Replay looks
 again, and direct enqueue has no such evidence. No owner admission, dedicated queue, erasure locator,
-identity original or payload-bearing continuation qualifies. Semantic checks the indexed unannounced
-canonical homes and, independently, the installation frontier, unfinished homes and dirty originals.
+identity original or payload-bearing continuation qualifies. Identity bootstrap checks the installation
+frontier, unfinished homes and dirty originals. Canonical generation delivery uses the native population
+index directly. Only startup pagination subscribes to a canonical continuation.
+
+The Semantic locator has a separate [source delivery rule](../semantic/account-erasure-contract.md#effect-locators-and-terminal-closure).
+One position can have several subscribed slots. The owner can transfer a new companion only to the
+same position's durable locator barrier, close an already delivered reverse page with native proof,
+or certify an empty projection after all native role triggers have committed.
+Each history receipt keeps its own slot. The relay intersects returned IDs with the registered owner's
+batch of at most 128 slots and discards that decision on rollback. An older barrier keeps its workflow.
 
 ## Shared-history erasure
 
