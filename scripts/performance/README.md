@@ -24,8 +24,11 @@ Run shared, eight dedicated to Search, eight again, then shared. Leave bearer an
 Restore the sealed database, then let the ordinary worker publish fresh one-shard indexes under a
 new prefix. Wait for the named Book proof, an active unfenced Subject job and current consumer
 checkpoints before capturing the reference. On two consecutive `current-proof` waits with the same settled
-Subject generation, attempt the [explicit recovery](../../services/kernel/scripts/book-recovery.ts) once
-inside the original six minutes. Record the attempt and require a fresh passive check. A setup failure
+Subject generation, request [explicit recovery](../../services/kernel/scripts/book-recovery.ts) once
+inside the original six minutes. Recovery may try the same original up to four times within its
+15-second deadline when a current proof is unavailable. Release the connection between attempts
+and stop on changed evidence, publication or the first repair handoff. Record the recovery
+and require a fresh passive check. A setup failure
 issues no arrivals. Issue new credentials for the same ten accounts through
 ordinary Auth. Keep the submitted documents and command keys fixed. The two qualifying Books and four negative controls establish
 the expected order before the first query. Require the same evidence and Detail bytes on every restore.
