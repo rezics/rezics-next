@@ -252,7 +252,7 @@ const readRank = `WITH retained AS (
     a.erasure_revision::text AS "erasureRevision",coalesce(w.revision::text,'0') AS "writerRevision",
     CASE WHEN $13::jsonb IS NULL THEN NULL
       WHEN $12::boolean OR retained.original @> '{"scope":true}'::jsonb
-      THEN search.discovery_book_rank_registered_cut($4,$5,$6,$8)
+      THEN search.discovery_book_rank_registered_cut($4,$5,$6,$8,retained.original->'demand')
       ELSE search.discovery_book_rank_copy_cut($4,$5) END AS "currentCut"
   FROM retained JOIN search.book_rank_admission a ON a.singleton
   LEFT JOIN search.generation_publication_lock w ON w.physical_target=$4

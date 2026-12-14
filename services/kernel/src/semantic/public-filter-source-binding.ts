@@ -431,7 +431,7 @@ export type PublicFilterSourceBinding = Readonly<{
         bootstrap: PublicSourceBootstrap,
         attachedInputKeys: number,
       ): Readonly<
-        | { work: string; scoped: boolean; retryPendingRank?: true }
+        | { work: string; scoped: boolean; retryPendingRank?: true; terms?: readonly [number, number] }
         | { reason: PublicFilterConsumerUnavailable['reason'] }
       >;
     }>,
@@ -835,15 +835,20 @@ const scopedBookRankClaimKeys = DISCOVERY_BOOK_RANK_CLAIM_KEYS + DISCOVERY_BOOK_
 // An active Book attachment can spend the named proof before trying mixed coverage.
 const bookAttachPoints = 50;
 const bookAttachKeys = 70;
-function rankedBookPitClaim(scoped: boolean) {
+function rankedBookPitClaim(scoped: boolean, analyzed = false) {
   return {
-    name: scoped ? 'semantic_open_scoped_book_pit_claim_v3' : 'semantic_open_ranked_book_pit_claim_v2',
+    name: analyzed
+      ? 'semantic_open_analyzed_book_pit_claim_v1'
+      : scoped
+        ? 'semantic_open_scoped_book_pit_claim_v3'
+        : 'semantic_open_ranked_book_pit_claim_v2',
     text: `/* semantic.native-keyed:${scoped ? scopedBookRankClaimPoints : bookRankClaimPoints}:${scoped ? scopedBookRankClaimKeys : DISCOVERY_BOOK_RANK_CLAIM_KEYS}:1 */
-      SELECT * FROM search.open_ranked_book_pit_claim($1,$2,$3,$4,$5,$6,$7,${scoped})`,
+      SELECT * FROM search.open_ranked_book_pit_claim($1,$2,$3,$4,$5,$6,$7,${scoped}${analyzed ? ',$8::jsonb' : ''})`,
   };
 }
 export const openRankedBookPitClaim = rankedBookPitClaim(false);
 export const openScopedBookPitClaim = rankedBookPitClaim(true);
+const analyzedBookPitClaim = rankedBookPitClaim(true, true);
 export type NativePublicFilterPreparation =
   | (Extract<PublicSourceBootstrapResult, { status: 'begun' }> & {
       enrollmentAdvanced?: true;
@@ -1503,11 +1508,12 @@ export function createNativePublicFilterSourceBinding(
     consumer: PublicFilterConsumer,
     work: string | undefined,
     scoped: boolean,
+    demand?: string,
   ) {
     const {
       rows: [owner],
     } = await db.query<RankedBookPitOwner | { consumer: null; cut: null }>({
-      ...(scoped ? openScopedBookPitClaim : openRankedBookPitClaim),
+      ...(demand ? analyzedBookPitClaim : scoped ? openScopedBookPitClaim : openRankedBookPitClaim),
       values: [
         registration,
         id,
@@ -1516,6 +1522,7 @@ export function createNativePublicFilterSourceBinding(
         ports.search.encodeConsumer(consumer),
         consumer.incarnation,
         work ?? null,
+        ...(demand ? [demand] : []),
       ],
     });
     if (!owner) return { unopened: false as const };
@@ -3805,19 +3812,27 @@ export function createNativePublicFilterSourceBinding(
               return { status: 'rank_unavailable' as const, reason: admission.reason, cost };
             }
             const rankCost = { ...cost };
-            const rank = await qualifyRankedBookOpen(
-              db,
-              cost,
-              row.registration,
-              attempt,
-              result.bootstrap.consumer,
-              admission.work,
-              admission.scoped,
-            );
+            const demand =
+              admission.scoped && admission.terms
+                ? JSON.stringify([...admission.terms, createHash('sha256').update(bytes).digest('hex')])
+                : undefined;
+            const qualify = (store: CommandTransaction, meter: BindingCost) =>
+              qualifyRankedBookOpen(
+                store,
+                meter,
+                row.registration,
+                attempt,
+                result.bootstrap.consumer,
+                admission.work,
+                admission.scoped,
+                demand,
+              );
+            const rank = await qualify(db, cost);
+            const deadline = context.deadline;
             const rankedOpen = rank.unopened
               ? { rankedOwner: rank.rankedOwner }
               : rank.rankPending && admission.scoped && admission.retryPendingRank
-                ? { retry: () => fresh.unopened(admission.work, 'scoped') }
+                ? { retry: () => run({ deadline }, async (cost, store) => ({ ...(await qualify(store, cost)), cost })) }
                 : undefined;
             if (!rankedOpen) {
               await db.query('ROLLBACK');

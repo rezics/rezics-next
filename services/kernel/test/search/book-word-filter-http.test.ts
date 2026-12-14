@@ -78,7 +78,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
   let finalCommitClient: Client | undefined;
   let lostFinalCommit = false;
   const retainedFinal = 'semantic_privacy_discovery_named_book_retained_final_v1';
-  const retainedWindowCompletion = 'search_page_completeStableRetainedBookFirstWindow_v2';
+  const retainedWindowCompletion = 'search_page_completeStableRetainedBookFirstWindow_v3';
   let pauseFinal: { reached: PromiseWithResolvers<void>; released: PromiseWithResolvers<void> } | undefined;
   let changedKeyword: string | undefined;
   let changedContentFingerprint = false;
@@ -777,7 +777,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     expect(queries(retainedWindowCompletion)).toHaveLength(1);
     expect(queries('search_page_completeFirstWindow_1_v1')).toHaveLength(0);
     expect(queries('search_page_sealStableBook_1_v9')).toHaveLength(0);
-    expect(queries('search_discovery_book_rank_delta_v6')).toHaveLength(1);
+    expect(queries('search_discovery_book_rank_delta_scoped_v3')).toHaveLength(1);
     const movedRankNext = page(await send(1, movedRank.next!), predecessor.generation);
     expect(movedRankNext.hits).toEqual(first.hits.slice(1));
     expect(movedRankNext.next).toBeNull();
@@ -895,6 +895,50 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     expect(restarted.body.code).toBe('search_restart_required');
     exactHits(page(await send(10), selected.generation).hits, ordered);
 
+    // One real birth has the same tag and enough words, but its entire multilingual
+    // text supplies too few distinct non-ASCII terms. The first PIT crosses intent,
+    // then a separate visitor opens while that same unrefreshed write is pending.
+    await fixture.renewCredential('editor', 60_000);
+    const earlierPit = native.barrier({
+      phase: 'request',
+      method: 'POST',
+      path: `/_rezics_book_pit/${selected.index}?index_uuid=${selected.uuid}&keep_alive_ms=300000`,
+    });
+    const pendingBulk = native.barrier({
+      phase: 'request',
+      method: 'POST',
+      path: '/_bulk?refresh=false&require_alias=true&wait_for_active_shards=all',
+    });
+    const crossing = send(1);
+    let disjointId: string;
+    try {
+      await reach(earlierPit.reached, 'The first visitor never reached its physical PIT', 2_000);
+      disjointId = (await writeBook('Tokyo harbour 東京', tag.id, 100_002)).id;
+      await reach(pendingBulk.reached, 'The Book birth never reached the ordinary bulk', 15_000);
+      const { rows } = await fixture.inspect(
+        `SELECT book_rank_filter->'terms'->1 AS non_ascii,
+            search.book_rank_filter_excludes(book_rank_previous_filter) AS no_prior
+          FROM search.discovery_copy
+          WHERE prefix=$1 AND generation=$2 AND kind='schema:Book' AND source_id=$3 AND NOT settled`,
+        [prefix, selected.generation, disjointId],
+      );
+      expect(rows).toEqual([{ non_ascii: 1, no_prior: true }]);
+      earlierPit.release();
+      const crossed = page(await crossing, selected.generation);
+      exactHits(crossed.hits, ordered.slice(0, 1));
+      expect(crossed.next).toEqual(expect.any(String));
+      const pending = page(await send(1), selected.generation);
+      exactHits(pending.hits, ordered.slice(0, 1));
+      expect(pending.next).toEqual(expect.any(String));
+      exactHits(page(await send(1, pending.next!), selected.generation).hits, ordered.slice(1));
+    } finally {
+      earlierPit.release();
+      pendingBulk.release();
+      await crossing;
+    }
+    await until('Unrelated birth did not become visible', 30_000, async () =>
+      (await visibleOn(selected.index, [disjointId])) === 1 ? true : undefined,
+    );
     const beforeCreate = page(await send(1), selected.generation);
     exactHits(beforeCreate.hits, ordered.slice(0, 1));
     expect(beforeCreate.next).toEqual(expect.any(String));

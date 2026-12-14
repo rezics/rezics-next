@@ -2524,6 +2524,40 @@ locator before returning the authenticated cursor. Erasure admission and the phy
 lock cover adoption through commit. The saved window has its own expiry and can outlive the original
 grant. Native retained-copy erasure and the expiry worker scrub the same segments and observation.
 
+### Pending Book publications and fresh ranks
+
+For a named Book request the writer and reader can sometimes prove that a copy with
+the requested tag and word range still cannot match. The [term bounds](book-rank-terms.ts)
+count distinct terms produced by the installed `search_text` analyzer. One count covers
+ASCII-only tokens and the other covers all remaining tokens. These are properties of
+native tokens after analysis. A script label on the original text cannot supply this evidence.
+
+The ordinary single-Book birth relay analyzes every name, alias and description together,
+in parallel with the existing sort and listing reads. A missing required facet already
+excludes the copy. The term proof is optional for inputs outside 64 values or 4 KiB of JSON,
+empty analysis, historical copies and other writer paths. The reader uses only mandatory
+AND terms in the published Book grammar. Repetition creates no extra obligation. The
+reader retains up to 128 physical-target and operand digests with their counts. A cold
+operand uses one metered analysis request after the target's analysis settings and
+`copy_to` roster qualify. Rank and FINAL recheck that contract on their physical observations.
+
+If the required count in either class exceeds what **both** the previous and proposed
+images could supply, neither image can match. For example, a Book about Tokyo with
+several English names and the single bigram 東京 cannot meet the three distinct
+bigrams of 海風航誌. A matching alias or description contributes its own terms.
+Two unrelated single-term English names can still collide. Unknown prior images and
+malformed bounds cannot prove shortage.
+
+The [indexed pending proof and fixed history](../../db/search/migrations/20261214153901_qualify_book_rank_term_bounds.sql)
+use the same upper bounds. The opening claim binds the reader's two counts to the exact
+canonical capture and carries the same demand through PIT retention, delta checks,
+enrolled first-page borrowers and FINAL. Each lane retains at most four pairs of bounds.
+Each pair uses two 13-bit fields for counts up to 4096 and an unknown value of 4097.
+A changed allocation, missing interval, matching intermediate image or unproven withdrawal
+still blocks an opening. The engine executes the full original query and scores on the fresh
+PIT. The proof never selects a past reader, changes the corpus for scoring, settles a write,
+or waives current Source, Access, expiry, erasure or continuation checks.
+
 ### Complete Book continuations
 
 [Discovery](discovery-query.md#request-ordering-and-currentness) fixes membership and score order

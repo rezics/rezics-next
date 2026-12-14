@@ -30,11 +30,14 @@ WITH input(prefix,physical,index_uuid,generation,ceiling) AS (
 ), candidates AS MATERIALIZED (
   SELECT CASE WHEN request_capture IS NULL THEN search.book_rank_registered_predicate(consumer)
     ELSE (SELECT rank_predicate FROM semantic.discovery_book_view_shape(request_capture,true)) END AS filter,
-    (current->'scope'='true'::jsonb) IS TRUE AS scoped FROM scope
+    (current->'scope'='true'::jsonb) IS TRUE AS scoped,current->'demand' AS demand FROM scope
   WHERE same_writer AND original IS DISTINCT FROM current
 ), changed AS MATERIALIZED (
   SELECT copy.route,copy.source_id::text AS id,copy.position::text AS version,copy.deleted,
-    CASE WHEN copy.settled THEN search.book_rank_filter_excludes(copy.book_rank_filter,candidates.filter)
+    CASE WHEN candidates.demand IS NOT NULL AND (
+        search.book_rank_term_capacity(copy.prior,copy.book_rank_filter,0)<(candidates.demand->>0)::int OR
+        search.book_rank_term_capacity(copy.prior,copy.book_rank_filter,1)<(candidates.demand->>1)::int) THEN true
+      WHEN copy.settled THEN search.book_rank_filter_excludes(copy.book_rank_filter,candidates.filter)
       WHEN candidates.scoped THEN search.book_rank_filter_excludes(copy.book_rank_filter,candidates.filter)
         AND search.book_rank_filter_excludes(copy.book_rank_previous_filter,candidates.filter)
       ELSE search.book_rank_filter_excludes(copy.book_rank_filter)
@@ -42,7 +45,8 @@ WITH input(prefix,physical,index_uuid,generation,ceiling) AS (
   FROM (SELECT * FROM lanes WHERE (SELECT count(*) FROM lanes)=4) lane
   CROSS JOIN candidates CROSS JOIN input i
   CROSS JOIN LATERAL (
-    SELECT c.route,c.source_id,c.position,c.deleted,c.settled,c.book_rank_filter,c.book_rank_previous_filter
+    SELECT c.route,c.source_id,c.position,c.deleted,c.settled,c.book_rank_filter,c.book_rank_previous_filter,
+      CASE WHEN c.settled THEN c.book_rank_filter ELSE c.book_rank_previous_filter END AS prior
     FROM search.discovery_copy c
     WHERE (c.prefix,c.generation,(c.route/16)%4)=(i.prefix,i.generation,lane.lane)
       AND c.kind='schema:Book' AND c.book_rank_revision>lane.since

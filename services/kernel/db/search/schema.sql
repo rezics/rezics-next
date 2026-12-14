@@ -510,10 +510,10 @@ $_$;
 
 
 --
--- Name: book_rank_pending_candidates(text, bigint, search.book_rank_keyword_multirange, numrange); Type: FUNCTION; Schema: search; Owner: -
+-- Name: book_rank_pending_candidates(text, bigint, search.book_rank_keyword_multirange, numrange, jsonb); Type: FUNCTION; Schema: search; Owner: -
 --
 
-CREATE FUNCTION search.book_rank_pending_candidates(prefix text, generation bigint, keywords search.book_rank_keyword_multirange, words numrange) RETURNS TABLE(previous_filter jsonb, planned_filter jsonb)
+CREATE FUNCTION search.book_rank_pending_candidates(prefix text, generation bigint, keywords search.book_rank_keyword_multirange, words numrange, terms jsonb) RETURNS TABLE(previous_filter jsonb, planned_filter jsonb)
     LANGUAGE sql STABLE ROWS 3
     SET enable_seqscan TO 'off'
     SET enable_bitmapscan TO 'off'
@@ -525,6 +525,8 @@ WHERE (c.prefix,c.generation,c.kind)=($1,$2,'schema:Book')
   AND NOT (search.book_rank_filter_excludes(c.book_rank_previous_filter) AND search.book_rank_filter_excludes(c.book_rank_filter))
   AND range_merge(search.book_rank_keyword_bounds(c.book_rank_previous_filter),search.book_rank_keyword_bounds(c.book_rank_filter)) && $3
   AND range_merge(search.book_rank_word_bounds(c.book_rank_previous_filter),search.book_rank_word_bounds(c.book_rank_filter)) && $4
+  AND search.book_rank_term_capacity(c.book_rank_previous_filter,c.book_rank_filter,0)>=coalesce(($5->>0)::integer,0)
+  AND search.book_rank_term_capacity(c.book_rank_previous_filter,c.book_rank_filter,1)>=coalesce(($5->>1)::integer,0)
 LIMIT 3
 $_$;
 
@@ -552,6 +554,49 @@ FROM native CROSS JOIN LATERAL semantic.discovery_book_view_shape(
   CASE WHEN capture->>0='object' AND jsonb_typeof(capture->1)='array' THEN capture::text END, true
 ) shape
 $$;
+
+
+--
+-- Name: book_rank_term_bound(jsonb, integer); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.book_rank_term_bound(value jsonb, axis integer) RETURNS integer
+    LANGUAGE sql IMMUTABLE PARALLEL SAFE
+    AS $_$
+  SELECT CASE WHEN search.book_rank_filter_excludes($1) THEN 0
+    WHEN jsonb_typeof($1->'terms')='array' AND ($1->'terms'->2) IS NULL
+      AND jsonb_typeof($1->'terms'->0)='number' AND ($1->'terms'->>0) ~ '^(0|[1-9][0-9]{0,3})$'
+      AND jsonb_typeof($1->'terms'->1)='number' AND ($1->'terms'->>1) ~ '^(0|[1-9][0-9]{0,3})$'
+    THEN CASE WHEN ($1->'terms'->>0)::int+($1->'terms'->>1)::int BETWEEN 1 AND 4096
+      THEN ($1->'terms'->>$2)::int ELSE 4097 END
+    ELSE 4097 END
+$_$;
+
+
+--
+-- Name: book_rank_term_capacity(jsonb, jsonb, integer); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.book_rank_term_capacity(prior jsonb, planned jsonb, axis integer) RETURNS integer
+    LANGUAGE sql IMMUTABLE PARALLEL SAFE
+    AS $_$
+  SELECT greatest(search.book_rank_term_bound($1,$3),search.book_rank_term_bound($2,$3))
+$_$;
+
+
+--
+-- Name: book_rank_term_demand_valid(jsonb, text); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.book_rank_term_demand_valid(demand jsonb, request_capture text) RETURNS boolean
+    LANGUAGE sql IMMUTABLE PARALLEL SAFE
+    AS $_$
+  SELECT CASE WHEN jsonb_typeof($1)='array' AND $1->3 IS NULL
+    AND jsonb_typeof($1->0)='number' AND ($1->>0) ~ '^(0|[1-9][0-9]{0,3})$'
+    AND jsonb_typeof($1->1)='number' AND ($1->>1) ~ '^(0|[1-9][0-9]{0,3})$'
+    AND $1->>2=encode(sha256(convert_to($2,'UTF8')),'hex')
+  THEN ($1->>0)::integer+($1->>1)::integer BETWEEN 1 AND 4096 ELSE false END
+$_$;
 
 
 --
@@ -1046,7 +1091,9 @@ CREATE FUNCTION search.discovery_book_pit_open_excludes(target text, consumer te
 WITH comparable AS MATERIALIZED (
   SELECT CASE WHEN $5::text IS NULL THEN search.book_rank_registered_predicate($2)
     ELSE (SELECT shape.rank_predicate FROM semantic.discovery_book_view_shape($5, true) shape) END AS predicate
-  WHERE $3->>'allocation'=$4->>'allocation' AND $3->>'lineage'=$4->>'lineage'
+  WHERE ($3->'demand') IS NOT DISTINCT FROM ($4->'demand')
+    AND ($3->'demand' IS NULL OR search.book_rank_term_demand_valid($3->'demand',$5))
+    AND $3->>'allocation'=$4->>'allocation' AND $3->>'lineage'=$4->>'lineage'
     AND jsonb_array_length($3->'lanes')=4 AND jsonb_array_length($4->'lanes')=4
 ), operands AS MATERIALIZED (
   SELECT (SELECT range_agg(search.book_rank_keyword_range(tag::uuid,tag::uuid,'[]'))
@@ -1074,11 +1121,12 @@ SELECT EXISTS (
       a.book_rank_tip=l.through AND l.since>=a.book_rank_floor AND l.since<l.through
       AND (SELECT min(e.previous_tip)=l.since AND max(e.tip)=l.through
         AND bool_and((e.next_from IS NULL OR e.tip=e.next_from) AND e.previous_tip<e.tip
-          AND (NOT (e.previous_keywords && o.keywords AND e.previous_words && o.words)) IS TRUE
-          AND (NOT (e.planned_keywords && o.keywords AND e.planned_words && o.words)) IS TRUE)
+          AND (((NOT (e.previous_keywords && o.keywords AND e.previous_words && o.words)) IS TRUE
+            AND (NOT (e.planned_keywords && o.keywords AND e.planned_words && o.words)) IS TRUE)
+            OR (e.capacity%8192<($3#>>'{demand,0}')::integer OR e.capacity/8192<($3#>>'{demand,1}')::integer) IS TRUE))
         FROM (
-          SELECT h.*,lag(h.previous_tip) OVER (ORDER BY h.tip DESC) AS next_from
-          FROM unnest(a.book_rank_history) h WHERE h.tip>l.since
+          SELECT h.*,a.book_rank_term_history[h.ordinality] AS capacity,lag(h.previous_tip) OVER (ORDER BY h.tip DESC) AS next_from
+          FROM unnest(a.book_rank_history) WITH ORDINALITY h WHERE h.tip>l.since
         ) e) IS TRUE
     )) IS NOT TRUE
   )
@@ -1151,10 +1199,10 @@ $_$;
 
 
 --
--- Name: discovery_book_rank_registered_cut(text, text, text, text); Type: FUNCTION; Schema: search; Owner: -
+-- Name: discovery_book_rank_registered_cut(text, text, text, text, jsonb); Type: FUNCTION; Schema: search; Owner: -
 --
 
-CREATE FUNCTION search.discovery_book_rank_registered_cut(target text, index_uuid text, consumer text, request_capture text) RETURNS jsonb
+CREATE FUNCTION search.discovery_book_rank_registered_cut(target text, index_uuid text, consumer text, request_capture text, demand jsonb DEFAULT NULL::jsonb) RETURNS jsonb
     LANGUAGE sql STABLE
     AS $_$
 WITH name(parts) AS (SELECT regexp_match($1,'^(.+)discovery-g([1-9][0-9]*)$')),
@@ -1188,7 +1236,7 @@ allocation AS MATERIALIZED (
   ) w WHERE s.predicate IS NOT NULL
 ), candidates AS MATERIALIZED (
   SELECT c.* FROM operands s
-  CROSS JOIN LATERAL search.book_rank_pending_candidates(s.prefix,s.generation,s.keywords,s.words) c
+  CROSS JOIN LATERAL search.book_rank_pending_candidates(s.prefix,s.generation,s.keywords,s.words,$5) c
   WHERE s.keywords IS NOT NULL
 ), classifiable AS MATERIALIZED (
   SELECT predicate FROM operands
@@ -1198,14 +1246,16 @@ SELECT jsonb_build_object('allocation',a.incarnation::text,'lineage',a.lineage,'
     SELECT jsonb_agg(coalesce(l.book_rank_tip,0)::text ORDER BY lane.number)
     FROM generate_series(0,3) lane(number)
     LEFT JOIN search.public_filter_repair_authority l ON (l.physical_target,l.lane)=($1,lane.number)
-  )) || CASE WHEN s.prefix IS NOT NULL THEN '{"scope":true}'::jsonb ELSE '{}'::jsonb END
+  )) || CASE WHEN $5 IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('demand',$5) END
+     || CASE WHEN $5 IS NOT NULL OR s.prefix IS NOT NULL THEN '{"scope":true}'::jsonb ELSE '{}'::jsonb END
 FROM allocation a LEFT JOIN scope s USING(prefix,generation)
-WHERE s.prefix IS NULL OR EXISTS (
+WHERE ($5 IS NULL OR search.book_rank_term_demand_valid($5,$4))
+  AND (s.prefix IS NULL OR EXISTS (
   SELECT FROM classifiable r WHERE NOT EXISTS (
     SELECT FROM candidates c WHERE (search.book_rank_filter_excludes(c.previous_filter,r.predicate)
       AND search.book_rank_filter_excludes(c.planned_filter,r.predicate)) IS NOT TRUE
   )
-)
+))
 $_$;
 
 
@@ -1933,10 +1983,10 @@ END $$;
 
 
 --
--- Name: open_ranked_book_pit_claim(text, uuid, text, bigint, text, text, text, boolean); Type: FUNCTION; Schema: search; Owner: -
+-- Name: open_ranked_book_pit_claim(text, uuid, text, bigint, text, text, text, boolean, jsonb); Type: FUNCTION; Schema: search; Owner: -
 --
 
-CREATE FUNCTION search.open_ranked_book_pit_claim(text, uuid, text, bigint, text, text, text, boolean) RETURNS TABLE(consumer text, cut jsonb)
+CREATE FUNCTION search.open_ranked_book_pit_claim(text, uuid, text, bigint, text, text, text, boolean, jsonb DEFAULT NULL::jsonb) RETURNS TABLE(consumer text, cut jsonb)
     LANGUAGE sql
     AS $_$
 WITH eligible AS MATERIALIZED (
@@ -1956,11 +2006,11 @@ WITH eligible AS MATERIALIZED (
       r.physical_target,t.incarnation,r.id,b.read_definition,b.coverage_publication))
   FOR UPDATE OF c
 ), qualified AS MATERIALIZED (
-  SELECT *,CASE WHEN $8 THEN search.discovery_book_rank_registered_cut(physical_target,incarnation,consumer,book_request_capture)
+  SELECT *,CASE WHEN $8 THEN search.discovery_book_rank_registered_cut(physical_target,incarnation,consumer,book_request_capture,$9)
       ELSE search.discovery_book_rank_copy_cut(physical_target,incarnation) END AS cut FROM eligible
   WHERE deadline>floor(extract(epoch FROM clock_timestamp())*1000)::bigint
 ), opened AS (
-  UPDATE search.public_filter_pit_claim c SET state='opening',consumer_work=coalesce($7::text,c.consumer_work)
+  UPDATE search.public_filter_pit_claim c SET state='opening',book_rank_term_demand=q.cut->'demand',consumer_work=coalesce($7::text,c.consumer_work)
   FROM qualified q
   WHERE (c.partition_no,c.registration,c.bootstrap)=(0,$1,q.bootstrap) AND c.state='new' AND q.cut IS NOT NULL
   RETURNING q.consumer,q.cut
@@ -2657,12 +2707,14 @@ CREATE FUNCTION search.record_discovery_book_rank(target text, home integer, pre
     LANGUAGE sql
     AS $_$
   INSERT INTO search.public_filter_repair_authority AS a
-    (physical_target,lane,revision,book_rank_tip,book_rank_history)
+    (physical_target,lane,revision,book_rank_tip,book_rank_history,book_rank_term_history)
   VALUES ($1,$2%4,1,1,ARRAY[ROW(0,1,
     search.book_rank_keyword_bounds($3),search.book_rank_word_bounds($3),
-    search.book_rank_keyword_bounds($4),search.book_rank_word_bounds($4))::search.book_rank_transition])
+    search.book_rank_keyword_bounds($4),search.book_rank_word_bounds($4))::search.book_rank_transition],
+    ARRAY[search.book_rank_term_capacity($3,$4,0)+8192*search.book_rank_term_capacity($3,$4,1)])
   ON CONFLICT (physical_target,lane) DO UPDATE SET
     revision=a.revision+1,book_rank_tip=a.revision+1,
+    book_rank_term_history=excluded.book_rank_term_history||a.book_rank_term_history[1:3],
     book_rank_history=ARRAY[ROW(a.book_rank_tip,a.revision+1,
       (excluded.book_rank_history[1]).previous_keywords,(excluded.book_rank_history[1]).previous_words,
       (excluded.book_rank_history[1]).planned_keywords,(excluded.book_rank_history[1]).planned_words
@@ -3207,7 +3259,7 @@ BEGIN
   ), ranked AS MATERIALIZED (
     SELECT r.*,CASE
       WHEN r.book_rank_copy_cut->'scope'='true'::jsonb
-        THEN search.discovery_book_rank_registered_cut(input.physical,input.incarnation,r.consumer,r.retained_capture)
+        THEN search.discovery_book_rank_registered_cut(input.physical,input.incarnation,r.consumer,r.retained_capture,r.book_rank_copy_cut->'demand')
       WHEN r.book_rank_copy_cut IS NOT NULL THEN (SELECT cut FROM current_book_rank)
     END AS current_rank
     FROM registered r CROSS JOIN input
@@ -3215,7 +3267,7 @@ BEGIN
     SELECT r.*,CASE WHEN r.allow_rank_history AND r.book_rank_copy_cut IS NOT NULL
         AND r.book_rank_copy_cut IS DISTINCT FROM r.current_rank
       THEN CASE WHEN r.book_rank_copy_cut->'scope'='true'::jsonb THEN r.current_rank
-        ELSE search.discovery_book_rank_registered_cut(input.physical,input.incarnation,r.consumer,r.retained_capture) END
+        ELSE search.discovery_book_rank_registered_cut(input.physical,input.incarnation,r.consumer,r.retained_capture,r.book_rank_copy_cut->'demand') END
     END AS terminal_rank
     FROM ranked r CROSS JOIN input
   ), qualified AS MATERIALIZED (
@@ -3270,6 +3322,7 @@ BEGIN
       consumer_work=CASE WHEN i.adoption IS NULL THEN coalesce(i.retained_work,c.consumer_work) END
     FROM input,qualified i LEFT JOIN book_handoff a USING(partition_no,bootstrap),semantic.public_filter_bootstrap b
     WHERE (c.partition_no,c.registration,c.bootstrap)=(i.partition_no,i.registration,i.bootstrap)
+      AND c.book_rank_term_demand IS NOT DISTINCT FROM i.book_rank_copy_cut->'demand'
       AND c.state='opening' AND c.consumer_work IS NOT NULL AND c.deadline>input.now_ms
       AND CASE WHEN i.adoption IS NOT NULL THEN a.bootstrap IS NOT NULL AND i.previous_work=c.consumer_work
         ELSE (i.previous_work IS NULL AND i.retained_work IS NULL)
@@ -4928,6 +4981,7 @@ CREATE TABLE search.public_filter_pit_claim (
     member_until bigint,
     home_published_at bigint,
     home_release_head bigint,
+    book_rank_term_demand jsonb,
     CONSTRAINT public_filter_pit_claim_consumer_work_check CHECK ((octet_length(consumer_work) <= 1048576)),
     CONSTRAINT public_filter_pit_claim_home_view_check CHECK ((((home_published_at IS NULL) AND (home_release_head IS NULL)) OR ((home_published_at IS NOT NULL) AND (home_release_head IS NOT NULL) AND (home_published_at > 0) AND (home_release_head > 0) AND (home_published_at < deadline)))),
     CONSTRAINT public_filter_pit_claim_member_until_check CHECK ((member_until > 0)),
@@ -5009,8 +5063,10 @@ CREATE TABLE search.public_filter_repair_authority (
     book_rank_floor bigint DEFAULT 0 NOT NULL,
     book_rank_tip bigint DEFAULT 0 NOT NULL,
     book_rank_history search.book_rank_transition[] DEFAULT '{}'::search.book_rank_transition[] NOT NULL,
+    book_rank_term_history integer[] DEFAULT '{}'::integer[] NOT NULL,
     CONSTRAINT public_filter_repair_authority_book_rank_floor_check CHECK (((book_rank_floor >= 0) AND (book_rank_floor <= revision))),
     CONSTRAINT public_filter_repair_authority_book_rank_history_check CHECK ((cardinality(book_rank_history) <= 4)),
+    CONSTRAINT public_filter_repair_authority_book_rank_term_history_check CHECK ((cardinality(book_rank_term_history) <= 4)),
     CONSTRAINT public_filter_repair_authority_book_rank_tip_check CHECK (((book_rank_tip >= book_rank_floor) AND (book_rank_tip <= revision))),
     CONSTRAINT public_filter_repair_authority_lane_check CHECK (((lane >= 0) AND (lane <= 3))),
     CONSTRAINT public_filter_repair_authority_revision_check CHECK ((revision >= 0)),
@@ -6413,7 +6469,7 @@ CREATE UNIQUE INDEX book_rank_grant_open_target ON search.book_rank_grant USING 
 -- Name: discovery_book_rank_unproved_intent; Type: INDEX; Schema: search; Owner: -
 --
 
-CREATE INDEX discovery_book_rank_unproved_intent ON search.discovery_copy USING gist (prefix, generation, range_merge(search.book_rank_keyword_bounds(book_rank_previous_filter), search.book_rank_keyword_bounds(book_rank_filter)), range_merge(search.book_rank_word_bounds(book_rank_previous_filter), search.book_rank_word_bounds(book_rank_filter))) WHERE ((kind = 'schema:Book'::text) AND (NOT settled) AND (NOT (search.book_rank_filter_excludes(book_rank_previous_filter) AND search.book_rank_filter_excludes(book_rank_filter))));
+CREATE INDEX discovery_book_rank_unproved_intent ON search.discovery_copy USING gist (prefix, generation, range_merge(search.book_rank_keyword_bounds(book_rank_previous_filter), search.book_rank_keyword_bounds(book_rank_filter)), range_merge(search.book_rank_word_bounds(book_rank_previous_filter), search.book_rank_word_bounds(book_rank_filter)), search.book_rank_term_capacity(book_rank_previous_filter, book_rank_filter, 0), search.book_rank_term_capacity(book_rank_previous_filter, book_rank_filter, 1)) WHERE ((kind = 'schema:Book'::text) AND (NOT settled) AND (NOT (search.book_rank_filter_excludes(book_rank_previous_filter) AND search.book_rank_filter_excludes(book_rank_filter))));
 
 
 --

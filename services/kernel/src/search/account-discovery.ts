@@ -19,7 +19,8 @@ import {
   type BookBirthDisposition,
   type BookBirthWrite,
 } from './discovery-book-dispatch.ts';
-import { discoveryBookRankFilter } from './discovery-book-rank-filter.ts';
+import { discoveryBookRankFilter, type BookRankFilter } from './discovery-book-rank-filter.ts';
+import { indexedBookTerms } from './book-rank-terms.ts';
 import { isDeepStrictEqual } from 'node:util';
 import type { Pool, PoolClient } from 'pg';
 import { withConnection, discardConnection } from '../database/pool.ts';
@@ -870,6 +871,7 @@ export function createDiscoveryProjection(options: {
   const metadataProducers = options.metadataProducers ?? {};
   let metadataPopulationOwners: Promise<ReadonlySet<string>> | undefined;
   let documentMapping: Promise<void> | undefined;
+  const preparedRank = new WeakMap<AnyDiscoveryIndexAction, BookRankFilter>();
   const accounts = registry.get('account');
   if (accounts.owner !== 'accounts') throw new TypeError('Account source is required');
   const subject = registry.entries.find((entry) => entry.owner === 'semantic');
@@ -893,6 +895,7 @@ export function createDiscoveryProjection(options: {
     chunk: readonly DiscoveryKey[],
     atLeast: bigint,
     ordinaryBookBirth = false,
+    boundBirth = false,
   ): Promise<DiscoveryIndexAction[]> {
     await checkDocumentMapping();
     const index = discoveryIndexName(target.prefix, target.generation);
@@ -951,7 +954,17 @@ export function createDiscoveryProjection(options: {
       const listingIds = keyedSnapshot.subjects
         .filter((row) => row.visibility === 'visible' && row.redirect === null)
         .map(({ id }) => id);
-      const [counts, prepared] = await Promise.allSettled([
+      const raw = discoveryDocumentActions(registry, { owner, snapshot: keyedSnapshot }, chunk, new Map());
+      const original = boundBirth && raw.length === 1 ? raw[0] : undefined;
+      const originalBook =
+        search.bookRankTerms &&
+        original?.op === 'index' &&
+        original.document.owner === 'semantic' &&
+        original.document.kind === 'schema:Book'
+          ? original.document
+          : undefined;
+      const rank = originalBook && discoveryBookRankFilter(originalBook);
+      const [counts, prepared, terms] = await Promise.allSettled([
         Promise.resolve().then(async () => {
           const values = new Map<string, number>();
           if (listingIds.length === 0) return values;
@@ -963,18 +976,19 @@ export function createDiscoveryProjection(options: {
           }
           return values;
         }),
-        Promise.resolve().then(() =>
-          prepareBoundedSortKeys(
-            search,
-            index,
-            discoveryDocumentActions(registry, { owner, snapshot: keyedSnapshot }, chunk, new Map()),
-          ),
-        ),
+        Promise.resolve().then(() => prepareBoundedSortKeys(search, index, raw)),
+        // A known empty dimension already proves exclusion for every such view.
+        originalBook && rank && rank.keywords?.length !== 0 && rank.wordCount?.length !== 0
+          ? indexedBookTerms(search, target, originalBook)
+          : undefined,
       ]);
-      // Drain both independent reads before returning. Keep the count at its existing position
+      // Drain all independent reads before returning. Keep the count at its existing position
       // in the serialized document so a replay prepares the same body and fingerprint.
       if (counts.status === 'rejected') throw counts.reason;
       if (prepared.status === 'rejected') throw prepared.reason;
+      if (terms.status === 'rejected') throw terms.reason;
+      if (rank && prepared.value.length === 1)
+        preparedRank.set(prepared.value[0]!, terms.value ? { ...rank, terms: terms.value } : rank);
       for (const action of prepared.value) {
         if (action.op === 'index' && action.document.owner === 'semantic')
           action.document.public_collection_count = counts.value.get(action.document.id) ?? 0;
@@ -1056,7 +1070,7 @@ export function createDiscoveryProjection(options: {
             action.document.owner === 'semantic' &&
             action.document.kind === key.kind &&
             action.document.id === key.id && {
-              bookRankFilter: discoveryBookRankFilter(action.document),
+              bookRankFilter: preparedRank.get(action) ?? discoveryBookRankFilter(action.document),
               ...(births?.has(key.id) && { bookBirth: true as const }),
             }),
         });
@@ -1201,7 +1215,11 @@ export function createDiscoveryProjection(options: {
           const result = await custody.admission.dispatch({
             action,
             body,
-            intent: { key, position: action.version, rankFilter: discoveryBookRankFilter(action.document) },
+            intent: {
+              key,
+              position: action.version,
+              rankFilter: preparedRank.get(action) ?? discoveryBookRankFilter(action.document),
+            },
             async retain(client, index, freshAttempt) {
               retained = freshAttempt
                 ? [{ action, key, bookWriteAttempt: freshAttempt }]
@@ -1301,7 +1319,10 @@ export function createDiscoveryProjection(options: {
       const owned = keys.filter((key) => key.owner === owner);
       const limit = owner === 'accounts' ? 100 : SEMANTIC_PROJECTION_CHUNK;
       for (let offset = 0; offset < owned.length; offset += limit) {
-        const actions = await prepareChunk(partition, owner, owned.slice(offset, offset + limit), atLeast, !!admission);
+        const chunk = owned.slice(offset, offset + limit);
+        const boundBirth =
+          !repair && chunk.length === 1 && chunk[0]!.kind === 'schema:Book' && births?.has(chunk[0]!.id) === true;
+        const actions = await prepareChunk(partition, owner, chunk, atLeast, !!admission, boundBirth);
         if (!actions.length) admission?.skip();
         if (
           actions.some((action) => discoveryPartition(parseDiscoveryDocumentKey(registry, action.id).id) !== partition)

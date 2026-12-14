@@ -79,6 +79,7 @@ export { subjectConsumer } from './consumer-name.ts';
 function runnerSearch(search: OpenSearch, signal: AbortSignal): OpenSearch {
   const combined = (requestSignal?: AbortSignal) => (requestSignal ? AbortSignal.any([signal, requestSignal]) : signal);
   return {
+    ...(search.bookRankTerms && { bookRankTerms: true }),
     request<T>(
       method: 'GET' | 'PUT' | 'POST' | 'DELETE' | 'HEAD',
       path: string,

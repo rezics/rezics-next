@@ -1,4 +1,5 @@
 import type { SubjectDocument } from './document.ts';
+import type { BookTermCounts } from './book-rank-terms.ts';
 import { MAX_RELATION_FACET_VALUES } from './source.ts';
 
 const keywords = 'schema:keywords';
@@ -7,6 +8,7 @@ const tagId = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 /** A missing dimension cannot prove exclusion. An empty dimension has no indexed values. */
 export type BookRankFilter = Readonly<{
+  terms?: BookTermCounts;
   keywords: readonly string[] | null;
   wordCount: readonly [number, number] | readonly [] | null;
 }>;
