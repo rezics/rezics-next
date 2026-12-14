@@ -190,6 +190,16 @@ test('a reply page rechecks its off-page ancestors and exact buyer evidence befo
           statement === chain.sql && parameters[chain.params.indexOf('include_body')] === true,
       );
       expect(openings.map((row) => row.parameters[chain.params.indexOf('id')])).toEqual([revisionId]);
+      // Each half opens the Thread and reopens it across author erasure. The
+      // fully authorized interval must also close it without a third point read.
+      expect(
+        listing.records.filter(
+          ({ statement, parameters }) =>
+            statement === chain.sql &&
+            parameters[chain.params.indexOf('kind')] === 'thread_post' &&
+            parameters[chain.params.indexOf('id')] === openingId,
+        ),
+      ).toHaveLength(4);
       // Hydration can authorize the same pair independently. Bind each page
       // decision to the reopened metadata and its own connection.
       const decisions = [revisionsRead[1]!, revisionsRead[4]!].map((metadata, index) => {
@@ -260,7 +270,7 @@ test('a reply page rechecks its off-page ancestors and exact buyer evidence befo
     }
     // Neither a new revision nor withdrawn eligibility may return an old
     // document or its personal controls under the original reply key.
-    for (const change of ['member deletion', 'guest deletion', 'member denial', 'member edit']) {
+    for (const change of ['member deletion', 'guest deletion', 'member denial', 'member edit', 'thread denial']) {
       const signed = change !== 'guest deletion';
       const replacement = fromPlainText('Replacement reply');
       const separate = await world.createThread(world.mainBoardId, 'Withdraw while reading');
@@ -270,7 +280,8 @@ test('a reply page rechecks its off-page ancestors and exact buyer evidence befo
         { body: fromPlainText('Temporary reply'), subjectIds: [], licence: 'CC0-1.0' },
       );
       const observation = observeSql(pool);
-      const paused = observation.hold({ statement: counts.sql }, 'after');
+      // Revoke the Thread after selection but before the new interval snapshot.
+      const paused = observation.hold({ statement: change === 'thread denial' ? revisions.sql : counts.sql }, 'after');
       const pending = world.call('GET', `/v1/threads/${separate.threadId}/reading-page`, signed ? member : {});
       try {
         await Promise.race([
@@ -279,7 +290,9 @@ test('a reply page rechecks its off-page ancestors and exact buyer evidence befo
             throw new Error('The page completed before the count read');
           }),
         ]);
-        if (change === 'member denial')
+        if (change === 'thread denial')
+          await seedResourceDenial(pool, routeOf(post.id)!, separate.threadId, world.other.accountId, ['thread:read']);
+        else if (change === 'member denial')
           await seedResourceDenial(pool, routeOf(post.id)!, post.id, world.other.accountId, ['post:read']);
         else if (change === 'member edit')
           await world.command(
@@ -294,8 +307,8 @@ test('a reply page rechecks its off-page ancestors and exact buyer evidence befo
         await observation.close();
       }
       const withdrawn = await pending;
-      expect(withdrawn.response.status, withdrawn.text).toBe(503);
-      expect(withdrawn.value?.code).toBe('dependency_unavailable');
+      expect(withdrawn.response.status, withdrawn.text).toBe(change === 'thread denial' ? 404 : 503);
+      if (change !== 'thread denial') expect(withdrawn.value?.code).toBe('dependency_unavailable');
       expect(withdrawn.value).not.toHaveProperty('replies');
       expect(withdrawn.text).not.toContain('Temporary reply');
       expect(withdrawn.text).not.toContain(post.id);

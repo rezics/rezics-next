@@ -5244,10 +5244,11 @@ authentication fence and epoch. Reopen the Thread and verify Realm, access and c
 An ineligible ancestor blocks dependents. Any failed required read stops disclosure. Purchases cannot
 grant ancestors or Threads. Keep individual checks for signed lists, delegation and other compositions.
 
-Before and after hydration independently check erasure, policy and Thread bound to actor, cursor and size.
-Close the Thread after Posts. Allow one disclosure per round only for a fully visible published interval
-in identical raw order without refill, citation or intervening enrichment. Keep initial survivor checks
-for delegation, barriers, sparse or extended intervals and standalone lists.
+Check erasure, policy and Thread before and after hydration. In each round a direct member's
+complete first interval can close the Thread in its Post snapshot. Require the exact uncited
+opening, chain, publication place and both home epochs. Decide every Post, check the Thread
+before loading bytes, then confirm the Realm. Require full raw order without refill or enrichment.
+Otherwise keep the separate close. Delegation, barriers and standalone lists retain survivor checks.
 
 Within a direct member request retain up to 21 decoded unrestricted published discussion documents
 without citations. After fresh authorization match chain, revision, epoch and [SHA-256](../../db/content/schema.sql).
@@ -5276,16 +5277,15 @@ run separately.
 
 ### Cost: mounted thread reading page
 
-- Touches: two `prepareThreadPostPage` calls each select and confirm the Thread with fresh evidence. This
-  invokes four native thread disclosures before nested watch, erasure, slow-mode and action work. A published
+- Two `prepareThreadPostPage` calls each select and confirm the Thread with fresh evidence. A published
   interval reads at most 100 distinct Post metadata keys across at most 33 ancestry batches per observation,
   plus one thread probe and one head batch. Charge the initial metadata check, the disclosure snapshot and
   retained recheck independently when present. Authorize Posts and ancestors, confirm the Realm and
   batch missing bodies once per phase. For eligible direct members charge one viewer-home snapshot
   (partition and account) and one [Access decision](../access/README.md#read-decisions-prepare)
   over at most 100 Posts per phase. An unchanged, uncited signed opening with 20 unrestricted
-  replies uses two decisions including the opening, zero Commerce probes, one opening body across
-  four Thread and two erasure observations and one batch of 20 reply bodies. A full continuation
+  replies uses two decisions including the opening, no Commerce probes, one opening body,
+  four point reopens across two erasure checks and one batch of 20 reply bodies. A full continuation
   loads its own opening and 20 replies. Charge fallback metadata, exact reads and buyer facts.
   Count Accounts, Semantic/citations, watch, slow-mode, action and reaction reads on their own homes.
   Charge one activity selection and at most two confirmations of one Thread and policy under the same

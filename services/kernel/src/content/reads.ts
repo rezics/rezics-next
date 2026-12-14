@@ -1896,6 +1896,8 @@ export async function readRealmRecentActionEvidence(
  * selected Post still needs a separate buyer decision on both fresh reads. */
 type OpeningEntry = {
   read?: (beforeEnrichment: boolean) => Promise<Anchored<PostEntry | null>>;
+  // Original identities only. Never carry a permission result into the interval.
+  source?: Readonly<{ epoch: number; realmEpoch: number | undefined; witness: string }>;
 };
 type OpeningCheck = { row: Row; beforeEnrichment: boolean; buyer?: AccessCheck; allowed: boolean };
 
@@ -2285,6 +2287,29 @@ async function disclose(
     );
   retainCurrent?.((qualify) => finish(qualify));
   const first = initial?.posts[0];
+  if (
+    openingEntry &&
+    threadDetail &&
+    publication &&
+    disclosed.value &&
+    'firstPost' in disclosed.value &&
+    readCitationDisclosure(disclosed.value) === 'absent' &&
+    context.actor.kind === 'account' &&
+    context.actor.requestedBy === null &&
+    readingPagePlans.getStore()?.context === context &&
+    !dependencies.disclosureBarrier &&
+    !dependencies.pageDisclosureBarrier &&
+    initial?.posts.length === 1 &&
+    first?.id === initial.thread.first_post_id &&
+    first?.parent_id === null &&
+    observed.anchor.epoch === disclosed.anchor.epoch
+  ) {
+    openingEntry.source = {
+      epoch: observed.anchor.epoch,
+      realmEpoch: publication.anchors[0]?.epoch,
+      witness: fingerprint(initial)!,
+    };
+  }
   if (
     openingEntry &&
     disclosed.value &&
@@ -3521,6 +3546,7 @@ async function publishedPostPage(
   threadId: string,
   keys: readonly Key[],
   owner: 'reading-page' | 'list',
+  opening?: OpeningEntry['source'],
 ) {
   if (keys.length < 2 || keys.length > publishedPageLimit || context.work) return null;
   const ids = keys.map(({ id }) => id);
@@ -3533,6 +3559,16 @@ async function publishedPostPage(
   const thread = source.get(ids[0]!)!.thread;
   const publication = await observeThreadPublication(dependencies, thread, context);
   if (!publication) return null;
+  // The ordinary Thread check can close this exact interval when the original
+  // opening is also one of its unrestricted Posts. The publication place is
+  // part of the fingerprint. A move on either home requires the ordinary close.
+  const sameOpening =
+    opening &&
+    observed.anchor.epoch === opening.epoch &&
+    publication.anchors[0]?.epoch === opening.realmEpoch &&
+    ids[0] === thread.first_post_id &&
+    witnesses.get(ids[0]!) === opening.witness;
+  let closingAnchor: AnchoredPosition | undefined;
   if (
     'authorRealmId' in context &&
     context.authorRealmId !== undefined &&
@@ -3624,10 +3660,14 @@ async function publishedPostPage(
             return chain && fingerprint(chain) === witnesses.get(id) ? [chain] : [];
           });
           const evaluate = (check: AccessCheck) => measureHistory('access_check', () => check(client, time));
-          if (!chains.length || !(await evaluate(root))) return [];
+          const closeTogether = initial && sameOpening && pageDecisions && chains.length === ids.length;
+          if (!chains.length || (!closeTogether && !(await evaluate(root)))) return [];
           const passed = pageDecisions
             ? await authorizePublishedPosts(client, context.actor, pageDecisions, chains, time)
             : [];
+          // Check the Thread and containing Realm after the Post set, before
+          // loading any document. A partial interval cannot supply this close.
+          if (closeTogether && !(await evaluate(root))) return [];
           if (!pageDecisions) {
             const checkPosts = async () => {
               const allowed = new Map<string, boolean>();
@@ -3688,6 +3728,8 @@ async function publishedPostPage(
         });
         if (current.anchor.epoch !== observed.anchor.epoch || !current.value.length || !(await publication.recheck()))
           return [];
+        if (initial && sameOpening && pageDecisions && current.value.length === ids.length)
+          closingAnchor = current.anchor;
         const result: PostEntry[] = [];
         for (const entry of current.value) {
           const currentEntry = await readableCitation(dependencies, context, entry);
@@ -3701,7 +3743,7 @@ async function publishedPostPage(
     });
   const entries = await read(ids, true);
   const retained = entries.map(({ id }) => id);
-  return { entries, finish: () => read(retained, false) };
+  return { entries, closingAnchor, finish: () => read(retained, false) };
 }
 
 type PostPageEnrichment = (entries: readonly PostEntry[]) => Promise<void>;
@@ -3748,7 +3790,7 @@ async function preparePostSelection(
     ...root,
     posts: (beforeFinal?: PostPageEnrichment) =>
       withPostListing(dependencies.pool, () =>
-        list(dependencies, threadId, context, cursor, limit, root, finishRoot, owner, beforeFinal, openingEntry.read),
+        list(dependencies, threadId, context, cursor, limit, root, finishRoot, owner, beforeFinal, openingEntry),
       ),
   };
 }
@@ -3763,8 +3805,9 @@ async function list(
   finishRoot: Parameters<RetainContentRead<ThreadView>>[0],
   owner: 'reading-page' | 'list',
   beforeFinal?: PostPageEnrichment,
-  readOpening?: OpeningEntry['read'],
+  openingEntry?: OpeningEntry,
 ): Promise<Page<PostEntry>> {
+  const readOpening = openingEntry?.read;
   const clock = dependencies.clock;
   const binding = threadPostsCursorBinding(threadId, context.actor);
   let after: Key | null = null;
@@ -3784,6 +3827,7 @@ async function list(
   const entries: PostEntry[] = [];
   const finishEntries: (() => Promise<readonly PostEntry[]>)[] = [];
   let completeWindow: readonly PostEntry[] | undefined;
+  let completeAnchor: AnchoredPosition | undefined;
   let closeOpening: OpeningEntry['read'];
   const selectedKeys: Key[] = [];
   let scanned = 0;
@@ -3818,7 +3862,14 @@ async function list(
       root.value.kind === 'discussion' &&
       root.value.visibility === 'published' &&
       root.value.availability === 'available'
-        ? await publishedPostPage(dependencies, context, threadId, keys, owner)
+        ? await publishedPostPage(
+            dependencies,
+            context,
+            threadId,
+            keys,
+            owner,
+            !after && !beforeFinal && (!more || keys.length === limit) ? openingEntry?.source : undefined,
+          )
         : null;
     if (batch) {
       selectedKeys.push(...keys);
@@ -3826,9 +3877,8 @@ async function list(
       scanned += keys.length;
       entries.push(...batch.entries);
       // One complete published interval has no later candidates, enrichment
-      // or externally resolved citations inside this observation. Keep the
-      // Thread close below. The composer independently selects and discloses
-      // every target again after its personal, media and activity reads.
+      // or external citation reads. The composer independently selects and
+      // discloses every target after its personal, media and activity reads.
       if (
         owner === 'reading-page' &&
         readingPagePlans.getStore() &&
@@ -3846,6 +3896,7 @@ async function list(
         )
       ) {
         completeWindow = batch.entries;
+        completeAnchor = batch.closingAnchor;
         break;
       }
       finishEntries.push(batch.finish);
@@ -3893,7 +3944,9 @@ async function list(
   const currentEntries: PostEntry[] = completeWindow ? [...completeWindow] : [];
   for (const finish of finishEntries) currentEntries.push(...(await finish()));
   let anchor: AnchoredPosition;
-  if (closeOpening) {
+  if (completeAnchor) {
+    anchor = completeAnchor;
+  } else if (closeOpening) {
     // Also closes the ordinary root. Losing it conceals the entire page.
     const final = await closeOpening(false);
     if (final.value) currentEntries.push(final.value);
