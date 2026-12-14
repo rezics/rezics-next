@@ -2910,12 +2910,26 @@ The observation stays inside the serializable command and is repeated on retries
 forwarding to another home. Each statement and filter retains its own source revision, suppression,
 authorization and erasure roles. A replay must preserve the receiving transactions already recorded.
 
-The [initial Links receiver](initial-link-page.ts) can combine 2–32 ready holders
-of one direct target. Each ordinary grant has one new Global, named relation and no
-other Links duty. The first committed holder closes the set of started copy commands.
-Each command already owns a grant, has released its source read and has a bounded
-command deadline. No grant waits for a future arrival. A failed holder cannot lend
-its proof. Isolated births pay the ordinary holder and inverse commands.
+The [initial Links receiver](initial-link-page.ts) can combine 2–32 births
+with one direct target. Each source has one new Global, named relation and no
+other Links duty. Under the shared Links and Page lifecycle, an ordered discovery
+grant can write the inverse set before the holders. Its [native claims](links-claim-initial-inverse.sql)
+require the immediate next position at each active home, all three original
+event payloads, current compact assertions, direct identities, original commits
+and every newly installed inverse with the target transaction ID. A missing
+proof rolls back the set. Only the target commits. Each ordinary `in:` receipt
+survives restart until its own Links checkpoint passes the original.
+
+Discovery acknowledges zero such sources. Each still owes its holder command
+and the check for a concurrent target rename. Ordered delivery recognizes the
+inverse receipt even when the Page checkpoint has already advanced. A withdrawn
+source or a newer version retains its existing copy gate and tombstone order.
+No projection result substitutes for current read authorization or disclosure.
+
+When holders run first, the first committed holder closes the set of started
+copy commands. Each command already owns a grant, has released its source read
+and has a bounded deadline. No grant waits for a future arrival. A failed
+holder cannot lend its proof. Isolated births pay the ordinary two commands.
 
 The receiver [reopens each holder](links-initial-holders.sql) at its active source
 epoch and ordered checkpoint, with the exact outbound transaction, native commit
@@ -2932,9 +2946,11 @@ still-present holder. Each Links checkpoint retires only its own pages.
 When both relays share lifecycle, the same target command can install the
 [matching Page dependency](subject-pages-slices.md#partition-local-dependency-delivery).
 For N eligible origins this costs N holder originals plus one target original.
+Target-first delivery also pays one bounded claim statement with point reads per
+source, one receipt per inverse, and ordinary holder recovery and key checks.
 Independent Page confirmation still runs. [Native coverage](../../test/semantic/links.test.ts)
-compares four isolated and four overlapping births, and checks restart and partial
-acknowledgement of a twelve-holder target commit.
+includes an altered payload, a lost result before eight holders, separate
+Page cuts, partial acknowledgement and a rename between installations.
 
 ### Adopted contribution evidence
 

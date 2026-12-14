@@ -451,7 +451,10 @@ async function applyChangesAtHome(
         if (!(await receiverReady.run(tx, { receiver: partition, subjects }))?.ready)
           throw new RelationPublicationSourceUnavailableError();
         const current = (await readLinkTargetNames(tx, [direct.id])).get(direct.id);
-        if (current?.type !== direct.type || labelOrderKey(current.labels) !== direct.order)
+        if (
+          !current ||
+          ('order' in direct && (current.type !== direct.type || labelOrderKey(current.labels) !== direct.order))
+        )
           throw new RelationPublicationSourceUnavailableError();
       }
       const heads = direct
@@ -505,10 +508,11 @@ async function applyChangesAtHome(
               filter_value: change.filterValue,
             })),
         });
-      if (direct?.dependencies.length) {
+      const dependencies = direct && ('claim' in direct ? await direct.claim(tx, transactionId) : direct.dependencies);
+      if (dependencies?.length) {
         // Never close a copy command as a role-free Page command. A changed
         // owner keeps its independent repair and original-time evidence.
-        const result = await applySubjectPageDependencyPage(tx, direct.dependencies, { unchangedOwnersOnly: true });
+        const result = await applySubjectPageDependencyPage(tx, dependencies, { unchangedOwnersOnly: true });
         if (result.outbox.length) throw new RelationPublicationSourceUnavailableError();
       }
       return {
@@ -1458,21 +1462,25 @@ export function linkProjection(
 ): Relay {
   const unaffected = (envelopes: readonly Envelope[]) =>
     linksUnaffected(envelopes) && !envelopes.some(mayHaveMinimizedRelationPublication);
-  const initial = initialLinkPage(pool, async (target, origins, dependencies) => {
-    const partition = partitionOf(routeOf(target.id)!);
-    const inbound = newestChanges(origins);
-    if (inbound.length !== origins.length || inbound.some((change) => change.subjectId !== target.id)) return false;
-    try {
-      await applyChangesAtHome(pool, partition, inbound, undefined, undefined, {
-        ...target,
-        dependencies: receivePageDependencies ? dependencies : [],
-      });
-      return true;
-    } catch (error) {
-      if (!(error instanceof RelationPublicationSourceUnavailableError)) throw error;
-      return false;
-    }
-  });
+  const initial = initialLinkPage(
+    pool,
+    async (target, origins, dependencies) => {
+      const partition = partitionOf(routeOf(target.id)!);
+      const inbound = newestChanges(origins);
+      if (inbound.length !== origins.length || inbound.some((change) => change.subjectId !== target.id)) return false;
+      try {
+        await applyChangesAtHome(pool, partition, inbound, undefined, undefined, {
+          ...target,
+          dependencies: receivePageDependencies ? dependencies : [],
+        });
+        return true;
+      } catch (error) {
+        if (!(error instanceof RelationPublicationSourceUnavailableError)) throw error;
+        return false;
+      }
+    },
+    receivePageDependencies,
+  );
   return {
     consumer: LINKS_CONSUMER,
     projectionPage: { unaffected, receive: initial.receive },

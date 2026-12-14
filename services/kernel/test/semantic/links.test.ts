@@ -685,3 +685,156 @@ test('overlapping ordered grants pair initial inverse and Page membership with i
     relays.resume();
   }
 }, 60_000);
+
+test('an ordered inverse page survives restart before any holder, without lending checkpoint or Page authority', async () => {
+  await relays.pause();
+  try {
+    await realAccess.renew('editor');
+    await admin.query("UPDATE access.account SET rate_tier='trusted' WHERE route=$1 AND account_id=$2", [
+      routeOf(accounts.editor),
+      accounts.editor,
+    ]);
+    const tag = await call('POST', '/v1/subjects', {
+      token: 'editor',
+      key: key(),
+      body: { type: 'skos:Concept', labels: { en: 'Before any holder' } },
+    });
+    expect(tag.response.status).toBe(201);
+    const target = tag.body.subject.id as string;
+    const receiver = partitionOf(routeOf(target)!);
+    const books = new Map<number, string>();
+    for (let i = 0; books.size < 8 && i < 24; i++) {
+      const { id } = await work(`Ordered ${i}`, {
+        'schema:keywords': [statement('schema:keywords', target)],
+        'schema:wordCount': [statement('schema:wordCount', { amount: '+19000', unit: '1' })],
+      });
+      const home = partitionOf(routeOf(id)!);
+      const { rows } = await admin.query('SELECT position::text FROM core.partition WHERE partition_no=$1', [home]);
+      if (home !== receiver && rows[0].position === '1') books.set(home, id);
+      else books.delete(home);
+    }
+    expect(books.size).toBe(8);
+    const homes = [...books.keys()];
+    const pages = createSubjectPagePublicationRelay({
+      pool,
+      clock: () => new Date(),
+      routeKey: new Uint8Array(32).fill(4),
+      access: realAccess.access({ actions: new Map([['subject:read', { anonymous: true }]]) }),
+    });
+    for (const [consumer, selected] of [
+      [LINKS_CONSUMER, homes],
+      [pages.consumer, homes.slice(0, 7)],
+    ] as const)
+      await admin.query(
+        'INSERT INTO core.consumer_checkpoint(partition_no,consumer) SELECT unnest($1::int[]),$2 ON CONFLICT DO NOTHING',
+        [selected, consumer],
+      );
+    const fresh = () => linkProjection(pool, undefined, { receivePageDependencies: true });
+    const offer = async (projection: ProjectionPage) =>
+      (
+        await settleChangePage(pool, [
+          {
+            consumer: LINKS_CONSUMER,
+            homes: homes.map((partition_no) => ({ partition_no, position: '1' })),
+            projection,
+          },
+        ])
+      ).get(LINKS_CONSUMER);
+    const position = async () =>
+      Number(
+        (await admin.query('SELECT position FROM core.partition WHERE partition_no=$1', [receiver])).rows[0].position,
+      );
+    const receipts = async () =>
+      (
+        await admin.query(
+          `SELECT count(*)::int AS n, count(DISTINCT l.recorded_transaction_id)::int AS commands,
+                count(*) FILTER (WHERE l.xmin=d.xmin AND l.xmin=r.xmin)::int AS paired
+         FROM semantic.ordinary_link_delivery r
+         JOIN semantic.erasure_source_commit c ON (c.partition_no,c.epoch,c.position,c.transaction_id)
+           =(r.receiver_partition,r.receiver_epoch,r.receiver_position,r.receiver_transaction_id)
+         JOIN semantic.inbound_link l ON (l.route,l.subject_id,l.recorded_transaction_id)
+           =($1,$2,c.transaction_id) AND l.route/16=r.receiver_partition
+         JOIN core.outbox e ON (e.partition_no,e.epoch,e.position,e.event_seq,e.id,e.subject)
+           =(r.partition_no,r.origin_epoch,r.origin_position,0,r.envelope_id,l.source_subject_id::text)
+         LEFT JOIN semantic.subject_page_owner_dependency d ON (d.route,d.owner_key,d.source_subject_id)
+           =(l.route,l.subject_id::text,l.source_subject_id) AND d.source_version=1 AND d.present
+         WHERE r.partition_no=ANY($3::integer[]) AND r.page_key='in:'||r.receiver_partition||':0' AND l.present`,
+          [routeOf(target), target, homes],
+        )
+      ).rows[0];
+    const before = await position();
+    const missed = fresh().projectionPage!;
+    // Same event IDs and a well-shaped change, but no longer the native payload.
+    await offer({
+      ...missed,
+      async receive(sources) {
+        const copy = structuredClone(sources);
+        const event = copy.get(homes.at(-1)!)![0]!.events[1]!;
+        (event.data as { changes: { order_key: string }[] }).changes[0]!.order_key = 'different';
+        return missed.receive!(copy);
+      },
+    });
+    expect(await position()).toBe(before);
+    expect(await inbound(target)).toEqual([]);
+    expect((await receipts()).n).toBe(0);
+
+    expect(await offer(fresh().projectionPage!)).toBeUndefined();
+    expect(await receipts()).toEqual({ n: 8, commands: 1, paired: 7 });
+    expect(await position()).toBe(before + 1);
+    expect(
+      (await admin.query('SELECT 1 FROM semantic.outbound_link WHERE subject_id=ANY($1)', [[...books.values()]])).rows,
+    ).toEqual([]);
+    expect(
+      (
+        await admin.query(
+          'SELECT 1 FROM core.consumer_checkpoint WHERE partition_no=ANY($1) AND consumer=ANY($2) AND position>0',
+          [homes, [LINKS_CONSUMER, pages.consumer]],
+        )
+      ).rows,
+    ).toEqual([]);
+    // Crash before any holder. Re-offer, advance Page first, then just one holder.
+    expect(await offer(fresh().projectionPage!)).toBeUndefined();
+    for (const home of homes) expect((await pages.run(home)).status).toBe('read');
+    expect(await position()).toBe(before + 2);
+    expect((await fresh().run(homes[0]!)).status).toBe('read');
+    expect(await receipts()).toEqual({ n: 7, commands: 1, paired: 6 });
+    const labels = { en: 'While holders are missing' };
+    const renamed = await kernel.handle(
+      new Request(`http://kernel.test/v1/subjects/${target}/terms`, {
+        method: 'PATCH',
+        headers: {
+          authorization: `Bearer ${realAccess.bearer('editor')}`,
+          'content-type': 'application/json',
+          'idempotency-key': key(),
+          'if-match': tag.response.headers.get('etag')!,
+        },
+        body: JSON.stringify({ labels }),
+      }),
+    );
+    expect(renamed.status).toBe(200);
+    const restarted = fresh();
+    expect((await restarted.run(receiver)).status).toBe('read');
+    const renamedPosition = await position();
+    for (const home of homes.slice(1)) expect((await restarted.run(home)).status).toBe('read');
+    expect((await receipts()).n).toBe(0);
+    expect(await position()).toBe(renamedPosition);
+    expect(
+      (
+        await admin.query(
+          'SELECT order_key FROM semantic.outbound_link WHERE subject_id=ANY($1) AND target_subject_id=$2 AND present',
+          [[...books.values()], target],
+        )
+      ).rows,
+    ).toEqual(homes.map(() => ({ order_key: labelOrderKey(labels) })));
+    expect(
+      (
+        await admin.query(
+          "SELECT value::int FROM semantic.inbound_link_count WHERE subject_id=$1 AND property='schema:keywords'",
+          [target],
+        )
+      ).rows,
+    ).toEqual([{ value: 8 }]);
+  } finally {
+    relays.resume();
+  }
+}, 60_000);
