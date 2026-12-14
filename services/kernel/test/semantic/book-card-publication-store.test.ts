@@ -682,3 +682,74 @@ test('native Book candidate content rechecks a discarded scalar even when the op
     await fixture.close();
   }
 });
+
+test('native Book Detail closes a single label before independently admitting its changed keyword', async () => {
+  const fixture = await createListPresentationFixture({ poolMax: 1 });
+  try {
+    const tag = await fixture.create('skos:Concept', {}, { en: 'Public topic' });
+    const book = await fixture.create(
+      'schema:Book',
+      {
+        'schema:keywords': tag,
+        'schema:wordCount': { amount: '+100001', unit: '1' },
+      },
+      { en: 'One native label' },
+    );
+    const read = (languages = 'zh-Hant,en') =>
+      fixture.call('GET', '/v1/subjects/' + book, undefined, 'anonymous', {
+        'accept-language': languages,
+      });
+    const stock = () =>
+      withQueryAccounting(
+        {
+          connection: (dispatch) => dispatch(),
+          query: (_sql, _parameters, dispatch) => dispatch(),
+        },
+        () => read(),
+      );
+    const before = await stock();
+    expect(before.status).toBe(200);
+    expect(before.body.summary.label).toEqual({ language: 'en', value: 'One native label' });
+    expect(before.body.related[tag].labels.en).toBe('Public topic');
+    const trace = observeSql(fixture.pool, true);
+    try {
+      expect(await read()).toEqual(before);
+      const checks = trace.records.filter(
+        ({ preparedName }) => preparedName === 'semantic_book_detail_display_points_v1',
+      );
+      expect(checks).toHaveLength(2);
+      expect(checks.map((row) => JSON.parse(String(row.parameters[0])).map((key: { id: string }) => key.id))).toEqual([
+        [book],
+        [tag],
+      ]);
+      expect(await read('fr')).toEqual(before);
+      const paused = trace.hold({ statement: checks[0]!.statement }, 'after');
+      const pending = read();
+      try {
+        await Promise.race([
+          paused.entered,
+          pending.then(() => {
+            throw new Error('Detail omitted independent Summary');
+          }),
+        ]);
+        const hidden = await fixture.db.admin.query(
+          "UPDATE semantic.subject SET visibility='hidden',security_revision=security_revision+1 WHERE (route,subject_id)=($1,$2)",
+          [routeOf(tag), tag],
+        );
+        expect(hidden.rowCount).toBe(1);
+      } finally {
+        paused.release();
+        await pending.catch(() => {});
+      }
+      const withdrawn = await pending;
+      expect(withdrawn.status).toBe(200);
+      expect(withdrawn).toEqual(await stock());
+      expect(withdrawn.body.subject.statements['schema:keywords']).toBeUndefined();
+      expect(withdrawn.body.related[tag]).toBeUndefined();
+    } finally {
+      await trace.close();
+    }
+  } finally {
+    await fixture.close();
+  }
+}, 180_000);

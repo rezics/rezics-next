@@ -2658,12 +2658,17 @@ eight Facts and eight present Global links in one snapshot. Access still verifie
 eligibility, native policy and database deadline on that observation. Ready peers keep their
 bounded group read. A new security revision, private reader or wider holder takes the full path.
 
-Summary and related labels use later independent snapshots. A cold Summary or an advanced home
-can prove its current label directly when no image slot, representative link or unresolved
-original language can affect selection. Published packets still require current lineage, release,
-home epochs, selected values, Access, media and source fences. A second statement discards the
-provisional result and restarts that observation under repeatable read with the original deadline.
-Redirects and newly selected editions need their own current decisions.
+Summary and related labels use later independent snapshots. For a native one-label Book,
+[each observation](book-detail-display.ts) may group up to four ready requests. Reopen live
+visibility, revision one, security zero, active home, release, label and absence of redirect,
+merge, image and representative link. Require at most eight Facts. Every caller supplies its
+own database deadline and Access decision. Only after Summary closes can its one related
+noncreative Subject enter a separate group. Keep the ordinary readers for all other cases.
+
+A cold Summary or advanced home can prove the selected label when language and cover are
+unambiguous. Published packets require current lineage, release, home epochs, selected values,
+Access, media and source fences. A second statement restarts that observation under repeatable
+read with the original deadline. Redirects and newly selected editions require fresh decisions.
 
 ### Candidate listing across manifests
 
