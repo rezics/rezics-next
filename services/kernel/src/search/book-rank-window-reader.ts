@@ -300,12 +300,14 @@ export function createBookRankWindowReader(
     waitForRank,
     signal,
     resume,
+    stockUntil,
     stockFirst,
     observeRefusal,
   }) => {
     if (resume && stockFirst) return;
     const retained = resume ?? stockFirst?.rank;
     const stockRead = stockFirst ?? (resume?.queried.snapshot.kind === 'pit' ? resume : undefined);
+    const stockDeadline = resume && stockUntil ? Math.max(deadline, stockUntil) : deadline;
     const index = discoveryIndexName(target.prefix, target.generation);
     const keyForReader = ({ boot, id, epoch, reader }: BookRankGrantHint) =>
       JSON.stringify([index, target.uuid, target.incarnation, boot, id, epoch, reader]);
@@ -400,9 +402,9 @@ export function createBookRankWindowReader(
       !retained && rankGrantHint
         ? enroll(JSON.stringify([keyForReader(rankGrantHint), meaning.digest, meaning.head, requestCapture]))
         : undefined;
-    async function loadOpening(client: PoolClient) {
+    async function loadOpening(client: PoolClient, singleStatement = false) {
       const stockStatement = stockRead
-        ? prepareStockBookRankWindow(target.prefix, stockRead, requestCapture, deadline)
+        ? prepareStockBookRankWindow(target.prefix, stockRead, requestCapture, stockDeadline)
         : undefined;
       if (stockRead && !stockStatement) return;
       const dependencies = derive(projection, plan);
@@ -414,6 +416,7 @@ export function createBookRankWindowReader(
       const packet =
         stockStatement && (await readStockBookOpening(client, stockStatement, requestedKeyword, parentValues));
       const stock = packet?.stock;
+      if (singleStatement && packet && packet.scope?.state !== 'ready') return null;
       const saved =
         resume?.queried.snapshot.kind === 'prepared'
           ? await readCurrentBookRankWindow(client, resume, deadline)
@@ -502,9 +505,20 @@ export function createBookRankWindowReader(
       signal?.throwIfAborted();
       if (deadline <= Date.now()) throw new ProblemError('deadline_exceeded');
     }
+    // Retained rank, direct identity and parent are one SELECT on one snapshot.
+    // Only a general identity lookup needs several statements. Reopen all its
+    // evidence under repeatable read, never splice two cuts together.
+    const direct =
+      !sharedOpening && stockRead
+        ? await withBoundedReadConnection(pool, deadline, (client) => loadOpening(client, true))
+        : null;
     const opened =
       sharedOpening ??
-      (await withBoundedReadOnlyTransaction(pool, deadline, loadOpening).finally(() => cohort?.leave()));
+      (direct === null
+        ? await withBoundedReadOnlyTransaction(pool, deadline, (client) => loadOpening(client)).finally(() =>
+            cohort?.leave(),
+          )
+        : direct);
     if (!opened) return;
     const { binding, coverageArgs, basis, fresh, rank, saved, stock } = opened;
     const consumer = decode<PublicFilterConsumer>(binding.consumer);
@@ -718,7 +732,7 @@ export function createBookRankWindowReader(
               requestCapture,
               stock,
               confirmedCut,
-              deadline,
+              stockDeadline,
             );
             const refusal = rank
               ? await closeStockBookRank(client, rank, requestedKeyword, basis, parentValues, ids.length)

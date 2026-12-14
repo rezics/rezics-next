@@ -20,10 +20,12 @@ export const STOCK_BOOK_RANK_GROUP_LIMIT = 8;
 export type StockBookRankMember = Readonly<{ id: string; deadline: number }>;
 export type StockBookPagePeer = Readonly<{
   member: StockBookRankMember;
+  cursor?: string;
   check(client: AccessClient, time: AuthoritativeTime): Promise<boolean>;
 }>;
-export type StockBookPageCursors = Readonly<{ next: string; kindsNext: string | null }>;
+export type StockBookPageCursors = Readonly<{ next: string | null; kindsNext: string | null }>;
 export type StockBookPageShare = Readonly<{
+  group: string;
   peers: readonly StockBookPagePeer[];
   confirm(authorized: ReadonlySet<string>): void;
   retainCursors(create: () => Promise<StockBookPageCursors>): void;
@@ -40,6 +42,11 @@ export type StockBookRankBorrow = Readonly<{
 }>;
 
 export type StockBookRankOpening =
+  | Readonly<{
+      kind: 'continue';
+      seal(): Promise<readonly StockBookRankMember[]>;
+      share?: StockBookPageShare | undefined;
+    }>
   | Readonly<{
       kind: 'open';
       members: readonly StockBookRankMember[];

@@ -119,6 +119,8 @@ function fixture(nativeReply?: (index: string) => unknown) {
   let stockParentCurrent = true;
   let includeDirectOpeningScope = true;
   const stockOpenings: string[] = [];
+  const snapshots: string[] = [];
+  const custodyDeadlines: unknown[] = [];
   const stockClosures: number[] = [];
   const parent = {
     identity: 'original-parent',
@@ -145,6 +147,9 @@ function fixture(nativeReply?: (index: string) => unknown) {
       return {
         async query(input: string | { text: string; name?: string; values?: readonly unknown[] }) {
           const query = typeof input === 'string' ? { text: input } : input;
+          if (/^(BEGIN|COMMIT|ROLLBACK)\b/.test(query.text)) snapshots.push(query.text.split(' ')[0]!);
+          if (query.name === 'stock_book_rank_opening_v1' || query.name === 'stock_book_rank_disclosure_v1')
+            custodyDeadlines.push(query.values?.[6]);
           if (/^(BEGIN|SET LOCAL|COMMIT|ROLLBACK)\b/.test(query.text))
             return { command: query.text.split(' ')[0], rows: [] };
           if (query.text.includes('search.write_book_rank_window(')) {
@@ -346,6 +351,8 @@ function fixture(nativeReply?: (index: string) => unknown) {
       };
     },
     stockOpenings,
+    snapshots,
+    custodyDeadlines,
     stockClosures,
     omitDirectOpeningScope() {
       includeDirectOpeningScope = false;
@@ -587,7 +594,9 @@ test.each([
   const resume = f.stockContinuation();
   const refused: string[] = [];
   const observeRefusal = (refusal: string) => refused.push(refusal);
-  const opened = (await f.visit({ resume, observeRefusal }))!;
+  const stockUntil = Date.now() + 10_000;
+  const opened = (await f.visit({ resume, observeRefusal, stockUntil }))!;
+  expect(f.snapshots).toEqual([]);
   const disclose: Parameters<typeof opened.finish>[0] = async (tx, confirm, _activation, keyword) => {
     expect(keyword?.keyword).toBe(SEARCH_GLOBAL_CONTEXT.id);
     if (!keyword || !('current' in keyword)) throw new Error('Missing current stock keyword proof');
@@ -602,10 +611,19 @@ test.each([
   expect(refused).toEqual([]);
   expect(f.stockClosures).toEqual([2]);
   expect(f.stockOpenings).toEqual(['stock_book_rank_opening_v1']);
+  expect(f.snapshots).toEqual(['BEGIN', 'COMMIT']);
+  expect(f.custodyDeadlines).toEqual([stockUntil, stockUntil]);
 
   f.omitDirectOpeningScope();
   const pending = (await f.visit({ resume, observeRefusal }))!;
-  expect(f.stockOpenings.slice(1)).toEqual(['stock_book_rank_opening_v1', 'semantic_identity_subject_scope_point_v1']);
+  // The direct row did not settle identity. Reopen the parent, retained rank
+  // and general identity proof together on a single repeatable-read snapshot.
+  expect(f.stockOpenings.slice(1)).toEqual([
+    'stock_book_rank_opening_v1',
+    'stock_book_rank_opening_v1',
+    'semantic_identity_subject_scope_point_v1',
+  ]);
+  expect(f.snapshots).toEqual(['BEGIN', 'COMMIT', 'BEGIN', 'COMMIT']);
   f[change]();
   await expect(pending.finish(unused)).rejects.toMatchObject({ code: 'search_restart_required' });
   expect(refused).toEqual([reason]);

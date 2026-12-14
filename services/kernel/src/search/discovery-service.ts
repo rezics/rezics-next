@@ -571,6 +571,7 @@ function executeDiscoverySearch(
       }
       const hitCursor = request.cursor;
       const homeCursor = isHomeViewCursor(hitCursor) ? hitCursor : undefined;
+      const returning = context.bookStockRank?.kind === 'continue' ? context.bookStockRank.share : undefined;
       if (hitCursor && !homeCursor) {
         const token = await decodeCursor(binding.operation, (candidate) =>
           decodeDiscoveryCursor(config.keys, candidate, hitCursor, now),
@@ -591,6 +592,17 @@ function executeDiscoverySearch(
           const { execution, consumed, kind } = token.state.retained;
           if (kind === 'complete-book-window') {
             resumeBook = { queried, execution, consumed };
+            if (returning) {
+              if (principal !== 'anonymous' || queried.snapshot.kind !== 'pit')
+                throw new ProblemError('search_restart_required');
+              // A local credit only schedules the visit. Authenticate the whole
+              // cursor, including its exact execution and page boundary, afresh.
+              for (const peer of returning.peers) {
+                const candidate = peer.cursor && (await decodeDiscoveryCursor(config.keys, binding, peer.cursor, now));
+                if (!candidate || !candidate.ok || !isDeepStrictEqual(candidate.state, token.state))
+                  throw new ProblemError('search_restart_required');
+              }
+            }
           } else {
             observationOpened = true;
             repair = token.state.repair;
@@ -606,6 +618,7 @@ function executeDiscoverySearch(
           }
         }
       }
+      if (returning && !resumeBook) throw new ProblemError('search_restart_required');
       const conceptFilter =
         admitted.filter === undefined || !config.prepareConceptFilter
           ? undefined
@@ -1341,6 +1354,12 @@ function executeDiscoverySearch(
                   now,
                 );
           projected.kinds.next = await kindsNext();
+          if (returning && terminalBook) {
+            returning.retainCursors(async () => ({
+              next: bookCursor ? await bookNext(bookCursor) : null,
+              kindsNext: await kindsNext(),
+            }));
+          }
           if (stockRank && context.bookStockRank?.kind === 'open') {
             const rank = stockRank;
             context.bookStockRank.share?.retainCursors(async () => ({
