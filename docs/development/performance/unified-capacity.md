@@ -752,10 +752,12 @@ writer. A timer cannot justify the new visibility risk.
 
 The current births share the facet and word-count filter with the named search but
 their generated labels differ. Price first admission and continuation separately.
-Even an unmatched label can change corpus-level BM25 statistics. Keep fresh scoring
-for each new search. A continuation needs the original score order, exact cursor,
-and a current proof of membership, visibility and withdrawal for every relevant
-change. An unknown copy keeps the existing refusal.
+Even an unmatched label can change corpus-level BM25 statistics. The
+[published window](../../goals/performance.md#consistency-inside-a-published-window)
+permits sharing a sealed engine order for up to five seconds only for a complete public
+window with exact current membership. All other openings keep fresh scoring. A continuation
+needs the original score order, exact cursor, and a current proof of visibility and
+withdrawal. An unknown copy keeps the existing refusal.
 
 #### Can an unrelated new title explain the mixed-offer shortfall?
 
