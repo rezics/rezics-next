@@ -11,6 +11,29 @@ const verify = (condition, message) => {
 // Keep the physical reference independent from the production serializer.
 const wireId = (lane, id) => (lane === 'subject' ? id : 'discovery-v1:schema%3ABook:' + id);
 
+// Both input sets come from native verification. Only the membership bit
+// crosses the diagnostic boundary, including when the HTTP reply was lost.
+export function timelyOriginals(births, receipts) {
+  const native = new Map(births.map((b) => [b.subjectId, b]));
+  verify(native.size === births.length, 'duplicate original');
+  const timely = new Set();
+  for (const receipt of receipts) {
+    const birth = native.get(receipt.subjectId);
+    verify(
+      birth &&
+        birth.transactionId === receipt.transactionId &&
+        birth.partitionNo === receipt.partitionNo &&
+        birth.epoch === receipt.epoch &&
+        birth.position === receipt.position &&
+        typeof receipt.timely === 'boolean',
+      'receipt and census coordinates',
+    );
+    native.delete(receipt.subjectId);
+    if (receipt.timely) timely.add(birth.subjectId);
+  }
+  return timely;
+}
+
 export function visibleBooks(lane, index, batch, response) {
   const { status, body } = response;
   const hits = body?.hits?.hits;
@@ -175,7 +198,7 @@ export async function publicationObserver({ pool, search, prefix, consumers, bef
       ),
     };
   }
-  function close(census, limitMs) {
+  function close(census, limitMs, timely) {
     verify(cohort.size === census.bookBirthCount && !census.otherBirthCount, 'native census size');
     const rows = census.births.map(({ subjectId, partitionNo, epoch, position, eventSeq, eventId }) => {
       const b = cohort.get(subjectId);
@@ -188,7 +211,7 @@ export async function publicationObserver({ pool, search, prefix, consumers, bef
           b.event === eventId,
         'position and complete event identity',
       );
-      return [sha(eventId), b.lower, b.read, b.subject ?? null, b.discovery ?? null];
+      return [sha(eventId), b.lower, b.read, b.subject ?? null, b.discovery ?? null, timely.has(subjectId)];
     });
     const grades = Object.fromEntries(
       families.map((lane, i) => {
@@ -212,7 +235,10 @@ export async function publicationObserver({ pool, search, prefix, consumers, bef
       limitMs,
       grades,
       complete: rows.length > 0 && families.every((lane) => grades[lane].within === rows.length),
-      evidence: { fields: ['eventSha256', 'earliestMs', 'presentByMs', 'subjectByMs', 'discoveryByMs'], rows },
+      evidence: {
+        fields: ['eventSha256', 'earliestMs', 'presentByMs', 'subjectByMs', 'discoveryByMs', 'timelyDurable'],
+        rows,
+      },
     };
   }
   return { sample, close };

@@ -12,6 +12,7 @@ import discovery_scope
 import native_screen
 import offer_screen
 import shared_demand
+import window_service
 from book_schedule import recurring_peaks, replay
 from single_a_demand import COUNTERS, reduce_arm
 from unified_capacity import (
@@ -21,6 +22,21 @@ from unified_capacity import (
 
 
 class TestDemand(unittest.TestCase):
+    def test_unbalanced_actions_cannot_pay_for_missing_writes(self):
+        timely = {'subject': 12_105, 'search': 2_208}
+        self.assertEqual(window_service.fixed_mix(timely, 320, 20), 160)
+        self.assertEqual(window_service.fixed_mix({'subject': 750, 'search': 150}, 100, 1), 1000)
+        self.assertEqual(window_service.fixed_mix({'subject': 750, 'search': 0}, 100, 1), 0)
+
+    def test_publication_and_on_time_receipts_must_belong_to_the_same_original(self):
+        self.assertEqual(window_service.acknowledged(546, 452, 551), (447, 452))
+        self.assertEqual(window_service.acknowledged(546, 452, 551, 448), (448, 448))
+        self.assertEqual(window_service.acknowledged(320, 323, 323), (320, 320))
+        with self.assertRaises(ValueError):
+            window_service.acknowledged(546, 452, 551, 446)
+        with self.assertRaises(ValueError):
+            window_service.acknowledged(550, 552, 551)
+
     @classmethod
     def setUpClass(cls):
         cls.table = sample_table()

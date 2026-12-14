@@ -19,18 +19,41 @@ def rate(count, seconds):
     return round(count / seconds, 3)
 
 
+def fixed_mix(timely, creates, seconds):
+    """Feasible proportional throughput at this cut, without exchanging actions."""
+    return rate(min(timely['subject'] / .75, timely['search'] / .15, creates / .10), seconds)
+
+
+def acknowledged(issued, delivered, originals, matched=None):
+    """Old samples retain only margins. New observations match both native addresses."""
+    lower, upper = max(0, issued + delivered - originals), min(issued, delivered)
+    if not 0 <= lower <= upper <= originals:
+        raise ValueError('Impossible acknowledgement or publication count')
+    if matched is None:
+        return lower, upper
+    if not lower <= matched <= upper:
+        raise ValueError('Matched originals outside the observed margins')
+    return matched, matched
+
+
 def score(label, path):
     proof = read(path / 'proof.json')
     report = read(path / 'report.json')
     evidence = read(path / 'publication.json')
     samples = read(path / 'samples.json')
-    if (evidence['fields'] != ['eventSha256', 'earliestMs', 'presentByMs', 'subjectByMs', 'discoveryByMs']
+    times = ['eventSha256', 'earliestMs', 'presentByMs', 'subjectByMs', 'discoveryByMs']
+    matched = evidence['fields'] == times + ['timelyDurable']
+    if (not matched and evidence['fields'] != times
             or report['windowStartMs'] <= 0 or proof['rate'] != report['offeredRps']
             or proof['seconds'] != report['durationSeconds']
             or proof['profile'] != report['profile']):
         raise ValueError(f'Inconsistent series {label}')
     seen, by_lane, both = set(), [0, 0], []
-    for identity, earliest, present, subject, discovery in evidence['rows']:
+    paid = joined = 0
+    for identity, earliest, present, subject, discovery, *ack in evidence['rows']:
+        if len(ack) != int(matched) or matched and type(ack[0]) is not bool:
+            raise ValueError('Invalid acknowledgement observation')
+        paid += matched and ack[0]
         if identity in seen or earliest > present:
             raise ValueError('Duplicate birth or inverted observation')
         seen.add(identity)
@@ -41,6 +64,7 @@ def score(label, path):
                 by_lane[i] += point - earliest <= 15_000
         if subject is not None and discovery is not None:
             both.append(max(subject, discovery) - earliest)
+            joined += matched and ack[0] and both[-1] <= 15_000
     if len(seen) != proof['allBooks'] or by_lane != [
         proof['publication'][lane]['within'] for lane in ('subject', 'discovery')
     ]:
@@ -53,6 +77,9 @@ def score(label, path):
     counts = report['operations']
     offered = report['planned']
     timely = {key: row['successfulInWindow'] for key, row in counts.items()}
+    durable = proof.get('durable', 0)
+    if durable != timely.get('create', 0) or matched and durable != paid:
+        raise ValueError('Unreconciled HTTP acknowledgements')
     finished = sum(row['successful'] + row['failed'] for row in counts.values())
     if offered != proof['rate'] * seconds or finished + report['missedArrivals'] != offered:
         raise ValueError('Issuance gap')
@@ -90,6 +117,14 @@ def score(label, path):
     for lane in ('subject', 'discovery', 'effects', 'links', 'page'):
         points = [q['pending'] for s in samples for q in s['queues'] if q['lane'] == lane]
         row[lane + '_peak'] = max(points, default='')
+    lower, upper = acknowledged(durable, row['both_15'], len(seen), joined if matched else None)
+    mixed = proof['profile'] == 'book-journey'
+    row.update(
+        native_join=int(matched), ack_both_lower=lower, ack_both_upper=upper,
+        http_mix=fixed_mix(timely, durable, seconds) if mixed else '',
+        mix_lower=fixed_mix(timely, lower, seconds) if mixed else '',
+        mix_upper=fixed_mix(timely, upper, seconds) if mixed else '',
+    )
     return start, row
 
 

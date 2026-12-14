@@ -6,7 +6,7 @@ import { captureBookJourneyFixture } from './book-journey-fixture.mjs';
 import { cut, proveFreshBirths, readMixedAcks } from './mixed-create-receipts.mjs';
 import { capturePublicationBirths } from './mixed-publication-births.mjs';
 import { targets } from './product-publication.mjs';
-import { publicationObserver } from './book-publication-observer.mjs';
+import { publicationObserver, timelyOriginals } from './book-publication-observer.mjs';
 
 const sql = (name) => readFileSync(new URL('./' + name + '.sql', import.meta.url), 'utf8');
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
@@ -351,7 +351,8 @@ export async function nativeCapacity({
       !report.operations.subject)
   )
     throw new Error('Invalid Book read control');
-  if (proof?.births.some((b) => !ids.has(b.subjectId))) throw new Error('Missing durable Book event');
+  const timely = timelyOriginals(census.births, proof?.births ?? []);
+  if (timely.size !== (proof?.durableAckCount ?? 0)) throw new Error('Timely Book cohort differs');
   const deadline = Date.now() + (writeOnly ? 180000 : 60000);
   // Child effects can enqueue more native positions after both Search queues hit zero.
   const settled = (s) =>
@@ -366,7 +367,7 @@ export async function nativeCapacity({
     quiet = settled(samples.at(-1)) ? quiet + 1 : 0;
   }
   const final = await targets(pool, prefix, consumers);
-  const publication = observer?.close(census, 15000);
+  const publication = observer?.close(census, 15000, timely);
   if (publication) record('publication', publication.evidence);
   const outcome = {
     ...brief,
