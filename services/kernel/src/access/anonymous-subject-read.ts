@@ -78,10 +78,7 @@ export function installAnonymousSubjectRead(
 ) {
   const allowed = anonymousSubjectPolicy(catalogue);
   if (!allowed) return;
-  // Most observations have a single floor. Evaluate the other only if it
-  // actually occurs within this prepared handle's lifetime.
-  let publicResult: boolean | undefined;
-  let hiddenResult: boolean | undefined;
+  let byVisibility: Readonly<{ visible: boolean; hidden: boolean }> | undefined;
   installed.set(handle, {
     async read(client, load, close) {
       // The owner retains the caller's read lifetime even if this packet cannot use Access.
@@ -105,12 +102,8 @@ export function installAnonymousSubjectRead(
           requireAccessDeadline(deadline);
           if (observation.live !== true || !Number.isFinite(Date.parse(observation.at)))
             throw new AccessUnavailableError('overloaded');
-          return new Map(
-            ids.map((id) => [
-              id,
-              visible.has(id) ? (publicResult ??= allowed(true)) : (hiddenResult ??= allowed(false)),
-            ]),
-          );
+          const outcomes = (byVisibility ??= { visible: allowed(true), hidden: allowed(false) });
+          return new Map(ids.map((id) => [id, visible.has(id) ? outcomes.visible : outcomes.hidden]));
         });
       } finally {
         usable = false;
