@@ -36,6 +36,12 @@ export async function lockCountOwner(tx: Client, accountId: string) {
  * represented by the installed trigger. Existing negatives/revisions always win first seeding. */
 export async function bootstrapFollowCountOwner(deps: CountRuntime, accountId: string) {
   return countTransaction(deps, countRoute(accountId), 'library.follow-count.bootstrap', async (tx) => {
+    // Resolve the mutex by owner even while a small set of repeatedly updated
+    // counters occupies many heap pages. A sort after a feed-index prefix can
+    // also consume the whole history before either ordered page reaches LIMIT.
+    await tx.query(
+      "SELECT set_config('enable_seqscan','off',true), set_config('enable_sort','off',true), set_config('enable_incremental_sort','off',true)",
+    );
     const owner = await lockCountOwner(tx, accountId);
     if (owner.terminal) return { examined: 0, complete: false };
     const coverage = (
@@ -50,10 +56,6 @@ export async function bootstrapFollowCountOwner(deps: CountRuntime, accountId: s
       )
     ).rows[0]!;
     if (coverage.bootstrap_complete) return { examined: 0, complete: true };
-    // The feed indexes share a prefix with the owner key. Even a single
-    // incremental sort on that prefix can walk the entire history. Favor
-    // ordered access for both bounds in this dedicated page transaction.
-    await tx.query("SELECT set_config('enable_sort','off',true), set_config('enable_incremental_sort','off',true)");
     let upper = coverage.bootstrap_upper;
     if (!coverage.bootstrap_started) {
       upper =
