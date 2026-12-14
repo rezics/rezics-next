@@ -34,7 +34,7 @@ const mirrorRoute = route + 16;
 let editor: RealAccessFixture<'editor'>;
 let db: GrowthDatabase;
 
-function relations(holder: string, target: string, holderRoute: number, targetRoute: number) {
+function relations(holder: string, target: string, holderRoute: number, targetRoute: number, original: string) {
   const statement = randomUUID();
   const slot = randomUUID();
   const transaction = randomUUID();
@@ -90,7 +90,7 @@ function relations(holder: string, target: string, holderRoute: number, targetRo
         body: { rank: 'normal', value: { type: 'value', content: target }, qualifiers: [], references: [] },
         relation: true,
         release: bundledDigest,
-        recorded_transaction_id: transaction,
+        recorded_transaction_id: original,
       },
     ],
   };
@@ -129,7 +129,7 @@ beforeAll(async () => {
               recorded_transaction_id: transaction,
             },
           ],
-          ...relations(holder, target, route, mirrorRoute),
+          ...relations(holder, target, route, mirrorRoute, transaction),
           'semantic.outbound_link_count': [
             { route, subject_id: holder, property: 'schema:author', filter_value: NIL, value: 1 },
           ],
@@ -196,6 +196,7 @@ async function checkDirection(direction: 'holder' | 'target') {
   const unrelated = unrelatedSemanticPopulation(`${direction}-key-reemit-unrelated`, partitionOf(route));
   const partitions = [partitionOf(route), partitionOf(mirrorRoute)];
   const failures: string[] = [];
+  await editor.renew('editor');
   for (const [id, at] of [
     [subject, route],
     [mirror, mirrorRoute],
@@ -207,6 +208,16 @@ async function checkDirection(direction: 'holder' | 'target') {
       item: { type: 'schema:Book', labels: { en: 'Initial' } },
       release: { digest: bundledDigest, release: bundledRelease },
     });
+
+  // Every seeded edge models a revision-one statement. Its Search source
+  // belongs to that immutable revision, independently of the two projections.
+  const { rows: originals } = await db.admin.query<{ transaction_id: string }>(
+    `SELECT recorded_transaction_id::text AS transaction_id FROM semantic.revision
+     WHERE (route, subject_id, revision, kind)=($1, $2, 1, 'create')`,
+    [holderRoute, holder],
+  );
+  expect(originals).toHaveLength(1);
+  const original = originals[0]!.transaction_id;
 
   async function drain() {
     for (let step = 0; step < 100; step++) {
@@ -319,6 +330,8 @@ async function checkDirection(direction: 'holder' | 'target') {
     }
   }
   async function prepare(repetition: number) {
+    // Large population loads and the previous direction can outlive a bearer.
+    await editor.renew('editor');
     const label = `Changed ${direction} ${repetition} ${++identityChange}`;
     const result = await updateSubjectIdentity(db.pool, {
       subject,
@@ -429,7 +442,7 @@ async function checkDirection(direction: 'holder' | 'target') {
             name: `${direction}-key-degree`,
             hotPartition: partitionOf(route),
             hotShare: 1,
-            rows: () => relations(holder, target, holderRoute, targetRoute),
+            rows: () => relations(holder, target, holderRoute, targetRoute, original),
             finish: async (admin) => {
               for (const [table, at, id] of [
                 ['outbound_link_count', holderRoute, holder],
