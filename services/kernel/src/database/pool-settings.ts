@@ -14,3 +14,17 @@ export function readPoolAcquireTimeoutMillis(env: NodeJS.ProcessEnv = process.en
   }
   return timeout;
 }
+
+export type HttpPoolPolicy = 'shared' | 'separate';
+
+export function readHttpPoolPolicy(
+  value: string | undefined,
+  connections: number,
+  listeners = 1,
+): HttpPoolPolicy {
+  if (value === undefined || value === 'shared') return 'shared';
+  if (value !== 'separate') throw new ConfigError('KERNEL_HTTP_POOL_POLICY');
+  if (connections < 4 * listeners)
+    throw new ConfigError('KERNEL_HTTP_POOL_SIZE must cover four sessions per listener in separate mode');
+  return value;
+}

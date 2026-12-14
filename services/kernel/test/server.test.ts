@@ -59,6 +59,12 @@ test('the server reads its configuration from the environment and names, never e
     port: 0,
   });
 
+  expect(config.httpPoolPolicy).toBe('shared');
+  refusal('KERNEL_HTTP_POOL_POLICY', 'invalid-policy');
+  const separate = { ...env, KERNEL_HTTP_POOL_POLICY: 'separate' };
+  expect(readConfig({ ...separate, KERNEL_HTTP_POOL_SIZE: '4' }).httpPoolPolicy).toBe('separate');
+  expect(() => readConfig({ ...separate, KERNEL_HTTP_POOL_SIZE: '3' })).toThrow('KERNEL_HTTP_POOL_SIZE');
+
   expect(config.normalQueueLimit).toBeUndefined();
   for (const limit of [0, 2, 32]) {
     expect(readConfig({ ...env, KERNEL_NORMAL_QUEUE_LIMIT: String(limit) }).normalQueueLimit).toBe(limit);
@@ -88,6 +94,9 @@ test('the server reads its configuration from the environment and names, never e
 test.skipIf(process.platform !== 'linux')('Search and ordinary budgets both cover every listener', () => {
   const workers = { KERNEL_HTTP_WORKERS: '2' };
   const totals = { permits: 7, connections: 8, reserved: 2, bearer: 4, searchPermits: 3 };
+  const separate = { ...workers, KERNEL_HTTP_POOL_POLICY: 'separate' };
+  expect(() => planHttpListeners(separate, { ...totals, connections: 7 })).toThrow('KERNEL_HTTP_POOL_SIZE');
+  expect(planHttpListeners(separate, totals).map(({ limits }) => limits.connections)).toEqual([4, 4]);
   const plan = planHttpListeners(workers, totals);
   expect(plan.map(({ limits }) => [limits.permits, limits.searchPermits])).toEqual([
     [4, 2],
@@ -165,9 +174,12 @@ test.skipIf(process.platform !== 'linux')(
   90_000,
 );
 
-test.skipIf(process.platform !== 'linux')(
-  'four CLI listeners share one port and the configured database budget',
-  async () => {
+test.skipIf(process.platform !== 'linux').each([
+  ['shared', 11],
+  ['separate', 17],
+] as const)(
+  'four CLI listeners share one port and the configured database budget with %s sessions',
+  async (policy, sessions) => {
     const observer = new Pool({ connectionString: databaseUrl, max: 1 });
     const connections = async () => {
       const { rows } = await observer.query<{ count: number }>(`
@@ -195,7 +207,8 @@ test.skipIf(process.platform !== 'linux')(
           KERNEL_PORT: '0',
           KERNEL_HTTP_WORKERS: '4',
           KERNEL_HTTP_PERMITS: '13',
-          KERNEL_HTTP_POOL_SIZE: '11',
+          KERNEL_HTTP_POOL_SIZE: String(sessions),
+          KERNEL_HTTP_POOL_POLICY: policy,
           KERNEL_HTTP_HEALTH_PERMITS: '5',
           KERNEL_HTTP_BEARER_PERMITS: '4',
         },
@@ -231,7 +244,7 @@ test.skipIf(process.platform !== 'linux')(
         reader.releaseLock();
       }
       clearTimeout(timeout);
-      expect(await connections()).toBe(before + 11 + 5);
+      expect(await connections()).toBe(before + sessions + 5);
       const health = await fetch(new URL('/health', origin));
       expect([health.status, await health.json()]).toEqual([200, { status: 'ok' }]);
       const missing = await fetch(new URL(`/v1/subjects/${newId(0x0042)}`, origin));

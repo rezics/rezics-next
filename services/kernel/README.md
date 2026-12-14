@@ -293,10 +293,19 @@ and 24 respectively. Each side has one funded return. Health retains all its ded
 The mounted operation selects the scheduler before authentication. The opening gate, Access preparation,
 rank group, continuation and retries all stay with it. A linked Book Detail uses ordinary admission with its
 existing single-use scheduling credit. A full scheduler refuses excess work with `503 overloaded` even if
-the other side is idle. Both sides share ingress bytes, CPU and the foreground database pool. Compare
+the other side is idle. Both sides share ingress bytes, CPU and, by default, the foreground pool. Compare
 ordinary reading tails and complete Search journeys during a burst and after drain at fixed total budgets.
 The [earlier queue rotation](../../docs/development/performance/neon-qualification.md#search-and-create-under-shared-native-admission)
 lost timely results. This split still needs a matched measurement before selecting a default.
+
+`KERNEL_HTTP_POOL_POLICY` defaults to `shared`. Set it to `separate` to isolate PostgreSQL checkout
+queues independently of admission. Each listener needs at least four foreground sessions. It dedicates
+one quarter of its local sessions, rounded down, to the mounted Search operations above and the same
+number to other methods besides GET, HEAD and OPTIONS. Ordinary reads keep the remainder. For example,
+a ten-session listener assigns two sessions each to Search and writes and six to ordinary reads.
+The mounted operation selects its queue before bearer verification. Each queue observes the existing
+checkout timeout even when another queue has idle sessions. [The logical pool](src/database/http-pool.ts)
+warms all sessions and reports aggregate counts. Health stays separate.
 
 On Linux, set `KERNEL_HTTP_WORKERS` to 2 through 8 to run direct HTTP listeners on one address in separate Bun
 worker isolates. The default is one listener. In a group the [CLI](src/server.ts) reads only the listener
