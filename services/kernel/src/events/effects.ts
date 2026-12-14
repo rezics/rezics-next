@@ -203,6 +203,8 @@ export function registerEffects(effects: RegisteredEffect[], pool?: Pool): Regis
     byName.set(effect.name, effect);
     for (const type of new Set(effect.types)) {
       if (type === 'com.rezics.history.minimized.v1') throw new TypeError('A minimized marker has no effect consumers');
+      if (type === 'com.rezics.history.family-coverage-advanced.v1')
+        throw new TypeError('A History family checkpoint has no effect consumers');
       if (!lookupEventType(type)) throw new RangeError(`Unknown event type for effect ${effect.name}: ${type}`);
       const registered = subscribers.get(type) ?? [];
       if (registered.length === 32) throw new TypeError('History effect fanout exceeds 32 consumers');

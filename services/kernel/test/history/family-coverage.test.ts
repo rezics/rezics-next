@@ -14,7 +14,10 @@ import {
   recordHistoryReceivingProof,
 } from '../../src/history/adapters/receiving.ts';
 import { minimizeHistoryReceipt } from '../../src/history/adapters/receipt.ts';
-import { decodeLocator } from '../../src/history/contract/locator.ts';
+import { lookupEventType } from '../../src/events/catalogue.ts';
+import { readCommittedProjectionEnvelope } from '../../src/events/log.ts';
+import { classifyEvent } from '../../src/history/contract/contracts.ts';
+import { decodeLocator, encodeLocator } from '../../src/history/contract/locator.ts';
 import { custodyFixture, scope, type CustodyFixture } from './command-custody-fixture.ts';
 import { type HistoryOwnerCoverage } from '../../src/history/contract/receiving-types.ts';
 
@@ -118,7 +121,7 @@ async function final<T>(
     f.db.pool,
     {
       principal: { kind: 'account', id: barrier.accountId },
-      basis: { clientId: null, requestedBy: null },
+      basis: { clientId: 'history-family-verification', requestedBy: null },
       partition,
       deadline: Date.now() + 30_000,
     },
@@ -188,7 +191,14 @@ test('native sealed complete family history coverage issues exact opaque root-bo
     deadline: Date.now() + 30_000,
   });
   expect(foreign.state).toBe('pending');
-  await f.db.admin.query('UPDATE core.partition SET epoch=epoch+1 WHERE partition_no=1970');
+  // An active epoch cannot change without native lineage reconciliation.
+  // Fence a real home and keep the old proof invalid after reactivation.
+  await f.db.admin.query("UPDATE core.partition SET write_state='fenced' WHERE partition_no=1970");
+  try {
+    expect((await final(barrier, (tx) => verifyHistoryOwnerCoverage(tx, barrier, 'access', proof))).value).toBe(false);
+  } finally {
+    await f.db.admin.query("UPDATE core.partition SET write_state='active' WHERE partition_no=1970");
+  }
   expect((await final(barrier, (tx) => verifyHistoryOwnerCoverage(tx, barrier, 'access', proof))).value).toBe(false);
   expect((await read(barrier)).state).toBe('pending');
   await noAck(barrier);
@@ -209,58 +219,105 @@ test('a missing former native producer stays an exact gap even on an empty seale
 }, 180_000);
 
 test('historical copied native role union requires actual receiving custody and rejects physical source loss', async () => {
-  const accountId = await account();
   const producer = await f.auth.person('family-history-producer');
-  await f.command(producer, 'historical-family-copy', scope({ accountId }), undefined, 0);
-  const barrier = await erase(accountId);
-  await enroll(barrier);
-  expect(await drive(barrier)).toEqual({ state: 'pending', gap: 'access:command-receipt/v1:receiving-custody' });
-  const row = (
-    await f.db.admin.query<{ locator: Buffer }>(
-      `SELECT locator FROM core.history_locator WHERE partition_no=0 AND account_route=$1 AND account_id=$2
-     AND artifact_type='command-receipt/v1'`,
-      [route, accountId],
-    )
-  ).rows[0]!;
-  const locator = decodeLocator('command-receipt/v1', row.locator);
-  const client = await f.db.admin.connect();
-  try {
-    await client.query('BEGIN');
+  const prepare = async (home: number) => {
+    const accountId = await account();
+    await f.command(producer, `historical-family-copy-${home}`, scope({ accountId }), undefined, home);
+    const barrier = await erase(accountId);
+    await enroll(barrier);
+    expect(await drive(barrier)).toEqual({ state: 'pending', gap: 'access:command-receipt/v1:receiving-custody' });
+    const row = (
+      await f.db.admin.query<{ locator: Buffer }>(
+        `SELECT locator FROM core.history_locator WHERE partition_no=$3 AND account_route=$1 AND account_id=$2
+         AND artifact_type='command-receipt/v1'`,
+        [route, accountId, home],
+      )
+    ).rows[0]!;
+    return { accountId, barrier, row, locator: decodeLocator('command-receipt/v1', row.locator) };
+  };
+  // The ordinary receipt cannot carry a foreign erasure root into the receiving command.
+  const foreign = await prepare(0);
+  const refusal = await final(
+    foreign.barrier,
+    (tx) => recordHistoryReceivingProof(tx, foreign.barrier, 0, foreign.locator),
+    0,
+  );
+  expect(refusal.value).toBe('history-receiving-barrier-home-unavailable');
+  await noAck(foreign.barrier);
+
+  const home = partitionOf(route);
+  const { accountId, barrier, row, locator } = await prepare(home);
+  async function head() {
+    const { rows } = await f.db.admin.query<{ epoch: number; position: string }>(
+      'SELECT epoch,position FROM core.partition WHERE partition_no=$1',
+      [home],
+    );
+    return { partition: home, epoch: rows[0]!.epoch, position: BigInt(rows[0]!.position) };
+  }
+  const before = await head();
+  await runCommand(f.db.pool, { partition: home, deadline: Date.now() + 30_000 }, async (tx) => {
     expect(
       await minimizeHistoryReceipt(
-        client,
-        { partition_no: 0, account_route: route, account_id: accountId },
+        tx,
+        { partition_no: home, account_route: route, account_id: accountId },
         row.locator,
         registry,
         barrier,
       ),
     ).toBeNull();
-    expect(await recordHistoryReceivingProof(client, barrier, 0, locator)).toBeNull();
-    await client.query('COMMIT');
-  } catch (error) {
-    await client.query('ROLLBACK');
-    throw error;
-  } finally {
-    client.release();
-  }
+    expect(await recordHistoryReceivingProof(tx, barrier, home, locator)).toBeNull();
+    return { value: null, events: [{ type: 'com.rezics.history.minimized.v1', data: {} }] };
+  });
+  const minimized = await head();
+  expect(minimized.position).toBe(before.position + 1n);
   const proof = await complete(barrier);
+  const advanced = await head();
+  expect(advanced.position).toBe(minimized.position + 1n);
+  const marker = 'com.rezics.history.family-coverage-advanced.v1';
+  const envelope = await readCommittedProjectionEnvelope(f.db.pool, advanced, 1);
+  expect(envelope?.events).toHaveLength(1);
+  expect(envelope?.events[0]).toMatchObject({ type: marker, data: {} });
+  expect(envelope?.events[0]).not.toHaveProperty('subject');
+  expect(lookupEventType(marker)?.Check({ accountId })).toBe(false);
+  expect(classifyEvent(marker)).toEqual({ kind: 'non-personal', roles: [] });
+  const markerKey = Buffer.from(
+    encodeLocator({
+      artifactType: 'outbox-event/v1',
+      partitionNo: home,
+      position: advanced.position,
+      eventSeq: 0,
+    }),
+  );
+  const checkMarker = async () => {
+    const rows = await f.db.admin.query(
+      `SELECT 1 FROM core.history_locator WHERE partition_no=$1 AND artifact_type='outbox-event/v1' AND locator=$2
+       UNION ALL SELECT 1 FROM core.history_family_watch WHERE partition_no=$1 AND artifact_type='outbox-event/v1' AND locator=$2
+       UNION ALL SELECT 1 FROM core.history_event_consumer WHERE partition_no=$1 AND position=$3 AND event_seq=0`,
+      [home, markerKey, String(advanced.position)],
+    );
+    expect(rows.rowCount).toBe(0);
+  };
+  await checkMarker();
+  expect(await drive(barrier)).toEqual({ state: 'complete' });
   const union = (
     await f.db.admin.query(
-      `SELECT account_id,roles FROM core.history_locator WHERE partition_no=0 AND artifact_type='command-receipt/v1'
+      `SELECT account_id,roles FROM core.history_locator WHERE partition_no=$2 AND artifact_type='command-receipt/v1'
      AND locator=$1 ORDER BY account_id`,
-      [row.locator],
+      [row.locator, home],
     )
   ).rows;
   expect(union.some((ref) => ref.account_id === accountId && ref.roles === 32)).toBe(true);
   expect(union.some((ref) => ref.account_id === producer.accountId && ref.roles > 0)).toBe(true);
   expect((await final(barrier, (tx) => verifyHistoryOwnerCoverage(tx, barrier, 'access', proof))).value).toBe(true);
+  expect(await head()).toEqual(advanced);
+  await checkMarker();
   const receivingAccount = await account();
   await expect(
     final(barrier, async (tx) => {
       await tx.query(
         `INSERT INTO core.history_locator(partition_no,account_route,account_id,artifact_type,locator,roles,minimizer_version)
-       VALUES(0,$1,$2,'command-receipt/v1',$3,32,1)`,
-        [route, receivingAccount, row.locator],
+       VALUES($4,$1,$2,'command-receipt/v1',$3,32,1)`,
+        [route, receivingAccount, row.locator, home],
       );
       expect(await verifyHistoryOwnerCoverage(tx, barrier, 'access', proof)).toBe(false);
       throw new Error('receiving-role-rollback');
@@ -268,8 +325,8 @@ test('historical copied native role union requires actual receiving custody and 
   ).rejects.toThrow('receiving-role-rollback');
   expect((await final(barrier, (tx) => verifyHistoryOwnerCoverage(tx, barrier, 'access', proof))).value).toBe(true);
   await f.db.admin.query(
-    `DELETE FROM core.receipt WHERE partition_no=0 AND principal_id=$1 AND command_kind='access.account.preferences'`,
-    [producer.accountId],
+    `DELETE FROM core.receipt WHERE partition_no=$2 AND principal_id=$1 AND command_kind='access.account.preferences'`,
+    [producer.accountId, home],
   );
   expect((await final(barrier, (tx) => verifyHistoryOwnerCoverage(tx, barrier, 'access', proof))).value).toBe(false);
   expect(await drive(barrier)).toEqual({ state: 'pending', gap: 'access:command-receipt/v1:receiving-custody' });

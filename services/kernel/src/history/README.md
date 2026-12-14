@@ -183,6 +183,17 @@ claim transactions. Context provenance seeks the next pending home in its native
 the first pending home when it reaches the end. An unresolved page stays durable while that home waits two
 seconds before redrive. Record purges and selected History originals retain their native admission checks.
 
+A family cursor that reaches a nonempty page at the account home releases its ordinary transaction before
+admission to a native command there. That command must reread the barrier, inventory, fence and current page
+before it can inspect receiving custody or install a watch. If another worker moved the cursor to a different
+home, the next ordinary step handles it. An ordinary foreign receipt still lacks local custody and cannot
+complete family coverage. Fencing or reactivating a home invalidates the previous coverage proof.
+The receiving checkpoint commits at a new partition position with one
+`com.rezics.history.family-coverage-advanced.v1` marker, including when recording a pending gap. It carries
+empty data, no subject or account basis, and creates no receiving locator or consumer. Replaying a completed
+cursor or verifying its proof leaves the head unchanged. The separate physical minimization marker never
+serves as a family checkpoint or acknowledgement.
+
 The independent History/Work entry is `history/work.ts:advanceSelectedHistoryOriginal` from
 `access/shared-history-work.ts`. It admits the actual selected `core.preference_history_job` phase and scan/verify
 cursors through a released native command. The command's real transaction identity, immutable account barrier,

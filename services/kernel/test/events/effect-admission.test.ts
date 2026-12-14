@@ -675,6 +675,13 @@ test.serial(
   },
 );
 
+test.serial('a History family checkpoint cannot create another consumer obligation', () => {
+  for (const effect of [legacyEffect, nativeEffect])
+    expect(() => registerEffects([{ ...effect, types: ['com.rezics.history.family-coverage-advanced.v1'] }])).toThrow(
+      'A History family checkpoint has no effect consumers',
+    );
+});
+
 test.serial('only a committed idle inventory can close this batch of coordinate wakes', async () => {
   const partition = freshPartition();
   const first = await append(partition, [WAKE, PUBLISHED, WAKE]);
