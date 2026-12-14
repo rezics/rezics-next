@@ -5,7 +5,7 @@ import { discoveryDocumentId } from '../../src/search/discovery-documents.ts';
 import { subjectTarget } from '../../src/semantic/subject.ts';
 import { createDiscoveryFixture } from './support/discovery-fixture.ts';
 
-test('Discovery recovers both original homes after interruption following native grouped apply', async () => {
+async function recoverAfterGroupedApply(withdraw: boolean) {
   const f = await createDiscoveryFixture(`bulk-interruption-${crypto.randomUUID().slice(0, 8)}-`, 'active');
   const { prefix, index, registry } = f;
   const consumer = `test_${crypto.randomUUID().replaceAll('-', '')}`;
@@ -76,7 +76,7 @@ test('Discovery recovers both original homes after interruption following native
     };
     const copies = async () =>
       (
-        await f.admin.query<{ id: string; attempt: string; settled: boolean }>(
+        await f.admin.query<{ id: string; attempt: string | null; settled: boolean }>(
           'SELECT source_id::text AS id,book_write_attempt::text AS attempt,settled FROM search.discovery_copy WHERE prefix=$1 ORDER BY source_id',
           [prefix],
         )
@@ -114,6 +114,22 @@ test('Discovery recovers both original homes after interruption following native
     expect(await checkpoints()).toEqual(before);
     expect(await copies()).toEqual(pending);
 
+    const hidden = withdraw ? books[0] : undefined;
+    if (hidden) {
+      await f.post(`/v1/subjects/${hidden.id}:hide`, { reason: 'Withdraw during interrupted Book publication' });
+      const {
+        rows: [change],
+      } = await f.admin.query<{ position: string }>(
+        `SELECT position::text FROM core.outbox WHERE partition_no=$1 AND subject=$2
+           AND type='com.rezics.subject.visibility_changed.v1' AND data->>'visibility'='hidden'`,
+        [hidden.home, hidden.id],
+      );
+      if (!change) throw new Error('Missing the original withdrawal');
+      expect(BigInt(change.position)).toBeGreaterThan(hidden.through);
+      hidden.through = BigInt(change.position);
+      expect(await checkpoints()).toEqual(before);
+      expect(await copies()).toEqual(pending);
+    }
     const replacement = start('recover');
     expect(replacement.pid).not.toBe(original.pid);
     expect(await replacement.exited).toBe(0);
@@ -124,6 +140,25 @@ test('Discovery recovers both original homes after interruption following native
     expect((await copies()).map(({ id, settled }) => ({ id, settled }))).toEqual(
       pending.map(({ id }) => ({ id, settled: true })),
     );
+    if (hidden) {
+      const { rows } = await f.admin.query(
+        `SELECT deleted,book_write_attempt,book_withdrawal_command::text AS command
+         FROM search.discovery_copy WHERE prefix=$1 AND source_id=$2`,
+        [prefix, hidden.id],
+      );
+      expect(rows).toEqual([{ deleted: true, book_write_attempt: null, command: String(hidden.through) }]);
+      const result = await f.search.request<{ hits: { hits: { _version: number; _source: { id: string } }[] } }>(
+        'POST',
+        `/${index}/_search`,
+        { query: { ids: { values: books.map(({ wireId }) => wireId) } }, version: true },
+      );
+      const evidence = ({ _version, _source }: { _version: number; _source: { id: string } }) => ({
+        _version,
+        _source,
+      });
+      expect(result.body.hits.hits.map(evidence)).toEqual([evidence(written[1]!)]);
+      return;
+    }
     expect(await documents()).toEqual(written);
     for (const { id, receipt } of books)
       expect((await f.post('/v1/subjects', { type: 'schema:Book', labels: { en: receipt } }, receipt)).subject.id).toBe(
@@ -136,4 +171,16 @@ test('Discovery recovers both original homes after interruption following native
     }
     await f.close();
   }
-}, 120_000);
+}
+
+test(
+  'Discovery recovers both original homes after interruption following native grouped apply',
+  () => recoverAfterGroupedApply(false),
+  120_000,
+);
+
+test(
+  'Discovery replays a lost grouped reply against a withdrawn Book without replacing its live peer',
+  () => recoverAfterGroupedApply(true),
+  120_000,
+);

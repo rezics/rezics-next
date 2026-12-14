@@ -331,7 +331,7 @@ export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjecti
               readDiscoverySubjectKeys(pool, projection.target, partition, ids),
             ]);
             // A pending reverse lookup can yield after the native lookup releases its connection.
-            // A home still parked at its group's preparation cutoff continues on its ordinary path.
+            // An admitted Book cannot join a physical write until this and its own source reads finish.
             const remote = completedReverse ?? (await awaitRelayTransport(pool, () => reverse));
             if (local.status === 'rejected') throw local.reason;
             if (remote.status === 'rejected') throw remote.reason;

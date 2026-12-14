@@ -17,26 +17,22 @@ type Dispatch = (writes: BookBirthWrite[]) => Promise<PromiseSettledResult<BookB
 export const MAX_BOOK_BIRTH_ITEM_BYTES = 64 * 1024;
 const maxHomes = 4;
 
-/** Nominate compatible homes at relay intake and dispatch only the writes ready on the first ready turn. */
+/** Group by actual write readiness. Independent source reads may span many intake turns. */
 export function createBookBirthAdmission(
   dispatch: Dispatch,
   waitForPeer = (result: Promise<BookBirthDisposition>) => result,
 ) {
   type Member = {
     result: PromiseWithResolvers<BookBirthDisposition>;
-    write?: BookBirthWrite;
-    skipped?: true;
+    write: BookBirthWrite;
   };
-  type Group = { members: Map<number, Member>; scheduled?: true; sealed?: true };
+  type Group = Map<number, Member>;
   let open: Group | undefined;
+  let preparing = 0;
 
   async function flush(group: Group) {
-    group.sealed = true;
-    const prepared: { write: BookBirthWrite; result: Member['result'] }[] = [];
-    for (const { write, result } of group.members.values()) {
-      if (write) prepared.push({ write, result });
-      else result.resolve('ordinary');
-    }
+    if (open === group) open = undefined;
+    const prepared = [...group.values()];
     if (prepared.length < 2) {
       prepared[0]?.result.resolve('ordinary');
       return;
@@ -55,33 +51,32 @@ export function createBookBirthAdmission(
   }
 
   return (home: number) => {
-    if (!open || open.members.size === maxHomes || open.members.has(home)) {
-      const group = (open = { members: new Map<number, Member>() });
-      queueMicrotask(() => {
-        if (open === group) open = undefined;
-      });
-    }
-    const group = open;
-    const member: Member = { result: Promise.withResolvers<BookBirthDisposition>() };
-    group.members.set(home, member);
+    preparing++;
+    let disposition: Promise<BookBirthDisposition> | undefined;
     return {
-      grouped: () => group.members.size > 1 && !group.sealed && !member.skipped,
+      // A lone nominee can use ordinary custody without preparing a second bulk body.
+      // Never reserve a place for a peer still reading its source.
+      grouped: () => !disposition && (preparing > 1 || (open !== undefined && open.size < maxHomes && !open.has(home))),
       skip() {
-        if (!member.write) {
-          member.skipped = true;
-          member.result.resolve('ordinary');
+        if (!disposition) {
+          preparing--;
+          disposition = Promise.resolve('ordinary');
         }
       },
       dispatch(write: Omit<BookBirthWrite, 'home'>) {
-        if (!group.sealed && !member.skipped && !member.write) {
-          member.write = { ...write, home };
-          // The first ready home funds the shared native dispatch. Its peers
-          // own no physical writer session and can return their grants while waiting.
-          if (group.scheduled) return waitForPeer(member.result.promise);
-          group.scheduled = true;
+        if (disposition) return disposition;
+        preparing--;
+        if (!open || open.size === maxHomes || open.has(home)) {
+          const group = (open = new Map<number, Member>());
           setImmediate(() => void flush(group));
         }
-        return member.result.promise;
+        // The first ready home funds the shared native dispatch. Its peers
+        // own no physical writer session and can return their grants while waiting.
+        const result = Promise.withResolvers<BookBirthDisposition>();
+        open.set(home, { result, write: { ...write, home } });
+        disposition = result.promise;
+        if (open.size > 1) disposition = waitForPeer(disposition);
+        return disposition;
       },
     };
   };
