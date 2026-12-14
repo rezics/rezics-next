@@ -1,6 +1,6 @@
 import { bindWriterGenerationReader, readSearchWriterGenerationEvidence } from './fenced-writer-proof.ts';
 import { dispatchBookBirth, enrollSubjectBirth, type SettleBookBirth } from './subject-birth-custody.ts';
-import { createSubjectBirthWindow } from './subject-birth-window.ts';
+import { createSubjectAllocationReader, createSubjectBirthWindow } from './subject-birth-window.ts';
 import { retainTypeCollectionRankActions, TypeCollectionRankReadbackRequired } from './type-collection-rank-intake.ts';
 import { createHash } from 'node:crypto';
 import { SEARCH_IDENTITY_WRITER_CHUNK } from './writer-limits.ts';
@@ -1954,18 +1954,7 @@ export function createSearchWriterGuard(options: {
   const admitBookIndexSource = createBookIndexSourceAdmission(options.source, options.pool, 'subject');
   const sendBirth = createSubjectBirthWindow(options.search, options.index);
   const readAllocation = () => readSearchWriterPhysicalTarget(options.search, options.index);
-  let birthAllocation: ReturnType<typeof readAllocation> | undefined;
-  const readBirthAllocation = () => {
-    // Concurrent births can observe the same in-flight read. A failed shared lookup
-    // lets each waiting peer make its own observation under its ordinary transport.
-    if (birthAllocation) return birthAllocation.catch(readAllocation);
-    const reading = (birthAllocation = readAllocation());
-    const clear = () => {
-      birthAllocation = undefined;
-    };
-    void reading.then(clear, clear);
-    return reading;
-  };
+  const readBirthAllocation = createSubjectAllocationReader(readAllocation);
   const prepareActions = async (
     partition: number,
     actionIds: readonly string[],
@@ -2002,8 +1991,8 @@ export function createSearchWriterGuard(options: {
     { incarnation, writeAlias }: { incarnation: string; writeAlias: string },
   ) {
     const { partition } = commandOptions;
-    const checkAllocation = async () => {
-      const current = await readSearchWriterPhysicalTarget(options.search, options.index);
+    const checkAllocation = async (birth = false) => {
+      const current = await (birth ? awaitRelayTransport(options.pool, readBirthAllocation) : readAllocation());
       if (current.incarnation !== incarnation || current.writeAlias !== writeAlias)
         throw unavailable('Search physical index changed after dispatch');
     };
@@ -2126,7 +2115,7 @@ export function createSearchWriterGuard(options: {
           let attempted: Pick<IdentityNativeReceipt, 'transactionId' | 'position'> | undefined;
           try {
             if (settleBirth) {
-              await checkAllocation();
+              await checkAllocation(true);
               await settleBirth(retained[0]!.item);
             } else {
               await settleRelay(token, 'all', actions, async (tx, completion) => {
@@ -3499,7 +3488,7 @@ export function createSearchWriterGuard(options: {
             ? retainSubjectRelayReady(singleton)
             : null;
         if (ready) mayCancel = false;
-        else await checkAllocation();
+        else await checkAllocation(initial !== undefined && born);
         const settleBook =
           !ready &&
           bookSource !== undefined &&

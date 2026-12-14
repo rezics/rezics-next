@@ -36,9 +36,15 @@ export function createDiscoveryBookRefresh(search: OpenSearch, index: string) {
       });
   }
 
-  return () => {
+  function refresh() {
     const wait = (next ??= Promise.withResolvers<void>()).promise;
     schedule();
     return wait;
-  };
+  }
+
+  // Only the spacing already imposed by this generation may pace new writes.
+  // Reserve half the interval for custody, transport and the next refresh.
+  return Object.assign(refresh, {
+    gatherMs: () => Math.max(0, Math.floor(nextStart - performance.now() - DISCOVERY_BOOK_REFRESH_SPACING_MS / 2)),
+  });
 }

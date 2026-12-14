@@ -20,7 +20,8 @@ const maxHomes = 4;
 /** Group by actual write readiness. Independent source reads may span many intake turns. */
 export function createBookBirthAdmission(
   dispatch: Dispatch,
-  waitForPeer = (result: Promise<BookBirthDisposition>) => result,
+  park = <T>(result: Promise<T>) => result,
+  gatherMs = () => 0,
 ) {
   type Member = {
     result: PromiseWithResolvers<BookBirthDisposition>;
@@ -28,10 +29,10 @@ export function createBookBirthAdmission(
   };
   type Group = Map<number, Member>;
   let open: Group | undefined;
+  let seal: (() => void) | undefined;
   let preparing = 0;
 
   async function flush(group: Group) {
-    if (open === group) open = undefined;
     const prepared = [...group.values()];
     if (prepared.length < 2) {
       prepared[0]?.result.resolve('ordinary');
@@ -50,13 +51,50 @@ export function createBookBirthAdmission(
     }
   }
 
+  function collect(group: Group) {
+    const delay = gatherMs();
+    if (delay <= 0) {
+      const close = (seal = () => {
+        if (open !== group) return;
+        open = undefined;
+        seal = undefined;
+      });
+      setImmediate(() => {
+        close();
+        void flush(group);
+      });
+      return;
+    }
+
+    // The roster is mutable only before the cut. An opening at capacity
+    // cannot wait for a particular peer or for the leader to be rescheduled.
+    const due = Promise.withResolvers<void>();
+    const timer = setTimeout(() => close(), delay);
+    const close = (seal = () => {
+      if (open !== group) return;
+      open = undefined;
+      seal = undefined;
+      clearTimeout(timer);
+      due.resolve();
+    });
+    // No physical custody has started. Give the leader's grant back too,
+    // then reacquire it before looking for any writer session.
+    void park(due.promise).then(
+      () => flush(group),
+      (error) => {
+        close();
+        for (const { result } of group.values()) result.reject(error);
+      },
+    );
+  }
+
   return (home: number) => {
     preparing++;
     let disposition: Promise<BookBirthDisposition> | undefined;
     return {
       // A lone nominee can use ordinary custody without preparing a second bulk body.
       // Never reserve a place for a peer still reading its source.
-      grouped: () => !disposition && (preparing > 1 || (open !== undefined && open.size < maxHomes && !open.has(home))),
+      grouped: () => !disposition && (preparing > 1 || (!!open && !open.has(home)) || gatherMs() > 0),
       skip() {
         if (!disposition) {
           preparing--;
@@ -66,16 +104,16 @@ export function createBookBirthAdmission(
       dispatch(write: Omit<BookBirthWrite, 'home'>) {
         if (disposition) return disposition;
         preparing--;
-        if (!open || open.size === maxHomes || open.has(home)) {
-          const group = (open = new Map<number, Member>());
-          setImmediate(() => void flush(group));
-        }
-        // The first ready home funds the shared native dispatch. Its peers
-        // own no physical writer session and can return their grants while waiting.
+        if (open?.has(home)) seal!();
+        const group = (open ??= new Map<number, Member>());
         const result = Promise.withResolvers<BookBirthDisposition>();
-        open.set(home, { result, write: { ...write, home } });
+        group.set(home, { result, write: { ...write, home } });
         disposition = result.promise;
-        if (open.size > 1) disposition = waitForPeer(disposition);
+        if (group.size === 1) collect(group);
+        else {
+          if (group.size === maxHomes) seal!();
+          disposition = park(disposition);
+        }
         return disposition;
       },
     };

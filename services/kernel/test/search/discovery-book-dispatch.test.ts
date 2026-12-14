@@ -22,6 +22,41 @@ function write(home: number): BookBirthWrite {
   };
 }
 
+test('a paced leader seals four ready homes before resuming under its own grant', async () => {
+  const batches: number[][] = [];
+  const closed = Promise.withResolvers<void>();
+  const resume = Promise.withResolvers<void>();
+  let parked = 0;
+  const admit = createBookBirthAdmission(
+    async (writes) => {
+      batches.push(writes.map(({ home }) => home));
+      return writes.map(() => ({ status: 'fulfilled', value: 'covered' }));
+    },
+    async (wait) => {
+      const leader = parked++ === 0;
+      const value = await wait;
+      if (leader) {
+        closed.resolve();
+        await resume.promise;
+      }
+      return value;
+    },
+    () => 50,
+  );
+  const first = admit(0);
+  assert.equal(first.grouped(), true);
+  const writes = [first.dispatch(write(0))];
+  for (const i of [1, 2, 3]) writes.push(admit(i).dispatch(write(i)));
+  await closed.promise;
+  assert.equal(parked, 4);
+  assert.deepEqual(batches, []);
+  const late = admit(4).dispatch(write(4));
+  resume.resolve();
+  assert.deepEqual(await Promise.all(writes), ['covered', 'covered', 'covered', 'covered']);
+  assert.equal(await late, 'ordinary');
+  assert.deepEqual(batches, [[0, 1, 2, 3]]);
+});
+
 test('freeze four ready homes across intake turns, skip withdrawn members and release later singletons', async () => {
   const batches: number[][] = [];
   const admit = createBookBirthAdmission(async (writes) => {

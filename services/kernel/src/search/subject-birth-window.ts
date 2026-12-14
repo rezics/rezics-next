@@ -13,6 +13,47 @@ type Entry = {
 };
 type Page = { alias: string; members: Map<number, Entry>; ids: Set<string> };
 
+/**
+ * Observe the physical Subject allocation once for the phases already due.
+ * No completed value or in-flight request can satisfy a later phase. In
+ * particular, an acknowledgement needs a probe sent after that very reply.
+ * A cold target sends immediately. Busy targets collect at most one page
+ * between probes. A stalled transport cannot prevent a later page leaving.
+ */
+export function createSubjectAllocationReader<T>(observe: () => Promise<T>) {
+  type Request = PromiseWithResolvers<T>;
+  let waiting: Request[] = [];
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let nextStart = 0;
+
+  async function dispatch(page: Request[]) {
+    if (waiting !== page) return;
+    waiting = [];
+    if (timer) clearTimeout(timer);
+    timer = undefined;
+    nextStart = performance.now() + 24;
+    try {
+      const observation = await observe();
+      for (const member of page) member.resolve(observation);
+    } catch (error) {
+      for (const member of page) member.reject(error);
+    }
+  }
+
+  return () => {
+    const request = Promise.withResolvers<T>();
+    const page = waiting;
+    page.push(request);
+    const delay = Math.ceil(nextStart - performance.now());
+    if (page.length === SUBJECT_BIRTH_WINDOW) void dispatch(page);
+    else if (page.length === 1) {
+      if (delay <= 0) queueMicrotask(() => void dispatch(page));
+      else timer = setTimeout(() => void dispatch(page), delay);
+    }
+    return request.promise;
+  };
+}
+
 /** All entries have already committed their own native dispatch. Never put
  * a retry, a recovery readback or an unresolved pre-dispatch owner here.
  * The first page leaves immediately. A second collects behind the actual

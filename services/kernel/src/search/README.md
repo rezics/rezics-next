@@ -1403,6 +1403,19 @@ transaction setup and commit. This counts neither engine requests nor Source,
 listing, intake or checkpoint calls.
 
 Validate the current physical allocation before dispatch and again after bulk.
+For an ordinary original, up to 32 already waiting Subject probes on the
+same physical target can share a fresh allocation read. The first ready turn
+goes immediately. During a burst, collect until 24 ms after the last send or
+the size bound. Freeze before sending. A request arriving during transport,
+including a post-bulk check, requires another read. Every writer compares
+the returned UUID and alias with its own admission before proceeding.
+
+On Discovery, up to four ready distinct homes may share the first part of the
+existing 100 ms refresh interval. Reserve the final 50 ms for physical work.
+Outside this interval keep the immediate ready turn. The leader releases its
+relay grant during the timed gather, seals the roster and resumes before
+any physical custody or intent. Every item retains its own winner check.
+
 Dispatch compares the writer token, transaction and position, then retains the
 original external version and document digest. Settlement revalidates the compact
 native acknowledgement against that action. Store and consume those same bytes

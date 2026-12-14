@@ -21,7 +21,11 @@ import {
   subjectRelayIntent,
 } from '../../src/search/subject-relay-recovery.ts';
 import { IndexWriteError } from '../../src/search/write-actions.ts';
-import { createSubjectBirthWindow, SUBJECT_BIRTH_WINDOW } from '../../src/search/subject-birth-window.ts';
+import {
+  createSubjectAllocationReader,
+  createSubjectBirthWindow,
+  SUBJECT_BIRTH_WINDOW,
+} from '../../src/search/subject-birth-window.ts';
 
 const index = 'subjects';
 const action = { op: 'index', id: 'applied', version: 2n, document: { id: 'applied' } as SubjectDocument } as const;
@@ -282,6 +286,30 @@ function bulkReply(response: unknown) {
 }
 
 const book = (id: string) => ({ ...action, id, document: { id, type: 'schema:Book' } as SubjectDocument });
+
+test('post-bulk custody never borrows a pending preflight and a failed observation cannot poison the next', async () => {
+  const old = Promise.withResolvers<string>();
+  let requests = 0;
+  const observe = createSubjectAllocationReader(async () => {
+    requests++;
+    if (requests === 1) return old.promise;
+    if (requests === 2) return 'replacement';
+    if (requests === 3) throw new Error('missing alias');
+    return 'fresh';
+  });
+  const prior = observe();
+  await Promise.resolve();
+  expect(requests).toBe(1);
+  const later = await Promise.all([observe(), observe(), observe()]);
+  expect(later).toEqual(['replacement', 'replacement', 'replacement']);
+  expect(requests).toBe(2);
+  old.resolve('original');
+  expect(await prior).toBe('original');
+  const failed = await Promise.allSettled([observe(), observe()]);
+  expect(failed.map(({ status }) => status)).toEqual(['rejected', 'rejected']);
+  expect(await observe()).toBe('fresh');
+  expect(requests).toBe(4);
+});
 
 test('one ordered visibility window returns only the exact receipts for thirty-two independent origins', async () => {
   const ids = Array.from({ length: SUBJECT_BIRTH_WINDOW }, (_, i) => `subject-${i}`);

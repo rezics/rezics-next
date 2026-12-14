@@ -1664,7 +1664,11 @@ export function createDiscoveryProjection(options: {
   return {
     project,
     createBookBirthAdmission: () =>
-      createBookBirthAdmission(dispatchBookBirths, (result) => awaitRelayTransport(pool, () => result)),
+      createBookBirthAdmission(
+        dispatchBookBirths,
+        (result) => awaitRelayTransport(pool, () => result),
+        awaitBookRefresh.gatherMs,
+      ),
     creditDependents,
     prepareRepair,
     applyRepair,
