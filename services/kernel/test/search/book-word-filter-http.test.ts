@@ -1088,13 +1088,52 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     expect(queries('stock_book_rank_opening_v2')).toHaveLength(0);
     expect(queries('stock_book_rank_disclosure_v1')).toHaveLength(0);
     expect(queries(sharedOpeningRead)).toHaveLength(2);
-    expect(
-      sql.mock.calls.filter(([query]) =>
-        (typeof query === 'string' ? query : (query as { text?: string })?.text)?.includes(
-          'search:public-book-session',
-        ),
-      ),
-    ).toHaveLength(2);
+    const checks = sql.mock.calls.flatMap(([query]: readonly unknown[]) => {
+      const plan = query as { text?: string; values?: unknown[] };
+      return plan?.text?.includes('search:public-book-session') && plan.values
+        ? [{ text: plan.text, values: plan.values }]
+        : [];
+    });
+    expect(checks).toHaveLength(2);
+    // Even the same two-hit window used to read all 4096 privacy heads on every visit.
+    // Exercise the real final checks with their original parameters on both pages.
+    const reader = new Client({ connectionString: writerUrl.href });
+    await reader.connect();
+    try {
+      await reader.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+      for (const check of checks) {
+        type Plan = {
+          'Relation Name'?: string;
+          'Actual Rows': number;
+          'Rows Removed by Filter'?: number;
+          'Actual Loops': number;
+          Plans?: Plan[];
+        };
+        const { rows } = await reader.query<{ 'QUERY PLAN': [{ Plan: Plan }] }>(
+          'EXPLAIN (ANALYZE, TIMING OFF, FORMAT JSON) ' + check.text,
+          check.values,
+        );
+        const seen = new Set<string>();
+        const evidence = [
+          'public_filter_coverage_baseline',
+          'public_filter_privacy_head',
+          'public_filter_privacy_subject',
+        ];
+        function visit(node: Plan) {
+          const name = node['Relation Name'];
+          if (name && evidence.includes(name) && node['Actual Loops']) {
+            expect(node['Actual Rows'] + (node['Rows Removed by Filter'] ?? 0), name).toBeLessThanOrEqual(1);
+            seen.add(name);
+          }
+          node.Plans?.forEach(visit);
+        }
+        visit(rows[0]!['QUERY PLAN'][0].Plan);
+        expect(seen).toEqual(new Set(evidence));
+      }
+      await reader.query('ROLLBACK');
+    } finally {
+      await reader.end();
+    }
     const heldVisit = await send(1);
     expect(
       heldVisit.serving.some(({ result }) => result === 'session_reused'),

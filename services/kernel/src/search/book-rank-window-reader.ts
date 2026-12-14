@@ -124,11 +124,21 @@ function closingBookRankEvidence(transaction: boolean) {
     base.source_epoch,base.source_position,h.owner_epoch,h.population_fenced,
     current.owner_epoch AS subject_epoch,current.position
   FROM input i CROSS JOIN parent p
-  LEFT JOIN search.public_filter_coverage_baseline base
-    ON (base.partition_no,base.registration,base.bootstrap,base.source_home)=(0,p.registration,p.bootstrap,i.home)
-  LEFT JOIN semantic.public_filter_privacy_head h ON h.partition_no=i.home
-  LEFT JOIN semantic.public_filter_privacy_subject current
-    ON (current.partition_no,current.subject_id,current.route)=(i.home,i.id,i.route)
+  -- All three keys are unique. Keep the nullable evidence in the result
+  -- even on a miss, and restrict every probe to this input and publication.
+  LEFT JOIN LATERAL (
+    SELECT b.source_epoch,b.source_position FROM search.public_filter_coverage_baseline b
+    WHERE (b.partition_no,b.registration,b.bootstrap,b.source_home)=(0,p.registration,p.bootstrap,i.home)
+    LIMIT 1
+  ) base ON true
+  LEFT JOIN LATERAL (
+    SELECT x.owner_epoch,x.population_fenced FROM semantic.public_filter_privacy_head x
+    WHERE x.partition_no=i.home LIMIT 1
+  ) h ON true
+  LEFT JOIN LATERAL (
+    SELECT s.owner_epoch,s.position FROM semantic.public_filter_privacy_subject s
+    WHERE (s.partition_no,s.subject_id,s.route)=(i.home,i.id,i.route) LIMIT 1
+  ) current ON true
 )
 SELECT ${transaction ? "current_setting('transaction_read_only')='on' AS read_only," : ''} (SELECT count(*)::integer FROM bound) AS examined,
   jsonb_array_length($11::jsonb)=(SELECT count(DISTINCT id) FROM bound)
