@@ -54,6 +54,17 @@ async function startQueueWorker() {
   );
   client = await createWorkClient(db.url);
 }
+async function waitForPreparation(sourceName: string) {
+  const workflowName = 'semantic.provider-review.prepare';
+  const rows = await client.listWorkflows({
+    workflowName,
+    workflow_id_prefix: `${workflowName}:${sourceName}:`,
+    limit: 2,
+  });
+  expect(rows).toHaveLength(1);
+  expect(rows[0]!.queuePartitionKey).toMatch(/^provider-review:[0-9]+$/);
+  await client.retrieveWorkflow(rows[0]!.workflowID).getResult({ pollingIntervalMs: 10 });
+}
 afterAll(async () => {
   await worker?.stop();
   await client?.close();
@@ -73,10 +84,7 @@ test('explicit derived preparation builds a real native page; GET does no bootst
   expect(status(await f.call('POST', '/v1/review-candidates:prepare', { source: provider }), 202)).toEqual({
     preparing: true,
   });
-  const [work] = await client.listWorkflows({ workflowName: 'semantic.provider-review.prepare', limit: 1 });
-  expect(work).toBeDefined();
-  expect(work!.queuePartitionKey).toMatch(/^provider-review:[0-9]+$/);
-  await client.retrieveWorkflow(work!.workflowID).getResult({ pollingIntervalMs: 10 });
+  await waitForPreparation(provider);
   const {
     rows: [coverage],
   } = await db.admin.query(
@@ -171,9 +179,7 @@ test('contributor proposals preserve native decisions and pending abstentions', 
   expect(status(await f.call('POST', '/v1/review-candidates:prepare', { source: reviewSource }), 202)).toEqual({
     preparing: true,
   });
-  const [work] = await client.listWorkflows({ workflowName: 'semantic.provider-review.prepare', limit: 1 });
-  expect(work).toBeDefined();
-  await client.retrieveWorkflow(work!.workflowID).getResult({ pollingIntervalMs: 10 });
+  await waitForPreparation(reviewSource);
 
   const contributorPage = status(await f.call('GET', reviewEndpoint), 200);
   const reviewerPage = status(await f.call('GET', reviewEndpoint, undefined, 'editor'), 200);
