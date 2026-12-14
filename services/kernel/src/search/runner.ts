@@ -1,4 +1,5 @@
 import { discoveryFailureObservation } from './discovery-finalization-trace.ts';
+import { initialClaimDrain } from './initial-discovery-population.ts';
 import { SUBJECT_BIRTH_WINDOW } from './subject-birth-window.ts';
 import { createReviewDiscoveryReceiving } from './review-discovery-receiving.ts';
 import type { ReviewDiscoverySource } from '../content/index.ts';
@@ -547,6 +548,7 @@ export function startDiscoveryIndexing(options: {
   };
   let installation: Installation | undefined;
   const activeCoverage = createDiscoveryActiveCoverage(options.pool);
+  const deferInitialClaims = initialClaimDrain();
   const maintenanceAttempts = new Map<string, { order: number; due: number }>();
   let maintenanceOrder = 0;
   let lastRetirement = 0;
@@ -779,9 +781,20 @@ export function startDiscoveryIndexing(options: {
             relayTargets.find(({ state }) => state === 'reconciling' || state === 'ready'),
           ]
         : [relayTargets.findLast(({ state }) => state !== 'retiring')];
+      const first = !publishedHomeTarget && homes[0]?.generation === 1 && homes[0].state === 'populating';
+      const waitForClaims =
+        first &&
+        (await deferInitialClaims(() =>
+          withSearchConnection(options.pool, async (client) => {
+            const page = await client.query(
+              'SELECT 1 FROM access.account_discovery_claim_intent ORDER BY route,account_id LIMIT 1',
+            );
+            return page.rowCount === 1;
+          }),
+        ));
       const populations = [
         ...homes.flatMap((target) => {
-          if (!target) return [];
+          if (!target || waitForClaims) return [];
           // Before first activation, allow the complete mixed population
           // to register before the narrower Home maintenance turn.
           const order =

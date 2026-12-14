@@ -2372,8 +2372,15 @@ the enrollment's hits or grants. Each page owns its predicate, position, disclos
 verification. Ready and retiring allocations retain the named Book rules. Loss of coverage
 keeps the normal preparation path. [Cost and refusal conditions](../../../../docs/development/performance/unified-capacity.md#sharing-a-verified-population-across-name-orders)
 
-On the first Discovery allocation, [maintenance](runner.ts) schedules that complete
-Book enrollment before Home. A worker which started it before activation can
+While the first Discovery allocation is populating, [maintenance](runner.ts)
+lets pending foreign Account claims drain before either mixed enrollment.
+Consuming one claim advances the Account revision and can invalidate an
+entire mixed baseline. Check the first indexed claim at most once a second
+for up to 60 seconds. An empty queue, elapsed budget or the end of population
+restores ordinary scheduling. Later claims still require full receiver proof.
+
+On this first allocation maintenance schedules complete Book enrollment
+before Home. A worker which started it before activation can
 [defer duplicate Home population](initial-discovery-population.ts) on the same
 generation, UUID, allocation and release. It resolves both definitions and checks
 the durable repair locator, live registration, consumer substitution, complete
