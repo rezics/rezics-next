@@ -2439,9 +2439,13 @@ before Home. A worker which started it before activation can
 generation, UUID, allocation and release. It resolves both definitions and checks
 the durable repair locator, live registration, consumer substitution, complete
 domain, common kinds and exact dependency and coverage inclusion. The check reads
-one bootstrap, its two definitions and its keyed work records. Only the account
-and coverage cursors and a digest of bounded native work track progress. Repeated
-scheduling or lease revisions cannot renew a stalled frontier.
+one bootstrap, its two definitions and its keyed work records. Track the account
+and coverage cursors and a digest of bounded native work. Once a query closes,
+that work can stay unchanged throughout verification. Follow its exact execution
+to the verification cursor and the single verified Source tip. A later linked
+page, checked item, winner home or acknowledgement can move the frontier.
+Revisiting a prefix after an authority change, renewing the lease or retrying
+the same job cannot buy another interval.
 
 Missing evidence, settlement or 60 seconds without progress returns Home enrollment
 and ordered publication to their own checks. Activation can carry the same in-flight

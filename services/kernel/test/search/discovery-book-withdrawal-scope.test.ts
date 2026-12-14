@@ -550,7 +550,12 @@ async function exerciseMixedCoverage(
       );
       const hint = new InitialDiscoveryPopulation();
       const wait = (at: number, scope = first) =>
-        hint.deferHome(scope, release, (start) => initialBookProgress(client, scope, start, book, child), () => at);
+        hint.deferHome(
+          scope,
+          release,
+          (start) => initialBookProgress(client, scope, start, book, child),
+          () => at,
+        );
       hint.remember(first, release, job);
       assert.equal(await wait(0), true);
       assert.equal(await wait(1, { ...first, generation: 2 }), false);
@@ -583,6 +588,59 @@ async function exerciseMixedCoverage(
       assert.equal(await wait(90_000), false);
       hint.remember(first, release, job);
       assert.equal(await wait(90_001), false);
+      // During final verification the retained query bytes no longer move.
+      // Real ordinal progress should defer the duplicate Home enrollment,
+      // while a reset and a replay of that same prefix must not defer it.
+      await q(
+        "INSERT INTO search.public_filter_observation(partition_no,observation,registration,queried,covered,expires_at,state,consumer_bootstrap,consumer_work) VALUES(0,$1,$2,'fixture','fixture',9999999999999,'open',$1,$3)",
+        observation,
+        registration,
+        encode({ execution: 'settling' }),
+      );
+      await q(
+        "UPDATE semantic.public_filter_bootstrap SET state='adopted',queried=$2,account_after=4096,coverage_after=4096,coverage_generation=2,coverage_root=$3,coverage_sealed=true WHERE bootstrap=$1",
+        parent,
+        observation,
+        root,
+      );
+      for (const execution of ['settling', 'other']) {
+        await q(
+          "INSERT INTO search.public_filter_execution(partition_no,observation,id,execution) VALUES(0,$1,$2,'fixture')",
+          observation,
+          execution,
+        );
+        await q(
+          'INSERT INTO search.public_filter_repair_verification(partition_no,observation,execution,progress) VALUES(0,$1,$2,$3)',
+          observation,
+          execution,
+          encode({ linked: 31, after: -1 }),
+        );
+      }
+      const advanced = new InitialDiscoveryPopulation();
+      advanced.remember(first, release, job);
+      const verify = (at: number) =>
+        advanced.deferHome(
+          first,
+          release,
+          (start) => initialBookProgress(client, first, start, book, child),
+          () => at,
+        );
+      const move = (execution: string, linked: number) =>
+        q(
+          'UPDATE search.public_filter_repair_verification SET revision=revision+1,progress=$3 WHERE (partition_no,observation,execution)=(0,$1,$2)',
+          observation,
+          execution,
+          encode({ linked, after: -1 }),
+        );
+      assert.equal(await verify(0), true);
+      await move('settling', 63);
+      assert.equal(await verify(55_000), true);
+      await move('settling', 31);
+      assert.equal(await verify(80_000), true);
+      await move('settling', 63);
+      await move('other', 127);
+      assert.equal(await verify(114_999), true);
+      assert.equal(await verify(115_000), false);
       await q('ROLLBACK TO first_population');
     }
     await q(

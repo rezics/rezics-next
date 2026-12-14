@@ -6,6 +6,12 @@ import { discoveryIndexName } from './indices.ts';
 
 type Allocation = DiscoveryTarget & { state: string };
 type Startup = { allocation: string; job: PublicFilterConsumerJob; bootstrap: string };
+type Progress = { stamp: string; cursor: number[] };
+
+function advances(current: number[], previous: number[]) {
+  for (const [i, value] of current.entries()) if (value !== previous[i]) return value > previous[i]!;
+  return false;
+}
 const allocation = (target: DiscoveryTarget, digest: string) =>
   JSON.stringify([target.prefix, target.generation, target.uuid, target.incarnation, digest]);
 
@@ -31,7 +37,7 @@ export function initialClaimDrain(now = () => performance.now()) {
 /** One maintenance scheduling hint. It cannot authorize a request or prove readiness. */
 export class InitialDiscoveryPopulation {
   private started: Startup | 'finished' | undefined;
-  private last: { stamp: string; at: number } | undefined;
+  private last: (Progress & { at: number }) | undefined;
 
   remember(target: Allocation, digest: string, job: PublicFilterConsumerJob) {
     if (
@@ -50,14 +56,14 @@ export class InitialDiscoveryPopulation {
   async deferHome(
     target: Allocation,
     digest: string,
-    progress: (original: Startup) => Promise<string | undefined>,
+    progress: (original: Startup) => Promise<Progress | undefined>,
     now = () => performance.now(),
   ): Promise<boolean> {
     const original = this.started;
     if (!original || original === 'finished' || original.allocation !== allocation(target, digest)) return false;
-    let stamp: string | undefined;
+    let frontier: Progress | undefined;
     try {
-      stamp = await progress(original);
+      frontier = await progress(original);
     } catch (error) {
       // Surface the failed attempt. A broken hint cannot block future turns.
       this.started = 'finished';
@@ -65,10 +71,13 @@ export class InitialDiscoveryPopulation {
     }
     if (original !== this.started) return false;
     const at = now();
-    if (stamp && this.last?.stamp !== stamp) this.last = { stamp, at };
+    // A verification reset can revisit the same prefix indefinitely.
+    // Only an ordinal beyond this execution's high water mark buys time.
+    if (frontier && (this.last?.stamp !== frontier.stamp || advances(frontier.cursor, this.last.cursor)))
+      this.last = { ...frontier, at };
     // Two maintenance intervals without a new frontier, a missing locator or
     // an unproved superset restore ordinary independent scheduling.
-    if (stamp && this.last && at - this.last.at < 60_000) return true;
+    if (frontier && this.last && at - this.last.at < 60_000) return true;
     this.started = 'finished';
     this.last = undefined;
     return false;
@@ -86,9 +95,13 @@ export async function initialBookProgress(
   home: DiscoveryCandidateRegistration,
 ) {
   if (job.consumer.readDefinition !== book.definition) return;
-  const result = await client.query<{ stamp: string | null }>(
+  const result = await client.query<Progress>(
     `SELECT b.account_after||':'||b.coverage_after||':'||
-        encode(sha256(convert_to(coalesce(o.consumer_work,p.consumer_work,r.consumer_work),'UTF8')),'hex') AS stamp
+        encode(sha256(convert_to(coalesce(o.consumer_work,p.consumer_work,r.consumer_work),'UTF8')),'hex') AS stamp,
+        ARRAY[coalesce((verification.state->>'linked')::int,-1), coalesce((verification.state->>'after')::int,-1),
+              coalesce((verification.state->>'page')::int,-1), coalesce((verification.state->>'item')::int,0),
+              coalesce((verification.state#>>'{winners,own}')::int,0), coalesce((verification.state#>>'{winners,home}')::int,-1),
+              coalesce(tip.ack_after,0)] AS cursor
      FROM search.discovery_generation g
      JOIN search.public_filter_target t ON (t.partition_no,t.physical_target,t.incarnation)=(0,g.prefix||'discovery-g1',g.index_uuid)
      JOIN search.public_filter_registration r ON (r.partition_no,r.id,r.consumer)=(0,$4,$5)
@@ -104,6 +117,17 @@ export async function initialBookProgress(
        AND (c.source_id,c.configuration,c.release_digest)=(d.source_id,d.configuration,d.release_digest)
      LEFT JOIN search.public_filter_observation o ON (o.partition_no,o.observation)=(0,b.queried)
        AND o.state='open' AND o.registration=r.id AND o.consumer_bootstrap='0:'||b.bootstrap::text
+     LEFT JOIN search.public_filter_repair_verification v ON (v.partition_no,v.observation,v.execution)=
+       (0,o.observation,(
+          SELECT min(member#>>'{1,1}') FROM jsonb_array_elements(
+            CASE WHEN o.consumer_work IS JSON ARRAY THEN o.consumer_work::jsonb->1 END) member
+          WHERE member->>0='execution' AND member#>>'{1,0}'='value' HAVING count(*)=1))
+     LEFT JOIN LATERAL (
+       SELECT semantic.public_filter_native_json(v.progress::jsonb) AS state OFFSET 0
+     ) verification ON true
+     LEFT JOIN semantic.public_filter_repair_step tip
+       ON (tip.partition_no,tip.bootstrap,tip.execution)=(0,b.bootstrap,v.execution)
+       AND tip.verified_root IS NOT NULL AND tip.verified_next IS NULL
      LEFT JOIN search.public_filter_pit_claim p ON (p.partition_no,p.bootstrap)=(0,b.bootstrap)
        AND p.registration=r.id AND p.state IN ('new','opening','retained')
      WHERE (g.partition_no,g.prefix,g.generation,g.index_uuid,g.incarnation)=(0,$1,1,$2,$3)
@@ -132,5 +156,6 @@ export async function initialBookProgress(
       home.consumer,
     ],
   );
-  return result.rows[0]?.stamp ?? undefined;
+  const row = result.rows[0];
+  return row?.stamp ? row : undefined;
 }
