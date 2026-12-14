@@ -1440,6 +1440,27 @@ inputs and check their own minimum positions. A late, conflicting, missing or
 behind-floor input uses an independent read. No document, dispatch authority,
 external version, acknowledgement or checkpoint is transferable.
 
+After validation, a scheduled singleton Book birth can share the
+[installed analysis request](book-birth-analysis.ts) with up to three other
+inputs ready on that event-loop turn. The Subject writer binds its current UUID
+and write alias. The Discovery writer binds its UUID and allocation. Each index
+reads its own name keys, and only Discovery reads its eligible CJK term counts.
+The roster closes before transport. New arrivals, other allocations and retries
+need their own analysis. No timer or extra relay admission funds a group.
+
+Keep each value separate. The installed adapter restores local UTF-16 offsets
+and positions. Check one final independent value at the expected slot of every
+input, including punctuation-only and empty groups. Discard these extra values
+before validating full normalized names or counting distinct terms per Book.
+The combined input admits at most 64 values and 4,096 JSON bytes including the
+extra values. A singleton, excessive input, token-limit response or unproved
+final slot takes the original per-Book path. Transport failures and malformed
+offsets still fail the turn. Listing reads, native qualification, physical
+checks before and after writing, visible winners and all checkpoint obligations
+stay independent. [Native comparisons](../../test/search/book-rank-terms.test.ts)
+check token streams and exact outputs. [Writer tests](../../test/search/subject-relay-actions.test.ts)
+cover rotation, late arrival and loss of an earlier response.
+
 The [relation reader](../semantic/search-selected-batch.sql) preserves each
 original's ordered prefix, up to 128 raw active keys per property and 1,000
 per home. The bundled Book release declares nine relation properties. Their

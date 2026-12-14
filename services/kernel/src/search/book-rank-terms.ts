@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import type { BookBirthAnalysis } from './book-birth-analysis.ts';
 import type { DiscoveryTarget } from './account-discovery.ts';
 import type { DiscoveryConsumerCaptureInput } from './discovery.ts';
 import type { SubjectDocument } from './document.ts';
@@ -74,12 +75,16 @@ async function countTerms(
   target: DiscoveryTarget,
   values: string[],
   required: boolean,
+  birth?: BookBirthAnalysis,
 ) {
   if (!values.length || values.length > maxValues || Buffer.byteLength(JSON.stringify(values)) > maxBytes) return;
   const index = discoveryIndexName(target.prefix, target.generation);
   if (!(await qualify(search, owner, target, index))) return;
   try {
-    const groups = await analyzeInstalledMany(search, index, { analyzer: CJK_ANALYZER, text: values });
+    const groups =
+      birth?.search === search && birth.index === index
+        ? await birth.terms(values)
+        : await analyzeInstalledMany(search, index, { analyzer: CJK_ANALYZER, text: values });
     return bounds(groups, required);
   } catch (error) {
     if (error instanceof SearchAnalysisTokenLimitError) return;
@@ -91,9 +96,10 @@ export async function indexedBookTerms(
   search: OpenSearch,
   target: DiscoveryTarget,
   document: Pick<SubjectDocument, 'names' | 'descriptions'>,
+  birth?: BookBirthAnalysis,
 ) {
   if ('search_text' in document || document.names.length + document.descriptions.length > maxValues) return;
-  return countTerms(search, search, target, [...document.names, ...document.descriptions], false);
+  return countTerms(search, search, target, [...document.names, ...document.descriptions], false, birth);
 }
 
 /** Only positive AND operands with no neutral alternatives supply mandatory terms.

@@ -1,5 +1,9 @@
 import { test } from 'bun:test';
 import assert from 'node:assert/strict';
+import { bookBirthAnalysisFor } from '../../src/search/book-birth-analysis.ts';
+import { prepareBoundedSortKeys } from '../../src/search/bounded-sort-keys.ts';
+import { analyzeInstalledMany, CJK_ANALYZER, NAME_KEY_NORMALIZER } from '../../src/search/engine-analysis.ts';
+import type { OpenSearch } from '../../src/search/opensearch.ts';
 import { createRequiredBookTerms, indexedBookTerms } from '../../src/search/book-rank-terms.ts';
 import { hasBookRankAnalysis } from '../../src/search/indices.ts';
 import { compileText, type TextNode } from '../../src/search/text.ts';
@@ -74,6 +78,64 @@ test('Book bounds preserve native AND matches across aliases, descriptions, scri
       await indexedBookTerms(f.search, f.target, { names: Array(65).fill('x'), descriptions: [] }),
       undefined,
     );
+  } finally {
+    await f.close();
+  }
+}, 120_000);
+
+test('ready Books keep independent native offsets, names and term capacities when sharing each physical request', async () => {
+  const f = await createDiscoveryFixture('rank-analysis-' + crypto.randomUUID().slice(0, 8) + '-', 'active');
+  try {
+    const calls: string[] = [];
+    const transport: OpenSearch = {
+      ...f.search,
+      async request<T>(...args: Parameters<OpenSearch['request']>) {
+        if (args[1].endsWith('/_analyze')) {
+          assert.equal(args[1], '/' + f.index + '/_analyze');
+          const input = args[2] as { normalizer?: string; analyzer: string };
+          calls.push(input.normalizer ?? input.analyzer);
+        }
+        return f.search.request<T>(...args);
+      },
+    };
+    const birth = bookBirthAnalysisFor(transport, f.index)(f.target.incarnation, f.target.uuid);
+    const documents = [
+      { names: ['／！？—', ''], descriptions: ['...', '   '] },
+      { names: ['海風航誌', '𠀀海'], descriptions: ['qz', '海風航誌', ''] },
+      { names: ['ＱＺ', 'qz'], descriptions: ['QZ', 'QZ'] },
+      { names: ['München 北海道', '東京'], descriptions: ['αβγ abc DEF!', '', 'Привет'] },
+    ];
+    const inputs = documents.map(({ names, descriptions }) => [...names, ...descriptions]);
+    const tokens = await Promise.all(
+      inputs.map((text) => analyzeInstalledMany(f.search, f.index, { analyzer: CJK_ANALYZER, text })),
+    );
+    assert.deepEqual(await Promise.all(inputs.map((text) => birth.terms(text))), tokens);
+    assert.deepEqual(calls.splice(0), [CJK_ANALYZER]);
+
+    const actions = documents.map(({ names }) => [{ op: 'index' as const, document: { name_sort: names[0]! } }]);
+    const sorted = await Promise.all(actions.map((page) => prepareBoundedSortKeys(f.search, f.index, page)));
+    const capacities = await Promise.all(documents.map((doc) => indexedBookTerms(transport, f.target, doc)));
+    assert.equal(capacities[0], undefined);
+    assert.deepEqual(capacities[2], [1, 0]);
+    assert.deepEqual(calls.splice(0), Array(4).fill(CJK_ANALYZER));
+    const [keys, actual] = await Promise.all([
+      Promise.all(actions.map((page) => prepareBoundedSortKeys(transport, f.index, page, birth))),
+      Promise.all(documents.map((doc) => indexedBookTerms(transport, f.target, doc, birth))),
+    ]);
+    assert.deepEqual(keys, sorted);
+    assert.deepEqual(actual, capacities);
+    assert.deepEqual(calls.splice(0).sort(), [CJK_ANALYZER, NAME_KEY_NORMALIZER].sort());
+
+    const heavy = documents.slice(0, 2).map((doc) => ({ ...doc, descriptions: ['文'.repeat(800)] }));
+    const separate = await Promise.all(heavy.map((doc) => indexedBookTerms(f.search, f.target, doc)));
+    assert.deepEqual(
+      await Promise.all(heavy.map((doc) => indexedBookTerms(transport, f.target, doc, birth))),
+      separate,
+    );
+    assert.deepEqual(calls.splice(0), [CJK_ANALYZER, CJK_ANALYZER]);
+    const moved = { ...f.target, incarnation: crypto.randomUUID() };
+    assert.equal(await indexedBookTerms(transport, moved, documents[1]!, birth), undefined);
+    assert.deepEqual(calls, []);
   } finally {
     await f.close();
   }
