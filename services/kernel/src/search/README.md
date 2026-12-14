@@ -1416,6 +1416,17 @@ checkpoint owner can acknowledge the batch.
 committed intent, pre-send rollback, post-send loss, allocation loss, settlement
 rollback and lost commit response.
 
+Subject and Discovery can request the same initial Book projection. A ticket
+records order only. The [input window](credit-index.ts) starts at the first
+ready read on the same Source and database pool. Subject must already have
+committed its enrollment. Seal before reading, after at most 20 ms of waiting
+or at four distinct homes. Each home can have one writer of each kind for the
+same Book. The first ready writer pays for the read. Followers can release
+their relay grants while they wait. The writers receive separate mutable
+inputs and check their own minimum positions. A late, conflicting, missing or
+behind-floor input uses an independent read. No document, dispatch authority,
+external version, acknowledgement or checkpoint is transferable.
+
 The scheduled Subject relay can share a physical refresh across independent first
 Book writes. Each home commits its own dispatch before joining the
 [window](subject-birth-window.ts). One alias, distinct homes and distinct IDs are
