@@ -29,7 +29,7 @@ def samples(directory, arm):
     ], 'external'
 
 
-def service(rows, start, end):
+def interval(rows, start, end):
     if len(rows) < 2 or any(a['time'] >= b['time'] for a, b in zip(rows, rows[1:])):
         raise ValueError('Missing or unordered check clock')
     lo, hi = [min(range(len(rows)), key=lambda i: abs(rows[i]['time'] - t)) for t in (start, end)]
@@ -37,6 +37,12 @@ def service(rows, start, end):
     errors = a['time'] - start, b['time'] - end
     if lo >= hi or max(map(abs, errors)) > 1500:
         raise ValueError('Check does not cover this interval')
+    return lo, hi, errors
+
+
+def service(rows, start, end):
+    lo, hi, errors = interval(rows, start, end)
+    a, b = rows[lo], rows[hi]
     for i in range(lo, hi + 1):
         current = rows[i].get('cpuUs') or {}
         if any(type(current.get(k)) is not int or current[k] < 0 or
@@ -50,7 +56,40 @@ def service(rows, start, end):
     return errors, b['time'] - a['time'], delta
 
 
-def reduce_arm(name, path):
+def pressure(rows, start, end):
+    """Separate sampled residency from reclaim and time actually stalled."""
+    lo, hi, _ = interval(rows, start, end)
+    points = [r.get('resources') or {} for r in rows[lo:hi + 1]]
+    elapsed = (rows[hi]['time'] - rows[lo]['time']) * 1000
+
+    def values(*keys):
+        for point in points:
+            v = point
+            for k in keys:
+                v = v.get(k) if isinstance(v, dict) else None
+            if type(v) is not int or v < 0:
+                raise ValueError('Missing resource sample ' + '.'.join(keys))
+            yield v
+
+    def delta(*keys):
+        data = list(values(*keys))
+        if any(a > b for a, b in zip(data, data[1:])):
+            raise ValueError('Reset pressure counter ' + '.'.join(keys))
+        return data[-1] - data[0]
+
+    row = dict(peak_mib=round(max(values('current')) / 2**20, 2))
+    for unit in COMPONENTS:
+        for kind in ('anon', 'file', 'kernel'):
+            row[unit + '_' + kind + '_mib'] = round(max(values(unit, kind)) / 2**20, 2)
+        for event in ('pgscan', 'pgmajfault', 'workingset_refault_file'):
+            row[unit + '_' + event] = delta(unit, event)
+    for kind in ('cpu', 'memory', 'io'):
+        for level in ('some', 'full'):
+            row[kind + '_' + level + '_pct'] = round(100 * delta('stallUs', kind, level) / elapsed, 4)
+    return row
+
+
+def reduce_arm(name, path, resource_report=False):
     start, arm = score(name, path)
     trace = read(path / 'samples.json')
     usage, collector = samples(path.parent, trace)
@@ -64,7 +103,7 @@ def reduce_arm(name, path):
     units = None
     if arm['drained'] and arm['stable'] and lane:
         units = arm['births'] if lane == 'create' else operations[lane]['successful']
-    row = {k: arm[k] for k in ('series', 'profile', 'listeners', 'buffers', 'statements',
+    row = {k: arm[k] for k in ('series', 'profile', 'listeners', 'sessions', 'buffers', 'statements',
                                 'rate', 'seconds', 'on_time', 'missed', 'failed', 'late',
                                 'births', 'both_15', 'drained', 'stable')}
     row.update(collector=collector, units=units or '')
@@ -73,6 +112,9 @@ def reduce_arm(name, path):
         row['start_error_ms'] = errors[0]
         row[period + '_error_ms'] = errors[1]
         row[period + '_ms'] = elapsed
+        if resource_report:
+            row.update({period + '_' + k: v for k, v in pressure(usage, start, stop).items()})
+            continue
         for key, cost in delta.items():
             row[period + '_' + key + '_cores'] = round(cost / (1000 * elapsed), 4)
             if period == 'through':
@@ -87,7 +129,7 @@ def write_screen(first, second):
     Fitting service against *offered* rates prices requests the service never
     completed. Counting only timely responses misses committed, late originals.
     """
-    for key in ('series', 'listeners', 'buffers', 'statements', 'seconds', 'collector'):
+    for key in ('series', 'listeners', 'sessions', 'buffers', 'statements', 'seconds', 'collector'):
         if first[key] != second[key]:
             raise ValueError('Unmatched write controls')
     for r in (first, second):
@@ -126,9 +168,10 @@ def main(inputs):
                 writer.writeheader()
             writer.writerow(row)
         return
-    for arg in inputs:
+    resources = inputs[:1] == ['--pressure']
+    for arg in inputs[int(resources):]:
         name, directory = arg.split('=', 1)
-        arms = sorted(reduce_arm(name, p.parent) for p in Path(directory).glob('book-*/proof.json'))
+        arms = sorted(reduce_arm(name, p.parent, resources) for p in Path(directory).glob('book-*/proof.json'))
         if not arms:
             raise ValueError('No finished arms in ' + name)
         for _, row in arms:

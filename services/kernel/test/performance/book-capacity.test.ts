@@ -17,6 +17,7 @@ const arms =
   rates.map(() => (process.env.REZICS_CAPACITY_WRITES === '1' ? 'write' : 'mixed'));
 const seconds = Number(process.env.REZICS_CAPACITY_SECONDS ?? 20);
 const listeners = Number(process.env.REZICS_CAPACITY_LISTENERS ?? 1);
+const sessions = Number(process.env.REZICS_CAPACITY_SESSIONS ?? 40);
 const label = process.env.REZICS_CAPACITY_RUN;
 const population = Number(process.env.REZICS_CAPACITY_POPULATION ?? 0);
 const preparationMs = population ? 4500000 : 720000;
@@ -76,6 +77,9 @@ test.skipIf(!process.env.REZICS_CAPACITY_RATE)(
     if (
       (label !== undefined && !/^[a-z0-9]{1,24}$/.test(label)) ||
       !Number.isSafeInteger(population) ||
+      !Number.isSafeInteger(sessions) ||
+      sessions < listeners ||
+      sessions > 40 ||
       population < 0 ||
       population > 10000 ||
       rates.length > 5 ||
@@ -194,7 +198,7 @@ test.skipIf(!process.env.REZICS_CAPACITY_RATE)(
             KERNEL_PORT: '0',
             KERNEL_HTTP_WORKERS: String(listeners),
             KERNEL_HTTP_PERMITS: '32',
-            KERNEL_HTTP_POOL_SIZE: '40',
+            KERNEL_HTTP_POOL_SIZE: String(sessions),
             KERNEL_HTTP_BEARER_PERMITS: '4',
             KERNEL_HTTP_HEALTH_PERMITS: '4',
             KERNEL_NORMAL_QUEUE_LIMIT: '32',
@@ -245,6 +249,7 @@ test.skipIf(!process.env.REZICS_CAPACITY_RATE)(
           rate,
           seconds,
           listeners,
+          sessions,
           pid: cli.pid,
           settings,
         });

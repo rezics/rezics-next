@@ -1244,6 +1244,41 @@ idle work and contention change across rates. These pairs reject an assumption o
 spare capacity. They cannot predict a new placement or establish a speedup. Price
 the whole write and publication path again after removing repeated owner work.
 
+#### Can the same process keep serving?
+
+Keep both listeners, 40 data sessions, 32 Normal permits, 256 MiB shared buffers
+and all publishers alive between five 20 s offers. Run A with the original cold
+population. Only the second sequence includes the worker observer. Each action
+still needs its own original, response, correct result and publication evidence.
+Use [the complete windows](models/window_service.csv) to inspect the short lane.
+
+| Offer / s | stepsA on time / s | pressureA on time / s | pressureA in proportion / s | PostgreSQL peak anonymous MiB | Application major faults | Memory / I/O some, % |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1,000 | 759.05 | 854.55 | 149 | 1,821 | 0 | 0 / 1.20 |
+| 240 | 239.30 | 239.65 | 238.67 | 2,484 | 1,002 | 0.26 / 1.64 |
+| 360 | 310.30 | 336.65 | 324 | 2,817 | 26,494 | 1.81 / 5.69 |
+| 600 | 381.05 | 359.75 | 201.50 | 2,899 | 200,348 | 8.59 / 25.09 |
+| 1,000 | 400.15 | 646.40 | 220 | 2,795 | 80,251 | 3.56 / 10.71 |
+
+All pressureA originals reached both indexes in time. The first 1,000/s had
+only 298 timely durable acknowledgements against 317 commits. The repeat had
+440 of 461, but lost 1,904 scheduled arrivals. The higher proportional score
+can coexist with worse service because the two reads also have separate targets.
+At 600/s, 4,491,622 file refaults were charged to the application group (including
+issuer and worker) and 297 to PostgreSQL. These are page counts. PostgreSQL
+recorded zero major faults in that offer. It can consume memory while the
+application incurs the I/O. This observation cannot identify a single process
+or prove that the session count causes the loss.
+
+Run `python3 -B capacity_service.py --pressure pressureA=/path/to/returned-directory`
+in [models](models/capacity_service.py) to reproduce [the samples](models/capacity_pressure.csv).
+Use the same nearest endpoints as CPU, separately through offer close and through
+drain. Each memory peak is sampled independently. Counters must be present and
+monotone inside the observed interval. Report pressure as the fraction of time
+at least one or all runnable tasks stalled on the corresponding resource.
+Repeat with a smaller aggregate session count before attributing a win to
+backend residency. Charge any extra pool queueing, timeouts and remaining work.
+
 ## Decisions to verify
 
 1. Semantic and Content should first try one addressed operation returning the required current

@@ -494,7 +494,11 @@ bun scripts/remote-check.ts --allowed-hosts a --bind-source --estimate-ms 105000
 ```
 
 Use a fresh alphanumeric run label for each capture. Compare like hosts, listeners and settings.
-One, two or four listeners share the aggregate admission and connection ceilings. The 1,000/s
+One, two or four listeners share the aggregate admission and connection ceilings.
+`REZICS_CAPACITY_SESSIONS` can restrict the aggregate HTTP data pool to a count between the number of
+listeners and 40 (default). Keep the Normal, bearer, health and worker budgets unchanged. Report the
+session count with every result. Compare repeated rates on the same processes to detect file reclaim
+and contention as backend working sets grow. The 1,000/s
 offer is diagnostic. Confirm with 1,050/s for 60 seconds, retaining 750 standalone Detail, 150
 two-page visits including their selected Detail and 100 new durable Books per second. Keep all
 errors, missed slots, late replies and every actual original, including acknowledged setup probes

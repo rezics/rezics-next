@@ -89,8 +89,12 @@ def score(label, path):
     overall = (samples[-1]['time'] - start) / 1000
     # This is the elapsed time through the last observed quiet sample.
     # It charges all paid work and the two-sample check, not a steady-state capacity estimate.
+    # Older captures had a hard-coded 40-session aggregate data pool.
+    sessions = proof.get('sessions', 40)
+    if type(sessions) is not int or not proof['listeners'] <= sessions <= 40:
+        raise ValueError('Invalid aggregate session count')
     row = dict(
-        series=label, profile=proof['profile'], listeners=proof['listeners'],
+        series=label, profile=proof['profile'], listeners=proof['listeners'], sessions=sessions,
         buffers=proof['settings']['shared_buffers'], statements=int(proof['statements']),
         rate=proof['rate'], seconds=seconds, on_time=rate(sum(timely.values()), seconds),
         missed=report['missedArrivals'], failed=report['failed'], late=report['successfulAfterWindow'],

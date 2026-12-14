@@ -24,9 +24,29 @@ from unified_capacity import (
 
 
 class TestDemand(unittest.TestCase):
+    def test_pressure_separates_file_reclaim_from_stall_and_rejects_a_reset(self):
+        def sample(i, count):
+            memory = dict(anon=2**21, file=(3 - i) * 2**20, kernel=0, pgscan=count,
+                          pgmajfault=1, workingset_refault_file=count)
+            stalls = {k: dict(some=i * 10000, full=0) for k in ('cpu', 'memory', 'io')}
+            return dict(time=i * 1000, resources=dict(current=5 * 2**20, stallUs=stalls,
+                        total=memory, application=memory, postgres=memory))
+
+        rows = [sample(i, i * 64) for i in range(3)]
+        result = capacity_service.pressure(rows, 1, 1999)
+        self.assertEqual(result['total_file_mib'], 3)
+        self.assertEqual(result['postgres_pgscan'], 128)
+        self.assertEqual(result['memory_some_pct'], 1)
+        self.assertEqual(result['memory_full_pct'], 0)
+        with self.assertRaises(ValueError):
+            capacity_service.pressure([rows[0], sample(1, 129), rows[2]], 0, 2000)
+        del rows[1]['resources']['stallUs']['memory']
+        with self.assertRaises(ValueError):
+            capacity_service.pressure(rows, 0, 2000)
+
     def test_write_screen_uses_all_commits_and_each_drain_in_the_same_series(self):
         def row(offer, n, ms, cpu):
-            return dict(series='combined', listeners=2, buffers='256MB', statements=0,
+            return dict(series='combined', listeners=2, sessions=40, buffers='256MB', statements=0,
                         seconds=20, collector='inline', profile='create-only', drained=1,
                         stable=1, births=n, units=n, through_ms=ms, rate=offer, total_cpu_ms=cpu,
                         application_cpu_ms=cpu / 4, postgres_cpu_ms=cpu / 2, remaining_cpu_ms=cpu / 4)
@@ -38,7 +58,7 @@ class TestDemand(unittest.TestCase):
                          (50, 1, 6))
         self.assertEqual(sum(c['cores_at_100'] for c in (app, db, other)), 6)
         for changed in (dict(series='wrong'), dict(profile='book-journey'), dict(drained=0),
-                        dict(units=1199), dict(stable=0), dict(through_ms=120000)):
+                        dict(units=1199), dict(stable=0), dict(sessions=16), dict(through_ms=120000)):
             with self.assertRaises(ValueError):
                 list(capacity_service.write_screen(a, {**b, **changed}))
 
