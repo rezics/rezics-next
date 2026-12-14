@@ -1,8 +1,9 @@
 # First public scope
 
-The [shared index](README.md#the-shared-index) is a long-term product commitment. Books and hosted
-novels are the first release focus. The [system inventory](research/system-inventory.md) records the
-evidence. The owning Goal dispatches the work. Collaborators own their own modules.
+REZICS is a [shared centre of knowledge](README.md#one-centre-of-knowledge). Books and hosted novels
+are the first release focus. A book's place in the index is independent of where people read it.
+The [system inventory](research/system-inventory.md) records the evidence. The owning Goal dispatches
+the work. Collaborators own their own modules.
 
 ## What a release promises
 

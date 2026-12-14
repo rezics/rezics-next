@@ -420,9 +420,9 @@ The receiver uses the following evidence.
    an engine request.
 5. Commit the target claim, one receipt and one home ACK together. A later position remains
    behind. Neither a locator nor a worker's in-memory cursor grants authority. A failed turn
-   or restart can find the work again on the existing behind index. The scheduler admits one
-   in-flight check for at most two seconds per discovery turn and permits the next home to
-   run after a refusal.
+   or restart can find the work again on the existing behind index. The [receiver scheduler](../search/public-filter-consumer-contract.md#terminal-lexical-subject-reads)
+   can wake on delivery and drain additional homes one bounded turn at a time. A blocked
+   home retains its own pending position.
 
 The work grows with distinct referenced targets, claimed withdrawals and publications.
 The membership set retains neither source pairs nor statement bodies. Its fingerprints

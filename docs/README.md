@@ -1,11 +1,66 @@
 # How REZICS works
 
-REZICS helps people index information they find valuable and use it together. A reader can bookmark a
-passage, look up a character, join a discussion about that character and return to the same paragraph.
+REZICS is a shared centre of knowledge across languages, media and platforms. It is where people
+find things they care about, connect what they know, compare interpretations and build on one
+another's discoveries. People can read, watch, listen, play and create wherever they choose.
+
+## Why REZICS exists
+
+Imagine that everyone can get every work ever made, and that REZICS can offer every one of them.
+What would people still want to know?
+
+A player recognises a melody in a game. Who wrote it? Why do listeners in another country know it
+by a different name? Which story inspired the scene? Did the composer borrow from a particular
+recording, or do both draw on an older song? Having every file still leaves these questions open.
+
+A player identifies the scene. A listener supplies the original title. An editor finds a credit
+that distinguishes the performer from the composer. Someone in a folk music Realm disputes the
+claimed influence and cites an earlier recording. Now a reader who starts from the old song can
+discover the game, see the competing explanations and add evidence of their own.
+
+**Each discovery can change what people know about things already in the index.** That is the
+reason to bring so many fields together in REZICS. The musician and the player may never meet,
+speak the same language or use the same service. Their contributions can still answer a question
+neither one thought to ask.
+
+AI could enable exponential growth in creative output, including more work of exceptional quality.
+Even if every new work were excellent, a person would still have one evening to spend. Finding
+something that matters to them depends on which connections they can follow, whose judgment they
+trust and what they have already explored. A small community's explanation of an obscure work
+can be more useful to that person than the most popular recommendation.
+
+## One centre of knowledge
+
+REZICS treats the work, the people around it and their relationships as enduring subjects of
+knowledge. A platform listing is one fact about a work. It can change without moving the work's
+identity, the discussion around it or the place it holds in someone's life. The same principle
+applies when REZICS hosts the work itself. A work with no current listing can still be found,
+classified, cited, reviewed and discussed.
+
+A person should be able to start with a Chinese character name, recognise the Japanese title,
+follow a credit published under an English stage name and bring a discovery back to their own
+community. Preserve the language and evidence behind each claim. A shared identity allows
+different communities to disagree about meaning, choose their own sources and help each other
+correct factual errors.
+
+The Wiki records what people can substantiate. Realms give communities a place to interpret and
+debate it. Zones bring different parts of the index together for an audience. A Library lets a
+person build their own history across all of them. Any of these can be the starting point.
+Someone who changes where they listen to music should still have the same collection, reviews,
+references and communities in REZICS.
+
+Judge growth by what becomes possible as people contribute. Can a newcomer find a work from
+a clue in another field? Can they see why two recommendations differ? Can a correction help
+readers in several languages? Can someone return years later and discover what others have
+learned since? These are the outcomes that [guide the architecture](architecture.md#scaling-the-index).
 
 ## The shared index
 
-People give things stable identities, describe them with evidence and connect them to other things.
+The index is content-agnostic. People can start with a work, a person, a tool, a place, an idea
+or a relationship. They give things stable identities, describe them with evidence and connect
+them to other things. A new field can add its own detail, such as software compatibility or
+recording credits, while drawing on the same knowledge and community tools.
+
 The Wiki, Zones, Realms and personal libraries use those identities in different ways. Books and software
 both belong here. A shared taxonomy lets people refer to the same concept across languages and communities.
 Ratings and reviews let people share judgments about the exact thing they used.

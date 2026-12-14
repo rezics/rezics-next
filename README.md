@@ -1,9 +1,15 @@
 # REZICS
 
-REZICS is a platform for building a [shared index](docs/README.md#the-shared-index) of anything people
-find valuable. Its encyclopedia, communities, themed sites and personal libraries are designed to share
-identities, references, classification, ratings and reviews. Each part also works on its own.
+REZICS is a shared centre of knowledge across languages, media and platforms. People use one
+[content-agnostic index](docs/README.md#the-shared-index) to discover what matters to them,
+connect different fields and build on one another's knowledge. They can enjoy the works
+wherever they choose.
 
+[Why REZICS exists](docs/README.md#why-rezics-exists) asks what people would still need in
+the age of AI even if they already had access to every work.
+
+- **[Discovery](docs/README.md#one-centre-of-knowledge).** Follow a melody from a game to an older
+  song, compare the evidence and bring a new connection back to a community.
 - **[Posts and communities](docs/README.md#posts-and-communities).** Browse a feed, share a short
   post, or follow a long discussion. Start a group with its own membership, rules, and moderation.
 - **[Encyclopedia](docs/README.md#encyclopedia).** Create a cited character page before any fan

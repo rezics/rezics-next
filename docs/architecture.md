@@ -73,6 +73,18 @@ when the failure is specific to that page. Representation does not determine sem
 
 ### Reusing the common index
 
+Follow an identity [across languages and sources](README.md#one-centre-of-knowledge).
+Keep a matched alias and its recorded language distinct from the display fallback. Bind each
+[listing](../packages/definitions/README.md#platforms-and-distribution) to its actual platform,
+holder and qualifiers. An external ID needs its namespace. A common name alone cannot merge two
+records. Withdrawing one source removes its contribution from affected views while independently
+supported facts retain their own evidence and disclosure rules.
+
+A listing, a hosted copy and the indexed work have independent lifecycles. Reading a credit,
+finding a related work or discussing it must not depend on a distributor responding. Losing the
+last listing leaves the work and its independently supported relationships intact. Apply the same
+rule to content hosted by REZICS. Continue to enforce withdrawal of the affected facts and copies.
+
 For each new kind of information, identify what a person can classify, rate, review or discuss.
 If a meaningful action requires a second taxonomy, voting system or review store solely because of the
 kind of target, fix the shared contract. When the contract already fits, identify the missing type
@@ -125,6 +137,33 @@ work separately and prevent disclosure while the affected copy cannot be verifie
 
 The [product consistency windows](goals/performance.md#product-experience-and-freshness) guide new projections.
 The [serving decision](development/performance/product-serving.md) identifies which paths can rely on them today.
+
+### Scaling the index
+
+The [product goal](README.md#why-rezics-exists) requires old references to remain useful while many
+new works arrive. Treat rapid growth in creation as a planning scenario. Admission to the catalogue,
+availability in Search and a reader's decision to recommend a work are separate outcomes. Preserve
+source, identity, version and editorial selection across publication and rebuilds. A missing vote
+cannot be interpreted as a poor rating.
+
+For launch, prove that ordinary reading, discovery and contribution work together on the
+[specified host and workload](goals/performance.md#acceptance). Price the full life of a contribution,
+including indexing, corrections, withdrawal, storage, replication and recovery. Count unsuccessful
+attempts and the time spent repairing failures. A faster acknowledgement that leaves an ever older
+queue of unpublished work cannot support a growing catalogue.
+
+Vary creation rate, retained population, references to a popular item and audience size independently.
+Check an existing reader's continuation and a fresh reader's results during new arrivals. Include a
+correction and a withdrawal during a worker interruption. Record the oldest outstanding change, work
+per accepted change, usable reads per offered visit and time to recover with arrivals still running.
+Charge shared work once and include each affected owner's real maintenance cost.
+
+Plan for a distributed system by identifying which owner can commit each change, where retries meet
+the original receipt and how a consumer catches up after disconnection. Keep common reads local to the
+necessary owners. When sustained demand or recovery time exceeds a measured resource budget, move the
+constrained work independently. Demonstrate safe replay and handoff, the cost of cross-owner calls
+and continued service for unrelated partitions before relying on the new placement. Compare against
+the existing deployment with the same durability, disclosure and operator workload.
 
 ### First-release growth
 
