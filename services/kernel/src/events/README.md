@@ -66,6 +66,16 @@ without exposing a new pending envelope. A checkpoint deletion, truncation, move
 revision in the same transaction and forces a complete scan. Each polled consumer records its oldest pending time, or NULL
 when caught up. Equal lag observations refresh the heartbeat after 60 seconds.
 
+The [warm scan](scan-changed-partitions.sql) checks every prior snapshot, reset revision,
+pending home and current lag record in one statement snapshot. A pool can collect up to
+16 distinct consumers before starting it, for at most 16 ms or one fifth of the polling
+interval. Only equal prior snapshots share the indexed transaction probes. Each consumer
+retains its own pending set, checkpoint order and lag. Return an explicit empty list for
+a covered consumer. An omitted consumer requires a full repeatable-read scan. Write only
+changed or due lag observations and check them again on the next native scan. A failed
+scan cannot replace the scheduler's previous cut. The [relay tests](../../test/relays-order.test.ts)
+cover two different opening cuts, an idle peer and a checkpoint deletion.
+
 Overlapping lag observations skip rows owned by another writer. The relay can claim work from its completed
 scan while the row stays locked. Another scan can record the heartbeat after the lock is released.
 

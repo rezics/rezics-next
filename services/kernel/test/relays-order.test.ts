@@ -406,6 +406,51 @@ function recording(consumer: string, watched: ReadonlySet<number>, order: number
   };
 }
 
+test('one warm poll preserves different scheduler cuts and does not lend an idle result to a pending consumer', async () => {
+  const left = await consumerAtHead();
+  const right = await consumerAtHead();
+  const a = createRelayDiscovery(pool, 100);
+  const b = createRelayDiscovery(pool, 100);
+  await a([left]);
+  const first = 972,
+    second = 973;
+  await append(first);
+  await admin.query(
+    `UPDATE core.consumer_checkpoint c SET position=p.position, epoch=p.epoch
+     FROM core.partition p WHERE p.partition_no=$2 AND c.partition_no=p.partition_no AND c.consumer=$1`,
+    [right, first],
+  );
+  await b([right]);
+  const poll = async () => {
+    const statements: string[] = [];
+    const [l, r] = await withQueryAccounting(
+      {
+        connection: (dispatch) => dispatch(),
+        query(sql, _, dispatch) {
+          statements.push(sql);
+          return dispatch();
+        },
+      },
+      () => Promise.all([a([left]), b([right])]),
+    );
+    expect([...l.keys()]).toEqual([left]);
+    expect([...r.keys()]).toEqual([right]);
+    expect(statements.filter((sql) => sql.includes('pg_snapshot_xmax'))).toHaveLength(1);
+    return {
+      left: l.get(left)!.map((row) => row.partition_no),
+      right: r.get(right)!.map((row) => row.partition_no),
+      statements: statements.length,
+    };
+  };
+  expect(await poll()).toEqual({ left: [first], right: [], statements: 2 });
+  expect(await poll()).toEqual({ left: [first], right: [], statements: 1 });
+  await append(second);
+  expect(await poll()).toEqual({ left: [first, second], right: [second], statements: 2 });
+  // The old snapshot can no longer prove the right home covered.
+  await admin.query('DELETE FROM core.consumer_checkpoint WHERE consumer=$1 AND partition_no=$2', [right, first]);
+  expect((await poll()).right).toEqual([first, second]);
+});
+
 test('discovery rechecks pending homes and recovers a covered checkpoint after rewind or deletion', async () => {
   const home = 975;
   await append(home);

@@ -133,7 +133,7 @@ export function startRelays(
     (maxParkedVisibilityHomes > 0 && maxTransportHomes === undefined)
   )
     throw new RangeError('maxParkedVisibilityHomes requires bounded ordinary admission');
-  const discover = createRelayDiscovery(pool);
+  const discover = createRelayDiscovery(pool, intervalMs);
   const slots = sharedRelaySlots(pool);
   let observeSchedule = options.observeSchedule;
   let observeProjection = options.observeProjection;

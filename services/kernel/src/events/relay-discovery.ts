@@ -1,85 +1,156 @@
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import { discardConnection, withConnection } from '../database/pool.ts';
 import scanChanged from './scan-changed-partitions.sql';
 import scanAll from './scan-partitions.sql';
 import upsertLag from './upsert-consumer-lag.sql';
 
 type Home = { partition_no: number; position: string | bigint; oldest_pending_at: string | Date | null };
+type Found = Map<string, readonly Home[]>;
 type Cut = { snapshot: string; revision: string | null };
+type Previous = Cut & { pending: number[] };
+type Subscription = { consumer: string; previous?: Previous };
+type Observation = { homes: readonly Home[]; cut: Cut; due: boolean };
+type Scan = Map<string, Observation>;
 const POINT_LIMIT = 128;
+const MAX_CONSUMERS = 16;
 
-/** Within one snapshot a covered home can fall behind only when its head changes or its checkpoint is reset.
- * Keep the pending homes until a native reread covers them. A new worker always starts with a complete scan. */
-export function createRelayDiscovery(pool: Pool) {
-  const previous = new Map<string, { cut: Cut; pending: number[] }>();
-  return async (consumers: readonly string[]) => {
-    if (!consumers.length) return new Map<string, readonly Home[]>();
-    return withConnection(pool, async (client) => {
-      const found = new Map<string, readonly Home[]>();
-      let cut: Cut;
-      await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
-      try {
-        const priors = [...new Set(consumers.map((consumer) => previous.get(consumer)?.cut.snapshot ?? null))];
-        // Snapshot xmax covers later writers. XIDs in progress at the prior cut can commit later with a lower ID.
-        // The disjoint probes avoid scanning changes already covered while an unrelated long transaction stays open.
-        const observed = await client.query<Cut & { prior: string | null; changed: number[] }>(
-          `SELECT pg_current_snapshot()::text AS snapshot, reset.revision::text AS revision, cuts.prior,
-             CASE WHEN cuts.prior IS NULL THEN ARRAY[]::integer[] ELSE ARRAY(
-               SELECT partition_no FROM (
-                 (SELECT p.partition_no FROM core.partition p WHERE p.relay_head_xid >= pg_snapshot_xmax(cuts.prior::pg_snapshot)
-                  ORDER BY p.relay_head_xid LIMIT $2)
-                 UNION ALL
-                 SELECT hit.partition_no FROM pg_snapshot_xip(cuts.prior::pg_snapshot) AS x(id)
-                 CROSS JOIN LATERAL (
-                   SELECT p.partition_no FROM core.partition p WHERE p.relay_head_xid = x.id
-                   ORDER BY p.partition_no LIMIT $2
-                 ) AS hit
-               ) changed LIMIT $2
-             ) END AS changed
-           FROM unnest($1::text[]) AS cuts(prior)
-           LEFT JOIN core.relay_checkpoint_reset AS reset ON reset.singleton`,
-          [priors, POINT_LIMIT + 1],
-        );
-        cut = { snapshot: observed.rows[0]!.snapshot, revision: observed.rows[0]!.revision };
-        const changes = new Map(observed.rows.map((row) => [row.prior, row.changed]));
-        for (const consumer of consumers) {
-          const prior = previous.get(consumer);
-          let homes: number[] | undefined;
-          if (cut.revision && prior?.cut.revision === cut.revision && prior.pending.length <= POINT_LIMIT) {
-            const delta = changes.get(prior.cut.snapshot)!;
-            if (delta.length <= POINT_LIMIT) homes = [...new Set([...delta, ...prior.pending])];
-          }
-          const rows =
-            homes === undefined || homes.length > POINT_LIMIT
-              ? await scanAll.run(client, { consumer })
-              : homes.length
-                ? await scanChanged.run(client, { consumer, homes })
-                : [];
-          found.set(consumer, rows);
-        }
-        await client.query('COMMIT');
-      } catch (error) {
-        try {
-          await client.query('ROLLBACK');
-        } catch (rollbackError) {
-          discardConnection(
-            client,
-            rollbackError instanceof Error ? rollbackError : new Error('Relay discovery rollback failed'),
-          );
-        }
-        throw error;
+async function fullScan(client: PoolClient, consumers: readonly string[], result: Scan) {
+  await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+  try {
+    const {
+      rows: [cut],
+    } = await client.query<Cut>(
+      'SELECT pg_current_snapshot()::text AS snapshot, (SELECT revision::text FROM core.relay_checkpoint_reset WHERE singleton) AS revision',
+    );
+    for (const consumer of consumers) {
+      const homes = await scanAll.run(client, { consumer });
+      result.set(consumer, { homes, cut: cut!, due: true });
+    }
+    await client.query('COMMIT');
+  } catch (error) {
+    try {
+      await client.query('ROLLBACK');
+    } catch (rollbackError) {
+      discardConnection(
+        client,
+        rollbackError instanceof Error ? rollbackError : new Error('Relay discovery rollback failed'),
+      );
+    }
+    throw error;
+  }
+}
+
+async function discover(pool: Pool, subscriptions: Subscription[]) {
+  return withConnection(pool, async (client) => {
+    const found: Scan = new Map();
+    const warm = new Map<string, Previous>();
+    for (const { consumer, previous } of subscriptions)
+      if (previous?.revision && previous.pending.length <= POINT_LIMIT) warm.set(consumer, previous);
+    // The prior snapshot can include a still-running transaction whose XID
+    // precedes xmax. Check both sets in the same statement as every cursor.
+    if (warm.size > 0) {
+      const requests = [...warm].map(([consumer, { snapshot, revision, pending }]) => ({
+        consumer,
+        prior: snapshot,
+        revision,
+        pending,
+      }));
+      const { rows } = await client.query<{
+        consumer: string;
+        snapshot: string;
+        positions: [number, string][];
+        oldest: Date | string | null;
+        due: boolean;
+      }>({
+        name: 'events_discover_changes_v1',
+        text: scanChanged.sql,
+        values: [JSON.stringify(requests), POINT_LIMIT],
+      });
+      for (const { consumer, snapshot, positions, oldest, due } of rows) {
+        const homes = positions.map(([partition_no, position]) => ({
+          partition_no,
+          position,
+          oldest_pending_at: oldest,
+        }));
+        found.set(consumer, { homes, cut: { snapshot, revision: warm.get(consumer)!.revision }, due });
       }
-      const polled = [...found.keys()];
+    }
+    const missing = subscriptions.map((s) => s.consumer).filter((consumer) => !found.has(consumer));
+    if (missing.length) await fullScan(client, missing, found);
+    const polled = [...found].filter(([, entry]) => entry.due);
+    if (polled.length)
       await upsertLag.run(client, {
-        consumers: polled,
-        oldest_pending_ats: polled.map((consumer) => {
-          const oldest = found.get(consumer)![0]?.oldest_pending_at;
+        consumers: polled.map(([consumer]) => consumer),
+        oldest_pending_ats: polled.map(([, entry]) => {
+          const oldest = entry.homes[0]?.oldest_pending_at;
           return oldest ? new Date(oldest).toISOString() : '';
         }),
       });
-      for (const [consumer, rows] of found)
-        previous.set(consumer, { cut, pending: rows.map((row) => row.partition_no) });
-      return found;
+    return found;
+  });
+}
+
+type Window = {
+  members: Map<string, Subscription>;
+  result: PromiseWithResolvers<Scan>;
+  timer?: ReturnType<typeof setTimeout>;
+};
+const windows = new WeakMap<Pool, Window>();
+
+function flush(pool: Pool, window: Window) {
+  if (windows.get(pool) !== window) return;
+  windows.delete(pool);
+  clearTimeout(window.timer);
+  window.result.resolve(discover(pool, [...window.members.values()]));
+}
+
+// Only coalesce live polls. Retain no shared scan after the statement starts.
+// A restart, a second scheduler for the same consumer or a cold subscription
+// keeps its own first scan. No connection is acquired while collecting work.
+function collect(pool: Pool, subscriptions: Subscription[], wait: number) {
+  if (
+    !wait ||
+    subscriptions.length > MAX_CONSUMERS ||
+    subscriptions.some((s) => !s.previous?.revision || s.previous.pending.length > POINT_LIMIT)
+  )
+    return discover(pool, subscriptions);
+  let window = windows.get(pool);
+  if (
+    window &&
+    (window.members.size + subscriptions.length > MAX_CONSUMERS ||
+      subscriptions.some((s) => window!.members.has(s.consumer)))
+  ) {
+    flush(pool, window);
+    window = undefined;
+  }
+  if (!window) {
+    window = { members: new Map(), result: Promise.withResolvers<Scan>() };
+    windows.set(pool, window);
+    window.timer = setTimeout(flush, wait, pool, window);
+  }
+  for (const request of subscriptions) window.members.set(request.consumer, request);
+  if (window.members.size === MAX_CONSUMERS) flush(pool, window);
+  return window.result.promise;
+}
+
+/** A covered home can fall behind only when its head changes or its checkpoint resets.
+ * Keep pending homes until a native reread covers them. Each scheduler owns its history. */
+export function createRelayDiscovery(pool: Pool, intervalMs = 0) {
+  const previous = new Map<string, Previous>();
+  const wait = Math.min(16, Math.floor(intervalMs / 5));
+  return async (consumers: readonly string[]): Promise<Found> => {
+    const found: Found = new Map();
+    if (!consumers.length) return found;
+    const subscriptions = [...new Set(consumers)].map((consumer) => {
+      const cut = previous.get(consumer);
+      return { consumer, ...(cut && { previous: cut }) };
     });
+    const observed = await collect(pool, subscriptions, wait);
+    for (const { consumer } of subscriptions) {
+      const { homes, cut } = observed.get(consumer)!;
+      previous.set(consumer, { ...cut, pending: homes.map((row) => row.partition_no) });
+      found.set(consumer, homes);
+    }
+    return found;
   };
 }
