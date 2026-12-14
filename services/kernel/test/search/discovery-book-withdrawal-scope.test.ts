@@ -533,20 +533,21 @@ async function exerciseMixedCoverage(
         observation,
       );
       await q(
-        `INSERT INTO semantic.public_filter_bootstrap(partition_no,bootstrap,read_definition,request_key,consumer,snapshot_kind,native_snapshot,owner_epoch,source_position,state)
-         VALUES(0,$1,$2,'fixture',$3,'pit',pg_current_snapshot(),$4,0,'capturing')`,
-        parent,
-        namedId,
-        JSON.stringify(tree(original, 'value')),
-        epoch,
-      );
-      await q(
         `INSERT INTO search.public_preparation(partition_no,prefix,id,kind,locator,due_at,expires_at)
          VALUES(0,$1,$2,'repair',$3,0,$4)`,
         first.prefix,
         uid(),
         { kind: 'repair', job, key },
         Date.now() + 120_000,
+      );
+      await q('SAVEPOINT capturing_bootstrap');
+      await q(
+        `INSERT INTO semantic.public_filter_bootstrap(partition_no,bootstrap,read_definition,request_key,consumer,snapshot_kind,native_snapshot,owner_epoch,source_position,state)
+         VALUES(0,$1,$2,'fixture',$3,'pit',pg_current_snapshot(),$4,0,'capturing')`,
+        parent,
+        namedId,
+        JSON.stringify(tree(original, 'value')),
+        epoch,
       );
       const hint = new InitialDiscoveryPopulation();
       const wait = (at: number, scope = first) =>
@@ -591,15 +592,22 @@ async function exerciseMixedCoverage(
       // During final verification the retained query bytes no longer move.
       // Real ordinal progress should defer the duplicate Home enrollment,
       // while a reset and a replay of that same prefix must not defer it.
+      await q('ROLLBACK TO capturing_bootstrap');
       await q(
         "INSERT INTO search.public_filter_observation(partition_no,observation,registration,queried,covered,expires_at,state,consumer_bootstrap,consumer_work) VALUES(0,$1,$2,'fixture','fixture',9999999999999,'open',$1,$3)",
         observation,
         registration,
-        encode({ execution: 'settling' }),
+        JSON.stringify(tree({ execution: 'settling' }, 'value')),
       );
       await q(
-        "UPDATE semantic.public_filter_bootstrap SET state='adopted',queried=$2,account_after=4096,coverage_after=4096,coverage_generation=2,coverage_root=$3,coverage_sealed=true WHERE bootstrap=$1",
+        `INSERT INTO semantic.public_filter_bootstrap(partition_no,bootstrap,read_definition,request_key,consumer,
+          snapshot_kind,native_snapshot,owner_epoch,source_position,state,account_after,queried,
+          coverage_generation,coverage_after,coverage_root,coverage_sealed)
+          VALUES(0,$1,$2,'fixture',$3,'pit',pg_current_snapshot(),$4,0,'adopted',4096,$5,1,4096,$6,true)`,
         parent,
+        namedId,
+        JSON.stringify(tree(original, 'value')),
+        epoch,
         observation,
         root,
       );
