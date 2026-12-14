@@ -2740,6 +2740,14 @@ deadline. Each Subject observation closes once, with separate check, expiry and
 response signing. The observer can report the number sharing this statement as
 `rankGroupSize`.
 
+After at least one successful warm First, one actual visitor in the last second
+of that entry's original lifetime takes the ordinary ranked opening. This chance
+is consumed on selection, even on abandonment. There is no timer or background
+request. All other visitors can still independently qualify for the older cut.
+The replacement must obtain its own physical PIT, native proof and signed Next
+before it becomes a complete publication. The existing deadlines, rank time
+and signed continuations of both cuts remain separate.
+
 On a failed current proof, retire only the checked slot. A fresh visitor releases
 its permit before entering the ordinary bounded opening group with the original
 request deadline. A held Next goes back to its own retained execution. Neither path

@@ -1309,6 +1309,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     expect(queries('search_discovery_book_rank_delta_v6')).toHaveLength(0);
     expect(queries('search_discovery_book_rank_delta_scoped_v3')).toHaveLength(0);
     // Preserve the actual OpenSearch order across non-identical titles.
+    const distinctStarted = performance.now();
     const distinctFirst = await send(1, undefined, 'distinct');
     const firstTitle = page(distinctFirst, selected.generation);
     const otherTitle = page(await send(1, firstTitle.next!, 'distinct'), selected.generation);
@@ -1329,6 +1330,39 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       repeatEnd.serving.some(({ result }) => result === 'session_reused'),
       repeatEnd.detail,
     ).toBe(true);
+    // One real First in the last second of a visited cut opens its own PIT.
+    // Until its signed Next succeeds, another First keeps using the old cut.
+    await Bun.sleep(Math.max(0, distinctStarted + 4_060 - performance.now()));
+    const renewal = await send(1, undefined, 'distinct');
+    const renewalFirst = page(renewal, selected.generation);
+    expect(renewalFirst.hits).toEqual(firstTitle.hits);
+    expect(
+      renewal.serving.some(({ result }) => result === 'pit_opened'),
+      renewal.detail,
+    ).toBeTrue();
+    const concurrent = await send(1, undefined, 'distinct');
+    expect(page(concurrent, selected.generation).hits).toEqual(firstTitle.hits);
+    expect(
+      concurrent.serving.some(({ result }) => result === 'session_reused'),
+      concurrent.detail,
+    ).toBeTrue();
+    expect(concurrent.body.as_of).toBe(distinctFirst.body.as_of);
+    const renewed = await send(1, renewalFirst.next!, 'distinct');
+    expect(page(renewed, selected.generation).hits).toEqual(otherTitle.hits);
+    expect(
+      renewed.serving.some(({ result }) => result === 'session_sealed'),
+      renewed.detail,
+    ).toBeTrue();
+    const latest = await send(1, undefined, 'distinct');
+    expect(page(latest, selected.generation).hits).toEqual(firstTitle.hits);
+    expect(
+      latest.serving.some(({ result }) => result === 'session_reused'),
+      latest.detail,
+    ).toBeTrue();
+    expect(latest.body.as_of).toBe(renewal.body.as_of);
+    const originalReturn = await send(1, concurrent.body.next!, 'distinct');
+    expect(page(originalReturn, selected.generation).hits).toEqual(otherTitle.hits);
+    expect(originalReturn.body.as_of).toBe(distinctFirst.body.as_of);
     const replayed = await create();
     expect(replayed.status, JSON.stringify(replayed.body)).toBe(201);
     expect(replayed.body).toEqual(created.body);

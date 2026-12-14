@@ -165,6 +165,7 @@ export class PublicBookSessions {
   // A new publication only moves the First locator. Each in-flight read
   // and signed Next keeps its own immutable cut in the same bounded pool.
   private readonly latest = new Map<string, string>();
+  private readonly renewal = new WeakMap<object, 'visited' | 'claimed'>();
   private readonly members = new WeakMap<BookGlobalCompanion, Member>();
   private runtime?: Runtime;
   constructor(private readonly pool: Pool) {}
@@ -288,6 +289,16 @@ export class PublicBookSessions {
     const id = issued ?? this.latest.get(key);
     const entry = id && this.sessions.get(id);
     if (!entry || entry.proof.key !== key) return;
+    // A real visitor may open one replacement while the old session is
+    // independently usable. No work is scheduled on behalf of an idle page.
+    if (
+      issued === undefined &&
+      this.renewal.get(entry) === 'visited' &&
+      performance.now() >= entry.proof.openedAt.monotonic + limits.ttlMs - 1_000
+    ) {
+      this.renewal.set(entry, 'claimed');
+      return;
+    }
     // These identities are disjoint for First and Next and change on replacement.
     return issued === undefined ? entry : entry.proof;
   }
@@ -480,6 +491,7 @@ export class PublicBookSessions {
             proof.issued,
           );
         if (!admitted() || !runtime.open() || !owners.current() || Date.now() >= authorize.expires) return;
+        if (opening && !this.renewal.has(entry)) this.renewal.set(entry, 'visited');
         report('session_reused');
         runtime.observe?.({ generation: target.generation, stage: 'allocation', result: 'book-view' });
         runtime.observe?.({ generation: target.generation, stage: 'final', result: 'finished' });
