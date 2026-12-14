@@ -1,7 +1,63 @@
 import { expect, test } from 'bun:test';
-import { Admission } from '../src/http/admission.ts';
+import { Admission, type JobContext } from '../src/http/admission.ts';
+import { runSubjectCreation } from '../src/semantic/http/create-admission.ts';
 
 const later = () => ({ deadline: Date.now() + 5000 });
+
+test('conflicted Book writers wait before checkout, release aborted slots and grow again after clean commits', async () => {
+  const admission = new Admission({ permits: 8, reserved: 1, queue: 12 });
+  const birth = (work: (conflict: () => void) => Promise<void>, context: JobContext = later()) =>
+    runSubjectCreation(admission, context, 'schema:Book', async (_, conflict) => {
+      await work(conflict);
+      return { replayed: false };
+    });
+  await birth(async (conflict) => {
+    for (let i = 0; i < 8; i++) conflict();
+  });
+  const first = gate(),
+    final = gate();
+  const started: number[] = [];
+  const hold = birth(async () => {
+    started.push(0);
+    await first.opened;
+  });
+  const abort = new AbortController();
+  const cancelled = birth(
+    async () => {
+      throw new Error('cancelled job entered');
+    },
+    { ...later(), signal: abort.signal },
+  );
+  abort.abort();
+  await expect(cancelled).rejects.toMatchObject({ name: 'AbortError' });
+  const expired = birth(
+    async () => {
+      throw new Error('expired job entered');
+    },
+    { deadline: Date.now() + 20 },
+  );
+  await expect(expired).rejects.toMatchObject({ code: 'overloaded' });
+  const waiting = Array.from({ length: 6 }, (_, i) =>
+    birth(async () => {
+      started.push(i + 1);
+    }),
+  );
+  await expect(birth(async () => {})).rejects.toMatchObject({ code: 'overloaded' });
+  expect(admission.waitingNormal).toBe(6);
+  expect(admission.running.normal).toBe(1);
+  await runSubjectCreation(admission, later(), 'schema:Person', async () => ({ replayed: false }));
+  await admission.run('normal', later(), () => expect(started).toEqual([0]));
+  first.open();
+  await Promise.all([hold, ...waiting]);
+  expect(started).toEqual([0, 1, 2, 3, 4, 5, 6]);
+  await birth(async () => {});
+  const peers = [birth(() => final.opened), birth(() => final.opened)];
+  expect(admission.running.normal).toBe(2);
+  final.open();
+  await Promise.all(peers);
+  expect(admission.waiting).toBe(0);
+  expect(admission.running.normal).toBe(0);
+});
 function gate() {
   let open!: () => void;
   const opened = new Promise<void>((resolve) => (open = resolve));
