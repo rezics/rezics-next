@@ -1,6 +1,6 @@
 """Reprice a complete product block. Arguments are private native runner logs, in run order."""
 import json
-from math import isclose, isfinite
+from math import floor, isclose, isfinite
 from pathlib import Path
 import sys
 
@@ -166,10 +166,14 @@ def reprice(block):
         )
         if all(lane + "_calls_per_visit" in results for lane in TARGET):
             # Only the two observed lanes, assuming unchanged calls per visit.
-            calls = sum(block[lane]["calls"] for lane in TARGET) * rate / 100
+            per_block = sum(block[lane]["calls"] for lane in TARGET)
+            calls = per_block * rate / 100
             results[rate].update(
                 read_calls_per_s=round(calls, 2),
                 listener_us_per_call_ceiling=round(HEADROOM * 1_000_000 / calls, 2),
+                # Give all observed listener CPU to these dispatches at equal cost.
+                # What count would fit the budget for another 100 originals?
+                equal_cost_calls_per_block=floor(HEADROOM * 100000 * per_block / (rate * cpu)),
             )
     return results
 

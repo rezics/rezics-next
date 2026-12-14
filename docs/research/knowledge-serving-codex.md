@@ -456,8 +456,8 @@ does this independently. A continuation, missing proof, intervening enrichment o
 use that shortcut.
 
 The [denial case](../../services/kernel/test/content/post-page-batch.test.ts) revokes the
-Thread after selection and requires a concealed response. It also counts four linked reopens
-across erasure instead of six. The [concurrent reply](../../services/kernel/test/content/conversation-activity-native-source.test.ts)
+Thread after selection and requires a concealed response. At that checkpoint the count of linked
+reopens across erasure fell from six to four. The [concurrent reply](../../services/kernel/test/content/conversation-activity-native-source.test.ts)
 keeps the selected interval and exposes the appended reply on the next page. Both passed.
 
 On C at 20/s the traced before and after runs delivered 100/100 with both publication checks.
@@ -580,6 +580,61 @@ need 67.21% less CPU. These are sensitivities on a short run. The separate
 [single-A control](../development/performance/unified-capacity.md#book-control-on-one-a)
 requires 900 Details, 300 Search pages and 100 Creates per second. Neither that workload nor
 the 60/s block is qualified by this replay.
+
+### How much of the gap can fewer calls close?
+
+A signed reader now checks the opening against the complete Post set after private
+author admission. Each side of hydration still discloses the Thread and checks the
+Realm. This leaves two linked point reopens. A direct account can check for an empty
+role range with its preparation clock. Every nonempty range still needs full authority.
+The Wiki reader checks scanned holders, live assertions and unresolved redirect identities
+on one fresh snapshot for eligible warm native pages. It releases that snapshot before
+waiting for a merge. Related items still need independent permission.
+
+On C, the [single discussion journey](../../services/kernel/test/content/discussion-vote-journey.test.ts)
+at `74f86c315d5ee` took 75–114 ms for twelve signed openings, with a median of 93 ms.
+The located reply page reached 173 ms. These sequential visits use a different fixture.
+They cannot predict the mixed arrivals below.
+
+The [mixed replay](../../scripts/performance/README.md#native-diagnostic) ran on C at
+20 originals/s with driver observation. Each block issued 100 originals. The last two
+columns give the arrival p95 in ms. Other jobs shared the hosts. Keep each attempt separate.
+
+| Saved cell | Source | Correct in 5 s | Publication and cursor | Forum calls | Wiki calls | Forum p95 | Wiki p95 |
+| --- | --- | ---: | --- | ---: | ---: | ---: | ---: |
+| dispatchC1 | `581b5ea68cf71` | 100 | yes | 10,918 | 6,505 | 660 | 530 |
+| closeC1 | `d3c0fdd1096ef` | 100 | no | 8,392 | 6,305 | 1,135 | 1,144 |
+| closeC2 | `0c883fe97295d` | 99 | yes | 8,627 | 6,304 | 1,190 | 1,030 |
+
+Between the control and `closeC1`, forum calls fell 23.1% and Wiki calls 3.1%.
+Of the 2,726 fewer submissions, 482 were transaction controls, 141 matched the
+partition table and 841 referenced a clock without an earlier matching relation.
+Wiki saved 200 control submissions but its median count of disjoint intervals went
+from 196 to 213. Fewer submissions alone did not shorten the observed critical path.
+
+* Before either candidate, `1e9f6448d0055` stopped after six minutes with no current Book
+  proof. No actions ran. On `closeC1` passive setup succeeded. Both publishers covered
+  the write, but the guest Discovery query returned 503 about 8.17 seconds after the
+  attempt. Subject and Suggest returned 200. The old probe kept only the HTTP status.
+* In `closeC2`, explicit recovery still reported `current-proof` at 45.7 s. Passive proof
+  passed at 67.4 s. A later successful check cannot establish which work restored it.
+  Forum action 32 lacked current slow-mode advice. Its actor had a reply scheduled
+  400 ms later. The trace did not distinguish a live permit transition from a failed
+  dependency. Only stable advice can return the final countdown.
+* On A, the [slow-mode plan](../../services/kernel/test/content/board-slow-policy-journey.test.ts)
+  filtered out 8,192 rows in the permit scan. Separate digest lookups used the active-only
+  index on C under the same growth check. The same test advances the clock through
+  countdowns and withdraws a permit during the read.
+
+**Capacity decision.** Keep both failed blocks unpriced. At 42.970 listener CPU ms per
+original the control requires 3.223 listener equivalents at 60/s with reserve. As a
+sensitivity, assign all listener CPU equally to the 17,423 observed dispatches and hold
+the unit price fixed. Only 5,406 would fit the budget for 100 originals. Removing 2,726
+would close the gap only if each saved about 1,087 CPU µs, over four times the assumed
+247 µs. The observer counts dispatches, so this assumption needs independent timing.
+Stop using small statement reductions as a capacity forecast. Compare complete decisions
+per owner, including transaction setup, permission preparation, result construction and
+the cost of validating them again after a concurrent change.
 
 ### When complex predicates run out of useful candidates
 
