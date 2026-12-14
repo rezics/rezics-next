@@ -784,6 +784,10 @@ test('publication repairs a newer settled Subject writer under its original Sour
   try {
     const author = await f.create();
     const book = await f.create('schema:Book', { 'schema:author': [statement('schema:author', author)] });
+    // Exercise actual keyed repair and its renewal. The separate original
+    // Book case starts with a settled comparison instead of a prior edit.
+    const proposed = await f.create();
+    await f.propose(book, proposed);
     const home = partitionOf(routeOf(book)!);
     await createSubjectIndex(search, prefix, 1);
     const writer = createSearchWriterGuard({
@@ -794,7 +798,7 @@ test('publication repairs a newer settled Subject writer under its original Sour
       source: createRatedSubjectSource(f.db.pool, f.config.routeKey).source,
       listing: subjectListingSource(f.db.pool),
     });
-    for (const subject of [author, book]) await writer.write(partitionOf(routeOf(subject)!), [subject], 0n);
+    for (const subject of [author, proposed, book]) await writer.write(partitionOf(routeOf(subject)!), [subject], 0n);
     const admitted = await runtime.preparePublication(1, context());
     if (admitted.status !== 'preparing') throw new Error(admitted.reason);
     const { job } = admitted;

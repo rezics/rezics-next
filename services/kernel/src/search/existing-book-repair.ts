@@ -98,7 +98,7 @@ export function bookComparisonDigest(
 // These are native owner reads, not a new receiver. A later installation,
 // a different lineage or anything other than the exact live original declines.
 const original = `WITH original AS MATERIALIZED (
-  SELECT p.partition_no,s.route,s.subject_id
+  SELECT p.partition_no,p.position,s.route,s.subject_id
   FROM core.partition p JOIN semantic.subject s ON s.route=$1 AND s.subject_id=$2
   JOIN dbos.workflow_writer_fence_domain f ON f.singleton
   WHERE p.partition_no=$1/16 AND p.write_state='active' AND p.epoch=$3 AND p.position>=$4
@@ -120,7 +120,7 @@ WHERE (g.owner_epoch,g.incarnation,g.consumer,g.write_alias)=($3,$7,$8,$9) AND g
   AND w.writer_token IS NULL AND w.closed_job IS NULL AND w.dispatch_state='settled'
   AND w.writer_transaction_id IS NOT NULL AND w.writer_position<w.settled_position
   AND w.visible_transaction_id=w.settled_transaction_id AND w.visible_position=w.settled_position
-  AND w.source_position>0 AND w.source_position<w.settled_position AND w.settled_position<=$4
+  AND w.source_position>0 AND w.source_position<w.settled_position AND w.settled_position<=o.position
   AND w.repair_locator IS NULL AND w.repair_action IS NULL AND w.repair_receipt IS NULL AND w.repair_account IS NULL
   AND w.catalogue_delete_token IS NULL
 FOR SHARE OF g,w`;
@@ -132,7 +132,7 @@ FROM original o JOIN search.discovery_copy c ON
   (c.route,c.source_id,c.prefix,c.generation,c.kind)=(o.route,o.subject_id,$10,1,'schema:Book')
 JOIN search.discovery_generation d ON (d.partition_no,d.prefix,d.generation)=(0,c.prefix,c.generation)
 WHERE d.index_uuid=$7 AND d.incarnation=$11::uuid AND d.state IN ('populating','replaying','reconciling','ready','active')
-  AND c.settled AND NOT c.deleted AND c.position>0 AND c.position<=$4 AND c.revision=0
+  AND c.settled AND NOT c.deleted AND c.position>0 AND c.position<=o.position AND c.revision=0
   AND c.book_write_attempt IS NOT NULL AND c.book_withdrawal_position IS NULL
   AND (c.book_write_index_uuid IS NULL OR
        (c.book_write_index_uuid,c.book_write_allocation)=(d.index_uuid,d.incarnation))
@@ -146,7 +146,13 @@ WHERE d.index_uuid=$7 AND d.incarnation=$11::uuid AND d.state IN ('populating','
     (g.closed_token IS NOT NULL OR (g.owner_epoch,g.incarnation,g.consumer,g.write_alias) IS DISTINCT FROM ($3,$7,$8,$9)))
 FOR SHARE OF c`;
 
-async function readCopy(db: Native, q: PublicFilterQueriedObservation, source: Source, physical: Physical) {
+async function readCopy(
+  db: Native,
+  q: PublicFilterQueriedObservation,
+  source: Source,
+  physical: Physical,
+  inspectLater = false,
+) {
   const index = q.consumer.physicalTarget;
   const target = /^(.+)(subjects|discovery)-g1$/.exec(index);
   const route = routeOf(source.subject);
@@ -180,6 +186,7 @@ async function readCopy(db: Native, q: PublicFilterQueriedObservation, source: S
   );
   const copy = result.rows[0];
   if (!copy?.attempt || !copy.position || BigInt(copy.position) > BigInt(Number.MAX_SAFE_INTEGER)) return;
+  if (!inspectLater && BigInt(copy.completed ?? copy.position) > source.position) return;
   return copy;
 }
 
@@ -275,9 +282,13 @@ export async function reopenOriginalBook(
   source: Source,
   physical: Physical,
   proof: ComparedBook,
+  superseded?: () => never,
 ) {
   if (proof.kind !== 'compared-book' || !isDeepStrictEqual(physical, proof.physical)) return false;
-  const copy = await readCopy(db, q, source, physical);
+  const copy = await readCopy(db, q, source, physical, true);
+  // Only a positively newer settled copy from this same owner can demand a
+  // replacement. Loss, unknown transport and equal-version mismatches cannot.
+  if (copy && BigInt(copy.position) > source.position && source.position >= proof.version) superseded?.();
   return (
     !!copy &&
     hash(copy) === proof.custody &&

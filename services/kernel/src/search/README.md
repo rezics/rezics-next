@@ -3147,11 +3147,19 @@ matching owner reads. A comparison miss leaves the ordinary keyed writer respons
 For a match, the page's `comparedBook` digest binds the observation, consumer, execution, ordinal, original
 step, source and ordered locator receipts to a single `compared-book` effect at item zero. That effect
 identifies the allocation, external version, document key, full body digest and native settlement digest.
-It creates no enrollment, command, dispatch, refresh or event. Replay before advancement must reproduce the
-same comparison. Independent settlement still checks every original locator and reopens the physical
-winner under the ordinary refresh, authority and shard checkpoint checks. A lost witness blocks settlement.
-Any later dispatch for this subject must start after the comparison's Source position. Serving reads and
-withdrawal checks gain no authority from this maintenance record.
+Intent and effect commit together. It creates no enrollment, command, dispatch, refresh or event. Replay
+before advancement must recover that exact comparison. Independent settlement checks every original
+locator and reopens the physical winner under the ordinary refresh, authority and shard checkpoint checks.
+
+A strictly newer settled physical version under the original home, epoch and allocation can supersede a
+comparison while its Source page remains current. The settlement attempt fails and returns one repair
+coordinate to its maintenance caller. Outside the verification transaction the worker verifies the
+original page again and dispatches the ordinary writer. Items one through the number of locators retain
+each new native receipt in order. Item zero is unchanged. Interrupted dispatch reuses that exact writer
+locator. Settlement then requires the entire sequence and a fresh winner pass. A missing witness, changed
+allocation, changed Source or changed body at the same version cannot authorize replacement. In particular,
+this protocol cannot restart a generation whose adopted Source step has itself become obsolete. Serving
+reads and withdrawal checks gain no authority from this maintenance record.
 
 `readPublicFilterRepairSettlement(pool, {queried, execution}, context)` in `public-filter-custody.ts`
 returns `PublicFilterRepairSettlementResult`; its settled value contains the retained definition, queried

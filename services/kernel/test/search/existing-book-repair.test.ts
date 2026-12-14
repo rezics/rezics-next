@@ -3,13 +3,26 @@ import type { Pool } from 'pg';
 import { createPool } from '../../src/database/pool.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { createOpenSearch } from '../../src/search/opensearch.ts';
+import { createSubjectIndex, subjectGenerations, subjectIndexName } from '../../src/search/indices.ts';
+import { createRatedSubjectSource } from '../../src/search/rated-source.ts';
+import { subjectConsumer } from '../../src/search/consumer-name.ts';
+import { subjectListingSource } from '../../src/library/listing-counts.ts';
+import { createDefaultPublicFilterRuntime } from '../../src/search/public-runtime.ts';
+import { PUBLIC_PREPARATION_BUDGET_MS } from '../../src/search/public-preparation-store.ts';
+import { partitionOf, routeOf } from '../../src/route/route.ts';
+import { createPublicFilterSourceBinding } from '../../src/semantic/public-filter-source-binding.ts';
+import { fixture as nativeFixture, statement } from '../semantic/support/public-filter-source.ts';
 import {
   bookComparisonDigest,
   originalBookPage,
   reopenOriginalBook,
   type ComparedBook,
 } from '../../src/search/existing-book-repair.ts';
-import { readPublicFilterRepairPhysicalTarget } from '../../src/search/writer-guard.ts';
+import {
+  createSearchWriterGuard,
+  readPublicFilterRepairPhysicalTarget,
+  type SearchRepairWriterReceipt,
+} from '../../src/search/writer-guard.ts';
 import { decode } from '../../src/search/public-filter-codec.ts';
 import type { PublicFilterQueriedObservation } from '../../src/search/public-filter-consumer-contract.ts';
 import type { RetainedRepairPage } from '../../src/search/public-filter-custody-contract.ts';
@@ -121,3 +134,125 @@ test('cold publication independently compares both physical Book copies before s
     await fixture.close();
   }
 }, 300_000);
+
+// An ordinary writer can publish a later external version after the
+// comparison has committed. Every locator must then obtain a real receipt.
+test('a superseding writer reopens every original obligation before the generation can activate', async () => {
+  const f = await nativeFixture({ isolated: true, bookSearchFacets: true });
+  const search = createOpenSearch(process.env.OPENSEARCH_URL!);
+  const prefix = `compared-renew-${crypto.randomUUID().slice(0, 8)}-`;
+  const target = subjectIndexName(prefix, 1);
+  const runtime = createDefaultPublicFilterRuntime({ ...f.config, search, prefix });
+  const context = () => ({ deadline: Date.now() + PUBLIC_PREPARATION_BUDGET_MS });
+  try {
+    const tag = await f.create('skos:Concept');
+    const book = await f.create('schema:Book', {
+      'schema:keywords': [statement('schema:keywords', tag)],
+      'schema:wordCount': [statement('schema:wordCount', { amount: '+100000', unit: '1' })],
+    });
+    const home = partitionOf(routeOf(book)!);
+    await createSubjectIndex(search, prefix, 1);
+    const writer = createSearchWriterGuard({
+      pool: f.db.pool,
+      search,
+      index: target,
+      consumer: subjectConsumer(prefix, 1),
+      source: createRatedSubjectSource(f.db.pool, f.config.routeKey).source,
+      listing: subjectListingSource(f.db.pool),
+    });
+    for (const subject of [tag, book]) await writer.write(partitionOf(routeOf(subject)!), [subject], 0n);
+    const started = await runtime.preparePublication(1, context());
+    if (started.status !== 'preparing') throw new Error(started.reason);
+    const { job } = started;
+    const receipts = async () =>
+      (
+        await f.db.pool.query<{
+          page: number;
+          item: number;
+          receipt: string;
+          intent: string;
+          queried: string;
+          bootstrap: string;
+        }>(
+          `SELECT e.page,e.item,e.receipt,p.intent,o.queried,j.bootstrap FROM search.generation_publication j
+       JOIN search.public_filter_observation o USING(partition_no,observation)
+       JOIN search.public_filter_repair_effect e USING(partition_no,observation,execution)
+       JOIN search.public_filter_repair_page p ON
+         (p.partition_no,p.observation,p.execution,p.ordinal)=(e.partition_no,e.observation,e.execution,e.page)
+       WHERE (j.partition_no,j.job)=(0,$1) ORDER BY e.page,e.item`,
+          [job.job],
+        )
+      ).rows;
+    let original: Awaited<ReturnType<typeof receipts>>[number] | undefined;
+    let next: 'step' | 'activate' = 'step';
+    let intermediate = false;
+    for (let turn = 0; turn < 900; turn++) {
+      if (next === 'step') {
+        const result = await runtime.publication.step(job, context(), { enrollSource: true });
+        if (result.status === 'reconciled') next = 'activate';
+        continue;
+      }
+      const result = await runtime.publication.activate(job, context());
+      if (result.status === 'preparing' && result.next) next = result.next;
+      const observed = await receipts();
+      if (!original) {
+        const row = observed.find(({ intent }) => decode<RetainedRepairPage>(intent).comparedBook);
+        if (row) {
+          expect(row.item).toBe(0);
+          expect(decode<ComparedBook>(row.receipt).key).toBe(book);
+          original = row;
+          await writer.write(home, [book], 0n);
+          expect((await subjectGenerations(search, prefix)).active).toBeNull();
+        }
+      } else {
+        const current = observed.filter(({ page }) => page === original!.page);
+        expect(current[0]).toEqual(original);
+        if (current.length === 2 && !intermediate) {
+          expect((await subjectGenerations(search, prefix)).active).toBeNull();
+          intermediate = true;
+        }
+      }
+      if (result.status !== 'activated') continue;
+      if (!original) throw new Error('No eligible original comparison');
+      expect(intermediate).toBeTrue();
+      const current = observed.filter(({ page }) => page === original!.page);
+      expect(current.map(({ item }) => item)).toEqual([0, 1, 2]);
+      let prior = decode<ComparedBook>(original.receipt).version;
+      for (const row of current.slice(1)) {
+        const receipt = decode<SearchRepairWriterReceipt>(row.receipt);
+        expect(receipt.subject).toBe(book);
+        expect(receipt.enrollment.position).toBeGreaterThan(prior);
+        expect(receipt.completion.position).toBeGreaterThan(receipt.enrollment.position);
+        prior = receipt.completion.position;
+      }
+      expect((await subjectGenerations(search, prefix)).active).toBe(1);
+      const binding = createPublicFilterSourceBinding(f.db.pool, f.config.routeKey, f.config.access);
+      const request = {
+        queried: decode<PublicFilterQueriedObservation>(original.queried),
+        bootstrap: original.bootstrap,
+        execution: job.job,
+        predecessor: decode<RetainedRepairPage>(original.intent).predecessor,
+      };
+      // The independent Source proof cannot acknowledge the old projection
+      // after an actual withdrawal, even with new native writer receipts.
+      expect((await binding.readRepairStep(request, context())).status).toBe('verified');
+      await f.post('/v1/subjects/' + book + ':hide', { reason: 'Revoke the original owner evidence' });
+      await writer.write(home, [book], 0n);
+      expect((await binding.readRepairStep(request, context())).status).not.toBe('verified');
+      return;
+    }
+    throw new Error(
+      `Publication stalled after ${(await receipts()).length} effects (comparison=${!!original}, partial=${intermediate})`,
+    );
+  } finally {
+    try {
+      await runtime.close();
+    } finally {
+      try {
+        await search.request('DELETE', '/' + target);
+      } finally {
+        await f.close();
+      }
+    }
+  }
+}, 420_000);
