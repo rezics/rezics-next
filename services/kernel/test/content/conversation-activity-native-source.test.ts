@@ -15,7 +15,8 @@ import counts from '../../src/content/reaction-count-page.sql';
 import activityKeys from '../../src/content/conversation-activity-batch.sql';
 import { observeSql } from './support/sql-observer.ts';
 import { threadTarget } from '../../src/content/commands.ts';
-import { partitionOf, routeOf } from '../../src/route/route.ts';
+import insertDecision from '../../src/content/insert-moderation-decision.sql';
+import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import {
   createRankingWorld,
   plus,
@@ -31,8 +32,8 @@ test.serial(
     let runtime: RankingRuntime | undefined;
     try {
       const { author, other, mainTarget, system } = world.base;
-      const { boardId, realmId } = mainTarget;
-      const boardHome = partitionOf(routeOf(boardId)!);
+      const { boardId, boardRoute, realmId } = mainTarget;
+      const boardHome = partitionOf(boardRoute);
       const occupied = new Set([
         boardHome,
         partitionOf(mainTarget.threadRoute),
@@ -255,19 +256,35 @@ test.serial(
       );
       await runtime.consume(moderated.envelopes);
       expect((await activity.confirm([beforeTakedown], Date.now() + 30_000))[0]!.status).toBe('withheld');
-      // The relay still accepts policy-wide invalidations. Record one in the native log
-      // separately from the current thread takedown so both repair paths are exercised.
+      // Board takedown is no longer mounted. Its retained event still needs
+      // the decision committed in the same transaction for the party locator.
       const invalidated = await world.capture(boardHome, () =>
-        runCommand(world.pool, { partition: boardHome }, async () => ({
-          value: null,
-          events: [
-            {
-              type: 'com.rezics.content.moderation.takedown.v1',
-              subject: boardId,
-              data: { targetKind: 'board', targetId: boardId, securityRevision: '2' },
-            },
-          ],
-        })),
+        runCommand(world.pool, { partition: boardHome }, async (tx, { transactionId }) => {
+          await insertDecision.run(tx, {
+            route: boardRoute,
+            decision_id: newId(boardRoute),
+            target_kind: 'board',
+            target_id: boardId,
+            board_id: boardId,
+            statement: 'Withdraw the board',
+            revision_id: null,
+            prior_visibility: null,
+            decider_account_id: world.base.governance.accountId,
+            security_revision: '2',
+            recorded_transaction_id: transactionId,
+            decided_at: plus(world.start, 5),
+          });
+          return {
+            value: null,
+            events: [
+              {
+                type: 'com.rezics.content.moderation.takedown.v1',
+                subject: boardId,
+                data: { targetKind: 'board', targetId: boardId, securityRevision: '2' },
+              },
+            ],
+          };
+        }),
       );
       await runtime.consume(invalidated.envelopes);
       expect(await repairConversationActivityPage(world.pool, boardHome, Date.now() + 30_000)).toMatchObject({
