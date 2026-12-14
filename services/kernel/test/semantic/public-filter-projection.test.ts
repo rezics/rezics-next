@@ -98,6 +98,48 @@ test('a withdrawal cannot stand in for a foreign qualifier or citation on the se
   expect(eligible(null)).toBe(false);
 });
 
+test('catalogue custody sees qualifiers, reference parts and unpublished proposals, including a late reference', async () => {
+  const f = await fixture({ isolated: true });
+  try {
+    await f.db.admin.query('SELECT semantic.enable_catalogue_withdrawals()');
+    const author = await f.create();
+    const other = await f.create();
+    const book = await f.create('schema:Book');
+    const third = newId(791);
+    const body = {
+      ...statement('schema:author', author),
+      qualifiers: [snak('ex:left', other)],
+      references: [{ parts: [snak('ex:right', third)] }],
+    };
+    const targets = await f.db.admin.query(
+      `SELECT v.id FROM unnest($1::uuid[]) v(id)
+       WHERE sha256(uuid_send(v.id)) IN (SELECT semantic.catalogue_targets($2::jsonb))`,
+      [[author, other, third, book], JSON.stringify(body)],
+    );
+    expect(targets.rows.map((row) => row.id).sort()).toEqual([author, other, third].sort());
+    const original = Bun.randomUUIDv7();
+    await f.db.admin.query('INSERT INTO semantic.catalogue_target VALUES(sha256(uuid_send($1::uuid)),false,$2)', [
+      author,
+      original,
+    ]);
+    await f.propose(book, author);
+    const held = await f.db.admin.query(
+      'SELECT referenced, claimed_by FROM semantic.catalogue_target WHERE fingerprint=sha256(uuid_send($1::uuid))',
+      [author],
+    );
+    expect(held.rows).toEqual([{ referenced: true, claimed_by: original }]);
+    await f.create('schema:Book', { 'schema:author': [statement('schema:author', other)] });
+    const written = await f.db.admin.query(
+      'SELECT referenced,claimed_by FROM semantic.catalogue_target WHERE fingerprint=sha256(uuid_send($1::uuid))',
+      [other],
+    );
+    expect(written.rows).toEqual([{ referenced: true, claimed_by: null }]);
+    await expect(f.db.admin.query('SELECT semantic.enable_catalogue_withdrawals()')).rejects.toThrow('empty statement');
+  } finally {
+    await f.close();
+  }
+});
+
 test('the first fresh Book keyword probe sees a restored selected witness', async () => {
   const f = await fixture({ isolated: true });
   try {
