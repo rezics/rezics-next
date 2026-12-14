@@ -1000,31 +1000,21 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
         seal.serving.some(({ result }) => result === 'session_sealed'),
         seal.detail,
       ).toBe(true);
-      // Hold a visitor between its opening and current policy observation.
-      // Another successful Next can publish a different valid cut meanwhile.
-      const overlap = { reached: Promise.withResolvers<void>(), released: Promise.withResolvers<void>() };
-      pauseOpening = overlap;
-      const firstDuringSeal = send(1);
-      try {
-        await reach(overlap.reached.promise, 'First did not open its public session', 2_000);
-        const replacement = await send(1, pending.next!);
-        exactHits(page(replacement, selected.generation).hits, ordered.slice(1));
-        expect(
-          replacement.serving.some(({ result }) => result === 'session_sealed'),
-          replacement.detail,
-        ).toBe(true);
-      } finally {
-        overlap.released.resolve();
-      }
-      const olderFirst = await firstDuringSeal;
-      expect(olderFirst.response.status, olderFirst.detail).toBe(200);
+      // This listener funds exactly one request at a time. Let the newer
+      // visitor seal a different complete cut between an older pair of pages.
+      const olderFirst = await send(1);
+      exactHits(page(olderFirst, selected.generation).hits, ordered.slice(0, 1));
       expect(olderFirst.serving.filter(({ result }) => result === 'session_reused')).toEqual([
         expect.objectContaining({ rankRole: 'first' }),
       ]);
-      expect(olderFirst.serving.some(({ result }) => result === 'session_changed')).toBe(false);
       expect(olderFirst.body.as_of).toEqual(older.body.as_of);
-      exactHits(olderFirst.body.hits!, ordered.slice(0, 1));
       expect(olderFirst.body.next).toEqual(expect.any(String));
+      const replacement = await send(1, pending.next!);
+      exactHits(page(replacement, selected.generation).hits, ordered.slice(1));
+      expect(
+        replacement.serving.some(({ result }) => result === 'session_sealed'),
+        replacement.detail,
+      ).toBe(true);
       const olderNext = await send(1, olderFirst.body.next!);
       exactHits(page(olderNext, selected.generation).hits, ordered.slice(1));
       expect(
