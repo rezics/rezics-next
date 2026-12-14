@@ -605,6 +605,7 @@ columns give the arrival p95 in ms. Other jobs shared the hosts. Keep each attem
 | dispatchC1 | `581b5ea68cf71` | 100 | yes | 10,918 | 6,505 | 660 | 530 |
 | closeC1 | `d3c0fdd1096ef` | 100 | no | 8,392 | 6,305 | 1,135 | 1,144 |
 | closeC2 | `0c883fe97295d` | 99 | yes | 8,627 | 6,304 | 1,190 | 1,030 |
+| closeC3 | `d70f3b19f0b4b` | 100 | yes | 8,399 | 6,304 | 1,064 | 1,023 |
 
 Between the control and `closeC1`, forum calls fell 23.1% and Wiki calls 3.1%.
 Of the 2,726 fewer submissions, 482 were transaction controls, 141 matched the
@@ -625,6 +626,11 @@ from 196 to 213. Fewer submissions alone did not shorten the observed critical p
   filtered out 8,192 rows in the permit scan. Separate digest lookups used the active-only
   index on C under the same growth check. The same test advances the clock through
   countdowns and withdraws a permit during the read.
+* The diagnostic in `closeC3` counted pending bits from the two permit observations.
+  All 35 pairs were clear. This cannot diagnose action 32 in a different run. A growth
+  check shared the machine. The two complete blocks differ by 2,720 submissions
+  (15.6%). The control met the arrival targets on 8/35 forum and 4/25 Wiki visits.
+  The latest run met them on 14/35 and 7/25. Both missed p95 in both lanes.
 
 **Capacity decision.** Keep both failed blocks unpriced. At 42.970 listener CPU ms per
 original the control requires 3.223 listener equivalents at 60/s with reserve. As a
@@ -632,9 +638,30 @@ sensitivity, assign all listener CPU equally to the 17,423 observed dispatches a
 the unit price fixed. Only 5,406 would fit the budget for 100 originals. Removing 2,726
 would close the gap only if each saved about 1,087 CPU µs, over four times the assumed
 247 µs. The observer counts dispatches, so this assumption needs independent timing.
+
+The complete candidate used 40.468 listener CPU ms and 412.68 client ms per original.
+At 60/s the same prices imply 3.035 listener equivalents and 24.76 client slots.
+One listener still needs 67.05% less CPU. Even cutting each observed SQL interval
+to one eighth leaves only 29/35 and 18/25 handlers within budget in this cell.
 Stop using small statement reductions as a capacity forecast. Compare complete decisions
 per owner, including transaction setup, permission preparation, result construction and
 the cost of validating them again after a concurrent change.
+
+### What happens as an author's history grows?
+
+The [author admission check](../../services/kernel/test/content/author-erasure-admission-http.test.ts)
+now gives the test manager the actions required to revoke one owner's grant through
+the public command. Revoking the first reply denied admission despite a later reply
+by the same author. The growth check keeps the opening fixed and verifies the advancing
+upper endpoint at each scale. Creation timestamps stay immutable.
+
+With one unrelated authored Post on B, adding 4, 16 and 64 replies to each of two
+Threads charged 405, 717 and 1,123 examined rows. The chain statement accounted for
+219, 555 and 961. The whole read failed the growth check. With 256 unrelated authored
+Posts already present on C at `d2e1f01dc5e87`, the same additions charged 199 rows
+and 106 statements at each scale, with 323, 324 and 323 blocks. Both captures at each
+scale agreed. The query and growth bounds were unchanged. This establishes a bounded
+sample on a populated forum. It leaves the small-population plan change open.
 
 ### When complex predicates run out of useful candidates
 

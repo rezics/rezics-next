@@ -807,5 +807,125 @@
       ]
     },
     "name": "closeC2"
+  },
+  {
+    "rate": 20,
+    "issued": 100,
+    "correct": 100,
+    "timely": 100,
+    "crossing": true,
+    "unfinished": 0,
+    "slotMs": 41226.15176200003,
+    "tailMs": 41.815152999999555,
+    "observedMs": 5043.1811890000245,
+    "processCpuMs": 5684.081,
+    "clientMs": 5043.720637,
+    "maxGapMs": 268.6920149999787,
+    "sched": {
+      "cpuMs": 4046.750786,
+      "runnableMs": 2.9812
+    },
+    "reads": true,
+    "forum": {
+      "timely": 14,
+      "arrival95": 1064.4510679999999,
+      "slotMs": 15505.964883999995,
+      "groups": {
+        "access": 2272,
+        "transaction": 2062,
+        "other": 1685,
+        "content": 1470,
+        "community": 910
+      },
+      "calls": 8399,
+      "operations": {
+        "access.account": 175,
+        "begin": 996,
+        "core.partition": 1066,
+        "content.publication_policy": 420,
+        "commit": 996,
+        "unclassified": 794,
+        "community.realm": 910,
+        "clock": 1101,
+        "access.resource_grant": 1101,
+        "content.thread": 420,
+        "content.post": 280,
+        "content.revision": 35,
+        "set": 70,
+        "content.reaction": 35
+      },
+      "finished": 35,
+      "permits": {
+        "clear": 35,
+        "pending": 0,
+        "entered": 0,
+        "left": 0,
+        "incomplete": 0
+      },
+      "pendingAtReturn": 0,
+      "calls50": 237,
+      "busy95": 958.38,
+      "settled95": 958.38,
+      "peak95": 1,
+      "runs50": 237,
+      "within": [
+        15,
+        17,
+        21,
+        29,
+        35
+      ]
+    },
+    "wiki": {
+      "timely": 7,
+      "arrival95": 1022.7454619999999,
+      "slotMs": 9907.621364999997,
+      "groups": {
+        "semantic": 1622,
+        "other": 1899,
+        "transaction": 1681,
+        "presentation": 25,
+        "access": 155,
+        "content": 296,
+        "route": 25,
+        "identity": 25,
+        "community": 576
+      },
+      "calls": 6304,
+      "operations": {
+        "unclassified": 525,
+        "clock": 1254,
+        "begin": 665,
+        "set": 351,
+        "commit": 665,
+        "semantic.subject": 705,
+        "semantic.fact": 207,
+        "semantic.candidate": 109,
+        "semantic.hidden_candidate": 75,
+        "semantic.outbound_link": 43,
+        "semantic.revision": 34,
+        "core.partition": 640,
+        "settings": 70,
+        "content.publication_policy": 271,
+        "semantic.inbound_link": 66,
+        "community.realm": 480,
+        "access.resource_role_grant": 144
+      },
+      "finished": 25,
+      "pendingAtReturn": 0,
+      "calls50": 305,
+      "busy95": 990.59,
+      "settled95": 1174.79,
+      "peak95": 3,
+      "runs50": 199,
+      "within": [
+        7,
+        12,
+        13,
+        18,
+        25
+      ]
+    },
+    "name": "closeC3"
   }
 ]
