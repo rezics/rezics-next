@@ -15,7 +15,7 @@ if (!url) throw new Error('DATABASE_URL must name the test database');
 const pool = createPool(url);
 afterAll(() => pool.end());
 
-test('a different home sharing the birth shard starts its serializable snapshot after the first commit', async () => {
+test('a prepared writer waits on its exact birth home before starting a bounded serializable snapshot', async () => {
   const first = await pool.connect();
   const second = await pool.connect();
   const observer = await pool.connect();
@@ -27,11 +27,25 @@ test('a different home sharing the birth shard starts its serializable snapshot 
     expect(await beginIdentityBirthTransaction(first, home)).toBe('writer');
     const { xid, pid } = (await first.query('SELECT pg_current_xact_id()::text AS xid, pg_backend_pid() AS pid'))
       .rows[0]!;
-    waiting = beginIdentityBirthTransaction(second, home + 64, { deadline, prepare: async () => {} });
-    // The independent shard retains its own writer even while these two homes contend.
-    expect(await beginIdentityBirthTransaction(observer, home + 1)).toBe('writer');
+    let prepared = false;
+    waiting = beginIdentityBirthTransaction(
+      second,
+      home,
+      {
+        deadline,
+        prepare: async () => {
+          prepared = true;
+        },
+      },
+      () => {
+        expect(prepared).toBe(true);
+        return 731;
+      },
+    );
+    // A historical sibling has a different true home. Its writer must stay independent.
+    expect(await beginIdentityBirthTransaction(observer, home + 64)).toBe('writer');
     await observer.query('ROLLBACK');
-    expect(await beginIdentityBirthTransaction(observer, home + 128)).toBe('receipt');
+    expect(await beginIdentityBirthTransaction(observer, home)).toBe('receipt');
     await observer.query('ROLLBACK');
     let blocked = false;
     while (!blocked && Date.now() < deadline) {
@@ -40,8 +54,16 @@ test('a different home sharing the birth shard starts its serializable snapshot 
       if (!blocked) await Bun.sleep(10);
     }
     expect(blocked).toBe(true);
+    expect(prepared).toBe(false);
     await first.query('COMMIT');
     expect(await waiting).toBe('writer');
+    expect(
+      (
+        await second.query(
+          "SELECT current_setting('lock_timeout') AS lock, current_setting('statement_timeout') AS statement",
+        )
+      ).rows,
+    ).toEqual([{ lock: '200ms', statement: '731ms' }]);
     expect((await second.query('SHOW transaction_isolation')).rows[0]).toEqual({
       transaction_isolation: 'serializable',
     });
@@ -171,7 +193,7 @@ test.each(['pg_try_advisory_lock(', 'pg_advisory_lock(', 'pg_advisory_xact_lock(
     await withConnection(pool, async (client) => {
       const { pid } = (await client.query('SELECT pg_backend_pid() AS pid')).rows[0]!;
       expect(pid).not.toBe(lostPid);
-      expect(await beginIdentityBirthTransaction(client, home + 64)).toBe('writer');
+      expect(await beginIdentityBirthTransaction(client, home)).toBe('writer');
       await client.query('ROLLBACK');
       expect(
         (await client.query("SELECT count(*)::int AS n FROM pg_locks WHERE pid=$1 AND locktype='advisory'", [lostPid]))

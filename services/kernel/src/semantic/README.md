@@ -2001,12 +2001,14 @@ batch verifies the same transaction's Subject, creation revision, Source fence a
 settles the counters before refreshing the name. An unfinished deferral blocks commit. Each bounded Source append
 inserts the ordered members together, verifies every exact key and enforces the 512-unit and two-version limits.
 
-For a directly authored Book with public statements and at most 256 facts, creation can count the Book,
-open its Page and seal the exact Source members in one submission after Fact writes. The same statement
-checks every relation target's current visibility and redirect and probes every candidate for a Page Source
-owner. A missing or redirected target or a retained Source requires ordinary disclosure on the same transaction.
-Existing Page changes and dependencies still use their retained positions. Scoped History verifies the seal
-against the actual receipt and ordered events before the separate durable commit.
+For a directly authored Book with public statements and at most 256 facts, one native call appends the Source
+members, inserts the facts, counts the Book, opens its Page and seals the set. A verified single-label close
+counts visibility in the canonical home write. Other labels keep the separate increment. Documents keep their
+original provenance checks and separate Fact write. Each command uses its own transaction and receipt.
+The Page checks every relation target's current visibility and redirect and probes every candidate for a Source
+owner after all Fact triggers. A missing or redirected target or a retained Source requires ordinary disclosure
+on the same transaction. Existing Page changes and dependencies still use their retained positions. Scoped History
+verifies the seal against the actual receipt and ordered events before the separate durable commit.
 
 The exact candidate lifecycle GET uses the command's original contribution locator in its Subject partition,
 not candidate cursor traversal. It returns only identity, visible lifecycle, independently bounded Global selected

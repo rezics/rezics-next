@@ -3,6 +3,7 @@ import { admitIdentityTerminalCapture, runIdentityTerminalCommand } from './iden
 import {
   beginSemanticRecordSourceSet,
   collectSemanticRecordFacts,
+  prepareInitialBookBody,
   sealSemanticRecordSourceSet,
   writeInitialSubjectLabelBody,
   type SemanticRecordSourceSet,
@@ -37,6 +38,7 @@ import { requestDigest } from '../command/request.ts';
 import type { AccessCheck, AccountActor, Resource } from '../request/access.ts';
 import { anchorRoute, newId, partitionOf, routeOf } from '../route/route.ts';
 import { type AgentSelfSource as CandidateAgentSelfSource } from './fences.ts';
+import { nativeFactStore } from './adapters/fact-store.ts';
 import { resolvedSemanticDomain } from './adapters/registry.ts';
 import { factDataTypes, isRelationProperty, itemFacts, resolveItem, type FactRow, type Item } from './item.ts';
 import { SubjectInputError } from './item.ts';
@@ -391,32 +393,54 @@ async function writeSubjectNative(
     fact.body = installed.body;
     events.push(...installed.events);
   }
-  await collectSemanticRecordFacts(tx, subjectId, facts, 1);
-  if (domain && plan) {
-    await domain.subjects.writePlannedFacts(
-      {
-        tx,
+  // Keep the ordinary staged, private, imported and document paths. A single
+  // bounded Page read can cover every target and candidate of this birth.
+  const initialBook =
+    ordinaryBookBirth &&
+    initializesAuthorship &&
+    !options.routeKey &&
+    !finishFollowsReservation &&
+    subjectInput.source === null &&
+    !privateAccounts.size &&
+    events.length === 1 &&
+    facts.length <= BATCH_LIMIT &&
+    facts.some((fact) => fact.kind === 'statement');
+  const stored = () =>
+    domain && plan
+      ? domain.items.storedFacts(plan.facts, options.release.digest, options.release.release)
+      : facts.map((fact) => ({
+          ...fact,
+          release: fact.kind === 'statement' ? options.release.digest : null,
+          relation: fact.kind === 'statement' && isRelationProperty(options.release.release, fact.property!),
+        }));
+  const body =
+    initialBook && (!domain || domain.ports.facts.writeFacts === nativeFactStore().writeFacts)
+      ? await prepareInitialBookBody(tx, sourceSet, subjectId, stored())
+      : undefined;
+  if (!body) {
+    await collectSemanticRecordFacts(tx, subjectId, facts, 1);
+    if (domain && plan) {
+      await domain.subjects.writePlannedFacts(
+        {
+          tx,
+          route,
+          subjectId,
+          item: options.item,
+          type,
+          release: options.release.release,
+          releaseDigest: options.release.digest,
+          transactionId,
+        },
+        plan,
+      );
+    } else {
+      await writeFacts(tx, {
         route,
-        subjectId,
-        item: options.item,
-        type,
-        release: options.release.release,
-        releaseDigest: options.release.digest,
-        transactionId,
-      },
-      plan,
-    );
-  } else {
-    await writeFacts(tx, {
-      route,
-      subject_id: subjectId,
-      transaction_id: transactionId,
-      facts: facts.map((fact) => ({
-        ...fact,
-        release: fact.kind === 'statement' ? options.release.digest : null,
-        relation: fact.kind === 'statement' && isRelationProperty(options.release.release, fact.property!),
-      })),
-    });
+        subject_id: subjectId,
+        transaction_id: transactionId,
+        facts: stored(),
+      });
+    }
   }
   for (const fact of facts) {
     const account = privateAccounts.get(fact.statement_id!);
@@ -441,18 +465,6 @@ async function writeSubjectNative(
     });
   }
   await finishFollowsReservation?.();
-  // Keep the ordinary staged, private, imported and document paths. A single
-  // bounded Page read can cover every target and candidate of this birth.
-  const initialBook =
-    ordinaryBookBirth &&
-    initializesAuthorship &&
-    !options.routeKey &&
-    !finishFollowsReservation &&
-    subjectInput.source === null &&
-    !privateAccounts.size &&
-    events.length === 1 &&
-    facts.length <= BATCH_LIMIT &&
-    facts.some((fact) => fact.kind === 'statement');
   if (!initialBook) await changePartitionSubjectCount.run(tx, { partition_no: partitionOf(route), delta: 1 });
   const changes = linkChanges(
     [],
@@ -466,7 +478,7 @@ async function writeSubjectNative(
   );
   events.push(...linkChangeEvents(subjectId, 1, 0, changes));
   if (initialBook) {
-    await publishInitialBookFacts(tx, subjectId, facts, options.release.release, sourceSet, events);
+    await publishInitialBookFacts(tx, subjectId, facts, options.release.release, sourceSet, events, body);
     return result();
   }
   if (options.source && 'source' in options.source && options.routeKey)

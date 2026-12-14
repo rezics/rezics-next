@@ -13,6 +13,7 @@ import { AccessUnavailableError } from '../access/unavailable.ts';
 import { withBoundedReadOnlyTransaction } from '../database/pool.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type { FactRow } from './item.ts';
+import type { StoredFact } from './write-facts.ts';
 import begin from './record-source-set-begin.sql';
 import append from './record-source-set-append.sql';
 import seal from './record-source-set-seal.sql';
@@ -159,11 +160,11 @@ export async function beginSemanticRecordSourceSet(
   return set;
 }
 
-export async function appendSemanticRecordSourceSet(
+function sourceMembers(
   tx: CommandTransaction,
   set: SemanticRecordSourceSet,
   input: Readonly<{ sources: readonly RecordHistorySourceReference[]; terms: readonly Terms[] }>,
-): Promise<void> {
+) {
   const state = building(tx, set);
   if (state.seal !== 'building') throw new TypeError('Semantic source set is sealed');
   if (input.sources.length + input.terms.length > 512)
@@ -199,10 +200,19 @@ export async function appendSemanticRecordSourceSet(
       );
     }
   }
+  return { members, locator: state.locator };
+}
+
+export async function appendSemanticRecordSourceSet(
+  tx: CommandTransaction,
+  set: SemanticRecordSourceSet,
+  input: Readonly<{ sources: readonly RecordHistorySourceReference[]; terms: readonly Terms[] }>,
+): Promise<void> {
+  const { members, locator } = sourceMembers(tx, set, input);
   // An old/current term pair is two indexed versions of one native unit, never two declarations.
   for (let offset = 0; offset < members.length; offset += 512)
     await append.run(tx, {
-      ...locatorInput(state.locator),
+      ...locatorInput(locator),
       members: jsonParameter(members.slice(offset, offset + 512)),
     });
 }
@@ -249,16 +259,31 @@ export async function writeInitialSubjectLabelBody(
   return { outcome, time };
 }
 
-/**
- * The initial Book has written every Fact and its original Source members. The
- * Page still needs its live inputs and the command still owes scoped History.
- */
+export type InitialBookBody = Readonly<{
+  members: readonly Record<string, unknown>[];
+  facts: readonly StoredFact[];
+}>;
+
+/** Only stage a bounded birth that needs no separate document Source custody. */
+export async function prepareInitialBookBody(
+  tx: CommandTransaction,
+  set: SemanticRecordSourceSet,
+  subject: string,
+  facts: readonly StoredFact[],
+): Promise<InitialBookBody | undefined> {
+  const inputs = await factSources(tx, subject, facts, 1);
+  if (inputs.documents.some(({ body }) => documentIds(body).length)) return;
+  return { members: sourceMembers(tx, set, inputs).members, facts };
+}
+
+/** A Page observes all Fact triggers before closing its original Source set. */
 export async function closeInitialBookFacts(
   tx: CommandTransaction,
   set: SemanticRecordSourceSet,
   subject: string,
   targets: readonly string[],
   candidates: string[],
+  body?: InitialBookBody,
 ) {
   const state = building(tx, set);
   if (state.seal !== 'building') throw new TypeError('Semantic source set is already sealed');
@@ -273,6 +298,8 @@ export async function closeInitialBookFacts(
     target_ids: [...targets],
     target_homes: routes.map((route) => partitionOf(route)),
     candidate_ids: candidates,
+    members: body ? jsonParameter(body.members) : null,
+    facts: body ? jsonParameter(body.facts) : null,
   });
   if (!row) throw new Error('Missing initial Book Page point');
   state.seal = 'scoped-history';
@@ -445,15 +472,31 @@ export async function recordSemanticDocumentSource(
   building(tx, set).documents.add(source.documentId);
 }
 
-/** Enroll exact native snapshots, including original document provenance, without copying bodies into metadata. */
-export async function collectSemanticRecordFacts(
-  tx: CommandTransaction,
-  subject: string,
-  facts: readonly FactRow[],
-  revision?: number,
-): Promise<void> {
-  const set = currentSemanticRecordSourceSet(tx);
-  if (!set) return;
+function documentIds(rawBody: FactRow['body']): string[] {
+  const ids: string[] = [];
+  const body = rawBody as {
+    value?: { content?: unknown };
+    qualifiers?: { value?: { content?: unknown } }[];
+    references?: { parts: { value?: { content?: unknown } }[] }[];
+  };
+  const snaks = [body, ...(body.qualifiers ?? []), ...(body.references ?? []).flatMap((ref) => ref.parts)];
+  if (snaks.length > 1 + 16 + 16 * 16) throw new RangeError('Semantic statement exceeds existing snak bounds');
+  for (const snak of snaks) {
+    const content = snak.value?.content;
+    if (
+      typeof content !== 'object' ||
+      content === null ||
+      !('document' in content) ||
+      typeof content.document !== 'string' ||
+      routeOf(content.document) === null
+    )
+      continue;
+    ids.push(content.document);
+  }
+  return ids;
+}
+
+async function factSources(tx: CommandTransaction, subject: string, facts: readonly FactRow[], revision?: number) {
   // A term snapshot folds the native log. Superseded term versions in a read are not copied values.
   const latestTerms = new Map<string, FactRow>();
   for (const fact of facts) {
@@ -505,29 +548,26 @@ export async function collectSemanticRecordFacts(
       });
     }
   }
+  return { sources, terms, documents };
+}
+
+/** Enroll exact native snapshots, including original document provenance, without copying bodies into metadata. */
+export async function collectSemanticRecordFacts(
+  tx: CommandTransaction,
+  subject: string,
+  facts: readonly FactRow[],
+  revision?: number,
+): Promise<void> {
+  const set = currentSemanticRecordSourceSet(tx);
+  if (!set) return;
+  const { sources, terms, documents } = await factSources(tx, subject, facts, revision);
   // The existing bound applies to actual snapshot units, after folding term history.
   // Alias values in a language share the native term key, without manufacturing candidates.
   await appendSemanticRecordSourceSet(tx, set, { sources, terms });
-  for (const { source, body: rawBody } of documents) {
-    const body = rawBody as {
-      value?: { content?: unknown };
-      qualifiers?: { value?: { content?: unknown } }[];
-      references?: { parts: { value?: { content?: unknown } }[] }[];
-    };
-    const snaks = [body, ...(body.qualifiers ?? []), ...(body.references ?? []).flatMap((ref) => ref.parts)];
-    if (snaks.length > 1 + 16 + 16 * 16) throw new RangeError('Semantic statement exceeds existing snak bounds');
-    for (const snak of snaks) {
-      const content = snak.value?.content;
-      if (
-        typeof content !== 'object' ||
-        content === null ||
-        !('document' in content) ||
-        typeof content.document !== 'string' ||
-        routeOf(content.document) === null
-      )
-        continue;
-      if (!building(tx, set).documents.has(content.document)) {
-        const original = await readContentDocumentHistorySource(tx, content.document);
+  for (const { source, body } of documents) {
+    for (const documentId of documentIds(body)) {
+      if (!building(tx, set).documents.has(documentId)) {
+        const original = await readContentDocumentHistorySource(tx, documentId);
         // Missing native metadata is unknown prior coverage, never evidence of source absence.
         if (!original)
           throw Object.assign(new AccessUnavailableError('contention'), {
@@ -536,7 +576,7 @@ export async function collectSemanticRecordFacts(
         await appendSemanticRecordSourceSet(tx, set, { sources: [original], terms: [] });
       }
       await appendSemanticRecordSourceSet(tx, set, {
-        sources: [{ ...source, documentId: content.document }],
+        sources: [{ ...source, documentId }],
         terms: [],
       });
     }

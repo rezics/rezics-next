@@ -24,8 +24,10 @@ A fresh `subject.create` takes the exact command home lock on its original bound
 starting the serializable writer. A busy home admits an authorized receipt lookup. A hit returns the
 existing result. After a miss, the next attempt waits on the original home before its writer snapshot.
 While holding that lease it mints a new time and prepares current authorization. Same-pool bounded point reads reuse the
-leased backend before writer BEGIN. A distinct authority pool retains its own connection. The writer
-checks the receipt again before applying its effect. Explicit single-attempt operations and commands with a
+leased backend before writer BEGIN. A distinct authority pool retains its own connection. A prepared writer
+sets its local 200 ms lock timeout and remaining statement deadline on the advisory transfer after BEGIN.
+A busy-home receipt attempt has no transfer and retains its separate limits. The writer checks the receipt
+again before applying its effect. Explicit single-attempt operations and commands with a
 predeclared work budget retain their original executor. The request deadline covers the wait and all native
 work. PostgreSQL releases the transferred advisory
 lock at transaction completion. A lost acquisition or transfer discards the underlying session.

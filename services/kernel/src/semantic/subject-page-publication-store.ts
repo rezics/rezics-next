@@ -1,4 +1,4 @@
-import { closeInitialBookFacts, type SemanticRecordSourceSet } from './record-source-set.ts';
+import { closeInitialBookFacts, type InitialBookBody, type SemanticRecordSourceSet } from './record-source-set.ts';
 import { jsonParameter } from '../database/json.ts';
 import workHomes from './subject-page-publication-homes.sql';
 import generationWitnesses from './subject-page-publication-witnesses.sql';
@@ -306,17 +306,14 @@ export async function recordInitialBookPage(
   targets: readonly string[],
   candidates: string[],
   outbox: CommandEvent[],
+  body: InitialBookBody | undefined,
   project: (direct: boolean) => Promise<ComponentTransition[]>,
 ) {
   home(tx, subject.route);
-  const point = await closeInitialBookFacts(tx, set, subject.id, targets, candidates);
+  const point = await closeInitialBookFacts(tx, set, subject.id, targets, candidates, body);
   const components = await project(point.direct === true);
   bounded(components.length, 512);
-  await recordAtPoint(
-    tx,
-    { subject, changeId: currentCommand(tx).transactionId, components, outbox },
-    point as Point,
-  );
+  await recordAtPoint(tx, { subject, changeId: currentCommand(tx).transactionId, components, outbox }, point as Point);
 }
 
 async function recordAtPoint(

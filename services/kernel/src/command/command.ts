@@ -961,6 +961,7 @@ async function executeCommand<T>(
           return result;
         };
         let checkBirthReceipt = false;
+        let preparedBirthControls = false;
         try {
           dispatch?.checkpoint();
           if (dispatch) await dispatch.control('begin', () => client.query('BEGIN ISOLATION LEVEL SERIALIZABLE'));
@@ -968,7 +969,9 @@ async function executeCommand<T>(
             const wait = waitForBirth
               ? { deadline, prepare: () => withPretransactionReads(pool, client, () => prepare(client)) }
               : undefined;
-            checkBirthReceipt = (await beginIdentityBirthTransaction(client, partition, wait)) === 'receipt';
+            const timeout = authorization?.prepare ? () => remaining(deadline) : undefined;
+            checkBirthReceipt = (await beginIdentityBirthTransaction(client, partition, wait, timeout)) === 'receipt';
+            preparedBirthControls = !checkBirthReceipt && timeout !== undefined;
           } else await client.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
           // Literal SQL declarations fund the individual compiled maintenance controls.
           if (!time && ordinary && !commandWork && !compiled) {
@@ -977,13 +980,16 @@ async function executeCommand<T>(
               return retainTime(await initializeTime.run(client, parameters));
             });
           } else {
-            if (dispatch) await dispatch.control('lockTimeout', () => client.query("SET LOCAL lock_timeout = '200ms'"));
-            else await client.query("SET LOCAL lock_timeout = '200ms'");
-            if (dispatch)
-              await dispatch.control('statementTimeout', () =>
-                client.query(`SET LOCAL statement_timeout = '${remaining(deadline)}ms'`),
-              );
-            else await client.query(`SET LOCAL statement_timeout = '${remaining(deadline)}ms'`);
+            if (!preparedBirthControls) {
+              if (dispatch)
+                await dispatch.control('lockTimeout', () => client.query("SET LOCAL lock_timeout = '200ms'"));
+              else await client.query("SET LOCAL lock_timeout = '200ms'");
+              if (dispatch)
+                await dispatch.control('statementTimeout', () =>
+                  client.query(`SET LOCAL statement_timeout = '${remaining(deadline)}ms'`),
+                );
+              else await client.query(`SET LOCAL statement_timeout = '${remaining(deadline)}ms'`);
+            }
             time ??= await measureCommandPhase('time_mint', () => mintTime(client, options.clock, dispatch, compiled));
           }
           attempt ??= Object.freeze({ partition, basis, time, ...(commandWork ? { commandWork } : {}) });
