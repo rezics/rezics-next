@@ -464,6 +464,11 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     expect(firstQueryNames.slice(openedAt + 1, authorizedAt)).not.toContain('access_permission_time_v1');
     expect(firstQueries.slice(openedAt + 1, authorizedAt)).not.toContain(contextPublicEvidence.sql);
     expect(firstQueries.filter((query) => query === bookFinalSetup)).toHaveLength(1);
+    // Native empty Review admission shares the Realm read. Publication and
+    // closing checks stay separate even for that empty home.
+    const realmChecks = firstQueries.filter((query) => query?.includes('community.realm_discovery_tuple_producer'));
+    expect(realmChecks.filter((query) => query?.includes('content.review_discovery_frontier'))).toHaveLength(1);
+    expect(realmChecks.filter((query) => query?.includes('search.discovery_generation'))).toHaveLength(1);
     expect(firstQueries).not.toContain(bookPopulationGenericPlans);
     expect(firstQueryNames.filter((name) => name === keywordDispatch)).toHaveLength(1);
     expect(firstQueryNames).not.toContain(keywordPoint);

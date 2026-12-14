@@ -13,7 +13,10 @@ export type {
   RealmDiscoveryTupleWitnessInput,
   RealmDiscoveryTupleSource,
 } from './realm-discovery.ts';
-export type { RealmDiscoveryDependencyReadiness } from './realm-discovery-dependencies.ts';
+export {
+  companionRealmDependencyReader,
+  type RealmDiscoveryDependencyReadiness,
+} from './realm-discovery-dependencies.ts';
 export type { RealmEntryPage, RealmEntryPresentation } from './realm-discovery-entry-contract.ts';
 
 /** Native transaction-bound claim custody consumed by Access composition. */

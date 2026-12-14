@@ -76,6 +76,7 @@ import type { DiscoveryMetadataKind, DiscoveryMetadataProducer, DiscoveryMetadat
 import { DiscoveryPopulationCutChangedError, DiscoveryProducerCoverageError } from './discovery-errors.ts';
 import { DiscoveryReviewFrontierError, DiscoveryReviewInvalidationPendingError } from './operation-outcomes.ts';
 import { discoveryCapabilityWitnesses, SECOND_SCOPE_PUBLIC_METADATA_KINDS } from './discovery-readiness.ts';
+import { closingBookRealm } from './book-owner-query.ts';
 import type { DiscoveryCapabilityWitnesses } from './discovery-readiness.ts';
 import { discardConnection } from '../database/pool.ts';
 import { MAX_SUBJECT_GENERATIONS } from './generation-limit.ts';
@@ -785,6 +786,7 @@ export async function assertDiscoveryCapabilityBinding(
   pool: Pool,
   target: DiscoveryTarget & Partial<Pick<DiscoveryGeneration, 'capability'>>,
   producers: DiscoveryMetadataProducers,
+  bookPage = false,
 ): Promise<void> {
   // Native status-only producers fence their own rows. Only a witness-producing
   // adapter can change this binding; always recheck Realm and every bound kind.
@@ -795,26 +797,38 @@ export async function assertDiscoveryCapabilityBinding(
         kind === 'realm' || producer?.pageCapabilityWitness !== 'none' || Object.hasOwn(bound, kind),
     ),
   );
-  const witnesses = await discoveryCapabilityWitnesses(searchTurnMetadataProducers(witnessed));
-  const currentKinds = Object.keys(witnesses);
   const boundKinds = Object.keys(target.capability?.witnesses ?? {});
-  if (currentKinds.length === 0 && boundKinds.length === 0 && !producers.realm) return;
-  const row = await withSearchConnection(
-    pool,
-    async (client) =>
-      (
-        await client.query<{ capability: DiscoveryCapabilityBinding | null }>(
-          `SELECT capability FROM search.discovery_generation WHERE partition_no=0 AND prefix=$1 AND generation=$2
+  const generation = {
+    text: `SELECT capability FROM search.discovery_generation WHERE partition_no=0 AND prefix=$1 AND generation=$2
        AND index_uuid=$3 AND incarnation=$4::uuid AND state NOT IN ('allocated','retired','quarantined')`,
-          [target.prefix, target.generation, target.uuid, target.incarnation],
-        )
-      ).rows[0],
-  );
-  if (!discoveryCapabilityMatches(target, row?.capability, witnesses))
+    values: [target.prefix, target.generation, target.uuid, target.incarnation],
+  };
+  const realm =
+    bookPage && producers.realm && Object.keys(witnessed).length === 1 && closingBookRealm(pool, producers.realm);
+  let witnesses: DiscoveryCapabilityWitnesses;
+  let capability: DiscoveryCapabilityBinding | null | undefined;
+  if (realm) {
+    // A new capability read after FINAL must compare the published generation
+    // with the actual closing Realm witness, even on an empty Review home.
+    const result = await withSearchConnection(pool, (client) => realm(client, generation));
+    if (result.realm.state === 'ready' && (!result.realm.generation || !result.realm.cut))
+      throw new TypeError('Native discovery capability has no generation/cut witness');
+    witnesses = result.realm.state === 'ready' ? { realm: result.realm } : {};
+    capability = result.companion as DiscoveryCapabilityBinding | null;
+  } else {
+    witnesses = await discoveryCapabilityWitnesses(searchTurnMetadataProducers(witnessed));
+    if (Object.keys(witnesses).length === 0 && boundKinds.length === 0 && !producers.realm) return;
+    capability = await withSearchConnection(
+      pool,
+      async (client) =>
+        (await client.query<{ capability: DiscoveryCapabilityBinding | null }>(generation)).rows[0]?.capability,
+    );
+  }
+  if (!discoveryCapabilityMatches(target, capability, witnesses))
     throw new DiscoveryProducerCoverageError({
       missingKinds: [],
       unsupportedKinds: [
-        ...new Set([...boundKinds, ...currentKinds, ...Object.keys(row?.capability?.witnesses ?? {})]),
+        ...new Set([...boundKinds, ...Object.keys(witnesses), ...Object.keys(capability?.witnesses ?? {})]),
       ],
       duplicateKinds: [],
     });

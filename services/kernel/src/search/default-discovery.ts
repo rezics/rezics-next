@@ -632,7 +632,12 @@ export function createDefaultDiscoverySearch(
         );
       const confirmCapability = async () => {
         try {
-          await assertDiscoveryCapabilityBinding(config.pool, activeGeneration, ownerAdapters.metadataProducers);
+          await assertDiscoveryCapabilityBinding(
+            config.pool,
+            activeGeneration,
+            ownerAdapters.metadataProducers,
+            !!book,
+          );
         } catch (error) {
           if (error instanceof DiscoveryProducerCoverageError)
             observe(
