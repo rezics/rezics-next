@@ -54,9 +54,29 @@ import {
 const readBookShapeSql = `SELECT domain,rank_predicate FROM semantic.discovery_book_view_shape($7,true)
   WHERE octet_length($7)<=1048576`;
 
+// The parent includes Core's current home-zero position, which also counts
+// projection commands. Pin the actual Source revision, enrollment and native
+// coverage separately. A missing revision row means no privacy transition
+// since the counter was installed. Its first insertion changes this stamp.
+const bookParentSourceStamp = `(SELECT jsonb_build_array(
+    h.owner_epoch,h.position,h.enrollment_generation,r.revision,
+    b.source_position,b.creation_position,b.native_enqueue_revision,b.native_revision,b.native_claim_revision,
+    c.relevant_position,c.acknowledged_position,c.native_enqueue_revision,c.native_revision,c.native_claim_revision,
+    c.acknowledged_native_enqueue,c.acknowledged_native_revision,c.acknowledged_native_claim_revision,
+    c.last_change_generation
+  )::text
+  FROM semantic.public_filter_privacy_head h
+  LEFT JOIN search.discovery_privacy_revision r ON r.home=h.partition_no
+  JOIN search.public_filter_coverage_baseline b
+    ON (b.partition_no,b.registration,b.bootstrap,b.source_home,b.source_epoch)=(0,p.registration,p.bootstrap,0,p.owner_epoch)
+  JOIN search.public_filter_coverage_home c
+    ON (c.partition_no,c.registration,c.source_home,c.source_epoch)=(0,p.registration,0,p.owner_epoch)
+  WHERE h.partition_no=0 AND h.owner_epoch=p.owner_epoch AND NOT h.population_fenced)`;
+
 function bookRankParentSql(shape: string) {
   return `WITH shape AS MATERIALIZED (${shape})
 SELECT to_jsonb(p)::text AS parent,
+  ${bookParentSourceStamp} AS source_stamp,
   jsonb_build_array(p.job,p.bootstrap,p.registration,p.definition,p.consumer)::text AS identity,
   p.registration,p.definition::text,p.consumer,s.domain::text AS domain,p.rank_predicate::text AS predicate
 FROM shape s
@@ -87,7 +107,11 @@ function closingBookRankEvidence(transaction: boolean) {
   FROM semantic.discovery_book_bound_request_parent($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) p
   WHERE (SELECT (a.digest,a.head)=($6::text,$12::integer)
          FROM semantic.definition_activation a WHERE a.route=0 ORDER BY a.head DESC LIMIT 1)
-  AND to_jsonb(p)=$13::jsonb
+  AND (to_jsonb(p)=$13::jsonb OR (
+    $14::text IS NOT NULL AND ${bookParentSourceStamp}=$14::text
+    AND ($13::jsonb->>'source_position')::bigint BETWEEN 0 AND p.source_position-1
+    AND to_jsonb(p)=jsonb_set($13::jsonb,'{source_position}',to_jsonb(p.source_position),false)
+  ))
   AND NOT EXISTS (SELECT FROM search.identity_writer_gate
     WHERE partition_no=0 AND physical_target=$1::text||'discovery-g'||$2::bigint::text
       AND publication_fence IS NOT NULL)
@@ -224,6 +248,7 @@ type PendingRankGroup = {
 };
 type BookRankParent = {
   parent: string;
+  source_stamp: string | null;
   identity: string;
   registration: string;
   definition: string;
@@ -792,6 +817,7 @@ export function createBookRankWindowReader(
             JSON.stringify(raw),
             meaning.head,
             binding.parent,
+            binding.source_stamp,
           ];
           if (stockRead && stock) {
             const rank = stockBookRankWindowProof(
