@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { createPool } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
@@ -21,7 +21,7 @@ import { SUBJECT_PAGE_WORK_COMMITTED } from '../../src/semantic/events.ts';
 import { tupleRoute } from '../../src/content/imported-contract.ts';
 import { readFences } from '../../src/content/source-fences.ts';
 import { fenceKey, sourceTuple } from '../../src/semantic/fences.ts';
-import { openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
+import { assertGrowthAccessPaths, checkGrowth, openGrowthDatabase, seed, type GrowthDatabase } from '../support/growth.ts';
 import { createRealAccess } from './real-access.ts';
 import type { PublicationRunner, PublicationStore, SubjectKey } from './subject-page-local-publication.test.ts';
 
@@ -281,7 +281,109 @@ function checkpointFault(pool: Pool) {
   };
 }
 
-test('locator admission transfers only undispatched companions to a durable birth and honors an inline terminal receipt', async () => {
+async function checkLocatorAdmissionGrowth(
+  home: number,
+  subjectId: string,
+  admit: (client: PoolClient) => Promise<ReadonlySet<string>>,
+  closed: ReadonlySet<string>,
+) {
+  const address = await db.admin.query<{ erasure_key: string }>(
+    'SELECT erasure_key FROM semantic.subject WHERE (route,subject_id)=($1,$2)',
+    [routeOf(subjectId), subjectId],
+  );
+  const record_key = address.rows[0]!.erasure_key;
+  const relations = [
+    'core.outbox',
+    'core.history_event_consumer',
+    'access.erasure_locator_work',
+    'semantic.erasure_delivery',
+    'semantic.erasure_locator',
+  ];
+  const report = await checkGrowth(db, {
+    name: 'Semantic locator mixed handoff and replay stay on the admitted source coordinates',
+    scales: [256, 1024, 4096],
+    warmups: 1,
+    repetitions: 1,
+    bounds: { statements: 'constant', rows: 'constant', blocks: 'logarithmic' },
+    byteBounds: { requestBytes: 'constant', responseBytes: 'constant' },
+    async grow(database, scale, from) {
+      await seed(
+        database,
+        {
+          name: 'Unrelated locator history at the same source home',
+          hotPartition: home,
+          hotShare: 1,
+          rows({ ordinal }) {
+            const position = 1_000_000 + ordinal;
+            const workflow_id = 'locator-density-' + ordinal;
+            const slot = { partition_no: home, position, event_seq: 0 };
+            return {
+              'core.outbox': [
+                {
+                  ...slot,
+                  event_count: 1,
+                  epoch: 1,
+                  id: randomUUID(),
+                  type: 'com.rezics.subject.created.v1',
+                  data: {},
+                },
+              ],
+              'core.history_event_consumer': [{ ...slot, consumer: 'semantic_erasure_locator', workflow_id }],
+              'access.erasure_locator_work': [{ workflow_id, effect: 'semantic_erasure_locator', opened_at: 1 }],
+              'semantic.erasure_delivery': [
+                { partition_no: home, source_position: position, complete: ordinal % 2 === 0 },
+              ],
+              'semantic.erasure_locator': [
+                {
+                  partition_no: home,
+                  account_id: randomUUID(),
+                  role: 'actor',
+                  store: 'subject',
+                  record_key,
+                  delivery_position: position,
+                },
+              ],
+            };
+          },
+        },
+        { from, to: scale },
+        { maintenance: false },
+      );
+    },
+    async operation() {
+      const client = await db.pool.connect();
+      try {
+        await client.query('BEGIN');
+        expect(await admit(client)).toEqual(closed);
+        expect(await admit(client)).toEqual(closed);
+      } finally {
+        await client.query('ROLLBACK');
+        client.release();
+      }
+    },
+  });
+  assertGrowthAccessPaths(report.name, report.samples, relations);
+  // The relay uses its default isolation. A separate serializable probe makes
+  // history-wide read predicates visible without forcing the measured plan.
+  const client = await db.pool.connect();
+  try {
+    await client.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
+    expect(await admit(client)).toEqual(closed);
+    expect(await admit(client)).toEqual(closed);
+    const locks = await client.query(
+      `SELECT relation::regclass::text FROM pg_locks
+        WHERE pid=pg_backend_pid() AND mode='SIReadLock' AND locktype='relation'
+          AND relation=ANY($1::regclass[])`,
+      [relations],
+    );
+    expect(locks.rows).toEqual([]);
+  } finally {
+    await client.query('ROLLBACK');
+    client.release();
+  }
+}
+
+async function locatorAdmission() {
   // Exercise both scalar overflow and a complete original in this same real admission transaction.
   const { owner, subject } = await pair(true);
   const direct = await pair();
@@ -297,7 +399,7 @@ test('locator admission transfers only undispatched companions to a durable birt
   const source = await observed(home);
   const destination = await observed(ownerHome);
   const forward = source.find(e => e.type === dependencyType && e.subject === subject.id)!;
-  const reverse = destination.find(e => e.type === SUBJECT_PAGE_WORK_COMMITTED &&
+  const reverse = destination.findLast(e => e.type === SUBJECT_PAGE_WORK_COMMITTED &&
     (e.data as { kind: string }).kind === 'dependency')!;
   const envelope = (partition: number, all: CloudEvent[], event: CloudEvent) => ({
     partition, epoch: Number(event.source.split('.').at(-1)), position: BigInt(event.sequence),
@@ -320,16 +422,18 @@ test('locator admission transfers only undispatched companions to a durable birt
   const id = (seq: number) => effectWorkflowId(birth, seq, locator.name);
   const sibling = id(birth.events.indexOf(forward));
   const reverseId = effectWorkflowId(done, 0, locator.name);
+  const admit = async (client: PoolClient) => {
+    let jobs: ReadonlySet<string> = new Set();
+    await consumer.admit!(client, [birth, covered, done, empty, mixed], (ids) => { jobs = ids; });
+    return jobs;
+  };
   const client = await db.pool.connect();
+  let closed: ReadonlySet<string>;
   try {
     await client.query('BEGIN');
-    const admitted = async () => {
-      let jobs: ReadonlySet<string> = new Set();
-      await consumer.admit!(client, [birth, covered, done, empty, mixed], (ids) => { jobs = ids; });
-      return jobs;
-    };
+    const admitted = () => admit(client);
     await client.query('SAVEPOINT before_handoff');
-    const closed = await admitted();
+    closed = await admitted();
     expect(closed.has(id(0))).toBe(false);
     expect(closed.has(anchorId)).toBe(true);
     expect(closed.has(coveredId)).toBe(true);
@@ -382,7 +486,8 @@ test('locator admission transfers only undispatched companions to a durable birt
     await client.query('ROLLBACK');
     client.release();
   }
-}, 60_000);
+  await checkLocatorAdmissionGrowth(home, subject.id, admit, closed);
+}
 
 test('one owner command covers distinct ordered homes, prior changes and repeated delivery', async () => {
   const personId = (await person()).id;
@@ -776,3 +881,10 @@ test('Content native original period evidence survives repeated takeDown, readFe
   expect(Object.hasOwn(old, 'takenDownAt')).toBe(false);
   expect(Object.hasOwn(old, 'takedownId')).toBe(false);
 }, 240_000);
+
+// Keep the unrelated receipt history isolated from the Relay journeys above.
+test(
+  'locator admission transfers only undispatched companions to a durable birth and honors an inline terminal receipt',
+  locatorAdmission,
+  120_000,
+);

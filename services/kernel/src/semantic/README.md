@@ -3040,6 +3040,22 @@ on the same client; Global has no personal owner. Creator, adopter, provenance a
   `test/semantic/account-erasure-local-runtime.test.ts`; default composition is covered by `work-module.test.ts`.
   The owning contract retains historical-coverage, full shared-custody and final-ACK launch requirements.
 
+#### Locator receipt handoff
+
+- Touches: [admission](erasure-locator-admission.ts) checks each original against its present outbox event,
+  native delivery and Source commit. A companion transfers only to that same birth's terminal receipt or
+  durable work barrier. A singleton progress notice needs a current partition and neither a delivery nor
+  a locator at its exact position. An inline completion needs its paired present event and complete delivery.
+  Existing workflow custody, partial pages and scheduled continuations remain with their workflows.
+- Bound: at most 128 slots per Effects slice. After receipt insertion, at most three statements confirm
+  delivered births, open outstanding primary barriers and transfer eligible receipts. Each slot has a fixed
+  set of indexed probes by workflow or source coordinate, including the first locator at a delivery position.
+  Keep absence checks correlated inside the guarded update. Hashing unrelated history for each disjunction
+  makes a fixed slice grow with the whole queue. Replay repeats the proofs and rechecks mutable receipt state.
+- Growth check: `test/semantic/subject-page-publication-relay.test.ts` measures mixed admission and replay
+  against 256, 1,024 and 4,096 unrelated entries per table at one home. A separate serializable probe checks
+  for table-wide read predicates on dense history. The relay keeps its normal transaction isolation.
+
 ### Distinct origins in the erasure Source directory
 
 Subject creation captures the Subject, revision, facts, identity mapping and home gate by the
