@@ -46,6 +46,7 @@ import type { BookSourcePosition } from './source.ts';
 import { createSearchSourceBindingAdapter } from './source-binding-adapter.ts';
 import {
   prepareStockBookRankWindow,
+  publicStockRankInputs,
   stockBookRankWindowProof,
   type StockBookRankMember,
 } from './stock-book-rank-window.ts';
@@ -80,7 +81,8 @@ const stockBookRankParentSql = `SELECT p.*,
   FROM (${bookRankParentSql(`${readBookShapeSql} AND NOT $13::boolean
     UNION ALL SELECT $11::jsonb,$12::jsonb WHERE $13::boolean AND octet_length($7)<=1048576`)}) p`;
 
-export const closeBookRankParentSql = `WITH parent AS MATERIALIZED (
+function closingBookRankEvidence(transaction: boolean) {
+  return `WITH parent AS MATERIALIZED (
   SELECT p.registration,p.bootstrap
   FROM semantic.discovery_book_bound_request_parent($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) p
   WHERE (SELECT (a.digest,a.head)=($6::text,$12::integer)
@@ -104,7 +106,7 @@ export const closeBookRankParentSql = `WITH parent AS MATERIALIZED (
   LEFT JOIN semantic.public_filter_privacy_subject current
     ON (current.partition_no,current.subject_id,current.route)=(i.home,i.id,i.route)
 )
-SELECT current_setting('transaction_read_only')='on' AS read_only, (SELECT count(*)::integer FROM bound) AS examined,
+SELECT ${transaction ? "current_setting('transaction_read_only')='on' AS read_only," : ''} (SELECT count(*)::integer FROM bound) AS examined,
   jsonb_array_length($11::jsonb)=(SELECT count(DISTINCT id) FROM bound)
   AND NOT EXISTS (
     SELECT FROM bound r
@@ -113,6 +115,12 @@ SELECT current_setting('transaction_read_only')='on' AS read_only, (SELECT count
       OR r.subject_epoch IS DISTINCT FROM r.source_epoch OR r.position IS NULL OR r.position>r.source_position
   ) AS covered
 FROM parent`;
+}
+
+export const closeBookRankParentSql = closingBookRankEvidence(true);
+// The sealed publication checks the complete parent and sources in a single
+// static SELECT. Multi-statement callers must still prove a read-only transaction.
+export const singleStatementBookRankParentSql = closingBookRankEvidence(false);
 
 type BookRankCoverage = { covered: boolean | null; read_only: boolean | null; examined: number | null };
 
@@ -325,6 +333,7 @@ export function createBookRankWindowReader(
     resume,
     stockUntil,
     stockFirst,
+    publicSession,
     observeRefusal,
     observeRank,
   }) => {
@@ -806,6 +815,10 @@ export function createBookRankWindowReader(
               );
               observeRefusal?.(refusal);
               throw new ProblemError('search_restart_required');
+            }
+            if (rank && resume && publicSession) {
+              const held = publicStockRankInputs(rank);
+              if (held) publicSession.resume(resume, hits, { held, parentValues, keyword: requestedKeyword, basis });
             }
           } else {
             const rankCurrent = resume

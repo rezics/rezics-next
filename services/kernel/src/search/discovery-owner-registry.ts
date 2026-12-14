@@ -131,6 +131,11 @@ const publishedBookScope = `g.state IN ('ready','active','retiring') AND EXISTS 
     (g.partition_no,g.prefix,g.generation,g.index_uuid,g.incarnation)
     AND (b.release_head,b.release_digest)=(meaning.head,meaning.digest))`;
 
+/** The exact same two-candidate read as the ordinary Book opening. */
+export const publicBookScopeSql = `SELECT candidate.* FROM (
+  SELECT digest,head FROM semantic.definition_activation WHERE route=0 ORDER BY head DESC LIMIT 1
+) meaning CROSS JOIN LATERAL (${scopeRows(publishedBookScope)}) candidate`;
+
 /** Keep the active meaning even when no unique scope matches it. */
 function readDiscoveryScopeWithRelease(
   pool: Pool,

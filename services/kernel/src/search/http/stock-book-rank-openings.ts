@@ -35,15 +35,20 @@ type Opening<Prepared, Page, GroupOpening> = {
 
 /** A locally delivered rank can fund one immediate continuation's waiting preference. */
 export function createBookRankContinuations() {
-  type Credit = { request: string; expires: number; group?: string };
+  type Credit = { request: string; expires: number; group?: string; session?: true };
   const listeners = new WeakMap<Admission, Map<string, Credit>>();
   return {
-    issue(admission: Admission, request: string, cursor: string, group?: string) {
+    issue(admission: Admission, request: string, cursor: string, group?: string, session?: true) {
       const credits = listeners.get(admission) ?? new Map<string, Credit>();
       listeners.set(admission, credits);
       credits.delete(cursor);
       if (credits.size >= ADMISSION_LIMITS.queue) credits.delete(credits.keys().next().value!);
-      credits.set(cursor, { request, expires: Date.now() + DEFAULT_REQUEST_DEADLINE_MS, ...(group && { group }) });
+      credits.set(cursor, {
+        request,
+        expires: Date.now() + DEFAULT_REQUEST_DEADLINE_MS,
+        ...(group && { group }),
+        ...(session && { session }),
+      });
     },
     claim(admission: Admission, request: string, cursor: string) {
       const credits = listeners.get(admission);

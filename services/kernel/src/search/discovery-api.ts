@@ -222,6 +222,7 @@ export type DiscoveryReadContext = Pick<SummaryReaderDependencies, 'access' | 'a
   publishedHomeOrder?: true;
   /** Mounted anonymous Book requests recheck their result gates at native FINAL. */
   bookDisclosure?: Readonly<{
+    session?: import('./public-book-session.ts').BookSessionCapture;
     check: BookPageDisclosureCheck;
     checkGroup?: BookPageDisclosureCheck;
     confirmed(): void;

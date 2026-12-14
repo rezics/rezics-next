@@ -144,6 +144,9 @@ export type DiscoveryServingObservation = Readonly<{
     | 'published_realm_reader_missing'
     | 'book_cards_opened'
     | 'book_cards_recovering'
+    | 'session_reused'
+    | 'session_changed'
+    | 'session_sealed'
     | 'list_facts_changed'
     | 'public_figures_changed'
     | 'finished'
@@ -179,6 +182,7 @@ export type DefaultDiscoverySearchConfig = DefaultPublicFilterRuntimeConfig & {
       resume?: BookRankWindowCursor;
       stockUntil?: number;
       stockFirst?: StockBookRankBorrow;
+      publicSession?: import('./public-book-session.ts').BookSessionCapture;
       observeRefusal?(reason: BookRankDisclosureRefusal): void;
       observeRank?: ObserveBookRank;
     }>,
@@ -460,6 +464,7 @@ export function createDefaultDiscoverySearch(
   const pending = new Set<Promise<unknown>>();
   const retained = new Set<RetainedDiscoveryRead>();
   let closed = false;
+  const sessionOpen = () => !closed;
   let closing: Promise<void> | undefined;
   const open = (
     principal: Parameters<RetainedDiscoverySearch>[0],
@@ -508,13 +513,15 @@ export function createDefaultDiscoverySearch(
       let bookCandidates: readonly BookPageDisclosureCheck[] = [];
       function closingBookPage(): BookPagePresentationClose | undefined {
         const presentation = bookPresentation;
-        if (!bookCandidates.length) return presentation;
+        if (!bookCandidates.length && !mountedBookDisclosure?.session) return presentation;
+        if (!bookCandidates.length && !presentation) return;
         const close: BookPagePresentationClose = async () => {
           const present = await presentation?.();
           return async (client, confirmOriginalAnchors, activation, identityClose) => {
             for (const current of bookCandidates)
               await current(client, confirmOriginalAnchors, activation, identityClose);
             await present?.(client, confirmOriginalAnchors, activation, identityClose);
+            if (present && activation) await mountedBookDisclosure?.session?.close(client, identityClose?.keyword);
           };
         };
         if (presentation?.recover) close.recover = presentation.recover;
@@ -593,6 +600,10 @@ export function createDefaultDiscoverySearch(
       // Reuse immutable dispatch metadata only after observing the current owners.
       const previous = registries.get(accountContext);
       const omittedKinds = 'omittedKinds' in ownerAdapters ? ownerAdapters.omittedKinds : undefined;
+      const publicSession = mountedBookDisclosure?.session;
+      if (book && publicSession && ownerAdmission && !closed) {
+        publicSession.bind(book, producers.metadataProducers, config.keys, config.observeServing, sessionOpen);
+      }
       let registry: Awaited<ReturnType<typeof nativeDiscoveryRegistry>>;
       if (
         previous?.release === current.release &&
@@ -1019,6 +1030,7 @@ export function createDefaultDiscoverySearch(
                     ...(ownerAdmission.job.signal && { signal: ownerAdmission.job.signal }),
                   }),
                 ...(resume && { resume }),
+                ...(publicSession && { publicSession }),
                 ...(returningPeers && {
                   stockUntil: Math.max(deadline, ...returningPeers.map(({ member }) => member.deadline)),
                 }),

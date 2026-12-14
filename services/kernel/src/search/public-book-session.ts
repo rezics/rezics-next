@@ -1,0 +1,376 @@
+import { createHash } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
+import canonicalize from 'canonicalize';
+import type { Pool } from 'pg';
+import type { KeyRing } from '../tokens/seal.ts';
+import type { Access, AccessClient, Actor } from '../request/access.ts';
+import { preparePublicSubjectObservation } from '../access/anonymous-subject-read.ts';
+import { PublicRepresentations } from '../http/public-representation.ts';
+import { publicFigureObservation } from '../rating/public-figure-http.ts';
+import { prepareDirectIdentitySubjectScope } from '../semantic/identity-subject-scope.ts';
+import type { BookGlobalCompanion } from '../semantic/eligibility.ts';
+import { publicBookInputs } from '../semantic/search-public-book-inputs.ts';
+import { appendBookStatement } from './book-page-controls.ts';
+import { publicBookOwners } from './book-owner-query.ts';
+import { singleStatementBookRankParentSql } from './book-rank-window-reader.ts';
+import { publicStockRankProof, type publicStockRankInputs } from './stock-book-rank-window.ts';
+import { publicBookScopeSql, type readBookDiscoveryScope } from './discovery-owner-registry.ts';
+import { discoveryCapabilityMatches } from './generations.ts';
+import {
+  decodeDiscoveryCursor,
+  encodeDiscoveryCursor,
+  encodeSearchCursor,
+  type DiscoveryCursorState,
+  type SearchCursorBinding,
+} from './cursor.ts';
+import type { BookRankWindowCursor } from './discovery-service.ts';
+import type { DiscoveryMetadataProducers } from './discovery-api.ts';
+import type { DiscoveryHttpPage } from './discovery-http.ts';
+import type { DiscoveryServingObservation } from './default-discovery.ts';
+import type { DiscoveryEngineHit } from './discovery.ts';
+
+type Observer = (observation: DiscoveryServingObservation) => void;
+type Target = NonNullable<NonNullable<Awaited<ReturnType<typeof readBookDiscoveryScope>>>['scope']>;
+type Closure = {
+  held: NonNullable<ReturnType<typeof publicStockRankInputs>>;
+  parentValues: readonly unknown[];
+  keyword: string;
+  basis: string;
+};
+type First = {
+  key: string;
+  openedAt: { wall: number; monotonic: number };
+  ids: readonly string[];
+  positions: readonly string[];
+  binding: SearchCursorBinding;
+  state: DiscoveryCursorState;
+  issued: number;
+  moreKinds: boolean;
+  target: Target;
+  keyword: string;
+  stamp: string;
+};
+type Complete = First & { rank: Closure };
+type Plan = { text: string; values: readonly unknown[] };
+type Runtime = { producers: DiscoveryMetadataProducers; keys: KeyRing; observe: Observer | undefined; open(): boolean };
+export type BookSessionCapture = {
+  bind(
+    target: Target,
+    producers: DiscoveryMetadataProducers,
+    keys: KeyRing,
+    observe: Observer | undefined,
+    open: () => boolean,
+  ): void;
+  start(
+    rank: BookRankWindowCursor,
+    hits: readonly DiscoveryEngineHit[],
+    binding: SearchCursorBinding,
+    state: DiscoveryCursorState,
+    issued: number,
+  ): void;
+  resume(rank: BookRankWindowCursor, hits: readonly DiscoveryEngineHit[], proof: Closure): void;
+  close(client: AccessClient, keyword?: string): Promise<void>;
+  finish(page: DiscoveryHttpPage): void;
+};
+const keyOf = (request: string) => createHash('sha256').update(request).digest('hex');
+const identityOf = (rank: BookRankWindowCursor) =>
+  rank.queried.snapshot.observation + '/' + rank.execution + '/' + rank.consumed;
+const limits = { maxEntries: 64, maxBytes: 4 * 1024 * 1024, maxEntryBytes: 192 * 1024, ttlMs: 5000 };
+
+function publicInputs(ids: readonly string[], positions: readonly string[], keyword: string) {
+  const inputs = publicBookInputs(ids, positions, keyword);
+  if (!inputs) return;
+  const figures = publicFigureObservation(ids);
+  const values: unknown[] = [...inputs.values];
+  const rating = appendBookStatement(values, figures.text, figures.values);
+  return {
+    values,
+    text: `WITH current_inputs AS MATERIALIZED (${inputs.text}),
+      rating AS MATERIALIZED (${rating})
+      SELECT digest || ':' || encode(sha256(convert_to((SELECT jsonb_agg(to_jsonb(f) ORDER BY "subjectId")
+          FROM rating f)::text,'UTF8')),'hex') AS stamp
+      FROM current_inputs WHERE (SELECT count(*) FROM rating)=jsonb_array_length($1::jsonb)-1`,
+  };
+}
+
+function publicPage(page: DiscoveryHttpPage, ids: readonly string[]) {
+  if (
+    !ids.length ||
+    page.hits.length !== ids.length ||
+    page.kinds.omitted?.length ||
+    page.emptyRecovery ||
+    page.viewerFacts != null ||
+    page.accountFollows?.state !== 'signed-out' ||
+    page.collectionFollows?.state !== 'signed-out' ||
+    page.realmEntries != null ||
+    !page.hits.every(
+      (hit, index) =>
+        hit.key.id === ids[index] &&
+        hit.key.owner === 'semantic' &&
+        hit.key.kind === 'schema:Book' &&
+        hit.summary.kind === 'subject' &&
+        hit.summary.value.id === ids[index] &&
+        hit.summary.value.type === 'schema:Book' &&
+        hit.summary.value.cover === null &&
+        (!('contexts' in hit) || !hit.contexts) &&
+        (!('creditMatch' in hit) || !hit.creditMatch) &&
+        (!('facts' in hit) ||
+          !Object.values(hit.facts ?? {}).some((items) => items.some((item) => item.kind === 'item'))) &&
+        (!('workContext' in hit) ||
+          !hit.workContext ||
+          (hit.workContext.state === 'current' &&
+            [hit.workContext.creators, hit.workContext.relations, hit.workContext.dates].every(
+              (section) => section.state === 'empty' || section.state === 'unsupported',
+            ))),
+    )
+  )
+    return;
+  // No visitor token, signed envelope, Access outcome or viewer state belongs to the shared bytes.
+  return JSON.stringify({
+    ...page,
+    next: null,
+    kinds: { ...page.kinds, next: null },
+    bookDisclosureChecked: undefined,
+  });
+}
+
+type Observation = {
+  at: string;
+  checkedAt: string;
+  review: unknown;
+  scope: Target[] | null;
+  rank: boolean;
+  stamp: string | null;
+  keyword: Parameters<ReturnType<typeof prepareDirectIdentitySubjectScope>['decode']>[0] | null;
+};
+
+/** The complete page and the second page are captured only at their respective
+ * native FINAL snapshots. An independent arrival gets its own policy decision,
+ * current source evidence and signed continuation. A lookup only proposes work. */
+export class PublicBookSessions {
+  private readonly starts = new PublicRepresentations<First>(limits);
+  private readonly sessions = new PublicRepresentations<Complete>(limits);
+  private runtime?: Runtime;
+  constructor(private readonly pool: Pool) {}
+
+  capture(request: string, openedAt: First['openedAt']): BookSessionCapture {
+    const key = keyOf(request);
+    let target: Target | undefined;
+    let initial: Pick<First, 'state' | 'binding' | 'issued'> | undefined;
+    let closing: Closure | undefined;
+    let cursor: BookRankWindowCursor | undefined;
+    let ids: readonly string[] = [];
+    let positions: readonly string[] = [];
+    let sealed: { stamp: string; keyword: string } | undefined;
+    const self = this;
+    return {
+      bind(scope, producers, keys, observe, open) {
+        if (!publicBookOwners(self.pool, producers)) return;
+        self.runtime ??= { producers, keys, observe, open };
+        if (self.runtime.keys === keys && self.runtime.producers === producers && self.runtime.open === open)
+          target = scope;
+      },
+      start(held, hits, binding, state, issued) {
+        if (!target || binding.principal !== 'anonymous' || held.queried.snapshot.kind !== 'pit') return;
+        cursor = held;
+        ids = hits.map((hit) => hit.key.id);
+        positions = hits.map((hit) => hit.sourcePosition);
+        initial = { binding, state, issued };
+      },
+      resume(held, hits, proof) {
+        if (!target || held.queried.snapshot.kind !== 'pit') return;
+        if (self.starts.get(identityOf(held))?.proof.key !== key) return;
+        cursor = held;
+        ids = hits.map((hit) => hit.key.id);
+        positions = hits.map((hit) => hit.sourcePosition);
+        closing = proof;
+      },
+      async close(client, keyword) {
+        sealed = undefined;
+        if (!cursor || !target || !keyword) return;
+        const plan = publicInputs(ids, positions, keyword);
+        if (!plan) return;
+        const {
+          rows: [row],
+        } = await client.query<{ stamp: string }>({
+          name: 'search_public_book_session_inputs_v1',
+          text: plan.text,
+          values: plan.values,
+        });
+        if (row?.stamp) sealed = { keyword, stamp: row.stamp };
+      },
+      finish(page) {
+        if (!cursor || !sealed || !target) return;
+        const entryKey = identityOf(cursor);
+        if (initial && page.next) {
+          const encoded = publicPage(page, ids.slice(0, cursor.consumed));
+          if (encoded)
+            self.starts.set(
+              entryKey,
+              { ...initial, ...sealed, ids, positions, key, target, openedAt, moreKinds: page.kinds.next !== null },
+              encoded,
+              { openedAtMs: openedAt.wall },
+            );
+          return;
+        }
+        if (!closing || page.next !== null) return;
+        const entry = self.starts.get(entryKey);
+        if (!entry) return;
+        const prior = entry.proof;
+        if (
+          prior.key !== key ||
+          prior.moreKinds !== (page.kinds.next !== null) ||
+          prior.stamp !== sealed.stamp ||
+          prior.keyword !== sealed.keyword ||
+          prior.keyword !== closing.keyword ||
+          !isDeepStrictEqual(prior.ids, ids) ||
+          !isDeepStrictEqual(prior.positions, positions) ||
+          !isDeepStrictEqual(prior.target, target) ||
+          !isDeepStrictEqual(prior.state.queried, cursor.queried)
+        )
+          return;
+        const encoded = publicPage(page, ids.slice(cursor.consumed));
+        if (!encoded) return;
+        self.starts.drop(entryKey, entry);
+        const session = self.sessions.set(key, { ...prior, rank: closing }, '[' + entry.encoded + ',' + encoded + ']', {
+          openedAtMs: prior.openedAt.wall,
+        });
+        if (session)
+          self.runtime?.observe?.({
+            stage: 'book_rank',
+            generation: target.generation,
+            rankRole: 'next',
+            result: 'session_sealed',
+          });
+      },
+    };
+  }
+
+  lookup(request: string, cursor: string | undefined, access: Access, actor: Actor, deadline: number, now: number) {
+    const runtime = this.runtime;
+    if (!runtime?.open()) return;
+    const key = keyOf(request);
+    const entry = this.sessions.get(key);
+    if (!entry) return;
+    const admitted = () =>
+      performance.now() < entry.proof.openedAt.monotonic + limits.ttlMs && this.sessions.get(key) === entry;
+    if (!admitted()) return;
+    const owners = publicBookOwners(this.pool, runtime.producers);
+    const authorize = preparePublicSubjectObservation(access, actor, deadline);
+    if (!owners || !authorize) return;
+    const proof = entry.proof;
+    const { ids, keyword, rank, target, state, binding } = proof;
+    const originals = [...ids, keyword];
+    const inputs = publicInputs(ids, proof.positions, keyword);
+    if (!inputs) return;
+    const identity = prepareDirectIdentitySubjectScope(keyword);
+    const opening = cursor === undefined;
+    const stock = publicStockRankProof(rank.held, opening, deadline);
+    const report = (result: 'session_changed' | 'session_reused') =>
+      runtime.observe?.({
+        stage: 'book_rank',
+        generation: target.generation,
+        rankRole: opening ? 'first' : 'next',
+        result,
+      });
+    let confirmed = false;
+    const close: BookGlobalCompanion = async (client, dispatch) => {
+      const sample = owners.sample();
+      const values: unknown[] = [];
+      const bind = (plan: Plan) => appendBookStatement(values, plan.text, plan.values);
+      // One read-only statement snapshot replaces the ordinary multi-statement
+      // read-only transaction. No part of this query can issue a command.
+      const text = `/* search:public-book-session */
+        WITH parent AS MATERIALIZED (${bind({ text: singleStatementBookRankParentSql, values: rank.parentValues })}),
+          stock AS MATERIALIZED (${bind(stock)}),
+          checked AS MATERIALIZED (SELECT (SELECT count(*)=1 FROM stock)
+            AND (SELECT covered AND examined=$${values.push(ids.length)}::integer FROM parent) AS current),
+          source AS MATERIALIZED (SELECT (${bind(inputs)}) AS stamp,
+            (SELECT row_to_json(tag) FROM (${bind(identity)}) tag) AS keyword
+            FROM checked WHERE current)
+        SELECT json_build_object(
+          'rank',(SELECT current FROM checked),
+          'stamp',(SELECT stamp FROM source),'keyword',(SELECT keyword FROM source),
+          'review',(${bind(sample)}),
+          'scope',(SELECT jsonb_agg(to_jsonb(g)) FROM (${bind({ text: publicBookScopeSql, values: [target.prefix] })}) g),
+          'at',transaction_timestamp()::text,'checkedAt',clock_timestamp()::text)`;
+      const result = await owners.realm(
+        client,
+        {
+          text,
+          values,
+          name: opening ? 'search_public_book_first_v1' : 'search_public_book_next_v1',
+        },
+        dispatch,
+      );
+      const row = result.companion as Observation;
+      const live = row.keyword && identity.decode(row.keyword);
+      const scope = row.scope?.length === 1 ? row.scope[0] : undefined;
+      const current =
+        row.rank === true &&
+        row.stamp === proof.stamp &&
+        live?.state === 'ready' &&
+        live.count === 1 &&
+        live.basis === rank.basis &&
+        live.terminal === keyword &&
+        scope &&
+        isDeepStrictEqual(scope, target) &&
+        Date.now() < sample.deadline &&
+        sample.read(row.review) === 'ready' &&
+        result.realm.state === 'ready' &&
+        discoveryCapabilityMatches(target, scope.capability, { realm: result.realm }) &&
+        owners.current() &&
+        runtime.open() &&
+        admitted();
+      if (current) confirmed = authorize.close(client, originals, new Set(originals), row);
+      if (!confirmed) {
+        this.sessions.drop(key, entry);
+        report('session_changed');
+      }
+    };
+    return {
+      close,
+      async eligible() {
+        if (
+          (await runtime.producers.collection?.readiness('population')) !== 'ready' ||
+          (await runtime.producers.template?.readiness('population')) !== 'ready'
+        )
+          return false;
+        if (cursor === undefined) return true;
+        const token = await decodeDiscoveryCursor(runtime.keys, binding, cursor, now);
+        return token.ok && isDeepStrictEqual(token.state, state);
+      },
+      reply: async (): Promise<DiscoveryHttpPage | undefined> => {
+        if (!confirmed || !runtime.open() || !admitted()) return;
+        const pages = JSON.parse(entry.encoded) as [DiscoveryHttpPage, DiscoveryHttpPage];
+        const page = pages[opening ? 0 : 1];
+        // BM25 and the represented observation belong to the original
+        // complete cut, even when the closing Page Two was read later.
+        page.as_of = pages[0].as_of;
+        if (pages[0].freshness) page.freshness = pages[0].freshness;
+        else delete page.freshness;
+        if (opening) page.next = await encodeDiscoveryCursor(runtime.keys, binding, state, proof.issued);
+        if (proof.moreKinds)
+          page.kinds.next = await encodeSearchCursor(
+            runtime.keys,
+            { ...binding, operation: binding.operation + '.kinds' },
+            {
+              generation: 1,
+              after: [
+                state.release,
+                state.registry,
+                page.kinds.values.at(-1)!.id,
+                canonicalize(state.queried.consumer)!,
+              ],
+            },
+            proof.issued,
+          );
+        if (!admitted() || !runtime.open()) return;
+        report('session_reused');
+        runtime.observe?.({ generation: target.generation, stage: 'allocation', result: 'book-view' });
+        runtime.observe?.({ generation: target.generation, stage: 'final', result: 'finished' });
+        return { ...page, bookDisclosureChecked: true };
+      },
+    };
+  }
+}

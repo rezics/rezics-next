@@ -1291,23 +1291,19 @@ function executeDiscoverySearch(
               : config.stockBookRank && bookView && !request.cursor && execution
                 ? (stockRank = coverage.retainStockRank?.(execution.execution, consumed))
                 : undefined;
+          const bookState = (cursor: BookRankWindowCursor): import('./cursor.ts').DiscoveryCursorState => ({
+            release: digest,
+            registry: registryDigest(),
+            queried: cursor.queried,
+            after: [],
+            retained: {
+              kind: 'complete-book-window',
+              execution: cursor.execution,
+              consumed: cursor.consumed,
+            },
+          });
           const bookNext = (cursor: BookRankWindowCursor) =>
-            encodeDiscoveryCursor(
-              config.keys,
-              binding,
-              {
-                release: digest,
-                registry: registryDigest(),
-                queried: cursor.queried,
-                after: [],
-                retained: {
-                  kind: 'complete-book-window',
-                  execution: cursor.execution,
-                  consumed: cursor.consumed,
-                },
-              },
-              now,
-            );
+            encodeDiscoveryCursor(config.keys, binding, bookState(cursor), now);
           projected.next = exhausted
             ? null
             : home
@@ -1362,6 +1358,9 @@ function executeDiscoverySearch(
           }
           if (stockRank && context.bookStockRank?.kind === 'open') {
             const rank = stockRank;
+            if (execution && execution.window.exhausted && execution.window.examined === execution.result.hits.length) {
+              context.bookDisclosure?.session?.start(rank, execution.result.hits, binding, bookState(rank), now);
+            }
             context.bookStockRank.share?.retainCursors(async () => ({
               next: await bookNext(rank),
               kindsNext: await kindsNext(),
