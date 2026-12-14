@@ -390,8 +390,45 @@ test('live Subject replay batches foreign creator identities and reaches later c
       error: expect.objectContaining({ message: 'Search writer was revoked before dispatch' }),
     });
     await ageEnrollment(replacement.writer_position);
-    await expect(relay(true).run(t.partition)).rejects.toThrow('Search relay original dispatch is not visible');
-    expect(await writerState()).toEqual(replacement);
+    const dispatched = await ordinaryRelayWriter(t);
+    const sibling = await ordinaryRelayWriter({ ...t, id: later.id });
+    expect(sibling).toMatchObject({
+      writer_position: replacement.writer_position,
+      writer_token: replacement.writer_token,
+      dispatch_state: 'dispatched',
+      source_position: null,
+      visible_transaction_id: null,
+    });
+    // One exact index retry may become visible before the retained bulk returns.
+    // Its sibling remains under the original custody and still blocks the checkpoint.
+    const retries: string[] = [];
+    await expect(
+      relay(true, nativeSource, {
+        ...f.search,
+        async bulk<T>(...args: Parameters<typeof f.search.bulk>) {
+          expect(await writerState()).toEqual(replacement);
+          expect(args[0]).toHaveLength(2);
+          const { index } = args[0][0] as { index: { _id: string; version: number } };
+          expect(index._id).toBe(id);
+          expect(String(index.version)).toBe(dispatched!.relay_intent!.split(':')[0]!);
+          retries.push(String(index.version));
+          return f.search.bulk<T>(...args);
+        },
+      }).run(t.partition),
+    ).rejects.toThrow('Search relay original dispatch is not visible');
+    expect(retries).toHaveLength(1);
+    const confirmed = await ordinaryRelayWriter(t);
+    expect(confirmed).toMatchObject({
+      dispatch_state: 'settled',
+      writer_token: null,
+      writer_position: replacement.writer_position,
+      writer_transaction_id: dispatched!.writer_transaction_id,
+      source_position: retries[0]!,
+      visible_transaction_id: expect.any(String),
+    });
+    expect(confirmed!.visible_transaction_id).not.toBe(receipt);
+    expect(confirmed!.visible_transaction_id).toBe(confirmed!.settled_transaction_id);
+    expect(await ordinaryRelayWriter({ ...t, id: later.id })).toEqual(sibling);
     expect(await checkpoint(t)).toBe(previous);
     bulk.release();
     const outcome = await replay.outcome;
@@ -776,19 +813,27 @@ test.each(['intent', 'legacy', 'mismatch'])(
   60_000,
 );
 
+// Creation keys reserve a route. Each HTTP attempt allocates a new UUID.
+async function postBook(key: string, title: string) {
+  const { route } = subjectTarget(f.routeKey, f.accountId, key);
+  const { subject } = await f.post('/v1/subjects', { type: 'schema:Book', labels: { en: title } }, key);
+  expect(routeOf(subject.id)).toBe(route);
+  return subject;
+}
+
 async function sameHomeBookTarget() {
   const firstKey = crypto.randomUUID();
-  const first = subjectTarget(f.routeKey, f.accountId, firstKey).id;
-  const t = await target(first);
+  const t = await target(subjectTarget(f.routeKey, f.accountId, firstKey).id);
   for (let attempt = 0; attempt < 100_000; attempt++) {
     const secondKey = crypto.randomUUID();
-    const second = subjectTarget(f.routeKey, f.accountId, secondKey).id;
-    if (second === first || subjectPartition(second) !== t.partition) continue;
-    const books = [
-      { id: first, key: firstKey },
-      { id: second, key: secondKey },
-    ] as const;
-    return { t, books: first < second ? books : ([books[1], books[0]] as const) };
+    if (subjectTarget(f.routeKey, f.accountId, secondKey).route >>> 4 !== t.partition) continue;
+    const createPair = async () => {
+      const first = await postBook(firstKey, 'First new Book');
+      const second = await postBook(secondKey, 'Second new Book');
+      expect(first.id).not.toBe(second.id);
+      return first.id < second.id ? ([first, second] as const) : ([second, first] as const);
+    };
+    return { t, firstKey, secondKey, createPair };
   }
   throw new Error('Could not select two Books in one home');
 }
@@ -824,7 +869,7 @@ async function verifyUnsentTermsRevision(reason: UnsentSubject) {
   expect(warmed.status).toBe('read');
   const previous = await checkpoint(t);
   const title = 'Original indexed terms';
-  expect((await f.post('/v1/subjects', { type: 'schema:Book', labels: { en: title } }, key)).subject.id).toBe(t.id);
+  t.id = (await postBook(key, title)).id;
   const writer = async () =>
     (
       await f.admin.query<{
@@ -1059,7 +1104,7 @@ test('ordinary Subject prepares the listing and native name key concurrently bef
   const previous = await checkpoint(t);
   const title = 'Mixed Case Book';
   const count = 4;
-  expect((await f.post('/v1/subjects', { type: 'schema:Book', labels: { en: title } }, key)).subject.id).toBe(t.id);
+  t.id = (await postBook(key, title)).id;
 
   function readGate() {
     const entered = Promise.withResolvers<void>();
@@ -1229,14 +1274,8 @@ test.each(['publication', 'ordinary'] as const)(
 );
 
 async function verifySubjectReceiptsBeforeRetry(entry: 'publication' | 'ordinary') {
-  const {
-    t,
-    books: [low, high],
-  } = await sameHomeBookTarget();
-  for (const { id, key } of [low, high]) {
-    const created = await f.post('/v1/subjects', { type: 'schema:Book', labels: { en: id } }, key);
-    expect(created.subject.id).toBe(id);
-  }
+  const { t, createPair } = await sameHomeBookTarget();
+  const [low, high] = await createPair();
   const guard = (search = f.search) =>
     createSearchWriterGuard({ ...f.options(t.prefix, search), ...t, recoverRelayEnrollment: true });
   const read = async () =>
@@ -1672,18 +1711,14 @@ test('a concurrent receiptless Subject replay survives the initial request rejec
 }, 60_000);
 
 test('ordinary recovery settles a visible Book before a failed sibling replay and retains the late sibling ACK', async () => {
-  const { t, books } = await sameHomeBookTarget();
-  const [{ id: visible }, { id: missing }] = books;
+  const { t, createPair } = await sameHomeBookTarget();
   const initial = recoverableSubjectRelay(t);
   let warmed = await initial.run(t.partition);
   while (warmed.status === 'read' && warmed.envelopes > 0) warmed = await initial.run(t.partition);
   expect(warmed.status).toBe('read');
   const previous = await checkpoint(t);
+  const [{ id: visible }, { id: missing }] = await createPair();
   const readRank = await admitTypeCollectionRank({ ...t, id: visible });
-  for (const { id, key } of books) {
-    const created = await f.post('/v1/subjects', { type: 'schema:Book', labels: { en: id } }, key);
-    expect(created.subject.id).toBe(id);
-  }
   const writers = async () =>
     (
       await f.admin.query<{
@@ -1791,17 +1826,13 @@ test('ordinary recovery settles a visible Book before a failed sibling replay an
 }, 60_000);
 
 test('ordinary recovery skips a changed Subject and settles its unchanged sibling at the original version', async () => {
-  const { t, books } = await sameHomeBookTarget();
-  const [lower, higher] = books;
+  const { t, createPair } = await sameHomeBookTarget();
   const initial = recoverableSubjectRelay(t);
   let warmed = await initial.run(t.partition);
   while (warmed.status === 'read' && warmed.envelopes > 0) warmed = await initial.run(t.partition);
   expect(warmed.status).toBe('read');
   const previous = await checkpoint(t);
-  for (const { id, key } of books) {
-    const created = await f.post('/v1/subjects', { type: 'schema:Book', labels: { en: id } }, key);
-    expect(created.subject.id).toBe(id);
-  }
+  const [lower, higher] = await createPair();
   const writers = async () =>
     (
       await f.admin.query<{
@@ -1925,44 +1956,32 @@ test('ordinary recovery skips a changed Subject and settles its unchanged siblin
 }, 60_000);
 
 test('ordinary recovery settles the visible index sibling while an unacknowledged delete holds the checkpoint', async () => {
-  const {
-    t,
-    books: [lower, higher],
-  } = await sameHomeBookTarget();
-  const seeded = await f.post(
-    '/v1/subjects',
-    { type: 'schema:Book', labels: { en: 'Original visible Book' } },
-    lower.key,
-  );
-  expect(seeded.subject.id).toBe(lower.id);
+  const { t, firstKey, secondKey } = await sameHomeBookTarget();
+  const lower = await postBook(firstKey, 'Original visible Book');
   const initial = recoverableSubjectRelay(t);
   let warmed = await initial.run(t.partition);
   while (warmed.status === 'read' && warmed.envelopes > 0) warmed = await initial.run(t.partition);
   expect(warmed.status).toBe('read');
   const previous = await checkpoint(t);
   const searchPath = '/' + t.index + '/_search';
-  const visible = async () => {
+  const visible = async (values: string[]) => {
     const { body } = await f.search.request<{ hits: { hits: { _index: string; _id: string; _version: number }[] } }>(
       'POST',
       searchPath,
-      { version: true, query: { ids: { values: [lower.id, higher.id] } } },
+      { version: true, query: { ids: { values } } },
       { query: { allow_partial_search_results: false } },
     );
     assertCompleteSearch(body);
     return body.hits.hits;
   };
-  const [seededHit, ...otherHits] = await visible();
+  const [seededHit, ...otherHits] = await visible([lower.id]);
   if (!seededHit) throw new Error('The original Book was not refresh-visible before the delete');
   expect(seededHit).toMatchObject({ _index: t.index, _id: lower.id });
   expect(otherHits).toEqual([]);
 
   await f.post('/v1/subjects/' + lower.id + ':hide', { reason: 'Delete witness for ordinary recovery' });
-  const created = await f.post(
-    '/v1/subjects',
-    { type: 'schema:Book', labels: { en: 'Independent index item' } },
-    higher.key,
-  );
-  expect(created.subject.id).toBe(higher.id);
+  const higher = await postBook(secondKey, 'Independent index item');
+  expect(lower.id < higher.id).toBe(true);
   const writers = async () =>
     (
       await f.admin.query<{
@@ -2033,7 +2052,7 @@ test('ordinary recovery settles the visible index sibling while an unacknowledge
     source_position: null,
   });
   const exactHit = [expect.objectContaining({ _index: t.index, _id: higher.id, _version: version })];
-  expect(await visible()).toEqual(exactHit);
+  expect(await visible([lower.id, higher.id])).toEqual(exactHit);
   expect(await checkpoint(t)).toBe(previous);
 
   const proofs: unknown[] = [];
@@ -2066,16 +2085,24 @@ test('ordinary recovery settles the visible index sibling while an unacknowledge
     settled_transaction_id: expect.any(String),
   });
   expect(indexAfter!.visible_transaction_id).toBe(indexAfter!.settled_transaction_id);
-  expect(await visible()).toEqual(exactHit);
+  expect(await visible([lower.id, higher.id])).toEqual(exactHit);
   expect(await checkpoint(t)).toBe(previous);
 }, 60_000);
 
 test('a lost Subject bulk response skips a realtime exact original and replays only its older sibling', async () => {
-  const {
-    t,
-    books: [{ id: applied, key: appliedKey }, { id: missing, key: missingKey }],
-  } = await sameHomeBookTarget();
+  const { t, createPair } = await sameHomeBookTarget();
   const relay = (search = f.search) => recoverableSubjectRelay(t, search);
+  const initial = relay();
+  let warmed = await initial.run(t.partition);
+  while (warmed.status === 'read' && warmed.envelopes > 0) warmed = await initial.run(t.partition);
+  expect(warmed.status).toBe('read');
+  const previous = await checkpoint(t);
+  // Preserve a lower, absent key and a higher, already visible predecessor.
+  // Seed just the higher Book under real writer custody. Both original
+  // creation events still belong to the next relay batch.
+  const [{ id: applied }, { id: missing }] = await createPair();
+  const seed = createSearchWriterGuard({ ...f.options(t.prefix, f.search), ...t, recoverRelayEnrollment: true });
+  await seed.write(t.partition, [missing], 0n);
   const visibleVersions = async () => {
     const { body } = await f.search.request<{ hits: { hits: { _id: string; _version: number }[] } }>(
       'POST',
@@ -2086,21 +2113,8 @@ test('a lost Subject bulk response skips a realtime exact original and replays o
     return new Map(body.hits.hits.map(({ _id, _version }) => [_id, _version]));
   };
 
-  const seeded = await f.post('/v1/subjects', { type: 'schema:Book', labels: { en: 'Older Book' } }, missingKey);
-  expect(seeded.subject.id).toBe(missing);
-  const initial = relay();
-  let warmed = await initial.run(t.partition);
-  while (warmed.status === 'read' && warmed.envelopes > 0) warmed = await initial.run(t.partition);
-  expect(warmed.status).toBe('read');
-  const previous = await checkpoint(t);
   const predecessor = (await visibleVersions()).get(missing);
   if (predecessor === undefined) throw new Error('The predecessor Book did not become visible');
-  const created = await f.post('/v1/subjects', { type: 'schema:Book', labels: { en: 'New Book' } }, appliedKey);
-  expect(created.subject.id).toBe(applied);
-  await runCommand(f.pool, { partition: t.partition }, async () => ({
-    value: null,
-    events: [{ type: 'com.rezics.subject.created.v1', subject: missing, data: { id: missing } }],
-  }));
   const writers = async () =>
     (
       await f.admin.query<{
@@ -2246,17 +2260,13 @@ test('a lost Subject bulk response skips a realtime exact original and replays o
 }, 60_000);
 
 test('an acknowledged mixed Subject bulk retains the successful original and replays only the rejected sibling', async () => {
-  const { t, books } = await sameHomeBookTarget();
-  const [{ id: applied }, { id: missing }] = books;
+  const { t, createPair } = await sameHomeBookTarget();
   const initial = recoverableSubjectRelay(t);
   let warmed = await initial.run(t.partition);
   while (warmed.status === 'read' && warmed.envelopes > 0) warmed = await initial.run(t.partition);
   expect(warmed.status).toBe('read');
   const previous = await checkpoint(t);
-  for (const { id, key } of books) {
-    const created = await f.post('/v1/subjects', { type: 'schema:Book', labels: { en: id } }, key);
-    expect(created.subject.id).toBe(id);
-  }
+  const [{ id: applied }, { id: missing }] = await createPair();
 
   const readWriters = async () =>
     (
@@ -2418,7 +2428,13 @@ test('an acknowledged mixed Subject bulk retains the successful original and rep
         expect(lines).toEqual(original.missingLines);
         const [confirmed, outstanding] = await readWriters();
         expect(confirmed).toEqual(confirmedAfterFailure);
-        expect(outstanding).toEqual(dispatched[1]);
+        // Unlike an incomplete read, a proven absence authorizes precisely
+        // this claimed retry. It still carries the original writer identity.
+        expect(outstanding).toEqual({ ...dispatched[1]!, relay_rejected_action: expect.any(String) });
+        expect(JSON.parse(outstanding!.relay_rejected_action!)).toEqual({
+          rejected: 'http_request_retry',
+          action: { op: 'index', id: missing, version: String(original.version), document: original.missingLines[1] },
+        });
       } else {
         for (const row of await readWriters()) {
           expect(row.source_position).toBe(String(original.version));
@@ -2908,7 +2924,7 @@ test.each([
     let warmed = await baseline.run(t.partition);
     while (warmed.status === 'read' && warmed.envelopes > 0) warmed = await baseline.run(t.partition);
     expect(warmed.status).toBe('read');
-    expect((await f.post('/v1/subjects', { type: 'schema:Book', labels: { en: t.id } }, key)).subject.id).toBe(t.id);
+    t.id = (await postBook(key, t.id)).id;
     const entered = Promise.withResolvers<void>();
     const release = Promise.withResolvers<void>();
     const row = () => ordinaryRelayWriter(t);
