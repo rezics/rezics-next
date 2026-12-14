@@ -16,22 +16,26 @@ test('native bootstrap first pages retain bounded work and durable continuation 
     const warmups = 1;
     const repetitions = 5;
     let prepared: Principal | undefined;
+    // Only setup may replay a temporarily unavailable response. Each
+    // closure owns one signed operation with a single receipt key.
+    async function seed(send: () => Promise<Response>) {
+      let response = await send();
+      for (let replay = 0; replay < 2 && response.status === 503; replay++) {
+        await response.arrayBuffer();
+        response = await send();
+      }
+      return response;
+    }
     async function seedOwner(scale: number) {
       const as = await world.native.principal(3840);
       for (const id of targets.slice(0, 128 * scale)) {
-        // These administrative seeds precede measurement. A lost response
-        // must reuse the exact principal, receipt key and request.
         const headers = { 'Idempotency-Key': JSON.stringify(crypto.randomUUID()) };
-        const seed = () =>
+        const response = await seed(() =>
           driver.request(as.credential, `/v1/follows/${id}`, {
             method: 'PUT',
             headers,
-          });
-        let response = await seed();
-        if (response.status === 503) {
-          await response.arrayBuffer();
-          response = await seed();
-        }
+          }),
+        );
         expect(response.status).toBe(200);
       }
       owners.push(as);
@@ -72,14 +76,21 @@ test('native bootstrap first pages retain bounded work and durable continuation 
       attempts: { commands: 2, serialStatements: [1, 9] },
       async grow(_db, scale) {
         while (targets.length < 128 * scale) {
-          const response = await driver.request(fixture.manager.credential, '/v1/collections', {
-            method: 'POST',
-            headers: { 'Idempotency-Key': JSON.stringify(crypto.randomUUID()), 'content-type': 'application/json' },
-            body: JSON.stringify({ title: 'Native bootstrap target', visibility: 'public' }),
-          });
+          const headers = {
+            'Idempotency-Key': JSON.stringify(crypto.randomUUID()),
+            'content-type': 'application/json',
+          };
+          const response = await seed(() =>
+            driver.request(fixture.manager.credential, '/v1/collections', {
+              method: 'POST',
+              headers,
+              body: JSON.stringify({ title: 'Native bootstrap target', visibility: 'public' }),
+            }),
+          );
           expect(response.status).toBe(201);
           targets.push((await response.json()).collection.id);
         }
+        expect(new Set(targets).size).toBe(128 * scale);
         // Thousands of signed PUTs are seeding, outside every capture. Keep a
         // fresh owner for each possible run, including discarded cold backends.
         owners.length = 0;
