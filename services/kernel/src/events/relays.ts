@@ -465,6 +465,7 @@ export function startRelays(
       }
       // The scan owns this bounded pass. A pause waits for this tick. Never
       // include an existing grant or a home blocked by a durable repair.
+      const closed = () => stopped || paused;
       const pages = available.map((relay) => {
         if (!relay.projectionPage) return;
         const homes = readyByRelay.get(relay)!;
@@ -475,7 +476,6 @@ export function startRelays(
         }
         const projection = relay.projectionPage;
         const receiver = projection.receive;
-        const closed = () => stopped || paused;
         if (!receiver) return settleReadyChanges(pool, relay.consumer, projection, eligible, closed);
         return settleReadyChanges(
           pool,

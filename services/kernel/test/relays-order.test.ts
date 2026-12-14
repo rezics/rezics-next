@@ -851,6 +851,61 @@ test('a busy shared slot retains one receiving grant and a paused waiter gives i
   }
 }, 30_000);
 
+test('an unrelated scheduler can close a complete suffix while a receiver holds the only grant', async () => {
+  const slow = await consumerAtHead();
+  const fast = await consumerAtHead();
+  const heads = new Map<number, bigint>();
+  for (let home = 3240; home < 3246; home++) heads.set(home, await append(home));
+  const shared = createPool(databaseUrl!, { max: 2 });
+  const entered = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  let singles = 0;
+  const start = (consumer: string, projectionPage: NonNullable<Relay['projectionPage']>) =>
+    startRelays(
+      shared,
+      [
+        {
+          consumer,
+          projectionPage,
+          async run() {
+            singles++;
+            return { status: 'busy' };
+          },
+        },
+      ],
+      { concurrency: 1, intervalMs: 10 },
+    );
+  const receiving = start(slow, {
+    unaffected: () => false,
+    async receive(sources) {
+      entered.resolve();
+      await release.promise;
+      return new Set(sources.keys());
+    },
+  });
+  let sibling: ReturnType<typeof start> | undefined;
+  try {
+    await entered.promise;
+    sibling = start(fast, { unaffected: () => true });
+    await until(async () => (await checkpoint(fast, 3245)) === String(heads.get(3245)), 5000);
+    await sibling.pause();
+    for (const [home, position] of heads) {
+      expect(await checkpoint(slow, home)).toBe(String(position - 1n));
+      expect(await checkpoint(fast, home)).toBe(String(position));
+    }
+    const stopping = receiving.stop();
+    release.resolve();
+    await stopping;
+    for (const [home, position] of heads) expect(await checkpoint(slow, home)).toBe(String(position));
+    expect(singles).toBe(0);
+  } finally {
+    release.resolve();
+    await receiving.stop();
+    await sibling?.stop();
+    await shared.end();
+  }
+}, 15_000);
+
 test('a receiver waits for read demand and its last active priority grant', async () => {
   const consumer = await consumerAtHead();
   const urgent = 3180;

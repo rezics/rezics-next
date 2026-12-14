@@ -12,6 +12,7 @@ const maxHomes = 32;
 export const CHANGE_SCAN_LIMIT = maxHomes * 8;
 const positions = 8;
 const eventsPerHome = 16;
+const pageCheckout = 'events.change-page';
 type Home = { partition_no: number; position: string | bigint };
 export type ProjectionPage = {
   unaffected(envelopes: readonly Envelope[]): boolean;
@@ -144,11 +145,15 @@ async function commitPage(client: PoolClient, entries: readonly Eligible[]) {
  * advance. A lost acknowledgement repeats the owner's idempotent operation. */
 export async function settleChangePage(pool: Pool, work: readonly Work[]) {
   const dispatch: Dispatch = new Map();
-  const result = await withConnection(pool, async (client) => {
-    const entries = await capturePage(client, work, dispatch);
-    if (!dispatch.size) return { settled: await commitPage(client, entries) };
-    return { entries };
-  });
+  const result = await withConnection(
+    pool,
+    async (client) => {
+      const entries = await capturePage(client, work, dispatch);
+      if (!dispatch.size) return { settled: await commitPage(client, entries) };
+      return { entries };
+    },
+    pageCheckout,
+  );
   if (result.settled) return result.settled;
   const entries = result.entries;
   for (const { consumer, projection } of work) {
@@ -158,47 +163,47 @@ export async function settleChangePage(pool: Pool, work: readonly Work[]) {
     const covered = await projection.receive(payloads);
     for (const [home, frame] of sources) if (covered.has(home)) entries.push(frame.proof);
   }
-  return withConnection(pool, (client) => commitPage(client, entries));
+  return withConnection(pool, (client) => commitPage(client, entries), pageCheckout);
 }
 
-type Offer = Work & { resolve: (settled?: ReadonlySet<number>) => void };
-type Queue = { running: boolean; offers: Offer[]; reported?: boolean };
+type Offer = Work & { closed: () => boolean; resolve: (settled?: ReadonlySet<number>) => void };
+type Queue = { offers: Offer[]; reported?: boolean };
 const queues = new WeakMap<Pool, Queue>();
 
-// At most one page checkout per pool. Reuse ready work only. A scheduler
-// that has nothing to share does not wait for unrelated arrivals.
-async function drain(pool: Pool, queue: Queue) {
-  if (queue.running) return;
-  queue.running = true;
+async function deliver(pool: Pool, queue: Queue, work: Offer[]) {
   try {
-    while (queue.offers.length) {
-      const work: Offer[] = [];
-      const unique = new Set<number>();
-      let count = 0;
-      for (const next of queue.offers) {
-        if (count + next.homes.length > maxPairs || work.some(({ consumer }) => consumer === next.consumer)) break;
-        for (const { partition_no } of next.homes) unique.add(partition_no);
-        if (unique.size > maxHomes) break;
-        work.push(next);
-        count += next.homes.length;
-      }
-      queue.offers.splice(0, work.length);
-      try {
-        const done = await settleChangePage(pool, work);
-        for (const offer of work) offer.resolve(done.get(offer.consumer) ?? new Set<number>());
-      } catch (error) {
-        // A failed read, lost commit result or contention cannot certify any
-        // success. Re-enter through the ordinary native checkpoint.
-        if (!queue.reported) {
-          queue.reported = true;
-          const cause = error instanceof Error ? error.name : 'unknown';
-          console.error('Relay change page returned to individual delivery', cause);
-        }
-        for (const offer of work) offer.resolve();
-      }
+    const done = await settleChangePage(pool, work);
+    for (const offer of work) offer.resolve(done.get(offer.consumer) ?? new Set<number>());
+  } catch (error) {
+    // A failed read, lost commit result or contention cannot certify any
+    // success. Re-enter through the ordinary native checkpoint.
+    if (!queue.reported) {
+      queue.reported = true;
+      const cause = error instanceof Error ? error.name : 'unknown';
+      console.error('Relay change page returned to individual delivery', cause);
     }
-  } finally {
-    queue.running = false;
+    for (const offer of work) offer.resolve();
+  }
+}
+
+// Serialise checkouts, not the lifetime of an owner's receiving grant.
+// Only one page per scheduler and consumer can be outstanding. A receiving
+// offer can share a page with its own tick, which already drains as a unit.
+function drain(pool: Pool, queue: Queue) {
+  while (queue.offers.length) {
+    const work: Offer[] = [];
+    const unique = new Set<number>();
+    let count = 0;
+    for (const next of queue.offers) {
+      if (count + next.homes.length > maxPairs || work.some(({ consumer }) => consumer === next.consumer)) break;
+      if (work.some((w) => w.closed !== next.closed && (w.projection.receive || next.projection.receive))) break;
+      for (const { partition_no } of next.homes) unique.add(partition_no);
+      if (unique.size > maxHomes) break;
+      work.push(next);
+      count += next.homes.length;
+    }
+    queue.offers.splice(0, work.length);
+    void deliver(pool, queue, work);
   }
 }
 
@@ -211,15 +216,15 @@ export async function settleReadyChanges(
 ) {
   if (ready.length < 4) return;
   let queue = queues.get(pool);
-  if (!queue) queues.set(pool, (queue = { running: false, offers: [] }));
+  if (!queue) queues.set(pool, (queue = { offers: [] }));
   const live = queue;
   const accepted = new Set<number>();
   for (let offset = 0; offset < Math.min(ready.length, CHANGE_SCAN_LIMIT) && !closed(); offset += maxHomes) {
     const homes = ready.slice(offset, offset + maxHomes);
     if (homes.length < 4) break;
     const completed = await new Promise<ReadonlySet<number> | undefined>((resolve) => {
-      live.offers.push({ consumer, projection, homes, resolve });
-      if (!live.running && live.offers.length === 1) queueMicrotask(() => void drain(pool, live));
+      live.offers.push({ consumer, projection, homes, resolve, closed });
+      if (live.offers.length === 1) queueMicrotask(() => drain(pool, live));
     });
     // A fully affected page says nothing about the next 32 homes. In
     // particular a receiver may have prepared a cohort for a later grant

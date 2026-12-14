@@ -26,7 +26,13 @@ events alone cannot prove absence. A page can also submit work after releasing i
 connection. The receiving owner must durably cover each accepted source in full, tolerate
 replay and use a single receiving partition. A lost result falls back to ordinary delivery.
 
-One pool admits one page at a time. A page has at most 64 consumer and partition pairs,
+One pool admits one page checkout at a time. Each consumer in a scheduler waits
+for the result of its current page before offering another. During a receiving
+command the source checkout is free for another scheduler to read or commit.
+Keep pages with receiving commands within one scheduler tick. Independent
+schedulers can still share a page of passive proofs. Every command uses the
+existing grant budget and returns to the same checkout queue for its own
+checkpoint comparison. A page has at most 64 consumer and partition pairs,
 32 partitions, eight consecutive positions and 16 events per partition plus one overflow
 probe. Missing checkpoint rows start at zero in the same statement. A concurrent
 enrollment winner requires an independent read. Only uncompressed payloads up to
@@ -52,7 +58,8 @@ require at most two statements per page plus the participating pending probes an
 receiving commands. Every uncovered case keeps the cost of ordinary dispatch. The
 [relay order tests](../../test/relays-order.test.ts) include holes, competing grants,
 lost receiver acknowledgement, two independent consumers on the same 32 homes,
-a fully affected first page with a 320-home backlog and cancellation behind a busy grant.
+a fully affected first page with a 320-home backlog, cancellation behind a busy grant
+and passive progress while a different scheduler holds the last available grant.
 
 ## Consumer lag
 
