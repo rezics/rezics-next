@@ -173,8 +173,8 @@ test('readers can find an edited reply and confirm a vote before a paused relay 
           const preparations = trace.records.filter(
             ({ statement }) => statement === timeInverse.sql || statement === timeInverse['~standard'].query.text,
           );
-          // The private hydration boundary needs two independent preparations.
-          if (op === 'reading-member') expect(preparations.length).toBeGreaterThanOrEqual(2);
+          // Both the opening and the located page hydrate the signed reader.
+          if (mounted && op !== 'reading-guest') expect(preparations.length).toBeGreaterThanOrEqual(2);
           else expect(preparations).toHaveLength(0);
           for (const { statement, preparedName } of trace.records) {
             if (!preparedName?.startsWith('content_reading_')) continue;
