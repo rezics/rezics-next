@@ -218,6 +218,7 @@ async function fixture() {
 type Fixture = Awaited<ReturnType<typeof fixture>>;
 
 type Frames = {
+  viewport: { height: number; scroll: number; openingTop: number | null; exact: boolean };
   firstUsefulMs: number | null;
   stableMs: number | null;
   firstParagraph: boolean;
@@ -337,6 +338,7 @@ async function watch(page: Page, chapter: Chapter, action: Action, priorText: st
           const body = bodies.length === 1 ? bodies[0] : undefined;
           const visit = visits.length === 1 ? visits[0] : undefined;
           resolve({
+            viewport: { height: innerHeight, scroll: scrollY, openingTop: first?.getBoundingClientRect().top ?? null, exact },
             firstUsefulMs, firstParagraph, firstParagraphMs, stableMs: stable >= 4 ? ms : null, beforeBodyFrames, blankFrames,
             pendingFrames, pendingShows, pendingStartMs, pendingEndMs, pendingHasStatus, largestFrameGapMs, denialLeak,
             focusMoved, headingFocus: !!owner?.matches('h1,h2,[role="heading"]'),

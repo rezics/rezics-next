@@ -345,6 +345,17 @@ function BookReaderView({
     });
     return () => cancelAnimationFrame(frame);
   }, [reader, state]);
+  useLayoutEffect(() => {
+    // Wrapped release actions can push the entire opening below the fold. Leave room for
+    // text before arming the private restore, without overriding a passage or a prior scroll.
+    const body = article.current;
+    if (!body || offline || !isPageCurrent() || window.scrollY || window.location.hash) return;
+    const first = body.querySelector('[data-block-id]');
+    if (!first) return;
+    const opening = first.getBoundingClientRect();
+    const overflow = opening.top + Math.min(opening.height, window.innerHeight / 4) + 16 - window.innerHeight;
+    if (overflow > 0) window.scrollBy({ top: overflow, behavior: 'instant' });
+  }, [isPageCurrent, offline]);
   useLayoutEffect(() => checkpointPosition.connect(), [checkpointPosition]);
   const chapterReturn = useChapterReturn(
     !offline && page?.kind === 'chapter' && state.state === 'ready' ? page : null,

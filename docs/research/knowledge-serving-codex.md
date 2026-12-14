@@ -26,6 +26,12 @@ simulate an outage of a previously active Search service.
 
 ### One revision in several Books
 
+On A, the [cross-Book disclosure test](../../services/kernel/test/content/hosted-book-page-disclosure.test.ts)
+published the same private Post revision under two chapter titles. Both placements returned
+identical bytes. The direct Post stayed private. Revoking one grant closed only that placement.
+A source restriction then closed the remaining route, including its metadata. Measure a shared
+body once per read and count the distinct placement and authorization work for each route.
+
 The [exact reader](../../services/kernel/src/content/hosted-chapters-disclosure.ts) already uses
 the Post disclosure. It decoded the body into a new object and serialized it again for each
 chapter. A manuscript checked the schema and then normalized the parsed document, repeating

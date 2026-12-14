@@ -1,6 +1,7 @@
 import { expect } from 'bun:test';
 import type { FeedPage } from '@rezics/client';
 import type { Page } from 'playwright';
+import { homeFeedDestination } from '../../src/features/pages/home-feed-destination.ts';
 import { m } from '../../src/paraglide/messages.js';
 import { threadLocation } from '../../src/threads/thread-href.ts';
 import { publishCharacterThread, type ReadingFixture } from './linked-reading-fixture.ts';
@@ -45,13 +46,19 @@ export async function prepareFollowing(stack: NativeWebStack, fixture: ReadingFi
     while (performance.now() - start < 120_000) {
       const first = await read();
       count = first.feedItems.length;
-      if (
-        first.next &&
-        matches(first, published.slice(0, 20)) &&
-        matches(await read(first.next), published.slice(20))
-      ) {
-        ready = true;
-        return published;
+      if (first.next && matches(first, published.slice(0, 20))) {
+        const second = await read(first.next);
+        const remaining = published.slice(20);
+        if (matches(second, remaining)) {
+          // Earlier Realm activity can fill the rest of the second page, including exact reply links.
+          const older = second.feedItems.slice(remaining.length).map((item) => {
+            const href = homeFeedDestination(item, 'en');
+            if (item.source !== 'following' || !href) throw new Error('Invalid older Following destination');
+            return href;
+          });
+          ready = true;
+          return { newest: published, older };
+        }
       }
       await Bun.sleep(750);
     }
@@ -71,7 +78,7 @@ async function frame(page: Page) {
 export async function followAndReturn(
   stack: NativeWebStack,
   page: Page,
-  newest: Thread[],
+  { newest, older }: Awaited<ReturnType<typeof prepareFollowing>>,
   device: 'desktop' | 'phone',
   visit: number,
   step: Step,
@@ -83,14 +90,14 @@ export async function followAndReturn(
   const target = newest[(device === 'phone' ? 10 : 14) + visit]!;
   const link = title(target);
   const homeUrl = page.url();
-  const expectThreads = async (threads: Thread[]) => {
+  const expectThreads = async (threads: Thread[], tail: string[] = []) => {
     await title(threads[0]!).waitFor({ state: 'visible' });
     expect(page.url()).toBe(homeUrl);
     expect(await following.getAttribute('aria-pressed')).toBe('true');
     const destinations = await rows.evaluateAll((cells) =>
       cells.map((node) => node.querySelector('a[data-content-item-link="home-activity"]')?.getAttribute('href')),
     );
-    expect(destinations).toEqual(threads.map((thread) => threadLocation('en', thread)));
+    expect(destinations).toEqual([...threads.map((thread) => threadLocation('en', thread)), ...tail]);
   };
   const first = () => expectThreads(newest.slice(0, 20));
   await step('following', async () => {
@@ -99,7 +106,7 @@ export async function followAndReturn(
   });
   await step('next', async () => {
     await home.getByRole('button', { name: m.library_next_page({}, { locale: 'en' }), exact: true }).click();
-    await expectThreads(newest.slice(20));
+    await expectThreads(newest.slice(20), older);
     expect(await link.count()).toBe(0);
   });
   await step('previous', async () => {
