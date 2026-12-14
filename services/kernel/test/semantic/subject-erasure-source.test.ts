@@ -136,6 +136,7 @@ async function complete(
     expect(accepted.value).toBe(true);
     records.push(...page.records);
     pages++;
+    lastReceiptAt = Date.now();
     if (page.status === 'complete') {
       const unheld = await f.db.admin.query(
         `SELECT d.partition_no,d.store,d.record_key::text,d.role,d.delivery_position::text,d.origin_key
