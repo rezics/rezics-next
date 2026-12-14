@@ -30,13 +30,13 @@ export function publishedFactHomeMatches(proof: PublishedFactProof, home: ListHo
   );
 }
 
-/** Only entered after current admission, relation checkpoint coverage and ordered locator selection. */
-export async function confirmPublishedFactProofs(
+/** Plan exact selected origins after admission. Only confirm after covering
+ * the checkpoint and proving every ordered relation input on this snapshot. */
+export function publishedFactInputs(
   proofs: ReadonlyMap<string, PublishedFactProof>,
   partitions: ReadonlyMap<number, ListHome>,
   holders: [string, { header: ListInputHeader; slotInputs: unknown[] }][],
-  readOrigins: (keys: ProvenanceKey[]) => Promise<OriginRow[]>,
-): Promise<Set<string>> {
+) {
   const eligible = new Map<string, PublishedFactProof>();
   const requested: ProvenanceKey[] = [];
   for (const [id, subject] of holders) {
@@ -62,17 +62,32 @@ export async function confirmPublishedFactProofs(
     eligible.set(id, proof);
     for (const key of proof.selected) requested.push({ route, id, candidate: key.candidate, revision: key.revision });
   }
-  // Historical editorial receipts are reclaimable independently of the semantic home revision.
-  const origins = requested.length ? await readOrigins(requested) : [];
-  const byHolder = Map.groupBy(origins, (row) => row.id);
-  const confirmed = new Set<string>();
-  for (const [id, proof] of eligible) {
-    const rows = byHolder.get(id) ?? [];
-    const byCandidate = new Map(rows.map((row) => [row.candidate, row]));
-    if (rows.length !== proof.selected.length || byCandidate.size !== rows.length) continue;
-    const selected = proof.selected.map(({ candidate }) => byCandidate.get(candidate));
-    if (selected.every((row) => row?.principal_kind != null) && publicationFingerprint(selected) === proof.origins)
-      confirmed.add(id);
-  }
-  return confirmed;
+  return {
+    keys: requested,
+    eligible: eligible.size,
+    confirm(origins: OriginRow[]) {
+      const byHolder = Map.groupBy(origins, (row) => row.id);
+      const confirmed = new Set<string>();
+      for (const [id, proof] of eligible) {
+        const rows = byHolder.get(id) ?? [];
+        const byCandidate = new Map(rows.map((row) => [row.candidate, row]));
+        if (rows.length !== proof.selected.length || byCandidate.size !== rows.length) continue;
+        const selected = proof.selected.map(({ candidate }) => byCandidate.get(candidate));
+        if (selected.every((row) => row?.principal_kind != null) && publicationFingerprint(selected) === proof.origins)
+          confirmed.add(id);
+      }
+      return confirmed;
+    },
+  };
+}
+
+/** Historical editorial receipts can expire without a semantic home revision. */
+export async function confirmPublishedFactProofs(
+  proofs: ReadonlyMap<string, PublishedFactProof>,
+  partitions: ReadonlyMap<number, ListHome>,
+  holders: [string, { header: ListInputHeader; slotInputs: unknown[] }][],
+  readOrigins: (keys: ProvenanceKey[]) => Promise<OriginRow[]>,
+): Promise<Set<string>> {
+  const { keys, confirm } = publishedFactInputs(proofs, partitions, holders);
+  return confirm(keys.length ? await readOrigins(keys) : []);
 }
