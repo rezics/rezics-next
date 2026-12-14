@@ -258,10 +258,13 @@ test('authored Book birth confirms one native name and captures its full erasure
             (SELECT sum(w.visible)::int FROM public.book_birth_partition_writes w
              WHERE w.home_no=b.route/16 AND w.xmin=b.xmin) AS visible_delta,
             (SELECT a.epoch::text FROM core.publication_authority_epoch a WHERE a.home_no=b.route/16) AS authority_epoch,
+            (SELECT 2*cardinality(p.images)-1 FROM semantic.erasure_original p
+              WHERE (p.partition_no,p.transaction_id,p.account_id)=(b.route/16,b.recorded_transaction_id,$3)) AS locators,
+            (SELECT count(*)::int FROM semantic.erasure_original p CROSS JOIN LATERAL semantic.original_role_records(p) r
+              WHERE (p.partition_no,p.transaction_id,p.account_id)=(b.route/16,b.recorded_transaction_id,$3)
+                AND r.native_present) AS sources,
             (SELECT count(*)::int FROM semantic.erasure_locator l
-             WHERE (l.partition_no,l.source_transaction_id,l.account_id)=(b.route/16,b.recorded_transaction_id,$3)) AS locators,
-            (SELECT count(*)::int FROM semantic.erasure_source_record r
-             WHERE (r.partition_no,r.source_transaction_id,r.account_id)=(b.route/16,b.recorded_transaction_id,$3)) AS sources
+             WHERE (l.partition_no,l.source_transaction_id,l.account_id)=(b.route/16,b.recorded_transaction_id,$3)) AS eager
           FROM semantic.subject b JOIN semantic.kind_type_anchor_fence k USING(route,subject_id)
           WHERE (b.route,b.subject_id)=($1,$2)`,
             [route, id, writer],
@@ -278,6 +281,7 @@ test('authored Book birth confirms one native name and captures its full erasure
         canonical_count_delta: 1,
         visible_delta: 1,
         authority_epoch: expect.stringMatching(/^[1-9][0-9]*$/),
+        eager: 0,
         locators: erasureCount,
         sources: erasureCount,
       });
@@ -303,6 +307,15 @@ test('authored Book birth confirms one native name and captures its full erasure
       expect(editTrace.records.filter(({ statement }) => statement === birthGrantSql)).toHaveLength(0);
       const edited = await state();
       expect(edited.name).toBe('Edited');
+      // A term's first replacement copies the original actor as well as
+      // the new command's independently enrolled operator.
+      const copied = await admin.query(
+        `SELECT role FROM semantic.revision v JOIN semantic.erasure_source_role r
+           ON (r.partition_no,r.transaction_id)=(v.route/16,v.recorded_transaction_id)
+         WHERE (v.route,v.subject_id,v.revision,r.account_id)=($1,$2,2,$3) ORDER BY role`,
+        [route, id, writer],
+      );
+      expect(copied.rows).toEqual([{ role: 'actor' }, { role: 'operator' }]);
       expect(edited.updates).toBeGreaterThan(0);
     }
     expect((await request('POST', '/v1/subjects', { type: 'schema:Book', labels: {} })).status).toBe(400);
@@ -431,6 +444,14 @@ test('authored Book birth confirms one native name and captures its full erasure
                         (r.partition_no,r.position,r.transaction_id,r.epoch)
                     AND d.complete AND d.after_account=r.principal_id AND d.xmin=r.xmin AND c.xmin=r.xmin
                 ) AS enrolled,
+                (SELECT count(*)::int FROM semantic.erasure_original p
+                   CROSS JOIN LATERAL semantic.original_role_records(p) f
+                  WHERE (p.partition_no,p.transaction_id,p.account_id)=(r.partition_no,r.transaction_id,r.principal_id)
+                    AND p.xmin=r.xmin AND f.native_present) AS roles,
+                (SELECT count(*)::int FROM semantic.erasure_locator l
+                  WHERE (l.partition_no,l.delivery_position)=(r.partition_no,r.position)) AS locator_writes,
+                (SELECT count(*)::int FROM semantic.erasure_source_record sr
+                  WHERE (sr.partition_no,sr.source_transaction_id)=(r.partition_no,r.transaction_id)) AS source_writes,
                 (SELECT sum(w.visible)::int FROM public.book_birth_partition_writes w
                  WHERE w.home_no=b.route/16 AND w.xmin=b.xmin) AS counted,
                 (SELECT count(*)::int FROM public.book_birth_partition_writes w
@@ -449,6 +470,9 @@ test('authored Book birth confirms one native name and captures its full erasure
       );
       expect(committed.rows[0]).toMatchObject({
         enrolled: true,
+        roles: 23,
+        locator_writes: 0,
+        source_writes: 0,
         counted: 1,
         home_writes: 1,
         population: 1,

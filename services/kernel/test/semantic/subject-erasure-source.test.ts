@@ -207,6 +207,40 @@ async function mergeMapped(
   }
 }
 
+// Materialize the frozen images before cases that exercise the physical
+// locator API. No minimization or account-home progress is implied here.
+async function expandOriginal(id: string, accountId: string, interrupt?: Error) {
+  const route = routeOf(id)!;
+  const partition = partitionOf(route);
+  const result = await runCommand(
+    f.db.pool,
+    {
+      partition,
+      basis: {
+        actorAccountId: '00000000-0000-8000-8000-000000000001',
+        clientId: 'native-source-erasure-test',
+        requestedBy: null,
+      },
+    },
+    async (tx) => {
+      const { rows } = await tx.query<{ roles: number }>(
+        `
+      SELECT e.roles FROM semantic.subject s
+        CROSS JOIN LATERAL semantic.expand_original_roles($1,s.recorded_transaction_id,$2) e
+       WHERE (s.route,s.subject_id)=($3,$4)`,
+        [partition, accountId, route, id],
+      );
+      if (!rows.length) return noEffect(0);
+      if (interrupt) throw interrupt;
+      return {
+        value: rows[0]!.roles,
+        events: [{ type: SEMANTIC_ERASURE_PROGRESS, subject: accountId, data: { accountId } }],
+      };
+    },
+  );
+  return result.value;
+}
+
 test('a new Book and its replay retain each native record role and just one original write basis', async () => {
   const actor = await f.person();
   await f.grant(GLOBAL_CONTEXT, actor, ['subject:create']);
@@ -254,11 +288,29 @@ test('a new Book and its replay retain each native record role and just one orig
        WHERE s.route=$1 AND s.subject_id=$2 AND l.store=ANY($4) ORDER BY (l.store || '/' || l.role) COLLATE "C"`,
         [routeOf(id)!, id, actor.accountId, [...stores, 'write_basis']],
       );
-    const original = await inventory();
+    const compact = () =>
+      f.db.admin.query(
+        `SELECT r.store||'/'||r.role AS record,r.native_present AS inventory
+         FROM semantic.subject s JOIN semantic.erasure_original p
+           ON (p.partition_no,p.transaction_id,p.account_id)=(s.route/16,s.recorded_transaction_id,$3)
+         CROSS JOIN LATERAL semantic.original_role_records(p) r
+         WHERE (s.route,s.subject_id)=($1,$2) ORDER BY (r.store||'/'||r.role) COLLATE "C"`,
+        [routeOf(id)!, id, actor.accountId],
+      );
+    const original = await compact();
     expect(original.rows).toEqual(expected.map((record) => ({ record, inventory: true })));
+    expect((await inventory()).rows).toEqual([]);
     const replay = await f.call(actor, 'POST', '/v1/subjects', body, headers);
     expect(replay.status).toBe(201);
     expect(replay.body.subject).toEqual(created.body.subject);
+    expect((await compact()).rows).toEqual(original.rows);
+    const interrupted = new Error('Lose the expansion before its native commit');
+    await expect(expandOriginal(id, actor.accountId, interrupted)).rejects.toBe(interrupted);
+    expect((await inventory()).rows).toEqual([]);
+    expect((await compact()).rows).toEqual(original.rows);
+    expect(await expandOriginal(id, actor.accountId)).toBe(expected.length);
+    expect(await expandOriginal(id, actor.accountId)).toBe(0);
+    expect((await compact()).rows).toEqual([]);
     expect((await inventory()).rows).toEqual(original.rows);
 
     const route = routeOf(id)!;
@@ -291,6 +343,7 @@ test('a new Book and its replay retain each native record role and just one orig
 test('repeated native Source capture keeps one write-basis row and reopens a completed home for pending work', async () => {
   const actor = await f.author();
   const id = await subject(actor, 'Repeated actor source');
+  expect(await expandOriginal(id, actor.accountId)).toBe(15);
   const route = routeOf(id)!;
   const home = partitionOf(route);
   const client = await f.db.pool.connect();
