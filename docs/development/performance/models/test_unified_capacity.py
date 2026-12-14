@@ -8,6 +8,7 @@ import unittest
 from dataclasses import replace
 from pathlib import Path
 
+import capacity_service
 import discovery_scope
 import native_screen
 import offer_screen
@@ -23,6 +24,20 @@ from unified_capacity import (
 
 
 class TestDemand(unittest.TestCase):
+    def test_cpu_ledger_never_double_counts_children_or_hides_a_reset(self):
+        def point(t, total, app, pg):
+            return dict(time=t, cpuUs=dict(total=total, application=app, postgres=pg))
+        rows = [point(100, 501, 200, 100), point(600, 802, 300, 200), point(1100, 1201, 400, 400)]
+        self.assertEqual(capacity_service.service(rows, 110, 990),
+                         ((-10, 110), 1000, dict(total=700, application=200, postgres=300, remaining=200)))
+        for middle in (point(600, 803, 199, 180), dict(time=600), point(99, 501, 201, 101)):
+            with self.assertRaises(ValueError):
+                capacity_service.service([rows[0], middle, rows[-1]], 100, 1100)
+        with self.assertRaises(ValueError):
+            capacity_service.service(rows, 100, 3000)
+        with self.assertRaises(ValueError):
+            capacity_service.service([rows[0], point(1100, 501, 201, 101)], 100, 1100)
+
     def test_publisher_charges_only_whole_intervals_and_detects_restarts(self):
         def sample(t, cpu):
             return dict(time=t, usage=dict(user=cpu, system=500),

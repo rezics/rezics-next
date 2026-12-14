@@ -1,0 +1,99 @@
+"""Price one check's cgroup, including its issuer, native workers and engines.
+
+Use the nearest whole samples. Show boundary error instead of extrapolating
+the counters. Only a single-action control can supply a unit price. Failed
+attempts and fixed work remain in its numerator. This is an observed price,
+not an estimate of marginal cost or a qualification result.
+"""
+import csv
+import json
+import sys
+from pathlib import Path
+
+from window_service import read, score
+
+COMPONENTS = ('total', 'application', 'postgres')
+LANES = {'book-detail': 'subject', 'book-ranking': 'search', 'create-only': 'create'}
+
+
+def samples(directory, arm):
+    # First instrument-free run used an independent collector on the same
+    # isolated check slice. Never fill a hole in one clock from the other.
+    if any('cpuUs' in s for s in arm):
+        return arm, 'inline'
+    with (directory.parent / 'usage.ndjson').open('rb') as src:
+        rows = [json.loads(line) for line in src if line.endswith(b'\n')]
+    return [
+        dict(time=r['at'], cpuUs=dict(total=r['root'][0], application=r['app'][0], postgres=r['pg'][0]))
+        for r in rows
+    ], 'external'
+
+
+def service(rows, start, end):
+    if len(rows) < 2 or any(a['time'] >= b['time'] for a, b in zip(rows, rows[1:])):
+        raise ValueError('Missing or unordered check clock')
+    lo, hi = [min(range(len(rows)), key=lambda i: abs(rows[i]['time'] - t)) for t in (start, end)]
+    a, b = rows[lo], rows[hi]
+    errors = a['time'] - start, b['time'] - end
+    if lo >= hi or max(map(abs, errors)) > 1500:
+        raise ValueError('Check does not cover this interval')
+    for i in range(lo, hi + 1):
+        current = rows[i].get('cpuUs') or {}
+        if any(type(current.get(k)) is not int or current[k] < 0 or
+               (i != lo and current[k] < rows[i - 1]['cpuUs'][k]) for k in COMPONENTS):
+            raise ValueError('Missing or reset CPU counter')
+    delta = {k: b['cpuUs'][k] - a['cpuUs'][k] for k in COMPONENTS}
+    # The check slice also includes OpenSearch and possibly other children.
+    delta['remaining'] = delta['total'] - delta['application'] - delta['postgres']
+    if delta['remaining'] < 0:
+        raise ValueError('Children exceed the charge to their parent')
+    return errors, b['time'] - a['time'], delta
+
+
+def reduce_arm(name, path):
+    start, arm = score(name, path)
+    trace = read(path / 'samples.json')
+    usage, collector = samples(path.parent, trace)
+    close = start + arm['seconds'] * 1000
+    operations = read(path / 'report.json')['operations']
+    lane = LANES.get(arm['profile'])
+    if lane and set(operations) != {lane}:
+        raise ValueError('Mixed traffic in a single-lane control')
+    # A signed original may survive even if the issuer did not see a timely
+    # response. A ranked read includes its second page and selected Detail.
+    units = None
+    if arm['drained'] and arm['stable'] and lane:
+        units = arm['births'] if lane == 'create' else operations[lane]['successful']
+    row = {k: arm[k] for k in ('series', 'profile', 'listeners', 'buffers', 'statements',
+                                'rate', 'seconds', 'on_time', 'missed', 'failed', 'late',
+                                'births', 'both_15', 'drained', 'stable')}
+    row.update(collector=collector, units=units or '')
+    for period, stop in (('offer', close), ('through', trace[-1]['time'])):
+        errors, elapsed, delta = service(usage, start, stop)
+        row['start_error_ms'] = errors[0]
+        row[period + '_error_ms'] = errors[1]
+        row[period + '_ms'] = elapsed
+        for key, cost in delta.items():
+            row[period + '_' + key + '_cores'] = round(cost / (1000 * elapsed), 4)
+            if period == 'through':
+                row[key + '_cpu_ms'] = round(cost / 1000, 3)
+                row[key + '_ms_per_unit'] = round(cost / (1000 * units), 4) if units else ''
+    return start, row
+
+
+def main(inputs):
+    writer = None
+    for arg in inputs:
+        name, directory = arg.split('=', 1)
+        arms = sorted(reduce_arm(name, p.parent) for p in Path(directory).glob('book-*/proof.json'))
+        if not arms:
+            raise ValueError('No finished arms in ' + name)
+        for _, row in arms:
+            if writer is None:
+                writer = csv.DictWriter(sys.stdout, row.keys(), lineterminator='\n')
+                writer.writeheader()
+            writer.writerow(row)
+
+
+if __name__ == '__main__':
+    main(sys.argv[1:])

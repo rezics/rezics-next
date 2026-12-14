@@ -1150,6 +1150,63 @@ constraint execution a second time. The 72.9-fold reduction is in planning time.
 The timed writer CPU reduction was 24%. This test lacked concurrent public readers
 and ordinary publisher competition. Reprice the integrated service independently.
 
+#### Price the whole check
+
+Reconcile each timely Create with its own physical proofs before applying the mix.
+The rows below use the same 20 s offer of 1,000 originals/s. The bracketed quantity
+is the count of durable HTTP acknowledgements belonging to the timely dual set.
+
+| Capture | Listener count | On time/s | D / S / C per second | Both in 15 s / all [joined] | Proportional/s |
+| --- | ---: | ---: | --- | ---: | ---: |
+| settleC `fafc1c622d90d` | 2 | 629.65 | 517.60 / 94.25 / 17.80 | 372 / 372 [356] | 178 |
+| ledgerB `a58b684eaef3f` | 1 | 535.60 | 446.75 / 72.65 / 16.20 | 339 / 339 [324] | 162 |
+| activeA `a58b684eaef3f` | 2 | 419.80 | 353.90 / 56.60 / 9.30 | 205 / 205 [186] | 93 |
+| pricedC `a58b684eaef3f` | 2 | 645.30 | 529.75 / 96.95 / 18.60 | 395 / 395 [372] | 186 |
+| directA `ad6180b5ffc88` with addressed rank proof | 2 | 524.55 | 441.75 / 72.65 / 10.15 | 218 / 218 [203] | 101.5 |
+| demandB `43754a554b968` | 1 | 474.60 | 404.80 / 62.95 / 6.85 | 151 / 151 [137] | 68.5 |
+
+Neither a fast writer nor a short publication tail alone is enough. The 105/s write
+control on pricedC completed 53.65/s in the interval. Only 426 of 1,091 committed
+originals reached both indexes in 15 s. On directA all 572 originals met that clock,
+but only 554 acknowledgements arrived in the interval. Mixed traffic on directA
+had 9,400 failed arrivals. No row qualifies.
+
+[CPU observations](models/capacity_service.csv) use cumulative microseconds in the
+check's own resource group. Charge the parent once. Separate the application scope
+(listener, workers, driver and issuer), PostgreSQL, and the remainder including the
+search engine. Measure the offer and the longer interval ending at the last drain
+sample. Retain boundary errors. DirectA used an external collector at roughly 500 ms.
+DemandB used [the same counters in the observer](../../../scripts/performance/native-capacity.mjs)
+at roughly one second, with statement and lease diagnostics enabled. B can share
+the host with other checks. Never combine its observed prices with A's quota to claim
+capacity.
+
+| Control | Open cores | Unit count through drain | CPU-ms/unit | Application / PostgreSQL / remaining |
+| --- | ---: | ---: | ---: | --- |
+| directA Create 105/s | 6.45 | 572 | 239.52 | 74.31 / 119.08 / 46.13 |
+| demandB Detail 750/s | 2.23 | 15,000 | 3.11 | 1.72 / 1.31 / 0.09 |
+| demandB ranked visit 150/s | 4.59 | 2,824 | 33.53 | 11.89 / 20.14 / 1.50 |
+| demandB Create 15/s | 3.18 | 300 | 220.84 | 63.12 / 99.53 / 58.19 |
+
+The controls charge completed reads, including late ones, and every committed Book.
+The numerator includes retries, refusals, periodic work and confirmation of quiescence.
+A ranked visit includes its linked Detail. Do not add its price a second time.
+At directA's observed price 100 Creates/s alone would consume 23.95 cores.
+This is a screening calculation. It is sensitive to fixed maintenance and to changes
+in contention and physical grouping. Compare the same custody and serving work at
+more than one write rate before assigning marginal prices.
+
+DemandB's 300 successful write visits included 198 serialization retries. Its ranking
+control lost 176 of 3,000 originals to overload. On directA each new Book accounted
+for 7.15 first-slot positions through drain, including three Subject writer transitions.
+Check the amount of work per original at each native receiver. Raising the number of
+listeners cannot eliminate any mandatory transition.
+
+Reproduce with `python3 -B capacity_service.py demandB=/path/to/returned-directory`
+in [models](models/capacity_service.py). The historical external collector writes
+`usage.ndjson` beside the returned directory. Never interpolate a missing counter
+from a sibling check. Keep the complete weighted journey in every acceptance offer.
+
 ## Decisions to verify
 
 1. Semantic and Content should first try one addressed operation returning the required current
