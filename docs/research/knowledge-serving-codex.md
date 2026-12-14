@@ -61,6 +61,50 @@ measure the actual hit fraction before expanding it. Even saving the entire repe
 live permission checks, transport and rendering independently. This comparison excludes all
 four. It cannot qualify a page turn.
 
+### What a reader pays to turn a page
+
+The [phone session](../../apps/web/tests/native/hosted-book-sustained-next.host.test.ts)
+on B repeatedly opened chapters backed by Posts. Use a signed reader, 390 × 844 pixels,
+40 ms added latency, 10 Mbit/s down and 2 Mbit/s up. The reader traversed five chapters
+under 15 levels of Parts, switched language, saved a paragraph and returned after publication
+changed. Score the first unobscured paragraph and four stable frames separately.
+
+| Revision | Valid moves of 50 | Ordinary Next first / stable within 500 ms of 20 | First p95 | Stable p95 |
+| --- | ---: | ---: | ---: | ---: |
+| `04257d8f559a6` | 46 | 20 / 17 | 448.3 ms | 542.7 ms |
+| `6f9ed1c991d6e` | 46 | 20 / 17 | 451.1 ms | 510.3 ms |
+| `ae66899099f17` | 50 | 20 / 20 | 409.6 ms | 494.3 ms |
+
+In each failed session two old-release visits failed and the last two moves were unissued.
+At `6f9ed1c991d6e` the previous chapter opened at y = 731 in an 844-pixel viewport.
+The Post and placement were correct. Two rows of navigation covered the text.
+[Reserve their measured height](../../apps/web/src/books/reader/hosted-book-reader.tsx)
+before arming saved-position restoration. Existing scroll and fragment destinations take priority.
+
+Both old-release openings then began at y = 605.75 above the navigation at y = 702.
+One placement remained in the newer release and the other had been removed. Both read the
+selected versions. Withdrawal returned no body. The signed visit to the new release closed
+independently of the anonymous catalogue read for saved-position recovery.
+
+In the last run, each ordinary Next used nine Kernel requests. One fetched the Post body.
+The rest were three catalogue reads including the title, one placement metadata read,
+a Part path, two neighbours and the private checkpoint. The browser measured median admission
+of 134.4 ms and 213.4 ms in the subsequent body request including its dependent work.
+Measure the two sequential requests together before spending more on document CPU.
+The [session reducer](../development/performance/models/sustained_reading.py) counts 487
+non-fixture Kernel requests across the session window and one checkpoint write. Outside
+the timed turns, browser counters recorded two failed server function requests and two
+responses with status 400 or higher. Their causes and overlap are unknown. These shared-host
+sessions have no matched control.
+
+On the same host at `6f9ed1c991d6e`, [linked reading](../../apps/web/tests/native/linked-reading.host.test.ts)
+passed 49 steps across a guest desktop and signed phone. The earlier run had expected the second
+Following page to end after the four remaining new discussions. Sixteen older activities also
+qualified. Check the full continuation against the native inbox while still verifying all
+24 new destinations independently. After voting, Back returned the phone reader to the same
+row at y = 277.375 with the vote selected. These checks cover navigation and current state.
+They cannot establish throughput or a latency improvement.
+
 ## Mixed visits
 
 I ran the [native block](../../services/kernel/test/performance/product-block.test.ts) on C at
