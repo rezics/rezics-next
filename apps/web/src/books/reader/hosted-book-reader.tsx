@@ -258,6 +258,7 @@ function BookReaderView({
   const heading = useRef<HTMLHeadingElement>(null);
   const root = useRef<HTMLElement>(null);
   const article = useRef<HTMLElement>(null);
+  const chapterNavigation = useRef<HTMLElement>(null);
   const rows = useRef(new Map<string, HTMLElement>());
   const intent = useMemo<{ current: { owner: Element | null } | null }>(
     () => ({ current: focusOwner === undefined ? null : { owner: focusOwner } }),
@@ -350,10 +351,20 @@ function BookReaderView({
     // text before arming the private restore, without overriding a passage or a prior scroll.
     const body = article.current;
     if (!body || offline || !isPageCurrent() || window.scrollY || window.location.hash) return;
+    const nav = chapterNavigation.current;
     const first = body.querySelector('[data-block-id]');
-    if (!first) return;
+    if (!nav || !first) return;
+    // Sticky chapter navigation sits immediately above the shell's measured phone bar.
+    // Its current top can be clamped by a tall chapter header until we start to scroll.
+    const style = window.getComputedStyle(nav);
+    const inset =
+      style.position === 'sticky'
+        ? nav.getBoundingClientRect().height + (Number.parseFloat(style.bottom) || 0)
+        : Number.parseFloat(style.getPropertyValue('--bottom-nav-height')) || 0;
+    const available = window.innerHeight - inset;
+    if (available <= 0) return;
     const opening = first.getBoundingClientRect();
-    const overflow = opening.top + Math.min(opening.height, window.innerHeight / 4) + 16 - window.innerHeight;
+    const overflow = opening.top + Math.min(opening.height, available / 4) + 16 - available;
     if (overflow > 0) window.scrollBy({ top: overflow, behavior: 'instant' });
   }, [isPageCurrent, offline]);
   useLayoutEffect(() => checkpointPosition.connect(), [checkpointPosition]);
@@ -746,6 +757,7 @@ function BookReaderView({
             ) : null}
             {!offline ? (
               <nav
+                ref={chapterNavigation}
                 data-book-reader-tools
                 aria-label={m.book_reader_navigation({}, options)}
                 className={`${pinNavigation ? 'sticky bottom-[var(--bottom-nav-height,0px)] z-10' : ''} mx-auto grid w-full min-w-0 max-w-3xl grid-cols-[minmax(0,1fr)_minmax(0,max-content)_minmax(0,1fr)] items-stretch gap-1 bg-background pb-[env(safe-area-inset-bottom)] [overflow-wrap:anywhere]`}
