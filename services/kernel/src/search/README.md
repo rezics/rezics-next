@@ -2780,13 +2780,29 @@ five-second limit and pool membership still apply at return. A local continuatio
 credit carries the exact slot digest for one attempt. It cannot substitute for the
 signed state or select a different PIT.
 
+The [issuer](http/public-book-issuers.ts) lets the first stock roster enroll as
+usual. Further identical anonymous Firsts on that listener may wait for the
+real issuer's signed Next. Each waiting original takes a Normal queue position,
+with at most half the Normal waiting room shared across all issuers. The wait
+holds no permit or database connection and costs at most 700 ms or half the
+remaining request budget, whichever is smaller. Only an actual provisional
+capture with waiters leaves a handoff open after First returns. Its own
+single-use credit must return within 50 ms to keep that handoff alive.
+No opening, authority check, token or result comes from the wait itself.
+A failed or abandoned issuer releases those positions. On wake a live
+visitor selects a complete publication or takes the ordinary opening.
+Missing room also takes the ordinary path. The original deadline applies
+throughout. Other listeners, predicates and continuations do not wait.
+
 The [warm reader](http/public-book-reads.ts) can group at most eight requests
 on one listener for the same entry and page role. Each follower spends a Normal
 queue position. One Normal permit funds the sealed group, retaining continuation
 priority for Next. An idle page starts immediately. While a read of the same page
 is active, the next group can gather for up to 10 ms including its admission wait.
-Gathering holds no database lease. After sealing, reselect the exact publication,
-verify each Next token, and open fresh native inputs. No later arrival can use that
+Gathering holds no database lease. The First roster may choose a newer
+publication of the same predicate completed while queued. Freeze that exact
+slot for all members at grant. Next stays bound to the original slot and each
+signed token. Open fresh native inputs after sealing. No later arrival can use that
 opening or the final statement. Stock must cover the latest deadline in the group.
 Each participant still prepares its own Access check. Access evaluates the same
 native Global context and integer database timestamp against each participant's
