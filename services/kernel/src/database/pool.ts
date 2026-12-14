@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import pg, { type Pool, type PoolClient } from 'pg';
-import { KERNEL_POOL_MAX, readPoolAcquireTimeoutMillis } from './pool-settings.ts';
+import { createSeparateHttpPool } from './http-pool.ts';
+import { KERNEL_POOL_MAX, readPoolAcquireTimeoutMillis, type HttpPoolPolicy } from './pool-settings.ts';
 import { checkoutWithPostHistoryTiming } from '../request/post-history-timing.ts';
 import { bindKernelTelemetry, kernelTelemetryEnabled } from '../telemetry.ts';
 import { observePostgresClient } from './telemetry.ts';
@@ -40,9 +41,10 @@ export function createPool(
     min?: number;
     max?: number;
     pipeline?: boolean;
+    httpPolicy?: HttpPoolPolicy;
   } = {},
 ): Pool {
-  const pool = new pg.Pool({
+  const config: pg.PoolConfig & { max: number } = {
     connectionString: url,
     pipeline: options.pipeline ?? false,
     max: options.max ?? KERNEL_POOL_MAX,
@@ -57,7 +59,8 @@ export function createPool(
         return pg.types.getTypeParser(nameArray ? (1009 as typeof oid) : oid, format);
       },
     },
-  });
+  };
+  const pool = options.httpPolicy === 'separate' ? createSeparateHttpPool(config) : new pg.Pool(config);
   pool.on('error', () => {});
   pool.on('connect', (client) => {
     client.on('error', () => {});

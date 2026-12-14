@@ -17,6 +17,8 @@ import { readFirstPostTrialConfig, type FirstPostTrialConfig } from './incentive
 import type { WriteRateLimiter } from './access/write-rate.ts';
 import { createWriteRateStage, type WriteRateStageOptions } from './access/write-rate-stage.ts';
 import { createPool, KERNEL_POOL_MAX, readPoolAcquireTimeoutMillis } from './database/pool.ts';
+import { fillPool } from './database/http-pool.ts';
+import { readHttpPoolPolicy, type HttpPoolPolicy } from './database/pool-settings.ts';
 import type { Pool } from 'pg';
 import { createKernel } from './http/kernel.ts';
 import { createSteamPlaytimeLookup } from './footprint/steam.ts';
@@ -93,6 +95,7 @@ export type ServerConfig = {
   httpPermits?: number;
   httpSearchPermits?: number;
   httpPoolSize?: number;
+  httpPoolPolicy?: HttpPoolPolicy;
   httpHealthPermits?: number;
   httpBearerPermits?: number;
   poolAcquireTimeoutMillis: number;
@@ -215,15 +218,6 @@ type RunningServer = {
   stop(): Promise<void>;
 };
 
-async function fillPool(pool: Pool): Promise<void> {
-  const results = await Promise.allSettled(Array.from({ length: pool.options.max }, () => pool.connect()));
-  for (const result of results) {
-    if (result.status === 'fulfilled') result.value.release();
-  }
-  const failure = results.find((result) => result.status === 'rejected');
-  if (failure?.status === 'rejected') throw failure.reason;
-}
-
 export function startServer(config: ServerConfig, listener?: HttpListener): Promise<RunningServer> & RunningServer {
   const paymentMethods = config.buyerPaymentMethods;
   if (paymentMethods) {
@@ -254,7 +248,13 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
     connectionTimeoutMillis: config.poolAcquireTimeoutMillis,
     ...(config.poolIdleTimeoutMillis === undefined ? {} : { idleTimeoutMillis: config.poolIdleTimeoutMillis }),
   };
-  const pool = createPool(config.databaseUrl, { ...poolOptions, max: httpPoolSize, min: httpPoolSize, pipeline: true });
+  const pool = createPool(config.databaseUrl, {
+    ...poolOptions,
+    max: httpPoolSize,
+    min: httpPoolSize,
+    pipeline: true,
+    httpPolicy: readHttpPoolPolicy(config.httpPoolPolicy, httpPoolSize),
+  });
   composeBirthCanonicalCoverage(pool);
   const observeHttp = config.observeHttp?.(pool);
   const healthPool = createPool(config.databaseUrl, {

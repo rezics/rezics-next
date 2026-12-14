@@ -11,6 +11,7 @@ import { deriveAccess } from '../access/derived-access.ts';
 import { createAccess } from '../access/factory.ts';
 import { admitExposure, PlatformClosedError } from '../access/gates/admission.ts';
 import { withConnection } from '../database/pool.ts';
+import { httpPoolRequests } from '../database/http-pool.ts';
 import {
   accessCheck,
   accessCommandAuthorization,
@@ -99,6 +100,7 @@ export function createApp({
 }) {
   if (!Number.isFinite(requestDeadlineMs) || requestDeadlineMs <= 0)
     throw new TypeError('Request deadline must be positive milliseconds');
+  const sessions = httpPoolRequests(pool);
   const requestClock = clock ?? (() => new Date());
   const sessionKeys = tokens ?? { current: 1, keys: new Map([[1, new Uint8Array(randomBytes(32))]]) };
   const rateStage = createWriteRateStage(writeRate, rateAttribution);
@@ -269,7 +271,9 @@ export function createApp({
       const mounted = mountedFor(request, route);
       // Select before bearer verification. Grouped work can replace the job context, but keeps this scheduler.
       const operation = (mounted?.hooks?.detail as { operationId?: string } | undefined)?.operationId;
-      const admission = listener.search && operation && searchOperations.has(operation) ? listener.search : listener;
+      const search = !!operation && searchOperations.has(operation);
+      sessions?.select(request.method, search);
+      const admission = listener.search && search ? listener.search : listener;
       const job = { deadline: deadlineFor(requestDeadlineMs), signal: request.signal };
       const actor =
         request.headers.get('authorization') === null || invalidJsonBodies.has(request)
@@ -450,8 +454,8 @@ export function createApp({
         if (request.signal.aborted) releaseIngressBody(request);
       }
     }
-    const handleMountedRequest = (request: Request) =>
-      request.body === null ? handle(request) : handleBodyRequest(request);
+    const dispatch = (request: Request) => (request.body === null ? handle(request) : handleBodyRequest(request));
+    const handleMountedRequest = sessions ? (request: Request) => sessions.run(() => dispatch(request)) : dispatch;
     function handleTimedRequest(request: Request) {
       return withCommandTiming(() => {
         // The outer envelope is wall time. deadlineFor would inherit a leaked ALS

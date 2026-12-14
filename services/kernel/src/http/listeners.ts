@@ -1,5 +1,5 @@
 import { Worker } from 'node:worker_threads';
-import { KERNEL_POOL_MAX } from '../database/pool-settings.ts';
+import { KERNEL_POOL_MAX, readHttpPoolPolicy } from '../database/pool-settings.ts';
 import { ConfigError } from '../commerce/config.ts';
 import { Admission, ADMISSION_LIMITS, ADMISSION_RETURN_LIMIT } from './admission.ts';
 
@@ -53,6 +53,7 @@ export function readHttpBudgets(env: NodeJS.ProcessEnv) {
     httpPermits,
     ...(httpSearchPermits === undefined ? {} : { httpSearchPermits }),
     httpPoolSize,
+    httpPoolPolicy: readHttpPoolPolicy(env.KERNEL_HTTP_POOL_POLICY, httpPoolSize),
     httpHealthPermits,
     httpBearerPermits,
   };
@@ -115,6 +116,7 @@ export function planHttpListeners(env: NodeJS.ProcessEnv, limits: Omit<ListenerL
   const setting = env.KERNEL_HTTP_WORKERS ?? '1';
   if (!/^[1-8]$/.test(setting)) throw new ConfigError('KERNEL_HTTP_WORKERS');
   const count = Number(setting);
+  readHttpPoolPolicy(env.KERNEL_HTTP_POOL_POLICY, limits.connections, count);
   if (limits.searchPermits !== undefined)
     requireSearchBudget(limits.permits, limits.bearer, limits.searchPermits, count);
   if (count === 1) return [];
