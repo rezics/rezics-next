@@ -11,8 +11,10 @@ import { ProblemError, problemResponse } from '../../src/http/problem.ts';
 import { bulkLines, documentActions } from '../../src/search/document.ts';
 import { createSubjectIndex, subjectAlias, subjectGenerations, subjectIndexName } from '../../src/search/indices.ts';
 import { createOpenSearch, type OpenSearch } from '../../src/search/opensearch.ts';
+import { createDefaultPublicFilterRuntime } from '../../src/search/public-runtime.ts';
 import { EVIDENCE_HIT_TEMPLATE, SEARCH_TEMPLATE, SUGGEST_TEMPLATE } from '../../src/search/query.ts';
 import { createSearchService } from '../../src/search/service.ts';
+import { prepareTerminalSubjectWindow } from '../../src/search/terminal-subject-window.ts';
 import { subjectPartition, type IndexedSubject, type SubjectSource } from '../../src/search/source.ts';
 import type { KeyRing } from '../../src/tokens/seal.ts';
 import { createFakeSource } from './support/fake-source.ts';
@@ -173,6 +175,119 @@ test('results come from the current subject state with as_of and no total', asyn
   expect(Date.parse(response.as_of)).toBeLessThanOrEqual(Date.now() + 1000);
   expect((await service.search(account, { text: 'kokoro' })).subjects).toEqual(response.subjects);
 });
+
+test('a keyword name page rechecks an advanced home and refuses a changed fact', async () => {
+  const property = 'schema:keywords';
+  const tag = subject(802, 'Tag', 19).id;
+  const fixture = await epochFixture(databaseUrl, { pool });
+  const prefix = freshPrefix();
+  const runtime = createDefaultPublicFilterRuntime({
+    pool,
+    prefix,
+    routeKey: new Uint8Array(32),
+    access: fixture.access,
+    search: client,
+    clock: () => new Date(),
+  });
+  try {
+    const book = await createMappedExecutedRequestSubject(fixture, 801, 'Reanchor', 18, {
+      statements: [{ property, value: tag, facet: { kind: 'item' } }],
+    });
+    const home = subjectPartition(book.id);
+    const fake = createFakeSource();
+    fake.put(book);
+    await publish(prefix, fake, [book], 1);
+    let changeAt = 0;
+    let anchors = 0;
+    let liveNegatives = 0;
+    let finalized = 0;
+    const source: SubjectSource = {
+      ...fake,
+      async read(partition, keys) {
+        return { ...(await fake.read(partition, keys)), epoch: 4 };
+      },
+      async prepareBookKeywords(keys, values) {
+        expect(keys).toEqual([book.id]);
+        expect(values).toEqual([tag]);
+        return { matches: [true], revalidate: async () => true };
+      },
+      async prepareRelationFacets(probes) {
+        expect(probes).toEqual([{ subject: book.id, property, value: tag, proveAbsence: true }]);
+        liveNegatives++;
+        return { bounds: [], match: async () => [true], revalidate: async () => true };
+      },
+      async readAnchors(keys, _deadline, opening) {
+        const before = await fake.read(home, keys);
+        expect(opening?.get(home)).toEqual({ epoch: 4, position: before.position });
+        // No unchanged-since receipt. Even a rejected hit needs a full fresh comparison.
+        if (++anchors === changeAt) fake.put({ ...book, statements: [] });
+        else fake.advance(home);
+        return new Map([[home, { ...(await fake.read(home, keys)), epoch: 4 }]]);
+      },
+    };
+    const options = { pool, client, prefix, cursors, source };
+    const literal = { statement: { property, in: [tag] } };
+    const request = { text: 'Reanchor', filter: literal, sort: 'name' as const, limit: 2 };
+    const direct = createSearchService(options);
+    expect(ids(await direct.search('anonymous', request))).toEqual([book.id]);
+    expect(anchors).toBe(1);
+
+    // Inject only the population boundary. Dispatch the real exhaustive engine window
+    // and count FINAL calls after the two independent current candidate checks.
+    const terminal = createSearchService({
+      ...options,
+      publicFilters: () => ({
+        ...runtime,
+        async readTerminalSubject(plan, context) {
+          const target = subjectIndexName(prefix, 1);
+          const window = await prepareTerminalSubjectWindow(client, prefix, target, plan, context.deadline);
+          const measured = await window?.execute({});
+          if (!window || !measured) throw new Error('Expected an exhaustive terminal window');
+          return {
+            hits: measured.hits,
+            incarnation: window.incarnation,
+            async finish() {
+              finalized++;
+              return true;
+            },
+          };
+        },
+      }),
+    });
+    const visit = (negative: boolean, between = false) =>
+      terminal.search(
+        'anonymous',
+        { ...request, filter: negative ? { not: literal } : literal },
+        undefined,
+        undefined,
+        {
+          deadline: Date.now() + 2_000,
+          async complete() {
+            if (between) fake.put({ ...book, descriptions: [{ language: 'en', value: 'Changed' }] });
+          },
+        },
+      );
+    expect(ids(await visit(false))).toEqual([book.id]);
+    expect(ids(await visit(true))).toEqual([]);
+    expect(anchors).toBe(5);
+    expect(liveNegatives).toBe(2);
+    expect(finalized).toBe(2);
+
+    // Each pair is internally stable, but the two full Subject observations differ.
+    await problem(visit(false, true), 'search_restart_required');
+    fake.put(book);
+    changeAt = anchors + 2;
+    await problem(visit(true), 'index_not_ready');
+    expect(anchors).toBe(changeAt);
+    expect(finalized).toBe(2);
+    fake.put(book);
+    changeAt = anchors + 1;
+    await problem(direct.search('anonymous', request), 'index_not_ready');
+  } finally {
+    await runtime.close();
+    await fixture.close();
+  }
+}, 20_000);
 
 test('hits the final check refuses are dropped and the page fills from the next candidates', async () => {
   const books = [1, 2, 3, 4, 5, 6].map((n) => subject(n, `Natsume ${n}`));

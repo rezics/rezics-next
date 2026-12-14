@@ -3,6 +3,7 @@ import { Value } from 'typebox/value';
 import { PublicFigureSchema } from '../../src/rating/public-figure-http.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { parseText } from '../../src/search/text.ts';
+import { terminalProfileQuery } from '../../src/search/terminal-postings.ts';
 import { type CreatedSubject, type ReleasedDiscoveryFixture } from '../support/released-discovery.ts';
 import { observeComposedWarmup } from './support/composed-page-cost.ts';
 import type { ReleasedNativeBoundRequest } from './support/released-discovery-runtime.ts';
@@ -197,6 +198,11 @@ async function searchableWithin60Seconds(
                   limit: 2,
                 }),
               );
+              if (visit.value.status !== 200)
+                console.info(
+                  'Withdrawal visit refusal',
+                  JSON.stringify({ sort, negative: 'not' in predicate, stages: captureSummary(visit.stages) }),
+                );
               expect(searchPage(visit.value, 2)).toEqual({ ids: [...ids], next: null });
               expect(visit.stages.map(({ stage }) => stage)).toEqual(['terminal']);
               expect(visit.stages[0]!.candidates).toBe(expected.length);
@@ -430,16 +436,20 @@ test('finite sparse native catalogue input yields full deep pages and genuine ex
 }, 180_000);
 
 function captureSummary(stages: Awaited<ReturnType<typeof observeComposedWarmup>>['stages']) {
-  return stages.map(({ stage, coverage, status, reason, sourceReason, inputKeys, candidates, frontierWrites }) => ({
-    stage,
-    coverage,
-    status,
-    reason,
-    sourceReason,
-    inputKeys,
-    candidates,
-    frontierWrites,
-  }));
+  return stages.map(
+    ({ stage, coverage, status, reason, sourceReason, inputKeys, candidates, frontierWrites, refusal, atRefusal }) => ({
+      stage,
+      coverage,
+      status,
+      reason,
+      sourceReason,
+      inputKeys,
+      candidates,
+      frontierWrites,
+      refusal,
+      atRefusal,
+    }),
+  );
 }
 
 let recoveredCatalogue: { job: string; bootstrap: string } | undefined;
@@ -1504,7 +1514,23 @@ async function originalCatalogueInput() {
     },
   ];
   const jobs = cases.map((job) => ({ ...job, ids: [...job.byName].sort() }));
-  return { books, recipes, subjects, jobs };
+  // Exercise the universal catalogue across kinds. The exclusion is itself a typed
+  // conjunction, so it removes the long Book without dropping any Recipe.
+  const mixed = {
+    filter: {
+      and: [
+        { statement: { property: 'schema:keywords', in: [group.id] } },
+        { or: [filters.formHarem, filters.dietTime] },
+        { not: filters.words },
+      ],
+    } satisfies FilterDocument,
+    ids: [
+      books.subjects['B-characters'].id,
+      books.subjects['B-edge'].id,
+      ...(['R-cooked', 'R-edge', 'R-other-cooked', 'R-quick'] as const).map((name) => recipes.subjects[name].id),
+    ].sort(),
+  };
+  return { books, recipes, subjects, jobs, mixed };
 }
 const catalogueInputForRead = () => (catalogueInput ??= originalCatalogueInput());
 
@@ -1558,16 +1584,17 @@ async function exactCollectionPages(id: string, filter: FilterDocument, expected
 }
 
 // Each cell calls its actual owner HTTP consumer. Catalogue matching is never used as a substitute.
-for (let jobIndex = 0; jobIndex < 4; jobIndex++) {
+for (let jobIndex = 0; jobIndex < 5; jobIndex++) {
   const title = [
     'word count over one million',
     'light-novel form and harem',
     'combined words form and harem',
     'vegetarian cooking within thirty minutes',
+    'Book form and tag or Recipe diet and duration excluding long Books',
   ][jobIndex]!;
   test(`original catalogue baseline: ${title} has full ordered pages and exact exhaustion`, async () => {
-    const { jobs } = await catalogueInputForRead();
-    const job = jobs[jobIndex]!;
+    const { jobs, mixed } = await catalogueInputForRead();
+    const job = jobIndex === 4 ? mixed : jobs[jobIndex]!;
     const {
       rows: [parent],
     } = await fixture.inspect<{ job: string; bootstrap: string; properties: string[] }>(
@@ -1583,6 +1610,7 @@ for (let jobIndex = 0; jobIndex < 4; jobIndex++) {
     let coverage: string | undefined;
     const captures: Array<{ keys: number; writes: number; candidates: number | null }> = [];
     const started = performance.now();
+    let firstPageMs: number | undefined;
     const ids: string[] = [];
     const cursors = new Set<string>();
     let cursor: string | undefined;
@@ -1595,6 +1623,7 @@ for (let jobIndex = 0; jobIndex < 4; jobIndex++) {
           ...(cursor ? { cursor } : {}),
         }),
       );
+      firstPageMs ??= Math.round(performance.now() - started);
       coverage ??= stages[0]?.coverage;
       for (const { inputKeys, frontierWrites, candidates } of stages)
         if (inputKeys !== undefined && frontierWrites !== undefined)
@@ -1616,6 +1645,7 @@ for (let jobIndex = 0; jobIndex < 4; jobIndex++) {
       expect(ids).toEqual(job.ids.slice(0, ids.length));
       expect(ids.length).toBeLessThanOrEqual(job.ids.length);
       cursor = page.next ?? undefined;
+      expect(Boolean(cursor)).toBe(ids.length < job.ids.length);
       if (cursor) {
         expect(cursors.has(cursor)).toBe(false);
         cursors.add(cursor);
@@ -1631,6 +1661,7 @@ for (let jobIndex = 0; jobIndex < 4; jobIndex++) {
         jobIndex,
         pages: cursors.size + 1,
         results: ids.length,
+        firstPageMs,
         elapsedMs,
         captures,
         properties: parent.properties,
@@ -1639,6 +1670,7 @@ for (let jobIndex = 0; jobIndex < 4; jobIndex++) {
     );
   }, 180_000);
 
+  if (jobIndex === 4) continue; // The cross-kind control belongs to public Search.
   test(`public curated freshness consumer: ${title} preserves native occurrence identity and useful pages`, async () => {
     const { jobs, books } = await catalogueInputForRead();
     const curated = await publicCuratedSource();
@@ -1657,6 +1689,111 @@ for (let jobIndex = 0; jobIndex < 4; jobIndex++) {
 }
 
 if (process.env.KERNEL_SEARCH_CATALOGUE_WITHDRAWALS === '1') {
+  test('terminal keyword withdrawal accepts the exact catalogue ACK between START and FINAL', async () => {
+    const native = fixture.search!;
+    const { harem } = await fixture.classification();
+    const text = marker('Terminalkeyword');
+    const kept = await fixture.createSubject('schema:Book', `${text} kept`);
+    const hidden = await fixture.createSubject('schema:Book', `${text} removed`);
+    for (const book of [kept, hidden]) await fixture.adopt(book, discoveryStatement('schema:keywords', harem.id));
+    await grantModeration();
+    await fixture.catchUp([kept, hidden]);
+    await caughtUp();
+
+    const original = await receiverState(hidden.id);
+    expect(original).toMatchObject({ tracked: true, pinned: true, pending: false, behind: false });
+    const { rows } = await fixture.inspect<{ physical_target: string }>(
+      "SELECT physical_target FROM search.generation_publication WHERE partition_no=0 AND job=$1 AND phase='active'",
+      [original.job],
+    );
+    const target = rows[0]!.physical_target;
+    const profile = new URLSearchParams();
+    for (const [key, value] of Object.entries(terminalProfileQuery)) profile.set(key, String(value));
+    await native.indexing('paused');
+    // Hold the real delete readback. A successful foreground engine dispatch
+    // then proves that START saw the dirty home before the receiver could ACK.
+    const winner = native.barrier({
+      phase: 'response',
+      method: 'POST',
+      path: `/${target}/_search?allow_partial_search_results=false`,
+    });
+    const foreground = native.barrier({ phase: 'response', method: 'POST', path: `/${target}/_search?${profile}` });
+    let completed: Promise<unknown> | undefined;
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    try {
+      status(
+        await population.request(
+          'editor',
+          'POST',
+          `/v1/subjects/${hidden.id}:hide`,
+          { reason: 'Verify a concurrent catalogue acknowledgement' },
+          discoveryKey(),
+        ),
+        200,
+      );
+      await native.indexing('running');
+      await Promise.race([
+        winner.reached,
+        new Promise<never>((_, reject) => {
+          timeout = setTimeout(() => reject(new Error('The receiver did not reach its physical winner')), 60_000);
+        }),
+      ]);
+      const before = await receiverState(hidden.id);
+      expect(before).toMatchObject({
+        behind: true,
+        pending: false,
+        visible: true,
+        confirmed: false,
+        receipts: original.receipts,
+        acknowledged: original.acknowledged,
+      });
+      const pending = observeComposedWarmup(() =>
+        population.request('anonymous', 'POST', '/v1/subjects:search', {
+          text,
+          filter: { statement: { property: 'schema:keywords', in: [harem.id] } },
+          sort: 'name',
+          limit: 2,
+        }),
+      );
+      completed = pending.catch(() => {});
+      await Promise.race([
+        foreground.reached,
+        pending.then(({ value, stages }) => {
+          assert.fail(
+            `Terminal search returned ${value.status} before the barrier: ${JSON.stringify(captureSummary(stages))}`,
+          );
+        }),
+      ]);
+      winner.release();
+      const until = performance.now() + DEFAULT_REQUEST_DEADLINE_MS;
+      let closed = await receiverState(hidden.id);
+      while (!closed.confirmed && performance.now() < until) {
+        await Bun.sleep(10);
+        closed = await receiverState(hidden.id);
+      }
+      expect(closed).toMatchObject({
+        job: original.job,
+        bootstrap: original.bootstrap,
+        generation: before.generation,
+        acknowledged: before.applied,
+        receipts: original.receipts + 1,
+        confirmed: true,
+        behind: false,
+        pending: false,
+      });
+      foreground.release();
+      const { value, stages } = await pending;
+      expect(stages.map(({ stage }) => stage)).toEqual(['terminal']);
+      expect(searchPage(value, 2)).toEqual({ ids: [kept.id], next: null });
+    } finally {
+      clearTimeout(timeout);
+      winner.release();
+      foreground.release();
+      await completed;
+      await native.indexing('running');
+    }
+  }, 120_000);
+
   test('catalogue withdrawal backlog drains thirteen homes on the original publication within 60 seconds', async () => {
     // Thirteen homes exceed the old one-per-five-second discovery budget.
     const count = 13;

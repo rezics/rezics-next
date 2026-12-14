@@ -97,53 +97,56 @@ The matching reader takes ownership after the registration pointer clears.
 
 ## Attached catalogue preparation
 
-A positive single-type conjunction with a literal keyword and ID order can use
-[batched preparation](prepared-catalogue.ts) when it has no text, inverse, Concept expansion or qualifiers.
-It requires a matching publication. The engine can nominate every Book with a relation overflow marker.
-For a request of `s` slots, the foreground can append one durable segment of at most `min(100, 6s + 3)`
-raw candidates. The segment binds original and canonical IDs together. If it would overfill a ready read,
-the Book matcher can eliminate a necessary tag only on a definitive current absence followed by successful
-revalidation. All raw positions stay in custody, including rejects. A full segment without end evidence
-still needs preparation.
+Use [batched identity checks](prepared-catalogue.ts) for an attached ID-ordered catalogue with
+a literal tag required through AND and a positive type bound on every alternative. A NOT supplies
+neither bound. Reject text, inverse, Concept expansion and qualifiers anywhere. Preserve the full
+Boolean predicate. For `s` slots append at most one durable segment of `min(100, 6s + 3)` raw
+candidates with their original and canonical IDs. Keep every ordinal. Only an exclusively Book
+plan overflowing the ready allowance can prune on the necessary tag, and only for revalidated
+definite absence. Mixed kinds skip that optimization. A full segment without end evidence still
+needs preparation.
+
+For an eligible tree containing OR or NOT, use an independent ID-ordered PIT on published coverage.
+Adopt its immutable definition once. START and FINAL still bind the live cut and all durable rows.
+Allow three rounds and at most `min(600, 6s + 3)` examined candidates.
+Bind each consumed prefix including rejected and duplicate positions. Keep the unconsumed
+suffix and recheck the native predicate and identities on the same cut. A spent continuation
+must meet the ordinary successor rules. Profile separately on the same PIT, comparing the entire
+response including overflow and the successor PIT.
 
 The ready reader retains its two reads and `2s + 2` candidate ceiling. It checks the original and terminal
 identities again, then applies the full current predicate and disclosure rules. Charge preparation and
 serving to the visit, including discarded work. An attached capture alone proves no cost bound.
 
-An active Book or Recipe candidate carries the original owner epoch through rating enrichment.
-For a moved home the [disclosure reader](disclosure/check.ts) first uses the existing bounded
-anchor proof where available. When that proof is unavailable it may read the full current
-projection once for all candidates in that home. This fallback requires one bounded opening
-batch, the same active epoch, exactly the closing position and identical projected contents
-for every original. It still checks headers, relations, visibility and the original privacy
-observation. An incomplete erasure delivery remains incomplete. Charge the extra source read
-to the same visit. A second advance or a changed projection withholds the page.
+Keep the opening Book or Recipe owner epoch through rating enrichment and retained direct keyword
+reads with text or name order. On movement the [reader](disclosure/check.ts) uses the bounded
+anchor proof or rereads the entire home batch once. Require the same active epoch, exact closing
+position and identical projections for every original. Charge the reread and keep header, relation,
+visibility and privacy checks. Never waive pending erasure. Further movement withholds the page.
 
 ## Terminal lexical Subject reads
 
-An intrinsic first-page relevance query can finish without creating a registration, observation, PIT or cursor.
-Search uses the physical text field's analyzers and native term frequencies to nominate a mandatory posting.
-One complete shard search then applies the original relevance clauses, filter, boosts and match evidence. A
-lookahead verifies exhaustion. Search checks that the physical reader still matches and binds all examined rows,
-including rejects, to a private one-use Source START.
+An intrinsic first relevance page needs no registration, observation, PIT or cursor if exhaustive.
+Use the physical analyzers and native term frequencies to find a mandatory posting. Apply the
+original clauses, boosts, filter and evidence in one complete shard search with lookahead.
+Bind the reader and every examined row, including rejects, to a private single-use Source START.
 
-Source checks the active publication, release, original baseline, receiver ranges and pending inputs. It verifies the
-original and canonical identities before hydration and again in a fresh FINAL snapshot. An empty response requires
-the same population proof. Queries outside the finite bound and signed hit continuations use retained custody.
+Require the active publication, release, baseline, receiver ranges, pending inputs and original
+and canonical identities before hydration and again at fresh FINAL, even for zero hits. Use retained
+custody beyond the finite bound and for signed continuations.
 
-For a single term with one direct positive or negated keyword, ID or name order can use the
+For one term with one direct positive or negated keyword, ID or name order can use the
 [withdrawal proof](../semantic/public-filter-coverage-baseline.md#serving-from-published-catalogue-coverage).
-Search removes the indexed tag condition from nomination. It asks for at most one more text hit than
-the page holds. A zero posting estimate still requires the complete native search. A larger text set
-needs retained custody even when the tag would eliminate most candidates. On an exhausted set, check the
-live predicate for both polarities on every candidate and repeat the result comparison before FINAL.
-An unresolved predicate cannot produce an empty page. The next visit has no borrowed cursor or ACK.
+Nominate by text alone up to page size plus one, even at zero estimated postings. Larger sets
+need retained custody regardless of tag selectivity. Check either polarity live for every candidate
+and repeat the comparison before FINAL. An unresolved predicate cannot justify an empty page.
 
-After a [catalogue receiver](../semantic/public-filter-coverage-baseline.md#incremental-catalogue-withdrawal-on-a-new-store)
-settles a deletion on this publication, the same exhaustive keyword path can start against its clean
-generation. A receipt selects the path. The active publication, current dependencies, literal, identities,
-live predicate and complete window must still agree at both observations. The changed receiver generation
-also separates new Subject captures from earlier request keys. No earlier signed continuation is revived.
+After a [receiver deletion](../semantic/public-filter-coverage-baseline.md#incremental-catalogue-withdrawal-on-a-new-store),
+a receipt can select this exhaustive path on the clean generation. Recheck publication, dependencies,
+literal, identities, predicate and complete window. A generation change separates new Subject captures
+from earlier keys. Never revive a signed continuation. If the ACK arrives during the visit, FINAL
+must reproduce the opening proof from the same home, generation, physical writer and exact receipt.
+A mismatch or another reduction withholds the page. No engine retry, ACK write or borrowed cursor.
 
 ## Terminal lexical Discovery reads
 

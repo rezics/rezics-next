@@ -62,8 +62,23 @@ type ReadStage = {
   inputKeys?: number;
   candidates?: number;
   frontierWrites?: number;
+  atRefusal?: PublicFilterCost;
+  refusal?: { expired: boolean; sites: string[] };
 };
 const warmup = new AsyncLocalStorage<ReadStage[]>();
+
+// Preserve the failing boundary even when the native error translator rethrows.
+// Report only Kernel module names and line numbers, never messages or stack contents.
+function refusal(deadline: number, error?: unknown) {
+  const frames = error instanceof Error ? error.stack?.split('\n').slice(1) : undefined;
+  const sites: string[] = [];
+  for (const frame of frames ?? []) {
+    const site = /\/src\/(?:search|semantic)\/([a-z/-]+\.ts:\d+):\d+/.exec(frame)?.[1];
+    if (site) sites.push(site);
+    if (sites.length === 4) break;
+  }
+  return { expired: Date.now() >= deadline, sites };
+}
 
 export async function observeComposedWarmup<T>(read: () => Promise<T>) {
   const stages: ReadStage[] = [];
@@ -168,16 +183,33 @@ export function observeComposedReads(runtime: DefaultPublicFilterRuntime): Defau
         ...args: Parameters<NonNullable<DefaultPublicFilterRuntime['readTerminalSubject']>>
       ) => {
         const result = await runtime.readTerminalSubject!(...args);
-        if (result)
-          stages?.push({
-            stage: 'terminal',
-            slots: args[0].pageSize!,
-            snapshot: 'terminal',
-            filter: args[0].filterDocument,
-            candidates: result.hits.length,
-            status: 'exhausted',
-          });
-        return result;
+        if (!result || !stages) return result;
+        const trace: ReadStage = {
+          stage: 'terminal',
+          slots: args[0].pageSize!,
+          snapshot: 'terminal',
+          filter: args[0].filterDocument,
+          candidates: result.hits.length,
+          status: 'exhausted',
+        };
+        stages.push(trace);
+        return {
+          ...result,
+          async finish() {
+            try {
+              const accepted = await result.finish();
+              if (!accepted) {
+                trace.status = 'final-refused';
+                trace.refusal = refusal(args[1].deadline);
+              }
+              return accepted;
+            } catch (error) {
+              trace.status = 'final-error';
+              trace.refusal = refusal(args[1].deadline, error);
+              throw error;
+            }
+          },
+        };
       },
     }),
     async bindRequest(...args) {
@@ -197,6 +229,7 @@ export function observeComposedReads(runtime: DefaultPublicFilterRuntime): Defau
       trace.inputKeys = capture.cost.inputKeys;
       trace.frontierWrites = capture.cost.frontierWrites;
       if (capture.status === 'preparing') {
+        trace.candidates = capture.cost.candidates;
         trace.job = capture.repair.job;
         trace.repair = capture.repair;
       }
@@ -240,6 +273,10 @@ export function observeComposedReads(runtime: DefaultPublicFilterRuntime): Defau
             trace.status = 'consumed';
           },
           failure(error) {
+            if (stages) {
+              trace.refusal ??= refusal(context.deadline, error);
+              trace.atRefusal ??= { ...(read.cost ?? capture.cost) };
+            }
             const result = page.failure(error);
             trace.reason ??= result.reason;
             return result;

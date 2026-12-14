@@ -141,7 +141,7 @@ test('overflow disclosure rechecks complete boolean filters including negation b
   }
 });
 
-test('qualified overflow clauses reject before probing even under AND, OR and NOT', async () => {
+test('qualified overflow uses a complete same-statement probe even under AND, OR and NOT', async () => {
   const { fake, source, calls } = fixture();
   const split = book(1);
   split.statements.push(
@@ -164,17 +164,21 @@ test('qualified overflow clauses reject before probing even under AND, OR and NO
     { or: [type, qualified] },
     value([target], [language, { ...role, in: [...role.in, ...role.in] }]),
   ];
-  for (const filter of filters) {
+  const expected = [[together.id], [split.id], [together.id], [split.id, together.id], [together.id]];
+  for (const [index, filter] of filters.entries()) {
     const { clauses, names } = named(filter);
-    await expect(
-      checkHits(
-        source,
-        [split, together].map((s) => hit(s, names)),
-        clauses,
-        { filter },
-      ),
-    ).rejects.toThrow('Qualified relation overflow');
-    expect(calls).toEqual([]);
+    const result = await checkHits(
+      source,
+      [split, together].map((s) => hit(s, names)),
+      clauses,
+      { filter },
+    );
+    expect(result.passed.map(({ subject }) => subject.id)).toEqual(expected[index]!);
+    expect(calls).toHaveLength(index + 1);
+    expect(calls[index]!.probes.map((p) => [p.subject, p.qualifiers?.length])).toEqual([
+      [split.id, 2],
+      [together.id, 2],
+    ]);
   }
 });
 
@@ -275,10 +279,12 @@ test('overflow point probes are anchored, deduplicated, bounded and fail closed'
   );
   expect(result.passed.map(({ subject }) => subject.id)).toEqual([subjects[0]!.id, subjects[0]!.id, foreign.id]);
   expect(result.dropped).toBe(7);
-  expect(reads).toEqual([
+  const homes = [
     { partition: 10, ids: subjects.slice(0, 6).map((s) => s.id) },
     { partition: 18, ids: [foreign.id] },
-  ]);
+  ];
+  // Without a retained anchor port, repeat every home after the foreign reads.
+  expect(reads).toEqual([...homes, ...homes]);
   expect(
     calls
       .map(({ partition, probes }) => ({ partition, subjects: probes.map((p) => p.subject) }))
@@ -366,7 +372,11 @@ test('overflow batches exceed 256 only across calls and share bounded concurrenc
     { filter, concurrency: 3 },
   );
   expect(result.passed.map(({ subject }) => subject.id)).toEqual(subjects.map((s) => s.id));
-  expect(reads).toHaveLength(8);
+  expect(reads).toHaveLength(16);
+  expect(reads.slice(8).toSorted(byHome)).toEqual(reads.slice(0, 8).toSorted(byHome));
+  function byHome(left: { partition: number }, right: { partition: number }) {
+    return left.partition - right.partition;
+  }
   expect(calls).toHaveLength(16);
   for (let partition = 1; partition <= 8; partition++) {
     expect(calls.filter((call) => call.partition === partition).map((call) => call.probes.length)).toEqual([
@@ -402,7 +412,7 @@ test('fixed truncated snapshots keep exact disclosure read and probe counts cons
       probes: calls.flatMap((c) => c.probes).length,
     });
   }
-  expect(counts).toEqual(Array.from({ length: 3 }, () => ({ reads: 1, batches: [256, 64], probes: 320 })));
+  expect(counts).toEqual(Array.from({ length: 3 }, () => ({ reads: 2, batches: [256, 64], probes: 320 })));
 });
 
 test('257 same-home candidates keep bounded reads, reject accounting, Boolean probes and stable duplicates', async () => {
@@ -423,7 +433,8 @@ test('257 same-home candidates keep bounded reads, reject accounting, Boolean pr
     subjects[0]!.id,
   ]);
   expect(result.dropped).toBe(1);
-  expect(reads.map((read) => read.ids.length)).toEqual([256, 1]);
+  expect(reads.map((read) => read.ids.length)).toEqual([256, 1, 256, 1]);
+  expect(reads.slice(2)).toEqual(reads.slice(0, 2));
   expect(calls.map((call) => call.probes.length)).toEqual([256]);
   expect(calls[0]!.probes.map((probe) => probe.subject)).toEqual(subjects.filter((_, i) => i !== 255).map((s) => s.id));
 });

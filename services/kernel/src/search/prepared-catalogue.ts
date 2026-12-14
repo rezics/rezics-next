@@ -1,11 +1,11 @@
-import { walkFilter } from '@rezics/filter';
+import type { FilterDocument } from '@rezics/filter';
 import { routeOf } from '../route/route.ts';
 import type { PublicCanonicalCaptureInput } from './public-filter-consumer-contract.ts';
 import type { SearchHit } from './query.ts';
 import type { SubjectSource } from './source.ts';
 
-/** The published parent supplies the whole dependency cut. Only a positive, ordinary
- * catalogue conjunction can use the batched identity path for its raw owner rows. */
+/** A published parent supplies the dependency cut. Batch raw identities only when
+ * every alternative has a type bound and a positive literal tag is mandatory. */
 export function preparedCataloguePlan(plan: PublicCanonicalCaptureInput) {
   if (
     'purpose' in plan ||
@@ -16,27 +16,41 @@ export function preparedCataloguePlan(plan: PublicCanonicalCaptureInput) {
     !plan.filterDocument
   )
     return;
-  let type: string | undefined;
   let keyword: string | undefined;
-
-  for (const node of walkFilter(plan.filterDocument)) {
-    if ('and' in node) continue;
-    if ('type' in node) {
-      if (node.type.in.length !== 1 || (type && node.type.in[0] !== type)) return;
-      type = node.type.in[0];
-      continue;
+  let supported = true;
+  let onlyBooks = true;
+  let branching = false;
+  function typed(node: FilterDocument, mandatory: boolean): boolean {
+    // Inspect every branch, including negatives. Only an uninterrupted AND path
+    // can nominate a tag for pruning. A NOT cannot supply a positive type bound.
+    if ('and' in node) return node.and.map((child) => typed(child, mandatory)).some(Boolean);
+    if ('or' in node) {
+      branching = true;
+      return node.or.map((child) => typed(child, false)).every(Boolean);
     }
-    if (!('statement' in node) || node.statement.qualifiers) return;
-
+    if ('not' in node) {
+      branching = true;
+      typed(node.not, false);
+      return false;
+    }
+    if ('type' in node) {
+      if (node.type.in.some((type) => type !== 'schema:Book')) onlyBooks = false;
+      return node.type.in.length > 0;
+    }
+    if (!('statement' in node) || node.statement.qualifiers) {
+      supported = false;
+      return false;
+    }
     const leaf = node.statement;
     if ('in' in leaf) {
-      if (leaf.inverse || leaf.concept) return;
-      if (leaf.property === 'schema:keywords' && leaf.in.length === 1 && routeOf(leaf.in[0]!) !== null)
+      if (leaf.inverse || leaf.concept) supported = false;
+      if (mandatory && leaf.property === 'schema:keywords' && leaf.in.length === 1 && routeOf(leaf.in[0]!) !== null)
         keyword ??= leaf.in[0];
     }
+    return false;
   }
-  if (!type || !keyword) return;
-  return { slots: plan.pageSize, keyword: type === 'schema:Book' ? keyword : undefined };
+  if (!typed(plan.filterDocument, true) || !supported || !keyword) return;
+  return { slots: plan.pageSize, keyword: onlyBooks ? keyword : undefined, branching };
 }
 
 /** A positive tag is necessary even when the filter contains a second tag or a range.

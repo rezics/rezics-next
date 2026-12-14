@@ -74,7 +74,7 @@ test('current raised or removed spoiler evidence retires a stale hit and stays u
           property: probe.property,
           values: [probe.value],
           ...(probe.qualifiers ? { qualifiers: probe.qualifiers } : {}),
-        })
+        }) === true
           ? true
           : 'not_proven',
       ),

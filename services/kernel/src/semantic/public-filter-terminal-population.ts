@@ -15,16 +15,42 @@ import type { PublicFilterDependencyKey } from './public-filter-source-contract.
 // proving its entire privacy interval, command and physical writer on both reads.
 // The withdrawn key must be absent from all raw hits, including those rejected by a live predicate.
 // This read never advances or discharges the publication's catalogue ACK.
-const bookWithdrawal = `, dirty AS MATERIALIZED (
+// A keyword FINAL can straddle the worker's ACK. Reopen just the original home
+// when the dirty set has become empty. The receipt must describe the same
+// moderation event and visible delete that START observed, including its token.
+const acknowledgedHome = `
+    UNION ALL
+    SELECT h.* FROM input i CROSS JOIN population p
+    JOIN search.generation_publication j ON (j.partition_no,j.job)=(0,p.job)
+      AND j.subscription_protocol=0 AND j.ack_protocol=0
+    JOIN search.public_filter_coverage_home h ON (h.partition_no,h.registration,h.source_home)=
+      (0,p.registration,i.opening_home) AND NOT h.behind AND h.acknowledged_position=h.relevant_position
+      AND (h.acknowledged_observation,h.acknowledged_execution)=(j.observation,j.execution)
+    WHERE i.opening_home IS NOT NULL AND NOT EXISTS (SELECT FROM dirty)`;
+
+const acknowledgedDelete = ` OR (NOT h.behind AND h.source_home=i.opening_home AND EXISTS (
+    SELECT FROM semantic.catalogue_withdrawal a
+    JOIN semantic.catalogue_target t ON t.fingerprint=a.target_hash AND t.claimed_by=a.bootstrap AND NOT t.referenced
+    WHERE (a.bootstrap,a.home,a.epoch,a.through_position,a.change_generation,a.reduction)=
+      (p.bootstrap,h.source_home,h.source_epoch,h.acknowledged_position,h.last_change_generation,l.transaction_id)
+      AND a.target_hash=sha256(uuid_send(s.subject_id))
+      AND (a.delete_token,a.source_position,a.visible_transaction,a.visible_position)=
+        (w.catalogue_delete_token,w.source_position,w.visible_transaction_id,w.visible_position)
+  ))`;
+
+const bookWithdrawal = (keyword: boolean) => `, dirty AS MATERIALIZED (
   SELECT h.* FROM population p
   CROSS JOIN LATERAL semantic.public_filter_effective_homes(p.registration,p.bootstrap,NULL,2) h
 ), withdrawal AS MATERIALIZED (
   SELECT NULL::jsonb AS proof, true AS settled WHERE NOT EXISTS (SELECT FROM dirty)
+    ${keyword ? 'AND (SELECT opening_home FROM input) IS NULL' : ''}
   UNION ALL
   SELECT jsonb_build_array(h.source_home,h.source_epoch,l.position,s.route,s.subject_id,
-    s.visibility,s.security_revision,b.position,w.source_position,w.settled_transaction_id,w.settled_position),
+    s.visibility,s.security_revision,b.position,w.source_position,w.settled_transaction_id,w.settled_position
+    ${keyword ? ',l.transaction_id,h.last_change_generation,h.acknowledged_settlement,w.catalogue_delete_token' : ''}),
     w.source_position IS NOT NULL
-  FROM (SELECT * FROM dirty WHERE (SELECT count(*) FROM dirty)=1 LIMIT 1) h
+  FROM (SELECT * FROM dirty WHERE (SELECT count(*) FROM dirty)=1
+    ${keyword ? acknowledgedHome : ''}) h
   CROSS JOIN population p CROSS JOIN input i
   JOIN LATERAL search.public_filter_original_home(0,p.registration,p.bootstrap,h.source_home) base ON true
   JOIN core.partition owner ON owner.partition_no=h.source_home AND owner.write_state='active'
@@ -44,7 +70,7 @@ const bookWithdrawal = `, dirty AS MATERIALIZED (
     AND w.incarnation=i.incarnation AND w.owner_epoch=h.source_epoch AND w.writer_token IS NULL
     AND w.closed_job IS NULL AND w.dispatch_state='settled' AND w.source_position>=b.position
     AND w.visible_transaction_id=w.settled_transaction_id AND w.visible_position=w.settled_position
-  WHERE h.acknowledged_position=base.source_position
+  WHERE (h.acknowledged_position=base.source_position${keyword ? acknowledgedDelete : ''})
     AND h.relevant_position=base.source_position+1 AND s.subject_id<>ALL(i.ids)
     AND semantic.public_filter_book_withdrawal_covers(h::search.public_filter_coverage_home,p.bootstrap,
       jsonb_build_array(jsonb_build_object('home',l.partition_no,'epoch',l.owner_epoch,'position',l.position::text)))
@@ -56,7 +82,8 @@ const bookWithdrawal = `, dirty AS MATERIALIZED (
  * ranges and its actual original and canonical keys, even when the engine returned no keys. */
 const populationSql = (books: boolean, keyword = false) => `/* semantic.terminal-population */
 WITH input AS (SELECT $1::text AS target,$2::text AS incarnation,$3::text AS digest,$4::text AS route_digest,
-  $5::text[] AS required,$6::text[] AS catalogue_text,$7::uuid[] AS ids,$8::bigint AS since),
+  $5::text[] AS required,$6::text[] AS catalogue_text,$7::uuid[] AS ids,$8::bigint AS since
+  ${keyword ? ',$9::integer AS opening_home' : ''}),
 publication AS MATERIALIZED (
   SELECT j.job,d.read_definition,d.source_id,d.configuration,d.release_digest
   FROM input i JOIN search.generation_publication j ON j.partition_no=0 AND j.physical_target=i.target
@@ -84,11 +111,19 @@ publication AS MATERIALIZED (
 ), original AS MATERIALIZED (
   SELECT h.source_home,h.source_epoch,h.source_position FROM population p
   CROSS JOIN LATERAL search.public_filter_original_homes(0,p.registration,p.bootstrap,ARRAY(SELECT DISTINCT home FROM keys)) h
-)${books ? bookWithdrawal : ''}
+)${books ? bookWithdrawal(keyword) : ''}
 SELECT p.job,p.bootstrap,p.registration,p.generation::text,p.covered_generation::text,p.coverage_root,p.source_id,
   p.configuration,p.owner_epoch,p.release_head,identity.structural AS identity_history
   ${books ? ', withdrawal.proof::text' : ''}
-  ${keyword ? ', (NOT withdrawal.settled OR EXISTS (SELECT 1 FROM semantic.public_filter_privacy_pending WHERE live AND input_key=ANY(p.pending_keys))) AS pending, EXISTS (SELECT FROM semantic.catalogue_withdrawal d WHERE d.bootstrap=p.bootstrap) AS repaired' : ''}
+  ${
+    keyword
+      ? `, (withdrawal.proof->>0)::integer AS withdrawal_home,
+    (NOT withdrawal.settled OR EXISTS (SELECT 1 FROM semantic.public_filter_privacy_pending
+      WHERE live AND input_key=ANY(p.pending_keys))) AS pending,
+    (withdrawal.proof IS NULL AND EXISTS (
+      SELECT FROM semantic.catalogue_withdrawal d WHERE d.bootstrap=p.bootstrap)) AS repaired`
+      : ''
+  }
 FROM population p CROSS JOIN input i CROSS JOIN (${identityStructuralHistorySql}) identity
   ${books ? 'CROSS JOIN withdrawal' : ''}
 WHERE (SELECT count(*) FROM population)=1
@@ -191,22 +226,28 @@ async function beginPopulation(
     publicFilterCoverageKeys(scope.dependencies),
     PUBLIC_FILTER_CATALOGUE_TEXT_KEYS,
   ];
-  async function read(ids: readonly string[], since: string | null) {
+  async function read(ids: readonly string[], since: string | null, openingHome: number | null = null) {
     if (Date.now() >= scope.deadline) return;
     const keyword = scope.keyword;
     if (keyword && currentReadSnapshot(pool)) return;
     const keys = keyword ? [...new Set([...ids, keyword.id])] : ids;
     const query = (client: PoolClient) =>
-      client.query<{ generation: string; proof?: string | null; pending?: boolean; repaired?: boolean }>({
+      client.query<{
+        generation: string;
+        proof?: string | null;
+        withdrawal_home?: number | null;
+        pending?: boolean;
+        repaired?: boolean;
+      }>({
         name: keyword
-          ? 'semantic_terminal_keyword_population_v2'
+          ? 'semantic_terminal_keyword_population_v3'
           : allowBookWithdrawal
-            ? 'semantic_terminal_book_population_v2'
+            ? 'semantic_terminal_book_population_v3'
             : scope.purpose === 'suggest'
-              ? 'semantic_terminal_suggestion_population_v1'
-              : 'semantic_terminal_population_v1',
+              ? 'semantic_terminal_suggestion_population_v2'
+              : 'semantic_terminal_population_v2',
         text: keyword ? keywordPopulation : allowBookWithdrawal ? books : terminal,
-        values: [...parameters, keys, since],
+        values: [...parameters, keys, since, ...(keyword ? [openingHome] : [])],
       });
     if (keyword)
       return withReadTransaction(
@@ -230,5 +271,5 @@ async function beginPopulation(
   return async (ids: readonly string[]) =>
     ids.length <= 200 &&
     (!originals || isDeepStrictEqual(ids, originals)) &&
-    isDeepStrictEqual(original, await read([...new Set(ids)], original.generation));
+    isDeepStrictEqual(original, await read([...new Set(ids)], original.generation, original.withdrawal_home));
 }

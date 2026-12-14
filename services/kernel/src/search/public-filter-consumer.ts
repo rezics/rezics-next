@@ -438,7 +438,7 @@ export const measurePublicFilterIteratorSteps = iteratorSteps;
 
 type OrdinaryPlan = SearchPlan & { sort: 'relevance' | 'name' | 'id' | 'collections' };
 type OrdinaryCapture = OrdinaryPlan &
-  Pick<Partial<PublicFilterConsumerCaptureInput>, 'bookTypeList' | 'filterDocument' | 'text'>;
+  Pick<Partial<PublicFilterConsumerCaptureInput>, 'bookTypeList' | 'filterDocument' | 'text' | 'pageSize'>;
 
 function isNameOrderedTypeCapture(
   plan: Pick<SearchPlan, 'sort' | 'query' | 'boost' | 'overflowProperties'> &
@@ -511,7 +511,14 @@ export async function queryPublicFilterConsumerPit(
   const hasOverflow = (plan.overflowProperties?.length ?? 0) > 0;
   const book = plan.bookTypeList === true;
   const boundedPage = book || isNameOrderedTypeCapture(plan);
-  const profile = !boundedPage || !servingPage;
+  // Large Boolean profiles repeat the whole query tree per shard and refill.
+  // The diagnostic transport can price that execution on the same PIT while
+  // comparing every serving field, including overflow counts and the next PIT.
+  const cataloguePage =
+    servingPage &&
+    plan.filterDocument &&
+    preparedCataloguePlan({ ...plan, filterDocument: plan.filterDocument, text: plan.text })?.branching;
+  const profile = !servingPage || (!boundedPage && !cataloguePage);
   const filter =
     plan.filter ??
     (plan.filterDocument && compileFilter(plan.filterDocument, { prefix: 'f', relationOverflow: true }).query);
@@ -558,9 +565,11 @@ export async function queryPublicFilterConsumerPit(
       timeoutMs: remaining(context),
       query: {
         allow_partial_search_results: false,
-        ...(boundedPage && {
+        ...((boundedPage || cataloguePage) && {
           filter_path:
-            'error,status,timed_out,terminated_early,_shards,pit_id,hits.total,hits.hits' + (profile ? ',profile' : ''),
+            'error,status,timed_out,terminated_early,_shards,pit_id,hits.total,hits.hits' +
+            (hasOverflow ? ',aggregations.overflow' : '') +
+            (profile ? ',profile' : ''),
         }),
       },
     },
@@ -4616,7 +4625,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                             : !config.discoveryTarget &&
                               ('purpose' in canonical ||
                                 rankedBookCapture(canonical) ||
-                                isNameOrderedTypeCapture(canonical)))
+                                isNameOrderedTypeCapture(canonical) ||
+                                preparedCataloguePlan(canonical)?.branching))
                         ? discoveryBookPit
                           ? ('discovery-book-pit' as const)
                           : ('independent-pit' as const)
@@ -5349,16 +5359,15 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           (rankedBookCapture(plan) || isNameOrderedTypeCapture(plan));
         // A clean attached catalogue still checks all current predicates after
         // nomination. Re-read every original/terminal pair, including lookahead.
-        const preparedCatalogue =
+        const attachedCatalogue =
           page !== undefined &&
-          q.snapshot.kind === 'prepared' &&
           work.bootstrap.coveragePublication !== undefined &&
           preparedCataloguePlan(plan) !== undefined;
         const checked = await ownRows(
           raw as SearchResult['hits'],
           m,
           context,
-          preparedCatalogue ||
+          attachedCatalogue ||
             (q.snapshot.kind === 'pit' && (directPage || ('bookTypeList' in plan && plan.bookTypeList === true))),
         );
         rows = checked.rows;

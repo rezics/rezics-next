@@ -423,6 +423,14 @@ The receiver uses the following evidence.
    or restart can find the work again on the existing behind index. A blocked home
    retains its own pending position.
 
+An exhaustive keyword visit that opened on a settled one-step withdrawal can cross this ACK.
+If no home remains behind, FINAL looks up the opening home on the same active publication.
+It requires the original enrollment, observation and execution, the exact acknowledged position
+and generation, and an unreferenced target claimed by this bootstrap. The immutable receipt
+must bind the moderation transaction to the original visible delete token, source position
+and settlement. FINAL repeats the withdrawal proof, including exclusion from every raw hit.
+The receiver generation and all other opening evidence must still match.
+
 On the opt-in catalogue, a successful Subject relay batch containing a hide or takedown
 [wakes the receiver](../search/catalogue-delivery.ts) for the current index. Discovery also checks for
 missed wakes and restart work. The worker retains one timer or one running turn. Each turn

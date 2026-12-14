@@ -78,6 +78,42 @@ export async function withCurrentRelationRelease<T>(
   return after?.digest === before.digest && after.head === before.head ? result : unavailable;
 }
 
+function inverseProbe(probe: RelationFacetProbe): InverseRelationFacetProbe {
+  return {
+    subject: probe.subject,
+    source: probe.value,
+    property: probe.property,
+    ...(probe.qualifiers ? { qualifiers: probe.qualifiers } : {}),
+    ...(probe.spoilerThreshold === undefined ? {} : { spoilerThreshold: probe.spoilerThreshold }),
+  };
+}
+
+function validateInverseProbe(partition: number, probe: InverseRelationFacetProbe) {
+  try {
+    if (
+      !probe ||
+      Object.keys(probe).some(
+        (key) => !['subject', 'source', 'property', 'qualifiers', 'spoilerThreshold'].includes(key),
+      ) ||
+      (probe.spoilerThreshold !== undefined && ![0, 1, 2].includes(probe.spoilerThreshold)) ||
+      subjectPartition(probe.subject) !== partition
+    )
+      throw new TypeError('Invalid inverse relation probe');
+    subjectPartition(probe.source);
+    parseFilter({
+      statement: {
+        property: probe.property,
+        in: [probe.subject],
+        ...(probe.qualifiers === undefined ? {} : { qualifiers: probe.qualifiers }),
+      },
+    });
+  } catch (error) {
+    if (error instanceof FilterError || error instanceof TypeError)
+      throw new TypeError('Invalid inverse relation probe');
+    throw error;
+  }
+}
+
 /**
  * Execute inverse membership through the existing selected-value seek and same-statement matcher.
  * The selected source ids bound work independently of actor degree. No inbound sample, pooled
@@ -90,6 +126,17 @@ export async function matchInverseRelationFacets(
   probes: readonly InverseRelationFacetProbe[],
   observe: () => Promise<CurrentRelationRelease | null>,
 ): Promise<RelationFacetMatch[]> {
+  const results = await matchStableInverseWindow(source, partition, probes, observe);
+  return results ?? probes.map(() => 'not_proven');
+}
+
+/** A retired cut cannot supply an empty context list with a definitive end marker. */
+export async function matchStableInverseWindow(
+  source: SubjectSource,
+  partition: number,
+  probes: readonly InverseRelationFacetProbe[],
+  observe: () => Promise<CurrentRelationRelease | null>,
+): Promise<RelationFacetMatch[] | null> {
   if (
     !Number.isInteger(partition) ||
     partition < 0 ||
@@ -98,44 +145,16 @@ export async function matchInverseRelationFacets(
     probes.length > MAX_RELATION_FACET_PROBES
   )
     throw new TypeError('Invalid inverse relation probe page');
-  for (const probe of probes) {
-    try {
-      if (
-        !probe ||
-        Object.keys(probe).some(
-          (key) => !['subject', 'source', 'property', 'qualifiers', 'spoilerThreshold'].includes(key),
-        ) ||
-        (probe.spoilerThreshold !== undefined && ![0, 1, 2].includes(probe.spoilerThreshold)) ||
-        subjectPartition(probe.subject) !== partition
-      )
-        throw new TypeError('Invalid inverse relation probe');
-      subjectPartition(probe.source);
-      parseFilter({
-        statement: {
-          property: probe.property,
-          in: [probe.subject],
-          ...(probe.qualifiers === undefined ? {} : { qualifiers: probe.qualifiers }),
-        },
-      });
-    } catch (error) {
-      if (error instanceof FilterError || error instanceof TypeError)
-        throw new TypeError('Invalid inverse relation probe');
-      throw error;
-    }
-  }
+  for (const probe of probes) validateInverseProbe(partition, probe);
   if (!probes.length) return [];
-  return withCurrentRelationRelease(
-    observe,
-    () => matchInverseWindow(source, partition, probes),
-    probes.map(() => 'not_proven' as const),
-  );
+  return withCurrentRelationRelease(observe, () => matchInverseWindow(source, partition, probes), null);
 }
 
 async function matchInverseWindow(
   source: SubjectSource,
   partition: number,
   probes: readonly InverseRelationFacetProbe[],
-): Promise<RelationFacetMatch[]> {
+): Promise<RelationFacetMatch[] | null> {
   if (!source.matchRelationFacets) return probes.map(() => 'not_proven');
   const ids = [...new Set(probes.map((probe) => probe.subject))];
   const before = await source.read(partition, ids);
@@ -190,13 +209,14 @@ async function matchInverseWindow(
       const subject = current.get(probe.subject);
       if (
         before.position !== after.position ||
+        (before.epoch !== undefined && before.epoch !== after.epoch) ||
         !subject ||
         subject.visibility !== 'visible' ||
         subject.redirect !== null ||
         subject.type !== previous.type ||
         subject.securityRevision !== previous.securityRevision
       )
-        results[index] = 'not_proven';
+        return null;
     }
   }
   return results;
@@ -294,6 +314,9 @@ export async function checkHits<NativeHit extends Hit>(
   let relationRejected = false;
   let sourceChanged = false;
   let textRejected = false;
+  const operands = plan?.leaves.map((clause) =>
+    clause.facet === 'statement' && 'values' in clause ? sortedValues(clause.values) : undefined,
+  );
   const hints = new Map<string, number>();
   if (plan) {
     for (const [name, clause] of clauses) {
@@ -372,7 +395,7 @@ export async function checkHits<NativeHit extends Hit>(
   const openings = new Map<number, { epoch: number; position: bigint }>();
   let anchorPositions = options?.bookSourcePositions;
   const dispatches: (() => Promise<void>)[] = [];
-  let dispatchSource = source;
+  let retained: RetainedRelationFacetPage | undefined;
   let next = 0;
   async function worker(): Promise<void> {
     while (!lifetime.stopped) {
@@ -382,6 +405,7 @@ export async function checkHits<NativeHit extends Hit>(
       const ids = [...group.ids];
       const subjects = new Map<string, IndexedSubject>();
       const positions = new Map<string, bigint>();
+      const epochs = hasInverse ? new Map<string, number>() : undefined;
       for (let offset = 0; offset < ids.length; offset += REQUEST_SOURCE_KEYS) {
         if (lifetime.stopped) return;
         const chunk = ids.slice(offset, offset + REQUEST_SOURCE_KEYS);
@@ -398,10 +422,13 @@ export async function checkHits<NativeHit extends Hit>(
             })
           )
             openings.set(partition, { epoch: snapshot.epoch, position: snapshot.position });
-          return { position: snapshot.position, subjects };
+          return { position: snapshot.position, epoch: snapshot.epoch, subjects };
         });
         if (!read.ok) return;
-        for (const id of chunk) positions.set(id, read.value.position);
+        for (const id of chunk) {
+          positions.set(id, read.value.position);
+          if (read.value.epoch !== undefined) epochs?.set(id, read.value.epoch);
+        }
         for (const [id, subject] of read.value.subjects) subjects.set(id, subject);
       }
       const points = new Map<string, Point>();
@@ -485,7 +512,7 @@ export async function checkHits<NativeHit extends Hit>(
                   : holdsCurrentStatements(subject.statements, clause);
               continue;
             }
-            values[leaf] = sortedValues(clause.values).map((value) => {
+            values[leaf] = operands![leaf]!.map((value) => {
               const probe: RelationFacetProbe = {
                 subject: subject.id,
                 property: clause.property,
@@ -503,6 +530,7 @@ export async function checkHits<NativeHit extends Hit>(
               const key = JSON.stringify([inverse === true, probe]);
               let point = points.get(key);
               if (!point) {
+                if (inverse && source.prepareRelationFacets) validateInverseProbe(partition, inverseProbe(probe));
                 point = { probe, ...(inverse ? { inverse: true } : {}) };
                 points.set(key, point);
               }
@@ -597,51 +625,43 @@ export async function checkHits<NativeHit extends Hit>(
       const pending = [...points.values()];
       pagePoints.push(...pending);
       dispatches.push(async () => {
-        for (const inverse of [false, true]) {
-          const selected = pending.filter((point) => !!point.inverse === inverse);
-          for (let offset = 0; offset < selected.length; offset += MAX_RELATION_FACET_PROBES) {
-            if (lifetime.stopped) return;
-            const batch = selected.slice(offset, offset + MAX_RELATION_FACET_PROBES);
-            const probe = await lifetime.start(() => {
-              if (inverse) {
-                if (!options?.observeRelationRelease)
-                  throw new Error('Inverse disclosure requires a runtime release observer');
-                return matchInverseRelationFacets(
-                  dispatchSource,
+        if (!retained)
+          for (const inverse of [false, true]) {
+            const selected = pending.filter((point) => !!point.inverse === inverse);
+            for (let offset = 0; offset < selected.length; offset += MAX_RELATION_FACET_PROBES) {
+              if (lifetime.stopped) return;
+              const batch = selected.slice(offset, offset + MAX_RELATION_FACET_PROBES);
+              const probe = await lifetime.start(() => {
+                if (inverse) {
+                  if (!options?.observeRelationRelease)
+                    throw new Error('Inverse disclosure requires a runtime release observer');
+                  return matchInverseRelationFacets(
+                    source,
+                    partition,
+                    batch.map(({ probe }) => inverseProbe(probe)),
+                    options.observeRelationRelease,
+                  );
+                }
+                if (!source.matchRelationFacets) throw new Error('Relation disclosure requires relation facet probes');
+                return source.matchRelationFacets(
                   partition,
-                  batch.map(({ probe }) => ({
-                    subject: probe.subject,
-                    source: probe.value,
-                    property: probe.property,
-                    ...(probe.qualifiers ? { qualifiers: probe.qualifiers } : {}),
-                    ...(probe.spoilerThreshold === undefined ? {} : { spoilerThreshold: probe.spoilerThreshold }),
-                  })),
-                  options.observeRelationRelease,
+                  batch.map((point) => point.probe),
                 );
-              }
-              if (!dispatchSource.matchRelationFacets)
-                throw new Error('Relation disclosure requires relation facet probes');
-              return dispatchSource.matchRelationFacets(
-                partition,
-                batch.map((point) => point.probe),
-              );
-            });
-            if (!probe.ok) return;
-            const results = probe.value;
-            if (!Array.isArray(results) || results.length !== batch.length)
-              throw new Error('Malformed relation facet probe results');
-            for (const [index, point] of batch.entries()) {
-              const result = results[index];
-              if (!Object.hasOwn(results, index) || (result !== true && result !== false && result !== 'not_proven'))
+              });
+              if (!probe.ok) return;
+              const results = probe.value;
+              if (!Array.isArray(results) || results.length !== batch.length)
                 throw new Error('Malformed relation facet probe results');
-              point.result = result;
+              for (const [index, point] of batch.entries()) {
+                const result = results[index];
+                if (!Object.hasOwn(results, index) || (result !== true && result !== false && result !== 'not_proven'))
+                  throw new Error('Malformed relation facet probe results');
+                point.result = result;
+              }
             }
           }
-        }
         const outcomesBySubject = new Map<string, { match: RelationFacetMatch; relationRejected: boolean }>();
-        for (const { subject } of eligible) {
-          outcomesBySubject.set(subject.id, await evaluations.get(subject.id)!());
-        }
+        for (const [id, evaluate] of evaluations) outcomesBySubject.set(id, await evaluate());
         // Reanchor identity, disclosure and facts after retained concept membership work.
         const retired = new Set<string>();
         if (pagePoints.length || (recheckBookAnchors && !bookCandidateAnchorsRetained) || options?.conceptFilter) {
@@ -653,12 +673,13 @@ export async function checkHits<NativeHit extends Hit>(
               const snapshot = await source.read(partition, chunk);
               return {
                 position: snapshot.position,
+                ...(snapshot.epoch === undefined ? {} : { epoch: snapshot.epoch }),
                 subjects: validateRequestSourceSnapshot(snapshot, partition, chunk),
               };
             });
             if (!read.ok) return;
             const closing = relationAnchors.get(partition);
-            const opening = closing ? anchorPositions?.get(partition) : undefined;
+            const opening = closing && !hasInverse ? anchorPositions?.get(partition) : undefined;
             // A pending locator is never a completed delivery. A prepared catalogue
             // can instead take one full, fresh observation at the closing position.
             // Every subject, including the rejected rows, must still agree. The
@@ -689,6 +710,7 @@ export async function checkHits<NativeHit extends Hit>(
               const after = read.value.subjects.get(id);
               if (
                 (!observedAgain && !matchesSourceAnchorPosition(read.value, positions.get(id), opening)) ||
+                (epochs?.has(id) && epochs.get(id) !== read.value.epoch) ||
                 after?.visibility !== before?.visibility ||
                 after?.redirect !== before?.redirect ||
                 after?.type !== before?.type ||
@@ -745,11 +767,21 @@ export async function checkHits<NativeHit extends Hit>(
       throw new Error('Malformed Book keyword results');
     for (const [index, id] of bookIds.entries()) bookMatches.set(id, bookPage.matches[index]!);
   }
-  let retained: RetainedRelationFacetPage | undefined;
   if (source.prepareRelationFacets && pagePoints.length) {
-    const forward = pagePoints.map(({ probe, inverse }) =>
-      inverse ? { ...probe, subject: probe.value, value: probe.subject } : probe,
-    );
+    // The opening candidate reads and the closing home checks enclose this entire
+    // witness set. Share only identical physical tuples. Direction still controls
+    // what a negative can prove in the original Boolean expression.
+    const forward: RelationFacetProbe[] = [];
+    const byTuple = hasInverse ? new Map<string, number>() : undefined;
+    const indices = pagePoints.map(({ probe, inverse }) => {
+      const tuple = inverse ? { ...probe, subject: probe.value, value: probe.subject } : probe;
+      if (!byTuple) return forward.push(tuple) - 1;
+      const key = JSON.stringify(tuple);
+      const existing = byTuple.get(key);
+      if (existing !== undefined) return existing;
+      byTuple.set(key, forward.length);
+      return forward.push(tuple) - 1;
+    });
     retained = await source.prepareRelationFacets(forward);
     const values = await retained.match();
     if (
@@ -759,14 +791,10 @@ export async function checkHits<NativeHit extends Hit>(
       values.some((value) => value !== true && value !== false && value !== 'not_proven')
     )
       throw new Error('Malformed relation facet probe results');
-    const evidence = new Map(forward.map((probe, index) => [JSON.stringify(probe), values[index]!]));
-    dispatchSource = {
-      read: source.read.bind(source),
-      count: source.count.bind(source),
-      async matchRelationFacets(_, probes) {
-        return probes.map((probe) => evidence.get(JSON.stringify(probe)) ?? 'not_proven');
-      },
-    };
+    for (const [index, point] of pagePoints.entries()) {
+      const value = values[indices[index]!]!;
+      point.result = point.inverse && value !== true ? 'not_proven' : value;
+    }
   }
   bookCandidateAnchorsRetained = Boolean(
     options?.retainBookKeywordClose &&
@@ -784,10 +812,10 @@ export async function checkHits<NativeHit extends Hit>(
     ((recheckBookAnchors && !bookCandidateAnchorsRetained) || retained) &&
     source.readAnchors &&
     !options?.conceptFilter &&
-    !hasInverse &&
     termIds.length <= REQUEST_SOURCE_KEYS
   ) {
-    if (!anchorPositions && openings.size === groups.size) anchorPositions = openings;
+    if (hasInverse) anchorPositions = undefined;
+    else if (!anchorPositions && openings.size === groups.size) anchorPositions = openings;
     const current = await source.readAnchors(termIds, options?.candidateTermsDeadline, anchorPositions);
     if (current.size !== groups.size) throw new Error('Incomplete relation candidate anchors');
     for (const [partition, group] of groups) {

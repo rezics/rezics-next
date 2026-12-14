@@ -1579,7 +1579,11 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
               count: (partition) => source.count(partition),
               ...(directKeyword &&
                 source.prepareBookKeywords && { prepareBookKeywords: source.prepareBookKeywords.bind(source) }),
-              ...((directKeyword || taggedCatalogue) &&
+              ...((directKeyword ||
+                taggedCatalogue ||
+                compiledFilter?.leaves.some(
+                  (leaf) => leaf.facet === 'statement' && 'inverse' in leaf && leaf.inverse,
+                )) &&
                 source.readAnchors && { readAnchors: source.readAnchors.bind(source) }),
               ...(source.prepareRelationFacets
                 ? { prepareRelationFacets: source.prepareRelationFacets.bind(source) }
@@ -1659,7 +1663,9 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
           disclosure.checkHits(disclosureSource, hits, clauses, {
             ...(directKeyword && { includeOutcomes: true, allowDefiniteRelationNonmatches: true }),
             ...(completeKeywords && { requireLiveKeyword: true }),
-            ...(taggedCatalogue && { requireStablePage: true }),
+            // Both terminal checks and retained pages can span an unrelated home advance.
+            // Prove every original again at the closing cut, including any live predicate rejects.
+            ...((taggedCatalogue || directKeyword) && { requireStablePage: true }),
             ...((rankTypes || text || (admitted && 'type' in admitted)) &&
             !hitOptions.properties &&
             !preparedScope &&
@@ -1988,7 +1994,11 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
           } else {
             // A name-ordered type list already has its predicate and order in the
             // physical index. Its first page need not materialize the whole type.
-            const boundedOrder = indexedTypeList && (await hasNameOrder());
+            // A union can fill a raw preparation segment before we can prove its end.
+            // Walk the retained ID order with the ordinary PIT allowance. Keep every
+            // rejected ordinal and the original predicate through continuation.
+            const boundedOrder =
+              (taggedCatalogue && taggedCatalogue.branching) || (indexedTypeList && (await hasNameOrder()));
             const boundedRelevance =
               !readContext?.savedCollection &&
               !preparedScope &&

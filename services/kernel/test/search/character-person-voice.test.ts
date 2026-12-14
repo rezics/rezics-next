@@ -54,7 +54,7 @@ test('each repeated voice credit needs its own current permitted appearance at t
         property: p.property,
         values: [p.value],
         ...(p.qualifiers ? { qualifiers: p.qualifiers } : {}),
-      })
+      }) === true
         ? true
         : ('not_proven' as const),
     );

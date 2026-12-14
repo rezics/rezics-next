@@ -21,14 +21,27 @@ test('a prepared Book conjunction removes only revalidated absences and keeps ra
   const group = { statement: { property: 'schema:keywords', in: [Bun.randomUUIDv7()] } };
   const plan = { sort: 'id', size: 5, pageSize: 2, text: undefined } as const;
   const filterDocument = { and: [{ and: [type, required] }, group] };
-  expect(preparedCataloguePlan({ ...plan, filterDocument })).toEqual({ slots: 2, keyword });
+  expect(preparedCataloguePlan({ ...plan, filterDocument })).toEqual({ slots: 2, keyword, branching: false });
+  const recipe = { type: { in: ['schema:Recipe'] } };
+  const mixed = { or: [{ and: [type, group] }, recipe] };
+  expect(preparedCataloguePlan({ ...plan, filterDocument: { and: [required, mixed, { not: type }] } })).toEqual({
+    slots: 2,
+    keyword: undefined,
+    branching: true,
+  });
+  for (const unsupported of [
+    { and: [required, { or: [type, { not: recipe }] }] },
+    { and: [type, { not: { not: required } }] },
+    { and: [required, type, { or: [group, { statement: { ...group.statement, inverse: true as const } }] }] },
+  ])
+    expect(preparedCataloguePlan({ ...plan, filterDocument: unsupported })).toBeUndefined();
   expect(preparedCataloguePlan({ ...plan, filterDocument: { and: [type, { not: required }] } })).toBeUndefined();
   expect(
     preparedCataloguePlan({ ...plan, filterDocument: { and: [type, { or: [group, required] }] } }),
   ).toBeUndefined();
   expect(
     preparedCataloguePlan({ ...plan, filterDocument: { and: [{ type: { in: ['schema:Recipe'] } }, group] } }),
-  ).toEqual({ slots: 2, keyword: undefined });
+  ).toEqual({ slots: 2, keyword: undefined, branching: false });
 
   const hits = Array.from({ length: 8 }, () => ({ id: Bun.randomUUIDv7() }));
   const positions = [0, 2, 3, 4, 5, 6, 7];

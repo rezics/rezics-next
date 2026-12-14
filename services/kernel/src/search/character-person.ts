@@ -4,7 +4,7 @@ import { MAX_RELATION_FACET_PROBES, subjectPartition, type IndexedSubject, type 
 import { publicAliases } from './document-names.ts';
 import { chooseTexts } from './disclosure/admission.ts';
 import {
-  matchInverseRelationFacets,
+  matchStableInverseWindow,
   withCurrentRelationRelease,
   type CurrentRelationRelease,
   type InverseRelationFacetProbe,
@@ -111,19 +111,20 @@ export async function projectCharacterPersonContexts(
       const admitted = new Set<string>();
       for (let offset = 0; offset < unique.length; offset += MAX_RELATION_FACET_PROBES) {
         const batch = unique.slice(offset, offset + MAX_RELATION_FACET_PROBES);
-        const states = await matchInverseRelationFacets(
+        const states = await matchStableInverseWindow(
           source,
           subjectPartition(subject.id),
           batch,
           options.observeRelationRelease,
         );
+        if (!states) return null;
         for (const [index, state] of states.entries()) if (state === true) admitted.add(batch[index]!.source);
       }
 
       const ordered = [...admitted].sort();
       const visible: DiscoveryContextSubject[] = [];
       const termIdsByPartition = new Map<number, Set<string>>();
-      const termPositions = new Map<number, bigint>();
+      const termPositions = new Map<number, { position: bigint; epoch: number | undefined }>();
       for (let offset = 0; offset < ordered.length && visible.length <= CHARACTER_PERSON_CONTEXT_LIMIT; offset += 256) {
         const group = ordered.slice(offset, offset + 256);
         const byPartition = new Map<number, string[]>();
@@ -136,9 +137,9 @@ export async function projectCharacterPersonContexts(
         const current = new Map<string, IndexedSubject>();
         for (const [partition, ids] of byPartition) {
           const snapshot = await source.read(partition, ids);
-          const position = termPositions.get(partition);
-          if (position !== undefined && snapshot.position !== position) return null;
-          termPositions.set(partition, snapshot.position);
+          const opening = termPositions.get(partition);
+          if (opening && (snapshot.position !== opening.position || snapshot.epoch !== opening.epoch)) return null;
+          termPositions.set(partition, { position: snapshot.position, epoch: snapshot.epoch });
           const termIds = termIdsByPartition.get(partition) ?? new Set<string>();
           ids.forEach((id) => termIds.add(id));
           termIdsByPartition.set(partition, termIds);
@@ -151,12 +152,13 @@ export async function projectCharacterPersonContexts(
         const stillCurrent = new Set<string>();
         for (let inner = 0; inner < candidateProbes.length; inner += MAX_RELATION_FACET_PROBES) {
           const page = candidateProbes.slice(inner, inner + MAX_RELATION_FACET_PROBES);
-          const rechecked = await matchInverseRelationFacets(
+          const rechecked = await matchStableInverseWindow(
             source,
             subjectPartition(subject.id),
             page,
             options.observeRelationRelease,
           );
+          if (!rechecked) return null;
           for (const [index, state] of rechecked.entries()) if (state === true) stillCurrent.add(page[index]!.source);
         }
         for (const id of candidates) {
@@ -172,7 +174,8 @@ export async function projectCharacterPersonContexts(
         for (let offset = 0; offset < orderedIds.length; offset += 256) {
           const group = orderedIds.slice(offset, offset + 256);
           const snapshot = await source.read(partition, group);
-          if (snapshot.position !== termPositions.get(partition)) return null;
+          const opening = termPositions.get(partition)!;
+          if (snapshot.position !== opening.position || snapshot.epoch !== opening.epoch) return null;
           validateRequestSourceSnapshot(snapshot, partition, group);
         }
       }
