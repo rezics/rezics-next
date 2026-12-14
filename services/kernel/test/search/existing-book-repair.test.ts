@@ -1,6 +1,10 @@
 import { test, expect } from 'bun:test';
 import type { Pool } from 'pg';
 import { createPool } from '../../src/database/pool.ts';
+import { createKernelCreditSearchSource } from '../../src/composition/runtime-defaults.ts';
+import { subjectTarget } from '../../src/semantic/subject.ts';
+import { withScheduledRelay } from '../../src/events/scheduled-checkpoints.ts';
+import { createSubjectIndexer } from '../../src/search/indexer.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { createOpenSearch } from '../../src/search/opensearch.ts';
 import { createSubjectIndex, subjectGenerations, subjectIndexName } from '../../src/search/indices.ts';
@@ -16,6 +20,8 @@ import {
   bookComparisonDigest,
   originalBookPage,
   reopenOriginalBook,
+  reopenOriginalBooks,
+  type BookReopen,
   type ComparedBook,
 } from '../../src/search/existing-book-repair.ts';
 import {
@@ -142,7 +148,8 @@ test('a superseding writer reopens every original obligation before the generati
   const search = createOpenSearch(process.env.OPENSEARCH_URL!);
   const prefix = `compared-renew-${crypto.randomUUID().slice(0, 8)}-`;
   const target = subjectIndexName(prefix, 1);
-  const runtime = createDefaultPublicFilterRuntime({ ...f.config, search, prefix });
+  const creditSearch = createKernelCreditSearchSource(f.db.pool, f.config.routeKey);
+  const runtime = createDefaultPublicFilterRuntime({ ...f.config, search, prefix, creditSearch });
   const context = () => ({ deadline: Date.now() + PUBLIC_PREPARATION_BUDGET_MS });
   try {
     const tag = await f.create('skos:Concept');
@@ -150,17 +157,65 @@ test('a superseding writer reopens every original obligation before the generati
       'schema:keywords': [statement('schema:keywords', tag)],
       'schema:wordCount': [statement('schema:wordCount', { amount: '+100000', unit: '1' })],
     });
+    // A scalar replacement must not mask skipped or unverified neighbours.
+    // Keep four positioned originals and one scheduled reservation in the same execution.
+    const neighbours: string[] = [];
+    for (let i = 0; i < 4; i++)
+      neighbours.push(
+        await f.create('schema:Book', {
+          'schema:keywords': [statement('schema:keywords', tag)],
+          'schema:wordCount': [statement('schema:wordCount', { amount: '+' + String(100001 + i), unit: '1' })],
+        }),
+      );
+    const occupied = new Set(
+      (
+        await f.db.pool.query<{ partition_no: number }>('SELECT partition_no FROM core.partition WHERE position>0')
+      ).rows.map(({ partition_no }) => partition_no),
+    );
+    let key = crypto.randomUUID();
+    for (
+      let remaining = 512;
+      occupied.has(partitionOf(subjectTarget(f.config.routeKey, f.accounts.editor, key).route));
+      remaining--
+    ) {
+      if (!remaining) throw new Error('No fresh original home');
+      key = crypto.randomUUID();
+    }
+    const reserved = await f.create(
+      'schema:Book',
+      {
+        'schema:keywords': [statement('schema:keywords', tag)],
+        'schema:wordCount': [statement('schema:wordCount', { amount: '+100005', unit: '1' })],
+      },
+      key,
+    );
+    const reservedHome = partitionOf(routeOf(reserved)!);
     const home = partitionOf(routeOf(book)!);
     await createSubjectIndex(search, prefix, 1);
-    const writer = createSearchWriterGuard({
+    const options = {
       pool: f.db.pool,
       search,
       index: target,
       consumer: subjectConsumer(prefix, 1),
-      source: createRatedSubjectSource(f.db.pool, f.config.routeKey).source,
+      source: createRatedSubjectSource(f.db.pool, f.config.routeKey, creditSearch).source,
       listing: subjectListingSource(f.db.pool),
+    };
+    const writer = createSearchWriterGuard(options);
+    for (const subject of [tag, book, ...neighbours]) await writer.write(partitionOf(routeOf(subject)!), [subject], 0n);
+    const relay = createSubjectIndexer({
+      ...options,
+      writer: createSearchWriterGuard({ ...options, recoverRelayEnrollment: true }),
     });
-    for (const subject of [tag, book]) await writer.write(partitionOf(routeOf(subject)!), [subject], 0n);
+    expect((await withScheduledRelay(f.db.pool, () => relay.run(reservedHome))).status).toBe('read');
+    const positioned = await f.db.pool.query(
+      `SELECT count(*) FILTER(WHERE reservation_origin IS NULL)::integer AS positioned,
+         count(*) FILTER(WHERE reservation_origin IS NOT NULL AND original_id=$3 AND reservation_position=1
+           AND writer_position=1 AND source_position=1 AND settled_position>writer_position)::integer AS reserved
+       FROM search.identity_writer WHERE physical_target=$1 AND original_id=ANY($2::uuid[]) AND dispatch_state='settled'`,
+      [target, [...neighbours, reserved], reserved],
+    );
+    expect(positioned.rows).toEqual([{ positioned: neighbours.length, reserved: 1 }]);
+    neighbours.push(reserved);
     const started = await runtime.preparePublication(1, context());
     if (started.status !== 'preparing') throw new Error(started.reason);
     const { job } = started;
@@ -196,7 +251,10 @@ test('a superseding writer reopens every original obligation before the generati
       if (result.status === 'preparing' && result.next) next = result.next;
       const observed = await receipts();
       if (!original) {
-        const row = observed.find(({ intent }) => decode<RetainedRepairPage>(intent).comparedBook);
+        const row = observed.find(({ intent }) => {
+          const page = decode<RetainedRepairPage>(intent);
+          return page.comparedBook && page.repairs[0]!.source.subject === book;
+        });
         if (row) {
           expect(row.item).toBe(0);
           expect(decode<ComparedBook>(row.receipt).key).toBe(book);
@@ -226,6 +284,71 @@ test('a superseding writer reopens every original obligation before the generati
         prior = receipt.completion.position;
       }
       expect((await subjectGenerations(search, prefix)).active).toBe(1);
+      // Independent verification shares a committed subject fold, never the
+      // superseded evidence. Different transactions cannot have the same xmin.
+      const groups = await f.db.pool.query<{ n: number }>(
+        `SELECT count(*)::integer AS n FROM search.public_filter_repair_subject
+         WHERE partition_no=0 AND execution=$1 AND subject=ANY($2::uuid[]) AND item=0
+         GROUP BY xmin::text`,
+        [job.job, neighbours],
+      );
+      expect(groups.rows.reduce((n, row) => n + row.n, 0)).toBe(neighbours.length);
+      expect(groups.rows.some(({ n }) => n > 1)).toBeTrue();
+      const distinct: BookReopen[] = observed.flatMap(({ intent, item, receipt }) => {
+        const page = decode<RetainedRepairPage>(intent);
+        const source = page.repairs[0]?.source;
+        return item === 0 && page.comparedBook && source && neighbours.includes(source.subject)
+          ? [{ source, proof: decode<ComparedBook>(receipt) }]
+          : [];
+      });
+      expect(distinct).toHaveLength(neighbours.length);
+      const q = decode<PublicFilterQueriedObservation>(original.queried);
+      const physical = await readPublicFilterRepairPhysicalTarget(f.db.pool, search, target);
+      let lookups = 0;
+      const transport = {
+        ...search,
+        request: (async (...args: Parameters<typeof search.request>) => {
+          lookups++;
+          const response = await search.request<{ hits: { hits: unknown[] } }>(...args);
+          response.body.hits.hits.reverse();
+          return response;
+        }) as typeof search.request,
+      };
+      const reopen = (inputs: BookReopen[]) => reopenOriginalBooks(f.db.pool, transport, q, physical, inputs);
+      expect(await reopen(distinct)).toBeTrue();
+      expect(lookups).toBe(1);
+      const last = distinct.at(-1)!;
+      expect(
+        await reopen([...distinct.slice(0, -1), { ...last, proof: { ...last.proof, body: 'changed' } }]),
+      ).toBeFalse();
+      expect(await reopen([last, last])).toBeFalse();
+      // Change one reservation input at a time in a rolled-back transaction.
+      // The real visible receipt, writer transaction and all physical hits are unchanged.
+      const db = await f.db.admin.connect();
+      try {
+        for (const assignment of [
+          'reservation_origin=gen_random_uuid()',
+          'reservation_revision=pg_current_xact_id()',
+          "reserved_at=reserved_at+interval '1 microsecond'",
+          'reservation_origin=NULL,reservation_position=NULL,reservation_revision=NULL,reserved_at=NULL',
+        ]) {
+          await db.query('BEGIN');
+          try {
+            const updated = await db.query(
+              `UPDATE search.identity_writer SET ${assignment}
+                WHERE (partition_no,physical_target,original_id)=($1,$2,$3) AND reservation_origin IS NOT NULL`,
+              [reservedHome, target, reserved],
+            );
+            expect(updated.rowCount).toBe(1);
+            expect(await reopenOriginalBooks(db, transport, q, physical, distinct)).toBeFalse();
+          } finally {
+            await db.query('ROLLBACK');
+          }
+        }
+      } finally {
+        db.release();
+      }
+      expect(await reopen(distinct)).toBeTrue();
       const binding = createPublicFilterSourceBinding(f.db.pool, f.config.routeKey, f.config.access);
       const request = {
         queried: decode<PublicFilterQueriedObservation>(original.queried),

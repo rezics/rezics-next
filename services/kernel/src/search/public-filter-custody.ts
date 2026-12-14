@@ -21,13 +21,17 @@ import { hasExactPublicFilterMeaning, nativePublicFilterMeaning } from './public
 import { canonicalDiscoveryCatalogue, publicFilterCatalogue } from './discovery-catalogue.ts';
 import { verifyPublicFilterRepairSourcePage, PublicFilterRepairSourceError } from './public-filter-custody-source.ts';
 import {
+  BOOK_COMPARISON_BYTES,
+  BOOK_COMPARISON_LIMIT,
   bookComparisonDigest,
   originalBookPage,
+  originalBookTarget,
   reopenOriginalBook,
+  reopenOriginalBooks,
   type ComparedBook,
 } from './existing-book-repair.ts';
 import { readRepairWinnerCheckpointDigest } from './public-filter-repair-checkpoint.ts';
-import { withNativePublicFilterRepairReadBatch } from './native-bindings.ts';
+import { hasNativePublicFilterRepair, withNativePublicFilterRepairReadBatch } from './native-bindings.ts';
 import repairTransaction from './public-filter-custody-repair-transaction.sql';
 import repairFinish from './public-filter-custody-repair-finish.sql';
 import repairWriters from './public-filter-custody-repair-writers.sql';
@@ -1013,26 +1017,38 @@ export async function readPublicFilterRepairSettlement(
         progress,
       };
     };
-    const verifySource = async (state: RetainedRepairSettlement, page: RetainedRepairPage) => {
+    const verifySource = async (state: RetainedRepairSettlement, pages: readonly RetainedRepairPage[]) => {
       const execution = {
         bootstrap: state.bootstrap,
         queried: q,
         execution: input.execution,
       };
-      const verify = () =>
-        withRequestDeadline(context.deadline, () =>
-          verifyPublicFilterRepairSourcePage(
-            binding,
-            { ...execution, predecessor: page.predecessor },
-            page,
-            context,
-            charge,
-          ),
-        );
-      await (withNativePublicFilterRepairReadBatch?.(binding, execution, context, verify, {
-        ids: page.account ? [page.account.id] : [],
-        charge,
-      }) ?? verify());
+      const verify = async () => {
+        let verified = 0;
+        for (const page of pages) {
+          // Only the original native join can be shared. Every locator and
+          // predecessor still belongs to a fresh owner call, outside our locks.
+          if (verified > 0 && (!room() || capacity().keys < 320)) break;
+          await withRequestDeadline(context.deadline, () =>
+            verifyPublicFilterRepairSourcePage(
+              binding,
+              { ...execution, predecessor: page.predecessor },
+              page,
+              context,
+              charge,
+            ),
+          );
+          verified++;
+        }
+        return verified;
+      };
+      const account = pages[0]!.account;
+      return (
+        withNativePublicFilterRepairReadBatch?.(binding, execution, context, verify, {
+          ids: account ? [account.id] : [],
+          charge,
+        }) ?? verify()
+      );
     };
     const save = async (
       db: Queryable,
@@ -1134,6 +1150,137 @@ export async function readPublicFilterRepairSettlement(
         page.frontier !== (page.complete ? null : page.sourceStep)
       )
         throw new Failure('binding_mismatch');
+    };
+    type Compared = {
+      page: RetainedRepairPage;
+      ordinal: number;
+      proof: ComparedBook;
+      source: ReturnType<typeof comparisonSource>;
+    };
+    const maintenance =
+      allowance?.maintenance &&
+      originalBookTarget(q) &&
+      hasNativePublicFilterRepair?.(binding) &&
+      (subjectPublication || repairBootstrap(q) === initial.covered.observation);
+    // Both scans take a prefix of the original order. A replacement, ordinary
+    // receipt, terminal, oversized row or repeated Subject ends the prefix.
+    // Never skip an effect to fill a batch. The scalar path owns all exceptions.
+    const comparedPrefix = async (
+      db: Queryable,
+      current: Awaited<ReturnType<typeof load>>,
+      cursor?: NonNullable<RepairVerificationProgress['winners']>,
+    ): Promise<Compared[]> => {
+      const remaining = capacity();
+      const limit = Math.min(
+        BOOK_COMPARISON_LIMIT,
+        Math.floor((remaining.keys - 160) / 48),
+        Math.floor((remaining.bytes - 1_500_000) / (256 * 1024)),
+      );
+      if (!maintenance || limit < 2 || !room()) return [];
+      const wanted = cursor
+        ? `SELECT s.page AS ordinal,s.subject::text,s.home,s.item
+        FROM search.public_filter_repair_subject s
+        WHERE (s.partition_no,s.observation,s.execution,s.revision)=($1,$2,$3,$4)
+          AND s.page IS NOT NULL AND (s.home,s.subject)>($5,COALESCE($6::uuid,'00000000-0000-0000-0000-000000000000'))
+        ORDER BY s.home,s.subject LIMIT $7`
+        : `SELECT p.ordinal,NULL::text AS subject,NULL::integer AS home,0 AS item
+        FROM search.public_filter_repair_page p
+        WHERE (p.partition_no,p.observation,p.execution)=($1,$2,$3) AND p.has_repairs AND p.ordinal>$4
+        ORDER BY p.ordinal LIMIT $5`;
+      const { rows } = await db.query<{
+        ordinal: number;
+        subject: string | null;
+        home: number | null;
+        intent: string | null;
+        receipt: string | null;
+      }>(
+        `WITH wanted AS MATERIALIZED (${wanted})
+        SELECT w.ordinal,w.subject,w.home,
+          CASE WHEN octet_length(e.receipt)<=4096 AND octet_length(p.intent)<=65536 THEN p.intent END AS intent,
+          CASE WHEN octet_length(e.receipt)<=4096 THEN e.receipt END AS receipt
+        FROM wanted w
+        LEFT JOIN LATERAL (
+          SELECT ordinal,intent FROM search.public_filter_repair_page
+          WHERE (partition_no,observation,execution,ordinal)=($1,$2,$3,w.ordinal) AND w.item=0 AND has_repairs
+          LIMIT 1
+        ) p ON true
+        LEFT JOIN LATERAL (
+          SELECT receipt FROM search.public_filter_repair_effect
+          WHERE (partition_no,observation,execution,page,item)=($1,$2,$3,p.ordinal,0)
+            AND NOT EXISTS (
+              SELECT FROM search.public_filter_repair_effect other
+              WHERE (other.partition_no,other.observation,other.execution,other.page)=($1,$2,$3,p.ordinal)
+                AND other.item>0)
+          LIMIT 1
+        ) e ON true
+        ORDER BY w.home,w.subject::uuid,w.ordinal`,
+        cursor
+          ? [...keyValues, current.revision, cursor.home, cursor.subject, limit]
+          : [...keyValues, current.progress.after, limit],
+      );
+      meter.inputKeys += 4 * rows.length;
+      meter.rows += 3 * rows.length;
+      meter.dependencyPoints += 4 * rows.length;
+      admit();
+      const seen = new Set<string>();
+      const batch: Compared[] = [];
+      for (const { ordinal, subject, home, intent, receipt } of rows) {
+        if (!receipt || !intent) break;
+        const page = decode<RetainedRepairPage>(intent);
+        if (!page.comparedBook) break;
+        validatePage(page, ordinal, current.state.pages - 1);
+        const proof = decode<ComparedBook>(receipt);
+        const source = comparisonSource(page, ordinal, proof);
+        if (
+          source.partition !== subjectPartition(source.subject) ||
+          (cursor && (source.subject !== subject || source.partition !== home))
+        )
+          throw new Failure('binding_mismatch');
+        if (
+          seen.has(source.subject) ||
+          !Number.isSafeInteger(proof.bytes) ||
+          proof.bytes < 1 ||
+          proof.bytes > BOOK_COMPARISON_BYTES
+        )
+          break;
+        seen.add(source.subject);
+        batch.push({ ordinal, page, proof, source });
+      }
+      return batch;
+    };
+    // The trigger on every page and effect change resets the verification
+    // revision. Only the exact independently reverified prefix can be folded.
+    const foldCompared = async (
+      db: Queryable,
+      current: Awaited<ReturnType<typeof load>>,
+      batch: readonly Compared[],
+    ) => {
+      const { progress, revision } = current;
+      const rows = batch.map(({ ordinal, source }) => ({
+        subject: source.subject,
+        home: source.partition,
+        page: ordinal,
+        position: String(source.position),
+      }));
+      meter.candidates += rows.length;
+      meter.accessPoints += rows.length;
+      meter.inputKeys += rows.length * 2;
+      meter.dependencyPoints += rows.length * 2;
+      meter.rows += rows.length;
+      const result = await db.query(
+        `INSERT INTO search.public_filter_repair_subject AS prior
+           (partition_no,observation,execution,revision,subject,home,pending_source,page,item,position,completion)
+        SELECT $1,$2,$3,$4,s.subject,s.home,NULL,s.page,0,s.position,NULL FROM jsonb_to_recordset($5::jsonb)
+          s(subject uuid,home integer,page integer,position bigint)
+        ON CONFLICT (partition_no,observation,execution,subject) DO UPDATE
+        SET (revision,home,pending_source,page,item,position,completion)=
+          (EXCLUDED.revision,EXCLUDED.home,NULL,EXCLUDED.page,0,EXCLUDED.position,NULL)
+        WHERE prior.revision<>EXCLUDED.revision OR (prior.pending_source IS NULL AND prior.completion IS NULL
+          AND (prior.position IS NULL OR prior.position<=EXCLUDED.position))`,
+        [...keyValues, revision, JSON.stringify(rows)],
+      );
+      if (!rows.length || result.rowCount !== rows.length) throw new Failure('binding_mismatch');
+      await save(db, current, { ...progress, after: rows.at(-1)!.page });
     };
     const foldEffects = async (db: Queryable, current: Awaited<ReturnType<typeof load>>) => {
       const { progress, revision, state } = current;
@@ -1306,6 +1453,68 @@ export async function readPublicFilterRepairSettlement(
       if (physical.incarnation !== q.consumer.incarnation) throw new Failure('binding_mismatch');
       return physical;
     };
+    const lockedWinners = async (
+      db: Queryable,
+      physical: Awaited<ReturnType<typeof physicalFor>>,
+      subjects: readonly string[],
+    ) => {
+      const points = subjects.map((original_id) => ({ partition_no: subjectPartition(original_id), original_id }));
+      const homes = [...new Set(points.map(({ partition_no }) => partition_no))].sort((a, b) => a - b);
+      meter.candidates += points.length;
+      meter.inputKeys += 6 * points.length;
+      admit();
+      const gates = await repairGate.run(db, { homes, physical_target });
+      const owners = await repairOwner.run(db, { homes });
+      const writers = await repairWriters.run(db, { subjects: points, physical_target });
+      return (subject: string, coordinate?: Pick<RepairSubjectVerification, 'page' | 'item'>) => {
+        const home = subjectPartition(subject);
+        const gate = gates.find((row) => row.partition_no === home);
+        const owner = owners.find((row) => row.partition_no === home);
+        const writer = writers.find((row) => row.original_id === subject);
+        if (owner?.write_state !== 'active') throw new Failure('owner_unavailable');
+        const replacing =
+          coordinate?.item === 0 &&
+          writer?.repair_locator ===
+            encode({ observation: keys.observation, execution: keys.execution, page: coordinate.page, item: 1 });
+        if (
+          (gate &&
+            (gate.incarnation !== physical.incarnation ||
+              gate.write_alias !== physical.writeAlias ||
+              gate.closed_token ||
+              gate.owner_epoch !== owner.epoch)) ||
+          (writer &&
+            ((!replacing && (writer.writer_token || writer.dispatch_state !== 'settled')) ||
+              writer.closed_job ||
+              writer.incarnation !== physical.incarnation ||
+              writer.owner_epoch !== owner.epoch))
+        )
+          throw new Failure('identity_pending');
+        return { owner, gate, writer, replacing };
+      };
+    };
+    const comparedWinners = async (
+      db: Queryable,
+      batch: readonly Compared[],
+      physical: Awaited<ReturnType<typeof physicalFor>>,
+    ) => {
+      const check = await lockedWinners(
+        db,
+        physical,
+        batch.map(({ source }) => source.subject),
+      );
+      meter.inputKeys += 16 * batch.length;
+      meter.dependencyPoints += 16 * batch.length;
+      meter.accessPoints += batch.length;
+      admit();
+      const books = batch.map(({ source, page, proof, ordinal }) => {
+        const { replacing } = check(source.subject, { page: ordinal, item: 0 });
+        if (!isDeepStrictEqual(physical, proof.physical)) throw new Failure('binding_mismatch');
+        const superseded = () => requireReplacement(ordinal, page, 1);
+        if (replacing) superseded();
+        return { source, proof, superseded };
+      });
+      if (!(await reopenOriginalBooks(db, search, q, physical, books))) throw new Failure('identity_pending');
+    };
     const winner = async (
       db: Queryable,
       current: Awaited<ReturnType<typeof load>>,
@@ -1313,37 +1522,8 @@ export async function readPublicFilterRepairSettlement(
       subject: string,
       coordinate?: Pick<RepairSubjectVerification, 'page' | 'item'>,
     ): Promise<SupersededSearchRepair | undefined> => {
-      const partition_no = subjectPartition(subject);
-      meter.candidates++;
-      meter.inputKeys += 6;
-      admit();
-      const [gate] = await repairGate.run(db, {
-        homes: [partition_no],
-        physical_target,
-      });
-      const [owner] = await repairOwner.run(db, { homes: [partition_no] });
-      const [writer] = await repairWriters.run(db, {
-        subjects: [{ partition_no, original_id: subject }],
-        physical_target,
-      });
-      if (owner?.write_state !== 'active') throw new Failure('owner_unavailable');
-      const replacing =
-        coordinate?.item === 0 &&
-        writer?.repair_locator ===
-          encode({ observation: keys.observation, execution: keys.execution, page: coordinate.page, item: 1 });
-      if (
-        (gate &&
-          (gate.incarnation !== physical.incarnation ||
-            gate.write_alias !== physical.writeAlias ||
-            gate.closed_token ||
-            gate.owner_epoch !== owner.epoch)) ||
-        (writer &&
-          ((!replacing && (writer.writer_token || writer.dispatch_state !== 'settled')) ||
-            writer.closed_job ||
-            writer.incarnation !== physical.incarnation ||
-            writer.owner_epoch !== owner.epoch))
-      )
-        throw new Failure('identity_pending');
+      const check = await lockedWinners(db, physical, [subject]);
+      const { gate, owner, writer, replacing } = check(subject, coordinate);
       if (!coordinate) return;
       const stored = await repairEffect.run(db, {
         ...keys,
@@ -1468,7 +1648,18 @@ export async function readPublicFilterRepairSettlement(
       const own = [...new Set(retained.execution!.ownRows.flatMap((row) => [row.original, row.terminal]))].sort();
       // Bound both owner/writer work and exact engine bodies in this transaction.
       let checked = 0;
-      while (!cursor.done && checked < 8 && (checked === 0 || room())) {
+      if (!cursor.done && cursor.own === own.length) {
+        const batch = await comparedPrefix(db, current, cursor);
+        if (batch.length) {
+          await comparedWinners(db, batch, physical);
+          const last = batch.at(-1)!.source;
+          cursor.home = last.partition;
+          cursor.subject = last.subject;
+          checked = batch.length;
+        }
+      }
+
+      while (!cursor.done && checked < BOOK_COMPARISON_LIMIT && (checked === 0 || room())) {
         if (cursor.own < own.length) {
           await winner(db, current, physical, own[cursor.own]!);
           cursor.own++;
@@ -1614,6 +1805,10 @@ export async function readPublicFilterRepairSettlement(
           const result = await reopen(db, raw, current);
           return result ? { kind: 'settled' as const, result } : { kind: 'advanced' as const };
         }
+        if (progress.after < terminal) {
+          const batch = await comparedPrefix(db, current);
+          if (batch.length) return { kind: 'compared' as const, current, batch };
+        }
         const row = await repairPages.run(db, {
           ...keys,
           after: progress.after,
@@ -1647,16 +1842,24 @@ export async function readPublicFilterRepairSettlement(
         return { kind: 'source' as const, row, page, current };
       });
       if (stage.kind === 'settled') return confirmed(stage.result);
-      if (stage.kind === 'source') {
-        await verifySource(stage.current.state, stage.page);
+      if (stage.kind === 'source' || stage.kind === 'compared') {
+        const verified = await verifySource(
+          stage.current.state,
+          stage.kind === 'compared' ? stage.batch.map(({ page }) => page) : [stage.page],
+        );
         const result = await local(async (db, raw) => {
           const current = await load(db, raw);
           if (
             stage.current.identity !== current.identity ||
             stage.current.revision !== current.revision ||
+            stage.current.evidenceRevision !== current.evidenceRevision ||
             stage.current.rowProgress !== current.rowProgress
           )
             throw new Failure('binding_mismatch');
+          if (stage.kind === 'compared') {
+            await foldCompared(db, current, stage.batch.slice(0, verified));
+            return null;
+          }
           const { progress, state } = current;
           if (progress.after === state.pages - 1) return reopen(db, raw, current);
           const { ordinal } = stage.row;
