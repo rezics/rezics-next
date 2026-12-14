@@ -1,6 +1,7 @@
 import type { Pool, PoolClient } from 'pg';
 import { NestedPoolCheckoutError, withConnection } from '../database/pool.ts';
 import { createRelayDiscovery } from './relay-discovery.ts';
+import { CHANGE_SCAN_LIMIT, settleReadyChanges, type ProjectionPage } from './change-page.ts';
 import type { BatchResult, ProjectionTrace } from './log.ts';
 import { withRelayTransportParking } from './relay-transport.ts';
 import { withScheduledRelay } from './scheduled-checkpoints.ts';
@@ -12,6 +13,8 @@ type RelayGrant = { relay: Relay; through: bigint; successor?: RelayHome };
 type RelayResumption = { needsAdmission: boolean; resume: () => void };
 export type Relay = {
   consumer: string;
+  /** A sealed owner proof may retire unchanged slices at discovery. */
+  projectionPage?: ProjectionPage;
   run(partition: number, trace?: (progress: ProjectionTrace) => void): Promise<BatchResult>;
   scanPriority?(client: PoolClient): Promise<readonly RelayHome[]>;
   /** Defer dispatch while the consumer can prove a durable dependency at the checkpoint. */
@@ -415,17 +418,75 @@ export function startRelays(
       const available = relays.filter((relay) => !pending.has(relay));
       if (!available.length) return;
       const backlogs = await discover(available.map((relay) => relay.consumer));
+      const readyByRelay = new Map<Relay, readonly RelayHome[]>();
       for (const relay of available) {
         const backlog = backlogs.get(relay.consumer)!;
         const ready =
           relay.blockedHomes && backlog.length
             ? await withConnection(pool, (client) => readyHomes(client, relay, backlog))
             : backlog;
-        if (paused || stopped) break;
+        if (paused || stopped) return;
+        readyByRelay.set(relay, ready);
+      }
+      // The scan owns this bounded pass. A pause waits for this tick. Never
+      // include an existing grant or a home blocked by a durable repair.
+      const pages = available.map((relay) => {
+        if (!relay.projectionPage) return;
+        const homes = readyByRelay.get(relay)!;
+        const eligible: RelayHome[] = [];
+        for (const home of homes) {
+          if (!inFlight.has(key(relay, home.partition_no))) eligible.push(home);
+          if (eligible.length === CHANGE_SCAN_LIMIT) break;
+        }
+        const projection = relay.projectionPage;
+        const receiver = projection.receive;
+        const closed = () => stopped || paused;
+        if (!receiver) return settleReadyChanges(pool, relay.consumer, projection, eligible, closed);
+        return settleReadyChanges(
+          pool,
+          relay.consumer,
+          {
+            ...projection,
+            async receive(sources) {
+              // One receiving command costs one local and one shared grant.
+              // If busy, keep the original set in ordinary oldest-first order.
+              const none = new Set<number>();
+              if (
+                stopped ||
+                paused ||
+                active >= concurrency ||
+                relay.scanPriority ||
+                [...sources.keys()].some((home) => inFlight.has(key(relay, home)))
+              )
+                return none;
+              const declined = () => {};
+              if (!slots.acquire(declined)) {
+                slots.cancel(declined);
+                return none;
+              }
+              active++;
+              try {
+                return await receiver(sources);
+              } finally {
+                active--;
+                slots.release();
+                dispatch();
+              }
+            },
+          },
+          eligible,
+          closed,
+        );
+      });
+      const settled = await Promise.all(pages);
+      if (paused || stopped) return;
+      for (const [index, relay] of available.entries()) {
+        const ready = readyByRelay.get(relay)!;
         // A scan can still see the old checkpoint. Only a head beyond the
         // active grant's captured bound can warrant its next ordinary turn.
         for (const grant of inFlight.values()) if (grant.relay === relay) delete grant.successor;
         const homes = ready.filter((row) => {
+          if (settled[index]?.has(row.partition_no)) return false;
           const grant = inFlight.get(key(relay, row.partition_no));
           if (grant) rememberSuccessor(grant, row);
           return !grant;

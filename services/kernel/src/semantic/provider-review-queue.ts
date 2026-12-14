@@ -240,6 +240,26 @@ async function publishKeys(pool: Pool, partition: number, through: bigint): Prom
 export function providerReviewProjection(pool: Pool): Relay {
   return {
     consumer: PROVIDER_REVIEW_CONSUMER,
+    projectionPage: {
+      // Any original can also carry a native queue key. Check all 16
+      // routes at its captured high-water mark, including concealed keys.
+      unaffected: () => true,
+      async pending(client, cuts) {
+        const { rows } = await client.query<{ home: number }>({
+          name: 'semantic_provider_pending_cuts_v1',
+          text: `SELECT c.home FROM unnest($1::integer[],$2::bigint[]) AS c(home,through)
+            WHERE EXISTS (
+              SELECT FROM generate_series(c.home*16,c.home*16+15) r(route)
+              JOIN LATERAL (
+                SELECT 1 FROM semantic.provider_review_queue_key k
+                 WHERE k.route=r.route AND NOT k.published AND k.captured_position<=c.through LIMIT 1
+              ) visible ON true
+            )`,
+          values: [cuts.map((c) => c.partition_no), cuts.map((c) => String(c.position))],
+        });
+        return new Set(rows.map((row) => row.home));
+      },
+    },
     run: (partition) =>
       projectBatch(pool, {
         consumer: PROVIDER_REVIEW_CONSUMER,

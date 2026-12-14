@@ -104,13 +104,25 @@ test('default account History stages an exact relation behind a pending receipt 
     } finally {
       await worker.stop();
     }
+    // The Link slot is a transfer. Its proof of completed local custody
+    // belongs to the same-position original, even after a process restart.
     const coordinateReceipt = (enabled: boolean) =>
       f.db.admin.query(
-        `UPDATE core.history_event_consumer SET coordinate_only=$4
-       WHERE partition_no=$1 AND position=$2 AND event_seq=$3 AND consumer='semantic_erasure_locator'`,
+        `UPDATE core.history_event_consumer h SET coordinate_only=$4
+           FROM semantic.erasure_delivery d, core.history_event_consumer companion
+          WHERE (h.partition_no,h.position,h.event_seq,h.consumer)=($1,$2,0,'semantic_erasure_locator')
+            AND h.state='completed' AND h.coordinate_only <> $4
+            AND (d.partition_no,d.source_position)=(h.partition_no,h.position)
+            AND d.complete AND d.original_transaction_id IS NOT NULL
+            AND (companion.partition_no,companion.position,companion.event_seq,companion.consumer)=
+                (h.partition_no,h.position,$3,h.consumer) AND companion.state='transferred'`,
         [partition, event!.position, locator.eventSeq, enabled],
       );
     expect((await coordinateReceipt(false)).rowCount).toBe(1);
+    expect(await observeSemanticLinkOutboxReadiness(f.db.pool, locator)).toEqual({
+      ready: false,
+      gap: 'semantic-link-effect-receipts-pending',
+    });
     await f.tombstone(author);
     const [erasure] = (
       await f.db.admin.query<{ version: number; at: string }>(
@@ -150,6 +162,7 @@ test('default account History stages an exact relation behind a pending receipt 
       await firstHistoryWorker.stop();
     }
     expect((await coordinateReceipt(true)).rowCount).toBe(1);
+    expect(await observeSemanticLinkOutboxReadiness(f.db.pool, locator)).toEqual({ ready: true });
     const restarted = await start(['shared_history']);
     try {
       expect(await until(readSlot, (row) => row?.payload_state === 'minimized')).toEqual({

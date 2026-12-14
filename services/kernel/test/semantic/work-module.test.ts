@@ -363,7 +363,8 @@ test('actual native subject relation events converge through registered Semantic
     // original source's durable delivery, without a second workflow or barrier.
     await until(async () => {
       const { rows } = await admin.query(
-        `SELECT ev.event_seq,ev.position::text,ev.type,h.workflow_id,h.state,w.state AS barrier,j.status,d.complete
+        `SELECT ev.event_seq,ev.position::text,ev.type,h.workflow_id,h.state,w.state AS barrier,j.status,d.complete,
+                d.original_epoch=birth.epoch AS direct,h.coordinate_only
            FROM core.outbox birth
            JOIN core.outbox ev USING (partition_no,position)
            JOIN core.history_event_consumer h ON (h.partition_no,h.position,h.event_seq) =
@@ -377,8 +378,16 @@ test('actual native subject relation events converge through registered Semantic
             AND (ev.event_seq=0 OR ev.type IN ($3,$4)) ORDER BY ev.event_seq`,
         [sourcePartition, edition.id, LINKS_CHANGED, SUBJECT_PAGE_DEPENDENCIES_CHANGED],
       );
-      if (!rows[0]?.complete || rows[0].status !== 'SUCCESS') return false;
-      expect(rows[0]).toMatchObject({ event_seq: 0, state: 'completed', barrier: 'done' });
+      if (!rows[0]?.complete || (!rows[0].direct && rows[0].status !== 'SUCCESS')) return false;
+      if (rows[0].direct)
+        expect(rows[0]).toMatchObject({
+          event_seq: 0,
+          state: 'completed',
+          coordinate_only: true,
+          barrier: null,
+          status: null,
+        });
+      else expect(rows[0]).toMatchObject({ event_seq: 0, state: 'completed', barrier: 'done' });
       expect(rows.slice(1).map(({ type }) => type)).toContain(LINKS_CHANGED);
       for (const row of rows.slice(1)) {
         expect(row).toMatchObject({ state: 'transferred', barrier: null, status: null });
@@ -395,9 +404,12 @@ test('actual native subject relation events converge through registered Semantic
       const client = await admin.connect();
       try {
         await client.query('BEGIN');
-        await client.query("UPDATE access.erasure_locator_work SET state='open' WHERE workflow_id=$1", [
-          rows[0].workflow_id,
-        ]);
+        await client.query(
+          rows[0].direct
+            ? 'UPDATE core.history_event_consumer SET coordinate_only=false WHERE workflow_id=$1'
+            : "UPDATE access.erasure_locator_work SET state='open' WHERE workflow_id=$1",
+          [rows[0].workflow_id],
+        );
         expect(await observeSemanticLinkOutboxReadiness(client, address)).toEqual({
           ready: false,
           gap: 'semantic-link-effect-receipts-pending',
@@ -415,6 +427,14 @@ test('actual native subject relation events converge through registered Semantic
       const { rows } = await admin.query(
         `SELECT p.canonical_delivered_generation=p.canonical_generation AS covered,
            (SELECT h.state='completed' AND h.coordinate_only AND j.workflow_uuid IS NULL AND w.workflow_id IS NULL
+              FROM core.history_event_consumer h
+              JOIN semantic.erasure_delivery d ON (d.partition_no,d.original_epoch,d.source_position)=
+                (b.partition_no,b.epoch,b.position) AND d.complete AND d.original_transaction_id IS NOT NULL
+              LEFT JOIN access.erasure_locator_work w ON w.workflow_id=h.workflow_id
+              LEFT JOIN dbos.workflow_status j ON j.workflow_uuid=h.workflow_id
+              WHERE (h.partition_no,h.position,h.event_seq,h.consumer)=
+                (b.partition_no,b.position,0,'semantic_erasure_locator')) AS local,
+           (SELECT h.state='completed' AND h.coordinate_only AND j.workflow_uuid IS NULL AND w.workflow_id IS NULL
               FROM core.outbox a JOIN core.history_event_consumer h USING (partition_no,position,event_seq)
               LEFT JOIN dbos.workflow_status j ON j.workflow_uuid=h.workflow_id
               LEFT JOIN access.erasure_locator_work w ON w.workflow_id=h.workflow_id
@@ -429,6 +449,7 @@ test('actual native subject relation events converge through registered Semantic
         [partitionOf(routeOf(live.id)!), live.id, CANONICAL_GENERATION_DELIVERED],
       );
       if (!rows[0]?.covered || rows[0].empty === null) return false;
+      expect(rows[0].local).toBe(true);
       expect(rows[0].empty).toBe(true);
       expect(rows[0].duplicated).toBe(false);
       return true;

@@ -1356,8 +1356,11 @@ export function linkProjection(
   repair?: RepairProjectedRelation,
   { repairSteps = 1 }: { repairSteps?: number } = {},
 ): Relay {
+  const unaffected = (envelopes: readonly Envelope[]) =>
+    linksUnaffected(envelopes) && !envelopes.some(mayHaveMinimizedRelationPublication);
   return {
     consumer: LINKS_CONSUMER,
+    projectionPage: { unaffected },
     scanPriority: (client) => scanLinkReadDemand.run(client, { consumer: LINKS_CONSUMER }),
     async blockedHomes(client, homes) {
       const waits = await readRelationWaits(client, LINKS_CONSUMER, homes);
@@ -1376,7 +1379,7 @@ export function linkProjection(
       projectBatch(pool, {
         consumer: LINKS_CONSUMER,
         partition,
-        noEffects: (envelopes) => linksUnaffected(envelopes) && !envelopes.some(mayHaveMinimizedRelationPublication),
+        noEffects: unaffected,
         apply: async (envelopes) => {
           const next = await relationPublicationIndex(pool, envelopes);
           if (next !== 0)

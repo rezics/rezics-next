@@ -16,6 +16,43 @@ const created = 'com.rezics.subject.created.v1';
 // roles captured by deferred triggers. Only a post-commit empty seek can close one.
 const progress = new Set<string>([CANONICAL_GENERATION_DELIVERED, LINKS_PROJECTED, SUBJECT_PAGE_WORK_COMMITTED]);
 
+/** Only the deferred native role closure can install this immutable receipt.
+ * An open workflow keeps custody even if the role set is already complete. */
+async function deliveredOriginals(client: PoolClient, births: Map<EffectSlot['envelope'], string>) {
+  if (!births.size) return new Set<string>();
+  const { rows } = await client.query<{ workflow_id: string }>({
+    name: 'semantic_locator_delivered_originals_v1',
+    text: `WITH requested AS (
+       SELECT * FROM unnest($1::integer[],$2::integer[],$3::bigint[],$4::uuid[],$5::text[])
+         AS r(partition_no,epoch,position,event_id,job)
+     )
+     UPDATE core.history_event_consumer h SET state='completed',coordinate_only=true
+       FROM requested r
+       JOIN core.outbox o ON (o.partition_no,o.epoch,o.position,o.event_seq,o.id)=
+                             (r.partition_no,r.epoch,r.position,0,r.event_id)
+       JOIN semantic.erasure_delivery d ON (d.partition_no,d.source_position,d.original_epoch)=
+                                            (r.partition_no,r.position,r.epoch)
+       JOIN semantic.erasure_source_commit c ON (c.partition_no,c.transaction_id,c.position,c.epoch)=
+          (d.partition_no,d.original_transaction_id,d.source_position,d.original_epoch)
+      WHERE (h.partition_no,h.position,h.event_seq,h.consumer,h.workflow_id)=
+            (r.partition_no,r.position,0,$6,r.job)
+        AND o.type=$7 AND o.payload_state='present' AND d.complete
+        AND (h.state='open' OR (h.state='completed' AND h.coordinate_only))
+        AND NOT EXISTS (SELECT FROM access.erasure_locator_work w WHERE w.workflow_id=r.job)
+      RETURNING h.workflow_id`,
+    values: [
+      [...births.keys()].map((e) => e.partition),
+      [...births.keys()].map((e) => e.epoch),
+      [...births.keys()].map((e) => String(e.position)),
+      [...births.keys()].map((e) => e.events[0]!.id),
+      [...births.values()],
+      effect,
+      created,
+    ],
+  });
+  return new Set(rows.map((row) => row.workflow_id));
+}
+
 /** A locator page belongs to (partition, position). Birth companions address the
  * exact same page as slot zero, including every actor, late role and continuation.
  * Never group scheduled continuations, which name an earlier source position. */
@@ -25,6 +62,7 @@ export async function transferLocatorSources(client: PoolClient, slots: readonly
       .filter(({ envelope, eventSeq }) => eventSeq === 0 && envelope.events[0]?.type === created)
       .map(({ envelope, workflowId }) => [envelope, workflowId]),
   );
+  const terminal = await deliveredOriginals(client, births);
   const anchors = new Set<string>();
   const claims = [];
   for (const { envelope, eventSeq, workflowId } of slots) {
@@ -34,7 +72,7 @@ export async function transferLocatorSources(client: PoolClient, slots: readonly
     let anchor: string | null = null;
     if (primary && (event.type === LINKS_CHANGED || event.type === SUBJECT_PAGE_DEPENDENCIES_CHANGED)) {
       anchor = primary;
-      anchors.add(primary);
+      if (!terminal.has(primary)) anchors.add(primary);
     } else if (
       !checkEmpty &&
       (event.type !== SUBJECT_PAGE_WORK_COMMITTED ||
@@ -55,7 +93,7 @@ export async function transferLocatorSources(client: PoolClient, slots: readonly
       check_empty: checkEmpty,
     });
   }
-  if (!claims.length) return [];
+  if (!claims.length) return [...terminal];
   // A failed enqueue leaves the primary barrier open and the relay checkpoint
   // unchanged. Only the primary workflow or a named platform resolution closes it.
   if (anchors.size)
@@ -64,7 +102,7 @@ export async function transferLocatorSources(client: PoolClient, slots: readonly
       [...anchors].map((workflow_id) => ({ workflow_id, effect })),
     );
   const { rows } = await client.query<{ workflow_id: string }>({
-    name: 'semantic_locator_source_handoff_v2',
+    name: 'semantic_locator_source_handoff_v3',
     text: `WITH input AS MATERIALIZED (
        SELECT * FROM jsonb_to_recordset($1::jsonb)
        AS i(partition_no integer,epoch integer,position bigint,slot integer,job text,anchor text,event_id uuid,
@@ -98,14 +136,16 @@ export async function transferLocatorSources(client: PoolClient, slots: readonly
                              AND receipt.data->>'position'=lpad(i.position::text,19,'0')))
           OR (i.anchor IS NOT NULL AND h.state IN ('open','transferred')
               AND EXISTS (SELECT FROM core.history_event_consumer parent
-                            JOIN access.erasure_locator_work w ON w.workflow_id=parent.workflow_id AND w.effect=parent.consumer
                             JOIN core.outbox birth USING (partition_no,position,event_seq)
+                            LEFT JOIN access.erasure_locator_work w ON w.workflow_id=parent.workflow_id AND w.effect=parent.consumer
                            WHERE (parent.partition_no,parent.position,parent.event_seq,parent.consumer,parent.workflow_id)
                                  =(i.partition_no,i.position,0,$2,i.anchor)
-                             AND parent.state IN ('open','completed') AND birth.epoch=i.epoch
+                             AND ((parent.state IN ('open','completed') AND w.workflow_id IS NOT NULL)
+                               OR (parent.state='completed' AND parent.coordinate_only AND parent.workflow_id=ANY($5::text[])))
+                             AND birth.epoch=i.epoch
                              AND birth.type=$4 AND birth.payload_state='present')))
       RETURNING h.workflow_id`,
-    values: [JSON.stringify(claims), effect, SEMANTIC_LOCATOR_ADVANCED, created],
+    values: [JSON.stringify(claims), effect, SEMANTIC_LOCATOR_ADVANCED, created, [...terminal]],
   });
-  return rows.map(({ workflow_id }) => workflow_id);
+  return [...terminal, ...rows.map(({ workflow_id }) => workflow_id)];
 }

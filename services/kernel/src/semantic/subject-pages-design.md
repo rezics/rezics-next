@@ -152,6 +152,22 @@ subsequent replay/rebuild preserves that established time.
 
 ## Foreign catch-up and production integration
 
+For a complete source suffix with one reverse dependency, the
+[relay](subject-page-publication-relay.ts) can group two to 32 distinct source
+homes addressed to one receiving partition. Each input keeps its own event ID,
+source version, component, effective time and evidence. One serializable command
+conditionally upserts each key and observes any existing owner change in the same
+snapshot. Each newer installed key already affected by an owner change emits its
+own repair. An entirely replayed page makes no change. A competing owner update
+must either observe the new dependency or cause the late delivery to repair it.
+The shared [checkpoint comparison](../events/README.md#shared-changes-at-discovery)
+applies to just the covered sources. Mixed or larger inputs keep individual delivery.
+
+The initial sweep can encounter a page already fully prepared in the original
+command. It leaves a ready generation one with nonzero change position and identical
+completed position intact. Missing, unready and later generations retain the normal
+bootstrap rules. Foreign owner repair has independent durable work.
+
 The approved shared time covers semantic facts the public subject page shows:
 adopted facts, public labels, selected cover and shown relations. Imported tuple
 fence suppression/removal time is the required foreign case. Persist its

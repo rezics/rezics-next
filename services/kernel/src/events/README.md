@@ -17,6 +17,30 @@ A task that emits a new event type registers its schema in that same task.
 Test-only types are registered by the kernel test preload; production code never
 imports those fixtures.
 
+## Shared changes at discovery
+
+An outbox position can wake several projections even when only one needs its payload.
+[Change pages](change-page.ts) let each owner prove that a complete suffix has no effect.
+The owner uses its ordinary predicate, plus an addressed native pending-work check when
+events alone cannot prove absence. A page can also submit work after releasing its read
+connection. The receiving owner must durably cover each accepted source in full, tolerate
+replay and use a single receiving partition. A lost result falls back to ordinary delivery.
+
+One pool admits one page at a time. A page has at most 64 consumer and partition pairs,
+32 partitions, eight consecutive positions and 16 events per partition plus one overflow
+probe. Only uncompressed payloads up to 8 KiB enter this path. Validate the log, epoch,
+contiguity, count and schema before running owner code. The final checkpoint statement
+compares each original checkpoint and current active epoch under lock. A racing reader
+can win any subset. No new cursor, coverage inferred from time or process-local success
+survives a restart.
+
+Each scheduler visit offers at most eight pages per participating consumer, starting
+with four ready homes. Exclude blocked and running work. Shared capture and checkpoint
+require at most two statements per page plus the participating pending probes and
+receiving commands. Every uncovered case keeps the cost of ordinary dispatch. The
+[relay order tests](../../test/relays-order.test.ts) include holes, competing grants,
+lost receiver acknowledgement and two independent consumers on the same 32 homes.
+
 ## Consumer lag
 
 `core.consumer_lag` stores one row per consumer with the oldest pending envelope time and the time the relay observed

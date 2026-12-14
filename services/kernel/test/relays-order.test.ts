@@ -1,6 +1,7 @@
 import { afterAll, expect, test } from 'bun:test';
 import pg from 'pg';
 import { createPool, withoutQueryAccounting, withQueryAccounting } from '../src/database/pool.ts';
+import { settleChangePage } from '../src/events/change-page.ts';
 import { createRelayDiscovery } from '../src/events/relay-discovery.ts';
 import { projectBatch, type ProjectionTrace } from '../src/events/log.ts';
 import { withScheduledRelay } from '../src/events/scheduled-checkpoints.ts';
@@ -73,6 +74,178 @@ async function checkpoint(consumer: string, partition: number): Promise<string |
   );
   return rows[0]?.position;
 }
+
+test('one change page shares 32 actual originals between independent consumers without certifying gaps or visible work', async () => {
+  const a = await consumerAtHead();
+  const b = await consumerAtHead();
+  const homes: { partition_no: number; position: bigint }[] = [];
+  for (let partition = 3400; partition < 3432; partition++) {
+    if (partition === 3401) await append(partition, null);
+    if (partition === 3403) await append(partition, 'com.rezics.unknown.v1');
+    homes.push({ partition_no: partition, position: await append(partition) });
+  }
+  const statements: string[] = [];
+  const settled = await withQueryAccounting(
+    {
+      connection: (dispatch) => dispatch(),
+      query(sql, _, dispatch) {
+        statements.push(sql);
+        return dispatch();
+      },
+    },
+    () =>
+      settleChangePage(pool, [
+        {
+          consumer: a,
+          homes,
+          projection: { unaffected: (envelopes) => envelopes.every((e) => e.partition !== 3402) },
+        },
+        {
+          consumer: b,
+          homes,
+          projection: {
+            unaffected: () => true,
+            async pending() {
+              return new Set([3404]);
+            },
+          },
+        },
+      ]),
+  );
+  expect(statements).toHaveLength(2);
+  for (const consumer of [a, b]) {
+    expect(settled.get(consumer)?.size).toBe(29);
+    const { rows } = await admin.query<{ partition_no: number; position: string }>(
+      `SELECT partition_no,position::text
+      FROM core.consumer_checkpoint WHERE consumer=$1 AND partition_no BETWEEN 3400 AND 3431 ORDER BY partition_no`,
+      [consumer],
+    );
+    expect(rows).toHaveLength(32);
+    for (const row of rows) {
+      const refused = [3401, 3403, consumer === a ? 3402 : 3404].includes(row.partition_no);
+      const head = homes[row.partition_no - 3400]!;
+      expect(settled.get(consumer)?.has(row.partition_no)).toBe(!refused);
+      expect(BigInt(row.position)).toBe(
+        head.position - (refused ? (row.partition_no === 3401 || row.partition_no === 3403 ? 2n : 1n) : 0n),
+      );
+    }
+  }
+}, 30_000);
+
+test('page intake skips locked and raced checkpoints and never advances beyond its observed cut', async () => {
+  const consumer = await consumerAtHead();
+  const homes: { partition_no: number; position: bigint }[] = [];
+  for (let partition = 3432; partition < 3436; partition++)
+    homes.push({ partition_no: partition, position: await append(partition) });
+  const held = await admin.connect();
+  try {
+    await held.query('BEGIN');
+    const lock = async (partition: number) =>
+      held.query('SELECT FROM core.consumer_checkpoint WHERE consumer=$1 AND partition_no=$2 FOR UPDATE', [
+        consumer,
+        partition,
+      ]);
+    await lock(3432);
+    const done = await settleChangePage(pool, [
+      {
+        consumer,
+        homes,
+        projection: {
+          unaffected: () => true,
+          async pending() {
+            await lock(3433);
+            await append(3435);
+            await admin.query(
+              `UPDATE core.consumer_checkpoint c SET epoch=p.epoch,position=p.position
+          FROM core.partition p WHERE c.consumer=$1 AND c.partition_no=p.partition_no AND p.partition_no=3434`,
+              [consumer],
+            );
+            return new Set<number>();
+          },
+        },
+      },
+    ]);
+    expect([...(done.get(consumer) ?? [])]).toEqual([3435]);
+    expect(await checkpoint(consumer, 3435)).toBe(String(homes[3]!.position));
+    expect(await checkpoint(consumer, 3432)).toBe(String(homes[0]!.position - 1n));
+    expect(await checkpoint(consumer, 3433)).toBe(String(homes[1]!.position - 1n));
+  } finally {
+    await held.query('ROLLBACK');
+    held.release();
+  }
+});
+
+test('receiver loss preserves the source cut and partial replay advances only accepted homes', async () => {
+  const consumer = await consumerAtHead();
+  const homes: { partition_no: number; position: bigint }[] = [];
+  for (let home = 3420; home < 3424; home++) homes.push({ partition_no: home, position: await append(home) });
+  const projection = {
+    unaffected: () => false,
+    async receive(sources: ReadonlyMap<number, unknown>) {
+      expect([...sources.keys()]).toEqual(homes.map((h) => h.partition_no));
+      if (lost) throw new Error('receiver acknowledgement lost');
+      return new Set([3420, 3422, 4095]);
+    },
+  };
+  let lost = true;
+  const deliver = () => settleChangePage(pool, [{ consumer, homes, projection }]);
+  await expect(deliver()).rejects.toThrow('receiver acknowledgement lost');
+  for (const home of homes) expect(await checkpoint(consumer, home.partition_no)).toEqual(String(home.position - 1n));
+  lost = false;
+  expect((await deliver()).get(consumer)).toEqual(new Set([3420, 3422]));
+  for (const home of homes)
+    expect(await checkpoint(consumer, home.partition_no)).toEqual(
+      String(home.position - BigInt(home.partition_no % 2)),
+    );
+});
+
+test('the scheduled change page dispatches only the affected origins and retains actual recovery positions', async () => {
+  const consumer = await consumerAtHead();
+  // A first window of control events must not send the remaining 64
+  // independent homes back to one job per checkpoint.
+  const homes = Array.from({ length: 96 }, (_, i) => 3440 + i);
+  const through = new Map<number, bigint>();
+  for (const home of homes)
+    through.set(home, await append(home, home === 3444 ? CREATED : SEARCH_IDENTITY_WRITER_CHANGED));
+  const requests: number[] = [];
+  const applied: number[] = [];
+  const runner = startRelays(
+    pool,
+    [
+      {
+        consumer,
+        projectionPage: {
+          unaffected: (envelopes) =>
+            envelopes.every((e) => e.events.every((event) => event.type === SEARCH_IDENTITY_WRITER_CHANGED)),
+        },
+        run(partition) {
+          requests.push(partition);
+          return projectBatch(pool, {
+            consumer,
+            partition,
+            async apply() {
+              applied.push(partition);
+            },
+          });
+        },
+      },
+    ],
+    { intervalMs: 15 },
+  );
+  try {
+    const deadline = Date.now() + 5000;
+    while ((await checkpoint(consumer, 3444)) !== String(through.get(3444))) {
+      if (Date.now() >= deadline) throw new Error('The real projection did not run');
+      await Bun.sleep(5);
+    }
+    await runner.pause();
+    for (const home of homes) expect(await checkpoint(consumer, home)).toBe(String(through.get(home)));
+    expect(requests).toEqual([3444]);
+    expect(applied).toEqual([3444]);
+  } finally {
+    await runner.stop();
+  }
+}, 15_000);
 
 test('projectBatch reads an affected suffix without a transaction wrapper', async () => {
   const partition = 977;

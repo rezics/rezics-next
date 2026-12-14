@@ -63,11 +63,14 @@ A closed account fence processes one late role with its existing child and minim
 
 ## Effect locators and terminal closure
 
-The delivery cursor belongs to the source partition and position. When a Subject birth in slot zero
-also emits Links or Subject Page dependency events, the relay opens the birth's locator barrier in the
-admission transaction. Each new companion transfers to that same delivery, preserving its own history
-receipt. Every role, including a late role or another account, still goes through its own receiving
-fence. A continuation naming a different position always runs independently. Failed enqueue leaves
+The delivery cursor belongs to the source partition and position. For a committed Subject birth the
+relay joins the immutable original delivery to the Source transaction, epoch, position and slot-zero
+event. Without an existing workflow it closes that exact primary coordinate at admission. Otherwise
+the primary keeps its ordinary locator barrier. Each new Links or Subject Page companion transfers to
+that same delivery, preserving its own history receipt. History checks the completed parent and either
+the closed barrier or the original Source proof again. An earlier dispatch always keeps custody.
+Uncovered roles, including a late role or another account, go through their own receiving fence.
+A continuation naming a different position always runs independently. Failed enqueue leaves
 the barrier open and the checkpoint behind. A previously registered companion retains its own job.
 
 A reverse Subject Page update can finish in its original transaction. The relay can complete the

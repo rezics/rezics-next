@@ -55,6 +55,7 @@ import ownerChangeStatement from './subject-page-publication-owner-change.sql';
 import retainOwnerStatement from './subject-page-publication-owner-retain.sql';
 import readOwnerStatement from './subject-page-publication-owner-read.sql';
 import ownerDeltaStatement from './subject-page-publication-owner-delta.sql';
+import ownerPage from './subject-page-publication-owner-page.sql';
 import repairCASStatement from './subject-page-publication-repair-cas.sql';
 import fanoutCASStatement from './subject-page-publication-fanout-cas.sql';
 import bootstrapCASStatement from './subject-page-publication-bootstrap-cas.sql';
@@ -807,6 +808,61 @@ function repairEvent(
     data: { subject, owner, changeId, eventId, time },
   };
 }
+export type ReceivedDependency = Omit<DependencyDelta, 'changeId'>;
+
+/** One mutation per key at a single destination. A delayed arrival observes
+ * the pending owner change under exactly the same fence as scalar delivery. */
+export async function applySubjectPageDependencyPage(tx: CommandTransaction, inputs: readonly ReceivedDependency[]) {
+  bounded(inputs.length, 32);
+  const events = new Map(inputs.map((input) => [input.eventId, input]));
+  const keys = new Set<string>();
+  if (!events.size || events.size !== inputs.length) throw new RangeError('Expected unique dependency events');
+  const records = inputs.map(({ owner, subject, component, sourceVersion, present, eventId, time }) => {
+    home(tx, owner.route);
+    const key = JSON.stringify([owner.route, owner.kind, owner.key, subject.route, subject.id, encoded(component)]);
+    if (keys.has(key)) throw new RangeError('Expected distinct reverse dependencies');
+    keys.add(key);
+    return {
+      route: owner.route,
+      owner_kind: owner.kind,
+      owner_key: owner.key,
+      source_route: subject.route,
+      subject_id: subject.id,
+      component_key: encoded(component),
+      version: sourceVersion,
+      present,
+      event_id: eventId,
+      effective_at: time.effectiveAt,
+      evidence: time.evidence,
+    };
+  });
+  const { rows } = await tx.query<{
+    event_id: string;
+    change_id: string | null;
+    effective_at: string | null;
+    evidence: string;
+  }>({
+    name: 'semantic_dependency_page_v1',
+    text: ownerPage.sql,
+    values: [JSON.stringify(records)],
+  });
+  const outbox: CommandEvent[] = [];
+  for (const prior of rows) {
+    if (prior.change_id === null) continue;
+    const input = events.get(prior.event_id)!;
+    outbox.push(
+      repairEvent(
+        input.subject,
+        input.owner,
+        prior.change_id,
+        `${input.eventId}:${prior.change_id}`,
+        evidenceTime(prior),
+      ),
+    );
+  }
+  return { outbox, installed: rows.length };
+}
+
 export async function applySubjectPageDependencyDelta(
   tx: CommandTransaction,
   input: {

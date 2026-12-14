@@ -44,7 +44,7 @@ export type BatchResult =
   | { status: 'read'; envelopes: number; position: bigint }
   | { status: 'stopped'; reason: StopReason; envelopes: number; position: bigint };
 
-type LogRow = {
+export type LogRow = {
   head_epoch: number | null;
   position: bigint | null;
   event_seq: number | null;
@@ -98,7 +98,7 @@ function stop(reason: StopReason, envelopes: number, position: bigint): BatchRes
   return { status: 'stopped', reason, envelopes, position };
 }
 
-function parseRows(
+export function parseRows(
   rows: LogRow[],
   partition: number,
   checkpoint: { epoch: number | null; position: bigint },

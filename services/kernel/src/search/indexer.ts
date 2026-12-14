@@ -124,6 +124,13 @@ export function createSubjectIndexer(options: {
     options.writer && !options.aroundApply ? createProjectionIntake(options.pool, options.consumer) : undefined;
   return {
     consumer: options.consumer,
+    ...(intake &&
+      options.envelopes === undefined && {
+        projectionPage: {
+          unaffected: (envelopes: readonly Envelope[]) =>
+            subjectIndexKeys(envelopes[0]!.partition, envelopes).length === 0,
+        },
+      }),
     run(partition, trace) {
       let selected: string[] | undefined;
       return projectBatch(options.pool, {
@@ -220,9 +227,12 @@ async function readDiscoverySubjectKeys(
 /** The shared relay captures both owners in one 64-envelope checkpoint obligation. */
 export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjection, consumer: string): Relay {
   const intake = createProjectionIntake(pool, consumer);
+  const unaffected = (envelopes: readonly Envelope[]) =>
+    envelopes.every(({ events }) => events.every(({ type }) => discoveryMaintenanceEvents.has(type)));
   let admitBirth: ReturnType<DiscoveryProjection['createBookBirthAdmission']> | undefined;
   return {
     consumer,
+    projectionPage: { unaffected },
     run(partition, trace) {
       let admission: BookBirthAdmission | undefined;
       return projectBatch(pool, {
@@ -231,8 +241,7 @@ export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjecti
         intake,
         ...(trace ? { trace } : {}),
         checkpointMaintenanceEvent: SEARCH_IDENTITY_WRITER_CHANGED,
-        noEffects: (envelopes) =>
-          envelopes.every(({ events }) => events.every(({ type }) => discoveryMaintenanceEvents.has(type))),
+        noEffects: unaffected,
         apply: async (envelopes) => {
           const subjects = new Set<string>(),
             births = new Set<string>(),

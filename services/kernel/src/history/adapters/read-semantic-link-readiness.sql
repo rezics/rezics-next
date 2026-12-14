@@ -21,13 +21,23 @@ SELECT CASE
           AND EXISTS (
             SELECT FROM core.outbox birth
             JOIN core.history_event_consumer parent USING(partition_no,position,event_seq)
-            JOIN access.erasure_locator_work barrier ON barrier.workflow_id=parent.workflow_id
-              AND barrier.effect=parent.consumer
             WHERE (birth.partition_no,birth.epoch,birth.position,birth.event_seq) =
                   (event.partition_no,event.epoch,event.position,0)
               AND birth.type='com.rezics.subject.created.v1' AND parent.consumer=receipt.consumer
-              AND parent.state='completed' AND barrier.state='done'
-            FOR SHARE OF parent,barrier
+              AND parent.state='completed'
+              AND (EXISTS (SELECT FROM access.erasure_locator_work barrier
+                           WHERE barrier.workflow_id=parent.workflow_id
+                             AND barrier.effect=parent.consumer AND barrier.state='done' FOR SHARE)
+                OR (parent.coordinate_only
+                  AND NOT EXISTS (SELECT FROM access.erasure_locator_work w WHERE w.workflow_id=parent.workflow_id)
+                  AND EXISTS (
+                    SELECT FROM semantic.erasure_delivery d
+                    JOIN semantic.erasure_source_commit c ON (c.partition_no,c.transaction_id,c.position,c.epoch)=
+                      (d.partition_no,d.original_transaction_id,d.source_position,d.original_epoch)
+                    WHERE (d.partition_no,d.source_position,d.original_epoch)=(event.partition_no,event.position,event.epoch)
+                      AND d.complete FOR SHARE OF d,c
+                  )))
+            FOR SHARE OF parent
           ))
       )
     )

@@ -602,8 +602,11 @@ export function effectsRelay(
         // Probe output cannot participate in delivery.
       }
     });
+  const subscribed = effects.admit && hasAdmissionSubscribers.get(effects.admit);
   return {
     consumer: EFFECTS_CONSUMER,
+    ...(subscribed &&
+      !probe && { projectionPage: { unaffected: (envelopes: readonly Envelope[]) => !subscribed(envelopes) } }),
     ...(effects.scanPriority && { scanPriority: effects.scanPriority }),
     run(partition) {
       if (partition !== probe?.partition || !observe) return relayEffects(pool, effects, partition);

@@ -1,0 +1,34 @@
+-- unbound: independent consumers on the same native pool can share one
+-- immutable suffix. A missing checkpoint, oversized suffix or held row
+-- stays on its ordinary relay. The caller validates the complete page.
+WITH request AS MATERIALIZED (
+  SELECT * FROM unnest($1::integer[], $2::text[], $3::bigint[])
+    AS r(partition_no,consumer,through)
+), claimed AS MATERIALIZED (
+  SELECT c.partition_no, c.consumer, c.epoch, c.position, h.epoch AS head_epoch, r.through
+  FROM request r
+  JOIN core.consumer_checkpoint c USING (partition_no, consumer)
+  JOIN core.partition h USING (partition_no)
+  WHERE h.write_state='active' AND h.moved_to IS NULL AND h.position>=r.through
+    AND c.position<r.through
+    AND (c.epoch IS NULL OR c.epoch=h.epoch)
+  ORDER BY c.partition_no,c.consumer
+  FOR NO KEY UPDATE OF c SKIP LOCKED
+), frames AS (
+  SELECT partition_no,head_epoch,min(position) AS start,max(through) AS through,
+         jsonb_agg(jsonb_build_array(consumer,epoch,position::text,through::text)) AS cursors
+  FROM claimed GROUP BY partition_no,head_epoch
+  HAVING max(through)-min(position)<=$4::integer
+)
+SELECT f.partition_no,f.head_epoch,
+       CASE WHEN e.position=f.start+1 AND e.event_seq=0 THEN f.cursors END AS cursors,
+       e.position,e.event_seq,e.event_count,e.epoch,e.id,e.type,e.subject,
+       CASE WHEN pg_column_compression(e.data) IS NULL AND pg_column_size(e.data)<=8192 THEN e.data END AS data,
+       e.payload_state,to_char(e.recorded_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS time
+FROM frames f CROSS JOIN LATERAL (
+  SELECT entry.*
+  FROM core.outbox entry
+  WHERE entry.partition_no=f.partition_no AND entry.position>f.start AND entry.position<=f.through
+  ORDER BY entry.position,entry.event_seq LIMIT ($5::integer+1)
+) e
+ORDER BY f.partition_no,e.position,e.event_seq;

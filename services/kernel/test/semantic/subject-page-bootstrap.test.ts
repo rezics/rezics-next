@@ -112,9 +112,15 @@ test('a bootstrap page reads the requested publication points without taking a t
       [existing],
     );
     await pool.query('ANALYZE semantic.subject_page_publication');
-    const known = existing.slice(0, 16);
+    const complete = existing[0]!;
+    await pool.query(
+      `UPDATE semantic.subject_page_publication SET generation=1,readiness='ready',completed_position=change_position
+        WHERE route=0 AND subject_id=$1`,
+      [complete],
+    );
+    const known = existing.slice(1, 16);
     const created = Array.from({ length: 16 }, () => newId(0));
-    const page = [...known, ...created].map((subject_id) => ({ route: 0, subject_id }));
+    const page = [complete, ...known, ...created].map((subject_id) => ({ route: 0, subject_id }));
     const client = await pool.connect();
     try {
       await client.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
@@ -130,6 +136,7 @@ test('a bootstrap page reads the requested publication points without taking a t
         [page.map((subject) => subject.subject_id)],
       );
       const byId = new Map(queued.rows.map((row) => [row.subject_id, [row.generation, row.high_water]]));
+      expect(byId.has(complete)).toBe(false);
       for (const id of known) expect(byId.get(id)).toEqual(['6', '9']);
       for (const id of created) expect(byId.get(id)).toEqual(['2', '0']);
     } finally {

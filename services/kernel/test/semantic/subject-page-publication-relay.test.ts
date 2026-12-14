@@ -5,7 +5,7 @@ import { bundledRelease } from '@rezics/definitions/bundled';
 import { createPool } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { noEffect, runCommand, type CommandEvent, type CommandTransaction } from '../../src/command/command.ts';
-import { projectBatch, type CloudEvent } from '../../src/events/log.ts';
+import { projectBatch, type CloudEvent, type Envelope } from '../../src/events/log.ts';
 import { effectWorkflowId, registerEffects } from '../../src/events/effects.ts';
 import { openLocatorWork } from '../../src/access/erasure.ts';
 import type { Relay } from '../../src/events/relays.ts';
@@ -136,13 +136,13 @@ const statement = (property: string, content: string) => ({
 async function person() {
   return (await post('/v1/subjects', { type: 'schema:Person', labels: { en: 'Foreign native owner' } }, 201)).subject;
 }
-async function book(target?: string) {
+async function book(target?: string, extraLabels = false) {
   return (
     await post(
       '/v1/subjects',
       {
         type: 'schema:Book',
-        labels: { en: 'Dependent' },
+        labels: extraLabels ? { en: 'Dependent', de: 'Abhängig', fr: 'Dépendant', it: 'Dipendente' } : { en: 'Dependent' },
         statements: {
           'schema:url': [statement('schema:url', 'https://example.test/survivor')],
           ...(target ? { 'schema:author': [statement('schema:author', target)] } : {}),
@@ -152,11 +152,11 @@ async function book(target?: string) {
     )
   ).subject;
 }
-async function pair() {
+async function pair(extraLabels = false) {
   const owner = await person();
   let subject;
   do {
-    subject = await book(owner.id);
+    subject = await book(owner.id, extraLabels);
   } while (partitionOf(routeOf(subject.id)!) === partitionOf(routeOf(owner.id)!));
   return { owner, subject };
 }
@@ -176,7 +176,7 @@ async function ports(pool = db.pool) {
   const input = { pool, access, clock, routeKey };
   const fresh = (): Relay => (module as any).createSubjectPagePublicationRelay(input);
   const relay = fresh();
-  expect(Object.keys(relay).sort()).toEqual(['consumer', 'run']);
+  expect(Object.keys(relay).sort()).toEqual(['consumer', 'projectionPage', 'run']);
   expect(relay.consumer).toMatch(/^[a-z][a-z0-9_]{0,62}$/);
   return {
     relay,
@@ -278,7 +278,9 @@ function checkpointFault(pool: Pool) {
 }
 
 test('locator admission transfers only undispatched companions to a durable birth and honors an inline terminal receipt', async () => {
-  const { owner, subject } = await pair();
+  // Exercise both scalar overflow and a complete original in this same real admission transaction.
+  const { owner, subject } = await pair(true);
+  const direct = await pair();
   const home = partitionOf(routeOf(subject.id)!);
   const ownerHome = partitionOf(routeOf(owner.id)!);
   const locator = createSemanticLocatorEffect(db.pool);
@@ -298,6 +300,12 @@ test('locator admission transfers only undispatched companions to a durable birt
     events: all.filter(e => e.sequence === event.sequence),
   });
   const birth = envelope(home, source, forward);
+  const directHome = partitionOf(routeOf(direct.subject.id)!);
+  const directSource = await observed(directHome);
+  const directEvent = directSource.find(e => e.type === dependencyType && e.subject === direct.subject.id)!;
+  const covered = envelope(directHome, directSource, directEvent);
+  const anchorId = effectWorkflowId(covered, 0, locator.name);
+  const coveredId = effectWorkflowId(covered, covered.events.indexOf(directEvent), locator.name);
   const done = envelope(ownerHome, destination, reverse);
   const empty = envelope(home, source, source.at(-3)!);
   const mixed = envelope(home, source, source.at(-1)!);
@@ -313,12 +321,14 @@ test('locator admission transfers only undispatched companions to a durable birt
     await client.query('BEGIN');
     const admitted = async () => {
       let jobs: ReadonlySet<string> = new Set();
-      await consumer.admit!(client, [birth, done, empty, mixed], (ids) => { jobs = ids; });
+      await consumer.admit!(client, [birth, covered, done, empty, mixed], (ids) => { jobs = ids; });
       return jobs;
     };
     await client.query('SAVEPOINT before_handoff');
     const closed = await admitted();
     expect(closed.has(id(0))).toBe(false);
+    expect(closed.has(anchorId)).toBe(true);
+    expect(closed.has(coveredId)).toBe(true);
     expect(closed.has(sibling)).toBe(true);
     expect(closed.has(reverseId)).toBe(true);
     expect(closed.has(emptyId)).toBe(true);
@@ -328,14 +338,20 @@ test('locator admission transfers only undispatched companions to a durable birt
     const receipts = async () => (await client.query(
       `SELECT h.workflow_id,h.state,h.coordinate_only,w.state AS barrier
        FROM core.history_event_consumer h LEFT JOIN access.erasure_locator_work w USING(workflow_id)
-       WHERE h.workflow_id=ANY($1::text[])`, [[id(0), sibling, reverseId]])).rows;
+       WHERE h.workflow_id=ANY($1::text[])`, [[id(0), sibling, reverseId, anchorId, coveredId]])).rows;
     expect(await receipts()).toEqual(expect.arrayContaining([
       { workflow_id: id(0), state: 'open', coordinate_only: false, barrier: 'open' },
+      { workflow_id: anchorId, state: 'completed', coordinate_only: true, barrier: null },
+      { workflow_id: coveredId, state: 'transferred', coordinate_only: false, barrier: null },
       { workflow_id: sibling, state: 'transferred', coordinate_only: false, barrier: null },
       { workflow_id: reverseId, state: 'completed', coordinate_only: true, barrier: null },
     ]));
     await client.query('ROLLBACK TO before_handoff');
     expect(await receipts()).toEqual([]);
+    await openLocatorWork(client, [{ workflow_id: anchorId, effect: locator.name }]);
+    expect((await admitted()).has(anchorId)).toBe(false);
+    expect(await receipts()).toContainEqual({ workflow_id: anchorId, state: 'open', coordinate_only: false, barrier: 'open' });
+    await client.query('ROLLBACK TO before_handoff');
     // The same notice can have a locator, an unfinished cursor or an earlier
     // dispatch. No event kind proves that a projection carries zero roles.
     const moved = await client.query(
@@ -362,6 +378,54 @@ test('locator admission transfers only undispatched companions to a durable birt
     await client.query('ROLLBACK');
     client.release();
   }
+}, 60_000);
+
+test('one owner command covers distinct ordered homes, prior changes and repeated delivery', async () => {
+  const personId = (await person()).id;
+  const owner: Owner = { kind: 'subject', route: routeOf(personId)!, key: personId };
+  const target = partitionOf(owner.route);
+  const { relay } = await ports();
+  const receive = relay.projectionPage!.receive!;
+  const stage = async () => {
+    const batch = new Map<number, Envelope[]>();
+    const subjects = new Map<number, SubjectKey>();
+    while (batch.size < 4) {
+      const subject = key((await book(owner.key)).id);
+      const home = partitionOf(subject.route);
+      if (home === target || batch.has(home)) continue;
+      const events = await observed(home);
+      const original = events.find(e => e.subject === subject.id && e.type === dependencyType)!;
+      const envelope = {
+        partition: home, epoch: Number(original.source.split('.').at(-1)), position: BigInt(original.sequence),
+        events: events.filter(e => e.sequence === original.sequence),
+      };
+      subjects.set(home, subject);
+      batch.set(home, [envelope]);
+    }
+    return { batch, subjects };
+  };
+  const position = async () =>
+    BigInt((await db.admin.query('SELECT position::text FROM core.partition WHERE partition_no=$1', [target])).rows[0].position);
+  const first = await stage();
+  const start = await position();
+  expect(await receive(first.batch)).toEqual(new Set(first.batch.keys()));
+  for (const [home, subject] of first.subjects) {
+    const original = first.batch.get(home)![0]!.events.find(e => e.type === dependencyType)!;
+    expect(await reverse(owner, subject)).toMatchObject([{ present: true, event_id: original.id }]);
+  }
+  expect(await position()).toBe(start + 1n);
+  expect(await receive(first.batch)).toEqual(new Set(first.batch.keys()));
+  expect(await position()).toBe(start + 1n);
+  const late = await stage();
+  await post(`/v1/subjects/${personId}:hide`, { reason: 'Prior owner change' });
+  await drainRelay(relay, target);
+  const before = await position();
+  expect(await receive(late.batch)).toEqual(new Set(late.batch.keys()));
+  const repairs = (await observed(target)).filter(e => BigInt(e.sequence) === before + 1n);
+  expect(repairs).toHaveLength(4);
+  expect(new Set(repairs.map(e => e.subject))).toEqual(new Set([...late.subjects.values()].map(s => s.id)));
+  expect(await receive(late.batch)).toEqual(new Set(late.batch.keys()));
+  expect(await position()).toBe(before + 1n);
 }, 60_000);
 
 test('durable Relay delivers dependency and original-time owner changes with restart replay and late membership', async () => {
@@ -435,11 +499,13 @@ test('durable Relay delivers dependency and original-time owner changes with res
     expect(await ownerPosition()).toBe(beforeReplay);
     const forward = native.find((event) => event.type === dependencyType && event.subject === subject.id)!;
     const source = await db.admin.query(
-      `SELECT EXISTS (SELECT FROM semantic.erasure_locator WHERE partition_no=$1 AND delivery_position=$2) AS roles,
-              EXISTS (SELECT FROM semantic.erasure_delivery WHERE partition_no=$1 AND source_position=$2) AS advanced`,
+      `SELECT EXISTS (SELECT FROM semantic.erasure_delivery d JOIN semantic.erasure_source_commit c
+                        ON (c.partition_no,c.transaction_id,c.position,c.epoch)=
+                           (d.partition_no,d.original_transaction_id,d.source_position,d.original_epoch)
+                       WHERE d.partition_no=$1 AND d.source_position=$2 AND d.complete) AS direct`,
       [sourceHome, forward.sequence],
     );
-    expect(source.rows).toEqual([{ roles: true, advanced: false }]);
+    expect(source.rows).toEqual([{ direct: true }]);
     await drain(p.runner);
     const removedAt = at(2);
     await post(`/v1/subjects/${owner.key}:hide`, { reason: 'Original owner change' });
