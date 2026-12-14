@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { newId } from '../../src/route/route.ts';
 import { decode, encode, encodeRetainedWindow, tree } from '../../src/search/public-filter-codec.ts';
 import { createPublicFilterCustody } from '../../src/search/public-filter-custody.ts';
+import { initialBookProgress, InitialDiscoveryPopulation } from '../../src/search/initial-discovery-population.ts';
 import { bookRankTermRunSql } from '../../src/search/stock-book-rank-window.ts';
 import {
   bookReservedWindowDispatch,
@@ -497,6 +498,92 @@ async function exerciseMixedCoverage(
         JSON.stringify(id === namedId ? enrolledDependencies : []),
         keys,
       );
+    }
+    if (population === 'book' && isolation === 'READ COMMITTED') {
+      await q('SAVEPOINT first_population');
+      const first = { ...target, generation: 1, state: 'reconciling' };
+      const physical = first.prefix + 'discovery-g1';
+      const original = { ...consumer(namedId), physicalTarget: physical };
+      const job = { consumer: original, job: '0:bootstrap:' + encodeURIComponent(observation) };
+      const book = { registration, definition: namedId, consumer: encode(original) };
+      const childRegistration = (definition: string) => ({
+        registration: definition,
+        definition,
+        consumer: encode({ ...consumer(definition), physicalTarget: physical }),
+      });
+      const child = childRegistration(childId);
+      const key = JSON.stringify([physical, job.job]);
+      await q(
+        "INSERT INTO search.discovery_generation(prefix,generation,index_uuid,incarnation,state,kinds) VALUES($1,1,$2,$3,'reconciling',ARRAY['schema:Book'])",
+        first.prefix,
+        first.uuid,
+        first.incarnation,
+      );
+      await q(
+        'INSERT INTO search.public_filter_target(partition_no,physical_target,incarnation) VALUES(0,$1,$2)',
+        physical,
+        first.uuid,
+      );
+      await q(
+        `INSERT INTO search.public_filter_registration(partition_no,id,physical_target,consumer,definition,state,consumer_work,consumer_bootstrap)
+         VALUES(0,$1,$2,$3,'fixture','active','start',$4)`,
+        registration,
+        physical,
+        book.consumer,
+        observation,
+      );
+      await q(
+        `INSERT INTO semantic.public_filter_bootstrap(partition_no,bootstrap,read_definition,request_key,consumer,snapshot_kind,native_snapshot,owner_epoch,source_position,state)
+         VALUES(0,$1,$2,'fixture',$3,'pit',pg_current_snapshot(),$4,0,'capturing')`,
+        parent,
+        namedId,
+        JSON.stringify(tree(original, 'value')),
+        epoch,
+      );
+      await q(
+        `INSERT INTO search.public_preparation(partition_no,prefix,id,kind,locator,due_at,expires_at)
+         VALUES(0,$1,$2,'repair',$3,0,$4)`,
+        first.prefix,
+        uid(),
+        { kind: 'repair', job, key },
+        Date.now() + 120_000,
+      );
+      const hint = new InitialDiscoveryPopulation();
+      const wait = (at: number, scope = first) =>
+        hint.deferHome(scope, release, (start) => initialBookProgress(client, scope, start, book, child), () => at);
+      hint.remember(first, release, job);
+      assert.equal(await wait(0), true);
+      assert.equal(await wait(1, { ...first, generation: 2 }), false);
+      await q('UPDATE semantic.public_filter_bootstrap SET account_after=256 WHERE bootstrap=$1', parent);
+      assert.equal(await wait(30_000), true);
+      const unsupported = uid();
+      await q(
+        `INSERT INTO semantic.public_filter_read_definition
+         (partition_no,read_definition,source_id,configuration,release_digest,capture_digest,capture,dependency_keys,coverage_keys)
+         VALUES(0,$1,$2,$3,$4,$5,$6,$7,$8)`,
+        unsupported,
+        source,
+        configuration,
+        release,
+        'd'.repeat(64),
+        define('unsupported', false),
+        JSON.stringify([{ kind: 'type', extra: true }]),
+        keys,
+      );
+      const second = new InitialDiscoveryPopulation();
+      second.remember(first, release, job);
+      assert.equal(
+        await second.deferHome(first, release, (start) =>
+          initialBookProgress(client, first, start, book, childRegistration(unsupported)),
+        ),
+        false,
+      );
+      assert.equal(await wait(60_000), true);
+      hint.remember(first, release, job);
+      assert.equal(await wait(90_000), false);
+      hint.remember(first, release, job);
+      assert.equal(await wait(90_001), false);
+      await q('ROLLBACK TO first_population');
     }
     await q(
       "INSERT INTO search.discovery_generation(prefix,generation,index_uuid,incarnation,state,kinds,capability) VALUES($1,2,$2,$3,'active',ARRAY['schema:Book'],$4)",

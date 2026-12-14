@@ -780,9 +780,16 @@ export function startDiscoveryIndexing(options: {
           ]
         : [relayTargets.findLast(({ state }) => state !== 'retiring')];
       const populations = [
-        ...homes.flatMap((target) =>
-          target ? (['home', 'book-filters'] as const).map((population) => ({ target, population })) : [],
-        ),
+        ...homes.flatMap((target) => {
+          if (!target) return [];
+          // Before first activation, allow the complete mixed population
+          // to register before the narrower Home maintenance turn.
+          const order =
+            !publishedHomeTarget && target.generation === 1
+              ? (['book-filters', 'home'] as const)
+              : (['home', 'book-filters'] as const);
+          return order.map((population) => ({ target, population }));
+        }),
         ...relayTargets
           .filter(({ state }) => state === 'retiring')
           .map((target) => ({ target, population: 'book-filters' as const })),

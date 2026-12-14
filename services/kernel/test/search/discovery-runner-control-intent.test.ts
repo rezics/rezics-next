@@ -248,6 +248,25 @@ test('resume during an unresolved discovery pause wins after drains settle; stop
   }
 });
 
+test('only first installation schedules the complete Book population before Home', async () => {
+  const first = { ...generation, state: 'reconciling' };
+  availableGenerations = [first];
+  const prepareDefaultHome = mock(
+    async (_target: accountDiscovery.DiscoveryTarget, _deadline: number, _population: string) => true,
+  );
+  const active = runner(5, undefined, { prepareDefaultHome } as unknown as RunnerOptions['publicPreparation']);
+  try {
+    await active.refresh();
+    await active.refresh();
+    expect(prepareDefaultHome.mock.calls).toEqual([
+      [first, expect.any(Number), 'book-filters'],
+      [first, expect.any(Number), 'home'],
+    ]);
+  } finally {
+    await active.stop();
+  }
+});
+
 test('Home and Book preparations reconcile the current physical generation once per maintenance interval', async () => {
   availableGenerations = [generation, { ...secondGeneration, state: 'replaying' }];
   const prepareDefaultHome = mock(

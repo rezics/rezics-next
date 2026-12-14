@@ -2372,6 +2372,23 @@ the enrollment's hits or grants. Each page owns its predicate, position, disclos
 verification. Ready and retiring allocations retain the named Book rules. Loss of coverage
 keeps the normal preparation path. [Cost and refusal conditions](../../../../docs/development/performance/unified-capacity.md#sharing-a-verified-population-across-name-orders)
 
+On the first Discovery allocation, [maintenance](runner.ts) schedules that complete
+Book enrollment before Home. A worker which started it before activation can
+[defer duplicate Home population](initial-discovery-population.ts) on the same
+generation, UUID, allocation and release. It resolves both definitions and checks
+the durable repair locator, live registration, consumer substitution, complete
+domain, common kinds and exact dependency and coverage inclusion. The check reads
+one bootstrap, its two definitions and its keyed work records. Only the account
+and coverage cursors and a digest of bounded native work track progress. Repeated
+scheduling or lease revisions cannot renew a stalled frontier.
+
+Missing evidence, settlement or 60 seconds without progress returns Home enrollment
+and ordered publication to their own checks. Activation can carry the same in-flight
+repair through that interval. A restart on an active generation starts independently.
+Replacement and retirement retain their original schedules. Every foreground
+request still uses its own opening, and only ordinary mixed reconciliation can
+recognize a settled parent. A waiting worker has no authority to expose a page.
+
 Ordinary mixed Discovery can share a **physical reader** for independent public pages. Only a
 fresh, funded claim on an eligible single-primary target can request this. Book ranking, published
 Home readers, repair, preparation and withdrawal have their own custody. Search still resolves the
@@ -3052,6 +3069,12 @@ writer settlements already covered by the saved position, a complete current Sou
 home equality down to each document and external version. The physical check includes a lookahead for extras.
 The saved position advances only while the new home position still matches. Changed epochs, moving writers and
 homes without this complete proof replay their native key work.
+An ID-ordered engine page can split one occupied home. The first unfenced protocol-zero
+pass can retain its PIT cursor across a same-epoch advance when the entire current home
+fits the remaining preparation budget. All page members must occur in the complete
+Source roster. A split requires the full settled writer and physical home checks,
+including the extra-document lookahead. The Source position must equal both live
+home observations. The later all-home validation and activation fences remain mandatory.
 Mixed discovery still checks its Account-owner witnesses. Durable progress dispatches
 the next preparation step immediately. A step waiting for a dependency or in-flight writer backs off. Source
 enumeration runs only in generation maintenance. Publication adopts an unfiltered full-population definition; a narrowed
