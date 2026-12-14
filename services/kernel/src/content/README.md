@@ -3640,10 +3640,9 @@ continue to check their own current authority.
   selected post, followed by the same final disclosure; fixed response fields, zero writes/receipts/effects/workflows.
 - **Bound:** O(log R) index work at fixed chain/membership bounds, constant rows and statements independent of
   author history. Original physical erasure bounds remain unchanged.
-- **Growth check:** `test/content/author-erasure-admission-http.test.ts` uses the existing native harness at three
-  small history scales, holding actor, chain and selected endpoints fixed while growing same-thread and unrelated
-  author history; it checks actual rows and statements without timing assertions. Source and typing do not prove
-  native admission or erasure closure.
+- **Growth check:** `test/content/author-erasure-admission-http.test.ts` grows two histories by 4, 16 and 64 replies
+  over an unrelated population of 256 authored Posts. Keep the actor and opening fixed and verify the latest
+  endpoint at each scale. Charge the whole native read including Access.
 
 `readAuthoredField` is a low-level exact storage read that includes erased tombstones and must never serve as a public
 handler. Disclosure follows the current semantic candidate, as it does for imported documents; a document ID by itself

@@ -113,7 +113,9 @@ test('author erasure read admission keeps actual statements and rows constant at
   let db: Awaited<ReturnType<typeof openGrowthDatabase>> | undefined;
   try {
     const scope = await f.scope(2, 1);
-    const unrelated = await f.scope(1, 1);
+    // Keep the growing Thread small at the first scale without starting the
+    // whole service on one heap page. Populate all associated grants natively.
+    const unrelated = await f.scope(256, 1);
     const opening = scope.posts[0]!.id;
     db = await openGrowthDatabase(f.pool.options.connectionString!);
     const app = createKernel({
@@ -163,6 +165,8 @@ test('author erasure read admission keeps actual statements and rows constant at
       },
     });
     expect(report.samples.map(({ scale }) => scale)).toEqual([4, 16, 64]);
+    for (const { scale, repetitions } of report.samples)
+      console.info('Erasure admission growth', JSON.stringify({ scale, costs: repetitions.map(({ rows, statements, blocks }) => [rows, statements, blocks]) }));
     for (const sample of report.samples)
       for (const cost of sample.repetitions) {
         expect(cost.rows).toBeGreaterThan(0);
@@ -175,4 +179,4 @@ test('author erasure read admission keeps actual statements and rows constant at
       () => f.close(),
     );
   }
-}, 120_000);
+}, 240_000);
