@@ -1,6 +1,13 @@
 {
   "reports": [
     {
+      "path": "docs/research/first-public-book-journeys-codex.md",
+      "topic": "first-public-book-journeys",
+      "researcher": "codex",
+      "state": "adopted",
+      "decision": "docs/development/performance/product-serving.md#which-book-visits-count"
+    },
+    {
       "path": "docs/research/community-operations-codex.md",
       "topic": "community-operations",
       "researcher": "codex",

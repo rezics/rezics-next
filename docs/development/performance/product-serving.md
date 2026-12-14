@@ -9,6 +9,15 @@ specific change to the complete journey and a reason it can close the measured g
 [Product mix](../../goals/performance.capabilities.md#product-mix) ·
 [Release controls](../../goals/performance.md#acceptance) · [Unresolved outcomes](journey-status.md)
 
+## Which Book visits count?
+
+Score the [submitted Book request and grant](../../research/first-public-book-journeys-codex.md)
+separately for Books, header Search and two-slot recovery. Check supply before attributing
+failure to Search. Retain every offer. Verify the saved edition for collectors and the exact
+release, language and paragraph for hosted readers. Time reaching Continue and activating it
+separately. In [four visits](../../research/first-public-book-journeys-codex.md#where-time-went-when-the-reader-returned)
+the link took 63–70% of measured phone time and 96% with fresh desktop sign-in.
+
 ## Which work goes away?
 
 | Journey | Keep | Change | Reject the design if |
@@ -372,14 +381,10 @@ and evidence of progress on the next read. An unavailable response cannot count 
 
 ### Incremental catalogue receiver
 
-**Bound the experiment to one direct withdrawal.** Can unrelated filters share the work of
-repairing the current Subject catalogue after a hide? Keep the five properties above, the
-ordinary writer and the 60-second limit. In
-[freshness recovery](../../../services/kernel/test/search/freshness-recovery-user-cases.test.ts)
-run both healthy public edit cases, the privacy reduction and all four original catalogue
-cases in that order. The two principals must lose access to the old continuation, including
-after convergence. During the pause require refusal on both positive orders, negation and
-continuation for each principal. Check the fresh pages through exhaustion.
+Can unrelated filters share one direct withdrawal? Use the five properties above, ordinary
+writer and 60-second limit. Run [both healthy edits, privacy reduction and four original catalogue cases](../../../services/kernel/test/search/freshness-recovery-user-cases.test.ts)
+in order. While paused, require both principals to lose both positive orders, negation and
+continuation. Old cursors must remain unusable. Check fresh pages through exhaustion.
 
 At `b4010c23952d1` on A, two of seven passed. The first fresh ID visit succeeded in 468 ms.
 Another keyword visit returned 503. Each later catalogue visit stopped before page one with
@@ -392,17 +397,14 @@ paused and include process startup in the recovery clock. The identity, epoch an
 of the consumed delete matter even for an empty engine result. Check one new receipt, the
 original bootstrap and publication, a contiguous ACK and fresh keyword reads in both orders.
 
-At `cee069c1c47a9` on C, the restart sequence passed all seven cases. The separate
-projection test also passed. Process startup took 9,962 ms. From the start of restart,
-all four keyword results arrived by 10,945 ms. The writer was visible but the home
-still owed position one. At 20,457 ms the same publication had one verified receipt
-and one ACK. The same four fresh reads finished again by 21,435 ms. Neither set
-captured retained work. Both old continuations remained unusable.
+At `cee069c1c47a9` on C, all seven restart cases and the projection check passed.
+Startup took 9,962 ms. By 10,945 ms all four keyword reads passed with a visible writer
+still owing position one. One receipt and ACK settled at 20,457 ms. The four reads passed
+again by 21,435 ms. Neither set captured retained work. Both old cursors stayed blocked.
 
-The four later visits all used that publication. Elapsed time covers the actual visit
-through the last page, excluding fixture creation. Input keys and frontier writes come
-from the capture. Candidates are the query meter on the observed opening. These samples
-exclude the full cost of continuation, final disclosure and worker maintenance.
+All four catalogue visits used that publication. Time includes all pages after setup.
+Keys and writes cover capture, candidates the opening query. Full continuation,
+disclosure and maintenance costs remain open.
 
 | Filter | Pages | Results | Visit ms | Input keys | Frontier writes | Candidates |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -417,24 +419,18 @@ differ. No throughput ratio follows. A capture total of eight cannot qualify the
 [step allowance](../../../services/kernel/src/search/public-filter-consumer-contract.md#bounded-repair-status-and-ownership).
 Attribute those writes to individual steps before drawing a per-step conclusion.
 
-On A, six of seven cases passed in the combined run at the same revision. A positive
-name-ordered page returned 503 before the hide. The four complete catalogue visits in
-that run establish only clean behavior. All three projection checks and four custody
-checks passed, including expiry and release of retained work under their own fixtures.
-The same seven cases alone on A also passed six, failing at the same precondition.
+On A at the same revision, the combined run and isolated repeat each passed 6/7.
+A positive name page returned 503 before the hide, leaving only clean catalogue evidence.
+All three projection and four custody checks passed, including separate expiry and release.
 
-At `b871ec167661c` the fixture traced the initial page without changing serving code
-or retrying the request. All seven cases passed on A with ordinary resumption. The first
-four keyword results completed by 2,122 ms. The receiver settled once at 11,422 ms.
-The second set completed by 12,560 ms. All four catalogue visits used the original
-publication, with the same capture counts as C. The initial 503 remains unexplained.
-These timings are individual observations. They do not isolate the cost of a restart.
+With initial-page tracing alone at `b871ec167661c`, ordinary resumption on A passed 7/7.
+The four reads, ACK and repeat reads finished by 2,122, 11,422 and 12,560 ms respectively.
+The same publication served all four visits with C's capture counts. Neither the initial
+503 nor the cost of restart is explained.
 
-With both experiment settings absent, C passed zero of three at the original
-`1cbaeb3ede251` and zero of three at `cee069c1c47a9`. The word-count and tag cases
-returned 503 on the first filtered search before the edit. The 71-Subject sparse
-case missed its 60-second bound. This control reproduces the existing availability
-gap. It offers no evidence about post-edit freshness or post-hide recovery.
+With default settings C passed 0/3 at both `1cbaeb3ede251` and `cee069c1c47a9`.
+Word-count and tag searches returned 503 before editing. The 71-Subject sparse case
+missed 60 seconds. Neither edit freshness nor withdrawal recovery was established.
 
 The worker kill precedes replay. It does not cover a kill during receipt commit, an
 expired original publication during the check or the explicit short retention case.
