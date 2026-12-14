@@ -448,6 +448,15 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       expect(rows).toEqual([{ tracked: true }]);
     };
     const first = page(initial, predecessor.generation);
+    const opening = initial.serving.filter(({ stage }) => stage === 'book_rank');
+    for (const signal of opening) {
+      expect(signal.rankRole).toBe('first');
+      expect(Object.keys(signal).sort()).toEqual(['generation', 'rankRole', 'result', 'stage']);
+    }
+    const milestones = opening.map(({ result }) => result);
+    expect(milestones).toContain('pit_opened');
+    expect(milestones).toContain('retention_started');
+    expect(milestones.some((event) => event === 'retained_strict' || event === 'retained_scoped')).toBe(true);
     const openedAt = firstQueryNames.indexOf(sharedOpeningRead);
     const authorizedAt = firstQueryNames.indexOf(bookGlobalAccess);
     expect(openedAt).toBeGreaterThanOrEqual(0);
@@ -716,7 +725,12 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       );
       return rows[0]?.released ? true : undefined;
     });
-    const independentReplay = page(await send(1, peerSplit!.next!), predecessor.generation);
+    const replay = await send(1, peerSplit!.next!);
+    const independentReplay = page(replay, predecessor.generation);
+    expect(replay.serving.filter(({ stage }) => stage === 'book_rank')).toEqual([
+      { generation: predecessor.generation, stage: 'book_rank', rankRole: 'next', result: 'opening_ready' },
+      { generation: predecessor.generation, stage: 'book_rank', rankRole: 'next', result: 'disclosure_ready' },
+    ]);
     expect(independentReplay.hits).toEqual(ordinaryLast.body.hits!);
     expect(independentReplay.next).toBeNull();
     const fromAnotherReader = page(await send(1, ordinarySplit!.next!), predecessor.generation);

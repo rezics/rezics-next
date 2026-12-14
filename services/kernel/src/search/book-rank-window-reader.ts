@@ -326,6 +326,7 @@ export function createBookRankWindowReader(
     stockUntil,
     stockFirst,
     observeRefusal,
+    observeRank,
   }) => {
     if (resume && stockFirst) return;
     const retained = resume ?? stockFirst?.rank;
@@ -467,7 +468,10 @@ export function createBookRankWindowReader(
           ? await readCurrentBookRankWindow(client, resume, deadline)
           : undefined;
       const fresh = !retained && lifetime ? await readActiveBookRankGrant(client, target, lifetime) : undefined;
-      if (retained ? !saved && !stock : !fresh || fresh.expires <= deadline) return;
+      if (retained ? !saved && !stock : !fresh || fresh.expires <= deadline) {
+        if (retained) observeRank?.('opening_window_missing');
+        return;
+      }
       const readerKey = fresh ? keyForReader(fresh) : undefined;
       // A sealed grant or replaced scoring reader cannot serve another guarded query under this grant.
       if (readerKey && refused(readerKey)) return;
@@ -527,6 +531,7 @@ export function createBookRankWindowReader(
             })
           ).rows[0];
       if (!binding) {
+        if (retained) observeRank?.('opening_parent_missing');
         if (retained) throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
         return;
       }
@@ -596,6 +601,7 @@ export function createBookRankWindowReader(
             meaning: projection,
             remainingInputs: 160,
             scoped: stock.row.originalCut.scope === true,
+            ...(observeRank && { observeRank }),
             reserve() {},
             read: (statement, values) =>
               withBoundedReadConnection(pool, deadline, (client) => client.query({ ...statement, values })),
@@ -609,6 +615,7 @@ export function createBookRankWindowReader(
             },
           })
         : undefined;
+    if (currentCut) observeRank?.(`delta_${currentCut.status}`);
     if (currentCut?.status === 'changed') throw new ProblemError('search_restart_required');
     if (currentCut?.status === 'unproven')
       throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
@@ -729,8 +736,10 @@ export function createBookRankWindowReader(
         bookTerms: true,
         bookKeyword: { value: keyword, wordCount },
       });
-      if (observed.status !== 'observed' || !observed.bookTerms || observed.rows.length !== ids.length)
+      if (observed.status !== 'observed' || !observed.bookTerms || observed.rows.length !== ids.length) {
+        observeRank?.('opening_originals_unavailable');
         throw new ProblemError('index_not_ready');
+      }
       const byId = new Map(observed.rows.map((row) => [row.subject, row]));
       for (const { key, revision } of hits) {
         const row = byId.get(key.id);
@@ -746,6 +755,7 @@ export function createBookRankWindowReader(
       bookTerms = observed.bookTerms;
     }
 
+    observeRank?.('opening_ready');
     let retainsRank = false;
     return {
       hits,
@@ -787,6 +797,13 @@ export function createBookRankWindowReader(
               ? await closeStockBookRank(client, rank, requestedKeyword, basis, parentValues, ids.length)
               : 'book_rank_window_unproved';
             if (refusal) {
+              observeRank?.(
+                refusal === 'book_rank_window_unproved'
+                  ? 'disclosure_window_unproved'
+                  : refusal === 'book_rank_parent_unproved'
+                    ? 'disclosure_parent_unproved'
+                    : 'disclosure_keyword_changed',
+              );
               observeRefusal?.(refusal);
               throw new ProblemError('search_restart_required');
             }
@@ -806,6 +823,7 @@ export function createBookRankWindowReader(
             if (!coveredBookRank(proof, ids.length)) throw new ProblemError('search_restart_required');
           }
 
+          observeRank?.('disclosure_ready');
           let anchorsConfirmed = false;
           let staleCard: BookCardPresentationStale | undefined;
           try {

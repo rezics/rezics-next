@@ -104,6 +104,8 @@ import {
   openPublicFilterCoveragePage,
   type BookPageDisclosureCheck,
   type BookPagePresentationClose,
+  type BookRankEvent,
+  type ObserveBookRank,
   type PublicFilterCaptureWitness,
   type PublicFilterCoveragePage,
 } from './public-filter-coverage-page.ts';
@@ -118,7 +120,17 @@ export type DiscoveryServingObservation = Readonly<{
   homeCost?: ReturnType<ReturnType<typeof createHomeOrderBudget>['observedCost']>;
   remainingAtStartMs?: number;
   subjectHome?: SubjectHomePositionObservation;
-  stage: 'allocation' | 'capture' | 'query' | 'current' | 'presentation' | 'repair' | 'capability' | 'final';
+  rankRole?: 'first' | 'borrow' | 'next';
+  stage:
+    | 'allocation'
+    | 'capture'
+    | 'query'
+    | 'current'
+    | 'presentation'
+    | 'repair'
+    | 'capability'
+    | 'final'
+    | 'book_rank';
   result:
     | 'no_active_generation'
     | 'active'
@@ -137,6 +149,7 @@ export type DiscoveryServingObservation = Readonly<{
     | 'finished'
     | ProblemError['code']
     | DiscoverySubjectRefusal
+    | BookRankEvent
     | BookRankDisclosureRefusal
     | PublicFilterConsumerUnavailable['reason'];
 }>;
@@ -167,6 +180,7 @@ export type DefaultDiscoverySearchConfig = DefaultPublicFilterRuntimeConfig & {
       stockUntil?: number;
       stockFirst?: StockBookRankBorrow;
       observeRefusal?(reason: BookRankDisclosureRefusal): void;
+      observeRank?: ObserveBookRank;
     }>,
   ): Promise<RankedBookWindow | undefined>;
   observeServing?(observation: DiscoveryServingObservation): void;
@@ -530,6 +544,16 @@ export function createDefaultDiscoverySearch(
       if (enrollmentOnly && (request.cursor || request.kindPage?.cursor))
         throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
       const firstBook = book && !request.cursor && !request.kindPage?.cursor;
+      const observeRank: ObserveBookRank | undefined =
+        book && config.observeServing
+          ? (result) =>
+              config.observeServing?.({
+                generation,
+                stage: 'book_rank',
+                rankRole: !firstBook ? 'next' : context.bookStockRank?.kind === 'borrow' ? 'borrow' : 'first',
+                result,
+              })
+          : undefined;
       const ownerAdmission = actor.kind === 'anonymous' ? context.bookOwnerAdmission : undefined;
       const sharedOpening =
         ownerAdmission &&
@@ -649,7 +673,7 @@ export function createDefaultDiscoverySearch(
         const open = (queried?: Parameters<typeof runtime.openDiscovery>[4]) =>
           (page ??= (async () => {
             operations ??= await openOperations(nativeContext, queried);
-            opened = openPublicFilterCoveragePage(operations, nativeContext);
+            opened = openPublicFilterCoveragePage(operations, nativeContext, undefined, observeRank);
             return opened;
           })());
         const capture = async (
@@ -995,6 +1019,7 @@ export function createDefaultDiscoverySearch(
                 }),
                 ...(context.bookStockRank?.kind === 'borrow' && { stockFirst: context.bookStockRank }),
                 ...(config.observeServing && { observeRefusal: (reason) => observe('final', reason) }),
+                ...(observeRank && { observeRank }),
               });
               if (!result) return;
               observe('query', 'queried');

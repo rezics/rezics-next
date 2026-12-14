@@ -2402,6 +2402,7 @@ export function createPublicFilterCustody(
           if (readerScope && !donor && shards?.total !== 1) readerScope = undefined;
           const live = boundBookPit ? opened.live_uuid : await checkTarget(consumer, 'afterPit');
           if (live !== consumer.incarnation) throw new Failure('binding_mismatch');
+          claimWork?.observeRank?.('pit_opened');
           if (input.claim) {
             const adoptedWork = firstWindow ? await firstWindow.adopted(q) : undefined;
             const retainedWork = firstWindow ? undefined : claimWork?.retained(q, readerScope ? true : undefined);
@@ -2484,8 +2485,10 @@ export function createPublicFilterCustody(
                         result.rowCount !== 1 ||
                         retained?.id !== q.snapshot.observation ||
                         retained.reference_token !== rankedPageUse.token
-                      )
+                      ) {
+                        claimWork?.observeRank?.('retention_unproved');
                         throw new Failure('binding_mismatch');
+                      }
                       const quiet = retained.rank_history_used === false ? historyKeys : 0;
                       // With adoption supplied, only the adopted Source and its
                       // exact retained reference can produce this native receipt.
@@ -2521,6 +2524,7 @@ export function createPublicFilterCustody(
               }
               return saved;
             };
+            claimWork?.observeRank?.('retention_started');
             attemptedRetention = true;
             const group =
               !firstWindow && !readerScope &&
@@ -2541,8 +2545,12 @@ export function createPublicFilterCustody(
                 writesPerRow,
               );
             const saved = group ? await group : (await persist([item], meter)).rows[0];
-            if (!saved || (rankedPageUse && saved.reference_token !== rankedPageUse.token))
+            if (!saved || (rankedPageUse && saved.reference_token !== rankedPageUse.token)) {
+              claimWork?.observeRank?.('retention_unproved');
               throw new Failure('binding_mismatch');
+            }
+            if (saved.rank_history_used === true) claimWork?.observeRank?.('retained_history');
+            claimWork?.observeRank?.(saved.rank_scoped === true ? 'retained_scoped' : 'retained_strict');
             if (rankedPageUse) check(context);
             return {
               status: 'retained' as const,

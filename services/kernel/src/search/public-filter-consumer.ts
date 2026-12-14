@@ -85,6 +85,7 @@ import {
   type BookPageDisposition,
   type BookPagePresentationClose,
   type BookRankWait,
+  type ObserveBookRank,
   type PublicFilterCaptureWitness,
 } from './public-filter-coverage-page.ts';
 import { admitFilter, parseFilter, walkDiscoveryFilter, walkFilter, type NumericFilterRange } from '@rezics/filter';
@@ -1612,6 +1613,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
   type FirstBookReservation = Readonly<{ execution: string; size: number; encoded: string; registration: string }>;
   type Page = {
     context: PublicFilterConsumerContext;
+    observeRank?: ObserveBookRank;
     ownsCapture: boolean;
     predecessor?: PublicFilterConsumer;
     bookBinding?: boolean;
@@ -3410,6 +3412,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
               ...(recovery.bootstrap.bookRequest && { bookRequestCapture: recovery.bootstrap.bookRequest.encoded }),
               ...(compareReader && { discoveryReader: true as const }),
               ...(rankedOpen && { rankedOpen }),
+              ...(rankRequired && page?.observeRank && { observeRank: page.observeRank }),
               ...(firstWindow && { firstWindow }),
             }
           : undefined,
@@ -4285,6 +4288,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           mixedPage.captureWitness = { stage: 'published-coverage' };
           let owner: RankedBookPitOwner;
           if ('retry' in admission) {
+            mixedPage.observeRank?.('claim_pending');
             if (!waitForRank || context.deadline <= Date.now() + rankRecheckDelayMs)
               return m.unavailable('observation_lost');
             // The first transaction committed a new claim without authorizing engine dispatch.
@@ -4293,11 +4297,19 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             await waitForRank(rankRecheckDelayMs);
             m.check();
             const retried = m.take(await admission.retry());
-            if (!('unopened' in retried) || !retried.unopened || !retried.rankedOwner)
+            if (!('unopened' in retried) || !retried.unopened || !retried.rankedOwner) {
+              mixedPage.observeRank?.(
+                'rankPending' in retried && retried.rankPending ? 'claim_retry_pending' : 'claim_retry_unavailable',
+              );
               return m.unavailable('observation_lost');
+            }
+            mixedPage.observeRank?.('claim_retry_granted');
             owner = retried.rankedOwner;
             rankInputs -= admission.cost.inputKeys;
-          } else owner = admission.rankedOwner;
+          } else {
+            mixedPage.observeRank?.('claim_granted');
+            owner = admission.rankedOwner;
+          }
           m.cost.frontierWrites++;
           const historyHeadroom =
             DISCOVERY_BOOK_RANK_CLAIM_KEYS +
@@ -4329,6 +4341,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           return result;
         }
         if (named.status === 'rank_unavailable') {
+          mixedPage.observeRank?.('claim_unavailable');
           // Both writes rolled back before the rank refusal was returned.
           unpublished = undispatchedRank = undefined;
           mixedPage.captureWitness = { stage: 'published-coverage' };
@@ -4729,6 +4742,14 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           DISCOVERY_BOOK_RANK_OPEN_HISTORY_KEYS;
         const allowRankHistory = mode === 'scoped' && remainingRankInputs >= historyHeadroom;
         const admission = attachedRank ?? (await fresh.unopened(initializeAtOpen ? encoded : undefined, mode));
+        if (ranked && page?.observeRank)
+          page.observeRank(
+            'unopened' in admission && admission.unopened && admission.rankedOwner
+              ? 'claim_granted'
+              : 'rankPending' in admission && admission.rankPending
+                ? 'claim_pending'
+                : 'claim_unavailable',
+          );
         if (!('unopened' in admission) || !admission.unopened) {
           if (!attachedRank) m.take(admission);
           if ('rankPending' in admission && admission.rankPending) return { status: 'rank_pending' as const };
@@ -6484,6 +6505,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
   function openPage(
     incoming: PublicFilterConsumerContext,
     capture?: Extract<PublicFilterConsumerCapture, { status: 'captured' }>,
+    observeRank?: ObserveBookRank,
   ) {
     const retained = capture === undefined ? undefined : captures.get(capture);
     if (capture !== undefined) {
@@ -6491,6 +6513,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       captures.delete(capture);
     }
     const page = retained ?? newPage(Object.freeze({ deadline: incoming.deadline }), true);
+    if (observeRank) page.observeRank = observeRank;
     const context = page.context;
     let disposal: Promise<void> | undefined;
     let exhaustion: Promise<void> | undefined;
@@ -6680,11 +6703,13 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                     meaning,
                     remainingInputs: page.m.inputLimit - page.m.cost.inputKeys,
                     scoped: retryWithRegisteredCut || page.bookRankCut === 'scoped',
+                    ...(observeRank && { observeRank }),
                     reserve: (keys) => reservePageWork(page, { points: keys, keys, writes: 0 }),
                     read: (statement, values) => page.m.sql(statement, values, true),
                     search: page.m.native,
                   })
                 : undefined;
+            if (rank) observeRank?.(`delta_${rank.status}`);
             if (rank?.status === 'changed' && page.bookRankContinuation)
               throw new ProblemError('search_restart_required');
             if (rank?.status === 'changed' || rank?.status === 'unproven') throw new ConsumerFailure('source_pending');
@@ -6923,7 +6948,10 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
               : rank?.status === 'disjoint'
                 ? await withBookRankFinalCuts(context, page.queried!, execution, rank.cuts, readFinal)
                 : await readFinal();
-            if (!observationIsDisclosableFromUnknown(final)) throw new ConsumerFailure('source_pending');
+            if (!observationIsDisclosableFromUnknown(final)) {
+              observeRank?.('source_final_pending');
+              throw new ConsumerFailure('source_pending');
+            }
             page.m.check();
             if (cursorUse && page.roleClient) {
               if (inlineRetention?.retained) cursorReleasedInSource = true;
@@ -7061,6 +7089,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             if (stable === 'first-window-unsealed' || stable === 'first-window-paid')
               stable = await complete(undefined, true);
             if (stable !== 'sealed') {
+              observeRank?.(stable === 'strict-cut-unavailable' ? 'seal_strict_unavailable' : 'seal_moved');
               // A moved or currently unavailable cut leaves the page open. Price its
               // bounded interval outside the transaction before trying FINAL again.
               // The seal only chooses the resolver. This read must still prove the current interval.
