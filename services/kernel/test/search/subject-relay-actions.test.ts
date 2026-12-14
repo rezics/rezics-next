@@ -1,4 +1,6 @@
 import { expect, test } from 'bun:test';
+import type { Pool } from 'pg';
+import { withRelayTransportParking } from '../../src/events/relay-transport.ts';
 import { bookBirthAnalysisFor } from '../../src/search/book-birth-analysis.ts';
 import { prepareBoundedSortKeys } from '../../src/search/bounded-sort-keys.ts';
 import { bulkLines, documentActions } from '../../src/search/document.ts';
@@ -78,18 +80,38 @@ test('overlapped ordinary preparation retains serial bulk bytes and exact intent
   const analysisStarted = Promise.withResolvers<void>();
   const listing = Promise.withResolvers<ReadonlyMap<string, number>>();
   const analysis = Promise.withResolvers<void>();
-  const prepared = prepareSubjectRelayActions(
-    search(() => {
-      analysisStarted.resolve();
-      return analysis.promise;
-    }),
-    index,
-    snapshot,
-    ids,
-    () => {
-      listingStarted.resolve();
-      return listing.promise;
+  const pool = {} as Pool;
+  const yielded = Promise.withResolvers<void>();
+  const ready = Promise.withResolvers<void>();
+  const resume = Promise.withResolvers<void>();
+  let parks = 0;
+  const prepared = withRelayTransportParking(
+    pool,
+    async (wait, phase) => {
+      expect(phase).toBeUndefined();
+      parks++;
+      yielded.resolve();
+      const result = await wait();
+      ready.resolve();
+      await resume.promise;
+      return result;
     },
+    () =>
+      prepareSubjectRelayActions(
+        search(() => {
+          analysisStarted.resolve();
+          return analysis.promise;
+        }),
+        index,
+        snapshot,
+        ids,
+        () => {
+          listingStarted.resolve();
+          return listing.promise;
+        },
+        undefined,
+        pool,
+      ),
   );
   let finished = false;
   void prepared.then(
@@ -102,10 +124,15 @@ test('overlapped ordinary preparation retains serial bulk bytes and exact intent
   );
   try {
     await entered(listingStarted.promise, analysisStarted.promise);
+    expect(parks).toBe(0);
     listing.resolve(counts);
-    await Bun.sleep(0);
+    await entered(yielded.promise);
     expect(finished).toBe(false);
     analysis.resolve();
+    await entered(ready.promise);
+    expect(finished).toBe(false);
+    expect(parks).toBe(1);
+    resume.resolve();
     const actual = await prepared;
     const expected = await prepareBoundedSortKeys(
       search(async () => {}),
@@ -122,6 +149,7 @@ test('overlapped ordinary preparation retains serial bulk bytes and exact intent
   } finally {
     listing.resolve(counts);
     analysis.resolve();
+    resume.resolve();
     await prepared.catch(() => {});
   }
 });

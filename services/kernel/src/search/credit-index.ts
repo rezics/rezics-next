@@ -143,7 +143,10 @@ export function createBookIndexSourceAdmission(source: SubjectSource, pool?: Poo
         if (leader) window.timer = setTimeout(seal, BOOK_INDEX_SOURCE_PEER_WAIT_MS, queue, window);
         if (window.homes.size === BOOK_INDEX_COHORT_WIDTH) seal(queue, window);
         if (leader) {
-          await window.seal.promise;
+          // Collect peers without occupying a database turn. Keep admission:
+          // every follower depends on this owner returning to read the Source.
+          if (pool) await awaitRelayTransport(pool, () => window.seal.promise);
+          else await window.seal.promise;
           await project(source, window);
         }
         const snapshot = pool && !leader ? await awaitRelayTransport(pool, () => done.promise) : await done.promise;

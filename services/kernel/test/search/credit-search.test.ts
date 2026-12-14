@@ -168,6 +168,9 @@ test('waiting Book Source peers return their grants and check their own floor af
   const followerWaitingToResume = Promise.withResolvers<void>();
   const parked: number[] = [];
   const stock: number[] = [];
+  const leaderReady = Promise.withResolvers<void>();
+  const leaderResume = Promise.withResolvers<void>();
+  let reads = 0;
   const source: Pick<SubjectSource, 'read' | 'count' | 'readBookIndexCohort'> = {
     async read(partition) {
       stock.push(partition);
@@ -177,6 +180,7 @@ test('waiting Book Source peers return their grants and check their own floor af
       throw new Error('Unexpected Subject count');
     },
     async readBookIndexCohort(ids) {
+      reads++;
       expect(owner.getStore()).toBe(1);
       dispatched.resolve(ids);
       return complete.promise;
@@ -190,8 +194,13 @@ test('waiting Book Source peers return their grants and check their own floor af
   const first = owner.run(1, () =>
     withRelayTransportParking(
       pool,
-      async () => {
-        throw new Error('The Book Source reader parked its own grant');
+      async (wait, phase) => {
+        expect(phase).toBeUndefined();
+        parked.push(1);
+        const result = await wait();
+        leaderReady.resolve();
+        await leaderResume.promise;
+        return result;
       },
       () => leader.read(8n),
     ),
@@ -210,8 +219,12 @@ test('waiting Book Source peers return their grants and check their own floor af
       () => follower.read(5n),
     ),
   );
+  await Promise.race([leaderReady.promise, dispatched.promise]);
+  expect(reads).toBe(0);
+  expect(parked).toEqual([1, 2]);
+  leaderResume.resolve();
   expect(await dispatched.promise).toEqual(['two', 'one']);
-  expect(parked).toEqual([2]);
+  expect(reads).toBe(1);
   expect(await slow.read(4n)).toMatchObject({ partition: 3, position: 99n });
   expect(stock).toEqual([3]);
   complete.resolve(

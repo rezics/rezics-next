@@ -12,7 +12,7 @@ import { STANDARD_QUESTION_ID } from '../rating/standard-question.ts';
 import type { Relay } from '../events/relays.ts';
 import { isScheduledRelay } from '../events/scheduled-checkpoints.ts';
 import type { BookBirthAdmission } from './discovery-book-dispatch.ts';
-import { awaitRelayTransport } from '../events/relay-transport.ts';
+import { settleRelayInputs } from '../events/relay-transport.ts';
 import { prepareBoundedSortKeys } from './bounded-sort-keys.ts';
 import { documentActions, validateIndexObservation } from './document.ts';
 import { SEARCH_IDENTITY_WRITER_CHUNK } from './writer-limits.ts';
@@ -373,14 +373,11 @@ export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjecti
             // Both readers use the captured IDs. The native kind and old copy keys are only
             // needed when assembling the writes. Keep the grant until their SQL has released.
             const readReverse = Promise.resolve().then(() => projection.creditDependents({ creators: ids }));
-            let completedReverse: PromiseSettledResult<CreditDependents> | undefined;
-            const reverse = Promise.allSettled([readReverse]).then(([result]) => (completedReverse = result));
-            const [local] = await Promise.allSettled([
+            const [local, remote] = await settleRelayInputs(
+              pool,
               readDiscoverySubjectKeys(pool, projection.target, partition, ids),
-            ]);
-            // A pending reverse lookup can yield after the native lookup releases its connection.
-            // An admitted Book cannot join a physical write until this and its own source reads finish.
-            const remote = completedReverse ?? (await awaitRelayTransport(pool, () => reverse));
+              [readReverse],
+            );
             if (local.status === 'rejected') throw local.reason;
             if (remote.status === 'rejected') throw remote.reason;
             keys.push(...local.value);

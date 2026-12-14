@@ -18,3 +18,21 @@ export function awaitRelayTransport<T>(pool: Pool, send: () => Promise<T>, phase
   const scope = transport.getStore();
   return scope?.pool === pool ? scope.park(() => transport.exit(send), phase) : send();
 }
+
+/** Both branches have started. Retain the grant through the entire native read,
+ * including failure cleanup. Only an outstanding external tail can yield it.
+ * Drain all siblings so callers can keep their original failure precedence. */
+export async function settleRelayInputs<Local, External extends readonly unknown[]>(
+  pool: Pool | undefined,
+  native: Promise<Local>,
+  external: readonly [...External],
+) {
+  let finished = false;
+  const pending = Promise.allSettled(external).then((values) => {
+    finished = true;
+    return values;
+  });
+  const [local] = await Promise.allSettled([native]);
+  const remote = await (pool && !finished ? awaitRelayTransport(pool, () => pending) : pending);
+  return [local, ...remote] as const;
+}

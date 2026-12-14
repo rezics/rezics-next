@@ -26,7 +26,7 @@ import { isDeepStrictEqual } from 'node:util';
 import type { Pool, PoolClient } from 'pg';
 import { withConnection, discardConnection } from '../database/pool.ts';
 import { isPostgresServerError, isPostgresTransactionAbort } from '../database/bounded-read-lifetime.ts';
-import { awaitRelayTransport } from '../events/relay-transport.ts';
+import { awaitRelayTransport, settleRelayInputs } from '../events/relay-transport.ts';
 import { createBookIndexSourceAdmission, readCreditIndexSnapshot } from './credit-index.ts';
 import { noEffect, runCommand } from '../command/command.ts';
 import { activeRelease } from '../semantic/definitions.ts';
@@ -968,7 +968,8 @@ export function createDiscoveryProjection(options: {
       const analysis =
         ordinaryBookBirth && original?.op === 'index' ? birthAnalysis(target.incarnation, target.uuid) : undefined;
       const rank = originalBook && discoveryBookRankFilter(originalBook);
-      const [counts, prepared, terms] = await Promise.allSettled([
+      const [counts, prepared, terms] = await settleRelayInputs(
+        ordinaryBookBirth ? pool : undefined,
         Promise.resolve().then(async () => {
           const values = new Map<string, number>();
           if (listingIds.length === 0) return values;
@@ -980,12 +981,14 @@ export function createDiscoveryProjection(options: {
           }
           return values;
         }),
-        Promise.resolve().then(() => prepareBoundedSortKeys(search, index, raw, analysis)),
-        // A known empty dimension already proves exclusion for every such view.
-        originalBook && rank && rank.keywords?.length !== 0 && rank.wordCount?.length !== 0
-          ? indexedBookTerms(search, target, originalBook, analysis)
-          : undefined,
-      ]);
+        [
+          Promise.resolve().then(() => prepareBoundedSortKeys(search, index, raw, analysis)),
+          // A known empty dimension already proves exclusion for every such view.
+          originalBook && rank && rank.keywords?.length !== 0 && rank.wordCount?.length !== 0
+            ? indexedBookTerms(search, target, originalBook, analysis)
+            : undefined,
+        ],
+      );
       // Drain all independent reads before returning. Keep the count at its existing position
       // in the serialized document so a replay prepares the same body and fingerprint.
       if (counts.status === 'rejected') throw counts.reason;

@@ -1999,6 +1999,7 @@ export function createSearchWriterGuard(options: {
         actionIds,
         () => options.listing.read(partition, visible),
         visible.length === 1 && subjects.get(visible[0]!)?.type === 'schema:Book' ? analysis : undefined,
+        options.pool,
       );
       return { actions, position: snapshot.position };
     }

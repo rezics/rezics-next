@@ -42,6 +42,14 @@ compares each original checkpoint and current active epoch under lock. A racing 
 can win any subset. No new cursor, coverage inferred from time or process-local success
 survives a restart.
 
+When a home starts an independent native read and an engine request, keep
+the grant until the native read releases its checkout. Yield the grant for
+any remaining engine wait and resume before consulting either result. Drain
+both branches on failure. A Source reader collecting peers can also yield
+while its invitation is open. It retains ordinary home admission so a full
+set of waiting followers cannot prevent the reader from returning to SQL.
+Only dispatched visibility work can also give up ordinary admission.
+
 Each scheduler visit offers at most eight pages per participating consumer, starting
 with four ready homes. Keep the ordered remainder of the native scan, at most 4,096
 homes per consumer. Once the current individual grants have started, offer the next
