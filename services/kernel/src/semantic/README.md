@@ -2727,6 +2727,11 @@ One fresh [statement](book-detail-proof.ts) admits at most 16 ready visits, 32 d
 Subject points. Require matching store and restore lineage, active release and home,
 title-input revision, unmerged visible original at security zero, no redirect or account
 and the exact complete present Global link inputs. A ninth link disqualifies the point.
+Materialize the two bounded input arrays together before expanding them. A connection
+that warms on ordinary two-point visits must reuse a plan with indexed probes for
+single, paired, missing, hidden, rejected and full 32-point rosters. The
+[reference growth check](../../test/semantic/growth-subject-reference.test.ts)
+tests those visits against a dense rejected prefix and a large outgoing set.
 Check root Link coverage at the **new** anchor and consume a fresh native Access decision
 for each visit. A changed input, including an unrelated title input on either home, takes
 the full reader. An unavailable dependency fails closed. Deliver the entire body with

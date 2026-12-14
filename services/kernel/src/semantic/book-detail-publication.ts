@@ -41,9 +41,14 @@ type Visit = {
   outcome: PromiseWithResolvers<Open | undefined>;
 };
 
-export const currentPublicBookSql = `WITH observed AS MATERIALIZED (
+// Keep the array lengths inside the statement. Exposing a one- or two-ID
+// call to the planner can keep the connection replanning every visit and
+// selecting a full scan of other Subjects' rejected alternatives.
+export const currentPublicBookSql = `WITH roster AS MATERIALIZED (
+  SELECT $1::integer[] AS routes,$2::uuid[] AS ids
+), observed AS MATERIALIZED (
   SELECT point.*,active.digest,active.head,(${publicStoreLineageSql}) AS lineage
-  FROM unnest($1::integer[],$2::uuid[]) AS requested(route,id)
+  FROM roster CROSS JOIN LATERAL unnest(roster.routes,roster.ids) AS requested(route,id)
   CROSS JOIN LATERAL (${publicSubjectPointSql('requested.route', 'requested.id')}) point
   CROSS JOIN (${publicActivationSql}) active
   WHERE ${noRejectedAlternativeSql('requested.route', 'requested.id')}
