@@ -16,6 +16,15 @@ const currentSource = `SELECT 1 FROM core.partition p
                WHERE (a.route,a.subject_id) BETWEEN ($2,$3) AND ($2,$3)
                ORDER BY a.route,a.subject_id LIMIT 1),false)=$13`;
 
+// A complete original has neither a continuation nor a mutable head set to
+// replace. Check the same native source and identity gate in the final
+// authorized snapshot even if another reader has no build for this subject.
+export const checkOriginalProjectionSql = `SELECT EXISTS (
+   SELECT 1 FROM semantic.identity_epoch_mapping m JOIN semantic.identity_epoch_group g
+     ON (g.partition_no,g.terminal)=(m.control_partition,m.control_group)
+   WHERE (m.route,m.original)=($2,$3) AND g.pending_job IS NOT NULL
+ ) AS identity_pending FROM (${currentSource}) witnessed`;
+
 const lockedSourceBuild = `source AS MATERIALIZED (${currentSource}), prior AS MATERIALIZED (
    SELECT b.*, EXISTS (
      SELECT 1 FROM semantic.identity_epoch_mapping m JOIN semantic.identity_epoch_group g

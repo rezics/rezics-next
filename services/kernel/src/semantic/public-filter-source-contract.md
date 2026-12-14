@@ -896,6 +896,22 @@ the UUID used by SQL. `readRepairReceipt(request: NativeSourceRepairRead, contex
 listed locator against its own original retained page. Both readers use basic immutable Search custody and
 never call Search's settlement reader.
 
+An [original repair page](public-filter-projection.ts) that proves both selection and dependency
+exhaustion on the opening read stores its records, locators, observation and every required privacy
+head under the original bootstrap, execution and predecessor. Its new build ID identifies only this
+closed page. There is no successor to resume. Keep any other reader's mutable build and heads intact.
+Only the winner of the native replay insert can return its bytes. A retry or losing concurrent
+producer reads the exact retained page and charges its work. Verification rechecks all bound heads,
+owner epochs, current Source and the original step before Search can use it.
+
+Require fewer selected rows and fewer dependency heads than the respective limits. Check the
+complete authorized identity roster, active home, privacy position, revision, redirect, release,
+selection readiness and identity transition in the closing snapshot. A source tuple needing a later
+owner read, a partial window, an exact fill, an identity maintenance job or a continuation keeps the
+ordinary build protocol. Independent projection callers keep their resumable builds. The
+[native receipt check](../../test/semantic/public-filter-source-binding.test.ts) opens a competing
+reader and recovers the first receipt after restart without creating a shared staging row for it.
+
 The verifier consumes the existing original-page readers in `public-filter-projection.ts`:
 `readOriginalPublicFilterProjectionPage` retains the actual page on production, and
 `readRetainedPublicFilterProjectionPage` re-reads that same page for replay and verification. A complete

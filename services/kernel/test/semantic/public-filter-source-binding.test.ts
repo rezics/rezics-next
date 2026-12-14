@@ -1654,8 +1654,18 @@ test('native Source repair receipts revalidate original steps, replay, and curre
       }
       found = true;
       const stepInput = { ...original, predecessor: frontier };
-      // A second consumer replaces the mutable projection build before this
-      // execution verifies the exact Source page it already retained.
+      // A single complete original must not evict another reader's build or
+      // advance the shared Source clock in order to store its replay proof.
+      if (repair.projection.status !== 'complete') throw new Error('Expected a self-contained native projection');
+      const originalId = repair.projection.frontier.build;
+      const mutable = await f.db.pool.query(
+        `SELECT 1 FROM semantic.public_filter_projection_build WHERE build_id=$1
+         UNION ALL SELECT 1 FROM semantic.public_filter_projection_head WHERE build_id=$1`,
+        [originalId],
+      );
+      expect(mutable.rowCount).toBe(0);
+      // Another consumer now establishes a real, independently resumable
+      // build before this execution verifies the exact original.
       const competing = await publicFilterSource(f.config).readPublicFilterProjectionPage({
         subject: book,
         meaning: f.meaning,
@@ -1684,6 +1694,8 @@ test('native Source repair receipts revalidate original steps, replay, and curre
       const replay = await recovered.repairPage(request, readContext());
       expect(replay.status).toBe('progress');
       if (replay.status !== 'progress') throw new Error('Lost-response replay did not recover the native step');
+      const recoveredPage = replay.repairs.find((entry) => entry.source.subject === book)?.projection;
+      expect(recoveredPage).toMatchObject({ status: 'complete', frontier: { build: originalId } });
       expect(replay.frontier).toBe(page.frontier);
       expect(replay.repairs.map((entry) => entry.receipt.step)).toEqual(
         page.repairs.map((entry) => entry.receipt.step),
