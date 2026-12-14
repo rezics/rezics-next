@@ -6034,9 +6034,21 @@ BEGIN
     WHERE (c.partition_no,c.registration,c.bootstrap)=(0,registration_id,original);
   IF protocol=0 THEN
     IF point IS NULL THEN
-      RETURN QUERY SELECT raw.* FROM search.public_filter_coverage_home raw
+      -- Select only the ordered keys from public_filter_coverage_behind.
+      -- Asking for the full payload up front can instead walk all 4096
+      -- primary keys and fetch every heap tuple on a settled registration.
+      RETURN QUERY WITH wanted AS MATERIALIZED (
+        SELECT raw.source_home FROM search.public_filter_coverage_home raw
         WHERE (raw.partition_no,raw.registration)=(0,registration_id) AND raw.behind
-        ORDER BY raw.source_home LIMIT home_limit;
+        ORDER BY raw.source_home LIMIT home_limit
+      )
+      SELECT receipt.* FROM wanted w
+      CROSS JOIN LATERAL (
+        SELECT raw.* FROM search.public_filter_coverage_home raw
+        WHERE (raw.partition_no,raw.registration,raw.source_home)=(0,registration_id,w.source_home)
+        OFFSET 0
+      ) receipt
+      ORDER BY w.source_home;
     ELSE
       RETURN QUERY SELECT raw.* FROM search.public_filter_coverage_home raw
         WHERE (raw.partition_no,raw.registration,raw.source_home)=(0,registration_id,point);

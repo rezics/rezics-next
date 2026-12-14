@@ -224,6 +224,7 @@ export interface PublicFilterCustody {
       discoveryReader?: true;
       retained(queried: PublicFilterQueriedObservation, fixedDiscoveryPit?: true): string;
       rankedOpen?(): Promise<CustodyRankedPitGrant | undefined>;
+      observeRank?: import('./public-filter-coverage-page.ts').ObserveBookRank;
       /** Adopt the named original and reserve its first window before acknowledging retention. */
       firstWindow?: Readonly<{
         adoption: BookPitAdoptionBinding;

@@ -16,6 +16,7 @@ import { discoveryIndexName } from './indices.ts';
 import type { OpenSearch } from './opensearch.ts';
 import { encode } from './public-filter-codec.ts';
 import type { PublicFilterQueriedObservation } from './public-filter-consumer-contract.ts';
+import type { ObserveBookRank } from './public-filter-coverage-page.ts';
 
 const statement = {
   name: 'search_discovery_book_rank_delta_v6',
@@ -64,6 +65,7 @@ export async function readDiscoveryBookRankDelta(
     meaning: PublicFilterProjectionMeaning;
     remainingInputs: number;
     scoped?: boolean;
+    observeRank?: ObserveBookRank;
     reserve(keys: number): void;
     read(
       statement: Readonly<{ name: string; text: string }>,
@@ -98,6 +100,7 @@ export async function readDiscoveryBookRankDelta(
   let delta = (
     await input.read(input.scoped ? scopedStatement : statement, [...coordinates, limit, input.requestCapture ?? null])
   ).rows[0];
+  if (delta?.copy_cut === null) input.observeRank?.(input.scoped ? 'delta_scoped_missing' : 'delta_strict_missing');
   if (
     !input.scoped &&
     delta?.status === 'unproven' &&
@@ -112,7 +115,9 @@ export async function readDiscoveryBookRankDelta(
     if (limit < 0) return { status: 'unproven' };
     reserve(scopedKeys);
     delta = (await input.read(scopedStatement, [...coordinates, limit, input.requestCapture ?? null])).rows[0];
+    if (delta?.copy_cut === null) input.observeRank?.('delta_scoped_missing');
   }
+  if (delta?.status === 'overflow') input.observeRank?.('delta_overflow');
   if (
     !delta ||
     typeof delta.examined !== 'number' ||
