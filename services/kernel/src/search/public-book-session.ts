@@ -19,6 +19,7 @@ import { discoveryCapabilityMatches } from './generations.ts';
 import {
   decodeDiscoveryCursor,
   encodeDiscoveryCursor,
+  publishedBookCursor,
   encodeSearchCursor,
   type DiscoveryCursorState,
   type SearchCursorBinding,
@@ -206,12 +207,26 @@ export class PublicBookSessions {
       finish(page) {
         if (!cursor || !sealed || !target) return;
         const entryKey = identityOf(cursor);
-        if (initial && page.next) {
+        if (initial && page.next && page.freshness) {
           const encoded = publicPage(page, ids.slice(0, cursor.consumed));
-          if (encoded)
+          const state = publishedBookCursor(initial.state, page.next, {
+            as_of: page.as_of,
+            freshness: { state: page.freshness.state },
+          });
+          if (encoded && state)
             self.starts.set(
               entryKey,
-              { ...initial, ...sealed, ids, positions, key, target, openedAt, moreKinds: page.kinds.next !== null },
+              {
+                ...initial,
+                ...sealed,
+                state,
+                ids,
+                positions,
+                key,
+                target,
+                openedAt,
+                moreKinds: page.kinds.next !== null,
+              },
               encoded,
               { openedAtMs: openedAt.wall },
             );

@@ -544,6 +544,7 @@ function executeDiscoverySearch(
       let refill: PublicFilterConsumerRefill | undefined;
       let repair: PublicFilterConsumerJob | undefined;
       let resumeBook: BookRankWindowCursor | undefined;
+      let bookPublication: import('./search-context.ts').SearchObservation | undefined;
       let kindAfter = '';
       let kindPhysical: string | undefined;
       let terminalDirectory: { generation: number; scope: string } | undefined;
@@ -592,6 +593,7 @@ function executeDiscoverySearch(
           const { execution, consumed, kind } = token.state.retained;
           if (kind === 'complete-book-window') {
             resumeBook = { queried, execution, consumed };
+            bookPublication = token.state.retained.publication;
             if (returning) {
               if (principal !== 'anonymous' || queried.snapshot.kind !== 'pit')
                 throw new ProblemError('search_restart_required');
@@ -1263,9 +1265,13 @@ function executeDiscoverySearch(
               bookFreshness.incarnation !== physical?.incarnation)
           )
             throw new ProblemError('search_restart_required');
-          const observed = home
+          const currentObservation = home
             ? new Date(home.cutAt).toISOString()
             : await (bookFreshness?.observed ?? (terminal ? config.terminalAsOf!(terminal) : config.asOf(queried)));
+          // The receiving listener still needs its current native observation.
+          // A complete public pair can only finish the original signed cut.
+          if (bookPublication && (!terminalBook || !exhausted)) throw new ProblemError('search_restart_required');
+          const observed = bookPublication ?? currentObservation;
           const projected: DiscoveryPage = {
             hits: boundMatchEvidencePage(
               hits.map((hit) => ({

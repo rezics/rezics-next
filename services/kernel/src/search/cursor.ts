@@ -1,7 +1,7 @@
 import { publicFilterCatalogue } from './discovery-catalogue.ts';
 import canonicalize from 'canonicalize';
 import { createHash } from 'node:crypto';
-import { decodeListCursor, encodeListCursor } from '../tokens/list-cursor.ts';
+import { decodeListCursor, encodeListCursor, LIST_CURSOR_BOUNDS } from '../tokens/list-cursor.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import type { PublicFilterConsumerJob, PublicFilterQueriedObservation } from './public-filter-consumer-contract.ts';
 import type { SearchConsumedWindow, SearchFrontier, SearchWindowWork } from './useful-page.ts';
@@ -9,6 +9,7 @@ import type { RatingCursorContext } from './rating-cursor.ts';
 import type { TypeCollectionRankContinuation } from './type-collection-rank.ts';
 import { geoSearchAfter } from './geo-execution.ts';
 import type { SearchGeoObservation } from './geo-contract.ts';
+import type { SearchObservation } from './search-context.ts';
 
 export type SearchCursorBinding = { operation: string; request: unknown; principal: string };
 export type SearchSortValue = string | number | null;
@@ -331,7 +332,13 @@ export type DiscoveryCursorState = {
   registry: string;
   queried: PublicFilterQueriedObservation;
   after: SearchSortValue[];
-  retained?: { execution: string; consumed: number; kind?: 'complete-book-window' };
+  retained?: {
+    execution: string;
+    consumed: number;
+    kind?: 'complete-book-window';
+    /** Display the original ranking time. Every page still needs current disclosure. */
+    publication?: SearchObservation;
+  };
   repair?: PublicFilterConsumerJob;
 };
 const discoveryBinding = (binding: SearchCursorBinding) => ({ ...binding, operation: 'subjects.search.discovery-v1' });
@@ -354,6 +361,46 @@ function completeBookWindowLocator(
     snapshot.observation === `0:${snapshot.build}` &&
     retained.execution === snapshot.build
   );
+}
+
+function validBookPublication(value: unknown): value is SearchObservation {
+  if (
+    !objectValue(value) ||
+    Object.keys(value).length !== 2 ||
+    !objectValue(value.freshness) ||
+    Object.keys(value.freshness).length !== 1
+  )
+    return false;
+  const at = value.as_of;
+  const { state } = value.freshness;
+  return (
+    typeof at === 'string' &&
+    at.length === 24 &&
+    Number.isFinite(Date.parse(at)) &&
+    new Date(at).toISOString() === at &&
+    (state === 'current' || state === 'catching-up' || state === 'unavailable')
+  );
+}
+
+/** An ordinary signed PIT may already be at its size bound. In that case
+ * leave the ordinary rank alone. The fixed public descriptor adds less
+ * than 128 bytes including escaping in the outer list envelope. */
+export function publishedBookCursor(
+  state: DiscoveryCursorState,
+  original: string,
+  publication: SearchObservation,
+): DiscoveryCursorState | undefined {
+  if (
+    state.retained?.kind !== 'complete-book-window' ||
+    state.queried.snapshot.kind !== 'pit' ||
+    !validBookPublication(publication) ||
+    Buffer.byteLength(original, 'base64url') + 128 > LIST_CURSOR_BOUNDS.search.maxAfterBytes
+  )
+    return;
+  const retained = { ...state.retained, publication };
+  const locator = JSON.stringify({ queried: state.queried, retained });
+  if (1 + Buffer.byteLength(locator) > LIST_CURSOR_BOUNDS.search.maxKeyBytes) return;
+  return { ...state, retained };
 }
 
 export function encodeDiscoveryCursor(
@@ -389,6 +436,14 @@ export function encodeDiscoveryCursor(
       : state.queried,
     (_, value: unknown) => (typeof value === 'bigint' ? value.toString() : value),
   );
+  if (
+    state.retained?.publication !== undefined &&
+    (binding.principal !== 'anonymous' ||
+      state.queried.snapshot.kind !== 'pit' ||
+      state.retained.kind !== 'complete-book-window' ||
+      !validBookPublication(state.retained.publication))
+  )
+    throw new TypeError('Invalid public Book observation');
   // Four context keys and at most four comparator keys: retain the literal eight-key Search ceiling.
   return encodeSearchCursor(
     ring,
@@ -439,7 +494,11 @@ export async function decodeDiscoveryCursor(
       !Number.isSafeInteger(locator.consumed) ||
       locator.consumed < 0 ||
       (locator.kind !== undefined && locator.kind !== 'complete-book-window') ||
-      Object.keys(locator).some((key) => key !== 'execution' && key !== 'consumed' && key !== 'kind') ||
+      Object.keys(locator).some((key) => !['execution', 'consumed', 'kind', 'publication'].includes(key)) ||
+      (locator.publication !== undefined &&
+        (binding.principal !== 'anonymous' ||
+          locator.kind !== 'complete-book-window' ||
+          !validBookPublication(locator.publication))) ||
       after.length !== 0
     )
       return invalid();
@@ -447,6 +506,7 @@ export async function decodeDiscoveryCursor(
       execution: locator.execution,
       consumed: locator.consumed,
       ...(locator.kind === 'complete-book-window' && { kind: locator.kind }),
+      ...(locator.publication !== undefined && { publication: locator.publication }),
     };
     if (value.repair !== undefined) {
       if (
@@ -534,6 +594,7 @@ export async function decodeDiscoveryCursor(
   else return invalid();
   if (retained?.kind === 'complete-book-window' && !completeBookWindowLocator(retained, queried, repairJob))
     return invalid();
+  if (retained?.publication && queried.snapshot.kind !== 'pit') return invalid();
   // A valid older locator has no independent catalogue identity to resume. Rebuild it through
   // the existing restart response instead of treating a signed former protocol as malformed.
   if (consumer.catalogue === undefined) return { ok: false, reason: 'expired' };
