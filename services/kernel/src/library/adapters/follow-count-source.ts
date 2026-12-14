@@ -64,20 +64,16 @@ export async function bootstrapFollowCountOwner(deps: CountRuntime, accountId: s
         [owner.route, accountId, upper],
       );
     }
-    // The cursor follows the input page, including conflicts. Count only
-    // inserted positives, so an older seed cannot overwrite a replacement.
+    // Both endpoints have the same owner. Keep the full primary-key order so
+    // a covering feed index cannot turn each successor into a suffix sort.
+    // The cursor includes conflicts. Only inserted positives change the count.
     const page = await tx.query<{ examined: number; complete: boolean; after_key: string | null }>(
-      `WITH RECURSIVE page AS (
-          (SELECT route,account_id,target_type,target_id,state='following' AS live,1 AS step
-           FROM library.follow WHERE route=$1 AND account_id=$2
-             AND target_id>$3 AND target_id<=$4 ORDER BY target_id LIMIT 1)
-          UNION ALL
-          SELECT next_row.*, prior.step+1 FROM page prior
-          CROSS JOIN LATERAL (
-            SELECT route,account_id,target_type,target_id,state='following' AS live
-            FROM library.follow WHERE route=$1 AND account_id=$2
-              AND target_id>prior.target_id AND target_id<=$4 ORDER BY target_id LIMIT 1
-          ) next_row WHERE prior.step<100
+      `WITH page AS MATERIALIZED (
+          SELECT route,account_id,target_type,target_id,state='following' AS live
+          FROM library.follow
+          WHERE (route,account_id,target_id)>($1,$2,$3)
+            AND (route,account_id,target_id)<=($1,$2,$4)
+          ORDER BY route,account_id,target_id LIMIT 100
         ), seeded AS (
           INSERT INTO library.follow_count_source
             (route,account_id,target_type,target_id,revision,source_following,desired_eligible,pending_since)

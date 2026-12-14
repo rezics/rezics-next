@@ -292,8 +292,10 @@ source/account pending probes. No queue heartbeat alone supplies readiness.
 
 The [native bootstrap page](../services/kernel/src/library/adapters/follow-count-source.ts) locks one owner,
 captures a finite upper key and reads at most 100 originals in order. A bitmap scan followed by a
-top-100 sort visited all 128 and 512 originals in two native populations. Walk the primary key
-one successor at a time inside the statement, for at most 100 indexed seeks in one snapshot.
+top-100 sort visited all 128 and 512 originals in two native populations. Asking for one
+successor at a time could still sort the remaining suffix 99 times. Seek a single interval
+in primary-key order with the same route and account at both ends. Require the native
+plan to examine one upper key and 100 inputs for a full first page at each scale.
 The same statement inserts missing source
 rows, increments the counter by newly inserted positives and advances through the last examined key even
 when every insert conflicts. It never overwrites a newer replacement. The operational step commits a

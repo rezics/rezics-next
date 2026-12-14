@@ -116,6 +116,9 @@ test('native bootstrap first pages retain bounded work and durable continuation 
     for (const sample of report.samples) {
       expect(sample.cost.plans).toBeGreaterThan(0);
       expect(sample.attempts?.commands).toBe(2);
+      // A large cost at the smallest scale can mask a suffix sort under a
+      // growth-only check. Each run reads one upper key and one full page.
+      for (const run of sample.repetitions) expect(run.relations['library.follow']?.rows).toBe(101);
     }
   } finally {
     await driver.close();
