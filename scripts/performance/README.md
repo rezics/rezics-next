@@ -538,6 +538,10 @@ With a unique run label, `REZICS_CAPACITY_WORKER=1` loads the
 [publisher sampler](../../services/kernel/test/performance/support/native-publisher.mjs)
 only in the disposable worker. One record per second in `publisher.ndjson` contains
 process CPU counters and aggregate completed PostgreSQL and transport intervals.
+The `grants` section integrates time across sampling boundaries for active homes,
+page receivers, parked transports and completed calls awaiting a turn. The
+`visibility` and `readmit` states also yield ordinary admission. Divide the sum
+of active and page milliseconds by interval length to estimate occupied slots.
 Charge work to the scheduling context that submitted it. The `other` bucket includes
 shared discovery, unlabelled maintenance and workflow activity. Concurrent waits
 overlap. A bulk count measures newline-delimited frames, including metadata.

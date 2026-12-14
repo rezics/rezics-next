@@ -1,6 +1,7 @@
 // Opt-in sampler in the real disposable worker. Export bounded aggregate
 // charges only. No query text, target, parameters, headers or row values.
 import pg from 'pg';
+import { channel } from 'node:diagnostics_channel';
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { scheduledConsumer } from '../../../src/events/scheduled-checkpoints.ts';
@@ -18,8 +19,7 @@ const known = new Set([
   'effects',
   'rating_classification_ballot',
 ]);
-function owner() {
-  const value = scheduledConsumer();
+function owner(value = scheduledConsumer()) {
   if (!value) return 'other';
   if (known.has(value)) return value;
   if (/^search_.*(?:subjects|h[a-f0-9]{32}s)_g\d+$/.test(value)) return 'subject';
@@ -28,6 +28,38 @@ function owner() {
 }
 
 let observations = {};
+// Integrate each interval, including grants crossing a sample boundary.
+// Occupancy is slot time, never CPU. A parked grant is outside the active budget.
+const occupancy = new Map();
+function charge(key, at, delta) {
+  let row = occupancy.get(key);
+  if (!row) {
+    row = { at, count: 0, ms: 0, entered: 0, peak: 0 };
+    occupancy.set(key, row);
+  }
+  row.ms += row.count * (at - row.at);
+  row.count += delta;
+  if (delta > 0) row.entered++;
+  row.peak = Math.max(row.peak, row.count);
+  row.at = at;
+}
+channel('rezics.relay.occupancy').subscribe(({ consumer, from, to }) => {
+  const at = performance.now();
+  const prefix = owner(consumer) + '/';
+  if (from !== 'idle') charge(prefix + from, at, -1);
+  if (to !== 'idle') charge(prefix + to, at, 1);
+});
+function grants() {
+  const at = performance.now();
+  const result = {};
+  for (const [key, row] of occupancy) {
+    charge(key, at, 0);
+    result[key] = { ms: row.ms, count: row.count, entered: row.entered, peak: row.peak };
+    row.ms = row.entered = 0;
+    row.peak = row.count;
+  }
+  return result;
+}
 function track(kind, count = 1) {
   const lane = owner() + '/' + kind;
   const start = performance.now();
@@ -92,7 +124,7 @@ globalThis.fetch = new Proxy(send, {
 
 let records = 0;
 const timer = setInterval(() => {
-  const sample = { time: Date.now(), usage: process.cpuUsage(), observations };
+  const sample = { time: Date.now(), usage: process.cpuUsage(), observations, grants: grants() };
   observations = {};
   appendFileSync(output, JSON.stringify(sample) + '\n', { mode: 0o600 });
   if (++records >= 7200) clearInterval(timer);

@@ -1,3 +1,4 @@
+import { channel } from 'node:diagnostics_channel';
 import type { Pool, PoolClient } from 'pg';
 import { NestedPoolCheckoutError, withConnection } from '../database/pool.ts';
 import { createRelayDiscovery } from './relay-discovery.ts';
@@ -11,6 +12,14 @@ type QueuedRelayHome = RelayHome & { checkpoint?: bigint };
 type RelayScan = { homes: QueuedRelayHome[]; next: number };
 type RelayGrant = { relay: Relay; priority: boolean; through: bigint; successor?: RelayHome };
 type RelayResumption = { needsAdmission: boolean; resume: () => void };
+
+// A transport can have completed and still be waiting for its database turn.
+// Expose the transitions separately, without a partition, position or payload.
+type Occupancy = 'idle' | 'active' | 'page' | 'transport' | 'visibility' | 'ready' | 'readmit';
+const occupancy = channel('rezics.relay.occupancy');
+function transition(consumer: string, from: Occupancy, to: Occupancy) {
+  if (occupancy.hasSubscribers) occupancy.publish({ consumer, from, to });
+}
 export type Relay = {
   consumer: string;
   /** A sealed owner proof may retire unchanged slices at discovery. */
@@ -230,6 +239,7 @@ export function startRelays(
     const grant: RelayGrant = { relay, priority: singleBatch, through };
     inFlight.set(identity, grant);
     active++;
+    transition(relay.consumer, 'idle', 'active');
     let outcome: RelayRelease = 'interrupted';
     let covered = home.checkpoint;
     let reofferCaptured = false;
@@ -253,6 +263,9 @@ export function startRelays(
       if (needsAdmission) parkedVisibilityHomes++;
       holdingGrant = false;
       active--;
+      const waiting = needsAdmission ? 'visibility' : 'transport';
+      const ready = needsAdmission ? 'readmit' : 'ready';
+      transition(relay.consumer, 'active', waiting);
       if (observeSchedule) observe({ kind: 'release', consumer: relay.consumer, partition, outcome: 'parked' });
       slots.release();
       try {
@@ -260,6 +273,7 @@ export function startRelays(
         dispatch();
         return await response;
       } finally {
+        transition(relay.consumer, waiting, ready);
         const resume: RelayResume | undefined = observeSchedule
           ? { resumed: true, parkedGrantSequence: grantSequence, transportSettledAtMs: performance.now() }
           : undefined;
@@ -271,6 +285,7 @@ export function startRelays(
               if (needsAdmission) parkedVisibilityHomes--;
               active++;
               holdingGrant = true;
+              transition(relay.consumer, ready, 'active');
               claim(resume);
               resolve();
             },
@@ -340,6 +355,7 @@ export function startRelays(
     } finally {
       inFlight.delete(identity);
       active--;
+      transition(relay.consumer, 'active', 'idle');
       if (observeSchedule) observe({ kind: 'release', consumer: relay.consumer, partition, outcome });
       const successor = grant.successor ?? (reofferCaptured ? home : undefined);
       if (
@@ -500,7 +516,12 @@ export function startRelays(
               try {
                 if (!granted || stopped || paused || [...sources.keys()].some((home) => inFlight.has(key(relay, home))))
                   return none;
-                return await receiver(sources);
+                transition(relay.consumer, 'idle', 'page');
+                try {
+                  return await receiver(sources);
+                } finally {
+                  transition(relay.consumer, 'page', 'idle');
+                }
               } finally {
                 active--;
                 if (granted) slots.release();
