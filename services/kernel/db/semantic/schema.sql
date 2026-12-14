@@ -1211,6 +1211,26 @@ $$;
 
 
 --
+-- Name: capture_catalogue_origin(); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.capture_catalogue_origin() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  INSERT INTO semantic.catalogue_origin
+  SELECT NEW.bootstrap,NEW.registration,NEW.definition,NEW.root,c.generation,a.generation,
+    r.restore_generation,core.subject_retention_store_v1()
+  FROM core.partition_coverage c JOIN core.publication_authority_epoch a ON a.home_no=0
+  JOIN dbos.workflow_writer_fence_domain r ON r.singleton
+  JOIN semantic.public_filter_read_definition d ON (d.partition_no,d.read_definition)=(0,NEW.definition)
+  WHERE c.singleton AND c.ready AND '["scope","catalogue-text"]'=ANY(d.coverage_keys)
+    AND EXISTS (SELECT FROM jsonb_array_elements(d.dependency_keys) k WHERE k->>'kind'='property');
+  RETURN NULL;
+END $$;
+
+
+--
 -- Name: capture_context_directory_entry(); Type: FUNCTION; Schema: semantic; Owner: -
 --
 
@@ -2822,6 +2842,38 @@ END; $$;
 
 
 --
+-- Name: catalogue_origin_current(uuid); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.catalogue_origin_current(original uuid) RETURNS boolean
+    LANGUAGE sql STABLE STRICT
+    AS $$
+  SELECT EXISTS (
+    SELECT FROM semantic.catalogue_origin o
+    JOIN core.partition_coverage c ON c.singleton AND c.ready AND c.generation=o.placement
+    JOIN core.publication_authority_epoch a ON a.home_no=0 AND a.generation=o.authority
+    JOIN dbos.workflow_writer_fence_domain r ON r.singleton AND r.restore_generation=o.restore
+    WHERE o.bootstrap=original AND o.store=core.subject_retention_store_v1()
+      AND NOT EXISTS (SELECT FROM semantic.catalogue_target WHERE claimed_by=original AND referenced)
+  )
+$$;
+
+
+--
+-- Name: catalogue_targets(jsonb); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.catalogue_targets(body jsonb) RETURNS SETOF bytea
+    LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
+    AS $_$
+  SELECT DISTINCT sha256(uuid_send((v #>> '{}')::uuid))
+  FROM jsonb_path_query(body, 'lax $.**.content') v
+  WHERE jsonb_typeof(v)='string'
+    AND (v #>> '{}') ~* '^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$'
+$_$;
+
+
+--
 -- Name: catalogue_work_valid(bigint[], bigint[]); Type: FUNCTION; Schema: semantic; Owner: -
 --
 
@@ -3655,6 +3707,26 @@ FROM checked WHERE jsonb_typeof(base#>'{terms,kind}')='array'
     OR (node - ARRAY['and','or','not','kind','type','statement'])<>'{}'::jsonb
     OR (SELECT count(*) FROM jsonb_object_keys(CASE WHEN jsonb_typeof(node)='object' THEN node END))<>1)
 $_$;
+
+
+--
+-- Name: enable_catalogue_withdrawals(); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.enable_catalogue_withdrawals() RETURNS void
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  LOCK TABLE semantic.fact,semantic.candidate,semantic.redirect,search.public_filter_coverage_preparation
+    IN ACCESS EXCLUSIVE MODE;
+  IF EXISTS (SELECT FROM semantic.fact WHERE kind='statement') OR EXISTS (SELECT FROM semantic.candidate)
+    OR EXISTS (SELECT FROM semantic.redirect) OR EXISTS (SELECT FROM search.public_filter_coverage_preparation)
+  THEN RAISE EXCEPTION 'Catalogue tracking requires an empty statement and publication store'; END IF;
+  ALTER TABLE semantic.fact ENABLE ALWAYS TRIGGER catalogue_fact;
+  ALTER TABLE semantic.candidate ENABLE ALWAYS TRIGGER catalogue_candidate;
+  ALTER TABLE semantic.redirect ENABLE ALWAYS TRIGGER catalogue_alias;
+  ALTER TABLE search.public_filter_coverage_preparation ENABLE ALWAYS TRIGGER catalogue_origin;
+END $$;
 
 
 --
@@ -6262,6 +6334,10 @@ WHERE (SELECT count(*) FROM candidates)=1
     WHERE (m.job,m.observation,m.execution,m.terminal,m.ack_after)=(j.job,j.observation,j.execution,seal.step,4096)
   ))
   AND '["scope","catalogue-text"]'=ANY(d.coverage_keys)
+  AND NOT EXISTS (
+    SELECT FROM semantic.catalogue_origin origin WHERE origin.bootstrap=b.bootstrap
+      AND NOT semantic.catalogue_origin_current(origin.bootstrap)
+  )
   AND child.coverage_keys <@ (d.coverage_keys || $5)
 $_$;
 
@@ -6370,6 +6446,28 @@ BEGIN
     VALUES(p_home,p_home,1,p_export,p_tx,owner.epoch,owner.position+1);
   RETURN true;
 END; $$;
+
+
+--
+-- Name: record_catalogue_targets(); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.record_catalogue_targets() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE body jsonb;
+BEGIN
+  IF TG_TABLE_NAME='redirect' THEN
+    INSERT INTO semantic.catalogue_target AS t VALUES(sha256(uuid_send(NEW.target)),true,NULL)
+      ON CONFLICT (fingerprint) DO UPDATE SET referenced=true WHERE NOT t.referenced;
+  ELSE
+    IF TG_TABLE_NAME='candidate' THEN body:=NEW.statement; ELSE body:=NEW.body; END IF;
+    INSERT INTO semantic.catalogue_target AS t
+      SELECT key,true,NULL FROM semantic.catalogue_targets(body) key ORDER BY key
+      ON CONFLICT (fingerprint) DO UPDATE SET referenced=true WHERE NOT t.referenced;
+  END IF;
+  RETURN NULL;
+END $$;
 
 
 --
@@ -6937,6 +7035,20 @@ BEGIN
  IF NEW.state='deleted' AND OLD.state='active' THEN NEW.deletion_generation:=gen_random_uuid(); END IF;
  RETURN NEW;
 END; $$;
+
+
+--
+-- Name: retain_catalogue_target(); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.retain_catalogue_target() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP='UPDATE' AND NEW.fingerprint=OLD.fingerprint AND NOT OLD.referenced
+    AND NEW.referenced AND NEW.claimed_by=OLD.claimed_by THEN RETURN NEW; END IF;
+  RAISE EXCEPTION 'Immutable catalogue reference' USING ERRCODE='23514';
+END $$;
 
 
 --
@@ -9008,6 +9120,56 @@ CREATE TABLE semantic.candidate (
     CONSTRAINT candidate_route_check CHECK (((route >= 0) AND (route <= 65535))),
     CONSTRAINT candidate_statement_check CHECK ((jsonb_typeof(statement) = 'object'::text)),
     CONSTRAINT candidate_view_order_check CHECK (((view_order >= 0) AND (view_order <= 32)))
+);
+
+
+--
+-- Name: catalogue_origin; Type: TABLE; Schema: semantic; Owner: -
+--
+
+CREATE TABLE semantic.catalogue_origin (
+    bootstrap uuid NOT NULL,
+    registration text NOT NULL COLLATE pg_catalog."C",
+    definition uuid NOT NULL,
+    initial_root text NOT NULL,
+    placement uuid NOT NULL,
+    authority uuid NOT NULL,
+    restore uuid NOT NULL,
+    store text NOT NULL
+);
+
+
+--
+-- Name: catalogue_target; Type: TABLE; Schema: semantic; Owner: -
+--
+
+CREATE TABLE semantic.catalogue_target (
+    fingerprint bytea NOT NULL,
+    referenced boolean NOT NULL,
+    claimed_by uuid,
+    CONSTRAINT catalogue_target_check CHECK ((referenced OR (claimed_by IS NOT NULL))),
+    CONSTRAINT catalogue_target_fingerprint_check CHECK ((octet_length(fingerprint) = 32))
+);
+
+
+--
+-- Name: catalogue_withdrawal; Type: TABLE; Schema: semantic; Owner: -
+--
+
+CREATE TABLE semantic.catalogue_withdrawal (
+    bootstrap uuid NOT NULL,
+    home integer NOT NULL,
+    epoch integer NOT NULL,
+    through_position bigint NOT NULL,
+    change_generation bigint NOT NULL,
+    target_hash bytea NOT NULL,
+    reduction uuid NOT NULL,
+    source_position bigint NOT NULL,
+    visible_transaction uuid NOT NULL,
+    visible_position bigint NOT NULL,
+    CONSTRAINT catalogue_withdrawal_check CHECK (((epoch > 0) AND (source_position > 0) AND (visible_position > source_position))),
+    CONSTRAINT catalogue_withdrawal_home_check CHECK (((home >= 0) AND (home <= 4095))),
+    CONSTRAINT catalogue_withdrawal_through_position_check CHECK ((through_position > 0))
 );
 
 
@@ -14147,6 +14309,30 @@ ALTER TABLE ONLY semantic.candidate
 
 
 --
+-- Name: catalogue_origin catalogue_origin_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.catalogue_origin
+    ADD CONSTRAINT catalogue_origin_pkey PRIMARY KEY (bootstrap);
+
+
+--
+-- Name: catalogue_target catalogue_target_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.catalogue_target
+    ADD CONSTRAINT catalogue_target_pkey PRIMARY KEY (fingerprint);
+
+
+--
+-- Name: catalogue_withdrawal catalogue_withdrawal_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.catalogue_withdrawal
+    ADD CONSTRAINT catalogue_withdrawal_pkey PRIMARY KEY (bootstrap, home, through_position);
+
+
+--
 -- Name: context_directory_entry context_directory_entry_pkey; Type: CONSTRAINT; Schema: semantic; Owner: -
 --
 
@@ -16572,6 +16758,13 @@ CREATE INDEX candidate_selected_follows_slots ON semantic.candidate USING btree 
 
 
 --
+-- Name: catalogue_late_reference; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX catalogue_late_reference ON semantic.catalogue_target USING btree (claimed_by) WHERE (referenced AND (claimed_by IS NOT NULL));
+
+
+--
 -- Name: context_active; Type: INDEX; Schema: semantic; Owner: -
 --
 
@@ -18354,6 +18547,75 @@ CREATE TRIGGER candidate_immutable_truncate BEFORE TRUNCATE ON semantic.candidat
 --
 
 CREATE TRIGGER candidate_record_purge_gate BEFORE DELETE OR UPDATE ON semantic.candidate FOR EACH ROW EXECUTE FUNCTION semantic.record_purge_source_gate();
+
+
+--
+-- Name: redirect catalogue_alias; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER catalogue_alias AFTER INSERT OR UPDATE OF target ON semantic.redirect FOR EACH ROW WHEN ((new.target IS NOT NULL)) EXECUTE FUNCTION semantic.record_catalogue_targets();
+
+ALTER TABLE semantic.redirect DISABLE TRIGGER catalogue_alias;
+
+
+--
+-- Name: candidate catalogue_candidate; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER catalogue_candidate AFTER INSERT OR UPDATE OF statement ON semantic.candidate FOR EACH ROW EXECUTE FUNCTION semantic.record_catalogue_targets();
+
+ALTER TABLE semantic.candidate DISABLE TRIGGER catalogue_candidate;
+
+
+--
+-- Name: fact catalogue_fact; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER catalogue_fact AFTER INSERT OR UPDATE OF body, kind ON semantic.fact FOR EACH ROW WHEN ((new.kind = 'statement'::text)) EXECUTE FUNCTION semantic.record_catalogue_targets();
+
+ALTER TABLE semantic.fact DISABLE TRIGGER catalogue_fact;
+
+
+--
+-- Name: catalogue_origin catalogue_origin_history; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER catalogue_origin_history BEFORE DELETE OR UPDATE ON semantic.catalogue_origin FOR EACH ROW EXECUTE FUNCTION semantic.prevent_revision_mutation();
+
+
+--
+-- Name: catalogue_origin catalogue_origin_reset; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER catalogue_origin_reset BEFORE TRUNCATE ON semantic.catalogue_origin FOR EACH STATEMENT EXECUTE FUNCTION semantic.prevent_revision_mutation();
+
+
+--
+-- Name: catalogue_withdrawal catalogue_receipt_history; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER catalogue_receipt_history BEFORE DELETE OR UPDATE ON semantic.catalogue_withdrawal FOR EACH ROW EXECUTE FUNCTION semantic.prevent_revision_mutation();
+
+
+--
+-- Name: catalogue_withdrawal catalogue_receipt_reset; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER catalogue_receipt_reset BEFORE TRUNCATE ON semantic.catalogue_withdrawal FOR EACH STATEMENT EXECUTE FUNCTION semantic.prevent_revision_mutation();
+
+
+--
+-- Name: catalogue_target catalogue_target_history; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER catalogue_target_history BEFORE DELETE OR UPDATE ON semantic.catalogue_target FOR EACH ROW EXECUTE FUNCTION semantic.retain_catalogue_target();
+
+
+--
+-- Name: catalogue_target catalogue_target_reset; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER catalogue_target_reset BEFORE TRUNCATE ON semantic.catalogue_target FOR EACH STATEMENT EXECUTE FUNCTION semantic.prevent_revision_mutation();
 
 
 --
@@ -21416,6 +21678,22 @@ ALTER TABLE ONLY semantic.candidate
 
 ALTER TABLE ONLY semantic.candidate
     ADD CONSTRAINT candidate_route_subject_id_revision_fkey FOREIGN KEY (route, subject_id, revision) REFERENCES semantic.revision(route, subject_id, revision);
+
+
+--
+-- Name: catalogue_withdrawal catalogue_withdrawal_bootstrap_fkey; Type: FK CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.catalogue_withdrawal
+    ADD CONSTRAINT catalogue_withdrawal_bootstrap_fkey FOREIGN KEY (bootstrap) REFERENCES semantic.catalogue_origin(bootstrap);
+
+
+--
+-- Name: catalogue_withdrawal catalogue_withdrawal_target_hash_fkey; Type: FK CONSTRAINT; Schema: semantic; Owner: -
+--
+
+ALTER TABLE ONLY semantic.catalogue_withdrawal
+    ADD CONSTRAINT catalogue_withdrawal_target_hash_fkey FOREIGN KEY (target_hash) REFERENCES semantic.catalogue_target(fingerprint);
 
 
 --

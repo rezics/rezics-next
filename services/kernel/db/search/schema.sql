@@ -6987,6 +6987,15 @@ ALTER TABLE search.book_rank_grant ENABLE ALWAYS TRIGGER book_rank_grant_transit
 
 
 --
+-- Name: public_filter_coverage_preparation catalogue_origin; Type: TRIGGER; Schema: search; Owner: -
+--
+
+CREATE TRIGGER catalogue_origin AFTER INSERT ON search.public_filter_coverage_preparation FOR EACH ROW WHEN (((new.partition_no = 0) AND (new.after_home = 0) AND (new.ack_protocol = 0) AND (new.subscription_protocol = 0))) EXECUTE FUNCTION semantic.capture_catalogue_origin();
+
+ALTER TABLE search.public_filter_coverage_preparation DISABLE TRIGGER catalogue_origin;
+
+
+--
 -- Name: discovery_copy discovery_book_rank_copy_insert; Type: TRIGGER; Schema: search; Owner: -
 --
 
