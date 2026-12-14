@@ -1,4 +1,4 @@
-import { runFollowCountPartition } from '../application/index.ts';
+import { planFollowCountBatches, runFollowCountPartition } from '../application/index.ts';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { withConnection } from '../../database/pool.ts';
 import type { WorkContext } from '../../work/registry.ts';
@@ -160,6 +160,7 @@ export async function registerFollowCountWork(context: WorkContext) {
       const root = DBOS.workflowID!;
       let after = -1;
       let failure: PromiseRejectedResult | undefined;
+      const sample = (await DBOS.patch('library-follow-count-sample-before-batch')) ? samplePage : undefined;
       for (;;) {
         const partitions = await homes(after);
         // Direct children share the sweep's maintenance slot. Queuing every
@@ -169,8 +170,12 @@ export async function registerFollowCountWork(context: WorkContext) {
             const start = offset + index * BATCH_SIZE;
             return partitions.slice(start, start + BATCH_SIZE);
           }).filter((group) => group.length > 0);
+          const planned = await planFollowCountBatches(groups, sample);
+          failure ??= planned.failure;
           const handles = await Promise.allSettled(
-            groups.map((group) => DBOS.startWorkflow(batch, { workflowID: `${root}:batch:${group[0]}` })(group)),
+            planned.batches.map(({ first, work }) =>
+              DBOS.startWorkflow(batch, { workflowID: `${root}:batch:${first}` })(work),
+            ),
           );
           const finished = await Promise.allSettled(
             handles.map((handle) => {

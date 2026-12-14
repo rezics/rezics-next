@@ -37,6 +37,7 @@ export function createLibraryApplications(
 export {
   createFollowCountReadApplication,
   deliverFollowCountApplication,
+  planFollowCountBatches,
   runFollowCountPartition,
 } from './follow-counts.ts';
 

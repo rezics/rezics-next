@@ -4,6 +4,7 @@ import { withFollowCountReadConnection } from '../../src/library/adapters/follow
 import {
   createFollowCountReadApplication,
   deliverFollowCountApplication,
+  planFollowCountBatches,
   runFollowCountPartition,
 } from '../../src/library/application/index.ts';
 import {
@@ -16,6 +17,27 @@ import {
   type LibraryAccountActor,
 } from '../../src/library/contract/index.ts';
 import { followCountHealthCurrent } from '../../src/library/core/index.ts';
+
+test('the sweep samples idle homes without starting idle children and preserves recovery on a failed sample', async () => {
+  const groups = [[1, 2, 3], [4, 5, 6], [7]];
+  const idle = await planFollowCountBatches(groups, async (homes) => {
+    expect(homes).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    return [];
+  });
+  expect(idle).toEqual({ batches: [], failure: undefined });
+  const mixed = await planFollowCountBatches(groups, async () => [7, 3, 2]);
+  expect(mixed.batches).toEqual([
+    { first: 1, work: [2, 3] },
+    { first: 7, work: [7] },
+  ]);
+  const cause = new Error('sampling unavailable');
+  const recovered = await planFollowCountBatches(groups, async () => {
+    throw cause;
+  });
+  expect(recovered.failure).toEqual({ status: 'rejected', reason: cause });
+  expect(recovered.batches.map(({ work }) => work)).toEqual(groups);
+  expect(recovered.batches).toEqual((await planFollowCountBatches(groups)).batches);
+});
 
 const owner: LibraryAccountActor = {
   kind: 'account',

@@ -132,6 +132,26 @@ export async function deliverFollowCountApplication(ports: FollowCountDeliveryPo
   await ports.acknowledge(replacement);
 }
 
+/** Keep child identifiers tied to the original page, including when the first
+ * home is idle. Every home is sampled and a failed sample still admits all
+ * children to independent recovery before the sweep reports the failure. */
+export async function planFollowCountBatches(groups: number[][], sample?: (homes: number[]) => Promise<number[]>) {
+  let pending: Set<number> | undefined;
+  let failure: PromiseRejectedResult | undefined;
+  if (sample) {
+    try {
+      pending = new Set(await sample(groups.flat()));
+    } catch (reason) {
+      failure = { status: 'rejected', reason };
+    }
+  }
+  const batches = groups.flatMap((group) => {
+    const work = pending ? group.filter((home) => pending.has(home)) : group;
+    return work.length ? [{ first: group[0]!, work }] : [];
+  });
+  return { batches, failure };
+}
+
 /** One scheduler segment has at most 93 persisted steps. Native pages stay at
  * 100 keys and the caller persists only a continuation locator. */
 export async function runFollowCountPartition(ports: FollowCountPartitionPorts, partition: number): Promise<boolean> {
