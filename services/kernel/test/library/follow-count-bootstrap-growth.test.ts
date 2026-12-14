@@ -73,7 +73,8 @@ test('native bootstrap first pages retain bounded work and durable continuation 
       includeBackends: true,
       // runOperationalTransaction commits the read-only authority clock first,
       // then one serializable owner page with its continuation on the same client.
-      attempts: { commands: 2, serialStatements: [1, 9] },
+      // Include the transaction-local scan settings before both ordered reads.
+      attempts: { commands: 2, serialStatements: [1, 10] },
       async grow(_db, scale) {
         while (targets.length < 128 * scale) {
           const headers = {

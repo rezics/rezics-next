@@ -294,7 +294,10 @@ The [native bootstrap page](../services/kernel/src/library/adapters/follow-count
 captures a finite upper key and reads at most 100 originals in order. A bitmap scan followed by a
 top-100 sort visited all 128 and 512 originals in two native populations. Asking for one
 successor at a time could still sort the remaining suffix 99 times. Seek a single interval
-in primary-key order with the same route and account at both ends. Require the native
+in primary-key order with the same route and account at both ends. Even an incremental
+sort can consume all 2,048 rows of the first owner. Discourage both kinds of sort
+inside this bootstrap transaction only, charging the settings statement with the
+other nine serializable statements of the first full page. Require the native
 plan to examine one upper key and 100 inputs for a full first page at each scale.
 The same statement inserts missing source
 rows, increments the counter by newly inserted positives and advances through the last examined key even

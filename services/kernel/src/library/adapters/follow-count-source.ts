@@ -50,6 +50,10 @@ export async function bootstrapFollowCountOwner(deps: CountRuntime, accountId: s
       )
     ).rows[0]!;
     if (coverage.bootstrap_complete) return { examined: 0, complete: true };
+    // The feed indexes share a prefix with the owner key. Even a single
+    // incremental sort on that prefix can walk the entire history. Favor
+    // ordered access for both bounds in this dedicated page transaction.
+    await tx.query("SELECT set_config('enable_sort','off',true), set_config('enable_incremental_sort','off',true)");
     let upper = coverage.bootstrap_upper;
     if (!coverage.bootstrap_started) {
       upper =
@@ -64,8 +68,7 @@ export async function bootstrapFollowCountOwner(deps: CountRuntime, accountId: s
         [owner.route, accountId, upper],
       );
     }
-    // Both endpoints have the same owner. Keep the full primary-key order so
-    // a covering feed index cannot turn each successor into a suffix sort.
+    // Both endpoints have the same owner in the exact primary-key order.
     // The cursor includes conflicts. Only inserted positives change the count.
     const page = await tx.query<{ examined: number; complete: boolean; after_key: string | null }>(
       `WITH page AS MATERIALIZED (
