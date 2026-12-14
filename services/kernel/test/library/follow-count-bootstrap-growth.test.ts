@@ -15,7 +15,7 @@ test('native bootstrap first pages retain bounded work and durable continuation 
     const owners: Principal[] = [];
     const warmups = 1;
     const repetitions = 5;
-    const scales = [1, 4, 16];
+    const scales = [1, 4, 16] as const;
     const slots = warmups + repetitions + COLD_BACKEND_DISCARD_LIMIT;
     // Vary the edge history alone. Provision the same roster of homes for
     // each scale up front, including cold-backend spares. Creating accounts
