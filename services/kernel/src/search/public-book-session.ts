@@ -390,7 +390,7 @@ export class PublicBookSessions {
           {
             text,
             values,
-            name: opening ? 'search_public_book_first_v1' : 'search_public_book_next_v1',
+            name: 'search_public_book_session_v2',
           },
           dispatch,
         );

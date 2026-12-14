@@ -238,23 +238,31 @@ type StockRankRow = {
   currentCut: Readonly<Record<string, unknown>> | null;
 };
 
-function rankSelection(reopen = false) {
-  return `WITH retained AS (
-  SELECT e.consumer_window AS payload,e.page_raw AS count,o.registration,
-    o.book_rank_copy_cut AS original,b.bootstrap,o.expires_at ${firstStockRank} AND o.stock_rank_execution::text=e.id
-    AND ($13::jsonb IS NULL OR EXISTS (
+function rankSelection(publicSession = false) {
+  const membership = publicSession
+    ? '$13::jsonb IS NULL'
+    : `($13::jsonb IS NULL OR EXISTS (
       SELECT FROM jsonb_array_elements(o.consumer_work::jsonb->1) AS fields(field)
       CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN field->>0='stockRankMembers'
         THEN field->1->1 ELSE '[]'::jsonb END) AS members(member)
-      WHERE member=$13::jsonb))
+      WHERE member=$13::jsonb))`;
+  const registered = `search.discovery_book_rank_registered_cut($4,$5,$6,$8,retained.original->'demand',retained.bootstrap)`;
+  const cut = publicSession
+    ? `retained.fresh_opening, CASE WHEN retained.fresh_opening THEN ${registered} END`
+    : `CASE WHEN $13::jsonb IS NULL THEN NULL
+      WHEN $12::boolean OR retained.original @> '{"scope":true}'::jsonb THEN ${registered}
+      ELSE search.discovery_book_rank_copy_cut($4,$5) END`;
+  // Only an authenticated continuation can supply the public rank. Bind
+  // the role to its single retained row before evaluating the opening cut.
+  return `WITH retained AS ${publicSession ? 'MATERIALIZED ' : ''}(
+  SELECT ${publicSession ? '$12::boolean AS fresh_opening,' : ''} e.consumer_window AS payload,e.page_raw AS count,o.registration,
+    o.book_rank_copy_cut AS original,b.bootstrap,o.expires_at ${firstStockRank} AND o.stock_rank_execution::text=e.id
+    AND ${membership}
 )
   SELECT retained.payload,retained.count,retained.registration,retained.expires_at::text AS "expiresAt",
     retained.original AS "originalCut",retained.bootstrap AS request_bootstrap,
     a.erasure_revision::text AS "erasureRevision",coalesce(w.revision::text,'0') AS "writerRevision",
-    CASE WHEN $13::jsonb IS NULL AND ${reopen ? 'false' : 'true'} THEN NULL
-      WHEN $12::boolean OR retained.original @> '{"scope":true}'::jsonb
-      THEN search.discovery_book_rank_registered_cut($4,$5,$6,$8,retained.original->'demand',retained.bootstrap)
-      ELSE search.discovery_book_rank_copy_cut($4,$5) END AS "currentCut"
+    ${cut} AS "currentCut"
   FROM retained JOIN search.book_rank_admission a ON a.singleton
   LEFT JOIN search.generation_publication_lock w ON w.physical_target=$4
   WHERE EXISTS (SELECT FROM search.public_preparation c
@@ -378,6 +386,20 @@ export function stockBookRankWindowProof(
   };
 }
 
+// Both roles use one static prepared statement on each physical connection.
+// Compute the single retained rank once before comparing the four lanes.
+// Only the server selects the role, after authenticating any continuation.
+const publicStock = `WITH stock AS MATERIALIZED (${rankSelection(true)})
+  SELECT 1 FROM stock
+  WHERE encode(sha256(convert_to(stock.payload,'UTF8')),'hex')=$14 AND stock."erasureRevision"=$15
+    AND stock."writerRevision"=$16 AND stock."originalCut"=$17::jsonb AND $18::jsonb IS NULL
+    AND ${retainedBookCopiesSql('stock')}
+    AND CASE WHEN stock.fresh_opening IS TRUE THEN stock."currentCut" IS NOT NULL AND (
+      stock."originalCut"=stock."currentCut"
+      OR ${continuousExclusion}
+      OR search.discovery_book_pit_open_excludes($4,$6,stock."originalCut",stock."currentCut",$8,stock.request_bootstrap)
+    ) ELSE stock.fresh_opening IS FALSE END`;
+
 /** Same stock custody as an original continuation. Retain the hash of the
  * immutable payload, never the whole possibly private raw Search response.
  * An independent arrival must also re-establish the complete rank interval. */
@@ -391,17 +413,7 @@ export function publicStockRankProof(
   if (values[12] !== null) throw new TypeError('Public sessions require a signed continuation');
   values[11] = first;
   return {
-    text: `SELECT 1 FROM (${rankSelection(first)}) stock
-      WHERE encode(sha256(convert_to(stock.payload,'UTF8')),'hex')=$14 AND stock."erasureRevision"=$15
-        AND stock."writerRevision"=$16 AND stock."originalCut"=$17::jsonb AND $18::jsonb IS NULL
-        AND ${retainedBookCopiesSql('stock')}
-        ${
-          first
-            ? `AND stock."currentCut" IS NOT NULL AND (stock."originalCut"=stock."currentCut"
-          OR ${continuousExclusion}
-          OR search.discovery_book_pit_open_excludes($4,$6,stock."originalCut",stock."currentCut",$8,stock.request_bootstrap))`
-            : ''
-        }`,
+    text: publicStock,
     values,
   };
 }
