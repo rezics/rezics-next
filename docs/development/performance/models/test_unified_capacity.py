@@ -11,6 +11,7 @@ from pathlib import Path
 import discovery_scope
 import native_screen
 import offer_screen
+import publication_work
 import shared_demand
 import window_service
 from book_schedule import recurring_peaks, replay
@@ -22,6 +23,26 @@ from unified_capacity import (
 
 
 class TestDemand(unittest.TestCase):
+    def test_publisher_charges_only_whole_intervals_and_detects_restarts(self):
+        def sample(t, cpu):
+            return dict(time=t, usage=dict(user=cpu, system=500),
+                        observations={'subject/sql': dict(calls=2, ms=9, conflicts=1),
+                                      'discovery/bulk': dict(calls=1, ms=2)})
+        rows = [sample(t, t) for t in (1000, 2000, 3000, 4000)]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'publisher.ndjson'
+            path.write_text(''.join(json.dumps(r) + '\n' for r in rows) + '{"time":')
+            points = publication_work.snapshots(path)
+        result = publication_work.publisher(points, 1020, 2910)
+        self.assertEqual((result['start_error_ms'], result['end_error_ms']), (-20, 90))
+        self.assertEqual((result['sql'], result['conflicts'], result['engine']), (4, 2, 2))
+        self.assertEqual((result['worker_cpu_ms'], result['sampled_s']), (2, 2))
+        with self.assertRaises(ValueError):
+            publication_work.publisher(points, 1020, 6500)
+        points[1] = sample(2000, 800)
+        with self.assertRaises(ValueError):
+            publication_work.publisher(points, 1020, 2910)
+
     def test_unbalanced_actions_cannot_pay_for_missing_writes(self):
         timely = {'subject': 12_105, 'search': 2_208}
         self.assertEqual(window_service.fixed_mix(timely, 320, 20), 160)
