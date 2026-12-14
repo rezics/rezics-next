@@ -1509,8 +1509,8 @@ function subjectRoutes(
             publicPage = pages;
           }
         }
-        const open = publicPage?.lookup(key, params.id, requestAccess, actor, job.deadline);
-        const readDetail = async (onNativeStart?: () => void, admitted?: AdmissionYield) => {
+        const open = publicPage?.lookup(key, params.id, requestAccess, actor, job);
+        const readDetail = async (onNativeStart?: () => void) => {
           const startedAt = Date.now();
           const permissionClock =
             actor.kind === 'anonymous' && (query.context ?? GLOBAL_CONTEXT) === GLOBAL_CONTEXT
@@ -1577,7 +1577,6 @@ function subjectRoutes(
               },
             },
             runNative: (read) => {
-              if (admitted) return read(admitted);
               const stage = followUp ? 'continuation' : 'entry';
               followUp = false;
               return admission.run(
@@ -1602,16 +1601,15 @@ function subjectRoutes(
           publicPage?.retain(key, startedAt, page, request);
           return page;
         };
-        const result = open
-          ? await admission.run(
-              'normal',
-              job,
-              async (permit) => (await open()) ?? readDetail(undefined, permit),
-              followUp ? 'continuation' : 'entry',
-            )
-          : pendingDetails && ordinary && !followUp
+        const observed = open && (await open(admission, followUp ? 'continuation' : 'entry'));
+        // The sealed observation spent its permit and any continuation. A
+        // changed input must fund a new read with this caller's own job.
+        if (open) followUp = false;
+        const result =
+          observed ??
+          (pendingDetails && ordinary && !followUp
             ? await pendingDetails.read(requestAccess, key, admission, job, readDetail)
-            : await readDetail();
+            : await readDetail());
         if (result.kind === 'published') {
           requireLiveJob(job);
           session.record(result.anchor);

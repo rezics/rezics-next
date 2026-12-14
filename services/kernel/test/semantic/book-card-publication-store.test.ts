@@ -12,6 +12,7 @@ import { subjectDetailSingleHolderSql } from '../../src/semantic/subject-detail-
 import anonymousPermission from '../../src/access/permission-check-anonymous.sql';
 import { ACCESS_EVIDENCE_TTL_MS } from '../../src/access/evidence-deadline.ts';
 import { SESSION_HEADER } from '../../src/http/request.ts';
+import { Admission } from '../../src/http/admission.ts';
 import type { CloudEvent } from '../../src/events/log.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { createSemanticCopyWorkEvidencePort } from '../../src/search/composition.ts';
@@ -692,7 +693,8 @@ test('native Book candidate content rechecks a discarded scalar even when the op
 });
 
 test('native Book Detail closes a single label before independently admitting its changed keyword', async () => {
-  const fixture = await createListPresentationFixture({ poolMax: 1 });
+  const admission = new Admission({ permits: 1, reserved: 1, queue: 17 });
+  const fixture = await createListPresentationFixture({ poolMax: 1, admission });
   try {
     const tag = await fixture.create('skos:Concept', {}, { en: 'Public topic' });
     const book = await fixture.create(
@@ -786,9 +788,10 @@ test('native Book Detail closes a single label before independently admitting it
         [book],
         [tag],
       ]);
-      const raw = (id = book) =>
+      const raw = (id = book, signal?: AbortSignal) =>
         fixture.kernel.handle(
           new Request('http://kernel.test/v1/subjects/' + id, {
+            ...(signal && { signal }),
             headers: { 'accept-language': 'zh-Hant,en' },
           }),
         );
@@ -803,6 +806,45 @@ test('native Book Detail closes a single label before independently admitting it
         expect(response.headers.get(SESSION_HEADER)).toBeTruthy();
         expect(await response.text()).toBe(JSON.stringify(before.body));
       }
+      // Even with one Normal permit, each waiting original costs a queue
+      // position. The first cancellation cannot revoke the other callers.
+      const gate = Promise.withResolvers<void>();
+      const held = admission.run('normal', { deadline: Date.now() + 12_000 }, () => gate.promise);
+      const queued = async (expected: number) => {
+        const end = performance.now() + 2_000;
+        while (admission.waitingNormal !== expected && performance.now() < end) await Bun.sleep(1);
+        expect(admission.waitingNormal).toBe(expected);
+      };
+      const heldAt = trace.records.length;
+      const cancelled = new AbortController();
+      const leader = raw(book, cancelled.signal).then(
+        (response) => response.text(),
+        () => '',
+      );
+      const peers: Promise<Response>[] = [];
+      try {
+        await queued(1);
+        peers.push(...Array.from({ length: 16 }, () => raw()));
+        await queued(17);
+        expect((await raw()).status).toBe(503);
+        cancelled.abort();
+        expect(await leader).not.toContain(book);
+        await queued(16);
+        // The first roster remains sealed at sixteen, even after withdrawal.
+        expect(trace.records).toHaveLength(heldAt);
+      } finally {
+        gate.resolve();
+        await held;
+      }
+      for (const peer of await Promise.all(peers)) {
+        expect(peer.status).toBe(200);
+        expect(await peer.text()).toBe(JSON.stringify(before.body));
+      }
+      expect(trace.records.slice(heldAt).map(({ preparedName }) => preparedName)).toEqual([
+        'semantic_public_book_detail_v1',
+        'semantic_public_book_detail_v1',
+      ]);
+      expect(admission.waitingNormal).toBe(0);
       const ordinary = trace.records.length;
       const signed = await fixture.call('GET', '/v1/subjects/' + book, undefined, 'editor', {
         'accept-language': 'zh-Hant,en',

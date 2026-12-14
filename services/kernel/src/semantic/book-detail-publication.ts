@@ -1,7 +1,10 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Pool, PoolClient } from 'pg';
 import { preparePublicSubjectObservation } from '../access/anonymous-subject-read.ts';
 import { AccessUnavailableError, requireAccessDeadline } from '../access/unavailable.ts';
 import { hasPretransactionReadSession, hasQueryAccounting } from '../database/pool.ts';
+import { requireLiveJob, type Admission, type JobContext } from '../http/admission.ts';
+import { AdmissionRefusal } from '../http/problem-error.ts';
 import { observePublicBody, PublicRepresentations, type PublicRepresentation } from '../http/public-representation.ts';
 import type { Access, Actor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
@@ -13,6 +16,7 @@ import {
   type PublicStamp,
 } from './book-presentation-inputs.ts';
 import { currentReadSnapshot, withBookDetailObservation } from './read.ts';
+import { waitForDetail } from './wait-for-detail.ts';
 import type { SubjectReadingPageResult } from './subject-reading-application.ts';
 import type { SubjectComponent } from './contract/subject-values.ts';
 
@@ -36,10 +40,26 @@ type Point = {
 type Visit = {
   original: string;
   candidate: Copy;
-  deadline: number;
   permission: NonNullable<ReturnType<typeof preparePublicSubjectObservation>>;
-  outcome: PromiseWithResolvers<Open | undefined>;
 };
+type Member = {
+  job: JobContext;
+  prepare(): Visit | undefined;
+  expires?: number;
+  close(client: PoolClient, points: ReadonlyMap<string, Point>, visit: Visit): Open | undefined;
+  result?: PromiseSettledResult<Open | undefined>;
+};
+type Roster = {
+  members: Member[];
+  waiting: Array<() => void>;
+  complete: Promise<void>;
+  cancel?: AbortController;
+  wake?: () => void;
+  live: number;
+};
+type Lane = { current?: Roster; running: number };
+const maxMembers = 16;
+const overlapMs = 6;
 
 // Keep the array lengths inside the statement. Exposing a one- or two-ID
 // call to the planner can keep the connection replanning every visit and
@@ -92,8 +112,8 @@ function open(client: PoolClient, points: ReadonlyMap<string, Point>, visit: Vis
   };
 }
 
-/** One native statement serves only callers already admitted to the same
- * app and policy. Share addressed facts, never their authorization result. */
+/** A sealed set of callers from one app, policy, listener and admission
+ * stage funds one native observation. No caller reuses anyone else's grant. */
 export class PublicBookDetails {
   private readonly bodies = new PublicRepresentations<BookPresentationBasis>({
     maxEntries: 1024,
@@ -101,7 +121,7 @@ export class PublicBookDetails {
     maxEntryBytes: 65_536,
     ttlMs: 60_000,
   });
-  private ready: Visit[] = [];
+  private readonly lanes = new WeakMap<Admission, { entry: Lane; continuation: Lane }>();
   constructor(private readonly pool: Pool) {}
 
   available() {
@@ -129,37 +149,123 @@ export class PublicBookDetails {
     });
   }
 
-  lookup(key: string, original: string, access: Access, actor: Actor, deadline: number) {
+  lookup(key: string, original: string, access: Access, actor: Actor, job: JobContext) {
     const candidate = this.bodies.get(key);
     if (!candidate) return;
-    return async () => {
-      const permission = preparePublicSubjectObservation(access, actor, deadline);
-      if (!permission || !this.available()) return;
-      const outcome = Promise.withResolvers<Open | undefined>();
-      const batch = this.ready;
-      batch.push({ original, candidate, deadline, permission, outcome });
-      if (batch.length === 16) void this.dispatch(batch);
-      else if (batch.length === 1) setImmediate(() => this.dispatch(batch));
-      const result = await outcome.promise;
-      if (result) {
-        requireAccessDeadline(permission.expires);
-        if (Date.now() < candidate.expiresAtMs) return result;
+    return async (admission: Admission, stage: 'entry' | 'continuation') => {
+      requireLiveJob(job);
+      const lanes = this.lanes.get(admission) ?? { entry: { running: 0 }, continuation: { running: 0 } };
+      this.lanes.set(admission, lanes);
+      const lane: Lane = lanes[stage];
+      const release = lane.current && admission.reserveNormalFollower(job);
+      const member: Member = {
+        job,
+        prepare: AsyncLocalStorage.bind(() => {
+          requireLiveJob(job);
+          if (!this.available() || this.bodies.get(key) !== candidate) return;
+          const permission = preparePublicSubjectObservation(access, actor, job.deadline);
+          if (permission) return { original, candidate, permission };
+        }),
+        close: AsyncLocalStorage.bind(open),
+      };
+      const roster = (release && lane.current) || this.start(admission, lane, stage, job.deadline);
+      roster.members.push(member);
+      if (release) roster.waiting.push(release);
+      roster.live++;
+      if (roster.members.length === maxMembers || job.deadline <= Date.now() + 2 * overlapMs) this.seal(lane, roster);
+      try {
+        await waitForDetail(roster.complete, job);
+        if (member.result?.status === 'rejected') throw member.result.reason;
+        if (member.result?.value) {
+          requireAccessDeadline(member.expires!);
+          if (Date.now() < candidate.expiresAtMs) return member.result.value;
+        }
+        this.bodies.drop(key, candidate);
+      } catch (error) {
+        // A member with a later deadline can still enter the full native
+        // reader when the original queue position reaches its deadline.
+        if (!(error instanceof AdmissionRefusal && error.admission.reason === 'deadline')) throw error;
+        requireLiveJob(job);
+      } finally {
+        // The group's FIFO position always covers one remaining caller.
+        roster.waiting.pop()?.();
+        if (!--roster.live && roster.cancel) {
+          this.seal(lane, roster);
+          roster.cancel.abort();
+        }
       }
-      this.bodies.drop(key, candidate);
     };
   }
 
-  private async dispatch(batch: Visit[]) {
-    if (this.ready !== batch) return;
-    this.ready = [];
-    const now = Date.now();
-    const ready = batch.filter((v) => v.permission.expires > now);
-    for (const v of batch) if (v.permission.expires <= now) v.outcome.reject(new AccessUnavailableError('deadline'));
+  private seal(lane: Lane, roster: Roster) {
+    if (lane.current === roster) delete lane.current;
+    roster.wake?.();
+  }
+
+  private start(admission: Admission, lane: Lane, stage: 'entry' | 'continuation', deadline: number) {
+    const until = performance.now() + (lane.running ? overlapMs : 0);
+    const cancel = new AbortController();
+    const complete = admission
+      .run(
+        'normal',
+        { deadline, signal: cancel.signal },
+        async () => {
+          // Count time already spent queued. A lone request waits only one turn.
+          if (lane.current === roster) {
+            const wait = Math.min(until - performance.now(), deadline - Date.now() - overlapMs);
+            await new Promise<void>((resolve) => {
+              if (wait > 0) {
+                const timer = setTimeout(resolve, wait);
+                roster.wake = () => {
+                  clearTimeout(timer);
+                  resolve();
+                };
+              } else {
+                const next = setImmediate(resolve);
+                roster.wake = () => {
+                  clearImmediate(next);
+                  resolve();
+                };
+              }
+            });
+          }
+          this.seal(lane, roster);
+          for (const release of roster.waiting.splice(0)) release();
+          await this.dispatch(roster.members);
+        },
+        stage,
+      )
+      .finally(() => {
+        delete roster.cancel;
+        this.seal(lane, roster);
+        lane.running--;
+      });
+    const roster: Roster = { members: [], waiting: [], live: 0, cancel, complete };
+    if (!lane.current) lane.current = roster;
+    lane.running++;
+    return roster;
+  }
+
+  private async dispatch(members: Member[]) {
+    const ready = members.flatMap((member) => {
+      try {
+        const visit = member.prepare();
+        return visit ? [{ member, visit }] : [];
+      } catch (reason) {
+        member.result = { status: 'rejected', reason };
+        return [];
+      }
+    });
     if (!ready.length) return;
     const ids = [
       ...new Set(
-        ready.flatMap(({ original, candidate: { proof } }) =>
-          proof.target ? [original, proof.target.id] : [original],
+        ready.flatMap(
+          ({
+            visit: {
+              original,
+              candidate: { proof },
+            },
+          }) => (proof.target ? [original, proof.target.id] : [original]),
         ),
       ),
     ];
@@ -174,20 +280,23 @@ export class PublicBookDetails {
           });
           const points = new Map(rows.map((p) => [p.id, p]));
           if (points.size !== rows.length) throw new Error('Repeated public Subject observation');
-          return Promise.allSettled(ready.map(async (v) => open(client, points, v)));
+          return Promise.allSettled(ready.map(async ({ member, visit }) => member.close(client, points, visit)));
         },
-        Math.min(...ready.map((v) => v.deadline)),
+        Math.min(...ready.map(({ member }) => member.job.deadline)),
       );
-      for (const [i, v] of ready.entries()) {
-        const result = outcomes[i]!;
-        if (result.status === 'fulfilled') v.outcome.resolve(result.value);
-        else v.outcome.reject(result.reason);
+      for (const [i, { member, visit }] of ready.entries()) {
+        member.expires = visit.permission.expires;
+        member.result = outcomes[i]!;
       }
-    } catch (error) {
-      for (const v of ready) {
-        if (error instanceof AccessUnavailableError && error.reason === 'deadline' && v.deadline > Date.now())
-          v.outcome.resolve(undefined);
-        else v.outcome.reject(error);
+    } catch (reason) {
+      for (const { member } of ready) {
+        if (
+          reason instanceof AccessUnavailableError &&
+          reason.reason === 'deadline' &&
+          member.job.deadline > Date.now()
+        )
+          continue;
+        member.result = { status: 'rejected', reason };
       }
     }
   }

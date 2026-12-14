@@ -2723,6 +2723,18 @@ observed the proof must return public JSON with the same ETag. Discard ambiguous
 private, aborted, oversized or failed captures. A cache miss uses the ordinary
 response codec once, including all nested field normalization.
 
+Group provisional hits within a listener, Access instance and admission stage. The
+first visit requests Normal admission. Every waiting peer pays its own queue position.
+An overlapping group can use at most six milliseconds from intake for enrollment,
+including time in the queue. An idle listener yields one turn. Seal at 16 or before
+any current observation. A departed caller releases its charge, even when it arrived
+first. Reopen each candidate and prepare each caller's own permission under the
+one active permit. A miss or changed proof returns the permit before the full reader
+enters admission again. A selected Detail cannot spend its continuation twice.
+The [native check](../../test/semantic/book-card-publication-store.test.ts) queues
+17 visits behind one permit, refuses the next, cancels the first and observes two
+queries for the remaining callers.
+
 One fresh [statement](book-detail-proof.ts) admits at most 16 ready visits, 32 distinct
 Subject points. Require matching store and restore lineage, active release and home,
 title-input revision, unmerged visible original at security zero, no redirect or account
