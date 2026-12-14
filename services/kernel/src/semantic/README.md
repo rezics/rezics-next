@@ -2674,6 +2674,23 @@ merge, image and representative link. Require at most eight Facts. Every caller 
 own database deadline and Access decision. Only after Summary closes can its one related
 noncreative Subject enter a separate group. Keep the ordinary readers for all other cases.
 
+B listener diagnostic `mxnh2xhq-bf66364a` served 24 published Books over HTTP with
+eight concurrent clients, one listener, 32 Normal permits and 40 database sessions.
+Each variant ran eight balanced rounds of 384 timed calls, plus 96 separately traced
+calls per round. Compare every response byte against independent live reads, count one
+Normal permit per call, then withdraw the keyword and Book. All controls passed.
+
+| Cumulative change | Listener CPU ms/call | Normal hold ms/call | Statements / 768 |
+| --- | ---: | ---: | ---: |
+| `f915af398f44b` | 1.762 | 16.218 | 2,245 |
+| Four-point eligibility | 1.723 | 16.741 | 1,546 |
+| Bounded slot reuse and single property pass | 1.414 | 13.413 | 1,436 |
+| Lazy per-handle policy variant, withdrawn | 1.499 | 13.519 | 1,453 |
+
+The retained combination reduced both costs in seven of eight rounds. Eligibility alone
+increased mean hold time. Slot reuse alone was unmeasured. This closed-loop diagnostic
+missed both 0.65 ms CPU and 9 ms hold and supplies no scheduled mixed capacity result.
+
 A cold Summary or advanced home can prove the selected label when language and cover are
 unambiguous. Published packets require current lineage, release, home epochs, selected values,
 Access, media and source fences. A second statement restarts that observation under repeatable
