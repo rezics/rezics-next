@@ -1,6 +1,8 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Pool, PoolClient } from 'pg';
 import { withConnection } from '../database/pool.ts';
+import { preparedStatementClient } from '../database/native-source-query.ts';
+import advanceReady from './advance-ready-checkpoint.sql';
 import advance from './advance-scheduled-checkpoints.sql';
 
 type Home = { partition: number; consumer: string };
@@ -14,7 +16,20 @@ const scheduler = new AsyncLocalStorage<Pool>();
 const key = (partition: number, consumer: string) => `${partition}:${consumer}`;
 
 function compareCheckpoints(client: PoolClient, inputs: readonly Checkpoint[]) {
-  return advance.run(client, {
+  const only = inputs.length === 1 ? inputs[0] : undefined;
+  if (only && !only.maintenance) {
+    const writer = preparedStatementClient(client, advanceReady['~standard'].query.text, 'events_ready_checkpoint_v1');
+    return advanceReady.run(writer, {
+      partition_no: only.partition,
+      consumer: only.consumer,
+      expected_epoch: only.previous.epoch ?? -1,
+      expected_position: only.previous.position,
+      next_epoch: only.next.epoch,
+      next_position: only.next.position,
+    });
+  }
+  const writer = preparedStatementClient(client, advance['~standard'].query.text, 'events_scheduled_checkpoint_v1');
+  return advance.run(writer, {
     partitions: inputs.map((item) => item.partition),
     consumers: inputs.map((item) => item.consumer),
     expected_epochs: inputs.map((item) => item.previous.epoch ?? -1),

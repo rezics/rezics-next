@@ -3,6 +3,7 @@ import type { Pool, PoolClient } from 'pg';
 import { MAX_COMMAND_EVENTS } from '../command/command.ts';
 import { lookupEventType } from './catalogue.ts';
 import { discardConnection, withConnection } from '../database/pool.ts';
+import { preparedStatementClient } from '../database/native-source-query.ts';
 import advanceCheckpoint from './advance-checkpoint.sql';
 import compareAdvanceCheckpoint from './compare-advance-checkpoint.sql';
 import ensureCheckpoint from './ensure-checkpoint.sql';
@@ -368,12 +369,13 @@ export function createProjectionIntake(pool: Pool, consumer: string): RelayIntak
 async function readCheckpointLog(client: PoolClient, consumer: string, partition: number, limit: number) {
   const key = { partition_no: partition, consumer };
   const params = { ...key, envelopes: limit };
-  let rows = await readLog.run(client, params);
+  const reader = preparedStatementClient(client, readLog['~standard'].query.text, 'events_checkpoint_log_v1');
+  let rows = await readLog.run(reader, params);
   if (rows.length === 0) {
     // A competing insert can commit after the first statement's snapshot.
     // Enroll if needed, then observe its committed position or a still-locked row.
     await ensureCheckpoint.run(client, key);
-    rows = await readLog.run(client, params);
+    rows = await readLog.run(reader, params);
   }
   return captureCheckpointLog(rows, partition);
 }
