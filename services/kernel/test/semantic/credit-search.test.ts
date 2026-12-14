@@ -401,7 +401,8 @@ test.each([
         expect.arrayContaining(['schema:keywords', 'schema:wordCount']),
       );
     }
-    expect([control.leases, shared.leases]).toEqual(filtered ? [5, 4] : [3, 2]);
+    // Even the empty keyword sample must close over the current release.
+    expect([control.leases, shared.leases]).toEqual(filtered ? [5, 4] : [4, 3]);
     expect(shared.statements).toBeLessThan(control.statements);
     expect([control.rawSeeks, shared.rawSeeks]).toEqual(filtered ? [2, 1] : [0, 0]);
     expect([control.nativeCloses, shared.nativeCloses]).toEqual([0, 1]);

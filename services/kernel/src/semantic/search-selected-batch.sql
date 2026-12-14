@@ -1,12 +1,18 @@
 WITH input AS NOT MATERIALIZED (SELECT :partition_no::nullable(integer) AS partition_no),
 raw AS MATERIALIZED (
-  SELECT selected.* FROM jsonb_to_recordset(:requests::jsonb) AS properties(route integer, subject_id uuid, property text)
+  SELECT selected.* FROM jsonb_to_recordset(:requests::jsonb) AS requested(route integer, subject_id uuid, properties text[])
   CROSS JOIN LATERAL (
-    SELECT s.* FROM semantic.search_selected s CROSS JOIN input
-    WHERE s.route = properties.route AND s.subject_id = properties.subject_id
-      AND s.route >= coalesce(input.partition_no, properties.route / 16) * 16 AND s.route < (coalesce(input.partition_no, properties.route / 16) + 1) * 16
-      AND s.property = properties.property COLLATE "C" AND s.active
-    ORDER BY s.slot_id, s.candidate_id LIMIT :property_limit::integer
+    -- Keep the same ordered per-property prefix as the individual reader.
+    -- Even a dense first Book cannot consume a sibling's admission.
+    SELECT entry.* FROM unnest(requested.properties) AS wanted(property)
+    CROSS JOIN LATERAL (
+      SELECT s.* FROM semantic.search_selected s CROSS JOIN input
+      WHERE s.route = requested.route AND s.subject_id = requested.subject_id
+        AND s.route >= coalesce(input.partition_no, requested.route / 16) * 16 AND s.route < (coalesce(input.partition_no, requested.route / 16) + 1) * 16
+        AND s.property = wanted.property COLLATE "C" AND s.active
+      ORDER BY s.slot_id, s.candidate_id LIMIT :property_limit::integer
+    ) entry
+    LIMIT 1000
   ) selected
   LIMIT :input_limit::integer
 )

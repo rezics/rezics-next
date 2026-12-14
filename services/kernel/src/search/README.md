@@ -1427,6 +1427,15 @@ inputs and check their own minimum positions. A late, conflicting, missing or
 behind-floor input uses an independent read. No document, dispatch authority,
 external version, acknowledgement or checkpoint is transferable.
 
+The [relation reader](../semantic/search-selected-batch.sql) preserves each
+original's ordered prefix, up to 128 raw active keys per property and 1,000
+per home. The bundled Book release declares nine relation properties. Their
+combined maximum is 1,152 even for a Book that has only one tag. Apply the
+limit to actual keys before disclosure and keep the complete-keyword evidence
+separate for each home. Hitting either relevant cap prevents a claim of a
+complete sample. A late creator credit invalidates that Book's opening while
+a sibling can retain its own [rating and credit evidence](../../test/semantic/credit-search.test.ts).
+
 The scheduled Subject relay can share a physical refresh across independent first
 Book writes. Each home commits its own dispatch before joining the
 [window](subject-birth-window.ts). One alias, distinct homes and distinct IDs are

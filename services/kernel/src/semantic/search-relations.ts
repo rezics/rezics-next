@@ -1772,7 +1772,8 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
         subjects: [],
         keywordSamples,
       };
-      const requests: { route: number; subject_id: string; property: string }[] = [];
+      const requests: { route: number; subject_id: string; properties: string[] }[] = [];
+      let remaining = 1000;
       for (const subject of subjects) {
         const release = runtime?.release;
         const properties = release
@@ -1788,20 +1789,19 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
           if (bookKeywords && properties.includes('schema:keywords')) keywordSamples.set(subject.id, 0);
           continue;
         }
-        // Combining homes must preserve each ordinary home's complete admitted window.
-        if (partition === null && properties.length * MAX_RELATION_FACET_VALUES > 1000)
-          return { ...prepared, complete: false };
-        for (const property of properties) {
-          if (partition !== null && requests.length >= 1000) break;
-          requests.push({ route: subject.route, subject_id: subject.id, property });
-          if (bookKeywords && property === 'schema:keywords') keywordSamples.set(subject.id, 0);
-        }
+        // A cohort has one original per home. Admit the actual selected keys
+        // under each home's limits even when the release names many facets.
+        const admitted = properties.slice(0, partition === null ? 1000 : remaining);
+        if (!admitted.length) continue;
+        if (partition !== null) remaining -= admitted.length;
+        requests.push({ route: subject.route, subject_id: subject.id, properties: admitted });
+        if (bookKeywords && admitted.includes('schema:keywords')) keywordSamples.set(subject.id, 0);
       }
       if (requests.length) {
         const inputLimit = partition === null ? subjects.length * 1000 : 1000;
         prepared.rows = (await readBatch.run(
           partition !== null && subjects.length === 1
-            ? preparedStatementClient(client, readBatch['~standard'].query.text, 'semantic_search_one_relations_v1')
+            ? preparedStatementClient(client, readBatch['~standard'].query.text, 'semantic_search_one_relations_v2')
             : client,
           {
             partition_no: partition,
@@ -1812,7 +1812,14 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
         )) as SelectedStatement[];
         // Limits apply to raw active keys before eligibility and disclosure. A full
         // window could have omitted rows from this property or another request.
-        if (prepared.rows.length >= inputLimit) keywordSamples.clear();
+        if (partition === null) {
+          const counts = new Map<string, number>();
+          for (const row of prepared.rows) {
+            const count = (counts.get(row.subject_id) ?? 0) + 1;
+            counts.set(row.subject_id, count);
+            if (count >= 1000) keywordSamples.delete(row.subject_id);
+          }
+        } else if (prepared.rows.length >= inputLimit) keywordSamples.clear();
         for (const row of prepared.rows) {
           if (!prepared.releases.has(row.release))
             prepared.releases.set(row.release, await readRelease(client, row.release));
