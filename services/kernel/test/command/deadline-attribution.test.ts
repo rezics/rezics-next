@@ -14,10 +14,12 @@ import { createApp } from '../../src/http/app.ts';
 import { publishRelease } from '../../src/semantic/definitions.ts';
 import { observeSql } from '../content/support/sql-observer.ts';
 import { closeCommunityDrivers, createCommunityDriver, restartWorker, worker } from '../community/community-driver.ts';
+import { configureTestReceiptKeys } from '../support/receipt-keys.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
 const pool = createPool(databaseUrl);
+configureTestReceiptKeys(pool);
 let poolClosed = false;
 afterAll(async () => {
   await closeCommunityDrivers();
