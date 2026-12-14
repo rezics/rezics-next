@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { systemClock } from '../../src/clock.ts';
+import { withQueryAccounting } from '../../src/database/pool.ts';
 import { createPublicFilterConsumerOperations } from '../../src/search/public-filter-consumer.ts';
 import { createOpenSearch } from '../../src/search/opensearch.ts';
 import { subjectConsumer } from '../../src/search/runner.ts';
@@ -388,6 +389,58 @@ test('zero repair effects require a retained complete Source window and native f
     const second = await n.read(query.queried, query.execution);
     expect(second.status).toBe('settled');
     if (second.status === 'settled') expect(second.settlement.id).toBe(settled.settlement.id);
+    // A live Source revision can move faster than the time needed to link
+    // a complete population. Retain only linkage under its own evidence.
+    const verificationKey = [
+      Number(query.queried.snapshot.observation.split(':')[0]),
+      query.queried.snapshot.observation,
+      query.execution,
+    ];
+    const proof = async () =>
+      (
+        await n.f.db.pool.query(
+          `SELECT revision::int,evidence_revision::int,progress
+           FROM search.public_filter_repair_verification WHERE (partition_no,observation,execution)=($1,$2,$3)`,
+          verificationKey,
+        )
+      ).rows[0]!;
+    const before = await proof();
+    expect(before.progress).not.toBeNull();
+    await n.f.db.pool.query("SELECT search.advance_public_filter_repair_authority('@source',0)");
+    let links = 0;
+    const readAgain = () =>
+      withQueryAccounting(
+        {
+          connection: (dispatch) => dispatch(),
+          query(sql, _values, dispatch) {
+            if (sql.includes('SELECT ordinal,has_repairs,intent::jsonb AS tree')) links++;
+            return dispatch();
+          },
+        },
+        () => n.read(query.queried, query.execution),
+      );
+    const moved = await readAgain();
+    expect(moved.status).toBe('settled');
+    expect(moved.cost.engineRequests).toBeGreaterThan(0);
+    expect(links).toBe(0);
+    const after = await proof();
+    expect(after.revision).toBeGreaterThan(before.revision);
+    expect(after.evidence_revision).toBe(before.evidence_revision);
+    // Even a rewritten identical page must retire the entire linkage proof.
+    await n.f.db.pool.query(
+      `UPDATE search.public_filter_repair_page SET intent=intent
+         WHERE (partition_no,observation,execution,ordinal)=($1,$2,$3,0)`,
+      verificationKey,
+    );
+    const invalidated = await proof();
+    expect(invalidated.evidence_revision).toBeGreaterThan(after.evidence_revision);
+    expect(invalidated.progress).toBeNull();
+    await readAgain();
+    expect(links).toBeGreaterThan(0);
+    for (let turns = 0; turns < 128; turns++) {
+      if ((await n.read(query.queried, query.execution)).status === 'settled') break;
+      if (turns === 127) throw new Error('Rewritten page did not recover');
+    }
     // A genuinely newer capture cannot replace the old immutable bootstrap cut.
     const newer = await n.capture();
     expect(newer.queried.snapshot.observation).not.toBe(query.queried.snapshot.observation);

@@ -3242,7 +3242,12 @@ complete window/chain and creation/change closure; an empty final step needs no 
 Search does not infer this from counts, a current equivalent page, callback completion or a serialized brand.
 For an exact bound Subject publication, the same native step invocation can supply the verified repair bodies.
 Search compares them to its retained intent. The other paths keep separate receipt and Account owner reads.
-A bounded pass checks contiguous linkage across every retained page, including empty pages. A fresh local
+A bounded pass checks contiguous linkage across every retained page, including empty pages.
+The ordinal and predecessor cursor is bound to the closed execution, registration, definition,
+queried cut and exact settlement excluding its renewable fence. When only the Source authority
+changes, retain this local prefix and restart every owner check, effect and winner. An insert,
+update or removal of a retained page or effect clears the prefix in the same transaction through
+the evidence trigger. A different execution starts at the first ordinal. A fresh local
 transaction compares the staged custody identity and evidence revision before it records the verified Source page. The same execution owns an ordinal and item cursor, unfinished copy sources and the latest
 effect coordinate per subject. A later call resumes from that cursor. The original intents, writer receipts
 and settlement locator keep their existing encoding. A terminal Source read verifies the original complete

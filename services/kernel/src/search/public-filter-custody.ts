@@ -718,6 +718,7 @@ export async function readWithPublicationWriterRepair<T>(job: string, read: () =
 /** The sole native guard: owner verification runs between released and freshly reopened local homes. */
 type VerificationRow = { revision: string; evidence_revision: string; progress: string | null };
 type RepairVerificationProgress = {
+  chain: string;
   identity: string;
   linked: number;
   linkFrontier: string | null;
@@ -947,9 +948,8 @@ export async function readPublicFilterRepairSettlement(
         throw new Failure('binding_mismatch');
       const sourceTargets = ['', '@source', ...('representation' in retained.definition.capture ? ['@accounts'] : [])];
       const sourceVersion = await authority(db, sourceTargets);
-      const identity = digest({
+      const chain = digest({
         ...state,
-        sourceVersion,
         fence: null,
         definition: retained.definition,
         execution: retained.execution,
@@ -958,6 +958,7 @@ export async function readPublicFilterRepairSettlement(
         // The original is bound above by its own closed execution, cut and native fence.
         registration: stateRow.registration,
       });
+      const identity = digest({ chain, sourceVersion });
       let row = (
         await db.query<VerificationRow>(
           `SELECT revision::text,evidence_revision::text,progress FROM search.public_filter_repair_verification
@@ -974,16 +975,30 @@ export async function readPublicFilterRepairSettlement(
           )
         ).rows[0]!;
       }
-      let progress = row.progress ? decode<RepairVerificationProgress>(row.progress) : null;
-      if (progress && progress.identity !== identity) {
+      const fresh: RepairVerificationProgress = {
+        chain,
+        identity,
+        linked: -1,
+        linkFrontier: null,
+        after: -1,
+        page: null,
+        item: 0,
+        winners: null,
+      };
+      let progress = row.progress ? decode<RepairVerificationProgress>(row.progress) : fresh;
+      if (progress.identity !== identity) {
+        // linkPages depends solely on the retained page sequence. Every
+        // page/effect mutation invalidates this row in the same transaction.
+        // A moving Source must still restart all foreign reads and winners.
+        progress =
+          progress.chain === chain ? { ...fresh, linked: progress.linked, linkFrontier: progress.linkFrontier } : fresh;
         row = (
           await db.query<VerificationRow>(
-            `UPDATE search.public_filter_repair_verification SET revision=revision+1,progress=NULL
+            `UPDATE search.public_filter_repair_verification SET revision=revision+1,progress=$4
              WHERE (partition_no,observation,execution)=($1,$2,$3) RETURNING revision::text,evidence_revision::text,progress`,
-            keyValues,
+            [...keyValues, encode(progress)],
           )
         ).rows[0]!;
-        progress = null;
       }
       return {
         state,
@@ -995,15 +1010,7 @@ export async function readPublicFilterRepairSettlement(
         revision: row.revision,
         evidenceRevision: row.evidence_revision,
         rowProgress: row.progress,
-        progress: progress ?? {
-          identity,
-          linked: -1,
-          linkFrontier: null,
-          after: -1,
-          page: null,
-          item: 0,
-          winners: null,
-        },
+        progress,
       };
     };
     const verifySource = async (state: RetainedRepairSettlement, page: RetainedRepairPage) => {
