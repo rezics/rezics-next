@@ -15,13 +15,15 @@ recording, or do both draw on an older song? Having every file still leaves thes
 
 A player identifies the scene. A listener supplies the original title. An editor finds a credit
 that distinguishes the performer from the composer. Someone in a folk music Realm disputes the
-claimed influence and cites an earlier recording. Now a reader who starts from the old song can
-discover the game, see the competing explanations and add evidence of their own.
+claimed influence and cites an earlier recording. Years after saving that song, a listener opens
+their Library in REZICS and discovers the game. They can follow the evidence in both directions,
+compare the explanations and add a recording the players had never heard.
 
 **Each discovery can change what people know about things already in the index.** That is the
 reason to bring so many fields together in REZICS. The musician and the player may never meet,
 speak the same language or use the same service. Their contributions can still answer a question
-neither one thought to ask.
+neither one thought to ask. Adding games to an index of music can make an existing music
+collection more valuable, even to someone who has never played a game.
 
 AI could enable exponential growth in creative output, including more work of exceptional quality.
 Even if every new work were excellent, a person would still have one evening to spend. Finding
@@ -36,6 +38,11 @@ knowledge. A platform listing is one fact about a work. It can change without mo
 identity, the discussion around it or the place it holds in someone's life. The same principle
 applies when REZICS hosts the work itself. A work with no current listing can still be found,
 classified, cited, reviewed and discussed.
+
+One listener plays the song in REZICS. Another hears it on a recording from a friend. What
+brings them together in REZICS is the chance to answer a question about the song, share what
+it means to them and discover what to explore next. That remains valuable even if neither
+listener needs help finding a copy.
 
 A person should be able to start with a Chinese character name, recognise the Japanese title,
 follow a credit published under an English stage name and bring a discovery back to their own

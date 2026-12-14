@@ -1,6 +1,13 @@
 {
   "reports": [
     {
+      "path": "docs/research/knowledge-serving-codex.md",
+      "topic": "knowledge-serving",
+      "researcher": "codex",
+      "state": "adopted",
+      "decision": "docs/development/performance/product-serving.md#decisions-after-the-trials"
+    },
+    {
       "path": "docs/research/shared-index-capabilities-codex.md",
       "topic": "shared-index-capabilities",
       "researcher": "codex",

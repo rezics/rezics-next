@@ -435,38 +435,36 @@ missed 60 seconds. Neither edit freshness nor withdrawal recovery was establishe
 The worker kill precedes replay. It does not cover a kill during receipt commit, an
 expired original publication during the check or the explicit short retention case.
 
-**Keep the proof for evaluation. Stop this scheduling design as a capacity proposal.** A
-successful deletion needs three additional engine calls and two evaluations of the same
-home's evidence, plus the scheduling read, locked authority check and receipt transaction.
+**Keep the proof experimental.** Each deletion takes three extra engine calls, two evaluations of
+the home's evidence, a scheduling read, a locked authority check and a receipt transaction.
 One direct withdrawal then serves all attached filters. Each retains its own preparation,
 authorization, predicate and continuation work. Count membership tracking on the write path
 and index probes on the read path. For one billion distinct targets, the 32-byte fingerprints
 alone take 29.8 GiB before tuple headers, indexes, receipts or replication. Repeated references
 to the same historical target share one entry.
 
-At the [default discovery interval](../../../services/kernel/src/search/runner.ts), one
-worker on the periodic timer alone can attempt at most 12 records per minute before turn
-time, retries and blocked homes. Returning to the same home also costs a wraparound seek.
-A burst of 13 even across separate homes cannot rely on a 60-second periodic drain.
-One clean withdrawal provides no sustained load estimate. The next design needs bounded
-event-driven delivery, proof for affected referrers and retirement of retained membership
-before a mixed trial. Keep tracking and additional properties off by default.
+The old five-second timer allowed at most 12 attempts per minute. The opt-in
+[worker](../../../services/kernel/src/search/catalogue-delivery.ts) now wakes on delivery, seeks
+one home per turn and backs off blocked homes independently. Discovery still recovers missed
+wakes. Keep tracking and extra properties off by default. Require evidence for affected referrers
+and retirement of retained membership before a mixed trial.
 
 ## Decisions after the trials
+
+The [follow-up observations](../../research/knowledge-serving-codex.md) cover concurrent replies,
+scoped Wiki reads and a burst of withdrawals. Launch capacity remains open.
 
 * **Stop the fixed 8/24 split as a capacity proposal.** Keep the shared default. The split fails even
   at the lowest offer. Changing only admission cannot make an already admitted incorrect page correct.
   Require attributable permit occupancy and a sustained mixed result before proposing another split.
-* **Revise F2.** Keep the unrestricted purchase shortcut and both disclosure decisions. Measure a stable
-  ordered interval separately from the live activity, watch, voter and reply decisions. Any change to
-  the selected interval, authorization or an ancestor must still block stale disclosure. Attribute a
-  refusal before attempting to reuse any part of the signed page.
+* **Keep both F2 disclosure decisions.** A full signed opening can survive a later reply when the
+  ordered interval is unchanged. Reconfirm advancing activity. Keep ancestor, authorization, watch
+  and voter checks. Attribute the remaining latency across both passes.
 * **Keep the bounded J2 reader for eligible ranks.** Require a verified crossing, current authorization
   and a restart when the underlying Book view actually changes. A successful held reader cannot
   compensate for other search failures. A pair of books provides no evidence about large ranks.
-* **Revise W1/W2.** Keep the shared selection and independent evidence checks. The first run met only
-  one of 64 inherited or pinned deadlines at 20/s. Measure which shared correction work survives on
-  each Realm visit before adding more caches.
+* **Revise W1/W2.** Joining release and custody reads preserves the live decision. Require evidence
+  of faster complete Realm visits and price nonempty inverse links before expanding this path.
 * **Keep J5/J6 verification separate from the durable command.** A verified birth and two covered
   positions can coexist with a failed guest query. Retain the publisher and guest gates, including
   under recovery. A single probe measures neither first eligibility nor sustained maintenance.
