@@ -8,7 +8,13 @@ import { mergeSubjects } from '../../src/semantic/merges.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { createSubject } from '../../src/semantic/subject.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
-import { readReactionCounts, projectReactionCounts } from '../../src/content/reaction-projection.ts';
+import { eraseAccountReactionsPage } from '../../src/content/account-erasure-reactions.ts';
+import { projectBatch, type Envelope } from '../../src/events/log.ts';
+import {
+  readReactionCounts,
+  projectReactionCounts,
+  applyReactionCountEnvelopes,
+} from '../../src/content/reaction-projection.ts';
 import { ContentNotFoundError } from '../../src/content/commands.ts';
 import { reactionFixture, request } from './reactions.test.ts';
 
@@ -187,8 +193,27 @@ test('the subject reactor index contains one row per reactor and clears with the
     { targetKind: 'subject', targetId, kind: 'sad' },
     request(),
   );
+  // Leave a second assignment live for the platform eraser. The explicit
+  // clear below and the eraser's command must converge independently.
+  const liveId = await subject('Live assignment at erasure');
+  await commands.setReaction(
+    { clock: () => new Date(), pool: f.db.pool, access: f.access },
+    actor,
+    { targetKind: 'subject', targetId: liveId, kind: 'upvote' },
+    request(),
+  );
   await relay();
   expect(await reactor(targetId)).toBe('sad');
+  expect(await reactor(liveId)).toBe('upvote');
+  const stale: Envelope[] = [];
+  await projectBatch(f.db.pool, {
+    consumer: 'reaction_before_erasure',
+    partition: partitionOf(f.home),
+    async apply(envelopes) {
+      stale.push(...envelopes.filter((e) => e.events.some((event) => event.subject === liveId)));
+    },
+  });
+  expect(stale).toHaveLength(1);
 
   await commands.clearReaction(
     { clock: () => new Date(), pool: f.db.pool, access: f.access },
@@ -205,7 +230,13 @@ test('the subject reactor index contains one row per reactor and clears with the
     { actor, deadline: Date.now() + 30_000 },
     { accountId: f.accountId, key: crypto.randomUUID() },
   );
+  const erased = await eraseAccountReactionsPage(f.db, f.accountId, null);
+  expect(erased.found).toBeGreaterThan(0);
+  expect(erased.next).toEqual({ phase: 'reports', after: null });
   await relay();
-  expect(await reactor(targetId)).toBeNull();
-  expect((await counts(targetId)).counts).toEqual([]);
+  await applyReactionCountEnvelopes(f.db.pool, stale);
+  for (const id of [targetId, liveId]) {
+    expect(await reactor(id)).toBeNull();
+    expect((await counts(id)).counts).toEqual([]);
+  }
 });

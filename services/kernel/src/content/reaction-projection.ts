@@ -3,7 +3,8 @@ import { Value } from 'typebox/value';
 import { withConnection } from '../database/pool.ts';
 import type { Effect } from '../events/effects.ts';
 import { projectBatch, type BatchResult, type CloudEvent, type Envelope } from '../events/log.ts';
-import partitionRead from '../partition/read.sql';
+import { WORK_QUEUES } from '../work/queues.ts';
+import readTargetOwner from './reaction-count-owner.sql';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { CONTENT_EVENTS, REACTION_KINDS, type ContentEventData } from './events.ts';
 import readSql from './reaction-count-read.sql';
@@ -62,86 +63,123 @@ function parse(event: CloudEvent): Change {
   return { ...data, sourcePartition, epoch, position, targetRoute };
 }
 
-async function applyChange(client: PoolClient, change: Change): Promise<void> {
-  const { rows } = await client.query<{ writeState: string }>(partitionRead.sql, [partitionOf(change.targetRoute)]);
-  const anchor = rows[0];
-  if (!anchor || anchor.writeState !== 'active') throw new Error('Content partition is unavailable');
-  // Retain cleared slots as tombstones so a late set cannot resurrect them.
-  // The slot CAS and both aggregate kinds commit together on the target home.
-  const slot = await contributionUpsert.run(client, {
-    route: change.targetRoute,
-    target_id: change.targetId,
-    actor_id: change.actorId,
-    kind: change.kind,
-    source_epoch: change.epoch,
-    source_position: change.position,
-  });
-  if (!slot) return;
-  const previous = slot.previous_kind;
-  const deltas: { kind: ReactionKind; delta: number }[] = [];
-  if (previous && previous !== change.kind) deltas.push({ kind: previous, delta: -1 });
-  if (change.kind && change.kind !== previous) deltas.push({ kind: change.kind, delta: 1 });
-  // A skipped intermediate change can leave the same kind (or a clear). Still
-  // record this event's freshness without counting its advertised previousKind.
-  const unchangedKind = change.kind ?? change.previousKind;
-  if (deltas.length === 0 && unchangedKind) deltas.push({ kind: unchangedKind, delta: 0 });
-  // Different actors can switch kinds concurrently; lock aggregate kinds in one order.
-  deltas.sort((left, right) => left.kind.localeCompare(right.kind));
-  if (deltas.length > 0) {
-    const parameters = {
-      route: change.targetRoute,
-      target_id: change.targetId,
-      source_partition: change.sourcePartition,
-      kinds: deltas.map(({ kind }) => kind),
-      deltas: deltas.map(({ delta }) => delta),
-      source_epoch: change.epoch,
-      source_position: change.position.toString(),
-    };
-    // Older events for different actors still contribute. The CAS above
-    // decides admission, and the two aggregate layers advance atomically.
-    const updated = await client.query<{ kind: ReactionKind }>(
-      countUpsert.sql,
-      countUpsert.params.map((name) => parameters[name as keyof typeof parameters]),
-    );
-    if (updated.rows.length !== deltas.length) throw new Error('Reaction contribution update is missing');
+const waveLimit = WORK_QUEUES.effects.workerConcurrency;
+const gatherMs = 4;
+type Step = {
+  sourcePartition: number;
+  kind: ReactionKind;
+  delta: number;
+  added: number;
+  epoch: number;
+  position: bigint;
+};
+
+function newer(left: ReactionCountWatermark, right: ReactionCountWatermark): boolean {
+  return left.epoch > right.epoch || (left.epoch === right.epoch && left.position > right.position);
+}
+
+async function applyTarget(client: PoolClient, changes: readonly Change[]): Promise<void> {
+  const first = changes[0]!;
+  const target = { route: first.targetRoute, target_id: first.targetId };
+  const owner = await readTargetOwner.run(client, { partition_no: partitionOf(target.route) });
+  if (owner?.write_state !== 'active') throw new Error('Content partition is unavailable');
+
+  // Concurrent deliveries can include the same actor more than once on replay.
+  // Apply its highest version directly, exactly as if it arrived first.
+  const winners = new Map<string, Change>();
+  for (const change of changes) {
+    const prior = winners.get(change.actorId);
+    if (!prior || newer(change, prior)) winners.set(change.actorId, change);
   }
-  if (change.targetKind !== 'subject') return;
-  const parameters = {
-    route: change.targetRoute,
-    subject_id: change.targetId,
-    actor_account_id: change.actorId,
-    kind: change.kind,
+  const assignments = [...winners.values()];
+  const slots = {
+    ...target,
+    actor_ids: assignments.map((c) => c.actorId),
+    kinds: assignments.map((c) => c.kind),
+    epochs: assignments.map((c) => c.epoch),
+    positions: assignments.map((c) => c.position.toString()),
   };
-  if (change.kind === null) {
+  const accepted = await client.query<{ actor_id: string; previous_kind: ReactionKind | null }>(
+    contributionUpsert.sql,
+    contributionUpsert.params.map((name) => slots[name as keyof typeof slots]),
+  );
+  const steps = new Map<string, Step>();
+  const record = (change: Change, kind: ReactionKind, delta: -1 | 0 | 1) => {
+    const { sourcePartition, epoch, position } = change;
+    const key = sourcePartition + ':' + kind;
+    const step = steps.get(key) ?? { sourcePartition, kind, delta: 0, added: 0, epoch, position };
+    if (newer(change, step)) {
+      step.epoch = epoch;
+      step.position = position;
+    }
+    step.delta += delta;
+    if (delta > 0) step.added++;
+    steps.set(key, step);
+  };
+  const cleared: string[] = [];
+  const present: Change[] = [];
+  for (const { actor_id, previous_kind } of accepted.rows) {
+    const change = winners.get(actor_id)!;
+    const kind = change.kind;
+    if (previous_kind !== kind) {
+      if (previous_kind) record(change, previous_kind, -1);
+      if (kind) record(change, kind, 1);
+    } else {
+      // Even a clear which arrived before its set advances the watermark.
+      // The advertised old kind can never remove a vote.
+      const unchanged = kind ?? change.previousKind;
+      if (unchanged) record(change, unchanged, 0);
+    }
+    if (first.targetKind === 'subject') {
+      if (kind) present.push(change);
+      else cleared.push(actor_id);
+    }
+  }
+  if (steps.size) {
+    const deltas = [...steps.values()];
+    const params = {
+      ...target,
+      partitions: deltas.map((s) => s.sourcePartition),
+      kinds: deltas.map((s) => s.kind),
+      deltas: Object.fromEntries([...steps].map(([key, step]) => [key, step.delta])),
+      added: deltas.map((s) => s.added),
+      epochs: deltas.map((s) => s.epoch),
+      positions: deltas.map((s) => s.position.toString()),
+    };
+    const updated = await client.query<{ kind: ReactionKind; sources: number }>(
+      countUpsert.sql,
+      countUpsert.params.map((name) => params[name as keyof typeof params]),
+    );
+    if (updated.rows.length !== new Set(params.kinds).size || updated.rows[0]?.sources !== steps.size)
+      throw new Error('Reaction contribution update is missing');
+  }
+  if (cleared.length) {
+    const params = { route: target.route, subject_id: target.target_id, actor_ids: cleared };
     await client.query(
       subjectReactorDelete.sql,
-      subjectReactorDelete.params.map((name) => parameters[name as keyof typeof parameters]),
+      subjectReactorDelete.params.map((name) => params[name as keyof typeof params]),
     );
-  } else {
-    await client.query(
+  }
+  if (present.length) {
+    const params = {
+      route: target.route,
+      subject_id: target.target_id,
+      actor_ids: present.map((c) => c.actorId),
+      kinds: present.map((c) => c.kind),
+    };
+    const result = await client.query(
       subjectReactorUpsert.sql,
-      subjectReactorUpsert.params.map((name) => parameters[name as keyof typeof parameters]),
+      subjectReactorUpsert.params.map((name) => params[name as keyof typeof params]),
     );
+    if (result.rowCount !== present.length) throw new Error('Reaction subject membership update is missing');
   }
 }
 
-async function applyReactionChange(pool: Pool, event: CloudEvent): Promise<void> {
-  const change = parse(event);
-  // Installation rebuilt counts from frozen native slots. Events at or below
-  // that source cutover are already represented, including cleared slots.
-  const cutover = await withConnection(pool, (client) =>
-    readBaseline.run(client, { source_partition: change.sourcePartition }),
-  );
-  if (
-    cutover &&
-    (change.epoch < cutover.source_epoch ||
-      (change.epoch === cutover.source_epoch && change.position <= BigInt(cutover.source_position)))
-  )
-    return;
+async function commitTarget(pool: Pool, changes: readonly Change[]): Promise<void> {
   await withConnection(pool, async (client) => {
     await client.query('BEGIN');
     try {
-      await applyChange(client, change);
+      await applyTarget(client, changes);
       await client.query('COMMIT');
     } catch (error) {
       await client.query('ROLLBACK');
@@ -150,17 +188,84 @@ async function applyReactionChange(pool: Pool, event: CloudEvent): Promise<void>
   });
 }
 
-async function applyEnvelopes(pool: Pool, envelopes: readonly Envelope[]): Promise<void> {
-  for (const envelope of envelopes) {
-    for (const event of envelope.events) {
-      if (event.type === changed) await applyReactionChange(pool, event);
-    }
-  }
+// Each actor-home check succeeds or fails on its own workflow. No target
+// checkout starts until the admitted members have released all source leases.
+async function afterCutover(pool: Pool, change: Change) {
+  const cutover = await withConnection(pool, (client) =>
+    readBaseline.run(client, { source_partition: change.sourcePartition }),
+  );
+  return !cutover || newer(change, { epoch: cutover.source_epoch, position: BigInt(cutover.source_position) });
 }
 
-/** Applies decoded source envelopes through the same path used by the reaction relay. */
-export function applyReactionCountEnvelopes(pool: Pool, envelopes: readonly Envelope[]): Promise<void> {
-  return applyEnvelopes(pool, envelopes);
+export function createReactionCountEffect(pool: Pool): Effect {
+  type Group = {
+    candidates: Promise<Change | undefined>[];
+    result: PromiseWithResolvers<void>;
+    timer: ReturnType<typeof setTimeout>;
+  };
+  const collecting = new Map<string, Group>();
+  function submit(key: string, group: Group) {
+    if (collecting.get(key) !== group) return;
+    collecting.delete(key);
+    clearTimeout(group.timer);
+    void Promise.all(group.candidates)
+      .then((candidates) => {
+        const live = candidates.filter((candidate) => candidate !== undefined);
+        if (live.length) return commitTarget(pool, live);
+      })
+      .then(group.result.resolve, group.result.reject);
+  }
+
+  return {
+    name: REACTION_COUNT_CONSUMER,
+    types: [changed],
+    async run(event) {
+      const change = parse(event);
+      const key = change.targetKind + ':' + change.targetId;
+      let group = collecting.get(key);
+      if (!group) {
+        const next: Group = {
+          candidates: [],
+          result: Promise.withResolvers<void>(),
+          timer: setTimeout(() => submit(key, next), gatherMs),
+        };
+        group = next;
+        collecting.set(key, group);
+      }
+
+      // Concurrent workflows can enroll during source I/O. A failed source
+      // rejects its own delivery below and contributes nothing to the others.
+      const eligible = afterCutover(pool, change);
+      group.candidates.push(
+        eligible.then(
+          (ok) => (ok ? change : undefined),
+          () => undefined,
+        ),
+      );
+      if (group.candidates.length === waveLimit) submit(key, group);
+      if (await eligible) await group.result.promise;
+    },
+  };
+}
+
+/** The direct log reader owes the same cutover checks and target commits.
+ * Settle every funded original before returning a failure to the checkpoint owner. */
+export async function applyReactionCountEnvelopes(pool: Pool, envelopes: readonly Envelope[]): Promise<void> {
+  const effect = createReactionCountEffect(pool);
+  const tasks: Promise<void>[] = [];
+  const settle = async () => {
+    const results = await Promise.allSettled(tasks);
+    tasks.length = 0;
+    for (const result of results) if (result.status === 'rejected') throw result.reason;
+  };
+  for (const envelope of envelopes) {
+    for (const event of envelope.events) {
+      if (event.type !== changed) continue;
+      tasks.push(effect.run(event));
+      if (tasks.length === waveLimit) await settle();
+    }
+  }
+  if (tasks.length) await settle();
 }
 
 /** Consumes one actor partition through projectBatch and folds each change into the target partition. */
@@ -170,14 +275,6 @@ export function projectReactionCounts(pool: Pool, partition: number): Promise<Ba
     partition,
     apply: (envelopes) => applyReactionCountEnvelopes(pool, envelopes),
   });
-}
-
-export function createReactionCountEffect(pool: Pool): Effect {
-  return {
-    name: 'content_reaction_count',
-    types: [changed],
-    run: (event) => applyReactionChange(pool, event),
-  };
 }
 
 /** Counts for one target, plus the newest source watermark incorporated into them. */
