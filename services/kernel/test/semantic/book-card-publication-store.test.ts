@@ -8,6 +8,7 @@ import {
 } from '../../src/semantic/search-candidate-page.ts';
 import permissionTime from '../../src/access/permission-time.sql';
 import { subjectDetailEligibilityClockSql } from '../../src/semantic/eligibility.ts';
+import { subjectDetailSingleHolderSql } from '../../src/semantic/subject-detail-primary-batch.ts';
 import anonymousPermission from '../../src/access/permission-check-anonymous.sql';
 import type { CloudEvent } from '../../src/events/log.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
@@ -114,19 +115,30 @@ test('native Book card delivery warms locale changes and statement visibility be
         );
         const accessInputs = records.flatMap((record, offset) => {
           if (!record.statement.includes('AS "accessObservation"')) return [];
-          const snapshot = records.slice(offset + 1).filter((next) => next.connectionId === record.connectionId);
-          const commit = snapshot.findIndex(({ statement }) => /^COMMIT/.test(statement));
-          expect(commit).toBeGreaterThanOrEqual(0);
-          const formulas = snapshot
-            .slice(0, commit)
+          const before = records
+            .slice(0, offset)
+            .findLast(
+              (row) => row.connectionId === record.connectionId && /^(BEGIN|COMMIT|ROLLBACK)/.test(row.statement),
+            );
+          const explicit = before?.statement.startsWith('BEGIN') === true;
+          const after = records.slice(offset + 1).filter((next) => next.connectionId === record.connectionId);
+          const end = explicit
+            ? after.findIndex(({ statement }) => /^COMMIT/.test(statement))
+            : after.findIndex(({ statement }) => /^(BEGIN|WITH )/.test(statement));
+          if (explicit) expect(end).toBeGreaterThanOrEqual(0);
+          const formulas = after
+            .slice(0, end === -1 ? after.length : end)
             .filter(({ statement }) => statement === anonymousPermission['~standard'].query.text);
-          return [{ packet: record.statement.includes(" - 'result' AS variant"), formulas: formulas.length }];
+          return [{ packet: record.statement.includes(" - 'result' AS variant"), explicit, formulas: formulas.length }];
         });
         return {
           response,
           statements: records.length,
+          singleHolders: records.filter(({ statement }) => statement === subjectDetailSingleHolderSql).length,
           transactions: records.filter(({ statement }) => /^BEGIN\b/i.test(statement)).length,
           reconstructed: nativeBookRead.length,
+          currentLabels: records.filter(({ statement }) => statement.includes('FROM selected WHERE labels IS NOT NULL'))
+            .length,
           published: records.filter(({ statement }) => statement.includes(" - 'result' AS variant")).length,
           closingInputs: records.filter(({ statement }) => statement.includes(' AS lookahead_ready')).length,
           relationPreviews:
@@ -152,11 +164,11 @@ test('native Book card delivery warms locale changes and statement visibility be
     const stockDetail = await detail();
     expect(stockDetail.response.status).toBe(200);
     expect(stockDetail.response.body.summary.label).toEqual({ value: 'Initial native Book', language: 'en' });
-    expect((await detail(book, ['zh-Hant'])).response.body.summary.label).toEqual({
-      value: '日本語の書名',
-      language: 'ja',
-    });
-    expect(stockDetail.reconstructed).toBeGreaterThan(0);
+    const originalLanguage = await detail(book, ['zh-Hant']);
+    expect(originalLanguage.response.body.summary.label).toEqual({ value: '日本語の書名', language: 'ja' });
+    expect(originalLanguage.reconstructed).toBeGreaterThan(0);
+    expect(stockDetail.currentLabels).toBe(1);
+    expect(stockDetail.reconstructed).toBe(0);
     expect(stockDetail.published).toBe(0);
     expect((await read([book, retained])).size).toBe(0);
     await effect.run(original);
@@ -168,8 +180,8 @@ test('native Book card delivery warms locale changes and statement visibility be
     expect(publishedDetail.eligibilityTimes).toBe(1);
     expect(publishedDetail.standaloneAccessTimes).toBe(0);
     expect(publishedDetail.accessInputs.toSorted((a, b) => Number(a.packet) - Number(b.packet))).toEqual([
-      { packet: false, formulas: 0 },
-      { packet: true, formulas: 0 },
+      { packet: false, explicit: false, formulas: 0 },
+      { packet: true, explicit: false, formulas: 0 },
     ]);
     let expiredDatabaseClock = false;
     const expired = await withQueryAccounting(
@@ -192,7 +204,9 @@ test('native Book card delivery warms locale changes and statement visibility be
     expect(publishedDetail.response).toEqual(previousRelations.response);
     expect(publishedDetail.response.body.subject.statements['schema:author'][0].value.content).toBe(author);
     expect(publishedDetail.response.body.subject.statements['schema:inLanguage'][0].value.content).toBe('ja');
-    expect(publishedDetail.relationPreviews).toBe(1);
+    expect(publishedDetail.singleHolders).toBe(1);
+    expect(publishedDetail.relationPreviews).toBe(0);
+    expect(previousRelations.relationPreviews).toBe(1);
     expect(publishedDetail.relationLocators).toBe(0);
     expect(publishedDetail.relationCompacts).toBe(0);
     expect(publishedDetail.relationSources).toBe(0);
@@ -227,7 +241,11 @@ test('native Book card delivery warms locale changes and statement visibility be
     expect(withEdition.published).toBe(1);
     expect(withEdition.closingInputs).toBe(1);
     expect(withEdition.reconstructed).toBe(0);
-    expect(withEdition.accessInputs.find(({ packet }) => packet)).toEqual({ packet: true, formulas: 0 });
+    expect(withEdition.accessInputs.find(({ packet }) => packet)).toEqual({
+      packet: true,
+      explicit: false,
+      formulas: 0,
+    });
     expect((await read([editionBook])).get(editionBook)?.summaryInputs.edition).toBe(edition);
     const loaded = await read([retained, book]);
     expect(loaded.get(book)?.summary.label?.value).toBe('Initial native Book');
@@ -412,8 +430,23 @@ test('native Book card delivery warms locale changes and statement visibility be
     expect(advanced.response).toEqual(publishedDetail.response);
     expect(advanced.published).toBe(1);
     expect(advanced.closingInputs).toBe(1);
-    expect(advanced.reconstructed).toBe(1);
+    expect(advanced.reconstructed).toBe(0);
     expect(advanced.transactions).toBe(publishedDetail.transactions);
+    // Edition changes need additional evidence. Discard the implicit read and
+    // reopen the complete packet on the reconstruction's RR snapshot.
+    await fixture.db.admin.query('SELECT semantic.bump_title_input_home_revision($1)', [
+      partitionOf(routeOf(editionBook)!),
+    ]);
+    const editionAdvanced = await detail(editionBook);
+    expect(editionAdvanced.response).toEqual(withEdition.response);
+    expect(editionAdvanced.published).toBe(2);
+    expect(editionAdvanced.closingInputs).toBe(2);
+    expect(editionAdvanced.accessInputs.filter(({ packet }) => packet).map(({ explicit }) => explicit)).toEqual([
+      false,
+      true,
+    ]);
+    expect(editionAdvanced.reconstructed).toBe(1);
+    expect(editionAdvanced.transactions).toBe(withEdition.transactions + 1);
 
     const edited = await fixture.call(
       'PATCH',

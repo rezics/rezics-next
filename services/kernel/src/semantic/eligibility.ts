@@ -33,6 +33,8 @@ import {
 import { partitionOf, routeOf } from '../route/route.ts';
 import contextPublicExists from './context-public-exists.sql';
 import {
+  bindBookDetailCheck,
+  bookDetailObservation,
   bindSubjectDetailPermissionClock,
   captureSubjectDetailPermissionClock,
   withSubjectDetailPermissionClock,
@@ -141,9 +143,12 @@ const publicStateBytes = bytes({ visibility: 'taken_down', security_revision: '9
 
 export function subjectDetailEligibilityClockSql() {
   return memoizedValue(subjectDetailEligibilityClockSql, () => {
-    const visibility = subjectPublicEvidence.sql.trim().replace(/;$/, '');
-    return `WITH observed AS MATERIALIZED (${visibility})
-      SELECT observed.*,clock_timestamp()::text AS "databaseAt" FROM observed`;
+    const route = subjectPublicEvidence.params.indexOf('route') + 1;
+    const id = subjectPublicEvidence.params.indexOf('subject_id') + 1;
+    return `WITH observed AS MATERIALIZED (
+      SELECT visibility,security_revision::text AS security_revision,type='schema:Book' AS book
+      FROM semantic.subject WHERE route=$${route}::integer AND subject_id=$${id}::uuid
+    ) SELECT observed.*,clock_timestamp()::text AS "databaseAt" FROM observed`;
   });
 }
 
@@ -151,7 +156,7 @@ async function publicState(
   client: ResourceEligibilityVerifyContext<unknown>['client'],
   identity: Identity,
   checkout: boolean,
-  captureClock?: (databaseAt: string, observedAt: number) => void,
+  captureClock?: (databaseAt: string, observedAt: number, publicBook: boolean) => void,
 ): Promise<{ value: PublicState; usage: AccessWork }> {
   const input = { route: identity.route, subject_id: identity.id };
   let row: PublicState;
@@ -159,14 +164,14 @@ async function publicState(
     const observedAt = Date.now();
     const {
       rows: [observed],
-    } = await client.query<NonNullable<PublicState> & { databaseAt: string }>({
-      name: 'semantic_detail_eligibility_with_clock_v1',
+    } = await client.query<NonNullable<PublicState> & { databaseAt: string; book: boolean }>({
+      name: 'semantic_detail_eligibility_with_clock_v2',
       text: subjectDetailEligibilityClockSql(),
       values: [...subjectPublicEvidence['~standard'].query.encode(input)],
     });
     if (observed) {
-      const { databaseAt, ...state } = observed;
-      captureClock(databaseAt, observedAt);
+      const { databaseAt, book, ...state } = observed;
+      captureClock(databaseAt, observedAt, book && state.visibility === 'visible' && state.security_revision === '0');
       row = state;
     } else row = null;
   } else row = await point(client, subjectPublicEvidence, input);
@@ -437,7 +442,9 @@ export async function prepareSubjectDetailCheck(
 ): Promise<SubjectDetailCheck> {
   if (!planTerms) {
     const eligibility = subjectReadEligibility(resource, 'subject:read', undefined, clock);
-    return withSubjectDetailPermissionClock(clock, () => prepare({ ...resource, eligibility }));
+    const check = await withSubjectDetailPermissionClock(clock, () => prepare({ ...resource, eligibility }));
+    if (clock) bindBookDetailCheck(clock, check);
+    return check;
   }
   let termCandidate = false;
   const eligibility = subjectReadEligibility(resource, 'subject:read', (candidate) => {
@@ -510,7 +517,8 @@ export function subjectReadEligibility(
       if (
         observed &&
         observed.subject === resource.id &&
-        currentReadSnapshot(observed.pool) === observed.client &&
+        (currentReadSnapshot(observed.pool) === observed.client ||
+          bookDetailObservation(client, eligibility) !== undefined) &&
         (observed.client === client || Object.prototype.isPrototypeOf.call(observed.client, client))
       ) {
         return { value: observed.revision === evidence.security_revision, usage: EMPTY_ACCESS_WORK };

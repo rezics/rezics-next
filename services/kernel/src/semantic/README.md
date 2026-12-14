@@ -2650,14 +2650,18 @@ scalar and item-relation decisions, revisions 1/2/3 and unchanged authorized rec
 - Bound: Rows, blocks and statements constant in M. In-process work uses the type's relation properties, descriptive facts and bounded preview. A cold release read is linear in release bytes, once per digest per process.
 - Growth check: `test/semantic/expansion.test.ts`: `subject commands and reads stay within budget at 10 and at 100 vertical manifests`, scales `[1, 10, 100]`.
 
-For ordinary anonymous Global Book Detail, the later Summary snapshot reads the selected published packet
-and the exact live inputs for its edition, release and homes in one exchange. A changed home revision
-can come from another Subject. Recheck the changed Book or edition selections in that same repeatable
-read, including the current language, representative and image. Discard the packet on a changed selection,
-lineage, home epoch or release. Current Access, media and
-source fences still close the packet. The related-presentation snapshot treats labels as provisional
-until one native Access batch decides both requested originals and Summary targets. A redirect requires
-the decisions for its original and target. Newly selected editions get their own decisions on that snapshot.
+An ordinary anonymous Global Book Detail prepares visible security evidence first. A lone
+revision-one Book at security revision zero can then read identity, Link coverage and at most
+eight Facts and eight present Global links in one snapshot. Access still verifies the original
+eligibility, native policy and database deadline on that observation. Ready peers keep their
+bounded group read. A new security revision, private reader or wider holder takes the full path.
+
+Summary and related labels use later independent snapshots. A cold Summary or an advanced home
+can prove its current label directly when no image slot, representative link or unresolved
+original language can affect selection. Published packets still require current lineage, release,
+home epochs, selected values, Access, media and source fences. A second statement discards the
+provisional result and restarts that observation under repeatable read with the original deadline.
+Redirects and newly selected editions need their own current decisions.
 
 ### Candidate listing across manifests
 

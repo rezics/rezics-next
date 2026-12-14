@@ -1,6 +1,7 @@
 import { bookGlobalRead, checkBookGlobalRead, globalReadPreparation } from './global-read-preparation.ts';
-import { installAnonymousSubjectRead } from './anonymous-subject-read.ts';
+import { anonymousSubjectPolicy, installAnonymousSubjectRead } from './anonymous-subject-read.ts';
 import {
+  bookDetailObservation,
   subjectDetailBatchPermissionTime,
   subjectDetailHolderPermissionTime,
 } from './subject-detail-permission-clock.ts';
@@ -654,6 +655,35 @@ async function checkPreparedPermission(
     const policyResourceType = pointCheckPolicyResourceType(facts.policyCatalogue, action, resource, page);
     const policyCore =
       policyResourceType !== undefined && hasNativePolicyProfile(facts.policyCatalogue, action, policyResourceType);
+    // The materialized holder has already supplied its visibility and
+    // security revision to verifyFloor. The anonymous formula needs no ACL
+    // rows. Match the native policy and database deadline on this same cut.
+    if (
+      facts.anonymous &&
+      action === 'subject:read' &&
+      facts.verifyFloor &&
+      kernelTime &&
+      !time &&
+      !facts.work &&
+      !page &&
+      !includeExplicit &&
+      !facts.ownAccount &&
+      !facts.buyerEvidence &&
+      facts.principalId === null &&
+      facts.assignmentRequestId === null &&
+      !facts.roles.length &&
+      !isPlatformResource(resource) &&
+      !hasLiveCommandTransaction(client) &&
+      !compiledPermissionChecks.getStore() &&
+      (!policyCore || policyResourceType === 'semantic.subject')
+    ) {
+      const observed = bookDetailObservation(client, facts.capability);
+      const policy = observed !== undefined && anonymousSubjectPolicy(facts.policyCatalogue);
+      if (observed !== undefined && policy) {
+        const allowed = observed < Date.parse(facts.databaseDeadline) && policy(floor);
+        return { allowed, explicit: false, decisions: Object.freeze({ [resource.id]: allowed }) };
+      }
+    }
     if (emptySelfRead && !policyCore && !includeExplicit && !facts.ownAccount) {
       const self = await selfReadDecision.run(
         preparedStatementClient(client, selfReadDecision['~standard'].query.text, 'access_self_read_v1'),
