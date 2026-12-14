@@ -228,17 +228,17 @@ async function writeSubjectNative(
   const label = facts[0];
   const ordinaryBookBirth =
     ordinaryCreate !== undefined && authored && type === 'schema:Book' && creationDeclares(tx, options.target);
-  // The insert can check its one original when the command has no statement targets.
-  const birthActor =
-    ordinaryBookBirth && facts.length === 1 && label?.kind === 'label' && checked.targets.length === 0
-      ? (currentCommand(tx).basis?.actorAccountId ?? null)
-      : null;
+  // The insert checks the original's agent at its exact key. A reference to
+  // that same id still needs the ordinary target type and disclosure checks.
+  const birthActor = ordinaryBookBirth ? (currentCommand(tx).basis?.actorAccountId ?? null) : null;
   const initialSourceSet =
     !ordinaryBookBirth && !stagedFollowsReservationEnabled(currentCommandResources(tx).pool)
       ? await beginSemanticRecordSourceSet(tx)
       : undefined;
-  const itemDetails =
-    birthActor === null ? await readWriteItemDetails(tx, statementSubjects) : new Map<string, ItemTypeDetails>();
+  const itemDetails = await readWriteItemDetails(
+    tx,
+    birthActor === null ? statementSubjects : statementSubjects.slice(1),
+  );
   const privateAccounts = new Map<string, string>();
   for (const fact of facts) {
     if (fact.kind !== 'statement') continue;
@@ -313,9 +313,9 @@ async function writeSubjectNative(
     return inserted.source_revision;
   };
   let sourceSet: SemanticRecordSourceSet;
-  if (ordinaryBookBirth && !finishFollowsReservation && (birthActor === null || nativeLabel)) {
+  if (ordinaryBookBirth && !finishFollowsReservation) {
     // Target and disclosure validation precede birth. A staged topology
-    // mutation or an incomplete native label profile keeps separate allocation.
+    // mutation keeps separate allocation.
     sourceSet = await beginSemanticRecordSourceSet(tx, async ({ partition, transaction }) => {
       if (transaction !== transactionId) throw new TypeError('Subject birth source transaction changed');
       const revision = await createInitialRevision(partition);

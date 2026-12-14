@@ -162,7 +162,9 @@ commands. The `title_input_home_revision` clock is seeded for every home under w
 `20261114000100_title_inputs_revision.sql`; row triggers advance it in the same transaction as changes to Subject
 visibility, current term heads and facts, Subject revisions, redirects, original-language facts/adoption/candidates,
 candidate disclosure, retractions, lifecycle, and identity mappings, dirty state, control groups, original directory
-rows and only the native commit currently referenced by an original's closure registration. An identity mapping write advances both its source home and old/new control homes. This covers empty homes
+rows and only the native commit currently referenced by an original's closure registration. Row triggers read the
+typed route or partition directly without serializing the payload. A self mapping with one home touches it once.
+Moving a mapping advances all distinct old and new source and control homes in order. This covers empty homes
 without scanning subjects or history. The clock identifies changes between committed read snapshots.
 A writer can reuse its own home invalidation when both its full transaction ID and native tuple writer match.
 The first change from each independent writer advances the revision under the home row lock. Savepoint and transaction
@@ -1991,6 +1993,13 @@ original assertion's revision anchor. Imported and agent/source writes receive n
 historic rows are not backfilled. The Global formula remains the create/propose authority; authored document
 custody records the declared revision UUID while imported summary and cover custody retains the actual Global
 anchor. `MAX_CREATION_RESOURCES` remains 16.
+
+A single-original capture locks its exact route and UUID. For an ordinary declared Book birth the insert verifies
+the original's account-agent restriction. Referenced items still require their own target and disclosure checks.
+The initial Subject and self mapping keep the home lock and defer their canonical counters until the first label
+batch verifies the same transaction's Subject, creation revision, Source fence and exact canonical name. A mismatch
+settles the counters before refreshing the name. An unfinished deferral blocks commit. Each bounded Source append
+inserts the ordered members together, verifies every exact key and enforces the 512-unit and two-version limits.
 
 For a directly authored Book with public statements and at most 256 facts, creation can count the Book,
 open its Page and seal the exact Source members in one submission after Fact writes. The same statement

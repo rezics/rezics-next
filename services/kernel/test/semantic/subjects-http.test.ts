@@ -275,11 +275,29 @@ test('a committed Book create replays after its property leaves the current rele
   }
 }, 60_000);
 
-for (const outcome of ['lost reply', 'native rollback'] as const) {
-  test(`ordinary Subject POST reports a ${outcome} at COMMIT and recovers with the original key`, async () => {
+for (const [outcome, withStatements] of [
+  ['lost reply', false],
+  ['native rollback', false],
+  ['lost reply', true],
+] as const) {
+  const profile = withStatements ? 'Book with a keyword and quantity' : 'ordinary Subject';
+  test(`${profile} POST reports a ${outcome} at COMMIT and recovers with the original key`, async () => {
     const key = randomUUID();
     const { route } = subjectTarget(routeKey, accounts.writer, key);
-    const post = () => create({ labels: { en: key } }, JSON.stringify(key));
+    const tag = withStatements
+      ? (await createReadFixture({ type: 'skos:Concept', labels: { en: 'Retried Book keyword' } })).body.subject.id
+      : undefined;
+    const statement = (id: string, content: unknown) => ({ property: { id }, value: { type: 'value', content } });
+    const input = {
+      labels: { en: key },
+      ...(withStatements && {
+        statements: {
+          'schema:keywords': [statement('schema:keywords', tag)],
+          'schema:wordCount': [statement('schema:wordCount', { amount: '+100002', unit: '1' })],
+        },
+      }),
+    };
+    const post = () => create(input, JSON.stringify(key));
     const original = () =>
       admin.query(
         `SELECT s.subject_id, r.transaction_id FROM semantic.subject s
@@ -338,7 +356,16 @@ for (const outcome of ['lost reply', 'native rollback'] as const) {
       const rows = (await original()).rows;
       expect(rows).toEqual([{ subject_id: id, transaction_id: expect.any(String) }]);
       if (recorded.length) expect(rows).toEqual(recorded);
-      expect((await post()).body.subject.id).toBe(id);
+      if (withStatements) {
+        expect(recovered.body.subject.statements['schema:keywords'][0].value.content).toBe(tag);
+        expect(recovered.body.subject.statements['schema:wordCount'][0].value.content).toEqual({
+          amount: '+100002',
+          unit: '1',
+        });
+      }
+      const repeated = await post();
+      expect(repeated.body.subject.id).toBe(id);
+      expect(repeated.bytes).toBe(recovered.bytes);
       expect((await original()).rows).toEqual(rows);
       expect(first.body).toMatchObject({
         code: 'internal_error',
