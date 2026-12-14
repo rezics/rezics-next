@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { newId, partitionOf } from '../../src/route/route.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import { currentPublicBookSql } from '../../src/semantic/book-detail-publication.ts';
 import { subjectDetailEligibilityBatchSql } from '../../src/semantic/eligibility.ts';
 import { SubjectRedirectError } from '../../src/semantic/merges.ts';
 import { readSubjectReference } from '../../src/semantic/references.ts';
@@ -100,6 +101,74 @@ test('paired Detail eligibility keeps four exact points on a growing shared rout
       const cost = costOf(measured.capture);
       expect(cost.statements).toBe(1);
       expect(cost.relations['semantic.subject']!.sequentialScans).toBe(0);
+      expect(JSON.stringify(measured.capture.plans)).toContain('subject_pkey');
+    },
+  });
+  expect(report.samples).toHaveLength(3);
+}, 60_000);
+
+test('public Detail keeps point visibility and caps the complete link proof at a ninth row', async () => {
+  const ids = Array.from({ length: 32 }, () => newId(route));
+  const wide = ids[0]!,
+    hidden = ids[1]!;
+  await db.admin.query(
+    `INSERT INTO semantic.subject(route,subject_id,type,visibility,security_revision,recorded_transaction_id,current_release)
+     SELECT $1,id,'schema:Book',CASE WHEN id=$2 THEN 'hidden' ELSE 'visible' END,0,$3,$4
+     FROM unnest($5::uuid[]) wanted(id)`,
+    [route, hidden, randomUUID(), bundledDigest, ids.slice(0, 31)],
+  );
+  const observe = async () => {
+    const { rows } = await db.pool.query<{ id: string; links: string | null }>({
+      name: 'semantic_public_book_detail_v1',
+      text: currentPublicBookSql,
+      values: [ids.map(() => route), ids],
+    });
+    expect(rows).toHaveLength(30);
+    expect(rows.some((r) => r.id === hidden || r.id === ids[31])).toBe(false);
+    expect(rows.find((r) => r.id === wide)?.links).toBeNull();
+    expect(rows.filter((r) => r.links?.length === 64)).toHaveLength(29);
+  };
+  const report = await checkGrowth(db, {
+    name: 'Public Detail disclosure with growing outgoing links',
+    scales: [64, 512, 4096],
+    bounds,
+    grow: async (database, scale, previous) => {
+      await seed(
+        database,
+        {
+          name: 'public-detail-outgoing',
+          hotPartition: partitionOf(route),
+          hotShare: 1,
+          rows: ({ ordinal }) => ({
+            'semantic.outbound_link': [
+              {
+                route,
+                subject_id: wide,
+                property: 'schema:keywords',
+                filter_value: '00000000-0000-0000-0000-000000000000',
+                order_key: String(ordinal),
+                target_subject_id: newId(route),
+                statement_id: newId(route),
+                slot_id: newId(route),
+                relation: true,
+                source_revision: 1,
+                value: 'value',
+                present: true,
+                recorded_transaction_id: randomUUID(),
+              },
+            ],
+          }),
+        },
+        { from: previous, to: scale },
+      );
+    },
+    operation: observe,
+    warmup: async (database) => {
+      const measured = await capture(database, observe);
+      const cost = costOf(measured.capture);
+      expect(cost.statements).toBe(1);
+      expect(cost.relations['semantic.subject']!.sequentialScans).toBe(0);
+      expect(cost.relations['semantic.outbound_link']!.sequentialScans).toBe(0);
       expect(JSON.stringify(measured.capture.plans)).toContain('subject_pkey');
     },
   });

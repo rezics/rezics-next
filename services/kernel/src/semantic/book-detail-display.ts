@@ -1,3 +1,4 @@
+import { capturePublicStampSql, type PublicStamp } from './book-presentation-inputs.ts';
 import type { Pool, PoolClient } from 'pg';
 import type { Release } from '@rezics/definitions';
 import {
@@ -20,6 +21,7 @@ type Display = {
   type: string;
   types: string[];
   allowed: boolean;
+  stamp: PublicStamp | null;
 };
 type Point = {
   id: string;
@@ -30,7 +32,7 @@ type Point = {
   resolve(value?: Display): void;
   reject(reason: unknown): void;
 };
-type Row = Pick<Display, 'id' | 'labels' | 'type'> & {
+type Row = Pick<Display, 'id' | 'labels' | 'type' | 'stamp'> & {
   ordinal: number;
   digest: string;
   observation: AnonymousSubjectReadObservation;
@@ -46,7 +48,7 @@ const current = `WITH requests AS MATERIALIZED (
 ), points AS MATERIALIZED (
   SELECT DISTINCT route,id,image,original FROM requests
 ), live AS MATERIALIZED (
-  SELECT key.id,s.type,(
+  SELECT key.id,s.type,(${capturePublicStampSql('key.route', 'key.id')}) AS stamp,(
     ${bookDetailLabelSql('key.route', 'key.id', 'key.image', 'key.original', "'{}'")}
   ) AS labels
   FROM points key
@@ -62,7 +64,7 @@ const current = `WITH requests AS MATERIALIZED (
     LIMIT 1
   ) s
 )
-SELECT request.ordinal,live.id::text AS id,live.type,live.labels,definitions.digest,
+SELECT request.ordinal,live.id::text AS id,live.type,live.labels,live.stamp,definitions.digest,
   ${anonymousSubjectObservationSql('ARRAY[live.id::text]', 'request.deadline')} AS observation
 FROM requests request JOIN live ON live.id=request.id
 CROSS JOIN (${routeZeroReleasePointer().replace(/;\s*$/, '')}) definitions
@@ -104,7 +106,8 @@ async function observe(client: PoolClient, role: Role, points: readonly Point[])
           const types = [...new Set([row.type, ...definition.bases])];
           if (role === 'summary' ? row.type !== 'schema:Book' : types.includes('schema:CreativeWork')) return;
           const allowed = decide([id], new Set([id]))?.get(id);
-          if (allowed !== undefined) return { id, labels: row.labels, type: row.type, types, allowed };
+          if (allowed !== undefined)
+            return { id, labels: row.labels, type: row.type, types, allowed, stamp: row.stamp };
         },
       ),
     ),

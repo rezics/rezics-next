@@ -10,6 +10,8 @@ import permissionTime from '../../src/access/permission-time.sql';
 import { subjectDetailEligibilityClockSql } from '../../src/semantic/eligibility.ts';
 import { subjectDetailSingleHolderSql } from '../../src/semantic/subject-detail-primary-batch.ts';
 import anonymousPermission from '../../src/access/permission-check-anonymous.sql';
+import { ACCESS_EVIDENCE_TTL_MS } from '../../src/access/evidence-deadline.ts';
+import { SESSION_HEADER } from '../../src/http/request.ts';
 import type { CloudEvent } from '../../src/events/log.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { createSemanticCopyWorkEvidencePort } from '../../src/search/composition.ts';
@@ -782,9 +784,55 @@ test('native Book Detail closes a single label before independently admitting it
         [book],
         [tag],
       ]);
+      const raw = (id = book) =>
+        fixture.kernel.handle(
+          new Request('http://kernel.test/v1/subjects/' + id, {
+            headers: { 'accept-language': 'zh-Hant,en' },
+          }),
+        );
+      const start = trace.records.length;
+      const warmed = await Promise.all(Array.from({ length: 4 }, () => raw()));
+      const statements = trace.records.slice(start);
+      expect(statements.map(({ preparedName }) => preparedName)).toEqual(['semantic_public_book_detail_v1']);
+      for (const response of warmed) {
+        expect(response.status).toBe(200);
+        expect(response.headers.get('etag')).toBe('"1"');
+        expect(response.headers.get('cache-control')).toBe('no-cache');
+        expect(response.headers.get(SESSION_HEADER)).toBeTruthy();
+        expect(await response.text()).toBe(JSON.stringify(before.body));
+      }
+      const ordinary = trace.records.length;
+      const signed = await fixture.call('GET', '/v1/subjects/' + book, undefined, 'editor', {
+        'accept-language': 'zh-Hant,en',
+      });
+      expect(signed.status).toBe(200);
+      expect(signed.body.subject.id).toBe(book);
+      expect(await stock()).toEqual(before);
+      expect(
+        trace.records.slice(ordinary).some(({ preparedName }) => preparedName === 'semantic_public_book_detail_v1'),
+      ).toBe(false);
+      const expires = trace.hold({ statement: statements[0]!.statement }, 'after');
+      const delayed = raw();
+      try {
+        await Promise.race([
+          expires.entered,
+          delayed.then(() => {
+            throw new Error('No fresh public observation');
+          }),
+        ]);
+        await Bun.sleep(ACCESS_EVIDENCE_TTL_MS + 50);
+        expires.release();
+        const unavailable = await delayed;
+        expect(unavailable.status).toBe(503);
+        expect(await unavailable.text()).not.toContain('One native label');
+      } finally {
+        expires.release();
+        await delayed.catch(() => {});
+      }
+      // A distinct language profile must collect its own complete inputs.
       expect(await read('fr')).toEqual(before);
       const paused = trace.hold({ statement: checks[0]!.statement }, 'after');
-      const pending = read();
+      const pending = read('de,en');
       try {
         await Promise.race([
           paused.entered,
@@ -806,6 +854,53 @@ test('native Book Detail closes a single label before independently admitting it
       expect(withdrawn).toEqual(await stock());
       expect(withdrawn.body.subject.statements['schema:keywords']).toBeUndefined();
       expect(withdrawn.body.related[tag]).toBeUndefined();
+      expect(await read()).toEqual(withdrawn);
+      expect(await read('fr')).toEqual(withdrawn);
+      await fixture.hide(book);
+      await fixture.drain();
+      expect((await read()).status).toBe(404);
+
+      // A normal term edit changes the best language while the original
+      // still has a live public floor. A hide invalidates a separate warm copy.
+      for (const change of ['edit', 'hide'] as const) {
+        const id = await fixture.create(
+          'schema:Book',
+          { 'schema:wordCount': { amount: '+120', unit: '1' } },
+          { en: 'Original public label' },
+        );
+        const original = await raw(id);
+        expect(original.status).toBe(200);
+        const body = await original.text();
+        const opened = trace.records.length;
+        expect(await (await raw(id)).text()).toBe(body);
+        expect(trace.records.slice(opened).map(({ preparedName }) => preparedName)).toEqual([
+          'semantic_public_book_detail_v1',
+        ]);
+        if (change === 'hide') await fixture.hide(id);
+        else {
+          const edited = await fixture.call(
+            'PATCH',
+            `/v1/subjects/${id}/terms`,
+            { labels: { 'zh-Hant': '修訂書名' } },
+            'editor',
+            { 'if-match': '"1"' },
+          );
+          expect(edited.status).toBe(200);
+        }
+        await fixture.drain();
+        const response = await raw(id);
+        if (change === 'hide') {
+          expect(response.status).toBe(404);
+          expect(await response.text()).not.toContain('Original public label');
+        } else {
+          expect(response.status).toBe(200);
+          expect(response.headers.get('etag')).toBe('"2"');
+          expect(await response.json()).toMatchObject({
+            subject: { id, revision: 2 },
+            summary: { label: { language: 'zh-Hant', value: '修訂書名' } },
+          });
+        }
+      }
     } finally {
       await trace.close();
     }

@@ -1,3 +1,4 @@
+import { capturePublicStampSql, rememberNativeBook, type PublicStamp } from './book-presentation-inputs.ts';
 import type { PoolClient } from 'pg';
 import type { CommandTransaction } from '../command/command.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
@@ -100,7 +101,8 @@ export function createBookHolderRead<R extends { property: string }, P>(
   const protectedInput =
     'jsonb_to_recordset($1::jsonb) AS request(ordinal integer, route integer, subject_id uuid, partition_no integer, link_consumer text)';
   const singleSql = `WITH original AS MATERIALIZED (
-    SELECT request.*,to_jsonb(i) AS identity
+    SELECT request.*,to_jsonb(i) AS identity,
+      (${capturePublicStampSql('request.route', 'request.subject_id')}) AS stamp
     FROM ${protectedInput} CROSS JOIN LATERAL (${bind(identity.sql, identity.params, {
       ...subject,
       partition_no: 'request.partition_no',
@@ -116,7 +118,7 @@ export function createBookHolderRead<R extends { property: string }, P>(
   ), finished AS MATERIALIZED (
     SELECT count(*) AS size,clock_timestamp()::text AS checked_at FROM packet
   )
-  SELECT packet.*,original.identity,finished.checked_at FROM packet
+  SELECT packet.*,original.identity,original.stamp,finished.checked_at FROM packet
     JOIN original USING (ordinal) CROSS JOIN finished
   WHERE finished.size>0 ORDER BY packet.ordinal,packet.slot_id,packet.log_seq`;
 
@@ -164,6 +166,7 @@ export function createBookHolderRead<R extends { property: string }, P>(
         ordinal: number;
         compact: Packet | null;
         identity: SubjectDetailIdentity;
+        stamp: PublicStamp | null;
         checked_at: string;
       }
     >({
@@ -172,7 +175,7 @@ export function createBookHolderRead<R extends { property: string }, P>(
       values: [JSON.stringify(keys), viewer.viewer_moderator, viewer.viewer_account],
     });
     const packets = new Map<number, Observed>();
-    for (const { ordinal, compact, identity, checked_at, ...row } of rows) {
+    for (const { ordinal, compact, identity, stamp, checked_at, ...row } of rows) {
       if (
         row.id !== members[ordinal]?.subject ||
         row.type !== 'schema:Book' ||
@@ -187,6 +190,13 @@ export function createBookHolderRead<R extends { property: string }, P>(
         observed = { identity, checkedAt: checked_at, terms: [] };
         packets.set(ordinal, observed);
         if (compact) observations.set(observed.terms, { client, packet: compact });
+        if (
+          identity.globalReleaseDigest === row.release &&
+          identity.globalReleaseHead != null &&
+          identity.globalExtensionDigest == null &&
+          identity.globalExtensionHead == null
+        )
+          rememberNativeBook(observed.terms, stamp, identity.globalReleaseHead, compact?.slots.length ?? 1);
       }
       observed.terms.push(row);
     }

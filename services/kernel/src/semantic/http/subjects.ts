@@ -20,8 +20,13 @@ import {
   StatementDisclosureDeniedError,
   StatementDisclosureNotFoundError,
 } from '../statement-disclosure.ts';
-import type { SubjectReadingApplication, SubjectSummaryBatchAuthorizer } from '../subject-reading-application.ts';
+import type {
+  SubjectReadingApplication,
+  SubjectReadingPageAnswer,
+  SubjectSummaryBatchAuthorizer,
+} from '../subject-reading-application.ts';
 import { isInstalledSubjectReadingApplication, nativeSubjectReadingApplication } from '../adapters/subject-reading.ts';
+import { PublicBookDetails } from '../book-detail-publication.ts';
 import { PendingSubjectDetails } from './pending-subject-details.ts';
 import { canBatchSummaryDecisions, prepareSummaryDecisions, summaryAuthorization } from '../summaries.ts';
 import { languageRanges } from '../language.ts';
@@ -34,7 +39,7 @@ import { SubjectRedirectError } from '../contract/subject-errors.ts';
 import { IdentityEpochStoreError } from '../contract/identity-errors.ts';
 import { withHeaders } from '@elysia/openapi';
 import canonicalize from 'canonicalize';
-import { t } from 'elysia';
+import { t, TypeBoxValidator } from 'elysia';
 import type { Static } from 'typebox';
 import type { KeyRing } from '../../tokens/seal.ts';
 import { adoptCandidates } from '../candidate-adoption.ts';
@@ -764,6 +769,18 @@ function subjectRoutes(
   const subjectReading = reading ?? nativeSubjectReadingApplication();
   const pendingDetails = isInstalledSubjectReadingApplication(subjectReading) ? new PendingSubjectDetails() : undefined;
 
+  const bookPages = new WeakMap<Access, PublicBookDetails>();
+  // Preserve the mounted response schema's normalization, including the
+  // order of nested statement metadata. The domain object alone differs.
+  let publicDetailSchema: TypeBoxValidator<ReturnType<typeof readResponse>> | undefined;
+  const encodePublicBody = (body: SubjectReadingPageAnswer) =>
+    JSON.stringify(
+      (publicDetailSchema ??= new TypeBoxValidator(readResponse(), { slot: 'response:200' })).EncodeFrom(
+        body as SubjectReadResponse,
+        'response',
+      ),
+    );
+
   // Prepare the same Subject read policy once for the visible candidate set.
   // Each native summary snapshot still verifies its own IDs and current grants.
   function relatedAuthorization(
@@ -1492,13 +1509,24 @@ function subjectRoutes(
           !readsPrivateStatements();
         let followUp =
           ordinary && claimBookDetailAdmission(admission, request.headers.get(BOOK_DETAIL_ADMISSION_HEADER), params.id);
-        const readDetail = (onNativeStart?: () => void) => {
+        const key = JSON.stringify([params.id, languages]);
+        let publicPage: PublicBookDetails | undefined;
+        if (pendingDetails && ordinary && !session.components.length && key.length <= 1024) {
+          const pages = bookPages.get(requestAccess) ?? new PublicBookDetails(pool);
+          if (pages.available()) {
+            bookPages.set(requestAccess, pages);
+            publicPage = pages;
+          }
+        }
+        const open = publicPage?.lookup(key, params.id, requestAccess, actor, job.deadline);
+        const readDetail = async (onNativeStart?: () => void, admitted?: AdmissionYield) => {
+          const startedAt = Date.now();
           const permissionClock =
             actor.kind === 'anonymous' && (query.context ?? GLOBAL_CONTEXT) === GLOBAL_CONTEXT
               ? createSubjectDetailPermissionClock(pool, actor, params.id, job.deadline)
               : undefined;
           let preparedSummaryBatch: Promise<SubjectSummaryBatchAuthorizer> | undefined;
-          return subjectReading.readPage({
+          const page = await subjectReading.readPage({
             runtime: {
               pool,
               access: requestAccess,
@@ -1558,6 +1586,7 @@ function subjectRoutes(
               },
             },
             runNative: (read) => {
+              if (admitted) return read(admitted);
               const stage = followUp ? 'continuation' : 'entry';
               followUp = false;
               return admission.run(
@@ -1579,17 +1608,29 @@ function subjectRoutes(
             ...(query.includeDocuments ? { includeDocuments: true } : {}),
             ...(bindings ? { viewerActionBindings: bindings } : {}),
           });
+          publicPage?.retain(key, startedAt, page, encodePublicBody);
+          return page;
         };
-        const result =
-          pendingDetails && ordinary && !followUp
-            ? await pendingDetails.read(
-                requestAccess,
-                JSON.stringify([params.id, languages]),
-                admission,
-                job,
-                readDetail,
-              )
+        const result = open
+          ? await admission.run(
+              'normal',
+              job,
+              async (permit) => (await open()) ?? readDetail(undefined, permit),
+              followUp ? 'continuation' : 'entry',
+            )
+          : pendingDetails && ordinary && !followUp
+            ? await pendingDetails.read(requestAccess, key, admission, job, readDetail)
             : await readDetail();
+        if (result.kind === 'published') {
+          requireLiveJob(job);
+          session.record(result.anchor);
+          set.headers.etag = `"${result.revision}"`;
+          set.headers['cache-control'] = 'no-cache';
+          // The complete encoded body passed readResponse before retention.
+          return new Response(result.encoded, {
+            headers: { 'content-type': 'application/json' },
+          }) as unknown as SubjectReadResponse;
+        }
         if (result.kind === 'not-found') throw new ProblemError('not_found');
         if (result.kind === 'redirect') {
           set.status = 308;

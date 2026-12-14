@@ -2692,6 +2692,26 @@ merge, image and representative link. Require at most eight Facts. Every caller 
 own database deadline and Access decision. Only after Summary closes can its one related
 noncreative Subject enter a separate group. Keep the ordinary readers for all other cases.
 
+An ordinary anonymous Global visit with no session can publish the complete, validated
+[Detail body](book-detail-publication.ts) for its exact Subject and ordered languages.
+Require a visible revision-one native Book, one label, no omitted Fact, no Source, media,
+personal attribution or linked account, only simple quantities or dates and at most one
+direct Concept. Accept inline public HTTPS citations with no credentials, query or fragment.
+Bind evidence at the original holder and the actual Summary and reference
+observations. A later probe alone could attach new evidence to old labels. Retain only
+public bytes and input identities, for at most 60 seconds from opening, 1,024 entries,
+64 KiB each and 8 MiB total including keys and proof. Never retain a decision or session.
+
+One fresh [statement](book-detail-proof.ts) admits at most 16 ready visits, 32 distinct
+Subject points. Require matching store and restore lineage, active release and home,
+title-input revision, unmerged visible original at security zero, no redirect or account
+and the exact complete present Global link inputs. A ninth link disqualifies the point.
+Check root Link coverage at the **new** anchor and consume a fresh native Access decision
+for each visit. A changed input, including an unrelated title input on either home, takes
+the full reader. An unavailable dependency fails closed. Deliver the entire body with
+that visit's session and the original ETag. The root revision alone cannot validate
+related labels. Signed, metered, private and session reads retain their normal paths.
+
 B listener diagnostic `mxnh2xhq-bf66364a` served 24 published Books over HTTP with
 eight concurrent clients, one listener, 32 Normal permits and 40 database sessions.
 Each variant ran eight balanced rounds of 384 timed calls, plus 96 separately traced
