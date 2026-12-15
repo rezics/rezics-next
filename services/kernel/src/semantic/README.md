@@ -2045,6 +2045,13 @@ owner after all Fact triggers. A missing or redirected target or a retained Sour
 on the same transaction. Existing Page changes and dependencies still use their retained positions. Scoped History
 verifies the seal against the actual receipt and ordered events before the separate durable commit.
 
+[Original nomination](subject-birth-original.ts) consumes a complete envelope validated by Events.
+It keeps the Subject and all ordered IDs at one home, epoch and position, for creation followed by
+at most 15 same-Subject Links and Page dependency events. [Initial Links](initial-link-page.ts)
+still requires its exact three slots. A Page change ID only proposes a transaction address. Each
+receiver checks the committed source, active placement, predecessor, current dependencies and
+authority independently. A missing nomination leaves ordinary processing in force.
+
 The exact candidate lifecycle GET uses the command's original contribution locator in its Subject partition,
 not candidate cursor traversal. It returns only identity, visible lifecycle, independently bounded Global selected
 reading, viewer kind and current mounted operations. Selection reads only the exact compact assertion or the

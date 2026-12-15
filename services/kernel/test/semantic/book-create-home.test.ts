@@ -2,6 +2,9 @@ import { expect, test } from 'bun:test';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { createPool } from '../../src/database/pool.ts';
+import { readCommittedProjectionEnvelope } from '../../src/events/log.ts';
+import { subjectBirthOriginal } from '../../src/semantic/subject-birth-original.ts';
+import { initialLink, initialLinkDependency } from '../../src/semantic/initial-link-page.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { composeBirthCanonicalCoverage } from '../../src/composition/rating.ts';
 import { openIsolatedDatabase } from '../support/isolated-database.ts';
@@ -291,6 +294,57 @@ test('simultaneous signed Book births settle independent receipts and replay the
           exact: true,
         },
       ]);
+
+      // Reopen the original after replay. Neither the response nor a
+      // Subject id proves the complete ordered set owed to the receivers.
+      const original = await pool.query<{
+        epoch: number;
+        position: string;
+        transaction_id: string;
+        ids: string[];
+        statement_id: string;
+        slot_id: string;
+      }>(
+        `SELECT r.epoch,r.position::text,r.transaction_id,f.statement_id,f.slot_id,
+                ARRAY(SELECT o.id FROM core.outbox o
+                  WHERE (o.partition_no,o.epoch,o.position)=(r.partition_no,r.epoch,r.position)
+                  ORDER BY o.event_seq) AS ids
+           FROM semantic.fact f
+           JOIN core.receipt r ON (r.partition_no,r.transaction_id)=(f.route/16,f.recorded_transaction_id)
+          WHERE f.route=$1 AND f.subject_id=$2 AND f.property='schema:keywords'
+            AND f.relation AND f.operation='assert' AND r.command_kind='subject.create'`,
+        [routeOf(subject.id), subject.id],
+      );
+      expect(original.rows).toHaveLength(1);
+      const row = original.rows[0]!;
+      const cut = { partition: home, epoch: row.epoch, position: BigInt(row.position) };
+      const envelope = await readCommittedProjectionEnvelope(pool, cut, 3, 'projector');
+      if (!envelope) throw new Error('Incomplete original after signed replay');
+      const link = initialLink([envelope]);
+      if (!link) throw new Error('Missing initial link');
+      expect(link.ids).toEqual(row.ids);
+      expect(link.edge).toMatchObject({ statement: row.statement_id, slot_id: row.slot_id, target: tag });
+      expect(initialLinkDependency(link)).toMatchObject({
+        changeId: row.transaction_id,
+        eventId: row.ids[2],
+        owner: { kind: 'subject', key: tag },
+        component: { kind: 'relation', key: row.statement_id },
+      });
+      if (index === 0) {
+        // A valid whole payload at another cut cannot nominate this original.
+        expect(initialLink([{ ...envelope, position: envelope.position + 1n }])).toBeUndefined();
+        expect(subjectBirthOriginal({ ...envelope, epoch: envelope.epoch + 1 })).toBeUndefined();
+        for (const suffix of [
+          { subject: tag },
+          { type: 'com.rezics.history.minimized.v1', data: {} },
+          { id: row.ids[0]! },
+        ]) {
+          const events = envelope.events.slice();
+          events[2] = { ...events[2]!, ...suffix };
+          if ('type' in suffix) delete events[2].subject;
+          expect(subjectBirthOriginal({ ...envelope, events })).toBeUndefined();
+        }
+      }
     }
     // A lost watermark must roll back the attempted Book, receipt and
     // certificate. The same key can then advance the previous complete state.

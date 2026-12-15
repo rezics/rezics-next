@@ -3,6 +3,7 @@ import type { CommandOutcome, CommandTransaction } from '../command/command.ts';
 import type { Envelope } from '../events/log.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { LINKS_CHANGED, SUBJECT_PAGE_DEPENDENCIES_CHANGED } from './events.ts';
+import { subjectBirthOriginal } from './subject-birth-original.ts';
 import {
   linksUnaffected,
   mayHaveMinimizedRelationPublication,
@@ -20,21 +21,20 @@ export function initialLink(slice: readonly Envelope[]) {
   const affected = slice.filter((e) => !linksUnaffected([e]));
   const origin = affected[0];
   if (!origin || affected.length !== 1 || !relationRelayFootprint(origin)?.ordinary) return;
-  const [birth, changed, dependencies] = origin.events;
+  const original = subjectBirthOriginal(origin);
+  if (!original) return;
+  const { route, subject, ids } = original;
+  const [, changed, dependencies] = origin.events;
   if (
     origin.events.length !== 3 ||
-    birth?.type !== 'com.rezics.subject.created.v1' ||
     changed?.type !== LINKS_CHANGED ||
     dependencies?.type !== SUBJECT_PAGE_DEPENDENCIES_CHANGED
   )
     return;
-  const { subject, changes, revision, security_revision } = changed.data as RelationSourceEvent;
-  const route = routeOf(subject);
+  const { subject: holder, changes, revision, security_revision } = changed.data as RelationSourceEvent;
   const [edge] = changes;
   if (
-    route === null ||
-    (birth.data as { id: string }).id !== subject ||
-    origin.events.some((event) => event.subject !== subject) ||
+    holder !== subject ||
     revision !== 1 ||
     security_revision !== 0 ||
     changes.length !== 1 ||
@@ -55,16 +55,16 @@ export function initialLink(slice: readonly Envelope[]) {
     edge.source_type === 'schema:Quotation'
   )
     return;
-  return { origin, route, subject, edge, target: edge.target, eventId: birth.id, after: slice[0]!.position - 1n };
+  return { ...original, edge, target: edge.target, eventId: ids[0]!, after: slice[0]!.position - 1n };
 }
 
 type Initial = NonNullable<ReturnType<typeof initialLink>>;
 
 /** Bind the entire dependency event, including the received event ID. A
  * relation with a second owner, a fence or another component stays separate. */
-function dependency(link: Initial): ReceivedDependency | undefined {
+export function initialLinkDependency(link: Initial) {
   const event = link.origin.events[2]!;
-  const { deltas } = event.data as { deltas: ReceivedDependency[] };
+  const { deltas } = event.data as { deltas: (ReceivedDependency & { changeId: string })[] };
   const [delta] = deltas;
   if (
     deltas.length !== 1 ||
@@ -113,7 +113,7 @@ function inverseFirst(links: Initial[]): InitialTarget {
       });
       if (rows.length !== links.length) throw new RelationPublicationSourceUnavailableError();
       const ready = new Set(rows.filter((row) => row.dependency_ready).map((row) => row.partition_no));
-      return links.flatMap((link) => (ready.has(link.origin.partition) ? (dependency(link) ?? []) : []));
+      return links.flatMap((link) => (ready.has(link.origin.partition) ? (initialLinkDependency(link) ?? []) : []));
     },
   };
 }
@@ -178,7 +178,9 @@ export function initialLinkPage(
       (await receive(
         { id: prepared[0]!.target, order: sample.order_key, type: sample.target_type },
         prepared.map((i) => i.origin),
-        prepared.flatMap((i) => (states.get(i.origin.partition)?.dependency_ready ? (dependency(i) ?? []) : [])),
+        prepared.flatMap((i) =>
+          states.get(i.origin.partition)?.dependency_ready ? (initialLinkDependency(i) ?? []) : [],
+        ),
       ))
     ) {
       for (const i of prepared) covered.add(i.origin.partition);
@@ -251,7 +253,7 @@ export function initialLinkPage(
       // Take the target once here, instead of depending on the overlap of
       // later scalar grants. Never grant a second receiver in the same turn.
       if (receivePageDependencies && !priority && prepared < 2) {
-        const fresh = pending.filter((i) => i.origin.position === i.after + 1n && dependency(i));
+        const fresh = pending.filter((i) => i.origin.position === i.after + 1n && initialLinkDependency(i));
         if (
           fresh.length >= 2 &&
           (await receive(

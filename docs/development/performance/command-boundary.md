@@ -194,8 +194,8 @@ for the exact proof, expansion and fallback rules.
    has actor and operator roles except the single actor on the basis.
    The delivery trigger checks the packet and Source commit, additional
    account and copy roles, scalar delivery and the account home. Without
-   that receipt, the native roles need individual
-   locators and frozen source records.
+   that receipt, the native roles need individual locators and frozen
+   source records.
 
 A third run on C held width at one. After warmup, issue 96 signed creations
 per block with one, two, two and one labels on a growing database. All 384
@@ -254,6 +254,154 @@ access paths nor predicate locks. Keep the negative check against all
 scalar roles. Compare actual plans and lock footprints across ledger sizes
 before attributing contention. A run containing only packets cannot
 exercise this growth.
+
+## How much can one authoritative original replace?
+
+For the single-label, two-statement creation above, `pg_stat_user_tables`
+observed 79.97 inserted or updated tuples on 49 tables per original.
+Each group below counts distinct tables. This excludes indexes, internal
+database writes, work after dispatch to a receiver and all publication
+workers. An update and an insert each count once. Neither tells us CPU cost.
+
+| During creation | Tables | Changes | What an aggregate still owes |
+| --- | ---: | ---: | --- |
+| Rate and grants | 6 | 11 | Initial resources, grant, provenance and current frontiers |
+| Subject, revision, Facts and visibility | 11 | 16 | Three Facts, term, type, privacy, canonical, rating, follow and authority points |
+| Identity | 8 | 11 | Self mapping, group, gate, revisions and dirty state |
+| Source and erasure | 7 | 10 | Member keys, seal, operator, provenance, position, images and terminal |
+| Page | 4 | 9 | Publication, three component and change pairs, dependency |
+| Selected Search inputs | 5 | 6.98 | Selected slots, selection state and freshness |
+| Command | 4 | 6 | Partition, basis, receipt and three ordered events |
+| History | 4 | 9.99 | Four account locators, four copy associations, set and seal |
+
+### Which owner can share what?
+
+The [generic write](../../../services/kernel/src/semantic/subject.ts) may
+include imported, document, private, or staged work. Keep that path for
+any shape whose full mutation and custody cannot be proved. The following
+sequence applies to the bounded direct case.
+
+1. Before the home gate, derive the bounded plan from the checked request
+   and active release. The release and each attempt's clock, current
+   principal, permissions and rate still belong to their existing owners.
+   An independent writer can share the immutable release definition. It
+   cannot inherit any of those decisions or a previous writer's lock.
+2. The [conditional opening](../../../services/kernel/src/command/subject-opening.ts)
+   can combine a bounded target observation with the native insert only
+   after authorization on a receipt miss. Replay still compares the digest
+   and payload state. Prove actual same-command Subject and first revision
+   records before creating either resource. Enroll the operator against
+   the true transaction. The expected next position remains provisional.
+3. [Semantic](../../../services/kernel/src/semantic/subject.ts) already
+   derives stored Facts, Source entries, Link changes, Page inputs and the
+   response from one plan. One possible set operation would reconcile inserted
+   Fact keys with the exact Source members once at the deferred close.
+   Preserve inherited and substituted roles, late mutations, seal, negative
+   checks, raw-key limits and independent recovery. Keep current mutable
+   indexes addressable. History copy rows have independent lifecycle and
+   minimization states. A common digest cannot replace them.
+4. [Command](../../../services/kernel/src/command/command.ts) assigns IDs
+   after checking registered event payloads. Its [fence](../../../services/kernel/src/command/fence.sql)
+   binds the original, write basis and receipt to the actual home and
+   position. The ordered installer checks that position, History, deferred
+   constraints, canonical coverage, final authorization and callbacks
+   before durable commit. No provisional success may escape. A concurrent
+   change can require rollback and fresh authorization.
+5. The existing original is the reusable receiver input. Pass the
+   [whole validated envelope](../../../services/kernel/src/semantic/subject-birth-original.ts)
+   while the receiver holds it. Its IDs nominate the command. The initial
+   [Page dependency](../../../services/kernel/src/semantic/initial-link-page.ts)
+   also names its proposed transaction. Only the native receipt and current
+   owner can confirm either. Use the same nomination after restart from the
+   retained log. Do not copy another private payload or treat the Source
+   digest as a disclosure decision. The role packet can be retired after
+   expansion. Neither its presence nor its absence proves current visibility.
+   Changes of owner, edits, erasure, mixed cuts and larger envelopes keep
+   ordinary resolution, including unavailable outcomes.
+
+A candidate can share a single opening of these ordered inputs across
+compatible receivers already admitted at the same cut. Separate owners
+still need independent predecessor, authorization, placement, receipt,
+intent, current Source and completion proofs. Never wait for another request, combine writers' commits
+or grant a later consumer an earlier snapshot. The parser itself removes
+no native writes.
+
+### A bound on the foreground alone
+
+On C the top-level means for deferred close, Fact installation, identity,
+History copies and Page components were 2.196, 2.106, 0.904, 0.733 and
+0.344 ms. Even removing all five in place, including their mandatory work,
+would recover about 6.28 ms, leaving at least 16.50 ms. The ceiling is 1.38×.
+Removing *all* measured top-level planning and execution at unchanged WAL
+and other costs gives 1.74×. This is an additive bound in the isolated
+serial trial. It excludes changes to contention, retries and WAL size.
+The [populated image control](parallel-creation.md#a-smaller-durable-original)
+saved 8.18 and 11.25 whole-command CPU ms at widths one and four on C.
+It omitted obligations. It cannot price a compliant replacement on A.
+
+For HomeA at 1,000 starts/s, charge every writer checkout to the 2,980
+timely receipts, including the 22 additional durable originals. Write
+`H = clean body + other clean time + excess`. The observed sum is
+`30.126 + 18.343 + 15.436 = 63.905` ms. The [201 decomposition](models/writer_rate.csv)
+uses a different denominator. At 3.174 occupied sessions the upper bound
+is `3174 / H` timely creations/s. Getting from 49.67 to 100/s requires
+**H ≤ 31.74 ms** at that occupancy.
+
+| Conditional case | Body ms | Other clean ms | Excess ms | Slot ceiling/s |
+| --- | ---: | ---: | ---: | ---: |
+| No excess | 30.13 | 18.34 | 0 | 65.5 |
+| Body restored to the 105 write-only price | 18.37 | 18.34 | 0 | 86.4 |
+| Same body plus 3 ms of excess | 18.37 | 18.34 | 3 | 79.9 |
+| Whole clean path restored to the 105 price | 18.37 | 8.04 | 5 | 101.0 |
+
+Thus the last row needs relief outside the body as well as a reduction of
+excess by over two thirds. Measure that relief alongside receiver contention
+before counting it. Extra width in [sixHomesA](models/writer_rate.csv)
+raised occupied slots from 3.17 to 4.11 while the clean mean rose to
+63.45 ms and 201s fell to 45.92/s.
+
+### CPU required at the same time
+
+Use the [whole-system samples](models/capacity_service.csv) through drain.
+The two write-only arms delivered 2,915 originals in 62.736 s at 5.3678
+cores and 4,926 in 65.255 s at 6.8828. Divide the change in cores by the
+change in commits/s. This gives 52.20 CPU ms per additional original,
+including 46.08 PostgreSQL, 10.75 application and −4.62 other. This is
+an extrapolation from two offers at different database ages. The negative
+residual is a warning about transfer.
+
+Use that slope as a sensitivity at the mixed **offer**, which already used
+8.7607 cores for 3,002 commits in 60 s. At the same marginal price, 100/s
+would need 11.37 cores before recovering missed reads. At eleven cores
+this leaves 44.82 CPU ms for each additional creation if nothing else
+grows. As a second sensitivity, price the missing 27.38 Detail and 8.92
+complete ranked visits/s at groupedA's 3.64 and 33.36 CPU ms. The older
+isolated configuration had different session counts and fixed costs.
+Adding 0.397 cores this way leaves **36.87 CPU ms per extra creation**,
+or requires saving **7.66 ms per creation across all 100**. Keeping the
+other-process contribution flat instead of extrapolating its negative
+slope raises the latter threshold to 9.97 ms. These figures assume no
+operating margin. A listener or publisher can saturate earlier.
+
+### Smallest useful differential
+
+Keep HomeA's actual mounted clients, four writer sessions, real workers,
+arm order, fresh databases, warmup, durations and publication clocks.
+Change only the use of a committed original by one receiver. Run a paired
+control and candidate before a reverse pair. Count eligible originals,
+ordinary fallback, native commands, notices, retries and all receiver
+grants through drain. Also report WAL time, clean and excess holds, CPU,
+actual on-time responses and both physical publication bounds. Exercise
+lost replies, replay after a move, withdrawal and an incompatible edit.
+The original's ordered IDs may survive replay while its eligibility changes.
+A substituted active owner or minimized input must give no shortcut.
+
+Reject a claim of doubling if the measured slot price still exceeds
+`10 × occupied sessions` in milliseconds or the extra work has simply
+moved past the ACK. A clean-path gain without lower CPU through drain, a
+growing queue, lost coverage or a missed publication is insufficient.
+Only the [useful mixed journeys](models/window_service.csv) can establish
+the actual gain.
 
 ## Reproduce the hosted cut
 
