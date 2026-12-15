@@ -449,8 +449,17 @@ export async function pageSemanticRecordSourceSets(
     after = decoded[2];
   }
   return readAt(deps, partition, options.deadline, async (tx) => {
-    // Exactly limit indexed members are examined. A full final page completes on its next empty probe.
-    const rows = await page.run(tx, { partition, key, after, limit: options.limit });
+    // A full final page completes on its next empty probe. The immutable
+    // first revision contributes at most one additional candidate.
+    const rows = await page.run(tx, {
+      partition,
+      key,
+      after,
+      limit: options.limit,
+      route: routeOf(reference.subjectId)!,
+      subject: reference.subjectId,
+      revision: reference.revision,
+    });
     const sets = rows.map((row) =>
       Object.freeze({
         locator: Object.freeze({ partition, transactionId: row.transaction_id, revision: row.revision }),

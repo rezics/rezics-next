@@ -265,16 +265,37 @@ export async function runSemanticCopyCommand<T>(
 }
 
 /** The owner's native row version, independent of both partition position and identity epoch. */
-async function sourceVersion(tx: CommandTransaction, store: string, key: string): Promise<string | null> {
+/** A first-version member shares its immutable owner's transaction, but
+ * has its own role address. Both are needed to prove native presence. */
+export async function readSourceMemberVersion(tx: CommandTransaction, key: string, owner: string | null) {
+  const { partition } = currentCommand(tx);
+  const present = await tx.query<{ version: string }>(
+    `SELECT xmin::text AS version FROM semantic.record_source_set_member
+      WHERE route=$1::integer*16 AND erasure_key=$2
+     UNION ALL
+     SELECT s.xmin::text FROM semantic.record_source_set s CROSS JOIN LATERAL unnest(s.initial_sources) m
+      WHERE s.partition_no=$1 AND s.transaction_id=$3 AND s.sealed AND m.erasure_key=$2`,
+    [partition, key, owner],
+  );
+  if (present.rows.length > 1) throw new Error('Conflicting Semantic source membership');
+  return present.rows[0]?.version ?? null;
+}
+
+async function sourceVersion(
+  tx: CommandTransaction,
+  store: string,
+  key: string,
+  owner: string | null,
+): Promise<string | null> {
   if (![...SEMANTIC_ERASURE_STORES, ...SEMANTIC_RECEIVING_ERASURE_STORES, 'zone', 'write_basis'].includes(store))
     throw new TypeError('Unknown Semantic Source store');
   const { partition } = currentCommand(tx);
+  if (store === 'record_source_set_member') return readSourceMemberVersion(tx, key, owner);
   const table =
     store === 'zone' ? 'zones.zone' : store === 'write_basis' ? 'semantic.erasure_provenance' : `semantic.${store}`;
   const keyColumn = store === 'write_basis' ? 'record_key' : 'erasure_key';
   const partitioned =
     store === 'write_basis' ||
-    store === 'record_source_set_member' ||
     (store.startsWith('identity_epoch_') && !['identity_epoch_mapping', 'identity_epoch_home_gate'].includes(store));
   const home = partitioned
     ? 'partition_no=$1'
@@ -293,13 +314,14 @@ export async function readSemanticSourceDisposition(
   tx: CommandTransaction,
   store: string,
   key: string,
+  owner: string | null = null,
 ): Promise<'removed' | 'retained-nonpersonal' | null> {
   // Native pending identity custody retains account/role locators. Its own existence or a
   // generic minimizer receipt must never be interpreted as terminal source closure.
   if (store === 'identity_epoch_source_consumer_custody' || store === 'identity_epoch_source_consumer_terminal')
     return null;
   const { partition } = currentCommand(tx);
-  const version = await sourceVersion(tx, store, key);
+  const version = await sourceVersion(tx, store, key, owner);
   const row = (
     await tx.query<{ disposition: 'removed' | 'retained-nonpersonal'; native_xmin: string | null }>(
       `SELECT d.disposition,d.native_xmin FROM semantic.erasure_source_disposition d
@@ -345,10 +367,11 @@ export function recordSemanticSourceDisposition(
   store: string,
   recordKey: string,
   disposition: 'removed' | 'retained-nonpersonal',
+  owner: string | null = null,
 ): void {
   const { partition } = currentCommand(tx);
   registerCommandCallback(tx, async (transactionId) => {
-    const version = await sourceVersion(tx, store, recordKey);
+    const version = await sourceVersion(tx, store, recordKey, owner);
     if ((disposition === 'removed') !== (version === null))
       throw new TypeError('Semantic Source disposition disagrees with its native payload');
     await recordSemanticSourceCommit(tx, transactionId);

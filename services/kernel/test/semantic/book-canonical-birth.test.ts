@@ -9,6 +9,7 @@ import { GLOBAL_CONTEXT, bootstrapRelease } from '../../src/semantic/definitions
 import { LINKS_CHANGED, SUBJECT_PAGE_DEPENDENCIES_CHANGED } from '../../src/semantic/events.ts';
 import countSubject from '../../src/semantic/change-partition-subject-count.sql';
 import openBookPage from '../../src/semantic/initial-book-page-inputs.sql';
+import { pageSemanticRecordSourceSets } from '../../src/semantic/record-source-set.ts';
 import readTargets from '../../src/semantic/read-related-identities.sql';
 import sealSource from '../../src/semantic/record-source-set-seal.sql';
 import initializePoint from '../../src/semantic/subject-page-publication-initialize.sql';
@@ -463,6 +464,9 @@ test('authored Book birth confirms one native name and captures its full erasure
                 (SELECT sum(w.canonical)::int FROM public.book_birth_partition_writes w
                  WHERE w.home_no=b.route/16 AND w.xmin=b.xmin) AS generation,
                 ARRAY(SELECT m.members FROM public.book_birth_source_batches m WHERE m.xmin=b.xmin) AS source_batches,
+                (SELECT cardinality(s.initial_sources) FROM semantic.record_source_set s
+                  WHERE (s.partition_no,s.transaction_id)=(r.partition_no,r.transaction_id)) AS initial_sources,
+                r.transaction_id::text AS transaction_id,
                 ARRAY(SELECT o.type FROM core.outbox o WHERE (o.partition_no,o.position)=(r.partition_no,r.position)
                       ORDER BY o.event_seq) AS events
          FROM semantic.subject b JOIN core.receipt r
@@ -479,7 +483,8 @@ test('authored Book birth confirms one native name and captures its full erasure
         home_writes: 1,
         population: 1,
         generation: 4,
-        source_batches: [3],
+        source_batches: [],
+        initial_sources: 3,
       });
       expect(committed.rows[0]?.events).toEqual([
         'com.rezics.subject.created.v1',
@@ -487,6 +492,19 @@ test('authored Book birth confirms one native name and captures its full erasure
         SUBJECT_PAGE_DEPENDENCIES_CHANGED,
       ]);
       expect(source.rows[0]?.events).toBe(committed.rows[0]?.events.length);
+      const term = { kind: 'terms', subjectId: id, revision: 1, field: 'labels', language: 'en' } as const;
+      const lookup = (frontier: string | null) =>
+        pageSemanticRecordSourceSets({ pool }, term, { frontier, limit: 1, deadline: Date.now() + 5000 });
+      const first = await lookup(null);
+      expect(first.sets.map((s) => s.locator.transactionId)).toEqual([committed.rows[0].transaction_id]);
+      expect(first.frontier).not.toBeNull();
+      expect((await lookup(first.frontier)).sets).toEqual([]);
+      await expect(
+        admin.query(
+          'UPDATE semantic.record_source_set SET initial_sources=NULL WHERE partition_no=$1 AND transaction_id=$2',
+          [Math.floor(route / 16), committed.rows[0].transaction_id],
+        ),
+      ).rejects.toThrow('Immutable');
       const replayTrace = observeSql(pool);
       const replay = await request('POST', '/v1/subjects', input, key).finally(() => replayTrace.close());
       expect(await accepted(replay, 201)).toEqual(body);

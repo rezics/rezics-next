@@ -789,7 +789,10 @@ function sourceFactory(
             const mapping = detail.original ? await mappingOf(detail.original) : null;
             if (detail.original && mapping?.state !== 'mapped') return pendingPage(budget);
             const gate = detail.original ? await gateOf(detail.original) : null;
-            if (gate === undefined || (gate && (mapping?.state !== 'mapped' || gate.epoch !== mapping.epoch.toString())))
+            if (
+              gate === undefined ||
+              (gate && (mapping?.state !== 'mapped' || gate.epoch !== mapping.epoch.toString()))
+            )
               return pendingPage(budget);
             const finalGateKeys = detail.original ? LOCAL_GATE_KEYS + (gate ? CONTROL_GATE_KEYS : 0) : 0;
             const observe = !!detail.original && originalHome === next.source_partition;
@@ -985,7 +988,7 @@ function sourceFactory(
                 ],
               );
               if (!seal.rowCount || !local.rowCount) return noEffect({ ready: false as const, record: null });
-              if (!(await readSemanticSourceDisposition(tx, next.store, next.record_key)))
+              if (!(await readSemanticSourceDisposition(tx, next.store, next.record_key, detail.source_transaction_id)))
                 return noEffect({ ready: false as const, record: null, stale: true });
               let output: SubjectErasureSourceRecord | null = null;
               if (detail.original && originalHome === next.source_partition) {

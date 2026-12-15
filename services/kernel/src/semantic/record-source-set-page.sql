@@ -1,9 +1,23 @@
-WITH input AS NOT MATERIALIZED (SELECT :key::text AS key)
+-- One immutable first revision can own this exact key. Later references
+-- keep their ordinary ordered inverse index, including references to v1.
+WITH input AS NOT MATERIALIZED (SELECT :key::text AS key),
+addresses AS (
+  (SELECT m.transaction_id FROM semantic.record_source_set_member m CROSS JOIN input
+    WHERE m.partition_no=:partition::integer AND m.source_hash=sha256(convert_to(input.key,'UTF8'))
+      AND m.source_key=input.key AND m.transaction_id>:after::uuid
+    ORDER BY m.transaction_id LIMIT :limit::integer)
+  UNION ALL
+  SELECT r.recorded_transaction_id
+  FROM semantic.revision r CROSS JOIN input
+  JOIN semantic.record_source_set first
+    ON first.partition_no=:partition::integer AND first.transaction_id=r.recorded_transaction_id
+  WHERE :revision::integer=1 AND r.route=:route::integer AND r.subject_id=:subject::uuid
+    AND r.revision=1 AND r.kind='create' AND r.recorded_transaction_id>:after::uuid
+    AND EXISTS (SELECT FROM unnest(first.initial_sources) u WHERE u.source_key=input.key)
+)
 SELECT s.transaction_id::text AS transaction_id,s.revision::double precision AS revision,
  s.digest,s.members::double precision AS members
-FROM semantic.record_source_set_member m CROSS JOIN input
-JOIN semantic.record_source_set s ON s.partition_no=m.partition_no AND s.transaction_id=m.transaction_id AND s.sealed
-WHERE m.partition_no=:partition::integer AND m.source_hash=sha256(convert_to(input.key,'UTF8')) AND m.source_key=input.key
- AND EXISTS(SELECT 1 FROM core.partition p WHERE p.partition_no=m.partition_no AND p.write_state='active')
- AND m.transaction_id>:after::uuid
-ORDER BY m.transaction_id LIMIT :limit::integer;
+FROM addresses a JOIN semantic.record_source_set s
+ ON s.partition_no=:partition::integer AND s.transaction_id=a.transaction_id AND s.sealed
+WHERE EXISTS(SELECT 1 FROM core.partition p WHERE p.partition_no=s.partition_no AND p.write_state='active')
+ORDER BY a.transaction_id LIMIT :limit::integer;

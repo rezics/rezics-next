@@ -24,6 +24,21 @@ CREATE SCHEMA semantic;
 
 
 --
+-- Name: initial_source_member; Type: TYPE; Schema: semantic; Owner: -
+--
+
+CREATE TYPE semantic.initial_source_member AS (
+	unit_key text,
+	source_key text,
+	subject_id uuid,
+	candidate_id uuid,
+	field text,
+	language text,
+	erasure_key bigint
+);
+
+
+--
 -- Name: original_role_image; Type: TYPE; Schema: semantic; Owner: -
 --
 
@@ -1946,7 +1961,15 @@ BEGIN
  WHEN 'identity_epoch_prearm_claim' THEN SELECT true INTO v_present FROM semantic.identity_epoch_prearm_claim WHERE partition_no=NEW.partition_no AND erasure_key=NEW.record_key;
  WHEN 'identity_epoch_prearm_decision' THEN SELECT true INTO v_present FROM semantic.identity_epoch_prearm_decision WHERE partition_no=NEW.partition_no AND erasure_key=NEW.record_key;
  WHEN 'record_source_set' THEN SELECT true INTO v_present FROM semantic.record_source_set WHERE route=NEW.partition_no*16 AND erasure_key=NEW.record_key;
- WHEN 'record_source_set_member' THEN SELECT true,subject_id,candidate_id INTO v_present,v_original,v_candidate FROM semantic.record_source_set_member WHERE route=NEW.partition_no*16 AND erasure_key=NEW.record_key;
+ WHEN 'record_source_set_member' THEN
+  SELECT true,subject_id,candidate_id INTO v_present,v_original,v_candidate FROM semantic.record_source_set_member
+    WHERE route=NEW.partition_no*16 AND erasure_key=NEW.record_key;
+  IF NOT FOUND THEN
+   SELECT true,m.subject_id,m.candidate_id INTO v_present,v_original,v_candidate
+    FROM semantic.record_source_set s CROSS JOIN LATERAL unnest(s.initial_sources) m
+    WHERE s.partition_no=NEW.partition_no AND s.transaction_id=NEW.source_transaction_id
+      AND m.erasure_key=NEW.record_key;
+  END IF;
  ELSE v_present:=false;
  END CASE;
  IF v_candidate IS NOT NULL AND v_original IS NOT NULL AND
@@ -2700,6 +2723,11 @@ BEGIN
     SELECT 'record_source_set_member',a.erasure_key,NULL,a.candidate_id,NULL
       FROM semantic.record_source_set_member a WHERE (a.partition_no,a.transaction_id)=(p_home,p_tx)
         AND a.subject_id=head.item AND a.source_revision=1 AND a.xmin::text=xid_now
+    UNION ALL
+    SELECT 'record_source_set_member',a.erasure_key,NULL,a.candidate_id,NULL
+      FROM semantic.record_source_set s CROSS JOIN LATERAL unnest(s.initial_sources) a
+      WHERE (s.partition_no,s.transaction_id)=(p_home,p_tx)
+        AND s.erasure_key=head.set_key AND s.native_xid=xid_now AND s.sealed AND a.subject_id=head.item
     LIMIT 18
   )
   SELECT array_agg(ROW(a.store,a.record_key,a.slot_id,a.candidate_id,NULL,a.release)::semantic.original_role_image)
@@ -2874,6 +2902,14 @@ CREATE FUNCTION semantic.capture_record_source_set_erasure() RETURNS trigger
     AS $$
 DECLARE source_row record; role_row record; native_route integer;
 BEGIN
+ IF TG_OP='UPDATE' THEN
+  -- These are first-version Facts of a new Subject. Candidate sources,
+  -- earlier versions and inherited attribution use the scalar path below.
+  FOR source_row IN SELECT * FROM unnest(NEW.initial_sources) LOOP
+   PERFORM semantic.capture_erasure_roles(NEW.partition_no,'record_source_set_member',source_row.erasure_key,NEW.transaction_id);
+  END LOOP;
+  RETURN NULL;
+ END IF;
  PERFORM semantic.capture_erasure_roles(NEW.partition_no,TG_TABLE_NAME,NEW.erasure_key,NEW.transaction_id);
  IF TG_TABLE_NAME='record_source_set_member' THEN
   native_route:=(get_byte(uuid_send(NEW.subject_id),10)*256+get_byte(uuid_send(NEW.subject_id),11));
@@ -4992,10 +5028,48 @@ END $$;
 CREATE FUNCTION semantic.guard_record_source_set() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
-DECLARE owner semantic.record_source_set;
+DECLARE owner semantic.record_source_set; first_id uuid; initial semantic.initial_source_member[];
 BEGIN
  IF TG_OP='DELETE' THEN RAISE EXCEPTION 'Immutable Semantic record source set'; END IF;
  IF TG_TABLE_NAME='record_source_set' THEN
+  IF TG_OP='INSERT' THEN
+   IF NEW.initial_sources IS NOT NULL THEN
+    RAISE EXCEPTION 'An initial Source must belong to the current original' USING ERRCODE='23514';
+   END IF;
+   RETURN NEW;
+  END IF;
+  IF NEW.initial_sources IS DISTINCT FROM OLD.initial_sources THEN
+   first_id:=(NEW.initial_sources[1]).subject_id;
+   IF OLD.initial_sources IS NOT NULL OR NEW.sealed OR cardinality(NEW.initial_sources) NOT BETWEEN 1 AND 6
+       OR array_ndims(NEW.initial_sources)<>1 OR array_lower(NEW.initial_sources,1)<>1
+       OR first_id IS NULL OR pg_column_size(NEW.initial_sources)>4096
+       OR NOT EXISTS (
+         SELECT FROM semantic.revision r WHERE r.route=get_byte(uuid_send(first_id),10)*256+get_byte(uuid_send(first_id),11)
+           AND r.route/16=NEW.partition_no AND r.subject_id=first_id AND r.revision=1 AND r.kind='create'
+           AND r.recorded_transaction_id=NEW.transaction_id AND r.xmin::text=pg_current_xact_id()::text)
+       OR EXISTS (SELECT FROM semantic.record_source_set_member m
+           WHERE (m.partition_no,m.transaction_id)=(NEW.partition_no,NEW.transaction_id)) THEN
+    RAISE EXCEPTION 'Invalid initial Semantic Source owner' USING ERRCODE='23514';
+   END IF;
+   -- Each reverse key names this exact version. A role has a separate,
+   -- database-allocated address even when it occupies the same physical row.
+   SELECT array_agg(ROW(u.unit_key,u.source_key,u.subject_id,u.candidate_id,u.field,u.language,
+                        nextval('semantic.erasure_record_key'))::semantic.initial_source_member ORDER BY u.ordinality)
+     INTO initial FROM unnest(NEW.initial_sources) WITH ORDINALITY u
+    WHERE u.erasure_key IS NULL AND u.subject_id=first_id AND (
+     (u.candidate_id IS NULL AND u.field IN ('labels','descriptions','aliases')
+      AND u.language ~ '^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$'
+      AND u.unit_key=format('["terms","%s","%s",%s]',first_id,u.field,to_json(u.language))
+      AND u.source_key=format('["terms","%s",1,"%s",%s]',first_id,u.field,to_json(u.language))) OR
+     (u.candidate_id IS NOT NULL AND u.field IS NULL AND u.language IS NULL
+      AND u.unit_key=format('["contribution","%s","%s",null]',first_id,u.candidate_id)
+      AND u.source_key=format('["contribution","%s","%s",1,null]',first_id,u.candidate_id)
+      AND NOT EXISTS (SELECT FROM semantic.candidate c WHERE c.route=NEW.partition_no*16+
+          (get_byte(uuid_send(first_id),11)%16) AND c.subject_id=first_id AND c.candidate_id=u.candidate_id AND c.revision=1)))
+   HAVING count(*)=cardinality(NEW.initial_sources) AND count(DISTINCT u.unit_key)=count(*);
+   IF initial IS NULL THEN RAISE EXCEPTION 'Invalid initial Semantic Source membership' USING ERRCODE='23514'; END IF;
+   NEW.initial_sources:=initial;
+  END IF;
   IF TG_OP='UPDATE' AND (OLD.sealed OR OLD.native_xid<>pg_current_xact_id()::text
     OR (NEW.partition_no,NEW.transaction_id,NEW.revision,NEW.native_xid,NEW.erasure_key)
       IS DISTINCT FROM (OLD.partition_no,OLD.transaction_id,OLD.revision,OLD.native_xid,OLD.erasure_key)) THEN
@@ -5004,7 +5078,7 @@ BEGIN
  ELSE
   SELECT * INTO STRICT owner FROM semantic.record_source_set
     WHERE partition_no=NEW.partition_no AND transaction_id=NEW.transaction_id;
-  IF TG_OP<>'INSERT' OR owner.sealed OR owner.native_xid<>pg_current_xact_id()::text THEN
+  IF TG_OP<>'INSERT' OR owner.sealed OR owner.initial_sources IS NOT NULL OR owner.native_xid<>pg_current_xact_id()::text THEN
    RAISE EXCEPTION 'Immutable Semantic record source set membership';
   END IF;
   NEW.source_hash:=sha256(convert_to(NEW.source_key,'UTF8'));
@@ -7785,6 +7859,18 @@ BEGIN
   v_kind:=CASE WHEN NEW.kind='statement' THEN 'contribution' ELSE 'terms' END;
   v_field:=CASE NEW.kind WHEN 'label' THEN 'labels' WHEN 'description' THEN 'descriptions' WHEN 'alias' THEN 'aliases' END;
  END IF;
+ IF owner.initial_sources IS NOT NULL THEN
+  IF TG_TABLE_NAME<>'fact' THEN
+   RAISE EXCEPTION 'An initial Semantic Source cannot admit a later candidate' USING ERRCODE='23514';
+  ELSIF v_revision=1 AND NEW.recorded_transaction_id=owner.transaction_id AND EXISTS(
+    SELECT FROM unnest(owner.initial_sources) m
+      WHERE m.subject_id=NEW.subject_id AND m.candidate_id IS NOT DISTINCT FROM v_candidate
+        AND ((v_kind='contribution' AND m.candidate_id IS NOT NULL)
+          OR (v_kind='terms' AND m.field=v_field AND m.language=v_language))) THEN
+   RETURN NEW;
+  END IF;
+  RAISE EXCEPTION 'Semantic record source set omitted an actual native source unit' USING ERRCODE='23514';
+ END IF;
  IF NOT EXISTS(SELECT 1 FROM semantic.record_source_set_member m WHERE m.partition_no=owner.partition_no
   AND m.transaction_id=owner.transaction_id AND m.kind=v_kind AND m.subject_id=NEW.subject_id
   AND m.source_revision=v_revision AND m.candidate_id IS NOT DISTINCT FROM v_candidate
@@ -8234,6 +8320,11 @@ BEGIN
  WITH members AS MATERIALIZED (
   SELECT unit_key,source_key,kind,subject_id,candidate_id,source_revision,field,language,document_id
   FROM semantic.record_source_set_member WHERE partition_no=p_home AND transaction_id=p_tx
+  UNION ALL
+  SELECT m.unit_key COLLATE "C",m.source_key COLLATE "C",
+    CASE WHEN m.candidate_id IS NULL THEN 'terms' ELSE 'contribution' END,m.subject_id,m.candidate_id,
+    1,m.field,m.language,NULL::uuid
+  FROM unnest(owner.initial_sources) m
  ), versions AS (
   SELECT kind,subject_id,candidate_id,source_revision,field,language,
    get_byte(uuid_send(subject_id),10)*256+get_byte(uuid_send(subject_id),11) AS native_route,
@@ -9714,6 +9805,7 @@ DECLARE
   previous_subject text;
   counted boolean := false;
   page semantic.subject_page_publication;
+  initial semantic.initial_source_member[];
 BEGIN
   IF p_home IS DISTINCT FROM p_route / 16 OR (p_members IS NULL) <> (p_facts IS NULL)
     OR cardinality(p_targets)>256 OR cardinality(p_candidates)>512
@@ -9726,7 +9818,34 @@ BEGIN
     IF jsonb_array_length(p_facts) NOT BETWEEN 1 AND 256 THEN
       RAISE EXCEPTION 'Invalid initial Book Fact count' USING ERRCODE='23514';
     END IF;
-    PERFORM semantic.append_record_source_set(p_home,p_tx,p_revision,p_members);
+    IF jsonb_array_length(p_members) BETWEEN 1 AND 6
+       AND jsonb_array_length(p_members)=jsonb_array_length(p_facts)
+       AND octet_length(p_members::text)<=4096 THEN
+      SELECT array_agg(ROW(entry->>'unit',entry->>'key',p_subject,(entry->>'candidate')::uuid,
+                           entry->>'field',entry->>'language',NULL)::semantic.initial_source_member
+                       ORDER BY ordinal)
+      INTO initial
+      FROM jsonb_array_elements(p_members) WITH ORDINALITY AS input(entry,ordinal)
+      WHERE entry->>'subject'=p_subject::text AND entry->>'revision'='1'
+        AND entry->>'document' IS NULL AND
+        ((entry->>'kind'='terms' AND entry->>'candidate' IS NULL AND entry->>'language' IS NOT NULL
+          AND entry->>'field' IN ('labels','aliases','descriptions')) OR
+         (entry->>'kind'='contribution' AND entry->>'candidate' IS NOT NULL
+          AND entry->>'field' IS NULL AND entry->>'language' IS NULL))
+      HAVING count(*)=jsonb_array_length(p_members) AND count(DISTINCT entry->>'unit')=count(*)
+         AND count(DISTINCT entry->>'key')=count(*);
+    END IF;
+    IF initial IS NOT NULL THEN
+      UPDATE semantic.record_source_set s SET initial_sources=initial
+        WHERE (s.partition_no,s.transaction_id,s.revision)=(p_home,p_tx,p_revision)
+          AND s.initial_sources IS NULL AND NOT s.sealed AND s.native_xid=pg_current_xact_id()::text
+          AND NOT EXISTS(SELECT FROM semantic.record_source_set_member m
+                         WHERE (m.partition_no,m.transaction_id)=(p_home,p_tx));
+      IF NOT FOUND THEN initial:=NULL; END IF;
+    END IF;
+    IF initial IS NULL THEN
+      PERFORM semantic.append_record_source_set(p_home,p_tx,p_revision,p_members);
+    END IF;
     previous_subject := current_setting('semantic.initial_label_subject',true);
     PERFORM set_config('semantic.initial_label_subject',p_subject::text,true);
     INSERT INTO semantic.fact (
@@ -14292,6 +14411,7 @@ CREATE TABLE semantic.record_source_set (
     digest text,
     members integer DEFAULT 0 NOT NULL,
     erasure_key bigint DEFAULT nextval('semantic.erasure_record_key'::regclass) NOT NULL,
+    initial_sources semantic.initial_source_member[],
     CONSTRAINT record_source_set_check CHECK (((sealed AND (digest ~ '^[0-9a-f]{64}$'::text)) OR ((NOT sealed) AND (digest IS NULL)))),
     CONSTRAINT record_source_set_members_check CHECK (((members >= 0) AND (members <= 512))),
     CONSTRAINT record_source_set_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095)))
@@ -21854,7 +21974,14 @@ CREATE CONSTRAINT TRIGGER record_source_set_erasure AFTER INSERT ON semantic.rec
 -- Name: record_source_set record_source_set_immutable; Type: TRIGGER; Schema: semantic; Owner: -
 --
 
-CREATE TRIGGER record_source_set_immutable BEFORE DELETE OR UPDATE ON semantic.record_source_set FOR EACH ROW EXECUTE FUNCTION semantic.guard_record_source_set();
+CREATE TRIGGER record_source_set_immutable BEFORE INSERT OR DELETE OR UPDATE ON semantic.record_source_set FOR EACH ROW EXECUTE FUNCTION semantic.guard_record_source_set();
+
+
+--
+-- Name: record_source_set record_source_set_initial_erasure; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE CONSTRAINT TRIGGER record_source_set_initial_erasure AFTER UPDATE OF initial_sources ON semantic.record_source_set DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (((old.initial_sources IS NULL) AND (new.initial_sources IS NOT NULL))) EXECUTE FUNCTION semantic.capture_record_source_set_erasure();
 
 
 --

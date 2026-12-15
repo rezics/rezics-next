@@ -37,6 +37,19 @@ home commit. Its first event supplies the Subject address, its write basis the a
 same transaction it verifies active placement, original receipt, sealed Source set, Subject,
 initial revision, mapping and home gate at their native keys. A missing or mismatched witness
 leaves the original on the expanded path. No actor or role is inferred from a caller's key.
+
+For a new Subject, the sealed Source set can hold one to six first-version term or
+contribution members in at most 4,096 bytes. Membership still names a native Fact.
+The first revision supplies the owning transaction for reverse reads. Compare the
+entire source key and merge that one possible address with later references in
+transaction order. Edits, previous versions, inherited candidates, documents and
+larger sets use indexed member rows. Never mix the two forms in one set.
+
+Each first member has its own database-assigned erasure key. Receipt verification,
+minimization and terminal readback use the original home, Source transaction and
+member key to find its immutable image. Verify retention against the version of
+the containing row. Opening a later revision cannot transfer that obligation.
+
 One `erasure_original` row binds the common original, terminal and identity epoch for at most six
 Source members. Its primary array retains up to twelve immutable native images including the sole
 write basis. A full array can have one continuation of up to six images on the same row. The creator

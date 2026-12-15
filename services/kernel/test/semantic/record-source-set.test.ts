@@ -64,8 +64,15 @@ async function sourceSet(subject: string, revision: number) {
   expect(snapshot).toEqual({ locator, digest: rows[0].digest, members: rows[0].members });
   const members = (
     await f.db.admin.query(
-      `SELECT kind,subject_id::text,candidate_id::text,source_revision,document_id::text,field,language
-     FROM semantic.record_source_set_member WHERE partition_no=$1 AND transaction_id=$2 ORDER BY source_key`,
+      `SELECT kind,subject_id::text,candidate_id::text,source_revision,document_id::text,field,language FROM (
+        SELECT kind,subject_id,candidate_id,source_revision,document_id,field,language,source_key
+         FROM semantic.record_source_set_member WHERE partition_no=$1 AND transaction_id=$2
+        UNION ALL
+        SELECT CASE WHEN m.candidate_id IS NULL THEN 'terms' ELSE 'contribution' END,
+          m.subject_id,m.candidate_id,1,NULL::uuid,m.field,m.language,m.source_key COLLATE "C"
+        FROM semantic.record_source_set s CROSS JOIN LATERAL unnest(s.initial_sources) m
+        WHERE s.partition_no=$1 AND s.transaction_id=$2
+      ) combined ORDER BY source_key`,
       [locator.partition, locator.transactionId],
     )
   ).rows;

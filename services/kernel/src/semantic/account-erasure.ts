@@ -36,7 +36,11 @@ import {
 } from './erasure-locator-receipt.ts';
 import type { Effect, EffectCoordinates } from '../events/effects.ts';
 import type { CloudEvent } from '../events/log.ts';
-import { recordSemanticSourceCommit, recordSemanticSourceDisposition } from './erasure-producer.ts';
+import {
+  readSourceMemberVersion,
+  recordSemanticSourceCommit,
+  recordSemanticSourceDisposition,
+} from './erasure-producer.ts';
 import { transferLocatorSources } from './erasure-locator-admission.ts';
 
 export const SEMANTIC_ERASURE_SCHEDULED = 'com.rezics.semantic.erasure.scheduled.v1';
@@ -635,12 +639,15 @@ async function minimize(
   const partitioned =
     store.startsWith('identity_epoch_') && !['identity_epoch_mapping', 'identity_epoch_home_gate'].includes(store);
   const nativeHome =
-    partitioned || store === 'write_basis' || store === 'record_source_set_member'
+    partitioned || store === 'write_basis'
       ? 'partition_no=$1'
       : `${store === 'release_composite' ? 'extension_route' : 'route'} BETWEEN $1*16 AND $1*16+15`;
   const nativeKey = store === 'fact' ? FACT_ERASURE_KEY_SQL : `${nativeHome} AND ${keyColumn}=$2`;
-  const exists = async () =>
-    (await tx.query(`SELECT 1 FROM ${table} WHERE ${nativeKey}`, [partition, key])).rowCount === 1;
+  const exists = async () => {
+    if (store === 'record_source_set_member')
+      return (await readSourceMemberVersion(tx, key, locator.source_transaction_id)) !== null;
+    return (await tx.query(`SELECT 1 FROM ${table} WHERE ${nativeKey}`, [partition, key])).rowCount === 1;
+  };
   const nativePresent = await exists();
   if (!nativePresent) {
     const removed = await tx.query(
@@ -651,7 +658,13 @@ async function minimize(
   }
   const result = await minimizePayload(tx, partition, accountId, locator, retain, nativePresent, events);
   if (!result?.defer)
-    recordSemanticSourceDisposition(tx, store, key, (await exists()) ? 'retained-nonpersonal' : 'removed');
+    recordSemanticSourceDisposition(
+      tx,
+      store,
+      key,
+      (await exists()) ? 'retained-nonpersonal' : 'removed',
+      locator.source_transaction_id,
+    );
   return result;
 }
 
