@@ -1,5 +1,5 @@
 import { beforeAll, expect, test } from 'bun:test';
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { createKernel } from '../../src/http/kernel.ts';
 import { authoritativeTimeValue } from '../../src/command/command.ts';
@@ -11,14 +11,12 @@ import { itemFacts } from '../../src/semantic/item.ts';
 import { updateSubjectIdentity } from '../../src/semantic/subject.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { createRealAccess } from './real-access.ts';
+import { checkGrowth, openGrowthDatabase } from '../support/growth.ts';
 import {
-  assertGrowthAccessPaths,
-  checkGrowth,
-  openGrowthDatabase,
-  seed,
-  type Population,
-  type Row,
-} from '../support/growth.ts';
+  assertPublicationHistory,
+  seedSubjectPagePopulation,
+  subjectPageAxes,
+} from './support/subject-page-population.ts';
 import { openSemanticTestDatabase } from './support/database.ts';
 
 // Shared interface declarations only: importing these types never registers this test elsewhere.
@@ -454,173 +452,7 @@ test('native publication transition and current proof cost excludes unrelated co
       clock,
       routeKey,
     });
-    for (const axis of ['population', 'noindex', 'history', 'degree'] as const) {
-      const otherRoute = axis === 'population' ? route ^ 0xfff0 : route;
-      const home = otherRoute >> 4;
-      type Head = { epoch: number; position: string };
-      // Every recorded transaction needs its own owner history. Otherwise only the repeated
-      // measurements grow the heaps probed by disclosure and deferred erasure capture.
-      const population = (head: Head, from: number): Population => ({
-        name: `native-publication-${axis}`,
-        hotPartition: route >> 4,
-        rows: ({ ordinal }) => {
-          const candidate = axis === 'history' ? newId(route) : undefined;
-          const id: string = candidate ? subject.id : newId(otherRoute);
-          const revision = candidate ? ordinal + 2 : 1;
-          const tx = randomUUID();
-          const location = {
-            partition_no: home,
-            epoch: head.epoch,
-            position: String(BigInt(head.position) + BigInt(ordinal - from + 1)),
-          };
-          const envelope = {
-            ...location,
-            transaction_id: tx,
-            principal_kind: 'account',
-            principal_id: growthAccounts.editor,
-          };
-          const events = candidate
-            ? [
-                { type: 'com.rezics.subject.revised.v1', data: { id, revision, kind: 'propose' } },
-                { type: 'com.rezics.statement.proposed.v1', data: { candidate, revision } },
-              ]
-            : [{ type: 'com.rezics.subject.created.v1', data: { id } }];
-          const history = {
-            'core.receipt': [
-              {
-                ...envelope,
-                command_kind: candidate ? 'subject.propose' : 'subject.create',
-                idempotency_key: randomUUID(),
-                request_digest: createHash('sha256').update(tx).digest(),
-                response: candidate ? { candidate, revision } : { id, revision },
-              },
-            ],
-            'core.outbox': events.map((event, event_seq) => ({
-              ...location,
-              event_seq,
-              event_count: events.length,
-              id: newId(otherRoute),
-              subject: id,
-              ...event,
-            })),
-            'editorial.write_basis': [{ ...envelope, client_id: 'web', requested_by: null }],
-            'semantic.revision': [
-              {
-                route: otherRoute,
-                subject_id: id,
-                revision,
-                kind: candidate ? 'propose' : 'create',
-                release: bundledDigest,
-                recorded_transaction_id: tx,
-              },
-            ],
-          };
-          if (candidate)
-            return {
-              ...history,
-              'semantic.candidate': [
-                {
-                  route,
-                  subject_id: id,
-                  candidate_id: candidate,
-                  slot_id: newId(route),
-                  property: 'schema:inLanguage',
-                  rank: 'normal',
-                  statement: { value: { type: 'value', content: 'ja' }, qualifiers: [], references: [] },
-                  release: bundledDigest,
-                  revision,
-                  origin: 'proposal',
-                  view_order: 0,
-                },
-              ],
-            };
-          const rows: Record<string, Row[]> = {
-            'semantic.subject': [
-              {
-                route: otherRoute,
-                subject_id: id,
-                type: axis === 'degree' ? 'schema:Person' : 'schema:Book',
-                recorded_transaction_id: tx,
-                current_facts: 1,
-                current_release: bundledDigest,
-              },
-            ],
-            ...history,
-            'semantic.fact': itemFacts(id, { labels: { en: `Unrelated ${ordinal}` } }).map((f) => ({
-              ...f,
-              route: otherRoute,
-              subject_id: id,
-              recorded_transaction_id: tx,
-              release: null,
-              relation: false,
-            })),
-          };
-          if (axis === 'degree') {
-            const relation = itemFacts(
-              subject.id,
-              { statements: { 'schema:author': [statement('schema:author', id)] } },
-              'schema:Book',
-              bundledRelease,
-            )[0]!;
-            rows['semantic.fact']!.push({
-              ...relation,
-              route,
-              subject_id: subject.id,
-              recorded_transaction_id: tx,
-              release: bundledDigest,
-              relation: true,
-            });
-            rows['semantic.outbound_link'] = [
-              {
-                route,
-                subject_id: subject.id,
-                property: 'schema:author',
-                context_id: GLOBAL_CONTEXT,
-                filter_value: '00000000-0000-0000-0000-000000000000',
-                order_key: String(ordinal).padStart(8, '0'),
-                target_subject_id: id,
-                statement_id: relation.statement_id,
-                slot_id: relation.slot_id,
-                relation: true,
-                source_type: 'schema:Book',
-                source_revision: 1,
-                target_type: 'schema:Person',
-                value: 'value',
-                present: true,
-                recorded_transaction_id: tx,
-              },
-            ];
-            rows['semantic.inbound_link'] = [
-              {
-                route,
-                subject_id: id,
-                property: 'schema:author',
-                source_subject_id: subject.id,
-                statement_id: relation.statement_id,
-                source_revision: 1,
-                present: true,
-                recorded_transaction_id: tx,
-              },
-            ];
-          }
-          return rows;
-        },
-        finish: async (admin, range) => {
-          if (axis !== 'history')
-            await admin.query(
-              `INSERT INTO semantic.partition_subjects(partition_no,visible) VALUES ($1,$2)
-            ON CONFLICT(partition_no) DO UPDATE SET visible=semantic.partition_subjects.visible+EXCLUDED.visible`,
-              [home, range.to - range.from],
-            );
-          if (axis === 'degree')
-            await admin.query(
-              `INSERT INTO semantic.outbound_link_count(route,subject_id,property,filter_value,value)
-            VALUES ($1,$2,'schema:author','00000000-0000-0000-0000-000000000000',$3)
-            ON CONFLICT(route,subject_id,property,filter_value) DO UPDATE SET value=EXCLUDED.value`,
-              [route, subject.id, range.to],
-            );
-        },
-      });
+    for (const axis of subjectPageAxes) {
       const report = await checkGrowth(db, {
         name: `native publication transition and current proof: ${axis}`,
         scales: [1, 8, 64],
@@ -628,20 +460,13 @@ test('native publication transition and current proof cost excludes unrelated co
         repetitions: 3,
         bounds: { rows: 'constant', blocks: 'logarithmic', statements: 'constant' },
         grow: async (database, scale, previous) => {
-          // Hide and restore also advance the home. Reserve each range against its current
-          // head in this private fixture so deferred locator delivery never predates its source.
-          const from = previous * 32;
-          const to = scale * 32;
-          const {
-            rows: [head],
-          } = await database.admin.query<Head>(
-            `UPDATE core.partition SET position=position+$2::bigint
-             WHERE partition_no=$1 AND write_state='active'
-             RETURNING epoch, (position-$2::bigint)::text AS position`,
-            [home, to - from],
+          await seedSubjectPagePopulation(
+            database,
+            axis,
+            key,
+            { from: previous * 32, to: scale * 32 },
+            { editor: growthAccounts.editor, post: command },
           );
-          if (!head) throw new Error('Publication population requires an active home');
-          await seed({ pool: database.pool, admin: database.admin }, population(head, from), { from, to });
         },
         operation: async () => {
           now = new Date(now.getTime() + 1000);
@@ -655,7 +480,7 @@ test('native publication transition and current proof cost excludes unrelated co
         },
       });
       expect(report.samples.map(({ scale }) => scale)).toEqual([1, 8, 64]);
-      assertGrowthAccessPaths(report.name, report.samples, ['core.receipt', 'editorial.write_basis']);
+      assertPublicationHistory(report);
       for (const sample of report.samples) {
         expect(sample.repetitions).toHaveLength(3);
         const names = Object.keys(sample.cost.relations);

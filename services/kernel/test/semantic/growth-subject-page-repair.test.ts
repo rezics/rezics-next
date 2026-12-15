@@ -5,8 +5,13 @@ import { createKernel } from '../../src/http/kernel.ts';
 import type { Access } from '../../src/request/access.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
-import { checkGrowth, openGrowthDatabase, seed, type GrowthDatabase } from '../support/growth.ts';
-import { seedSubjectPageAnchor, subjectPageAxes, subjectPagePopulation } from './support/subject-page-population.ts';
+import { checkGrowth, openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
+import {
+  assertPublicationHistory,
+  seedSubjectPageAnchor,
+  subjectPageAxes,
+  seedSubjectPagePopulation,
+} from './support/subject-page-population.ts';
 import { createRealAccess } from './real-access.ts';
 import type { PublicationStore, PublicationRunner } from './subject-page-local-publication.test.ts';
 
@@ -60,7 +65,7 @@ async function setup() {
   anchor = newId(0);
   editor = newId(0x185);
   await bootstrapRelease(db.pool, bundledRelease);
-  const actions = ['subject:read', 'moderation:hide'];
+  const actions = ['subject:read', 'moderation:hide', 'moderation:takedown'];
   real = await createRealAccess(db.admin, { editor }, actions, { clock });
   for (const action of actions) await real.grant({ route: 0, id: GLOBAL_CONTEXT }, 'editor', action);
   await db.admin.query("UPDATE access.account SET rate_tier='trusted' WHERE route=$1 AND account_id=$2", [
@@ -158,7 +163,13 @@ test('repair store and current witness reads remain bounded as unrelated state g
         repetitions: 3,
         bounds: { rows: 'constant', blocks: 'logarithmic', statements: 'constant' },
         grow: async (database, scale, previous) => {
-          await seed(database, subjectPagePopulation(axis, anchor), { from: previous * units, to: scale * units });
+          await seedSubjectPagePopulation(
+            database,
+            axis,
+            { route: 0, id: anchor },
+            { from: previous * units, to: scale * units },
+            mode === 'local' ? { editor, post } : undefined,
+          );
         },
         operation: async () => {
           if (mode === 'local') {
@@ -185,6 +196,7 @@ test('repair store and current witness reads remain bounded as unrelated state g
         },
       });
       expect(report.samples.map(({ scale }) => scale)).toEqual([...scales]);
+      if (mode === 'local') assertPublicationHistory(report);
       for (const sample of report.samples) {
         expect(sample.repetitions).toHaveLength(3);
         const relations = sample.cost.relations;
