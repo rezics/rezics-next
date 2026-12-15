@@ -309,20 +309,33 @@ if (Bun.main === import.meta.path) {
     ).rejects.toThrow(TypeError);
     expect(trace.records).toHaveLength(0);
     await trace.close();
-    async function denied(who: Actor = actor, value = input) {
+    const { ContentNotFoundError } = await import('../../src/content/commands.ts');
+    async function denied(who: Actor = actor, value = input, expected: new () => Error = Error) {
       const before = await f.effects();
-      await expect(commands.setReaction(deps(), who, value, request())).rejects.toThrow();
-      await expect(commands.clearReaction(deps(), who, value, request())).rejects.toThrow();
+      await expect(commands.setReaction(deps(), who, value, request())).rejects.toThrow(expected);
+      await expect(commands.clearReaction(deps(), who, value, request())).rejects.toThrow(expected);
       expect(await f.effects()).toEqual(before);
     }
     await denied({ kind: 'anonymous' });
-    await denied(actor, { ...input, targetId: newId(f.targetRoute) });
+    await denied(actor, { ...input, targetId: newId(f.targetRoute) }, ContentNotFoundError);
     await expect(
       f.db.admin.query(
         "UPDATE content.publication_policy SET visibility='protected',security_revision=security_revision+1 WHERE board_id=$1",
         [target.board],
       ),
     ).rejects.toMatchObject({ code: '23514', constraint: 'publication_policy_active' });
+    const boardRoute = routeOf(target.board)!;
+    const boardDenial = newId(boardRoute);
+    await f.db.admin.query(
+      `INSERT INTO access.resource_denial(route,resource_id,subject_id,action,reason,valid,transaction_id)
+       VALUES ($1,$2,$3,'board:read','resource','(,)',$4)`,
+      [boardRoute, target.board, f.accountId, boardDenial],
+    );
+    try {
+      await denied(actor, input, ContentNotFoundError);
+    } finally {
+      await f.db.admin.query('DELETE FROM access.resource_denial WHERE transaction_id=$1', [boardDenial]);
+    }
     for (const [table, idColumn, id] of [
       ['thread', 'thread_id', target.thread],
       ['post', 'post_id', target.post],
@@ -332,7 +345,7 @@ if (Bun.main === import.meta.path) {
           `UPDATE content.${table} SET visibility=$1, security_revision=security_revision+1 WHERE ${idColumn}=$2`,
           [visibility, id],
         );
-        await denied();
+        await denied(actor, input, visibility === 'protected' ? ContentNotFoundError : Error);
       }
       await f.db.admin.query(
         `UPDATE content.${table} SET visibility='published', security_revision=security_revision+1 WHERE ${idColumn}=$1`,

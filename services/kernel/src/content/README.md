@@ -3029,6 +3029,11 @@ in current feed advice. The client publishes this dependency-free module for Web
 requires the target's own access checks. Arrow layout, Realm scoring weights and the wider stored vocabulary
 have no role in granting a write. Clearing a slot does not require its old kind to be enabled.
 
+Thread and post reaction sets and clears check current read access before consulting a receipt, even on an
+exact retry. If Access denies `board:read`, `thread:read` or `post:read` in the target chain, the caller receives
+`404 not_found` with `not_applied`, just like a missing target. Denial of `reaction:set` on a readable target
+returns `403 forbidden`.
+
 The retained Content slot implementation understands upvote, downvote, like, love, laugh, insightful and sad.
 A Subject reaction requires an admitted actor with `reaction:set` on the Global Context (route 0)
 and a readable Subject at the same authorization time. After semantic setup,
