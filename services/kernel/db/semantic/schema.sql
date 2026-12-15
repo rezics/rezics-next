@@ -1540,19 +1540,6 @@ BEGIN
     RETURN false;
   END IF;
 
-  -- An executor may offer an original only by its authenticated receipt.
-  -- Unrecognized keys and copies retain independent scalar capture.
-  IF nullif(current_setting('semantic.birth_receipt',true),'') IS NOT NULL THEN
-    IF p_store IN ('subject','record_source_set') AND NOT EXISTS (
-        SELECT FROM semantic.erasure_provenance p WHERE p.partition_no=p_home AND p.transaction_id=p_tx
-      ) THEN
-      INSERT INTO semantic.erasure_original(partition_no,transaction_id) VALUES (p_home,p_tx);
-    END IF;
-    IF EXISTS (SELECT FROM semantic.erasure_original o CROSS JOIN LATERAL unnest(o.images || o.continuation) f
-               WHERE o.partition_no=p_home AND o.transaction_id=p_tx AND o.xmin::text=pg_current_xact_id()::text
-                 AND f.store=p_store AND f.record_key=p_key) THEN RETURN true; END IF;
-  END IF;
-
   SELECT b.principal_id, p.position INTO actor, native_position
   FROM core.partition p JOIN editorial.write_basis b ON b.partition_no=p.partition_no AND b.transaction_id=p_tx
   WHERE p.partition_no=p_home AND b.principal_kind='account' AND b.position=p.position
@@ -1729,6 +1716,23 @@ DECLARE
 BEGIN
  IF NOT coalesce(funded,false) OR p_store NOT IN ('identity_epoch_receiving_plan','identity_epoch_receiving_record',
     'identity_epoch_receiving_effect','identity_epoch_receiving_custody','identity_epoch_effect_receipt','identity_epoch_step') THEN
+  -- Only the original capture trigger can bind a signed receipt to its
+  -- actor and native images. The setting nominates a receipt. Match the
+  -- actual store and key on this transaction's original before returning.
+  IF p_tx=native_tx AND p_store NOT IN ('write_basis','outbound_link','inbound_link')
+     AND nullif(current_setting('semantic.birth_receipt',true),'') IS NOT NULL THEN
+   IF p_store IN ('subject','record_source_set') THEN
+    IF NOT EXISTS(SELECT FROM semantic.erasure_provenance p
+                  WHERE p.partition_no=p_home AND p.transaction_id=p_tx) THEN
+     INSERT INTO semantic.erasure_original(partition_no,transaction_id) VALUES(p_home,p_tx);
+    END IF;
+   END IF;
+   IF EXISTS (
+      SELECT FROM semantic.erasure_original o CROSS JOIN LATERAL unnest(o.images || o.continuation) f
+      WHERE o.partition_no=p_home AND o.transaction_id=p_tx AND o.xmin::text=pg_current_xact_id()::text
+        AND f.store=p_store AND f.record_key=p_key
+   ) THEN RETURN; END IF;
+  END IF;
   PERFORM semantic.capture_erasure_roles_unfunded(p_home,p_store,p_key,p_tx);
   RETURN;
  END IF;
@@ -2659,7 +2663,7 @@ BEGIN
             AND b.xmin::text=xid_now) AS actor,
          (SELECT ss.erasure_key FROM semantic.record_source_set ss
           WHERE (ss.partition_no,ss.transaction_id)=(p_home,p_tx)
-            AND ss.sealed AND ss.native_xid=xid_now AND ss.members<=6) AS set_key,
+            AND ss.sealed AND ss.native_xid=xid_now AND ss.members<=9) AS set_key,
          (SELECT o.subject::uuid FROM core.outbox o
           WHERE (o.partition_no,o.position,o.event_seq)=(p_home,c.position,0)
             AND (o.epoch,o.type,o.payload_state)=(c.epoch,'com.rezics.subject.created.v1','present')
@@ -2728,18 +2732,19 @@ BEGIN
       FROM semantic.record_source_set s CROSS JOIN LATERAL unnest(s.initial_sources) a
       WHERE (s.partition_no,s.transaction_id)=(p_home,p_tx)
         AND s.erasure_key=head.set_key AND s.native_xid=xid_now AND s.sealed AND a.subject_id=head.item
-    LIMIT 18
+    LIMIT 24
   )
   SELECT array_agg(ROW(a.store,a.record_key,a.slot_id,a.candidate_id,NULL,a.release)::semantic.original_role_image)
     INTO items FROM artifacts a;
-  IF cardinality(items)>17
+  IF cardinality(items)>23
      OR EXISTS (SELECT FROM semantic.candidate c WHERE (c.route,c.subject_id)=(head.route,head.item))
      OR EXISTS (SELECT FROM unnest(items) f JOIN semantic.erasure_copy_role r
                 ON (r.partition_no,r.store,r.record_key,r.transaction_id)=(p_home,f.store,f.record_key,p_tx))
      THEN RETURN NULL; END IF;
 
-  -- Leave room for the sole basis in the primary twelve. The eighteenth
-  -- non-basis image above is an overflow sentinel, never an omitted role.
+  -- Reserve one basis in the primary twelve. A continuation contains
+  -- two roles per image and fits at most (100 - 4) / (2 * 4) images.
+  -- A 24th non-basis image is the overflow witness, never a truncated role.
   IF cardinality(items)>11 THEN
     NEW.continuation:=items[12:cardinality(items)];
     items:=items[1:11];
@@ -2905,6 +2910,19 @@ BEGIN
  IF TG_OP='UPDATE' THEN
   -- These are first-version Facts of a new Subject. Candidate sources,
   -- earlier versions and inherited attribution use the scalar path below.
+  -- Every inline record has its own opaque key. Validate their coverage
+  -- as a set on the same live packet, including its continuation. A miss
+  -- retains the ordinary per-member receipt and scalar capture.
+  IF nullif(current_setting('semantic.birth_receipt',true),'') IS NOT NULL
+     AND nullif(current_setting('semantic.erasure_native_transaction',true),'')::uuid=NEW.transaction_id
+     AND EXISTS (
+       SELECT FROM semantic.erasure_original o
+       WHERE (o.partition_no,o.transaction_id)=(NEW.partition_no,NEW.transaction_id)
+         AND o.xmin::text=pg_current_xact_id()::text
+         AND ARRAY(SELECT i.record_key FROM unnest(o.images || o.continuation) i
+                   WHERE i.store='record_source_set_member')
+             @> ARRAY(SELECT m.erasure_key FROM unnest(NEW.initial_sources) m)
+     ) THEN RETURN NULL; END IF;
   FOR source_row IN SELECT * FROM unnest(NEW.initial_sources) LOOP
    PERFORM semantic.capture_erasure_roles(NEW.partition_no,'record_source_set_member',source_row.erasure_key,NEW.transaction_id);
   END LOOP;
@@ -6158,7 +6176,7 @@ CREATE TABLE semantic.erasure_original (
     identity_epoch bigint NOT NULL,
     images semantic.original_role_image[] NOT NULL,
     continuation semantic.original_role_image[],
-    CONSTRAINT erasure_original_continuation_check CHECK (((continuation IS NULL) OR ((cardinality(images) = 12) AND (cardinality(continuation) >= 1) AND (cardinality(continuation) <= 6)))),
+    CONSTRAINT erasure_original_continuation_check CHECK (((continuation IS NULL) OR ((cardinality(images) = 12) AND (cardinality(continuation) >= 1) AND (cardinality(continuation) <= 12)))),
     CONSTRAINT erasure_original_images_check CHECK (((cardinality(images) >= 6) AND (cardinality(images) <= 12))),
     CONSTRAINT erasure_original_position_check CHECK (("position" > 0))
 );
