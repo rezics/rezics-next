@@ -11,6 +11,7 @@ import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions
 import { readCandidateDisclosure } from '../../src/semantic/disclosure.ts';
 import { linkProjection } from '../../src/semantic/links.ts';
 import type { KeyRing } from '../../src/tokens/seal.ts';
+import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { key, semanticRequests } from './support/http.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -52,6 +53,7 @@ beforeAll(async () => {
 const kernel = createKernel({
   pool,
   access: realAccess.access,
+  receiptKeys: testReceiptKeys(),
   tokens,
   routeKey: new Uint8Array(32).fill(4),
   writeRate: realAccess.writeRate,
