@@ -24,6 +24,7 @@ import split_workers
 import publication_work
 import repair_routing
 import scheduled_service
+import session_states
 import shared_demand
 import window_service
 import writer_admission
@@ -37,6 +38,33 @@ from unified_capacity import (
 
 
 class TestDemand(unittest.TestCase):
+    def test_activity_prices_all_offer_samples_even_when_no_session_is_visible(self):
+        visible = [4, 0, 1, 1, 0, 0, 0, 0, 2, 0]
+        rows = [[99, 99, None, None, visible], [100, 102, None, None, visible],
+                [125, 129, None, None, None], [1100, 1101, None, None, visible]]
+        result = session_states.observations(rows, 100, 1, 'create', 4)
+        self.assertEqual((result['samples'], result['present'], result['observer_p95']), (2, 1, 4))
+        self.assertEqual((result['seen'], result['commitwal'], result['running']), (2, .5, 1))
+        self.assertEqual(result['max_gap'], 973)
+        with self.assertRaises(ValueError):
+            session_states.observations(rows, 100, 1, 'search', 4)
+        with self.assertRaises(ValueError):
+            session_states.observations(rows[::-1], 100, 1, 'create', 4)
+        visible[0] = 5
+        with self.assertRaises(ValueError):
+            session_states.observations(rows, 100, 1, 'create', 4)
+
+    def test_predicates_separate_pair_count_from_number_of_samples(self):
+        key = ['semantic', 'ordinary_link_delivery', 'relation']
+        probes = [[100, 3, [[*key, '1', '1', '3', '3']]], [190, 1, [[*key, '1', '0', '0', '1']]],
+                  [250, 3, []], [1100, 4, []]]
+        row, = session_states.reviewed_predicates(probes, 100, 1)
+        self.assertEqual((row['samples'], row['simultaneous'], row['observed']), (3, 2, 2))
+        self.assertEqual((row['overlapping'], row['pairs'], row['peak']), (1, 3, 3))
+        for invalid in [['1', '1', '3', '2'], ['2', '1', '1', '2'], ['1', '1', '6', '4']]:
+            with self.assertRaises(ValueError):
+                list(session_states.reviewed_predicates([[100, 3, [[*key, *invalid]]]], 100, 1))
+
     def test_receipt_counters_must_share_an_epoch_and_keep_the_holder_separate(self):
         def snapshot(scans, fetches):
             empty = dict(schemaname='semantic', seq_tup_read='0', idx_scan='0', n_tup_ins='0', n_tup_del='0')

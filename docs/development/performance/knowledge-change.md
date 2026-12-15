@@ -876,3 +876,71 @@ check finds its own inserted row.
 ```sh
 python3 -B models/writer_admission.py --lookups birthLocalB="$E/birthLocalB/data" priceWidthA="$E/priceWidthA/data"
 ```
+
+## When does isolation recover real service?
+
+At `6c4f901ac111a` use the [same four close paths](parallel-diagnosis.md#why-independent-originals-can-force-a-retry-at-commit).
+All of them record both new addresses during the same transaction. L
+ignores both. D uses the receipt address, K the outbound address, T both.
+Select the SQL functions after each quiet census. Keep real authorization,
+synchronous commits, retry handling and delivery. On B include the private
+route placement of `840d2a65b77d0`, four writers and the 7+11 worker
+sessions. On A retain the prior private startup, six writers, the 4+14
+worker sessions, 14+22 Subject and 15+11 Discovery transport homes. Each
+series starts with a 105/s create-only warmup followed by four 1,050/s
+mixed offers with no reset. Use 30 s on B and 60 s on A.
+
+| Host and order | Detail / Search / Create per second | 503 / late | Both by 15 s / births | Last upper bound, s | Lost probes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| lookupB L1 | 770.97 / 150.97 / 44.70 | 2,471 / 30 | 1,351 / 1,351 | 2.122 | 3 |
+| D2 | 783.07 / 155.20 / 101.57 | 284 / 21 | 3,055 / 3,055 | 8.007 | 1 |
+| K3 | 782.27 / 155.83 / 103.30 | 243 / 15 | 3,106 / 3,106 | 8.074 | 1 |
+| T4 | 781.83 / 151.20 / 97.57 | 556 / 26 | 2,938 / 2,938 | 9.015 | 2 |
+| lookupA2 D1 | 758.58 / 131.28 / 75.87 | 4,985 / 71 | 4,566 / 4,569 | 15.886 | 3 |
+| L2 | 767.13 / 144.82 / 75.88 | 3,663 / 67 | 4,568 / 4,571 | 15.159 | 4 |
+| L3 | 769.95 / 139.12 / 59.27 | 4,869 / 31 | 3,566 / 3,566 | 10.168 | 6 |
+| D4 | 741.65 / 128.98 / 56.73 | 7,321 / 37 | 3,422 / 3,422 | 6.242 | 6 |
+
+Both warmups published every durable Book. They returned 44.97/s and
+69.55/s respectively. Every offer drained with zero missed starts and
+wrong results. Both managed checks failed. The output set exceeded the
+64-file return limit. These rates and publication counts come from the
+completed native audits. Preserve only counters observed before cleanup
+where the detailed set is unavailable. A has the full five reduced
+[windows](models/window_service.csv), [writer prices](models/writer_admission.csv)
+and [session observations](models/session_states.csv) checked against
+the recovered audits. For B only use the following live observations.
+
+In B L1 the command saw 1,111 conflicts. Of these, 897 named the outbound
+capture trigger during a read. There were 2,281 positive holder replies
+for 1,351 committed originals. In D2 and K3 total conflicts fell to 330
+and 338, with zero such read victims. Neither sampled the table-level
+predicate on the receipt. K3 left the receipt lookup unchanged. A2 L2
+also avoided this conflict at essentially the D1 rate. D is protection
+against an expensive plan, with no demonstrated speedup against a healthy
+key lookup.
+
+For A2, sample the three HTTP roles at intervals of 17–35 ms plus query
+time. Use the midpoint of each activity query inside the issuer interval
+and divide the summed counts by all observations. Every fifth query
+also samples [predicate locks](models/session_predicates.csv) held by
+active Create backends. Multiple observations can include one transaction.
+Nonwaiting active observations include runnable delay. COMMIT with
+a WAL wait and all other COMMIT observations are separate. No state is
+an exact CPU or disk bill.
+
+| Arm | Clean / paid permit ms | Conflicts / capture read victims | Create idle / open transaction / nonwaiting active out of 6 | Create COMMIT, WAL / other |
+| --- | ---: | ---: | ---: | ---: |
+| D1 | 68.11 / 78.15 | 818 / 0 | 1.60 / 0.96 / 2.87 | 0.20 / 0.13 |
+| L2 | 68.54 / 78.64 | 854 / 0 | 1.48 / 0.94 / 2.87 | 0.25 / 0.15 |
+| L3 | 76.41 / 90.03 | 826 / 192 | 2.00 / 0.75 / 2.43 | 0.24 / 0.12 |
+| D4 | 92.58 / 104.25 | 612 / 0 | 1.47 / 0.82 / 2.54 | 0.23 / 0.12 |
+
+Even if D4 kept all six permits occupied and every retry disappeared,
+its observed clean price would limit service to 64.8/s. Of six Create
+database sessions, fewer than three appeared active without a reported
+wait. The two entry processes averaged over five idle sessions out of
+six. This evidence rejects a model of six database processes spending
+the whole permit in SQL or waiting for WAL. It cannot separate runnable
+time from work done on the CPU. Keep a scheduler clock on each worker
+alongside the real mixed visits before changing concurrency again.

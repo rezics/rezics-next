@@ -483,3 +483,57 @@ executor and measure actual roster widths, repeated openings, spillover
 to Detail and creation, and the [full cost](models/origin_work.csv).
 The [dedicated command listener](knowledge-change.md#can-a-dedicated-executor-insulate-creation)
 tests how much of the loss can be attributed to running the reads on the writer.
+
+## Why independent originals can force a retry at commit
+
+The [width reversal](knowledge-change.md#why-did-the-cost-change-at-the-same-width)
+changed the cost of proving an already installed private Link. The pending
+receipt table can be tiny when the consumer keeps up. For a serializable
+writer, a sequential scan requires a [whole-relation predicate](https://www.postgresql.org/docs/19/transaction-iso.html).
+Even another transaction's invisible insertion can matter when the
+[heap visibility check](https://github.com/postgres/postgres/blob/REL_19_STABLE/src/backend/access/heap/heapam.c#L8889-L8957)
+encounters it. A table lock alone does not say how far an existence check
+read, when the peer wrote, or which dependency forced the retry.
+
+Test this independently of the scheduler on C at `0869489c490b2` and
+`04eead77df0ad`. The intervening merge changes only the evidence record.
+Use a new durable database for each series, 3,500 plain signed background
+Books and one shared keyword. Use the [plain statements](../../../scripts/performance/book-journey.js)
+without the reference that selects the broader installer. In the
+[paired command study](../../../services/kernel/test/performance/creation-model.test.ts)
+use two different authenticated writers on homes at least 1,536 apart.
+Stop the pair at COMMIT. For the first arriving backend run
+`SET CONSTRAINTS ... IMMEDIATE` first on the deferred Link capture, then
+on holder confirmation. Inspect page and relation predicates before,
+between and after. Release both clients, including ordinary retries.
+Join the two original xids to insert block metadata for this database
+only. Count a shared receipt heap block separately from shared B-tree
+reads. No publication workers run in this control.
+
+The two directions of each crossover use 16 and 24 pairs per block
+respectively. Both receipts exist before the first probe. Keep the exact
+transaction, original, event, page, receiver, physical row, erasure role
+and copy checks in every case.
+
+| Lookup at close | First series retried pairs | Second series retried pairs | Second series retry attempts | First reader held receipt-table predicate, second series |
+| --- | ---: | ---: | ---: | ---: |
+| L, natural logical key | 0 / 32 | 0 / 48 | 0 | 0 / 48 |
+| K, locate only the outbound row directly | 0 / 32 | — | — | — |
+| T, locate both rows directly | 0 / 32 | — | — | — |
+| D, locate only the receipt directly | 0 / 32 | 0 / 48 | 0 | 0 / 48 |
+| F, sequential lookup with early exit | 2 / 32 | 1 / 48 | 2 | 48 / 48 |
+| W, require complete receipt scan | — | 48 / 48 | 83 | 48 / 48 |
+
+Run L/D/K/T/F and its reverse, then on the new database L/F/W/D and
+its reverse. F adds zero to each numeric component of the receipt key
+and concatenates an empty string to the page key. W requires a positive
+`count(*) over ()` from an unfiltered receipt scan before the same join.
+These deliberately poor plans isolate exposure. All 352 pairs reached
+the two-client rendezvous, with 3,820 and 3,884 distinct private receipts at the end.
+The first reader acquired the receipt index page in every L pair. Its
+outbound check normally acquired a source index page. For W and F,
+**all 96 pairs inserted on different receipt heap pages**. In L, 19 of
+48 pairs shared a heap page and none retried. This rules out proximity
+as a necessary or sufficient explanation. A short-lived proof about
+one write should be able to find exactly that write even when a full
+scan would look cheap.
