@@ -117,7 +117,7 @@ function controlledSource(initial: IndexedSubject) {
     put(value: IndexedSubject) {
       current = value;
     },
-    replay(snapshot: SubjectSnapshot) {
+    replay(snapshot?: SubjectSnapshot) {
       replay = snapshot;
     },
   };
@@ -286,12 +286,33 @@ test('registered relation facet invalidations retry failed writes and replay old
   const readsBefore = source.reads.length;
   const bulksBefore = writes.bulks.length;
   writes.expectCheckpoint('0', original.id);
-  expect(await relay.run(partition)).toMatchObject({ status: 'read', envelopes: 2, position: newestPosition });
+  // A stale read cannot satisfy both envelopes. No transport or checkpoint
+  // is allowed even though a newer physical winner happens to exist.
+  await expect(relay.run(partition)).rejects.toThrow('covering the captured batch');
   expect(source.reads.length - readsBefore).toBe(1);
+  expect(writes.bulks.length).toBe(bulksBefore);
+  expect(await checkpoint(consumer, partition)).toBe('0');
+  // A bounded replay of just the first envelope does cover its own floor,
+  // and must meet the newer physical winner in the real engine.
+  const bounded = createSubjectIndexer({
+    pool,
+    search: writes.engine,
+    source: source.source,
+    listing,
+    index,
+    consumer,
+    envelopes: 1,
+  });
+  expect(await bounded.run(partition)).toMatchObject({ status: 'read', envelopes: 1, position: first });
+  expect(await checkpoint(consumer, partition)).toBe(String(first));
+  expect(source.reads.length - readsBefore).toBe(2);
   expect(writes.bulks.length - bulksBefore).toBe(1);
   expect(writes.bulks.at(-1)!.result.items).toMatchObject([
     { index: { status: 409, error: { type: 'version_conflict_engine_exception' } } },
   ]);
   expect((await search.request('GET', `/${index}/_doc/${original.id}`)).body).toEqual(newest.body);
+  writes.expectCheckpoint(String(first), original.id);
+  source.replay();
+  expect(await relay.run(partition)).toMatchObject({ status: 'read', envelopes: 1, position: newestPosition });
   expect(await checkpoint(consumer, partition)).toBe(String(newestPosition));
 });
