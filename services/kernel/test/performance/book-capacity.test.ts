@@ -10,6 +10,7 @@ import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { createSemanticDriver, type SemanticOutcomeDriver } from '../semantic/outcome-driver.ts';
 import { discoveryKey, discoveryStatement } from '../support/released-discovery.ts';
 import { workerTestEnv } from '../support/worker-env.ts';
+import { ListenerLeases } from './support/listener-leases.ts';
 import { waitForBookView } from './support/product-restoration.ts';
 import { seedSignedBookPopulation, verifySignedBookPublication } from './support/signed-book-population.ts';
 
@@ -334,6 +335,24 @@ test.skipIf(!process.env.REZICS_CAPACITY_RATE)(
     }
   },
   preparationMs + 330000 + Math.max(0, rates.length - 1) * 280000 + arms.filter((a) => a === 'write').length * 120000,
+);
+
+test.skipIf(Boolean(process.env.REZICS_CAPACITY_RATE))(
+  'long attributed visits retain every anonymous lease or refuse the seal',
+  () => {
+    const leases = new ListenerLeases();
+    const expected = [];
+    for (let index = 0; index < 8192; index++) {
+      const session = index % 17 === 0 ? 65537 : 2 * (index % 4) + 1;
+      expected.push(session);
+      expect(leases.add(session)).toBeUndefined();
+      if ([255, 256, 5953, 8191].includes(index)) expect(JSON.stringify(leases)).toBe(JSON.stringify(expected));
+    }
+    expect(leases.add(3)).toBe('backends');
+    expect(JSON.stringify(leases)).toBe(JSON.stringify(expected));
+    for (const invalid of [undefined, -1, 0, 1.5, 0x100000000])
+      expect(new ListenerLeases().add(invalid)).toBe('session');
+  },
 );
 
 for (const [count, policy] of [
