@@ -360,3 +360,75 @@ product gain needs work to disappear across several owners. Separate
 the cost of the representation from the cost of submitting it. Require
 every proposed first-state shortcut to pay for independent reverse lookup,
 change, erasure and later publication.
+
+## First revision versus one more submission
+
+On C, start from `d3c73cbbe24d8`. Use identical isolated copies of
+3,500 existing Books, 32 warmups and two opposite-order blocks of 128
+signed originals per shape. Include one label and two statements, then
+add a second language. Test one and four active writers separately.
+Commit the signed requests with native checks first. Replay the database
+calls with known operands in a fresh clone. For the alternative, keep
+one original with its first revision, addressable facts, separate private
+copies and real outbound link tables. Retain independent role addresses.
+Run this representation with separate allocation and install calls, then
+with one combined call in the same transaction.
+
+[These observations](models/first_state.csv) are a design experiment.
+Only the signed arm executes the whole application command. The two
+alternative arms substitute the original allocator after the authorized
+miss. Their direct transitions and precomputed operands cannot authorize
+production disclosure, edit, delivery or cleanup. The database controls
+measure the opportunity before full implementation. Neither external
+publication nor simultaneous reading is priced in these clones.
+
+| Four writers | Clean database body, native / split / combined ms | CPU per original, native / split / combined ms | Combined share with signed work | Remaining four-seat gap, ms |
+| --- | ---: | ---: | ---: | ---: |
+| One language | 10.93 / 4.97 / 4.64 | 17.70 / 8.59 / 8.96 | 56.36% | 1.79 |
+| Two languages | 15.51 / 4.17 / 3.88 | 22.43 / 7.74 / 6.89 | 38.25% | −3.79 |
+
+Run `python3 -B models/first_state.py`. Keep the positive difference
+between the signed and native clean gate-through-body times in both arms.
+Charge each arm for preparing its own inputs. Apply the resulting fraction
+to only the eligible body of the [earlier budget](models/creation_budget.csv).
+A negative gap gives conditional headroom in that budget. Keep the
+different workloads, command revisions and machines explicit.
+
+Changing the stored first revision saved 5.96 ms of one-language clean
+body. Removing another submission saved 0.33 ms. The combined variant
+actually took **8.84 ms per completion** versus **7.11** with two calls.
+Of 110 additional transaction attempts in the combined variant, 104
+failed at commit. One command needed 17 attempts. The retry and waiting
+costs survive a faster clean body. A test that times only winning
+transactions would prefer the wrong schedule here.
+
+Charge the difference in the first observation as well. Then charge the
+entire expansion, one extra physical edit and one copy change on top of
+an unchanged signed edit. At four writers the combined variant would
+retain 6.33 and 7.91 ms of CPU savings respectively. These later steps
+were measured at width one. Full native reverse lookup, erasure and
+recovery must still work before adopting any part of the representation.
+
+## A bounded proof of empty Review partitions
+
+Compare `launchA` at `a390e16cec2e9` with `emptyA` at `e6712fd7a45de`.
+Keep placement S with 16 HTTP and 18 worker sessions and four writers.
+Run one 60 s creation-only offer at 105/s, followed by four mixed offers
+at 1,050/s. Use the same durable database configuration and no statement
+instrumentation. The latter build also aggregates step overlap after the
+offer. Both builds require complete Review coverage before publication.
+
+| Build | Creation-only / mixed creation per second | Mixed failures / late | Mixed both by 15 s / births | Longest upper bound | Mixed CPU cores |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| launchA | 91.90 / 66.74 | 16,247 / 155 | 16,079 / 16,079 | 2.192 s | 8.78–9.09 |
+| emptyA | 97.92 / 79.69 | 10,520 / 125 | 19,180 / 19,180 | 2.176 s | 8.64–8.81 |
+
+The [positions per original](models/origin_work.csv) stay near 1.07
+and [all settled windows](models/window_service.csv) drain. At 97.92/s
+the entire write-only path through settlement costs 66.22 CPU ms per
+birth, including 36.31 in PostgreSQL and 18.79 in the application.
+The [costs](models/capacity_service.csv) include unsuccessfully offered
+work. A single ordered pair under different host pressure cannot identify
+the marginal saving. Keep the questions separate. Finishing physical
+delivery earlier and lowering service per new original can have different
+effects on the number of admitted commands.
