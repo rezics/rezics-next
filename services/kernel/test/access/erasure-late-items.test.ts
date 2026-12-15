@@ -294,8 +294,18 @@ test('the undelivered frontier and a held locator effect block durable completio
   ).toBe('private payload');
   hold.purge.release();
   await within(DBOS.retrieveWorkflow(workflowId).getResult(), 'locator workflow');
-  await within(DBOS.retrieveWorkflow(`erasure:${accountId}`).getResult(), 'erasure workflow');
-  expect((await status(accountId))?.state).toBe('complete');
+  // The root can finish after posting its successor. Require that root
+  // result and the actual account barrier within the same original window.
+  const deadline = Date.now() + 10_000;
+  const terminal = async () => {
+    await DBOS.retrieveWorkflow(`erasure:${accountId}`).getResult();
+    while (Date.now() < deadline) {
+      const current = await status(accountId);
+      if (current?.state === 'complete') return current;
+      await Bun.sleep(20);
+    }
+  };
+  expect((await within(terminal(), 'erasure workflow'))?.state).toBe('complete');
   expect((await db.admin.query('SELECT 1 FROM public.erasure_test_copy WHERE id=$1', [locator])).rows).toEqual([]);
 }, 180000);
 

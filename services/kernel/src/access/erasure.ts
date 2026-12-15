@@ -1,3 +1,4 @@
+import { registerErasureTurns } from './erasure-dispatch.ts';
 import { Type } from 'typebox';
 import { Value } from 'typebox/value';
 import { jsonParameter } from '../database/json.ts';
@@ -142,6 +143,27 @@ function exceptions(input: readonly RetentionException[], outcome: ErasureOutcom
     .sort((a, b) => (a.store < b.store ? -1 : a.store > b.store ? 1 : 0));
 }
 
+// A due time never proves completion. Owner mutations and coordinator
+// retries all hold this exact account lock and pay the same recorded cut.
+type Settlement = 'frontier' | 'owners' | 'complete';
+async function settle(
+  tx: CommandTransaction,
+  key: { route: number; account_id: string },
+  version: number,
+  workflowUntil: string | null,
+  at: string,
+): Promise<Settlement> {
+  if (workflowUntil === null || (await pendingLocator.run(tx, { workflow_until: workflowUntil })) !== null)
+    return 'frontier';
+  const completed = await complete.run(tx, {
+    route: key.route,
+    account_id: key.account_id,
+    participants: [...participants(version)],
+    at,
+  });
+  return (Array.isArray(completed) ? completed.length > 0 : completed !== null) ? 'complete' : 'owners';
+}
+
 /** Internal platform work, called only after the owner's final purge transaction commits.
  * The acknowledgement itself is the permanent idempotency record, independent of receipts and DBOS history.
  */
@@ -208,17 +230,7 @@ export async function acknowledgeErasure(
         throw new LifecycleDeniedError();
       const value = { accountId, participant, outcome };
       if (!row.inserted) return noEffect(value);
-      if (
-        record.workflowUntil !== null &&
-        (await pendingLocator.run(tx, {
-          workflow_until: record.workflowUntil,
-        })) === null
-      )
-        await complete.run(tx, {
-          ...key,
-          participants: [...participants(record.version)],
-          at: authoritativeTimeValue(time),
-        });
+      await settle(tx, key, record.version, record.workflowUntil, authoritativeTimeValue(time));
       return {
         value,
         events:
@@ -359,6 +371,8 @@ export async function resolveLateErasureItem(deps: { pool: Pool; clock?: () => D
       const row = rows[0];
       if (!row) throw new LifecycleDeniedError();
       if (!row.changed) return noEffect(input);
+      if (record.completedAt === null)
+        await settle(tx, key, record.version, record.workflowUntil, authoritativeTimeValue(time));
       return {
         value: input,
         events: [
@@ -375,8 +389,12 @@ export async function resolveLateErasureItem(deps: { pool: Pool; clock?: () => D
 
 /** One durable terminal-work step; requests never drive completion. */
 export async function advanceErasureCompletion(deps: { pool: Pool; clock?: () => Date }, accountId: string) {
+  const outcome = await advanceSettlement(deps, accountId);
+  return { ...outcome, value: outcome.value === 'complete' };
+}
+async function advanceSettlement(deps: { pool: Pool; clock?: () => Date }, accountId: string) {
   const key = { route: accountRoute(accountId), account_id: accountId };
-  return runCommand(
+  return runCommand<Settlement>(
     deps.pool,
     {
       partition: partitionOf(key.route),
@@ -386,7 +404,7 @@ export async function advanceErasureCompletion(deps: { pool: Pool; clock?: () =>
     async (tx, { time }) => {
       const record = await lock.run(tx, key);
       if (!record) throw new LifecycleDeniedError();
-      if (record.completedAt !== null) return noEffect(true);
+      if (record.completedAt !== null) return noEffect('complete' as const);
       let changed = false;
       if (record.frontier === null) {
         await snapshotFrontier.run(tx, key);
@@ -396,24 +414,10 @@ export async function advanceErasureCompletion(deps: { pool: Pool; clock?: () =>
       const newlyDelivered = delivered !== null;
       changed ||= newlyDelivered;
       const workflowUntil = record.workflowUntil ?? delivered?.workflowUntil ?? null;
-      let done = false;
-      if (
-        workflowUntil !== null &&
-        (await pendingLocator.run(tx, {
-          workflow_until: workflowUntil,
-        })) === null
-      ) {
-        const completed = await complete.run(tx, {
-          ...key,
-          participants: [...participants(record.version)],
-          at: authoritativeTimeValue(time),
-        });
-        done = Array.isArray(completed) ? completed.length > 0 : completed !== null;
-        changed ||= done;
-      }
-      if (!changed) return noEffect(false);
+      const state = await settle(tx, key, record.version, workflowUntil, authoritativeTimeValue(time));
+      if (!changed && state !== 'complete') return noEffect(state);
       return {
-        value: done,
+        value: state,
         events: [{ type: 'com.rezics.access.account-updated.v1', subject: accountId, data: { accountId } }],
       };
     },
@@ -426,16 +430,31 @@ export const erasureWorkModule: WorkModule = {
   async register(context) {
     await registerLiveCopyRecovery(context);
     registerNativeErasureWork(context);
+    const turns = registerErasureTurns(context, 'coordinator');
     const advance = DBOS.registerStep(
-      async (accountId: string) => (await advanceErasureCompletion({ pool: context.pool }, accountId)).value,
+      // Earlier recorded step results are booleans. A replayed false owes
+      // the fast frontier retry until an actual new observation says otherwise.
+      async (accountId: string): Promise<boolean | 'owners'> => {
+        const { value } = await advanceSettlement({ pool: context.pool }, accountId);
+        return value === 'owners' ? value : value === 'complete';
+      },
       { name: 'access.erasure.advance', retriesAllowed: true, maxAttempts: 10 },
     );
     DBOS.registerWorkflow(
       async (accountId: string) => {
-        // Participant ACKs and locator delivery can take minutes. Back off while waiting
-        // so each pending observation does not immediately schedule another durable poll.
+        const bounded = await DBOS.patch('access-erasure-dispatch');
+        if (bounded && !(await turns.claim(accountId))) return;
         let intervalMs = 1;
-        while (!(await advance(accountId))) {
+        for (;;) {
+          const state = await advance(accountId);
+          if (state === true) return;
+          // Replay an already recorded sleep at the old operation ordinal.
+          if (bounded || (await DBOS.patch('access-erasure-continue'))) {
+            // New ACKs and changed late resolutions try the same completion
+            // directly. Keep a safety check for a later visible pre-cut charge.
+            await turns.post(accountId, state === 'owners' ? 60 : 1);
+            return;
+          }
           await DBOS.sleep(intervalMs);
           intervalMs = Math.min(intervalMs * 2, 1000);
         }
@@ -448,15 +467,7 @@ export const erasureWorkModule: WorkModule = {
         types: ['com.rezics.access.account-tombstoned.v1'],
         async run(event) {
           const { accountId } = event.data as { accountId: string };
-          await context.client.enqueue(
-            {
-              workflowName: 'access.erasure',
-              workflowID: `erasure:${accountId}`,
-              workflowIDReusePolicy: 'return-existing',
-              queueName: 'maintenance',
-            },
-            accountId,
-          );
+          await turns.open(accountId);
         },
       },
     ]);
