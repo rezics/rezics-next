@@ -1411,6 +1411,15 @@ the cancellation reply was lost, the retained row already excludes first
 absence. Multi-envelope births use positioned commands. Existing writers, ready-to-send retention, replays and repairs retain
 their ordinary custody rules.
 
+[Initial writer custody](../../db/search/migrations/20261215024231_subject_birth_open.sql)
+inserts the holder once. The reservation entry point reads and locks the exact
+pending checkpoint and ordered outbox slots before publication admission.
+Its insert carries the origin, position, reset revision and statement time.
+The positioned entry point leaves all four fields null. The caller's payload
+cannot select the mode. Both retain the publication fence, gate generation
+and first-absence check. A reservation compares the returned key, writer
+token and transaction to its attempt. A conflict rolls back the gate too.
+
 Each phase retains its own serializable transaction, active owner fence and
 explicit commit. The two operational reservations change only native custody.
 The original stays pending until a regular settlement advances the home and
@@ -1427,6 +1436,26 @@ snapshot](../../test/search/subject-writer-repair-authority.test.ts) still has t
 restart if a peer changed its own revision row. This separates a possible shared
 write conflict from the mandatory ordering of custody at one home. Same-home
 contention, shared index pages and other serializable dependencies can still cause retries.
+
+A native PostgreSQL diagnostic on C pinned both serializable snapshots before
+either reservation. Across 192 pairs of distinct homes, 48 shared one of
+four revisions and 12 shared one of sixteen. Direct revision increments
+restarted exactly 48 and 12 transactions respectively. With 4,096 existing
+gates and statistics from an empty writer table, a second update to save
+the observation acquired a relation-wide predicate lock. At sixteen
+revisions, 192 pairs needed a retry. Inserting the complete row reduced
+this to the same 12 as the clock alone. With 4,096 settled holders both
+versions needed 12 retries. The paired regression checks the absence of a
+second write and of a relation-wide writer predicate before commit.
+
+With populated holders, median native reservation execution across two
+mirrored passes fell from 532 to 409 microseconds and mean WAL from 1,559
+to 1,416 bytes. The complete sparse publication witness still locks 32
+rows including four global clocks, up from 20 with four physical revisions.
+In a separate width control its median execution rose from 76 to 122
+microseconds. These costs exclude the listener, Source read, engine and
+other consumers. A saving of about 0.12 ms per eligible Book cannot by
+itself multiply end-to-end throughput tenfold.
 
 Validate the current physical allocation before dispatch and again after bulk.
 For an ordinary original, up to 32 already waiting Subject probes on the
