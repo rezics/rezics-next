@@ -600,6 +600,21 @@ interval includes setup probes and drain. Listener cohorts use visit start
 in the offer. Retain boundary differences and avoid attributing their full
 difference to a particular thread.
 
+Run `parallel_service.py handoffs BASE=PATH OTHER=PATH` with the same
+duration, rate and listener count. The first series supplies the baseline
+arrival and service clocks. `rankRoster` counts the actual participants
+reported by each successful reuse. The sum of reciprocal sizes excludes
+peers outside the window and peers without reuse. An eviction in
+`pg_stat_statements` leaves the separate listener clock available while
+invalidating that arm's database price.
+
+Run `admission_observations.py tails LABEL=PATH` for per-role listener
+latencies or `placement` for the writer decisions. The latter distinguishes
+nearby heads from actual starts, direct starts, queue passes and refused
+visits with no placement. It contains no key or partition number. These
+are scheduling observations, never a substitute for the actual retry
+count or the complete useful journey.
+
 On a matching check-host slice, `samples.json` records cumulative `cpuUs` for the complete run,
 the application scope including the issuer, and the bound PostgreSQL container. Compare deltas
 on the same interval, retain the sampling offsets, and count the application and database

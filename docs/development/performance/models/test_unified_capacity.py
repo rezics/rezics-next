@@ -9,6 +9,8 @@ from collections import Counter
 from dataclasses import replace
 from pathlib import Path
 
+import admission_observations
+import birth_overlap
 import capacity_service
 import discovery_scope
 import native_screen
@@ -60,6 +62,37 @@ class TestDemand(unittest.TestCase):
         self.assertEqual(model({1: [0, 1, 99]}, 1000), (3, 40/3, 20))
         self.assertEqual(model({1: [0, 15, 30]}, 10), (3, 0, 0))
 
+    def test_faster_service_can_reduce_the_number_of_group_members(self):
+        both = parallel_service.cross_handoff({1: [0, 1, 8, 10]}, 3, {1: [0, 1, 9]}, 12)
+        self.assertEqual([both[k] for k in ('earlier_previous', 'current_previous',
+                                            'earlier_current', 'current_current')], [2, 2, 3, 4])
+        with self.assertRaises(ValueError):
+            parallel_service.cross_handoff({2: [0]}, 1, {1: [0]}, 2)
+
+    def test_unobserved_writes_and_shared_reads_cannot_establish_both_dependencies(self):
+        key = 'core.partition_pkey:page'
+        observed = dict(round=0, distinct=True, arrived=2, changes=2,
+                        retries=0, first=[key], second=[], shared=[key])
+        missed = dict(round=1, distinct=True, arrived=1, retries=1)
+        records = ['Birth overlap ' + json.dumps(row) for row in (observed, missed)]
+        result = list(birth_overlap.reduce_pairs('proof', 100, birth_overlap.read(records)))
+        self.assertEqual((result[0]['both'], result[0]['one'], result[0]['shared_reads']), (0, 1, 1))
+        self.assertEqual((result[1]['pairs'], result[1]['observed']), (1, 0))
+        with self.assertRaises(ValueError):
+            birth_overlap.read(['Birth overlap ' + json.dumps(dict(observed, placement='near', gap=1000))])
+
+    def test_writer_comparison_keeps_every_refusal_and_detects_a_third_pass(self):
+        from listener_overlap import Visit
+        visit = Visit(1, 'birth', 1, 30, 22, 19, 8, 201, {}, {}, None, [])
+        placed = dict(width=2, queued=True, passed=2, skipped=1, nearHead=True, near=False)
+        rows = list(admission_observations.placements([
+            (visit, placed, 1), (visit._replace(status=503, data=0), None, 0)]))
+        self.assertEqual([r['visits'] for r in rows], [1, 1])
+        self.assertEqual((rows[0]['head_near'], rows[0]['near'], rows[0]['retried_ms']), (1, 0, 19))
+        for broken in (None, dict(placed, passed=3), dict(placed, nearHead=False)):
+            with self.assertRaises(ValueError):
+                list(admission_observations.placements([(visit, broken, 0)]))
+
     def test_rank_service_avoids_nested_double_counting_and_detects_eviction(self):
         def capture(calls, evictions):
             q = dict(operation='book-rank', toplevel=True, calls=calls, planning=1, execution=calls * 4,
@@ -68,6 +101,12 @@ class TestDemand(unittest.TestCase):
                         queries=[q, dict(q, toplevel=False), dict(q, operation=None)])
         result = parallel_service.rank_statements(capture(1, 0), capture(9, 0))
         self.assertEqual((result['calls'], result['execution'], result['planning']), (8, 32, 0))
+        self.assertEqual(parallel_service.price_rank_interval(capture(1, 0), capture(9, 0)), ('complete', result))
+        self.assertEqual(parallel_service.price_rank_interval(capture(1, 0), capture(9, 1)), ('evicted', None))
+        reset = capture(9, 1)
+        reset['info']['stats_reset'] = 2
+        with self.assertRaises(ValueError):
+            parallel_service.price_rank_interval(capture(1, 0), reset)
         for current in (capture(9, 1), capture(0, 0)):
             with self.assertRaises(ValueError):
                 parallel_service.rank_statements(capture(1, 0), current)
