@@ -76,16 +76,23 @@ does not predict whether later pages are affected. A failed page falls back to t
 ordinary receiver. Pausing drops the remainder and cancels ungranted page requests.
 Reopening always rereads the durable checkpoint.
 
-An eligible receiver reserves one local seat and can queue in the same fair order
-as individual home grants, without holding a connection. Pause and stop wait for
-already granted work. Urgent read demand still precedes grouped receiving.
+An eligible receiver can wait without a checkout even when every local seat is
+occupied. One offer per consumer waits in arrival order. Grant a local seat and
+shared pool turn together. Service admitted transport resumptions and urgent
+turns first, then alternate a prepared page with an ordinary home when both are
+waiting. A home with more batches yields at the next batch boundary. Recheck
+active homes and priority before the receiver runs. A refusal still uses its
+turn. After 100 ms of waiting, return the page to individual delivery and
+allow no new waits in this scan. The bound covers waiting for a grant only.
+Pause and stop cancel queued offers and wait for already granted work.
 Shared capture and checkpoint
 require at most two statements per page plus the participating pending probes and
 receiving commands. Every uncovered case keeps the cost of ordinary dispatch. The
 [relay order tests](../../test/relays-order.test.ts) include holes, competing grants,
 lost receiver acknowledgement, two independent consumers on the same 32 homes,
-a fully affected first page with a 320-home backlog, cancellation behind a busy grant
-and passive progress while a different scheduler holds the last available grant.
+a fully affected first page with a 320-home backlog, a 32-home acceptance followed
+by four refusals behind a saturated local grant, rediscovery of urgent work,
+cancellation and passive progress while a different scheduler holds the last grant.
 
 ## Consumer lag
 
