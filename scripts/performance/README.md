@@ -537,6 +537,12 @@ Read `visits.json` by zipping `fields` with each row. Rows are grouped by one-ba
 listener, including idle ones. Each reports row and data session counts. The harness
 publishes only after a clean group exit and verification of every private fragment's
 identity, row count and digest. Missing or partial traces fail attribution.
+An early or unsuccessful listener exit writes only `visits.json.failure` for this
+diagnostic. It records exit status and signal, then each listener’s last
+`stage/rows/opened/closed/bound` snapshot in ordinal order. A missing session ordinal
+or more than 256 backend leases or rank decisions within a visit fails the seal.
+The snapshots contain no worker logs. A simultaneous capacity failure remains a
+separate error.
 
 `grants` counts acquisitions by lane and stage, including returns. `refusals` counts
 failed scheduler attempts and pre-verification Normal capacity checks by lane, stage

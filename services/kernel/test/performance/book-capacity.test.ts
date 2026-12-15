@@ -42,6 +42,17 @@ async function readyListener(cli: Bun.Subprocess, out: string) {
   throw new Error('No listener ready, exit ' + cli.exitCode);
 }
 
+async function listenerStage(prefix: string, ordinal: number) {
+  const stage = await Bun.file(prefix + '.' + ordinal + '.stage')
+    .text()
+    .catch(() => '');
+  return /^(starting|serving|draining|telemetry|sealing|sealed)(\/\d{1,12}){3}\/(ok|session|backends|decisions)$/.test(
+    stage,
+  )
+    ? stage
+    : 'unavailable';
+}
+
 async function stopListener(cli: Bun.Subprocess, costs?: { prefix: string; count: number; destination: string }) {
   const early = cli.exitCode !== null || cli.signalCode !== null;
   if (!early) cli.kill('SIGTERM');
@@ -49,7 +60,14 @@ async function stopListener(cli: Bun.Subprocess, costs?: { prefix: string; count
   try {
     const status = await cli.exited;
     if (!costs) return;
-    if (early || status !== 0 || cli.signalCode !== null) throw new Error('Incomplete listener shutdown');
+    if (early || status !== 0 || cli.signalCode !== null) {
+      const stages = await Promise.all(
+        Array.from({ length: costs.count }, (_, i) => listenerStage(costs.prefix, i + 1)),
+      );
+      const detail = JSON.stringify({ early, status, signal: cli.signalCode, stages });
+      writeFileSync(costs.destination + '.failure', detail, { mode: 0o600 });
+      throw new Error('Incomplete listener shutdown ' + detail);
+    }
   } finally {
     clearTimeout(timeout);
   }
@@ -145,6 +163,7 @@ test.skipIf(!process.env.REZICS_CAPACITY_RATE)(
     const scratch = mkdtempSync(join(root, '.temp/book-schedule-'));
     let cli: Bun.Subprocess | undefined;
     let trace: Parameters<typeof stopListener>[1];
+    const seriesFailure: unknown[] = [];
     try {
       const supplied = Bun.file(join(import.meta.dir, 'issuer.k6.gz'));
       const installed = process.env.REZICS_CAPACITY_ISSUER ?? Bun.which('k6');
@@ -207,6 +226,7 @@ test.skipIf(!process.env.REZICS_CAPACITY_RATE)(
       if (costs) {
         trace = { prefix: join(scratch, 'costs'), count: listeners, destination: join(output, 'visits.json') };
         rmSync(trace.destination, { force: true });
+        rmSync(trace.destination + '.failure', { force: true });
       }
       if (extra) {
         const { writeMs, analyzeMs, stats } = extra;
@@ -294,9 +314,16 @@ test.skipIf(!process.env.REZICS_CAPACITY_RATE)(
         if (!result.correct) failures.push(index);
       }
       expect(failures).toEqual([]);
+    } catch (error) {
+      seriesFailure.push(error);
+      throw error;
     } finally {
       try {
         if (cli) await stopListener(cli, trace);
+      } catch (error) {
+        if (seriesFailure.length)
+          throw new AggregateError([...seriesFailure, error], 'Capacity series and listener shutdown both failed');
+        throw error;
       } finally {
         try {
           rmSync(scratch, { recursive: true, force: true });
@@ -416,6 +443,14 @@ for (const [count, policy] of [
         }
         const { combineCosts } = await import(costHost.href);
         const partial = join(scratch, 'partial.json');
+        // A complete seal never excuses an exit before the harness requested drain.
+        await expect(stopListener(cli, { ...trace, destination: partial })).rejects.toThrow(
+          /Incomplete listener shutdown .*"early":true.*"sealed\/\d+\/\d+\/\d+\/ok"/,
+        );
+        expect(await Bun.file(partial).exists()).toBe(false);
+        const stopped = await Bun.file(partial + '.failure').json();
+        expect(stopped).toMatchObject({ early: true, status: 0, signal: null });
+        expect(stopped.stages).toHaveLength(count);
         writeFileSync(trace.prefix + '.' + detail.listener, '');
         await expect(combineCosts(trace.prefix, count, partial)).rejects.toThrow('Incomplete listener costs');
         expect(await Bun.file(partial).exists()).toBe(false);

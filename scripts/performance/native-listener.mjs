@@ -17,20 +17,28 @@ const prefix = process.env.REZICS_CAPACITY_COST_FILE;
 const leases = new WeakMap();
 const sessions = new WeakMap();
 const backend = { opened: 0, closed: 0 };
-let overflow = false;
+let overflow;
 
-function append(sequence, value) {
-  if (sequence.length < 256 && value !== undefined) sequence.push(value);
-  else overflow = true;
+// Cleanup can inherit the request context after the response was recorded.
+// Its operations are outside the measured interval, including its bounds.
+function currentVisit() {
+  const row = visits.getStore();
+  return row?.closed ? undefined : row;
+}
+
+function append(sequence, value, field) {
+  if (value === undefined) overflow ??= 'session';
+  else if (sequence.length >= 256) overflow ??= field;
+  else sequence.push(value);
 }
 
 // Categorical events only. A collapsed seat may have no events. Keep the
 // sequence so a recovered attempt cannot be mistaken for a terminal refusal.
 function observeDiscoveryServing({ stage, result, rankRole }) {
-  const row = visits.getStore();
+  const row = currentVisit();
   if (!row) return;
   const event = [stage, rankRole, result].filter(Boolean).join('/');
-  append((row.decisions ??= []), event);
+  append((row.decisions ??= []), event, 'decisions');
 }
 
 function rankVisit(request) {
@@ -52,13 +60,14 @@ function attach(pool, listener, record) {
   // stack. Capture its owner before enqueue, including Pool.query callbacks.
   const connect = pool.connect.bind(pool);
   pool.connect = function (callback) {
-    const row = visits.getStore();
+    const row = currentVisit();
     if (!row) return connect(callback);
     const acquired = (client) => {
+      if (row.closed) return client;
       leases.set(client, row);
       row.active++;
       row.data -= performance.now();
-      append(row.backends, sessions.get(client));
+      append(row.backends, sessions.get(client), 'backends');
       return client;
     };
     if (!callback) return connect().then(acquired);
@@ -71,6 +80,7 @@ function attach(pool, listener, record) {
     const owner = leases.get(client);
     if (!owner) return;
     leases.delete(client);
+    if (owner.closed) return;
     owner.active--;
     owner.data += performance.now();
   });
@@ -79,10 +89,11 @@ function attach(pool, listener, record) {
     sessions.set(client, backend.opened++ * workers + listener);
     const query = client.query;
     client.query = function (...args) {
-      const row = visits.getStore();
+      const row = currentVisit();
       if (!row) return Reflect.apply(query, this, args);
       const end = row.intervals.begin(performance.now());
       const settle = (error) => {
+        if (row.closed) return;
         end(performance.now());
         if (error?.code === '40001') row.retries++;
         if (error?.code === '40P01') row.deadlocks++;
@@ -120,6 +131,7 @@ function attach(pool, listener, record) {
             : 'other';
     const row = {
       kind,
+      closed: false,
       grants: {},
       refusals: {},
       at: Date.now(),
@@ -151,6 +163,7 @@ function attach(pool, listener, record) {
         return response;
       } finally {
         const end = performance.now();
+        row.closed = true;
         row.intervals.close(end);
         // Clip unfinished leases at return, like unfinished queries.
         row.data += row.active * end;
@@ -164,7 +177,7 @@ function attach(pool, listener, record) {
 // A writer can be rejected before requesting a permit. Keep the terminal
 // HTTP decision distinct from scheduler failures a caller might recover.
 channel('rezics.http.admission.rejection').subscribe(({ lane, stage, reason }) => {
-  const row = visits.getStore();
+  const row = currentVisit();
   if (row) row.rejection = [lane, stage, reason].join('/');
 });
 
@@ -181,30 +194,32 @@ Admission.prototype.requireNormalCapacity = function (context) {
   try {
     return check.call(this, context);
   } catch (error) {
-    const row = visits.getStore();
+    const row = currentVisit();
     if (row) refused(row, error, 'normal', 'capacity_check');
     throw error;
   }
 };
 const acquire = Admission.prototype.acquire;
 Admission.prototype.acquire = function (lane, context, stage) {
-  const row = visits.getStore();
+  const row = currentVisit();
   if (!row) return acquire.call(this, lane, context, stage);
   const start = performance.now();
   return acquire.call(this, lane, context, stage).then(
     (release) => {
+      if (row.closed) return release;
       const held = performance.now();
       count(row.grants, lane + '/' + stage);
       if (lane === 'reserved') return release;
       row.queued += held - start;
       let active = true;
       return () => {
-        if (active) row[lane] += performance.now() - held;
+        if (active && !row.closed) row[lane] += performance.now() - held;
         active = false;
         release();
       };
     },
     (error) => {
+      if (row.closed) throw error;
       refused(row, error, lane, stage);
       if (lane !== 'reserved') row.queued += performance.now() - start;
       throw error;
@@ -244,6 +259,12 @@ export async function serve(plan, listener, signal, ready) {
   const hash = createHash('sha256');
   const fd = openSync(path, 'wx', 0o600);
   let rows = 0;
+  // Never copy worker stderr. Keep bounded progress even for a failed seal.
+  function stage(name) {
+    writeFileSync(path + '.stage', [name, rows, backend.opened, backend.closed, overflow ?? 'ok'].join('/'), {
+      mode: 0o600,
+    });
+  }
   let buffer = '';
   const flush = () => {
     hash.update(buffer);
@@ -280,6 +301,7 @@ export async function serve(plan, listener, signal, ready) {
     if (buffer.length >= 256 * 1024) flush();
   }
   try {
+    stage('starting');
     const config = readConfig(process.env);
     const stop = await startKernelTelemetry();
     try {
@@ -294,14 +316,18 @@ export async function serve(plan, listener, signal, ready) {
       try {
         await server;
         if (signal.aborted) throw new Error('Stopped before listener readiness');
+        stage('serving');
         ready(server.url.href);
         await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }));
+        stage('draining');
       } finally {
         await server.stop();
       }
+      stage('telemetry');
     } finally {
       await stop?.();
     }
+    stage('sealing');
     if (overflow) throw new Error('Capacity listener exceeded attribution bounds');
     flush();
   } finally {
@@ -319,4 +345,5 @@ export async function serve(plan, listener, signal, ready) {
     }),
     { mode: 0o600, flag: 'wx' },
   );
+  stage('sealed');
 }
