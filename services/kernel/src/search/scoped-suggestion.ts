@@ -85,7 +85,7 @@ export async function executeScopedSuggestions(options: {
   const check = async (hits: readonly NativeSearchHit[]): Promise<ReadonlyMap<NativeSearchHit, IndexedSubject>> => {
     const { passed, relationRejected, textRejected } = await options.readSource(() =>
       checkHits(options.source, hits, clauses, {
-        ...(options.preparedScope ? {} : { filter: options.filter, relationProperties }),
+        ...(options.preparedScope ? {} : { filter: options.filter, relationProperties, bookPrefix: true as const }),
         candidateTermsDeadline: options.deadline,
         currentText: options.currentText,
       }),

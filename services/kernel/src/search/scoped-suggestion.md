@@ -21,6 +21,14 @@ Collection scope evaluation determine how many more candidates the request needs
 the reader checks all examined candidates again, including earlier exclusions, and checks each displayed
 projection. The closing physical and Source checks must still agree with the original receipt.
 
+A positive Book filter with one direct keyword may read the current names, language and word counts of a
+whole prefix window in one native candidate batch. The same rule applies to a prefix opened for empty-result
+recovery. An independent keyword page still checks every eligible Book, including a Book whose scalar predicate
+fails. Even a definitive live rejection prevents certification of this prefix. After the keyword observation,
+the original home epoch, position and Subject anchors must agree. Revalidate the live witnesses and repeat
+the checks at the normal disclosure boundary. Each prefix retains its own evidence and the original deadline.
+Mixed types, unsupported filters and incomplete native projections keep full Subject reads.
+
 When the original published window cannot be opened, the retained consumer owns capture, query, consumption
 and FINAL with one native page allowance. Its PIT can attach to compatible published coverage. Existing
 preparations keep their own locators, locks, progress and recovery. Each mode evaluates the complete authored
@@ -53,6 +61,8 @@ tie-breaker.
   refill protocol is introduced.
 - **Growth check:** `test/search/scoped-suggestion.test.ts` checks that a denied first batch is consumed and refilled
   before a later permitted prefix match is returned, and that an authority change during summary hydration restarts
-  without disclosure. Its raw-candidate assertions enforce the `6s+3` bound as `s` changes.
+  without disclosure. Its raw-candidate assertions enforce the `6s+3` bound as `s` changes. The 17-home Book
+  case requires two independent batches and denies a changed or unproven tag, word count, home or witness
+  after hydration, including a change outside the eight returned rows.
   `apps/web/tests/search-scoped-suggestions.test.tsx` checks the BFF fields, cookie session transport, no-store
   response and explicit refusal of a missing or unsupported scope.
