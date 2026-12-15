@@ -77,27 +77,32 @@ test('eight pending custody homes release ordinary effects and a late owner reop
     expect(existing.rowCount).toBe(1);
     const deletion = await f.tombstone(former);
     const account = [route, former.accountId];
-    const workflow = await until('active local work', async () => {
-      const { rows } = await f.db.admin.query<{ workflow_id: string }>(
-        `SELECT p.workflow_id FROM semantic.erasure_progress p
+    // Keep the observed owner stable for both claims without holding up the
+    // next page or releasing the earlier grant lock after this observation.
+    await holder.query('SAVEPOINT observed_owner');
+    const observed = await until('active local work', async () => {
+      const { rows } = await holder.query<{ workflow_id: string; at: string }>(
+        `SELECT p.workflow_id,p.at::text FROM semantic.erasure_progress p
          JOIN dbos.workflow_status w ON w.workflow_uuid=p.workflow_id
          WHERE p.route=$1 AND p.account_id=$2 AND p.state='local'
            AND w.name='semantic.erasure.local' AND w.queue_name='effects'
-           AND w.queue_partition_key=$3 AND w.status='PENDING'`,
+           AND w.queue_partition_key=$3 AND w.status='PENDING' FOR SHARE OF p SKIP LOCKED`,
         [...account, `semantic_erasure_local:${partition}:work`],
       );
-      return rows[0]?.workflow_id;
+      return rows[0];
     });
+    const workflow = erasureWorkId(former.accountId, observed.at, 0);
     // A different claimant cannot convert the same pending signal into another local pass.
-    expect(await readSemanticErasureCustody(f.db.pool, former.accountId, workflow + ':other')).toEqual({
+    expect(await readSemanticErasureCustody(f.db.pool, former.accountId, observed.workflow_id + ':other')).toEqual({
       state: 'pending',
       reason: 'local-cleanup',
     });
-    expect(await readSemanticErasureCustody(f.db.pool, former.accountId, workflow)).toEqual({
+    expect(await readSemanticErasureCustody(f.db.pool, former.accountId, observed.workflow_id)).toEqual({
       state: 'pending',
       reason: 'local-cleanup',
       resumeLocal: true,
     });
+    await holder.query('ROLLBACK TO SAVEPOINT observed_owner');
     const first = await until('committed initial custody handoff', async () => {
       const [owner] = await pendingCustodyOwners(f.db.admin, [former.accountId]);
       if (owner?.delayed) return owner;
@@ -178,27 +183,72 @@ test('eight pending custody homes release ordinary effects and a late owner reop
       );
       return rows[0];
     });
+    // A replayed wake must not authorize the right counter with the wrong schedule.
+    expect(
+      await readSemanticErasureCustody(
+        f.db.pool,
+        former.accountId,
+        erasureWorkId(former.accountId, first.at, first.turn, 'ready'),
+      ),
+    ).toEqual({ state: 'pending', reason: 'local-cleanup' });
+    // A legitimate replay can now span several turns. Follow only the exact
+    // successful chain from the observed delayed owner, eight turns at a time.
+    let next = first.turn;
+    let resumed = false,
+      complete = false;
     await until('resumed local page and subsequent custody on the exact account and time', async () => {
       const [owner] = await pendingCustodyOwners(f.db.admin, [former.accountId]);
-      if (!owner || owner.root_id !== workflow || owner.turn < first.turn) return;
-      const candidates = [owner.owner];
-      if (owner.turn > first.turn) candidates.push(erasureWorkId(former.accountId, owner.at, owner.turn - 1));
-      const { rows } = await f.db.admin.query(
-        `SELECT 1 FROM dbos.operation_outputs cue
-         WHERE cue.workflow_uuid=ANY($1::text[]) AND cue.function_name='semantic.erasure.custody.step'
-           AND cue.error IS NULL AND cue.output::jsonb->'json'->>'resumeLocal'='true'
-           AND EXISTS (SELECT FROM dbos.operation_outputs local_page
-             WHERE local_page.workflow_uuid=cue.workflow_uuid AND local_page.function_id>cue.function_id
-               AND local_page.function_name='semantic.erasure.local.step' AND local_page.error IS NULL
-               AND local_page.output::jsonb->'json'->>'localComplete'='true'
-               AND EXISTS (SELECT FROM dbos.operation_outputs settled
-                 WHERE settled.workflow_uuid=cue.workflow_uuid AND settled.function_id>local_page.function_id
-                   AND settled.function_name='semantic.erasure.custody.step' AND settled.error IS NULL
-                   AND settled.output::jsonb->'json'->>'reason' IN ('source-progress','producer-contract-unavailable')))
-         LIMIT 1`,
-        [candidates],
+      if (!owner || owner.root_id !== workflow || owner.turn <= next) return;
+      const through = Math.min(owner.turn - 1, next + 7);
+      const ids: string[] = [];
+      for (let turn = next; turn <= through; turn++) {
+        ids.push(
+          erasureWorkId(former.accountId, owner.at, turn),
+          erasureWorkId(former.accountId, owner.at, turn, 'ready'),
+        );
+      }
+      const { rows } = await f.db.admin.query<{
+        workflow_uuid: string;
+        function_name: string;
+        result: { state?: string; reason?: string; resumeLocal?: boolean; localComplete?: boolean } | null;
+      }>(
+        `SELECT w.workflow_uuid,o.function_name,CASE WHEN o.function_name<>'semantic.erasure.custody.defer' THEN o.output::jsonb->'json' END AS result
+          FROM unnest($1::text[]) WITH ORDINALITY i(id,n)
+          JOIN dbos.workflow_status w ON w.workflow_uuid=i.id
+          JOIN dbos.operation_outputs o ON o.workflow_uuid=w.workflow_uuid
+          WHERE w.status='SUCCESS' AND w.name='semantic.erasure.local'
+            AND w.queue_partition_key=$2 AND w.queue_name='effects' AND o.error IS NULL
+            AND o.function_name IN ('semantic.erasure.custody.step','semantic.erasure.local.step','semantic.erasure.custody.defer')
+          ORDER BY i.n,o.function_id`,
+        [ids, first.queue_partition_key],
       );
-      return rows[0];
+      while (next <= through) {
+        const delayed = erasureWorkId(former.accountId, owner.at, next);
+        const ready = erasureWorkId(former.accountId, owner.at, next, 'ready');
+        const paid = rows.filter((r) => r.workflow_uuid === ready || r.workflow_uuid === delayed);
+        if (!paid.length) return;
+        expect(new Set(paid.map((r) => r.workflow_uuid)).size).toBe(1);
+        if (next === first.turn) expect(paid[0]!.workflow_uuid).toBe(first.owner);
+        expect(paid.at(-1)?.function_name).toBe('semantic.erasure.custody.defer');
+        const pages = paid.filter(
+          (r) => r.function_name === 'semantic.erasure.local.step' || r.result?.reason === 'source-progress',
+        );
+        expect(pages.length).toBeLessThanOrEqual(8);
+        expect(paid.length).toBeLessThanOrEqual(17);
+        for (const { function_name, result } of paid) {
+          if (function_name === 'semantic.erasure.custody.step' && result?.state === 'pending') {
+            if (result.resumeLocal === true) {
+              resumed = true;
+              complete = false;
+            }
+            if (complete && (result.reason === 'source-progress' || result.reason === 'producer-contract-unavailable'))
+              return true;
+          }
+          if (resumed && function_name === 'semantic.erasure.local.step' && result?.localComplete === true)
+            complete = true;
+        }
+        next++;
+      }
     });
     for (const other of others) await f.tombstone(other);
     await until(

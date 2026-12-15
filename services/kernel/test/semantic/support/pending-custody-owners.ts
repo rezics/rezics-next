@@ -28,11 +28,23 @@ export async function pendingCustodyOwners(db: AccountErasureFixture['db']['admi
        JOIN semantic.erasure_fence f ON (f.route,f.account_id,f.at)=(p.route,p.account_id,p.at)
        JOIN dbos.workflow_status r ON r.workflow_uuid='semantic:erasure:'||p.account_id::text||':'||p.at::text
        JOIN dbos.workflow_status w ON w.workflow_uuid=p.workflow_id
+       CROSS JOIN LATERAL (SELECT substring(p.workflow_id FROM ':custody:([1-9][0-9]{0,15})$')::bigint - 1 AS previous) n
       WHERE e.version=1 AND e.completed_at IS NULL AND p.state='pending-shared-custody' AND p.partition_no=4096
         AND r.name='semantic.erasure.local' AND r.queue_name='effects' AND r.queue_partition_key=w.queue_partition_key
         AND w.status IN ('PENDING','DELAYED') AND w.completed_at IS NULL
         AND w.workflow_deadline_epoch_ms IS NULL AND w.workflow_timeout_ms IS NULL
-        AND EXISTS(SELECT FROM dbos.operation_outputs o WHERE o.workflow_uuid=r.workflow_uuid
+        AND EXISTS(SELECT FROM dbos.workflow_status prior JOIN dbos.operation_outputs o USING(workflow_uuid)
+            WHERE prior.workflow_uuid=ANY(
+              CASE WHEN w.status='PENDING' THEN ARRAY[w.workflow_uuid]
+                   WHEN n.previous=0 THEN ARRAY[r.workflow_uuid]
+                   WHEN n.previous>0 THEN ARRAY[r.workflow_uuid||':ready:'||n.previous,
+                                                 r.workflow_uuid||':custody:'||n.previous]
+              END)
+              AND prior.name=w.name AND prior.queue_name=w.queue_name AND prior.queue_partition_key=w.queue_partition_key
+              AND (w.status='PENDING' OR (prior.status='SUCCESS' AND EXISTS (
+                 SELECT FROM dbos.operation_outputs posted WHERE posted.workflow_uuid=prior.workflow_uuid
+                   AND posted.function_id>o.function_id AND posted.error IS NULL
+                   AND posted.function_name='semantic.erasure.custody.defer')))
               AND o.function_name='semantic.erasure.custody.step' AND o.error IS NULL
               AND o.output::jsonb->'json'->>'state'='pending'
               AND o.output::jsonb->'json'->>'reason' IN ('source-progress','producer-contract-unavailable'))`,

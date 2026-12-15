@@ -16,7 +16,12 @@ const basis = {
 
 /** A committed successor and its wake are one account-home decision. Redelivery
  * of a wake always targets the current owner, including after DBOS retention. */
-async function locateWork(pool: WorkContext['pool'], accountId: string, parent?: string) {
+async function locateWork(
+  pool: WorkContext['pool'],
+  accountId: string,
+  parent?: string,
+  schedule: 'ready' | 'custody' = 'custody',
+) {
   const route = routeOf(accountId)!;
   return (
     await runCommand(pool, { partition: partitionOf(route), basis }, async (tx) => {
@@ -35,13 +40,13 @@ async function locateWork(pool: WorkContext['pool'], accountId: string, parent?:
       if (turn === undefined) throw new TypeError('Invalid Semantic erasure work owner');
       if (parent !== undefined) {
         const previous = erasureWorkTurn(accountId, at, parent);
-        if (owner === null || previous === undefined || previous > turn)
+        if (owner === null || previous === undefined || previous > turn || (previous === turn && parent !== owner))
           throw new TypeError('Invalid Semantic custody predecessor');
         // A lost reply or replay of an older step cannot supersede the committed tail.
         if (previous < turn) return noEffect({ workflowID: owner, turn });
       } else if (owner !== null) return noEffect({ workflowID: owner, turn });
       const next = parent === undefined ? 0 : turn + 1;
-      const workflowID = erasureWorkId(accountId, at, next);
+      const workflowID = erasureWorkId(accountId, at, next, schedule);
       const update = await tx.query(
         `UPDATE semantic.erasure_progress SET workflow_id=$3
        WHERE route=$1 AND account_id=$2 AND workflow_id IS NOT DISTINCT FROM $4`,
@@ -78,9 +83,9 @@ export function registerSemanticErasureWork({ pool, client }: WorkContext) {
     },
   );
   const defer = DBOS.registerStep(
-    async (accountId: string) => {
+    async (accountId: string, schedule: 'ready' | 'custody' = 'custody') => {
       if (!DBOS.workflowID) throw new TypeError('Missing Semantic custody predecessor');
-      await locateWork(pool, accountId, DBOS.workflowID);
+      await locateWork(pool, accountId, DBOS.workflowID, schedule);
     },
     { name: 'semantic.erasure.custody.defer', ...retry },
   );
@@ -88,13 +93,32 @@ export function registerSemanticErasureWork({ pool, client }: WorkContext) {
     async ({ accountId }: { accountId: string }) => {
       // A successor starts by checking the exact recorded owner and custody.
       // Only an authenticated rewind can reopen its local page loop.
-      let local = !DBOS.workflowID?.includes(':custody:');
+      let local = !DBOS.workflowID?.includes(':custody:') && !DBOS.workflowID?.includes(':ready:');
+      // Charge even a terminal local page. Reopening a local pass cannot
+      // reset the budget, and a pending producer releases this seat sooner.
+      const activePages = 8;
+      let remaining = activePages;
+      const yieldActive = async () => {
+        if (--remaining > 0) return false;
+        remaining = activePages;
+        // On replay an older receipt at this ordinal must run in its original order.
+        if (!(await DBOS.patch('semantic-erasure-active-turn'))) return false;
+        await defer(accountId, 'ready');
+        return true;
+      };
       for (;;) {
-        while (local) local = !(await step(accountId)).localComplete;
+        while (local) {
+          local = !(await step(accountId)).localComplete;
+          if (await yieldActive()) return;
+        }
         const observation = await custody(accountId);
         if (observation.state !== 'pending') return;
         local = observation.reason === 'local-cleanup' && observation.resumeLocal === true;
-        if (local || observation.reason === 'source-progress') continue;
+        if (local) continue;
+        if (observation.reason === 'source-progress') {
+          if (await yieldActive()) return;
+          continue;
+        }
         // Replay consumes any sleep already persisted at this operation ordinal.
         // A fresh wait records a durable delayed handoff and releases this seat.
         if (await DBOS.patch('semantic-erasure-custody-due')) {
@@ -116,7 +140,7 @@ export function registerSemanticErasureWork({ pool, client }: WorkContext) {
         workflowID: owner.workflowID,
         workflowIDReusePolicy: 'return-existing',
         queuePartitionKey: semanticErasureWorkKey(routeOf(accountId)!),
-        ...(owner.turn > 0 && { delaySeconds: custodyDelaySeconds }),
+        ...(owner.turn > 0 && owner.workflowID.includes(':custody:') && { delaySeconds: custodyDelaySeconds }),
       },
       { accountId },
     );

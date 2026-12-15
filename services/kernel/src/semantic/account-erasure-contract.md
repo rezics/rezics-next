@@ -447,14 +447,25 @@ Context role delivery can enroll a former owner after a home has closed. The loc
 `com.rezics.access.context-role-delivery-advanced.v1` as well as direct grant changes. It uses the
 enrollment's native position and the same late inbox and custody checks when Access retries delivery.
 
-The first work ID binds the account and T. While Source makes progress the same owner continues. When
-waiting for a producer, a single account-home command compares and advances `workflow_id` to the next
-`:custody:<turn>` under the same ID prefix and emits a durable scheduling event. The parent releases its
-effects worker. Execution of the new turn is delayed sixty seconds on the same local work key. Replays of
-a completed handoff cannot advance a second time. Every short wake rereads the current owner and uses
-`return-existing`, so a retry preserves the scheduled time even after earlier workflow records expire.
-DBOS consumes a sleep already persisted by an earlier workflow version before its first fresh handoff.
-A successful parent or delayed successor proves neither external receipt nor participant completion.
+The first work ID binds the account and T. A new turn spends at most eight page credits. Every local
+step costs one, including a terminal page. A custody call reporting `source-progress` also costs one.
+A rewind may resume local work but cannot replenish the budget. The owner posts `:ready:<turn>` at the
+limit or `:custody:<turn>` on a producer wait. Ready work goes to the back of the same home queue and
+producer waits become due after sixty seconds. Neither holds an effects worker while waiting.
+
+An account-home command compares the exact predecessor, advances `workflow_id` and emits a scheduling
+event. Replays cannot advance the same handoff twice or swap schedules at a given turn. A short wake
+rereads that owner and uses `return-existing`. Any existing due time survives redelivery. Each successor
+rechecks custody before its first local step. DBOS consumes any earlier saved step or sleep in order
+before the first fresh handoff. Dispatch, delay and workflow success never prove participant completion.
+
+Charge up to eight additional custody calls per turn. Each either authorizes a local page or ends that
+turn. With one patch and one post, that is at most 18 operation outputs plus status, input and output
+inside Work's 64-operation and 139-execution-row budgets. The page limits above still apply separately.
+A fault-free protocol 1 walk of 4,096 empty homes at ten per page spends 410 local steps and 51 ready
+handoffs before any further Source work. Every handoff costs one account command, one scheduled event,
+its short effect and owner lookup, one successor admission and its receipts. Add producer waits, retries,
+nonempty pages and reopened homes separately. No queue seat, polling interval or creation command changes.
 
 The available local exports remain `readSemanticErasure` and `stepSemanticErasure`; neither certifies historical
 role coverage or receiving minimization. The adopted Accounts receiving boundary is
