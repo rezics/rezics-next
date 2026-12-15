@@ -341,3 +341,36 @@ In the separate sealTrialC counterfactual the native command at widths four
 and eight completed 124.24 and 167.08/s with 19.91 and 26.50 CPU ms per
 commit. The sparse image completed 202.72 and 301.00/s. The test excludes
 publication. It cannot account for a 49.73/s mixed write plateau on A.
+
+### Costs after ordering the destination
+
+Pool both 30 s offers at 105/s on B within each series. Include the final
+drain and charge all attempts to durable originals. Both runs started with
+65/s, used two listeners, 16 HTTP sessions, ten worker sessions, durable
+PostgreSQL and statement accounting. Both physical indexes covered every
+commit within 15 s in these arms.
+
+| Series | Committed / timely | Links / Page originals per commit | Links / Page conflicts per 1,000 commits | All worker conflicts per 1,000 | Worker SQL calls / CPU ms per commit |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| pointBillB | 4,236 / 4,196 | 1.353 / 0.708 | 228 / 80 | 621 | 86.39 / 13.20 |
+| destBillB | 4,486 / 4,452 | 1.343 / 0.583 | 216 / 65 | 626 | 75.72 / 11.53 |
+
+The second series still needed 116.70 active grant ms per commit in the
+last of these arms. The total worker conflict rate barely moved. The
+individual 105/s offers even reversed order by timely receipts. Count
+the smaller number of Page writes as a useful observation. Do not assume
+it accounts for the change in total calls, including polling. The first
+65/s arm of destBillB had one sequential scan of 542 Subject rows. The
+three later arms had none. Discovery copies had none in all four.
+
+For the [checkpoint](../../../services/kernel/src/events/advance-scheduled-checkpoints.sql),
+use one parameter row for all the consumers held at a home. The old
+statement kept planning the array expansion on every turn. On C, alternate
+old, new, new, old on the same four real marker positions. Roll back to a
+savepoint after each call. At one consumer the two pairs of median times
+were 0.742 / 0.347 and 0.729 / 0.338 ms. At eight consumers they were
+1.258 / 0.847 and 1.218 / 0.837 ms. In each 270-call sequence the new
+statement used five custom plans and the old one used 270. Keep normal
+planner selection, row locks and the same compare-and-set. At two such
+calls per creation the saving at 100/s is about 80 ms of occupied service
+per second. It cannot explain the remaining creation deficit.
