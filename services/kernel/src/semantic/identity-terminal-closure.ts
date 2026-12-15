@@ -109,7 +109,7 @@ async function directory(
        FROM semantic.identity_epoch_group g
        JOIN semantic.identity_epoch_original o USING(partition_no,terminal,generation)
        JOIN semantic.identity_epoch_native_commit n ON n.partition_no=o.partition_no
-         AND n.transaction_id=o.closure_registration_transaction AND n.xmin::text=o.closure_registration_xid
+         AND n.transaction_id=o.closure_registration_transaction AND n.xmin::text=o.closure_registration_xid AND n.purpose='bootstrap'
        JOIN core.partition p ON p.partition_no=n.partition_no AND p.epoch=n.epoch
          AND p.position>=n.position AND p.write_state='active' AND p.epoch=g.owner_epoch
        WHERE g.partition_no=$1 AND g.terminal=$2 AND o.original=$3 AND o.closure_enrollment=$4`,
@@ -289,9 +289,19 @@ async function holdSuccessor(pool: Pool, original: Source): Promise<Source | nul
           successor.terminal,
           1,
         );
+        // Parent acceptance and this receiving commit can race. Leave the
+        // existing home repair cursor armed even if this reply never arrives.
         await tx.query(
-          `UPDATE semantic.identity_epoch_mapping SET closure_successor_ticket=$3,closure_ticket_reservation=$4,closure_successor_original=$5
-        WHERE route=$1 AND original=$2`,
+          `WITH held AS (
+            UPDATE semantic.identity_epoch_mapping SET closure_successor_ticket=$3,closure_ticket_reservation=$4,closure_successor_original=$5
+            WHERE route=$1 AND original=$2 RETURNING route,owner_epoch
+          )
+          INSERT INTO semantic.identity_epoch_bootstrap_home AS h
+            (partition_no,phase,after_route,after_original,after_member,owner_epoch)
+          SELECT route/16,'subjects',(route/16)*16-1,'00000000-0000-0000-0000-000000000000',
+                 '00000000-0000-0000-0000-000000000000',owner_epoch FROM held
+          ON CONFLICT (partition_no) DO UPDATE SET needs_work=true,sealed_generation=NULL,
+             sealed_transaction_id=NULL,sealed_epoch=NULL,sealed_position=NULL WHERE NOT h.needs_work`,
           [successor.route, successor.original, original.closure_enrollment, allocation, original.original],
         );
       }
@@ -464,7 +474,7 @@ async function committedInstall(pool: Pool, original: string, enrollment: string
         await tx.query(
           `SELECT m.*,n.epoch AS install_epoch,n.position AS install_position
      FROM semantic.identity_epoch_mapping m JOIN semantic.identity_epoch_native_commit n
-       ON n.partition_no=m.route/16 AND n.transaction_id=m.closure_install_transaction AND n.xmin::text=m.closure_install_xid
+       ON n.partition_no=m.route/16 AND n.transaction_id=m.closure_install_transaction AND n.xmin::text=m.closure_install_xid AND n.purpose='bootstrap'
      JOIN core.partition p ON p.partition_no=n.partition_no AND p.epoch=n.epoch AND p.position>=n.position AND p.write_state='active'
      WHERE m.route=$1 AND m.original=$2 AND m.closure_enrollment=$3 AND m.closure_state IN ('installed','active')`,
           [key(original), original, enrollment],
@@ -487,6 +497,7 @@ async function promote(pool: Pool, installed: Source, entry: Directory): Promise
       !group ||
       group.closure_state !== 'open' ||
       group.pending_job ||
+      group.owner_epoch !== entry.owner_epoch ||
       group.generation !== entry.generation ||
       group.closure_incarnation !== entry.closure_incarnation
     )
@@ -496,7 +507,8 @@ async function promote(pool: Pool, installed: Source, entry: Directory): Promise
         await tx.query(
           `UPDATE semantic.identity_epoch_original SET closure_state='installed',closure_install_transaction=$5
       WHERE partition_no=$1 AND generation=$2 AND original=$3 AND closure_enrollment=$4
-        AND closure_state IN ('preparing','installed') AND closure_registration_transaction=$6
+        AND ((closure_state='preparing' AND closure_install_transaction IS NULL) OR (closure_state='installed' AND closure_install_transaction=$5))
+        AND closure_registration_transaction=$6
         AND closure_export_transaction=$7 AND closure_source_epoch=$8 AND closure_source_revision=$9 RETURNING original`,
           [
             entry.partition_no,
@@ -522,7 +534,7 @@ async function acknowledge(pool: Pool, original: Source, entry: Directory): Prom
       const current = await source(tx, original.original);
       if (
         !current ||
-        current.closure_state === 'withdrawn' ||
+        !current.present ||
         current.closure_enrollment !== entry.closure_enrollment ||
         current.closure_install_transaction !== entry.closure_install_transaction ||
         entry.closure_state !== 'installed' ||
@@ -530,16 +542,21 @@ async function acknowledge(pool: Pool, original: Source, entry: Directory): Prom
         current.revision !== entry.closure_source_revision ||
         current.closure_generation !== entry.generation ||
         current.closure_incarnation !== entry.closure_incarnation ||
-        current.closure_registration_transaction !== entry.closure_registration_transaction
+        current.closure_registration_transaction !== entry.closure_registration_transaction ||
+        current.closure_export_transaction !== entry.closure_export_transaction ||
+        current.owner_epoch !== entry.closure_source_epoch ||
+        current.closure_immediate !== (current.immediate ?? current.original)
       )
         return false;
+      if (current.closure_state === 'active') return !!current.closure_ack_transaction;
+      if (current.closure_state !== 'installed') return false;
       const { transactionId } = currentCommand(tx);
       await tx.query(
-        `UPDATE semantic.identity_epoch_mapping SET closure_state='active',closure_ack_transaction=$3,closure_ack_xid=pg_current_xact_id()::xid::text,closure_source_reservation=NULL
+        `UPDATE semantic.identity_epoch_mapping SET closure_state='active',closure_ack_transaction=$3,closure_ack_xid=pg_current_xact_id()::xid::text
       WHERE route=$1 AND original=$2`,
         [current.route, current.original, transactionId],
       );
-      if (current.closure_source_reservation) await releaseCopies(tx, current.closure_source_reservation, 1);
+      // Keep the Source reservation until its directory release is proven.
       // ACK exactly h. A later independent dirty head is never consumed here.
       await tx.query(
         `UPDATE semantic.identity_epoch_dirty SET captured_revision=$3
@@ -553,16 +570,23 @@ async function acknowledge(pool: Pool, original: Source, entry: Directory): Prom
 
 async function releaseSuccessor(pool: Pool, original: Source): Promise<void> {
   if (original.closure_immediate === original.original) return;
-  await native(pool, home(original.closure_immediate), async (tx) => {
-    const held = await source(tx, original.closure_immediate);
+  await releaseTicket(pool, original.closure_immediate, original.original, original.closure_enrollment);
+}
+
+async function releaseTicket(pool: Pool, successor: string, parent: string, enrollment: string) {
+  await native(pool, home(successor), async (tx) => {
+    const held = await source(tx, successor);
+    if (!held || held.closure_successor_ticket !== enrollment || held.closure_successor_original !== parent)
+      return null;
+    if (held.actual_epoch !== held.owner_epoch || !held.closure_ticket_reservation) throw unavailable();
     const released = await tx.query(
       `UPDATE semantic.identity_epoch_mapping SET closure_successor_ticket=NULL,closure_ticket_reservation=NULL,closure_successor_original=NULL
       WHERE route=$1 AND original=$2 AND closure_successor_ticket=$3 AND closure_successor_original=$4
       RETURNING closure_export_transaction`,
-      [key(original.closure_immediate), original.closure_immediate, original.closure_enrollment, original.original],
+      [key(successor), successor, enrollment, parent],
     );
-    if (released.rowCount && held?.closure_ticket_reservation)
-      await releaseCopies(tx, held.closure_ticket_reservation, 1);
+    if (released.rowCount !== 1) throw unavailable();
+    await releaseCopies(tx, held.closure_ticket_reservation, 1);
     return null;
   });
 }
@@ -594,6 +618,14 @@ export async function stepIdentityTerminalClosure(
     if (row.closure_complete) continue;
     const original = await exportSource(pool, exported, row, work);
     if (!original) continue;
+    if (original.closure_state === 'installed') {
+      // Registration already owns this fill and released its successor. A
+      // lost install reply must resume promotion on that exact registration
+      // without taking another successor ticket or replaying the export.
+      const entry = await directory(pool, original.terminal, original.original, original.closure_enrollment);
+      if (entry) await finishInstall(pool, exported, original, entry);
+      continue;
+    }
     if (original.closure_state === 'active') {
       const current = await directory(pool, original.terminal, original.original, original.closure_enrollment);
       if (
@@ -601,8 +633,7 @@ export async function stepIdentityTerminalClosure(
         current.closure_state === 'installed' &&
         current.closure_install_transaction === original.closure_install_transaction
       ) {
-        await finalizeDirectory(pool, current);
-        await finishSourceRow(pool, exported, row.original, current.closure_enrollment);
+        await finishSourceRow(pool, exported, current);
       }
       continue;
     }
@@ -632,7 +663,10 @@ export async function stepIdentityTerminalClosure(
         );
         return true;
       });
-      if (!bound.value) continue;
+      if (!bound.value) {
+        await resolveSuccessorTicket(pool, original.closure_immediate, original.original, original.closure_enrollment);
+        continue;
+      }
     }
     const entry = await register(pool, exported, original, successor);
     if (!entry) continue;
@@ -640,12 +674,7 @@ export async function stepIdentityTerminalClosure(
     // released. A later close includes even this still-preparing directory row.
     await releaseSuccessor(pool, original);
     if (!(await install(pool, original, entry))) continue;
-    const installed = await committedInstall(pool, row.original, original.closure_enrollment);
-    if (!installed) continue;
-    const promoted = await promote(pool, installed, entry);
-    if (!promoted || !(await acknowledge(pool, original, promoted))) continue;
-    await finalizeDirectory(pool, promoted);
-    await finishSourceRow(pool, exported, row.original, promoted.closure_enrollment);
+    await finishInstall(pool, exported, original, entry);
   }
   return withReadTransaction(
     pool,
@@ -660,55 +689,128 @@ export async function stepIdentityTerminalClosure(
   );
 }
 
-async function finishSourceRow(pool: Pool, exported: IdentityNativeReceipt, original: string, enrollment: string) {
+async function finishInstall(pool: Pool, exported: IdentityNativeReceipt, original: Source, entry: Directory) {
+  const installed = await committedInstall(pool, original.original, original.closure_enrollment);
+  if (
+    !installed ||
+    !entry.present ||
+    installed.control_partition !== entry.partition_no ||
+    installed.terminal !== entry.terminal ||
+    installed.control_group !== entry.terminal ||
+    installed.closure_generation !== entry.generation ||
+    installed.closure_incarnation !== entry.closure_incarnation ||
+    installed.install_epoch !== entry.closure_source_epoch ||
+    entry.source_partition !== exported.partition ||
+    entry.closure_export_transaction !== exported.transactionId ||
+    entry.closure_source_epoch !== exported.epoch
+  )
+    return;
+  const promoted = await promote(pool, installed, entry);
+  if (!promoted) return;
+  // An older delivery may already have reclaimed the outgoing ticket
+  // before observing the install. Release only this exact predecessor.
+  if (original.closure_state === 'installed') await releaseSuccessor(pool, original);
+  if (!(await acknowledge(pool, original, promoted))) return;
+  await finishSourceRow(pool, exported, promoted);
+}
+
+async function finishSourceRow(pool: Pool, exported: IdentityNativeReceipt, entry: Directory) {
+  const ack = await finalizeDirectory(pool, entry);
+  if (!ack) return;
   await native(pool, exported.partition, async (tx) => {
-    const current = await source(tx, original);
-    if (current?.closure_state !== 'active' || current.closure_enrollment !== enrollment) return false;
+    const current = await source(tx, entry.original);
+    if (
+      current?.closure_state !== 'active' ||
+      current.closure_enrollment !== entry.closure_enrollment ||
+      current.closure_ack_transaction !== ack ||
+      current.owner_epoch !== exported.epoch ||
+      current.actual_epoch !== exported.epoch ||
+      current.revision !== entry.closure_source_revision ||
+      current.captured !== current.revision
+    )
+      return false;
+    if (current.closure_source_reservation) {
+      // The transport body may already be gone. Only this exact Source can
+      // retire its remaining recovery key after committed directory disposal.
+      const disposed = await tx.query(
+        `UPDATE semantic.identity_epoch_mapping SET closure_source_reservation=NULL
+         WHERE route=$1 AND original=$2 AND closure_source_reservation=$3 RETURNING original`,
+        [current.route, current.original, current.closure_source_reservation],
+      );
+      if (disposed.rowCount !== 1) throw unavailable();
+      await releaseCopies(tx, current.closure_source_reservation, 1);
+    }
     await tx.query(
       `UPDATE semantic.identity_epoch_bootstrap_row SET closure_complete=true
       WHERE partition_no=$1 AND transaction_id=$2 AND route=$3 AND original=$4 AND NOT closure_complete`,
-      [exported.partition, exported.transactionId, key(original), original],
+      [exported.partition, exported.transactionId, key(entry.original), entry.original],
     );
     return true;
   });
 }
-async function finalizeDirectory(pool: Pool, entry: Directory) {
+
+async function finalizeDirectory(pool: Pool, entry: Directory): Promise<string | null> {
   const actual = await withReadTransaction(pool, async (tx) => {
     const owner = await readPartition(tx, home(entry.original));
-    if (!owner || owner.writeState !== 'active') return null;
+    if (!owner || owner.writeState !== 'active' || owner.epoch !== entry.closure_source_epoch) return null;
     return (
       await tx.query(
         `SELECT m.* FROM semantic.identity_epoch_mapping m JOIN semantic.identity_epoch_native_commit n
        ON n.partition_no=m.route/16 AND n.transaction_id=m.closure_ack_transaction AND n.xmin::text=m.closure_ack_xid
+        AND n.epoch=m.owner_epoch AND n.epoch=$4 AND n.position<=$5 AND n.purpose='bootstrap'
      WHERE m.route=$1 AND m.original=$2 AND m.closure_enrollment=$3 AND m.closure_state='active'`,
-        [key(entry.original), entry.original, entry.closure_enrollment],
+        [key(entry.original), entry.original, entry.closure_enrollment, owner.epoch, owner.position.toString()],
       )
     ).rows[0];
   });
-  if (!actual || actual.closure_install_transaction !== entry.closure_install_transaction) return;
-  await native(pool, entry.partition_no, async (tx) => {
-    await tx.query(`SELECT 1 FROM semantic.identity_epoch_group WHERE partition_no=$1 AND terminal=$2 FOR UPDATE`, [
-      entry.partition_no,
-      entry.terminal,
-    ]);
+  if (
+    !actual ||
+    actual.closure_install_transaction !== entry.closure_install_transaction ||
+    actual.closure_registration_transaction !== entry.closure_registration_transaction ||
+    actual.closure_generation !== entry.generation ||
+    actual.closure_incarnation !== entry.closure_incarnation ||
+    actual.closure_export_transaction !== entry.closure_export_transaction ||
+    actual.source_revision !== entry.closure_source_revision ||
+    actual.control_group !== entry.terminal ||
+    actual.control_partition !== entry.partition_no
+  )
+    return null;
+  const retired = await native(pool, entry.partition_no, async (tx) => {
+    const open = await tx.query(
+      `SELECT 1 FROM semantic.identity_epoch_group WHERE partition_no=$1 AND terminal=$2
+       AND generation=$3 AND closure_incarnation=$4 AND owner_epoch=$5 AND closure_state='open' FOR UPDATE`,
+      [entry.partition_no, entry.terminal, entry.generation, entry.closure_incarnation, entry.owner_epoch],
+    );
+    if (open.rowCount !== 1) return false;
+    const key = [entry.partition_no, entry.generation, entry.original, entry.closure_enrollment];
     const previous = (
       await tx.query(
         `SELECT closure_reservation FROM semantic.identity_epoch_original
-      WHERE partition_no=$1 AND generation=$2 AND original=$3 FOR UPDATE`,
-        [entry.partition_no, entry.generation, entry.original],
+         WHERE partition_no=$1 AND generation=$2 AND original=$3 AND closure_enrollment=$4
+           AND closure_install_transaction=$5 AND closure_registration_transaction=$6
+           AND closure_export_transaction=$7 AND closure_state='installed' AND present FOR UPDATE`,
+        [
+          ...key,
+          entry.closure_install_transaction,
+          entry.closure_registration_transaction,
+          entry.closure_export_transaction,
+        ],
       )
     ).rows[0];
-    const retired = (
-      await tx.query(
-        `UPDATE semantic.identity_epoch_original SET closure_reservation=NULL
-      WHERE partition_no=$1 AND generation=$2 AND original=$3 AND closure_enrollment=$4
-        AND closure_reservation IS NOT NULL AND closure_state='installed' RETURNING closure_export_transaction`,
-        [entry.partition_no, entry.generation, entry.original, entry.closure_enrollment],
-      )
-    ).rows[0];
-    if (retired && previous?.closure_reservation) await releaseCopies(tx, previous.closure_reservation, 1);
-    return null;
+    if (!previous) return false;
+    // Redelivery may follow a committed directory release and a lost reply.
+    if (!previous.closure_reservation) return true;
+    const disposed = await tx.query(
+      `UPDATE semantic.identity_epoch_original SET closure_reservation=NULL
+        WHERE partition_no=$1 AND generation=$2 AND original=$3 AND closure_enrollment=$4
+          AND closure_reservation=$5 RETURNING original`,
+      [...key, previous.closure_reservation],
+    );
+    if (disposed.rowCount !== 1) throw unavailable();
+    await releaseCopies(tx, previous.closure_reservation, 1);
+    return true;
   });
+  return retired.value ? actual.closure_ack_transaction : null;
 }
 
 /** Source page payloads are retired only by their actual source ACK. */
@@ -1042,7 +1144,12 @@ async function cancelUnpublished(tx: CommandTransaction, current: Source, claim:
     WHERE route=$1 AND original=$2`,
     [current.route, current.original, claim, command.transactionId],
   );
-  if (current.closure_source_reservation) await releaseCopies(tx, current.closure_source_reservation, 1);
+  if (current.closure_source_reservation) {
+    // The deferred generation capture needs this cancelling command's native
+    // origin even for a producer that adds no account roles of its own.
+    bindSemanticProducerRoles(tx, []);
+    await releaseCopies(tx, current.closure_source_reservation, 1);
+  }
   await tx.query(
     `UPDATE semantic.identity_epoch_bootstrap_home SET needs_work=true,sealed_generation=NULL,
     sealed_transaction_id=NULL,sealed_epoch=NULL,sealed_position=NULL WHERE partition_no=$1`,
@@ -1065,40 +1172,37 @@ export async function cancelUnregisteredIdentityTerminalCapture(
   return true;
 }
 
-async function recoverSuccessorTickets(pool: Pool, partition: number) {
-  const tickets = await recoveryPage(pool, partition, 'incoming');
-  for (const ticket of tickets) {
-    if (!ticket.parent) throw unavailable();
-    const resolved = await withReadTransaction(pool, async (tx) => {
-      const owner = await readPartition(tx, home(ticket.parent));
-      if (!owner || owner.writeState !== 'active') return false;
-      const current = (
+/** An old delivery can take the successor after another delivery already
+ * completed the same enrollment. Only committed retirement or installation
+ * at the current parent owner can dispose of such a ticket. */
+async function resolveSuccessorTicket(pool: Pool, successor: string, parent: string, enrollment: string) {
+  const resolved = await withReadTransaction(pool, async (tx) => {
+    const owner = await readPartition(tx, home(parent));
+    if (!owner || owner.writeState !== 'active') return false;
+    return (
+      (
         await tx.query(
-          `SELECT closure_state,closure_enrollment,owner_epoch
-        FROM semantic.identity_epoch_mapping WHERE route=$1 AND original=$2`,
-          [key(ticket.parent), ticket.parent],
+          `SELECT 1 FROM semantic.identity_epoch_mapping m
+       WHERE m.route=$1 AND m.original=$2 AND m.owner_epoch=$3
+       AND (m.closure_enrollment IS DISTINCT FROM $4 OR m.closure_state='withdrawn'
+         OR (m.closure_enrollment=$4 AND m.closure_immediate=$5
+             AND m.closure_state IN ('installed','active') AND m.closure_registration_transaction IS NOT NULL
+             AND EXISTS(SELECT 1 FROM semantic.identity_epoch_native_commit n
+               WHERE n.partition_no=m.route/16 AND n.transaction_id=m.closure_install_transaction
+               AND n.xmin::text=m.closure_install_xid AND n.purpose='bootstrap'
+               AND n.epoch=m.owner_epoch AND n.position<=$6)))`,
+          [key(parent), parent, owner.epoch, enrollment, successor, owner.position.toString()],
         )
-      ).rows[0];
-      // Source enrollment is never reused. A different enrollment is an actual
-      // native retirement fence, not absence of a workflow response.
-      return (
-        current &&
-        current.owner_epoch === owner.epoch &&
-        (current.closure_enrollment !== ticket.enrollment || current.closure_state === 'withdrawn')
-      );
-    });
-    if (!resolved) continue;
-    await native(pool, partition, async (tx) => {
-      const current = await source(tx, ticket.original);
-      if (!current || current.closure_successor_ticket !== ticket.enrollment) return false;
-      await tx.query(
-        `UPDATE semantic.identity_epoch_mapping SET closure_successor_ticket=NULL,
-        closure_successor_original=NULL,closure_ticket_reservation=NULL WHERE route=$1 AND original=$2`,
-        [key(ticket.original), ticket.original],
-      );
-      if (current.closure_ticket_reservation) await releaseCopies(tx, current.closure_ticket_reservation, 1);
-      return true;
-    });
+      ).rowCount === 1
+    );
+  });
+  if (resolved) await releaseTicket(pool, successor, parent, enrollment);
+}
+
+async function recoverSuccessorTickets(pool: Pool, partition: number) {
+  for (const ticket of await recoveryPage(pool, partition, 'incoming')) {
+    if (!ticket.parent) throw unavailable();
+    await resolveSuccessorTicket(pool, ticket.original, ticket.parent, ticket.enrollment);
   }
 }
 
@@ -1384,7 +1488,7 @@ export async function advanceIdentityTerminalClosures(pool: Pool, partition: num
         await tx.query(
           `SELECT 1
     FROM semantic.identity_epoch_mapping WHERE route BETWEEN $1*16 AND $1*16+15
-      AND closure_state IN ('exporting','installed') LIMIT 1`,
+      AND (closure_state IN ('exporting','installed') OR (closure_state='active' AND closure_source_reservation IS NOT NULL)) LIMIT 1`,
           [partition],
         )
       ).rowCount,
@@ -1401,12 +1505,21 @@ export async function advanceIdentityTerminalClosures(pool: Pool, partition: num
     if (!cursor) return [];
     const rows = (
       await tx.query(
-        `SELECT m.route,m.original,m.closure_immediate AS terminal,m.source_revision::text,
-        true AS present,m.closure_enrollment,n.epoch,n.position,m.closure_export_transaction AS transaction_id
-      FROM semantic.identity_epoch_mapping m JOIN semantic.identity_epoch_native_commit n
-        ON n.partition_no=m.route/16 AND n.transaction_id=m.closure_export_transaction
-      WHERE m.route BETWEEN $1*16 AND $1*16+15 AND m.closure_state IN ('exporting','installed')
-        AND (m.route,m.original)>($2::integer,$3::uuid) ORDER BY m.route,m.original LIMIT 100`,
+        `WITH heads AS MATERIALIZED (
+          SELECT m.route,m.original,m.closure_immediate AS terminal,m.source_revision::text,
+                 m.closure_enrollment,m.closure_export_transaction AS transaction_id,m.owner_epoch
+          FROM semantic.identity_epoch_mapping m
+          WHERE m.route BETWEEN $1*16 AND $1*16+15 AND (m.closure_state IN ('exporting','installed')
+            OR (m.closure_state='active' AND m.closure_source_reservation IS NOT NULL))
+            AND (m.route,m.original)>($2::integer,$3::uuid) ORDER BY m.route,m.original LIMIT 100
+        )
+        SELECT h.route,h.original,h.terminal,h.source_revision,true AS present,
+               h.closure_enrollment,n.epoch,n.position,h.transaction_id
+        FROM heads h LEFT JOIN LATERAL (
+          SELECT c.epoch,c.position FROM semantic.identity_epoch_native_commit c
+          WHERE c.partition_no=h.route/16 AND c.transaction_id=h.transaction_id
+            AND c.epoch=h.owner_epoch AND c.purpose='bootstrap' LIMIT 1
+        ) n ON true ORDER BY h.route,h.original`,
         [partition, cursor.closure_after_route, cursor.closure_after_original],
       )
     ).rows;
@@ -1418,10 +1531,14 @@ export async function advanceIdentityTerminalClosures(pool: Pool, partition: num
     );
     return rows;
   });
-  for (const row of selected.value)
+  // A missing receipt still spends one key. Preserve its hold and let
+  // later pages advance instead of rediscovering this prefix forever.
+  for (const row of selected.value) {
+    if (row.epoch === null || row.position === null) continue;
     await stepIdentityTerminalClosure(
       pool,
       { partition, transactionId: row.transaction_id, epoch: row.epoch, position: BigInt(row.position) },
       [row],
     );
+  }
 }

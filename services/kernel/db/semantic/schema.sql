@@ -18908,7 +18908,7 @@ CREATE INDEX identity_terminal_closure_owner ON semantic.identity_epoch_mapping 
 -- Name: identity_terminal_closure_pending; Type: INDEX; Schema: semantic; Owner: -
 --
 
-CREATE INDEX identity_terminal_closure_pending ON semantic.identity_epoch_mapping USING btree (route, original) WHERE (closure_state = ANY (ARRAY['exporting'::text, 'installed'::text]));
+CREATE INDEX identity_terminal_closure_pending ON semantic.identity_epoch_mapping USING btree (route, original) WHERE ((closure_state = ANY (ARRAY['exporting'::text, 'installed'::text])) OR ((closure_state = 'active'::text) AND (closure_source_reservation IS NOT NULL)));
 
 
 --

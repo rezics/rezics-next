@@ -1,10 +1,42 @@
 import { afterAll, expect, test } from 'bun:test';
-import { stepIdentityEpochBootstrap } from '../../src/semantic/identity-epoch-bootstrap.ts';
-import { resumeIdentityEpochJob } from '../../src/semantic/identity-epoch-coordinator.ts';
+import { isDeepStrictEqual } from 'node:util';
+import { readPartition } from '../../src/partition/partition.ts';
+import {
+  readIdentityEpochCutover,
+  runIdentityEpochBootstrapBatch,
+  stepIdentityEpochBootstrap,
+} from '../../src/semantic/identity-epoch-bootstrap.ts';
+import {
+  admitIdentityTerminalCapture,
+  runIdentityTerminalCommand,
+} from '../../src/semantic/identity-terminal-closure-command.ts';
+import sealHome from '../../src/semantic/identity-epoch-bootstrap-update-bootstrap-home-2.sql';
+import closureReceipt from '../../src/semantic/identity-epoch-bootstrap-closure-receipt.sql';
+import { IDENTITY_EPOCH_PROGRESS } from '../../src/semantic/events.ts';
+import { advanceIdentityTerminalClosures } from '../../src/semantic/identity-terminal-closure.ts';
+import {
+  appendEdge,
+  appendMember,
+  sourceHead,
+  atBoundary,
+  isolatedDeployment,
+  historicalEdge,
+} from './support/identity-terminal-closure.ts';
+import { withReadTransaction } from '../../src/semantic/read.ts';
+import { installIdentityEpochBootstrap } from '../../src/semantic/identity-epoch-bootstrap-install.ts';
+import { resumeIdentityEpochJob, waitIdentityEpochPublished } from '../../src/semantic/identity-epoch-coordinator.ts';
+import type { IdentityJobRef } from '../../src/semantic/identity-epoch-contract.ts';
+import { readIdentityMappingFollowPageAt } from '../../src/semantic/identity-epoch-mapping-follow.ts';
+import { pendingLibraryMappingSQL } from '../../src/semantic/identity-pending-library-mapping-statements.ts';
 import { stepIdentityEpochMapping } from '../../src/semantic/identity-epoch-mapping.ts';
 import { probeAccountIdentityPublication } from '../../src/access/agent-verification-identity.ts';
 import { mergeVerifiedAgent, unmergeVerifiedAgent } from '../../src/access/agent-verification.ts';
-import { noEffect, runCommand } from '../../src/command/command.ts';
+import {
+  CommandUnavailableError,
+  noEffect,
+  runCommand,
+  isUnconfirmedCommandCommit,
+} from '../../src/command/command.ts';
 import { newId, PARTITIONS, routeOf } from '../../src/route/route.ts';
 import { ensureAccountAgent, verifyAccountAgent, unverifyAccountAgent } from '../../src/semantic/account-agents.ts';
 import { createSubjectPagePublicationStore } from '../../src/semantic/subject-page-publication-store.ts';
@@ -25,9 +57,17 @@ import {
 } from '../../src/history/application/index.ts';
 import { subjectIndexName } from '../../src/search/indices.ts';
 import { workerTestEnv } from '../support/worker-env.ts';
-import { configureTestReceiptKeys } from '../support/receipt-keys.ts';
+import { accessCommandAuthorization } from '../../src/request/access.ts';
 import { createRealAccess } from './real-access.ts';
-import { seedLegacyGroup, digest, home, release } from './support/identity-epoch.ts';
+import {
+  epochFixture,
+  seedLegacyRoot,
+  seedLegacyGroup,
+  digest,
+  globalResource,
+  home,
+  release,
+} from './support/identity-epoch.ts';
 import {
   afterSourceRelease,
   allChanges,
@@ -40,14 +80,102 @@ import {
   withoutOwner,
 } from './support/identity-epoch-cutover.ts';
 
-const fixtures: Awaited<ReturnType<typeof cutoverFixture>>[] = [];
+type Fixture = Awaited<ReturnType<typeof cutoverFixture>>;
+
+async function installLegacyTopology(f: Fixture) {
+  expect((await installIdentityEpochBootstrap(f.pool)).mode).toBe('legacy');
+  // Only the scheduler can take native closure custody, including homes with no sources.
+  for (let batch = 0; batch < PARTITIONS; batch++) {
+    if ((await readIdentityEpochCutover(f.pool)).state === 'ready') {
+      expect(
+        (await f.admin.query('SELECT count(*)::integer AS homes FROM semantic.identity_epoch_topology_custody')).rows,
+      ).toEqual([{ homes: PARTITIONS }]);
+      return;
+    }
+    try {
+      await runIdentityEpochBootstrapBatch(f.pool);
+    } catch (error) {
+      if (!(error instanceof CommandUnavailableError) || error.reason !== 'contention') throw error;
+    }
+  }
+  throw new Error('Native scheduler did not close the finite legacy topology');
+}
+
+async function bootstrapHomes(f: Pick<Fixture, 'pool'>, ids: readonly string[]) {
+  const homes = [...new Set(ids.map(home))];
+  // Each replay creates a new export. Preserve the actual native ACK, then
+  // verify the entire cut after the last peer can still dirty a sealed home.
+  const receipt = (partition: number) =>
+    withReadTransaction(f.pool, async (tx) => {
+      const owner = await readPartition(tx, partition);
+      const sealed = (await tx.query(closureReceipt.sql, [partition])).rows[0];
+      return owner?.writeState === 'active' &&
+        sealed?.sealed_epoch === owner.epoch &&
+        BigInt(sealed.sealed_position) <= owner.position
+        ? sealed
+        : null;
+    });
+  const sealed = new Map<number, NonNullable<Awaited<ReturnType<typeof receipt>>>>();
+  for (let round = 0; round < 100; round++) {
+    for (const partition of homes) {
+      if (sealed.has(partition)) continue;
+      try {
+        const progress = await stepIdentityEpochBootstrap(f.pool, partition);
+        expect(progress.native.partition).toBe(partition);
+        expect(progress.work.rows).toBeLessThanOrEqual(100);
+        if (progress.state !== 'caught-up') continue;
+        const actual = await receipt(partition);
+        if (actual && BigInt(actual.sealed_generation) === progress.generation) sealed.set(partition, actual);
+      } catch (error) {
+        if (!(error instanceof CommandUnavailableError) || error.reason !== 'contention') throw error;
+      }
+    }
+    if (sealed.size !== homes.length) continue;
+    for (const [partition, held] of sealed) {
+      if (!isDeepStrictEqual(await receipt(partition), held)) sealed.delete(partition);
+    }
+    if (sealed.size === homes.length) return;
+  }
+  throw new Error('Native terminal directory or Source head did not settle');
+}
+
+// A newly created singleton is already captured. Enroll real sources under the
+// requested control using the native writer, then drive both sides of closure.
+async function nativeGroup(f: Fixture, control: string, originals: string[]) {
+  for (const original of originals) {
+    await appendEdge(f.deployment, original, control);
+    await appendMember(f.deployment, control, original);
+  }
+  await bootstrapHomes(f, [control, ...originals]);
+  for (const original of originals) {
+    expect(await identityEpochStore().readMapping(f.pool, original)).toMatchObject({
+      state: 'mapped',
+      original,
+      terminal: control,
+    });
+  }
+}
+
+async function enrollOriginals(f: Fixture, control: string, count: number) {
+  expect((await installIdentityEpochBootstrap(f.pool)).mode).toBe('absence');
+  const originals = [];
+  for (let row = 0; row < count; row++) originals.push((await f.create('Affected original', routeOf(control)!)).id);
+  await nativeGroup(f, control, originals);
+  return originals;
+}
+
+const fixtures: Fixture[] = [];
 async function freshCutover() {
   const fixture = await cutoverFixture();
   fixtures.push(fixture);
   return fixture;
 }
 afterAll(async () => {
-  for (const f of fixtures) await f.close();
+  try {
+    await coordinator?.worker.stop();
+  } finally {
+    for (const f of fixtures) await f.close();
+  }
 }, 30_000);
 
 test('native identity cutover covers all homes and lower key births without fake readiness', async () => {
@@ -63,28 +191,30 @@ test('native identity cutover covers all homes and lower key births without fake
   await birthAt(f, lower);
   const store = identityEpochStore();
   expect(await store.readMapping(f.pool, lower)).toMatchObject({ state: 'mapped', original: lower, terminal: lower });
-  // readEpoch must derive complete coverage from the real scheduler/owner cuts, including empty homes.
+  expect(await store.readEpoch(f.pool)).toEqual({ state: 'unavailable', reason: 'bootstrap' });
+  await installLegacyTopology(f);
   expect(await store.readEpoch(f.pool)).toMatchObject({ state: 'published' });
+  expect(await store.readMapping(f.pool, lower)).toMatchObject({ state: 'mapped', original: lower, terminal: lower });
   expect(await store.readMapping(f.pool, unselected)).toMatchObject({
     state: 'mapped',
     original: unselected,
     terminal: root,
   });
-  await withoutOwner(f, 4095, async () => {
-    expect(await store.readEpoch(f.pool)).toMatchObject({ state: 'unavailable', reason: 'missing-owner' });
-    expect(await store.readMapping(f.pool, newId(0xfff0))).toEqual({ state: 'unavailable', reason: 'missing-owner' });
+  // A registered owner cannot disappear and an enrolled source cannot move underneath its directory.
+  await expect(f.admin.query('DELETE FROM core.partition WHERE partition_no=4095')).rejects.toMatchObject({
+    code: '23503',
+    constraint: 'live_copy_domain_partition_no_fkey',
   });
-  await f.admin.query(
-    "UPDATE core.partition SET write_state='moved',moved_to='cutover-test-node' WHERE partition_no=$1",
-    [home(unselected)],
-  );
-  try {
-    expect(await store.readMapping(f.pool, unselected)).toEqual({ state: 'unavailable', reason: 'moved-owner' });
-  } finally {
-    await f.admin.query("UPDATE core.partition SET write_state='active',moved_to=NULL WHERE partition_no=$1", [
+  await withoutOwner(f, 4095, async () => {
+    expect(await store.readEpoch(f.pool, 4095)).toEqual({ state: 'unavailable', reason: 'moved-owner' });
+    expect(await store.readMapping(f.pool, newId(0xfff0))).toEqual({ state: 'unavailable', reason: 'moved-owner' });
+  });
+  await expect(
+    f.admin.query("UPDATE core.partition SET write_state='moved',moved_to='cutover-test-node' WHERE partition_no=$1", [
       home(unselected),
-    ]);
-  }
+    ]),
+  ).rejects.toThrow('identity_epoch_unavailable');
+  expect(await store.readMapping(f.pool, unselected)).toMatchObject({ state: 'mapped', terminal: root });
 });
 
 test('retained immutable group inputs admit exact capped pending work before participant publication', async () => {
@@ -97,6 +227,9 @@ test('retained immutable group inputs admit exact capped pending work before par
   const overflow = await seedLegacyGroup(f, c, 2047);
   const remote = await crossHomeLegacy(f, c, 0xc810); // 2049 originals, outside the endpoint homes.
   const ids = [a, b, c, remote, ...left, ...right, ...overflow];
+  await installLegacyTopology(f);
+  await f.real.renew('editor');
+  expect(await identityEpochStore().readMapping(f.pool, remote)).toMatchObject({ state: 'mapped', terminal: c });
   const store = identityEpochStore();
   const intent = { kind: 'merge' as const, survivor: a, redirected: b, release: release.digest };
   const tooLarge = await ordinaryAdmission(f, store, { ...intent, redirected: c });
@@ -105,9 +238,9 @@ test('retained immutable group inputs admit exact capped pending work before par
   expect(await f.snapshot(ids), '4097 refusal precedes ALL legacy effects/receipts/outbox').toEqual(before);
   const input = await ordinaryAdmission(f, store, intent);
   const job = (await input.execute()).value;
-  expect(await store.readEpoch(f.pool)).toMatchObject({ state: 'pending', job });
+  expect(await store.readEpoch(f.pool, identityJobPartition(job))).toMatchObject({ state: 'pending', job });
   expect((await input.execute()).value).toEqual(job);
-  expect((await store.findJob(f.pool, input.receipt))?.intent).toEqual(intent);
+  expect((await input.find(job))?.intent).toEqual(intent);
   await expect(input.execute({ ...intent, survivor: c })).rejects.toMatchObject({ name: 'IdempotencyConflictError' });
   await expect((await ordinaryAdmission(f, store, intent)).execute()).rejects.toMatchObject({
     code: 'identity_epoch_busy',
@@ -124,21 +257,24 @@ test('retained immutable group inputs admit exact capped pending work before par
   expect(saved?.mapping).toBeNull();
   expect(saved?.participants).toEqual({ 'search-canonical-index': null, 'library-private-follow-counts': null });
   await expect(
-    runCommand(f.pool, { partition: store.controlPartition }, (tx) => store.publish(tx, job)),
+    runCommand(f.pool, { partition: identityJobPartition(job) }, (tx) => store.publish(tx, job)),
   ).rejects.toMatchObject({ code: 'identity_participants_incomplete' });
 });
 
 test('released mapping observes pending once and coherently revalidates epoch', async () => {
   const f = await freshCutover();
+  await installIdentityEpochBootstrap(f.pool);
   const original = (await f.create()).subject.id;
+  const current = (await f.create('Foreign current control', 0x6c10)).id;
+  await nativeGroup(f, current, [original]);
   const terminal = (await f.create('New terminal', 0x6d10)).subject.id;
   const unrelated = (await f.create('Unrelated self', 0x7d10)).subject.id;
   const store = identityEpochStore();
-  expect(await store.readMapping(f.pool, original)).toMatchObject({ state: 'mapped', terminal: original });
+  expect(home(original)).not.toBe(home(current));
   const request = await ordinaryAdmission(f, store, {
     kind: 'merge',
     survivor: terminal,
-    redirected: original,
+    redirected: current,
     release: release.digest,
   });
   let job: import('../../src/semantic/identity-epoch-contract.ts').IdentityJobRef | undefined;
@@ -159,16 +295,68 @@ test('released mapping observes pending once and coherently revalidates epoch', 
   });
   const fresh = (await f.create('Search absent during pending', 0x8d10)).subject.id;
   expect(await store.readMapping(f.pool, fresh)).toMatchObject({ state: 'mapped', original: fresh, terminal: fresh });
-  await withoutOwner(f, store.controlPartition, async () => {
-    expect(await store.readMapping(f.pool, unrelated)).toEqual({ state: 'unavailable', reason: 'missing-owner' });
+  await withoutOwner(f, home(unrelated), async () => {
+    expect(await store.readMapping(f.pool, unrelated)).toEqual({ state: 'unavailable', reason: 'moved-owner' });
   });
-  for (let page = 0; page < 100; page++) {
-    const progress = await stepIdentityEpochMapping(f.pool, job!);
-    expect(progress.work.rows).toBeLessThanOrEqual(100);
-    expect(progress.frontier.after.length).toBeLessThanOrEqual(8);
-    expect(Buffer.byteLength(JSON.stringify(progress.frontier))).toBeLessThanOrEqual(2048);
-    if (progress.state === 'complete') break;
+  // Lose the response after export changed the old generation but before
+  // the Mapping step attested it. The released Follow entry must keep OLD.
+  const dropped = new Error('Lost output export');
+  const failure = await atBoundary(
+    f.deployment,
+    'output-export',
+    'after-commit',
+    async () => {
+      throw dropped;
+    },
+    () => mapToCompletion(f, job!, 3),
+    home(original),
+    original,
+  ).catch((error: unknown) => error);
+  if (!isUnconfirmedCommandCommit(failure)) throw failure;
+  expect(failure.cause).toBe(dropped);
+  const mapped = await mapToCompletion(f, job!, 3);
+  await store.reconcileStepReceipt(f.pool, mapped.receipt);
+  expect((await store.readJob(f.pool, job!))?.mapping).toEqual(mapped);
+
+  // A remapped enrolled original gets its final Mapping receipt only
+  // after ACK. The unchanged singleton and both changed originals must
+  // still appear exactly once in the stream consumed by Follow.
+  const pending = job!;
+  const scope = (
+    await f.admin.query(
+      'SELECT scope_digest FROM semantic.identity_epoch_job WHERE partition_no=$1 AND job_id=$2 AND epoch=$3',
+      [identityJobPartition(pending), pending.jobId, pending.epoch.toString()],
+    )
+  ).rows[0]!.scope_digest;
+  const expected = new Map([
+    [original, current],
+    [current, current],
+    [terminal, terminal],
+  ]);
+  let afterUnit = 0;
+  for (let index = 0; index < 3; index++) {
+    const next = await withReadTransaction(f.pool, (tx) => readIdentityMappingFollowPageAt(tx, pending, afterUnit));
+    if (next?.state !== 'original') throw new Error('Missing native Follow original');
+    expect(next.unit).toBeGreaterThan(afterUnit);
+    afterUnit = next.unit;
+    const id = next.change.original;
+    expect(next.change).toEqual({ original: id, previousTerminal: expected.get(id), terminal });
+    expect(expected.delete(id)).toBe(true);
+    const currentPoint = await withReadTransaction(f.pool, (tx) =>
+      tx.query(pendingLibraryMappingSQL.affected, [routeOf(id), id, pending.jobId, pending.epoch.toString(), scope]),
+    );
+    expect(currentPoint.rows).toHaveLength(1);
+    expect(currentPoint.rows[0]).toMatchObject({
+      terminal,
+      unit: next.unit,
+      ownerEpoch: next.mapping.epoch,
+      transactionId: next.mapping.transactionId,
+      position: next.mapping.position.toString(),
+    });
   }
+  expect(
+    (await withReadTransaction(f.pool, (tx) => readIdentityMappingFollowPageAt(tx, pending, afterUnit)))?.state,
+  ).toBe('exhausted');
   // Local work complete still supplies no fixed participant publication authority.
   expect(await store.readMapping(f.pool, original)).toEqual({ state: 'pending', original, job: job! });
   expect((await store.readJob(f.pool, job!))?.participants).toEqual({
@@ -176,6 +364,23 @@ test('released mapping observes pending once and coherently revalidates epoch', 
     'library-private-follow-counts': null,
   });
 });
+
+async function mapToCompletion(f: Fixture, job: IdentityJobRef, originals: number) {
+  // No Links. Each changed input uses at most eleven original mapping
+  // units and five output-closure units. Initialization, exhaustion, three
+  // headers and completion spend the remaining six.
+  let previous = -1;
+  for (let page = 0; page < 16 * originals + 6; page++) {
+    const progress = await stepIdentityEpochMapping(f.pool, job);
+    expect(progress.frontier.segment).toBeGreaterThan(previous);
+    previous = progress.frontier.segment;
+    expect(progress.work.rows).toBeLessThanOrEqual(100);
+    expect(progress.frontier.after.length).toBeLessThanOrEqual(8);
+    expect(Buffer.byteLength(JSON.stringify(progress.frontier))).toBeLessThanOrEqual(2048);
+    if (progress.state === 'complete') return progress;
+  }
+  throw new Error('Native mapping failed to reach complete custody');
+}
 
 async function startCutoverPublication(f: Awaited<ReturnType<typeof cutoverFixture>>) {
   const openSearchUrl = process.env.OPENSEARCH_URL;
@@ -265,7 +470,7 @@ test('account-agent publication retains the decision and Page origin through ver
     const birth = await f.create('Reviewed person');
     const catalogue = birth.subject.id;
     await waitForOrdinaryWriter(f, publication.index, catalogue, birth.component.position);
-    const approved = await approvedVerification(f, catalogue, { registerActors: true });
+    const approved = await approvedVerification(f, catalogue, { registerActors: true, ownBook: true });
     const { account, workflow } = approved;
     const agent = await ensureAccountAgent(f.pool, { account, kind: 'person', name: null });
     const agentKey = { route: routeOf(agent.subject.id)!, id: agent.subject.id };
@@ -277,9 +482,20 @@ test('account-agent publication retains the decision and Page origin through ver
     });
     const linked = { route: 0x5d70, id: newId(0x5d70) };
     const key = crypto.randomUUID();
+    // Only the owning account may state facts about this still unverified agent.
+    await approved.real.grant(globalResource, 'person', 'subject:create');
+    const context = await approved.context('person');
+    const authorization = await accessCommandAuthorization(
+      approved.access,
+      context.actor,
+      'subject:create',
+      globalResource,
+      context,
+      () => new Error('Missing native author permission'),
+    );
     const authorBook = await createSubject(f.pool, {
-      actor: await f.actor(),
-      authorization: await f.authorization('subject:create'),
+      actor: context.actor,
+      authorization,
       target: linked,
       idempotencyKey: key,
       digest: digest(key),
@@ -493,7 +709,67 @@ test('a moved control retains the pending approval and refuses a replacement SDK
   });
 }, 240_000);
 
+import { createPool } from '../../src/database/pool.ts';
+import { startWorker } from '../../src/worker.ts';
+import {
+  assertIdentityGenerationCapacity,
+  hasIdentityGenerationToReclaim,
+  stepIdentityGenerationReclaim,
+} from '../../src/semantic/identity-generation-reclaim.ts';
 import { duringNativeSQL, libraryCutoverInput } from './support/identity-epoch-cutover.ts';
+
+// One WorkModule registration per process. Keep the application and worker pools
+// separate so a paused producer never holds the observer's only checkout.
+let coordinator: Awaited<ReturnType<typeof startCoordinator>> | undefined;
+async function startCoordinator() {
+  const f = await freshCutover();
+  await installIdentityEpochBootstrap(f.pool);
+  const databaseUrl = f.deployment.url;
+  const pool = createPool(databaseUrl);
+  const worker = await startWorker(
+    {
+      databaseUrl,
+      poolSize: pool.options.max!,
+      handleSignals: false,
+      effectsRelay: false, // Explicitly resume only after the pending assertion or schedule is armed.
+      kernelPool: () => pool,
+    },
+    undefined,
+    workerTestEnv({
+      KERNEL_SEARCH_PREFIX: `cutover-${crypto.randomUUID()}-`,
+      OPENSEARCH_URL: process.env.OPENSEARCH_URL,
+    }),
+  );
+  async function publish(job: IdentityJobRef) {
+    await resumeIdentityEpochJob(pool, job);
+    await waitIdentityEpochPublished(pool, job);
+    // Published control can precede release and reclamation of the pinned inputs.
+    const deadline = Date.now() + 15_000;
+    while (await hasIdentityGenerationToReclaim(f.pool, job)) {
+      if (Date.now() >= deadline) throw new Error('Published inputs still await native reclamation');
+      await Bun.sleep(25);
+    }
+    const saved = await identityEpochStore().readJob(f.pool, job);
+    expect(saved?.state).toBe('published');
+    for (const progress of [
+      saved?.mapping,
+      saved?.participants['search-canonical-index'],
+      saved?.participants['library-private-follow-counts'],
+    ]) {
+      if (progress?.state !== 'complete') throw new Error('Missing native fixed receipt');
+      expect(await identityEpochStore().reconcileStepReceipt(f.pool, progress.receipt)).toEqual(progress);
+    }
+  }
+  return { f, pool, worker, publish };
+}
+
+async function withPublication(
+  work: (fixture: Fixture, active: Awaited<ReturnType<typeof startCoordinator>>) => Promise<void>,
+) {
+  const active = (coordinator ??= await startCoordinator());
+  await active.f.real.renew('editor');
+  await work(active.f, active);
+}
 
 async function isolatedCutover(work: (f: Awaited<ReturnType<typeof cutoverFixture>>) => Promise<void>) {
   const f = await cutoverFixture();
@@ -504,11 +780,352 @@ async function isolatedCutover(work: (f: Awaited<ReturnType<typeof cutoverFixtur
   }
 }
 
+// A terminal-first retry can still see the retained Source page. Here the
+// terminal arrives after transport ACK. Only the native locator can resume.
+for (const boundary of ['install', 'promote', 'ack'] as const) {
+  test(`released alias keeps its native closure through a lost ${boundary} reply`, async () => {
+    await isolatedCutover(async (f) => {
+      await installIdentityEpochBootstrap(f.pool);
+      const original = (await f.create('Before terminal installation', 0x6610)).id;
+      const terminal = (await f.create('Later terminal installation', 0x6710)).id;
+      await appendEdge(f.deployment, original, terminal);
+      await appendMember(f.deployment, terminal, original);
+      const step = () => stepIdentityEpochBootstrap(f.pool, home(original));
+      const exported = await step();
+      const source = async () =>
+        (
+          await f.admin.query(
+            `SELECT m.closure_state AS state,m.closure_source_reservation IS NOT NULL AS reserved,
+          EXISTS(SELECT FROM semantic.identity_epoch_mapping_generation s WHERE s.partition_no=m.route/16) AS slot,
+          m.closure_registration_transaction AS registration,m.closure_install_transaction AS install,
+          m.closure_ack_transaction AS ack,m.closure_enrollment AS enrollment,
+          d.revision=d.captured_revision AS captured
+        FROM semantic.identity_epoch_mapping m JOIN semantic.identity_epoch_dirty d USING(route,original)
+        JOIN semantic.identity_epoch_bootstrap_page p ON (p.partition_no,p.transaction_id)=(m.route/16,m.closure_export_transaction)
+        WHERE (m.route,m.original,p.transaction_id)=($1,$2,$3) AND p.acknowledged
+          AND NOT EXISTS(SELECT FROM semantic.identity_epoch_bootstrap_row b
+            WHERE (b.partition_no,b.transaction_id,b.route,b.original)=(p.partition_no,p.transaction_id,m.route,m.original))`,
+            [routeOf(original), original, exported.native.transactionId],
+          )
+        ).rows[0];
+      const recipient = async () =>
+        (
+          await f.admin.query(
+            `SELECT o.closure_state AS state,o.closure_reservation IS NOT NULL AS reserved,
+          m.closure_successor_ticket IS NOT NULL AS ticket,
+          EXISTS(SELECT FROM semantic.identity_epoch_mapping_generation s WHERE s.partition_no=g.partition_no) AS slot
+        FROM semantic.identity_epoch_group g JOIN semantic.identity_epoch_original o USING(partition_no,terminal,generation)
+        JOIN semantic.identity_epoch_mapping m ON (m.route,m.original)=($1,g.terminal)
+        WHERE (g.partition_no,g.terminal,o.original)=($2,$3,$4)`,
+            [routeOf(terminal), home(terminal), terminal, original],
+          )
+        ).rows;
+      const first = await source();
+      expect(first).toMatchObject({ state: 'exporting', reserved: true, captured: false });
+      await bootstrapHomes(f, [terminal]);
+      const lost = new Error('Committed closure response lost');
+      const owner = boundary === 'promote' ? terminal : original;
+      const failure = await atBoundary(
+        f.deployment,
+        boundary,
+        'after-commit',
+        async () => {
+          throw lost;
+        },
+        step,
+        home(owner),
+        original,
+      ).catch((error: unknown) => error);
+      if (!isUnconfirmedCommandCommit(failure)) throw failure;
+      expect(failure.cause).toBe(lost);
+      const before = await source();
+      expect(before).toMatchObject({
+        state: boundary === 'ack' ? 'active' : 'installed',
+        captured: boundary === 'ack',
+        enrollment: first.enrollment,
+        reserved: true,
+        slot: true,
+      });
+      expect(await recipient()).toEqual([
+        { state: boundary === 'install' ? 'preparing' : 'installed', reserved: true, ticket: false, slot: true },
+      ]);
+      expect(before.install).toBeTruthy();
+      if (boundary === 'ack') {
+        expect(before.ack).toBeTruthy();
+        // Even an empty export cannot seal over the captured but still held head.
+        const partition = home(original);
+        await runCommand(f.pool, { partition }, async (tx) => {
+          const closed = await tx.query(sealHome.sql, [
+            partition,
+            exported.generation.toString(),
+            partition * 16,
+            partition * 16 + 15,
+          ]);
+          expect(closed.rowCount).toBe(0);
+          return noEffect(null);
+        });
+        // A different key in this home still has independent native birth custody.
+        const other = (await f.create('Unrelated singleton', routeOf(original)!)).id;
+        expect(await identityEpochStore().readMapping(f.pool, other)).toMatchObject({
+          state: 'mapped',
+          terminal: other,
+        });
+        // Recovery cannot retire either hold before directory disposal, and
+        // cannot forget the Source after the directory commits first.
+        await interruptNativeStatement(f, /SET closure_reservation=NULL/, step);
+        expect(await source()).toEqual(before);
+        expect(await recipient()).toEqual([{ state: 'installed', reserved: true, ticket: false, slot: true }]);
+        await interruptNativeStatement(f, /SET closure_source_reservation=NULL/, step);
+        expect(await source()).toEqual(before);
+        expect(await recipient()).toEqual([{ state: 'installed', reserved: false, ticket: false, slot: false }]);
+      }
+      await step();
+      const after = await source();
+      expect(await recipient()).toEqual([{ state: 'installed', reserved: false, ticket: false, slot: false }]);
+      expect(after).toEqual({
+        ...before,
+        state: 'active',
+        captured: true,
+        reserved: false,
+        slot: false,
+        ack: before.ack ?? expect.any(String),
+      });
+      expect(await identityEpochStore().readMapping(f.pool, original)).toMatchObject({ state: 'mapped', terminal });
+    });
+  });
+}
+
+// The old INNER JOIN omitted invisible receipts before LIMIT. Charge its 100
+// keys first, allow the next page through, and resume the same keys on wrap.
+test('released alias recovery charges a hidden receipt page and wraps to retry its exact enrollments', async () => {
+  const db = await isolatedDeployment();
+  try {
+    const terminal = await seedLegacyRoot(db, 0x7920);
+    const ids: string[] = [];
+    for (let index = 0; index < 101; index++) {
+      const original = await seedLegacyRoot(db, 0x7910);
+      await historicalEdge(db, original, terminal);
+      ids.push(original);
+    }
+    ids.sort();
+    await db.install();
+    const partition = home(ids[0]!);
+    const first = await stepIdentityEpochBootstrap(db.pool, partition);
+    expect(first.work.rows).toBe(100);
+    const held = async () =>
+      (
+        await db.admin.query(
+          `SELECT m.original,m.closure_enrollment FROM semantic.identity_epoch_mapping m
+      WHERE m.route=$1 AND m.closure_export_transaction=$2 AND m.closure_state='exporting'
+        AND m.closure_source_reservation IS NOT NULL AND m.closure_ack_transaction IS NULL ORDER BY m.original`,
+          [routeOf(ids[0]!), first.native.transactionId],
+        )
+      ).rows;
+    const saved = await held();
+    expect(saved.map((row) => row.original)).toEqual(ids.slice(0, 100));
+    const cursor = async () =>
+      (
+        await db.admin.query(
+          'SELECT closure_after_route,closure_after_original FROM semantic.identity_epoch_bootstrap_home WHERE partition_no=$1',
+          [partition],
+        )
+      ).rows[0];
+    // Hide only this real receipt from the non-bypass home role. No source,
+    // directory, native receipt or generation count is rewritten.
+    await db.admin.query(`CREATE POLICY cutover_missing_export ON semantic.identity_epoch_native_commit
+         AS RESTRICTIVE FOR SELECT USING (transaction_id<>'${first.native.transactionId}'::uuid)`);
+    try {
+      const next = await stepIdentityEpochBootstrap(db.pool, partition);
+      expect(next.work.rows).toBe(1);
+      expect(await cursor()).toEqual({ closure_after_route: routeOf(ids[99]!), closure_after_original: ids[99] });
+      await stepIdentityEpochBootstrap(db.pool, home(terminal));
+      await advanceIdentityTerminalClosures(db.pool, partition);
+      expect(await held()).toEqual(saved);
+      expect(await identityEpochStore().readMapping(db.pool, ids[100]!)).toMatchObject({ state: 'mapped', terminal });
+      expect(await cursor()).toEqual({
+        closure_after_route: partition * 16 - 1,
+        closure_after_original: '00000000-0000-0000-0000-000000000000',
+      });
+    } finally {
+      await db.admin.query('DROP POLICY cutover_missing_export ON semantic.identity_epoch_native_commit');
+    }
+    // Stop before the second successor. The first must resolve under its
+    // original enrollment and the other 99 must retain their exact holds.
+    const stop = new Error('Stop after the first recovered Source');
+    await expect(
+      atBoundary(
+        db,
+        'hold',
+        'before',
+        async () => {
+          throw stop;
+        },
+        () => advanceIdentityTerminalClosures(db.pool, partition),
+        home(terminal),
+        ids[1]!,
+      ),
+    ).rejects.toBe(stop);
+    expect(await held()).toEqual(saved.slice(1));
+    expect(await identityEpochStore().readMapping(db.pool, ids[0]!)).toMatchObject({ state: 'mapped', terminal });
+    expect(
+      (
+        await db.admin.query(
+          'SELECT closure_enrollment FROM semantic.identity_epoch_mapping WHERE route=$1 AND original=$2',
+          [routeOf(ids[0]!), ids[0]],
+        )
+      ).rows,
+    ).toEqual([{ closure_enrollment: saved[0]!.closure_enrollment }]);
+  } finally {
+    await db.close();
+  }
+});
+
+for (const lost of [false, true]) {
+  test(`released alias ignores a delayed predecessor${lost ? ' with a lost successor reply' : ''}`, async () => {
+    const f = await isolatedDeployment();
+    let setup: Awaited<ReturnType<typeof epochFixture>> | undefined;
+    try {
+      setup = await epochFixture(f.url, { pool: f.pool });
+      const original = (await setup.create('Delayed alias', 0x6630)).id;
+      const terminal = (await setup.create('Terminal with committed transfer', 0x6730)).id;
+      await appendEdge(f, original, terminal);
+      await appendMember(f, terminal, original);
+      await f.install();
+      await stepIdentityEpochBootstrap(f.pool, home(original));
+      await bootstrapHomes(f, [terminal]);
+      const peer = createPool(f.url);
+      const snapshot = async () =>
+        (
+          await f.admin.query(
+            `SELECT m.closure_state,m.closure_enrollment,m.closure_ack_transaction,m.closure_install_transaction,
+        t.closure_successor_ticket,t.closure_successor_original,h.needs_work AS repair,
+        s.closure_copies AS copies
+      FROM semantic.identity_epoch_mapping m JOIN semantic.identity_epoch_mapping t ON (t.route,t.original)=($3,$4)
+      JOIN semantic.identity_epoch_bootstrap_home h ON h.partition_no=t.route/16
+      LEFT JOIN semantic.identity_epoch_mapping_generation s ON (s.partition_no,s.generation)=(t.route/16,t.closure_ticket_reservation)
+      WHERE (m.route,m.original)=($1,$2)`,
+            [routeOf(original), original, routeOf(terminal), terminal],
+          )
+        ).rows[0];
+      let exported = false;
+      let before: Awaited<ReturnType<typeof snapshot>>;
+      try {
+        const fault = new Error('Lost delayed successor reply');
+        const resume = () => advanceIdentityTerminalClosures(f.pool, home(original));
+        // The peer finishes the same registration after the old delivery read
+        // exporting, before its successor BEGIN. Neither pool holds a transaction.
+        const attempt = duringNativeSQL(
+          f,
+          /SELECT m\.\*,coalesce\(d\.revision,0\)::text AS revision|^\s*BEGIN ISOLATION LEVEL SERIALIZABLE\b/i,
+          lost
+            ? () =>
+                atBoundary(
+                  f,
+                  'hold',
+                  'after-commit',
+                  async () => {
+                    throw fault;
+                  },
+                  resume,
+                  home(terminal),
+                  original,
+                )
+            : resume,
+          async () => {
+            await advanceIdentityTerminalClosures(peer, home(original));
+            await stepIdentityEpochBootstrap(peer, home(terminal));
+            before = await snapshot();
+            expect(before).toMatchObject({
+              closure_state: 'active',
+              closure_successor_ticket: null,
+              copies: null,
+              repair: false,
+            });
+            expect(before.closure_install_transaction).toBeTruthy();
+            expect(before.closure_ack_transaction).toBeTruthy();
+            expect(before.closure_enrollment).toBeTruthy();
+            await assertIdentityGenerationCapacity(peer, home(terminal));
+          },
+          {
+            values: (values) => {
+              if (values[2] === original) exported = true;
+              return exported && values.length === 0;
+            },
+          },
+        );
+        if (lost) {
+          const failure = await attempt.catch((error: unknown) => error);
+          if (!isUnconfirmedCommandCommit(failure)) throw failure;
+          expect(failure.cause).toBe(fault);
+        } else await attempt;
+        const delayed = await snapshot();
+        if (lost) {
+          expect(delayed).toMatchObject({
+            closure_successor_ticket: before.closure_enrollment,
+            closure_successor_original: original,
+            copies: 1,
+            repair: true,
+          });
+          await expect(
+            withReadTransaction(f.pool, (tx) => assertIdentityGenerationCapacity(tx, home(terminal))),
+          ).rejects.toMatchObject({
+            code: 'identity_epoch_unavailable',
+          });
+          // The same enrollment alone does not license disposal. Hide only
+          // the parent's real installation until the next native recipient pass.
+          const proofRows = () =>
+            withReadTransaction(
+              f.pool,
+              async (tx) =>
+                (
+                  await tx.query(
+                    "SELECT 1 FROM semantic.identity_epoch_native_commit WHERE partition_no=$1 AND transaction_id=$2 AND purpose='bootstrap'",
+                    [home(original), before.closure_install_transaction],
+                  )
+                ).rowCount,
+            );
+          expect(await proofRows()).toBe(1);
+          await f.admin.query(`CREATE POLICY cutover_missing_install ON semantic.identity_epoch_native_commit
+            AS RESTRICTIVE FOR SELECT USING (transaction_id<>'${before.closure_install_transaction}'::uuid)`);
+          try {
+            expect(await proofRows()).toBe(0);
+            const blocked = await stepIdentityEpochBootstrap(f.pool, home(terminal));
+            expect(blocked.state).toBe('more');
+            expect(await snapshot()).toMatchObject({
+              closure_successor_ticket: before.closure_enrollment,
+              closure_successor_original: original,
+              copies: 1,
+              repair: true,
+            });
+          } finally {
+            await f.admin.query('DROP POLICY cutover_missing_install ON semantic.identity_epoch_native_commit');
+          }
+          expect(await proofRows()).toBe(1);
+        } else await withReadTransaction(f.pool, (tx) => assertIdentityGenerationCapacity(tx, home(terminal)));
+        await stepIdentityEpochBootstrap(f.pool, home(terminal));
+        const after = await snapshot();
+        expect(after).toEqual(before);
+        await withReadTransaction(f.pool, (tx) => assertIdentityGenerationCapacity(tx, home(terminal)));
+      } finally {
+        await peer.end();
+      }
+    } finally {
+      try {
+        await setup?.close();
+      } finally {
+        await f.close();
+      }
+    }
+  });
+}
+
 test('Library canonical directory effects are required before the fixed participant can publish and redrive completes all records', async () => {
-  await isolatedCutover(async (f) => {
-    const original = (await f.create('Directory original', 0xad10)).subject.id;
-    const terminal = (await f.create('Directory terminal', 0xae10)).subject.id;
+  await withPublication(async (f, active) => {
+    const original = (await f.create('Directory original', 0xac11)).subject.id;
+    const terminal = (await f.create('Directory terminal', 0xac12)).subject.id;
     const input = await libraryCutoverInput(f, [original, terminal]);
+    expect(home(original)).toBe(home(input.account));
+    expect(home(terminal)).toBe(home(input.account));
     const stored = (
       await f.admin.query(
         'SELECT member_id,subject_id,note,ordinal_key FROM library.collection_member WHERE collection_id=$1 ORDER BY member_id',
@@ -534,22 +1151,23 @@ test('Library canonical directory effects are required before the fixed particip
       ).execute()
     ).value;
     await duringNativeSQL(
-      f,
+      active,
       /(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+library\.canonical_source_(?:fact|state)\b/i,
-      () => resumeIdentityEpochJob(f.pool, job),
+      () => active.publish(job),
       async () => {
         // A real canonical effect is still uncommitted: a follow-only observation cannot publish it.
-        expect(await store.readEpoch(f.pool)).toMatchObject({ state: 'pending', job });
+        expect(await store.readEpoch(f.pool, identityJobPartition(job))).toMatchObject({ state: 'pending', job });
         await expect(
-          runCommand(f.pool, { partition: store.controlPartition }, (tx) => store.publish(tx, job)),
+          runCommand(f.pool, { partition: identityJobPartition(job) }, (tx) => store.publish(tx, job)),
         ).rejects.toMatchObject({ code: 'identity_participants_incomplete' });
       },
+      { worker: true },
     );
     const published = await store.readJob(f.pool, job);
     expect(published?.state).toBe('published');
     expect(published?.participants['library-private-follow-counts']?.state).toBe('complete');
     expect(published?.participants['search-canonical-index']?.state).toBe('complete');
-    await resumeIdentityEpochJob(f.pool, job); // Lost coordinator result: no second job or repeated source write.
+    await active.publish(job); // Lost coordinator result: no second job or repeated source write.
     expect((await store.readJob(f.pool, job))?.ref).toEqual(job);
     expect(
       (
@@ -569,8 +1187,12 @@ test('Library canonical directory effects are required before the fixed particip
     ).toEqual(follows);
     const canonical = (
       await f.admin.query(
-        'SELECT canonical_subject_id,stored_subject_id FROM library.canonical_source_fact WHERE collection_id=$1 ORDER BY stored_subject_id',
-        [input.collection.id],
+        `SELECT fact.canonical_subject_id,fact.stored_subject_id FROM library.canonical_source_fact fact
+         JOIN library.canonical_source_state current ON
+           (current.route,current.collection_id,current.ready_generation,current.ready_basis)=
+           (fact.route,fact.collection_id,fact.generation,fact.basis_digest)
+         WHERE fact.route=$1 AND fact.collection_id=$2 AND fact.driver='member' ORDER BY fact.stored_subject_id`,
+        [routeOf(input.collection.id), input.collection.id],
       )
     ).rows;
     expect(canonical).toEqual(
@@ -579,9 +1201,45 @@ test('Library canonical directory effects are required before the fixed particip
   });
 });
 
+test('Library canonical directory foreign ownership retains a pending handoff before either participant can publish', async () => {
+  await withPublication(async (f, active) => {
+    const original = (await f.create('Foreign directory original', 0xad10)).id;
+    const terminal = (await f.create('Foreign directory terminal', 0xae10)).id;
+    const input = await libraryCutoverInput(f, [original, terminal]);
+    const store = identityEpochStore();
+    const request = await ordinaryAdmission(f, store, {
+      kind: 'merge',
+      survivor: terminal,
+      redirected: original,
+      release: release.digest,
+    });
+    const job = (await request.execute()).value;
+    const partition = identityJobPartition(job);
+    expect(partition).not.toBe(home(input.account));
+    // The installed receiver retains a foreign owner locator. Its existence
+    // cannot establish completion or license a partial publication.
+    await expect(active.publish(job)).rejects.toMatchObject({ code: 'identity_epoch_unavailable' });
+    const handedOff = await f.admin.query(
+      `SELECT 1 FROM library.identity_epoch_participant_handoff
+        WHERE (partition_no,job_id,job_epoch,owner_id,owner_partition)=($1,$2,$3,$4,$5)
+          AND reason='foreign-owner' AND NOT resolved AND role IN ('member','follow') LIMIT 1`,
+      [partition, job.jobId, job.epoch.toString(), input.account, home(input.account)],
+    );
+    expect(handedOff.rowCount).toBe(1);
+    expect((await store.readJob(f.pool, job))?.participants['library-private-follow-counts']).toBeNull();
+    await expect(runCommand(f.pool, { partition }, (tx) => store.publish(tx, job))).rejects.toMatchObject({
+      code: 'identity_participants_incomplete',
+    });
+    expect(await store.readEpoch(f.pool, partition)).toMatchObject({ state: 'pending', job });
+    expect((await request.execute()).value).toEqual(job);
+  });
+});
+
 test('publication between released mapping reads and a newer pending job never reuse the old source basis', async () => {
-  await isolatedCutover(async (f) => {
+  await withPublication(async (f, active) => {
     const original = (await f.create('Epoch source', 0xbd10)).subject.id;
+    const control = (await f.create('Epoch foreign control', 0xbf90)).id;
+    await nativeGroup(f, control, [original]);
     const terminal = (await f.create('First terminal', 0xbe10)).subject.id;
     const next = (await f.create('Next terminal', 0xbf10)).subject.id;
     const store = identityEpochStore();
@@ -590,16 +1248,37 @@ test('publication between released mapping reads and a newer pending job never r
         await ordinaryAdmission(f, store, {
           kind: 'merge',
           survivor: terminal,
-          redirected: original,
+          redirected: control,
           release: release.digest,
         })
       ).execute()
     ).value;
+    // Hold the registered publisher at its actual control change. The mapping
+    // request keeps its native deadline and spans only the publication commit.
+    const publishing = Promise.withResolvers<void>();
+    const released = Promise.withResolvers<void>();
+    const finish = duringNativeSQL(
+      active,
+      /UPDATE semantic\.identity_epoch_control SET published_epoch=/i,
+      () => active.publish(first),
+      () => {
+        publishing.resolve();
+        return released.promise;
+      },
+      { worker: true, values: (values) => values[0] === identityJobPartition(first) },
+    );
+    await Promise.race([publishing.promise, finish]);
     const observed = await afterSourceRelease(
       f,
       () => store.readMapping(f.pool, original),
-      () => resumeIdentityEpochJob(f.pool, first),
-    );
+      async () => {
+        released.resolve();
+        await waitIdentityEpochPublished(active.pool, first);
+      },
+    ).finally(async () => {
+      released.resolve();
+      await finish;
+    });
     expect(
       observed.state === 'unavailable' ||
         (observed.state === 'mapped' && observed.terminal === terminal && observed.epoch === first.epoch),
@@ -619,16 +1298,19 @@ test('publication between released mapping reads and a newer pending job never r
         newer = (await second.execute()).value;
       },
     );
-    expect(newer?.epoch).toBeGreaterThan(first.epoch);
+    // Epochs are ordered only within the same native control partition.
+    expect(identityJobPartition(first)).toBe(home(terminal));
+    expect(identityJobPartition(newer!)).toBe(identityJobPartition(first));
+    expect(newer!.epoch).toBeGreaterThan(first.epoch);
     expect(afterNewer).toEqual({ state: 'pending', original, job: newer! });
   });
-});
+}, 240_000);
 
 test('native receipt reconciliation rejects same-position wrong transaction owner scope and unfinished prior mapping page', async () => {
   await isolatedCutover(async (f) => {
     const original = (await f.create('Receipt original', 0xcd10)).subject.id;
     const terminal = (await f.create('Receipt terminal', 0xce10)).subject.id;
-    await seedLegacyGroup(f, original, 101);
+    await enrollOriginals(f, original, 101);
     const store = identityEpochStore();
     const job = (
       await (
@@ -656,20 +1338,103 @@ test('native receipt reconciliation rejects same-position wrong transaction owne
     ])
       await expect(store.reconcileStepReceipt(f.pool, receipt)).rejects.toBeDefined();
     await expect(
-      runCommand(f.pool, { partition: store.controlPartition }, (tx) => store.publish(tx, job)),
+      runCommand(f.pool, { partition: identityJobPartition(job) }, (tx) => store.publish(tx, job)),
     ).rejects.toMatchObject({ code: 'identity_participants_incomplete' });
-    expect(await store.readEpoch(f.pool)).toMatchObject({ state: 'pending', job });
-    let last = first;
-    for (let page = 0; page < 100 && last.state !== 'complete'; page++)
-      last = await stepIdentityEpochMapping(f.pool, job);
-    expect(last.state).toBe('complete');
+    expect(await store.readEpoch(f.pool, identityJobPartition(job))).toMatchObject({ state: 'pending', job });
+    const last = await mapToCompletion(f, job, 103);
     expect(await store.reconcileStepReceipt(f.pool, last.receipt)).toEqual(last);
     expect(await store.reconcileStepReceipt(f.pool, last.receipt)).toEqual(last);
   });
 });
 
+test('enrolled terminal membership checks its pinned generation before and after the terminal Source', async () => {
+  await isolatedCutover(async (f) => {
+    await installIdentityEpochBootstrap(f.pool);
+    const first = (await f.create('Earlier member', 0x6b10)).id;
+    const control = (await f.create('Imported terminal', 0x6c10)).id;
+    const last = (await f.create('Later member', 0x6b10)).id;
+    const terminal = (await f.create('Destination', 0x6d10)).id;
+    expect(first < control && control < last).toBe(true);
+    await nativeGroup(f, control, [first, last]);
+    const store = identityEpochStore();
+    const job = (
+      await (
+        await ordinaryAdmission(f, store, {
+          kind: 'merge',
+          redirected: control,
+          survivor: terminal,
+          release: release.digest,
+        })
+      ).execute()
+    ).value;
+    // A stale terminal is rejected inside the same effect frame. Rollback must
+    // restore the real generation, membership and pending-job evidence.
+    const before = async (member: string) =>
+      (
+        await f.admin.query(
+          `SELECT m.closure_state,m.closure_generation,m.terminal,m.closure_mutation_xid,g.pending_job,
+         EXISTS(SELECT FROM semantic.merge_member WHERE route=m.route AND subject_id=m.original AND member_id=$3) AS retained
+       FROM semantic.identity_epoch_mapping m JOIN semantic.identity_epoch_group g
+        ON (g.partition_no,g.terminal)=(m.route/16,m.original)
+       WHERE (m.route,m.original)=($1,$2)`,
+          [routeOf(control), control, member],
+        )
+      ).rows;
+    for (const member of [first, last]) {
+      let reached = false;
+      let previous = -1;
+      for (let page = 0; page < 16 * 4 + 6; page++) {
+        const progress = await stepIdentityEpochMapping(f.pool, job);
+        expect(progress.frontier.segment).toBeGreaterThan(previous);
+        previous = progress.frontier.segment;
+        if (progress.frontier.after[0] === member && progress.frontier.after[1] === 'member-remove') {
+          reached = true;
+          break;
+        }
+        if (progress.state === 'complete') break;
+      }
+      expect(reached).toBe(true);
+      const held = await before(member);
+      expect(held).toHaveLength(1);
+      expect(held[0]).toMatchObject({
+        closure_state: member === first ? 'active' : 'withdrawn',
+        terminal: member === first ? control : terminal,
+        closure_mutation_xid: null,
+        pending_job: job.jobId,
+        retained: true,
+      });
+      await f.admin
+        .query(`CREATE FUNCTION semantic.replace_member_generation_test() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+          UPDATE semantic.identity_epoch_mapping SET closure_generation=gen_random_uuid()
+          WHERE route=NEW.route AND original=NEW.destination;
+          RETURN NEW;
+        END $$;
+        CREATE TRIGGER replace_member_generation_test AFTER INSERT OR UPDATE ON semantic.identity_epoch_home_gate
+        FOR EACH ROW WHEN (NEW.original<>NEW.destination)
+        EXECUTE FUNCTION semantic.replace_member_generation_test()`);
+      try {
+        await expect(stepIdentityEpochMapping(f.pool, job)).rejects.toMatchObject({
+          code: 'identity_epoch_unavailable',
+        });
+      } finally {
+        await f.admin.query(`DROP TRIGGER replace_member_generation_test ON semantic.identity_epoch_home_gate;
+          DROP FUNCTION semantic.replace_member_generation_test()`);
+      }
+      expect(await before(member)).toEqual(held);
+      const recovered = await stepIdentityEpochMapping(f.pool, job);
+      expect(recovered.frontier.after).toEqual([member, 'member-add']);
+      expect((await before(member))[0]).toMatchObject({ closure_mutation_xid: null, retained: false });
+    }
+    const completed = await mapToCompletion(f, job, 4);
+    expect(await store.reconcileStepReceipt(f.pool, completed.receipt)).toEqual(completed);
+    expect(await store.readEpoch(f.pool, identityJobPartition(job))).toMatchObject({ state: 'pending', job });
+  });
+});
+
 test('same-effect home admission rolls back its caller effect and first absent gate insertion serializes', async () => {
   await isolatedCutover(async (f) => {
+    await installIdentityEpochBootstrap(f.pool);
     const original = (await f.create('First apply original', 0xdd10)).subject.id;
     const terminal = (await f.create('First apply destination', 0xde10)).subject.id;
     const store = identityEpochStore();
@@ -692,30 +1457,45 @@ test('same-effect home admission rolls back its caller effect and first absent g
         await store.admitHomeEffect(tx, { kind: 'structural', job, original });
         return noEffect(null);
       }),
-    ).rejects.toBeDefined(); // Wrong actual source home, regardless of matching job strings.
+    ).rejects.toMatchObject({ code: 'identity_effect_stale' }); // Wrong actual source home, regardless of matching job strings.
     expect(await f.snapshot([original, terminal])).toEqual(before);
+    const stale = Promise.withResolvers<unknown>();
+    let admitted = false;
     await duringNativeSQL(
       f,
       /INSERT\s+INTO\s+semantic\.identity_epoch_home_gate/i,
-      () => stepIdentityEpochMapping(f.pool, job),
+      () => mapToCompletion(f, job, 2),
       async () => {
-        // Installer is paused before its first insert. A genuinely stale old-destination apply must not obtain
-        // new-destination authority from absence. No fabricated positive is written after this call.
-        await expect(
+        // The installer owns the local command gate before its first INSERT.
+        // Queue the stale writer now and release the installer before awaiting it.
+        stale.resolve(
           runCommand(f.pool, { partition: home(terminal) }, async (tx) => {
+            admitted = true;
             await store.admitHomeEffect(tx, { kind: 'follow-count', original, terminal, epoch: basis.epoch });
             return noEffect(null);
-          }),
-        ).rejects.toBeDefined();
+          }).catch((error: unknown) => error),
+        );
+        expect(admitted).toBe(false);
       },
+      { values: (values) => values[1] === terminal && values[2] === original },
     );
-    expect(await store.readEpoch(f.pool)).toMatchObject({ state: 'pending', job });
+    expect(await stale.promise).toMatchObject({ code: 'identity_effect_stale' });
+    expect(admitted).toBe(true);
+    expect(
+      (
+        await f.admin.query(
+          `SELECT pending_job FROM semantic.identity_epoch_home_gate
+       WHERE (route,destination,original)=($1,$2,$3)`,
+          [routeOf(terminal), terminal, original],
+        )
+      ).rows,
+    ).toEqual([{ pending_job: job.jobId }]);
+    expect(await store.readEpoch(f.pool, identityJobPartition(job))).toMatchObject({ state: 'pending', job });
   });
 });
 
 test('all named and unlabeled person and organization births use their real source transaction without Search', async () => {
   await isolatedCutover(async (f) => {
-    configureTestReceiptKeys(f.pool);
     const accounts = {
       namedPerson: newId(0xed10),
       unlabeledPerson: newId(0xed10),
@@ -770,7 +1550,7 @@ test('immutable affected input raw page boundary charges metadata lookahead and 
   await isolatedCutover(async (f) => {
     const original = (await f.create('Boundary original', 0xfd10)).subject.id;
     const terminal = (await f.create('Boundary terminal', 0xfe10)).subject.id;
-    const inherited = await seedLegacyGroup(f, original, 99); // 101 including BOTH self/terminal rows.
+    const inherited = await enrollOriginals(f, original, 99); // 101 including BOTH self/terminal rows.
     const store = identityEpochStore();
     const job = (
       await (
@@ -785,7 +1565,9 @@ test('immutable affected input raw page boundary charges metadata lookahead and 
     const seen = [];
     let after: string | null = null;
     for (let pages = 0; pages < 100; pages++) {
-      const observed = await observeCutoverSQL(f, () => store.pageChanges(f.pool, job, after));
+      const observed = await observeCutoverSQL(f, () =>
+        withReadTransaction(f.pool, (tx) => store.pageChanges(tx, job, after)),
+      );
       expect(
         observed.queries.reduce((sum, q) => sum + q.rows, 0),
         'metadata/raw input/lookahead are not free',
@@ -807,16 +1589,17 @@ test('immutable affected input raw page boundary charges metadata lookahead and 
 });
 
 test('current generation reads stay independent of completed history while deep receipt replay retains native custody', async () => {
-  await isolatedCutover(async (f) => {
+  await withPublication(async (f, active) => {
     const original = (await f.create('Retained original', 0x1d10)).subject.id;
     const other = (await f.create('Retained destination', 0x1e10)).subject.id;
     let terminal = original;
     const store = identityEpochStore();
     const receipts: Awaited<ReturnType<typeof ordinaryAdmission>>[] = [];
     const history: import('../../src/semantic/identity-epoch-contract.ts').IdentityJobRef[] = [];
-    let firstStatements: number | undefined;
+    const statements = new Map<number, number>();
     let undoJob: import('../../src/semantic/identity-epoch-contract.ts').IdentityJobRef | undefined;
     for (let generation = 1; generation <= 64; generation++) {
+      if (generation % 8 === 0) await f.real.renew('editor');
       // Fixed two-subject population: grow history independently of membership and owner data.
       const merging = generation % 2 === 1;
       const intent: import('../../src/semantic/identity-epoch-contract.ts').IdentityIntent = merging
@@ -827,24 +1610,32 @@ test('current generation reads stay independent of completed history while deep 
       if (merging) undoJob = job;
       receipts.push(request);
       history.push(job);
-      await resumeIdentityEpochJob(f.pool, job);
+      await active.publish(job);
       expect((await store.readJob(f.pool, job))?.state).toBe('published');
       terminal = merging ? other : original;
-      if (![1, 8, 64].includes(generation)) continue;
+      if (![1, 2, 7, 8, 63, 64].includes(generation)) continue;
       const observed = await observeCutoverSQL(f, () => store.readMapping(f.pool, original));
       expect(observed.value).toMatchObject({ state: 'mapped', terminal, epoch: job.epoch });
       expect(observed.queries.some((q) => /WITH\s+RECURSIVE|parent_generation|ancestor_generation/i.test(q.sql))).toBe(
         false,
       );
-      firstStatements ??= observed.queries.length;
-      expect(observed.queries.length).toBe(firstStatements);
+      // Compare equal placements. A remote control requires a second released collection.
+      const control = (
+        await f.admin.query(
+          'SELECT control_partition FROM semantic.identity_epoch_mapping WHERE route=$1 AND original=$2',
+          [routeOf(original), original],
+        )
+      ).rows[0].control_partition;
+      const expected = statements.get(control);
+      if (expected === undefined) statements.set(control, observed.queries.length);
+      else expect(observed.queries.length).toBe(expected);
       // Current reads use the flat current basis. Receipt replay uses minimized retained custody instead of
       // resurrecting first/deep generations or advancing a saved empty reclamation frontier over a later job.
       for (const index of new Set([0, Math.floor((history.length - 1) / 2), history.length - 1])) {
         expect((await receipts[index]!.execute()).value).toEqual(history[index]!);
-        expect((await store.findJob(f.pool, receipts[index]!.receipt))?.state).toBe('published');
+        expect((await receipts[index]!.find(history[index]!))?.state).toBe('published');
       }
-      await resumeIdentityEpochJob(f.pool, job);
+      await active.publish(job);
       expect(await store.readMapping(f.pool, original)).toEqual(observed.value);
     }
   });
@@ -856,7 +1647,6 @@ import { CREATE_SUBJECT, writeSubject } from '../../src/semantic/subject.ts';
 
 test('same transaction birth initialization rolls back with the actual source command and retries at revision one', async () => {
   await isolatedCutover(async (f) => {
-    configureTestReceiptKeys(f.pool);
     const original = newId(0x2d10);
     const actor = await f.actor();
     const key = crypto.randomUUID();
@@ -904,7 +1694,7 @@ test('same transaction birth initialization rolls back with the actual source co
 });
 
 test('split repoint and overlapping input replay retain exact originals and explicit larger survivor', async () => {
-  await isolatedCutover(async (f) => {
+  await withPublication(async (f, active) => {
     const original = (await f.create('Split original', 0x3d10)).subject.id;
     const destination = (await f.create('Split destination', 0x3e10)).subject.id;
     const [smaller, larger] = [original, destination].sort() as [string, string];
@@ -917,7 +1707,7 @@ test('split repoint and overlapping input replay retain exact originals and expl
     });
     const first = (await merged.execute()).value;
     expect((await allChanges(f, store, first)).map((row) => row.original)).toEqual([smaller, larger]);
-    await resumeIdentityEpochJob(f.pool, first);
+    await active.publish(first);
     expect((await store.readJob(f.pool, first))?.state).toBe('published');
     // Both endpoints now resolve to ONE immutable group: overlap must not double its cardinality or originals.
     const overlapping = await ordinaryAdmission(f, store, {
@@ -928,7 +1718,7 @@ test('split repoint and overlapping input replay retain exact originals and expl
     });
     const overlap = (await overlapping.execute()).value;
     expect((await allChanges(f, store, overlap)).map((row) => row.original)).toEqual([smaller, larger]);
-    await resumeIdentityEpochJob(f.pool, overlap);
+    await active.publish(overlap);
     const undo = await ordinaryAdmission(f, store, {
       kind: 'unmerge',
       original: smaller,
@@ -943,7 +1733,7 @@ test('split repoint and overlapping input replay retain exact originals and expl
       previousTerminal: larger,
       terminal: smaller,
     });
-    await resumeIdentityEpochJob(f.pool, split);
+    await active.publish(split);
     expect(await store.readMapping(f.pool, smaller)).toMatchObject({ state: 'mapped', terminal: smaller });
     expect(await store.readMapping(f.pool, larger)).toMatchObject({ state: 'mapped', terminal: larger });
     const repoint = await ordinaryAdmission(f, store, {
@@ -953,7 +1743,7 @@ test('split repoint and overlapping input replay retain exact originals and expl
       release: release.digest,
     });
     const pointed = (await repoint.execute()).value;
-    await resumeIdentityEpochJob(f.pool, pointed);
+    await active.publish(pointed);
     expect(await store.readMapping(f.pool, smaller)).toMatchObject({ state: 'mapped', terminal: larger });
     expect((await undo.execute()).value).toEqual(split); // Deep undo replay never reopens the split.
     expect(await store.readMapping(f.pool, smaller)).toMatchObject({ state: 'mapped', terminal: larger });
@@ -1007,88 +1797,148 @@ test('reversal independently remains in flight across unavailable handoff withou
   });
 }, 240_000);
 
+// Subjects transfer custody through terminal enrollment. The older
+// bootstrap_custody table now serves member pages, not Subject pages.
+async function pendingExport(f: Fixture, original: string) {
+  const exported = await f.admin.query<{
+    generation: string;
+    transaction_id: string;
+    epoch: number;
+    position: string;
+    source_revision: string;
+  }>(
+    `SELECT p.generation,p.transaction_id,c.epoch,c.position,b.source_revision
+     FROM semantic.identity_epoch_bootstrap_page p
+     JOIN semantic.identity_epoch_bootstrap_row b USING(partition_no,transaction_id)
+     JOIN semantic.identity_epoch_native_commit c USING(partition_no,transaction_id)
+     WHERE p.partition_no=$1 AND b.route=$2 AND b.original=$3 AND NOT p.acknowledged
+       AND c.purpose='bootstrap' AND p.xmin=c.xmin`,
+    [home(original), routeOf(original), original],
+  );
+  expect(exported.rows).toHaveLength(1);
+  return exported.rows[0]!;
+}
+
+async function receivedExport(f: Fixture, original: string, terminal: string, delivery: string) {
+  return (
+    await f.admin.query(
+      `SELECT o.closure_state,o.closure_source_revision,o.closure_source_epoch,o.source_generation
+     FROM semantic.identity_epoch_original o
+     JOIN semantic.identity_epoch_native_commit n ON (n.partition_no,n.transaction_id)=
+       (o.partition_no,o.closure_registration_transaction)
+     JOIN core.partition p ON p.partition_no=o.partition_no AND n.epoch=p.epoch AND n.position<=p.position
+     WHERE o.partition_no=$1 AND o.terminal=$2 AND o.original=$3 AND o.closure_export_transaction=$4
+       AND o.source_partition=$5 AND p.write_state='active' AND n.purpose='bootstrap'
+       AND n.xmin::text=o.closure_registration_xid`,
+      [home(terminal), terminal, original, delivery, home(original)],
+    )
+  ).rows;
+}
+
+async function replayExport(f: Fixture, original: string, saved: Awaited<ReturnType<typeof pendingExport>>) {
+  const replay = await stepIdentityEpochBootstrap(f.pool, home(original));
+  expect(replay.generation).toBe(BigInt(saved.generation));
+  expect(replay.native).toEqual({
+    partition: home(original),
+    transactionId: saved.transaction_id,
+    epoch: saved.epoch,
+    position: BigInt(saved.position),
+  });
+}
+
+// Active terminal directories reject unregistered DML. Both old and new
+// originals must drain before the native source mutation can advance either head.
+async function changeMembership(f: Fixture, terminal: string, member: string, replacement?: string) {
+  const partition = home(terminal);
+  await runIdentityTerminalCommand(f.pool, { partition }, async (tx) => {
+    await admitIdentityTerminalCapture(tx, replacement ? [terminal, replacement] : [terminal]);
+    const key = [routeOf(terminal), terminal, member];
+    const result = replacement
+      ? await tx.query(
+          'UPDATE semantic.merge_member SET subject_id=$4 WHERE route=$1 AND subject_id=$2 AND member_id=$3',
+          [...key, replacement],
+        )
+      : await tx.query('DELETE FROM semantic.merge_member WHERE route=$1 AND subject_id=$2 AND member_id=$3', key);
+    expect(result.rowCount).toBe(1);
+    return { value: null, events: [{ type: IDENTITY_EPOCH_PROGRESS, data: { partition, generation: '1' } }] };
+  });
+}
+
 test('source export survives failed control custody and exact native redelivery leaves a newer lower key pending', async () => {
   await isolatedCutover(async (f) => {
-    const original = (await f.create('Dirty source', 0x4d10)).subject.id;
     const terminal = (await f.create('Dirty destination', 0x4e10)).subject.id;
-    await crossHomeLegacy(f, terminal, 0x4d10);
-    const sourceHome = home(original);
-    await interruptNativeStatement(f, /INSERT\s+INTO\s+semantic\.identity_epoch_bootstrap_custody/i, () =>
-      stepIdentityEpochBootstrap(f.pool, sourceHome),
+    const original = await crossHomeLegacy(f, terminal, 0x4d10);
+    await installIdentityEpochBootstrap(f.pool);
+    await bootstrapHomes(f, [terminal]);
+    await interruptNativeStatement(
+      f,
+      /INSERT INTO semantic\.identity_epoch_original\(partition_no,generation,original,terminal,/i,
+      () => stepIdentityEpochBootstrap(f.pool, home(original)),
     );
-    const exported = (
-      await f.admin.query(
-        'SELECT generation,transaction_id FROM semantic.identity_epoch_bootstrap_page WHERE partition_no=$1 ORDER BY generation',
-        [sourceHome],
-      )
-    ).rows;
-    expect(exported).toHaveLength(1);
-    expect(
-      (
-        await f.admin.query('SELECT 1 FROM semantic.identity_epoch_bootstrap_custody WHERE source_partition=$1', [
-          sourceHome,
-        ])
-      ).rows,
-    ).toHaveLength(0);
-    const pending = (
-      await f.admin.query(
-        'SELECT revision,captured_revision FROM semantic.identity_epoch_dirty WHERE route=$1 AND original=$2',
-        [0x4d10, original],
-      )
-    ).rows[0];
+    const saved = await pendingExport(f, original);
+    expect(await receivedExport(f, original, terminal, saved.transaction_id)).toEqual([]);
+    const pending = await sourceHead(f.deployment, original);
     expect(BigInt(pending.revision)).toBeGreaterThan(BigInt(pending.captured_revision));
-    const replay = await stepIdentityEpochBootstrap(f.pool, sourceHome);
-    expect(replay.native.transactionId).toBe(exported[0].transaction_id);
-    const lower = newId(0x4d10).replace(/^.{8}/, '00000000');
-    await birthAt(f, lower);
-    const lowerPending = (
-      await f.admin.query(
-        'SELECT revision,captured_revision FROM semantic.identity_epoch_dirty WHERE route=$1 AND original=$2',
-        [0x4d10, lower],
-      )
-    ).rows[0];
-    expect(BigInt(lowerPending.revision)).toBeGreaterThan(BigInt(lowerPending.captured_revision));
-    let reachedLower = false;
-    for (let page = 0; page < 100; page++) {
-      await stepIdentityEpochBootstrap(f.pool, sourceHome);
-      const retained = (
-        await f.admin.query(
-          `SELECT 1 FROM semantic.identity_epoch_bootstrap_row r
-         JOIN semantic.identity_epoch_bootstrap_custody c
-           ON c.source_partition=r.partition_no AND c.native_transaction_id=r.transaction_id
-         WHERE r.partition_no=$1 AND r.original=$2`,
-          [sourceHome, lower],
-        )
-      ).rows;
-      if (retained.length) {
-        reachedLower = true;
-        break;
-      }
-    }
-    expect(reachedLower).toBe(true);
+    await replayExport(f, original, saved);
+    expect(await receivedExport(f, original, terminal, saved.transaction_id)).toMatchObject([
+      { closure_state: 'installed', closure_source_revision: pending.revision },
+    ]);
     const store = identityEpochStore();
+    expect(await store.readMapping(f.pool, original)).toMatchObject({ state: 'mapped', original, terminal });
+    const lower = newId(0x4d10).replace(/^.{8}/, '00000000');
+    expect(lower < original).toBe(true);
+    await birthAt(f, lower);
+    // A native birth already has custody. Its next captured edit is a new
+    // obligation below the previously committed source frontier.
     expect(await store.readMapping(f.pool, lower)).toMatchObject({ state: 'mapped', terminal: lower });
+    const predecessor = (await f.create('Lower key predecessor', 0x4c10)).id;
+    await appendEdge(f.deployment, predecessor, lower);
+    await appendMember(f.deployment, lower, predecessor);
+    const dirty = await sourceHead(f.deployment, lower);
+    expect(BigInt(dirty.revision)).toBeGreaterThan(BigInt(dirty.captured_revision));
+    await bootstrapHomes(f, [lower, predecessor]);
+    expect(await sourceHead(f.deployment, lower)).toEqual({
+      revision: dirty.revision,
+      captured_revision: dirty.revision,
+    });
+    expect(await store.readMapping(f.pool, lower)).toMatchObject({ state: 'mapped', original: lower, terminal: lower });
+    expect(await store.readMapping(f.pool, predecessor)).toMatchObject({ state: 'mapped', terminal: lower });
   });
 });
 
-test('native capture retains both old and new redirect keys and deletion negatives after a saved empty source page', async () => {
+test('native capture retains both old and new membership keys and deletion negatives after a saved empty source page', async () => {
   await isolatedCutover(async (f) => {
-    const terminal = (await f.create('Capture terminal', 0x5f10)).subject.id;
-    const old = await crossHomeLegacy(f, terminal, 0x5e10);
-    const replacement = (await f.create('Replacement original', 0x5e10)).subject.id;
+    const old = (await f.create('Capture terminal', 0x5e10)).id;
+    const member = await crossHomeLegacy(f, old, 0x5f10);
+    const replacement = (await f.create('Replacement terminal', 0x5e10)).id;
     const sourceHome = home(old);
-    let empty: { generation: bigint } | undefined;
-    for (let page = 0; page < 100; page++) {
-      const progress = await stepIdentityEpochBootstrap(f.pool, sourceHome);
-      if (progress.state === 'caught-up') {
-        empty = progress;
-        break;
-      }
-    }
-    expect(empty).toBeDefined();
-    // Exercise native OLD DML under capture before global writer handoff, on our owned database.
-    // This changes an indexed identity key without creating either a checkpoint or a readiness record.
-    await f.admin.query('UPDATE semantic.redirect SET subject_id=$1 WHERE subject_id=$2', [replacement, old]);
+    await installIdentityEpochBootstrap(f.pool);
+    await bootstrapHomes(f, [old]);
+    const empty = await stepIdentityEpochBootstrap(f.pool, sourceHome);
+    expect(empty.state).toBe('caught-up');
+    expect(empty.work.rows).toBe(0);
+    const received = async () =>
+      (
+        await f.admin.query(
+          'SELECT terminal FROM semantic.identity_epoch_legacy_member WHERE partition_no=$1 AND original=$2',
+          [sourceHome, member],
+        )
+      ).rows;
+    expect(await received()).toEqual([{ terminal: old }]);
+    // Redirect history is immutable. Only an Accounts reversal can delete its
+    // revoked redirect. Exercise OLD and NEW on the mutable membership source.
+    await expect(
+      f.admin.query('UPDATE semantic.redirect SET subject_id=$3 WHERE route=$1 AND subject_id=$2', [
+        routeOf(member),
+        member,
+        newId(routeOf(member)!),
+      ]),
+    ).rejects.toMatchObject({ code: '23514', message: 'Semantic redirects are immutable' });
+    await expect(
+      f.admin.query('DELETE FROM semantic.redirect WHERE route=$1 AND subject_id=$2', [routeOf(member), member]),
+    ).rejects.toMatchObject({ code: '23514', message: 'Semantic redirects are immutable' });
+    await appendEdge(f.deployment, member, replacement);
+    await changeMembership(f, old, member, replacement);
     const oldNew = (
       await f.admin.query(
         `SELECT original::text,revision,captured_revision FROM semantic.identity_epoch_dirty
@@ -1098,22 +1948,29 @@ test('native capture retains both old and new redirect keys and deletion negativ
     ).rows;
     expect(oldNew.map((row) => row.original)).toEqual([old, replacement].sort());
     for (const row of oldNew) expect(BigInt(row.revision)).toBeGreaterThan(BigInt(row.captured_revision));
-    await f.admin.query('DELETE FROM semantic.redirect WHERE subject_id=$1', [replacement]);
-    const next = await stepIdentityEpochBootstrap(f.pool, sourceHome);
-    expect(BigInt(next.generation)).toBeGreaterThan(BigInt(empty!.generation));
-    // A replayed empty observation must not close a newer dirty head. Drive actual bounded source work.
-    for (let page = 0; page < 100; page++) {
-      const remaining = (
+    const pending = async () =>
+      (
         await f.admin.query(
-          `SELECT original FROM semantic.identity_epoch_dirty
-         WHERE route=$1 AND original=ANY($2::uuid[]) AND revision>captured_revision`,
-          [0x5e10, [old, replacement]],
+          `SELECT terminal,revision FROM semantic.identity_epoch_member_dirty
+       WHERE route=$1 AND terminal=ANY($2::uuid[]) AND original=$3 AND pending ORDER BY terminal`,
+          [routeOf(old), [old, replacement], member],
         )
       ).rows;
-      if (remaining.length === 0) break;
-      await stepIdentityEpochBootstrap(f.pool, sourceHome);
-    }
+    const moved = await pending();
+    expect(moved.map((row) => row.terminal)).toEqual([old, replacement].sort());
+    await changeMembership(f, replacement, member);
+    const deleted = await pending();
+    expect(deleted.map((row) => row.terminal)).toEqual([old, replacement].sort());
+    expect(BigInt(deleted.find((row) => row.terminal === replacement).revision)).toBeGreaterThan(
+      BigInt(moved.find((row) => row.terminal === replacement).revision),
+    );
+    const next = await stepIdentityEpochBootstrap(f.pool, sourceHome);
+    expect(next.generation).toBeGreaterThan(empty.generation);
+    await bootstrapHomes(f, [old, member]);
+    expect(await received()).toEqual([]);
+    expect(await pending()).toEqual([]);
     const store = identityEpochStore();
+    expect(await store.readMapping(f.pool, member)).toMatchObject({ state: 'mapped', terminal: replacement });
     for (const id of [old, replacement])
       expect(await store.readMapping(f.pool, id)).toMatchObject({ state: 'mapped', original: id, terminal: id });
   });
@@ -1123,69 +1980,47 @@ test('control custody precedes a failed source ack and newer dirty head survives
   await isolatedCutover(async (f) => {
     const terminal = (await f.create('ACK terminal', 0x6f10)).subject.id;
     const original = await crossHomeLegacy(f, terminal, 0x6e10);
-    const sourceHome = home(original);
-    await interruptNativeStatement(
-      f,
-      /UPDATE\s+semantic\.identity_epoch_dirty\s+(?:\w+\s+)?SET\s+captured_revision/i,
-      () => stepIdentityEpochBootstrap(f.pool, sourceHome),
+    await installIdentityEpochBootstrap(f.pool);
+    await bootstrapHomes(f, [terminal]);
+    await interruptNativeStatement(f, /UPDATE semantic\.identity_epoch_dirty SET captured_revision=\$3/i, () =>
+      stepIdentityEpochBootstrap(f.pool, home(original)),
     );
-    const custody = (
-      await f.admin.query(
-        `SELECT source_generation,native_transaction_id FROM semantic.identity_epoch_bootstrap_custody
-       WHERE source_partition=$1 ORDER BY source_generation`,
-        [sourceHome],
-      )
-    ).rows;
-    expect(custody).toHaveLength(1); // Export alone is insufficient: ACK failure follows durable control custody.
-    const exportedHead = (
-      await f.admin.query(
-        'SELECT revision,captured_revision FROM semantic.identity_epoch_dirty WHERE route=$1 AND original=$2',
-        [0x6e10, original],
-      )
-    ).rows[0];
+    const saved = await pendingExport(f, original);
+    expect(await receivedExport(f, original, terminal, saved.transaction_id)).toEqual([
+      {
+        closure_state: 'installed',
+        closure_source_revision: saved.source_revision,
+        closure_source_epoch: saved.epoch,
+        source_generation: saved.generation,
+      },
+    ]);
+    const exportedHead = await sourceHead(f.deployment, original);
     expect(BigInt(exportedHead.revision)).toBeGreaterThan(BigInt(exportedHead.captured_revision));
-    await f.admin.query('DELETE FROM semantic.redirect WHERE subject_id=$1', [original]);
-    const newer = (
-      await f.admin.query(
-        'SELECT revision,captured_revision FROM semantic.identity_epoch_dirty WHERE route=$1 AND original=$2',
-        [0x6e10, original],
-      )
-    ).rows[0];
+    const replacement = (await f.create('Later ACK destination', 0x6f20)).id;
+    await appendEdge(f.deployment, original, replacement);
+    const newer = await sourceHead(f.deployment, original);
     expect(BigInt(newer.revision)).toBeGreaterThan(BigInt(exportedHead.revision));
-    // Redelivery must first finish custody/ACK for this exact retained page, not skip it via MAX(custody)+1.
-    const replay = await stepIdentityEpochBootstrap(f.pool, sourceHome);
-    expect(replay.native.transactionId).toBe(custody[0].native_transaction_id);
-    const afterAck = (
-      await f.admin.query(
-        'SELECT revision,captured_revision FROM semantic.identity_epoch_dirty WHERE route=$1 AND original=$2',
-        [0x6e10, original],
-      )
-    ).rows[0];
-    expect(BigInt(afterAck.revision)).toBe(BigInt(newer.revision));
+    await replayExport(f, original, saved);
+    const afterAck = await sourceHead(f.deployment, original);
+    expect(afterAck.revision).toBe(newer.revision);
     expect(BigInt(afterAck.captured_revision)).toBeLessThan(BigInt(afterAck.revision));
-    for (let page = 0; page < 100; page++) {
-      await stepIdentityEpochBootstrap(f.pool, sourceHome);
-      const pending = (
-        await f.admin.query(
-          `SELECT 1 FROM semantic.identity_epoch_dirty
-         WHERE route=$1 AND original=$2 AND revision>captured_revision`,
-          [0x6e10, original],
-        )
-      ).rows;
-      if (pending.length === 0) break;
-    }
+    await bootstrapHomes(f, [terminal, replacement, original]);
+    expect(await sourceHead(f.deployment, original)).toEqual({
+      revision: newer.revision,
+      captured_revision: newer.revision,
+    });
     const store = identityEpochStore();
-    expect(await store.readMapping(f.pool, original)).toMatchObject({ state: 'mapped', terminal: original });
+    expect(await store.readMapping(f.pool, original)).toMatchObject({ state: 'mapped', terminal: replacement });
   });
 });
 
 test('reclamation refuses active immutable inputs and crash replay reclaims first and deep generations before later admission', async () => {
-  await isolatedCutover(async (f) => {
+  await withPublication(async (f, active) => {
     const original = (await f.create('Reclamation original', 0x7d10)).subject.id;
     const terminal = (await f.create('Reclamation terminal', 0x7e10)).subject.id;
     const store = identityEpochStore();
     // Match the owner's actual membership/generation DELETE, without choosing a new table or public port.
-    const deletion = /DELETE\s+FROM\s+semantic\.identity_epoch_\w*(?:generation|membership|group_member)\w*/i;
+    const deletion = /DELETE\s+FROM\s+semantic\.identity_epoch_(?:original|mapping_generation)\b/i;
     let undoJob: import('../../src/semantic/identity-epoch-contract.ts').IdentityJobRef | undefined;
     const saved: {
       request: Awaited<ReturnType<typeof ordinaryAdmission>>;
@@ -1201,21 +2036,40 @@ test('reclamation refuses active immutable inputs and crash replay reclaims firs
       if (intent.kind === 'merge') undoJob = job;
       saved.push({ request, job });
       const input = await allChanges(f, store, job);
-      const active = await observeCutoverSQL(f, () => stepIdentityEpochMapping(f.pool, job));
-      expect(active.queries.filter((q) => deletion.test(q.sql))).toHaveLength(0);
-      expect(await allChanges(f, store, job)).toEqual(input); // Active fixed consumers still own the input.
-      await interruptNativeStatement(f, deletion, () => resumeIdentityEpochJob(f.pool, job));
-      expect((await store.readJob(f.pool, job))?.state).toBe('published');
-      const mapped = await store.readMapping(f.pool, original);
-      expect(mapped).toMatchObject({ state: 'mapped', terminal: history === 1 ? original : terminal });
-      // Publication survives a failed reclamation transaction. The SAME work resumes its saved frontier.
-      const reclaimed = await observeCutoverSQL(f, () => resumeIdentityEpochJob(f.pool, job));
-      const deletes = reclaimed.queries.filter((q) => deletion.test(q.sql));
-      expect(deletes.length).toBeGreaterThan(0);
-      for (const query of deletes) expect(query.rows).toBeLessThanOrEqual(100);
-      const empty = await observeCutoverSQL(f, () => resumeIdentityEpochJob(f.pool, job));
-      expect(empty.queries.filter((q) => deletion.test(q.sql) && q.rows > 0)).toHaveLength(0);
-      expect(await store.readMapping(f.pool, original)).toEqual(mapped);
+      const initial = await observeCutoverSQL(f, () => stepIdentityEpochMapping(f.pool, job));
+      expect(initial.queries.filter((q) => deletion.test(q.sql))).toHaveLength(0);
+      await expect(stepIdentityGenerationReclaim(f.pool, job)).rejects.toMatchObject({
+        code: 'identity_epoch_unavailable',
+      });
+      expect(await allChanges(f, store, job)).toEqual(input);
+      // Stop the registered coordinator before its first reclamation lock. A
+      // redelivery of the very same native worker step must resume committed state.
+      await duringNativeSQL(
+        active,
+        /SELECT i\.control_partition,i\.terminal,i\.generation,i\.owner_epoch,i\.basis_version,j\.scope_digest/i,
+        () => active.publish(job),
+        async () => {
+          expect((await store.readJob(f.pool, job))?.state).toBe('published');
+          const mapped = await store.readMapping(f.pool, original);
+          expect(mapped).toMatchObject({ state: 'mapped', terminal: history === 1 ? original : terminal });
+          async function reclaim() {
+            for (let page = 0; page < 100; page++) {
+              if ((await stepIdentityGenerationReclaim(f.pool, job)) === 'complete') return;
+            }
+            throw new Error('Native reclamation did not exhaust the two retired inputs');
+          }
+          await interruptNativeStatement(f, deletion, reclaim);
+          expect(await hasIdentityGenerationToReclaim(f.pool, job)).toBe(true);
+          const reclaimed = await observeCutoverSQL(f, reclaim);
+          const deletes = reclaimed.queries.filter((q) => deletion.test(q.sql));
+          expect(deletes.length).toBeGreaterThan(0);
+          for (const query of deletes) expect(query.rows).toBeLessThanOrEqual(100);
+          const empty = await observeCutoverSQL(f, reclaim);
+          expect(empty.queries.filter((q) => deletion.test(q.sql) && q.rows > 0)).toHaveLength(0);
+          expect(await store.readMapping(f.pool, original)).toEqual(mapped);
+        },
+        { worker: true },
+      );
       for (const retained of saved) {
         expect((await retained.request.execute()).value).toEqual(retained.job);
         expect((await store.readJob(f.pool, retained.job))?.state).toBe('published');
@@ -1248,10 +2102,10 @@ test('account bearing native identity custody remains one semantic erasure oblig
     expect(status?.participants.semantic?.outcome).toBe('pending');
     expect(status?.participants.access?.outcome).toBe('pending');
     const store = identityEpochStore();
-    await withoutOwner(f, store.controlPartition, async () => {
+    await withoutOwner(f, home(agent.subject.id), async () => {
       expect(await store.readMapping(f.pool, agent.subject.id)).toEqual({
         state: 'unavailable',
-        reason: 'missing-owner',
+        reason: 'moved-owner',
       });
       const unavailable = await readErasureStatus(f.pool, account);
       expect(unavailable?.participants.semantic?.outcome).toBe('pending');

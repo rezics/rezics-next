@@ -65,7 +65,7 @@ type Output = {
   home: number;
   count: number;
 };
-type Change = IdentityChange & { sourceGeneration: string; pageOrigin?: PublicationOrigin };
+type Change = IdentityChange & { sourceGeneration: string; pageOrigin?: PublicationOrigin; enroll?: true };
 type Phase =
   | 'input'
   | 'source'
@@ -682,6 +682,7 @@ export const stepIdentityEpochMapping: IdentityEpochStep = async (pool, job) => 
       ? hash([job, saved.scope_digest, head.unit, proposed])
       : createHash('sha256').update(decision).digest('hex');
   const controlHome = identityJobPartition(job);
+  const enrollment = proposed.action === 'enroll' ? getOutputKey(proposed) : null;
   // The pending intent commits before any other home is visited. Competing deliveries use the same unit/hash.
   const intended = await runCommand(pool, { partition: controlHome, deadline: Date.now() + 5000 }, async (tx) => {
     const current = await lock(tx, job, saved, measured);
@@ -700,8 +701,18 @@ export const stepIdentityEpochMapping: IdentityEpochStep = async (pool, job) => 
       return noEffect(true);
     }
     bindSemanticProducerRoles(tx, mergedRoles(saved.roles, head.payload?.roles));
-    const follow = proposed.action === 'mapping' ? current.change : null;
-    if (proposed.action === 'mapping' && (!follow || hash(follow) !== hash(head.change))) throw stale();
+    // A withdrawn original still awaits its final Mapping stamp after
+    // directory promotion. Follow must receive only the authoritative unit.
+    let follow: IdentityChange | null = null;
+    if (proposed.action === 'mapping') {
+      if (!current.change || hash(current.change) !== hash(head.change)) throw stale();
+      if (!current.change.enroll) follow = current.change;
+    } else if (enrollment?.phase === 'ack') {
+      const prior = getOutputKey(current);
+      if (prior.phase !== 'promote' || !prior.previousTerminal || hash({ ...prior, phase: 'ack' }) !== hash(enrollment))
+        throw stale();
+      follow = { original: prior.original, previousTerminal: prior.previousTerminal, terminal: prior.terminal };
+    }
     await query(
       tx,
       measured,
@@ -735,7 +746,6 @@ export const stepIdentityEpochMapping: IdentityEpochStep = async (pool, job) => 
   if (!intended.value) {
     return (await readProgress(pool, job, measured)).progress;
   }
-  const enrollment = proposed.action === 'enroll' ? getOutputKey(proposed) : null;
   const point =
     enrollment?.phase === 'ack'
       ? {
@@ -1124,6 +1134,7 @@ async function apply(
     const key = getOutputKey(plan);
     const proof = await confirmOutputEnrollment(tx, job, saved, key, measured, transactionId);
     if (key.phase === 'ack') {
+      if (!proof.acknowledged) throw stale();
       await effectGate(tx, job, point, published, measured, transactionId);
       // The final Mapping effect owns the active Source, as well as the new
       // gate, fence and image. The bootstrap ACK remains independently provable.
@@ -1134,13 +1145,20 @@ async function apply(
           WHERE (route,original)=($1,$2) AND closure_state='active'
             AND closure_ack_transaction=$4 AND closure_enrollment=$5
             AND closure_generation=$6 AND closure_incarnation=$7 RETURNING original`,
-        [routed(key.original), key.original, transactionId, proof, key.enrollment, key.generation, key.incarnation],
+        [
+          routed(key.original),
+          key.original,
+          transactionId,
+          proof.acknowledged,
+          key.enrollment,
+          key.generation,
+          key.incarnation,
+        ],
       );
       if (stamped.rowCount !== 1) throw stale();
       return { ...plan, payload: null };
     }
-    const field = { export: 'exported', register: 'registered', install: 'installed', promote: 'promoted' }[key.phase];
-    return { ...plan, payload: { ...key, [field]: proof } };
+    return { ...plan, payload: { ...key, ...proof } };
   }
   if (plan.action === 'input' || plan.action === 'complete') {
     await admitGroupEffect(tx, job, saved, plan.home, measured);
@@ -1358,6 +1376,7 @@ async function apply(
       if (!output) throw stale();
       plan = {
         ...plan,
+        change: { ...change, enroll: true },
         outputs: plan.outputs.map((candidate) =>
           candidate === output ? { ...candidate, enrollments: (candidate.enrollments ?? 0) + 1 } : candidate,
         ),
@@ -1376,7 +1395,7 @@ async function apply(
       await invalidateSubjectPage(tx, change.original, transactionId, events);
       return origin;
     });
-    return { ...plan, change: { ...change, pageOrigin } };
+    return { ...plan, change: { ...plan.change!, pageOrigin } };
   }
   if (plan.action === 'restore') {
     if (saved.intent.kind !== 'unmerge' || change.original !== saved.intent.original) throw stale();
@@ -1773,6 +1792,7 @@ async function apply(
     const owner = await readPartition(tx, plan.home);
     if (!owner || owner.writeState !== 'active') throw unavailable();
     const withdrawn = await withdrawMappingSourcePoint(tx, job, saved, change.original, measured);
+    if (withdrawn !== !!change.enroll) throw stale();
     await query(
       tx,
       measured,
@@ -2066,6 +2086,7 @@ async function reserveClosureCopies(
 const enrollmentPhases = ['export', 'register', 'install', 'promote', 'ack'] as const;
 type EnrollmentPhase = (typeof enrollmentPhases)[number];
 type OutputKey = {
+  previousTerminal?: string;
   phase: EnrollmentPhase;
   header: string;
   original: string;
@@ -2091,6 +2112,7 @@ function getOutputKey(plan: Pick<Plan, 'payload'>): OutputKey {
     !key ||
     !enrollmentPhases.includes(key.phase) ||
     !key.enrollment ||
+    (key.phase !== 'export' && !key.previousTerminal) ||
     !key.incarnation ||
     !key.generation ||
     !key.header ||
@@ -2587,8 +2609,8 @@ async function advanceOutputEnrollment(pool: Pool, job: IdentityJobRef, saved: S
   );
 }
 
-/** Persist only the native IDs needed to recheck the next phase, after
- * validating the actual post-commit row and its owning native evidence. */
+/** Persist the native IDs needed by the next phase and Follow OLD only
+ * after validating the post-commit row and its owning native evidence. */
 async function confirmOutputEnrollment(
   tx: CommandTransaction,
   job: IdentityJobRef,
@@ -2596,20 +2618,32 @@ async function confirmOutputEnrollment(
   key: OutputKey,
   measured: Work,
   transactionId: string,
-): Promise<string> {
+): Promise<
+  Pick<OutputKey, 'exported' | 'registered' | 'installed' | 'promoted' | 'previousTerminal'> & { acknowledged?: string }
+> {
   await admitEnrollment(tx, job, key, measured);
   const current = directoryPhase(key.phase)
     ? await outputDirectory(tx, job, saved, key, measured, true)
     : await outputSource(tx, job, saved, key, measured, true);
   switch (key.phase) {
     case 'export':
-      if (current.state === 'exporting') return current.exported;
+      // The self gate still belongs to the exact remap commit after
+      // export, even if its reply was lost. Its terminal is the pinned
+      // input. The Source locator already points at the output.
+      if (
+        current.state === 'exporting' &&
+        saved.inputs.some((input) => input.terminal === current.previous_terminal) &&
+        identityEpochChangeTerminal(saved.intent, saved.remainder_terminal, key.original, current.previous_terminal) ===
+          key.terminal
+      )
+        return { exported: current.exported, previousTerminal: current.previous_terminal };
       break;
     case 'register':
-      if (current.state === 'preparing') return current.registered;
+      if (current.state === 'preparing') return { registered: current.registered };
       break;
     case 'install':
-      if (current.state === 'installed') return current.installed;
+      if (current.state === 'installed' && key.previousTerminal === current.previous_terminal)
+        return { installed: current.installed };
       break;
     case 'promote': {
       if (current.state !== 'preparing' || !key.installed || !key.registered) throw stale();
@@ -2622,10 +2656,11 @@ async function confirmOutputEnrollment(
         [key.control, key.generation, key.original, key.enrollment, key.installed, key.registered],
       );
       if (changed.rowCount !== 1) throw stale();
-      return transactionId;
+      return { promoted: transactionId };
     }
     case 'ack':
-      if (current.state === 'active') return current.acknowledged;
+      if (current.state === 'active' && key.previousTerminal === current.previous_terminal)
+        return { acknowledged: current.acknowledged };
       break;
   }
   throw unavailable('Native output phase did not reach committed custody');

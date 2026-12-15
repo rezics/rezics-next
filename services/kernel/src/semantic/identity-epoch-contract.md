@@ -1820,6 +1820,29 @@ existing 2 KiB frontier and 4 KiB payload limits. A member adds one begin and co
 existing command and a dormant header adds one singleton replacement statement. Native callbacks,
 trigger writes, erasure capture, auxiliary seeks and retry work still count.
 
+Follow consumes one immutable Mapping unit per original. For a singleton that
+keeps its legacy closure this remains the ordinary mapping unit. A withdrawn
+original still awaits a new directory enrollment. Its provisional mapping
+unit cannot represent the final point. The Source result carries one
+withdrawal flag until that unit rechecks the same disposition. Its plan
+classifies the unit without adding a Follow entry.
+
+For this original, the export confirmation reads the previous terminal from
+the self gate pinned by the same admitted remap transaction and creator XID.
+It checks the admitted input and the intended destination again. The gate
+still contains the old terminal if an export committed before its response
+was lost. The existing enrollment result carries that one UUID through
+promotion. Installation and ACK check it against the self gate again.
+The locked control head binds Follow to the promoted key's ACK unit. Only
+this Mapping stamp supplies the current native receipt, position, fence,
+Source and gate together. A missing or inconsistent phase keeps the stream
+incomplete. Consumers still require the actual completed frontier.
+
+The Follow index retains one entry per original in Mapping unit order.
+Withdrawal and confirmation add no statements, native commands or reads.
+Their temporary state adds one boolean to the existing change and a single
+previous terminal to the enrollment result. The same payload limit applies.
+
 Decision: bootstrap excludes an unchanged native birth only through the same revision-1, self-mapping,
 self-gate, native transaction and XID proof used by installation, with its actual settled source head.
 The creation mapping records that dirty head in the creation transaction; a default revision is not custody.
