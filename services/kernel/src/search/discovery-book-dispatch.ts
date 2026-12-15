@@ -12,16 +12,17 @@ export type BookBirthWrite = {
   retain(client: PoolClient, index: string, freshAttempt?: string): Promise<boolean>;
 };
 export type BookBirthDisposition = 'ordinary' | 'covered' | { refresh: BookWriteCoordinates | undefined };
-type Dispatch = (writes: BookBirthWrite[]) => Promise<PromiseSettledResult<BookBirthDisposition>[]>;
+export type BookBirthDispatcher = (writes: BookBirthWrite[]) => Promise<PromiseSettledResult<BookBirthDisposition>[]>;
 
-export const MAX_BOOK_BIRTH_ITEM_BYTES = 64 * 1024;
-const maxHomes = 4;
+const maxItemBytes = 64 * 1024;
+const maxBytes = 4 * maxItemBytes;
+const maxHomes = 8;
 
 /** Group by actual write readiness. Independent source reads may span many intake turns. */
 export function createBookBirthAdmission(
-  dispatch: Dispatch,
+  dispatch: BookBirthDispatcher,
   park = <T>(result: Promise<T>) => result,
-  gatherMs = () => 0,
+  spacingMs = 0,
 ) {
   type Member = {
     result: PromiseWithResolvers<BookBirthDisposition>;
@@ -30,14 +31,11 @@ export function createBookBirthAdmission(
   type Group = Map<number, Member>;
   let open: Group | undefined;
   let seal: (() => void) | undefined;
-  let preparing = 0;
+  let bytes = 0;
+  let nextStart = 0;
 
   async function flush(group: Group) {
     const prepared = [...group.values()];
-    if (prepared.length < 2) {
-      prepared[0]?.result.resolve('ordinary');
-      return;
-    }
     try {
       const outcomes = await dispatch(prepared.map(({ write }) => write));
       if (outcomes.length !== prepared.length) throw new Error('Missing Discovery Book disposition');
@@ -52,15 +50,21 @@ export function createBookBirthAdmission(
   }
 
   function collect(group: Group) {
-    const delay = gatherMs();
+    // Only a sealed, eligible predecessor can pace the next set. The
+    // dispatch clock is independent of refresh completion and readmission.
+    const delay = Math.ceil(nextStart - performance.now());
+    const detach = () => {
+      if (open !== group) return false;
+      open = undefined;
+      seal = undefined;
+      bytes = 0;
+      nextStart = performance.now() + spacingMs;
+      return true;
+    };
     if (delay <= 0) {
-      const close = (seal = () => {
-        if (open !== group) return;
-        open = undefined;
-        seal = undefined;
-      });
+      seal = detach;
       setImmediate(() => {
-        close();
+        detach();
         void flush(group);
       });
       return;
@@ -71,9 +75,7 @@ export function createBookBirthAdmission(
     const due = Promise.withResolvers<void>();
     const timer = setTimeout(() => close(), delay);
     const close = (seal = () => {
-      if (open !== group) return;
-      open = undefined;
-      seal = undefined;
+      if (!detach()) return;
       clearTimeout(timer);
       due.resolve();
     });
@@ -89,29 +91,28 @@ export function createBookBirthAdmission(
   }
 
   return (home: number) => {
-    preparing++;
     let disposition: Promise<BookBirthDisposition> | undefined;
     return {
-      // A lone nominee can use ordinary custody without preparing a second bulk body.
-      // Never reserve a place for a peer still reading its source.
-      grouped: () => !disposition && (preparing > 1 || (!!open && !open.has(home)) || gatherMs() > 0),
+      // A single eligible original can use the same exact first-intent path.
+      // Never reserve a place for a peer still reading its Source.
+      eligible: (writer: BookBirthDispatcher, partition: number) =>
+        !disposition && writer === dispatch && home === partition,
       skip() {
-        if (!disposition) {
-          preparing--;
-          disposition = Promise.resolve('ordinary');
-        }
+        disposition ??= Promise.resolve('ordinary');
       },
       dispatch(write: Omit<BookBirthWrite, 'home'>) {
         if (disposition) return disposition;
-        preparing--;
-        if (open?.has(home)) seal!();
+        const size = Buffer.byteLength(write.body);
+        if (size > maxItemBytes) return (disposition = Promise.resolve('ordinary'));
+        if (open && (open.has(home) || bytes + size > maxBytes)) seal!();
+        bytes += size;
         const group = (open ??= new Map<number, Member>());
         const result = Promise.withResolvers<BookBirthDisposition>();
         group.set(home, { result, write: { ...write, home } });
         disposition = result.promise;
         if (group.size === 1) collect(group);
         else {
-          if (group.size === maxHomes) seal!();
+          if (group.size === maxHomes || bytes === maxBytes) seal!();
           disposition = park(disposition);
         }
         return disposition;
