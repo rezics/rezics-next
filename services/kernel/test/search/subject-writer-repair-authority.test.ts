@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import pg from 'pg';
-import { runCommand, runProjectionReservation } from '../../src/command/command.ts';
+import { isProjectionCommandDeclined, runCommand, runProjectionReservation } from '../../src/command/command.ts';
+import { reservationPlan } from '../../src/command/projection.ts';
 import { createPool, withQueryAccounting } from '../../src/database/pool.ts';
 import { newId } from '../../src/route/route.ts';
 
@@ -161,6 +162,37 @@ test('ordinary Subject writers can settle a retained acknowledgement without wri
   }
 });
 
+async function pendingReservation(pool: pg.Pool, partition: number, target: string, consumer: string) {
+  const original = newId(partition * 16);
+  await pool.query(
+    `INSERT INTO core.consumer_checkpoint(partition_no,consumer,epoch,position)
+     SELECT partition_no,$2,CASE WHEN position>0 THEN epoch END,position FROM core.partition WHERE partition_no=$1`,
+    [partition, consumer],
+  );
+  const birth = await runCommand(pool, { partition }, async () => ({
+    value: null,
+    events: [{ type: 'com.rezics.subject.created.v1', subject: original, data: { id: original } }],
+  }));
+  const { rows } = await pool.query<{ id: string }>(
+    'SELECT id FROM core.outbox WHERE partition_no=$1 AND position=$2 ORDER BY event_seq',
+    [partition, String(birth.position)],
+  );
+  const observation = { epoch: birth.epoch, position: String(birth.position), ids: rows.map(({ id }) => id) };
+  return {
+    partition,
+    operation: 'search_subject_reserve' as const,
+    payload: {
+      target,
+      consumer,
+      original,
+      token: crypto.randomUUID(),
+      alias: target + '-writer',
+      incarnation: 'allocation',
+      observation,
+    },
+  };
+}
+
 test.each([4, 16])('a pending Subject reservation after a repair update %i homes away', async (distance) => {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error('DATABASE_URL must name the migrated test database');
@@ -170,22 +202,8 @@ test.each([4, 16])('a pending Subject reservation after a repair update %i homes
   const target = `separate-${crypto.randomUUID()}-subjects-g1`;
   const consumer = 'separate_subject_reservation';
   const partition = 1039;
-  const original = newId(partition * 16);
   try {
-    await pool.query(
-      `INSERT INTO core.consumer_checkpoint(partition_no,consumer,epoch,position)
-       SELECT partition_no,$2,CASE WHEN position>0 THEN epoch END,position FROM core.partition WHERE partition_no=$1`,
-      [partition, consumer],
-    );
-    const birth = await runCommand(pool, { partition }, async () => ({
-      value: null,
-      events: [{ type: 'com.rezics.subject.created.v1', subject: original, data: { id: original } }],
-    }));
-    const { rows } = await pool.query<{ id: string }>(
-      'SELECT id FROM core.outbox WHERE partition_no=$1 AND position=$2 ORDER BY event_seq',
-      [partition, String(birth.position)],
-    );
-    const observation = { epoch: birth.epoch, position: String(birth.position), ids: rows.map(({ id }) => id) };
+    const request = await pendingReservation(pool, partition, target, consumer);
     await pool.query(
       `INSERT INTO search.public_filter_repair_authority(physical_target,lane)
        SELECT $1,lane FROM generate_series(0,15) lane`,
@@ -224,22 +242,15 @@ test.each([4, 16])('a pending Subject reservation after a repair update %i homes
           }
         },
       },
-      () =>
-        runProjectionReservation(pool, {
-          partition,
-          operation: 'search_subject_reserve',
-          payload: {
-            target,
-            consumer,
-            original,
-            token: crypto.randomUUID(),
-            alias: target + '-writer',
-            incarnation: 'allocation',
-            observation,
-          },
-        }),
+      () => runProjectionReservation(pool, request),
     );
-    expect(receipt).toMatchObject({ kind: 'reservation', partition, epoch: birth.epoch, through: birth.position });
+    const { observation } = request.payload;
+    expect(receipt).toMatchObject({
+      kind: 'reservation',
+      partition,
+      epoch: observation.epoch,
+      through: BigInt(observation.position),
+    });
     expect({ attempts, conflicts }).toEqual(
       distance === 4 ? { attempts: 1, conflicts: 0 } : { attempts: 2, conflicts: 1 },
     );
@@ -274,6 +285,91 @@ test.each([4, 16])('a pending Subject reservation after a repair update %i homes
       consumer,
     ]);
     await peer.end();
+    await pool.end();
+  }
+});
+
+test('disjoint reservations install their complete holders once without a writer-wide read dependency', async () => {
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new Error('DATABASE_URL must name the migrated test database');
+  const pool = createPool(url);
+  const target = `single-insert-${crypto.randomUUID()}-subjects-g1`;
+  const consumer = 'subject_reservation_pair';
+  const homes = [1104, 1108];
+  try {
+    const requests = await Promise.all(homes.map((home) => pendingReservation(pool, home, target, consumer)));
+    // Populate the gates independently of a newly empty holder table. Existing
+    // gates pay only the original writer increment, once on each distinct lane.
+    await pool.query('INSERT INTO search.generation_publication_lock(physical_target) VALUES($1)', [target]);
+    await pool.query(
+      `INSERT INTO search.identity_writer_gate(partition_no,physical_target,consumer,incarnation,owner_epoch,write_alias)
+       SELECT home,$1,$2,'allocation',1,$3 FROM generate_series(1024,1279) home`,
+      [target, consumer, target + '-writer'],
+    );
+    await pool.query('ANALYZE search.identity_writer_gate; ANALYZE search.identity_writer');
+    const attempts = homes.map(() => crypto.randomUUID());
+    const peers = await Promise.all(homes.map(() => pool.connect()));
+    try {
+      // Use the actual reservation statement with no automatic retry. Both
+      // SERIALIZABLE snapshots precede the first write and remain open together.
+      for (const client of peers)
+        await client.query(
+          "BEGIN ISOLATION LEVEL SERIALIZABLE; SET LOCAL lock_timeout = '200ms'; SELECT transaction_timestamp()",
+        );
+      for (const [index, request] of requests.entries()) {
+        const client = peers[index]!;
+        const observed = request.payload.observation;
+        const cut = await reservationPlan(request).run(client, request.partition, attempts[index]!);
+        expect(cut).toEqual([{ epoch: observed.epoch, position: BigInt(observed.position) }]);
+        const stats = await client.query(
+          `SELECT pg_stat_get_xact_tuples_inserted('search.identity_writer'::regclass)::int AS inserted,
+                  pg_stat_get_xact_tuples_updated('search.identity_writer'::regclass)::int AS updated,
+                  EXISTS(SELECT FROM pg_locks WHERE pid=pg_backend_pid() AND mode='SIReadLock'
+                    AND locktype='relation' AND relation='search.identity_writer'::regclass) AS scanned`,
+        );
+        expect(stats.rows).toEqual([{ inserted: 1, updated: 0, scanned: false }]);
+      }
+      for (const client of peers) await client.query('COMMIT');
+    } finally {
+      for (const client of peers) {
+        await client.query('ROLLBACK');
+        client.release();
+      }
+    }
+    const replay = await runProjectionReservation(pool, requests[0]!).catch((error: unknown) => error);
+    expect(isProjectionCommandDeclined(replay)).toBe(true);
+    const saved = await pool.query(
+      `SELECT w.partition_no,w.writer_transaction_id,w.writer_token,w.reservation_origin,w.reservation_position::text,
+              w.reservation_revision=r.revision AND w.reserved_at IS NOT NULL AS bound,
+              g.enrollment_generation::int,a.revision::int
+       FROM search.identity_writer w
+       JOIN search.identity_writer_gate g USING(partition_no,physical_target)
+       JOIN search.public_filter_repair_authority a ON a.physical_target=w.physical_target AND a.lane=w.partition_no%16
+       CROSS JOIN core.relay_checkpoint_reset r
+       WHERE r.singleton AND w.physical_target=$1 ORDER BY w.partition_no`,
+      [target],
+    );
+    expect(saved.rows).toEqual(
+      requests.map(({ partition, payload }, index) => ({
+        partition_no: partition,
+        writer_transaction_id: attempts[index],
+        writer_token: payload.token,
+        reservation_origin: payload.observation.ids[0],
+        reservation_position: payload.observation.position,
+        bound: true,
+        enrollment_generation: 1,
+        revision: 256 / 16 + 1,
+      })),
+    );
+  } finally {
+    await pool.query('DELETE FROM search.identity_writer WHERE physical_target=$1', [target]);
+    await pool.query('DELETE FROM search.identity_writer_gate WHERE physical_target=$1', [target]);
+    await pool.query('DELETE FROM search.generation_publication_lock WHERE physical_target=$1', [target]);
+    await pool.query('DELETE FROM search.public_filter_repair_authority WHERE physical_target=$1', [target]);
+    await pool.query('DELETE FROM core.consumer_checkpoint WHERE partition_no=ANY($1) AND consumer=$2', [
+      homes,
+      consumer,
+    ]);
     await pool.end();
   }
 });
