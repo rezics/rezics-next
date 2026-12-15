@@ -5088,6 +5088,72 @@ END; $$;
 
 
 --
+-- Name: guard_subject_page_change(); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.guard_subject_page_change() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF EXISTS (SELECT FROM semantic.subject_page_initial_changes(NEW.route,NEW.subject_id) c
+             WHERE c.position=NEW.position OR c.change_id=NEW.change_id) THEN
+    RAISE EXCEPTION 'Conflicting initial Subject Page change' USING ERRCODE='23505';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+
+--
+-- Name: guard_subject_page_initial(); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.guard_subject_page_initial() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $_$
+DECLARE valid boolean;
+BEGIN
+  IF TG_OP <> 'INSERT' AND OLD.initial_changes IS NOT NULL THEN
+    IF TG_OP='DELETE' OR (NEW.route,NEW.subject_id,NEW.initial_changes,NEW.initial_effective_at)
+      IS DISTINCT FROM (OLD.route,OLD.subject_id,OLD.initial_changes,OLD.initial_effective_at) THEN
+      RAISE EXCEPTION 'Immutable initial Subject Page changes' USING ERRCODE='23514';
+    END IF;
+    RETURN NEW;
+  END IF;
+  IF TG_OP='DELETE' THEN RETURN OLD; END IF;
+  IF NEW.initial_changes IS NULL THEN RETURN NEW; END IF;
+  IF TG_OP='INSERT' OR OLD.xmin<>pg_current_xact_id()::xid
+    OR OLD.change_position<>0 OR OLD.completed_position<>0 OR OLD.generation<>1
+    OR OLD.readiness<>'ready' OR OLD.evidence<>'missing' OR OLD.witnesses<>'[]'::jsonb
+    OR (OLD.route,OLD.subject_id)<>(NEW.route,NEW.subject_id)
+    OR NEW.generation<>1 OR NEW.readiness<>'ready' OR NEW.evidence<>'known'
+    OR NEW.initial_effective_at IS DISTINCT FROM NEW.public_effective_at
+    OR jsonb_typeof(NEW.initial_changes)<>'array' OR octet_length(NEW.initial_changes::text)>4096
+    OR jsonb_array_length(NEW.initial_changes) NOT BETWEEN 1 AND 8
+    OR NEW.change_position<>jsonb_array_length(NEW.initial_changes)
+    OR NEW.completed_position<>NEW.change_position THEN
+    RAISE EXCEPTION 'Invalid initial Subject Page point' USING ERRCODE='23514';
+  END IF;
+  SELECT count(DISTINCT (item->>'kind',item->>'key'))=count(*)
+    AND count(DISTINCT (item->>'change_id'))=count(*)
+    AND NEW.witnesses=coalesce(jsonb_agg(jsonb_build_object('kind',item->>'kind','key',item->>'key')
+      ORDER BY ordinal) FILTER (WHERE item->>'kind'<>'label'),'[]'::jsonb)
+    AND bool_and((
+      item->>'kind' IN ('label','fact','cover','relation')
+      AND item->>'key' ~ '^[A-Za-z0-9._:-]{1,96}$' AND item->>'digest' ~ '^[0-9a-f]{64}$'
+      AND item=jsonb_build_object('kind',item->>'kind','key',item->>'key','shown',true,
+        'digest',item->>'digest','position',ordinal,
+        'change_id',nullif(current_setting('semantic.erasure_native_transaction',true),'')::uuid::text
+          ||':'||(item->>'kind')||':'||(item->>'key'))
+    ) IS TRUE)
+  INTO valid FROM jsonb_array_elements(NEW.initial_changes) WITH ORDINALITY AS items(item,ordinal);
+  IF valid IS NOT TRUE THEN RAISE EXCEPTION 'Invalid initial Subject Page changes' USING ERRCODE='23514'; END IF;
+  RETURN NEW;
+END;
+$_$;
+
+
+--
 -- Name: guard_subject_privacy_intake_v1(); Type: FUNCTION; Schema: semantic; Owner: -
 --
 
@@ -9109,6 +9175,20 @@ BEGIN
   WHERE partition_no=NEW.partition_no AND state='done';
   RETURN NEW;
 END $$;
+
+
+--
+-- Name: subject_page_initial_changes(integer, uuid); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.subject_page_initial_changes(r integer, id uuid) RETURNS TABLE("position" bigint, change_id text, component_kind text, component_key text, digest text, effective_at timestamp with time zone)
+    LANGUAGE sql STABLE STRICT ROWS 8
+    AS $$
+  SELECT ordinal,item->>'change_id',item->>'kind',item->>'key',item->>'digest',p.initial_effective_at
+  FROM semantic.subject_page_publication p
+  CROSS JOIN LATERAL jsonb_array_elements(p.initial_changes) WITH ORDINALITY AS items(item,ordinal)
+  WHERE (p.route,p.subject_id)=(r,id)
+$$;
 
 
 --
@@ -15161,6 +15241,9 @@ CREATE TABLE semantic.subject_page_publication (
     public_effective_at timestamp with time zone,
     evidence text DEFAULT 'missing'::text NOT NULL,
     witnesses jsonb DEFAULT '[]'::jsonb NOT NULL,
+    initial_changes jsonb,
+    initial_effective_at timestamp with time zone,
+    CONSTRAINT subject_page_initial_clock CHECK ((((initial_changes IS NULL) = (initial_effective_at IS NULL)) AND ((initial_changes IS NULL) OR (change_position >= jsonb_array_length(initial_changes))))),
     CONSTRAINT subject_page_publication_check CHECK (((evidence = 'known'::text) = (public_effective_at IS NOT NULL))),
     CONSTRAINT subject_page_publication_evidence_check CHECK ((evidence = ANY (ARRAY['known'::text, 'missing'::text]))),
     CONSTRAINT subject_page_publication_generation_check CHECK ((generation > 0)),
@@ -22319,6 +22402,13 @@ CREATE TRIGGER subject_page_bootstrap_work_home AFTER INSERT OR UPDATE OF state 
 
 
 --
+-- Name: subject_page_change subject_page_change_guard; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER subject_page_change_guard BEFORE INSERT ON semantic.subject_page_change FOR EACH ROW EXECUTE FUNCTION semantic.guard_subject_page_change();
+
+
+--
 -- Name: subject_page_change subject_page_change_immutable; Type: TRIGGER; Schema: semantic; Owner: -
 --
 
@@ -22330,6 +22420,13 @@ CREATE TRIGGER subject_page_change_immutable BEFORE DELETE OR UPDATE ON semantic
 --
 
 CREATE TRIGGER subject_page_fanout_work_home AFTER INSERT OR UPDATE OF state ON semantic.subject_page_fanout FOR EACH ROW EXECUTE FUNCTION semantic.subject_page_work_home_changed();
+
+
+--
+-- Name: subject_page_publication subject_page_initial_guard; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER subject_page_initial_guard BEFORE INSERT OR DELETE OR UPDATE OF route, subject_id, initial_changes, initial_effective_at ON semantic.subject_page_publication FOR EACH ROW EXECUTE FUNCTION semantic.guard_subject_page_initial();
 
 
 --

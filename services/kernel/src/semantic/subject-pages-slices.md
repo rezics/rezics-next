@@ -354,6 +354,10 @@ never supplies a new publication time, and missing owner evidence stays missing.
 
 ## Schema and sole writers
 
+Treat the [initial change window](subject-pages-design.md#initial-change-window)
+and scalar rows as one logical ledger. Component and change rows below describe
+the scalar portion. Store replay and generation witness reads own the merge.
+
 All tables are semantic-owned migrations under `db/semantic/migrations/`.
 Use the exact keys in the design, and these column spellings for checkpoints
 and diagnostics. Publication SQL belongs exclusively to the store slice;

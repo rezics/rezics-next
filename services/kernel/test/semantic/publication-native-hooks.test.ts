@@ -110,10 +110,8 @@ test('every native public mutation records only its actual shown component trans
       201,
     )
   ).subject;
-  const path = '../../src/semantic/subject-page-publication-store.ts';
-  const module = await import(path).catch(() => ({}));
-  expect(typeof (module as any).createSubjectPagePublicationStore).toBe('function');
-  const store: PublicationStore = (module as any).createSubjectPagePublicationStore({
+  const module = await import('../../src/semantic/subject-page-publication-store.ts');
+  const store: PublicationStore = module.createSubjectPagePublicationStore({
     pool,
     access: access!,
     clock,
@@ -197,14 +195,16 @@ test('every native public mutation records only its actual shown component trans
   tick();
   await post(`/v1/subjects/${subject.id}/candidates/${candidate}:hide`, { reason: 'Audit hide' }, 200, receipt);
   expect(await store.read(key)).toEqual(restored);
-  const ledger = await admin.query(
-    `SELECT change_id, component_kind, component_key, effective_at FROM semantic.subject_page_change
-    WHERE route=$1 AND subject_id=$2 ORDER BY position`,
-    [key.route, key.id],
-  );
-  expect(new Set(ledger.rows.map((row) => row.change_id)).size).toBe(ledger.rows.length);
-  expect(ledger.rows.filter((row) => row.component_key === original).length).toBe(3);
-  expect(ledger.rows.filter((row) => row.component_key === candidate).length).toBe(3);
+  const ledger = await module.readSubjectPageReplayWindow(admin, {
+    subject: key,
+    after: '0',
+    limit: 32,
+    sentinel: true,
+  });
+  expect(ledger.hasMore).toBe(false);
+  expect(new Set(ledger.changes.map((row) => row.changeId)).size).toBe(ledger.changes.length);
+  expect(ledger.changes.filter((row) => row.component?.key === original)).toHaveLength(3);
+  expect(ledger.changes.filter((row) => row.component?.key === candidate)).toHaveLength(3);
 }, 120_000);
 
 test('moderating an unselected proposal does not create public transitions', async () => {
