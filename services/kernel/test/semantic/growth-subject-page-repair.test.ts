@@ -4,7 +4,8 @@ import { bundledRelease } from '@rezics/definitions/bundled';
 import { createKernel } from '../../src/http/kernel.ts';
 import type { Access } from '../../src/request/access.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
-import { newId, routeOf } from '../../src/route/route.ts';
+import { linkProjection } from '../../src/semantic/links.ts';
+import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { checkGrowth, openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
 import {
   assertPublicationHistory,
@@ -84,7 +85,17 @@ async function setup() {
     },
   });
   await seedSubjectPageAnchor(db, anchor);
-  // Resolve the same real Access through an existing native reader, independently of the absent feed.
+  // The native Detail read needs coverage of the anchor's actual home,
+  // including the Access setup commands committed before this preexisting Book.
+  const links = linkProjection(db.pool);
+  const home = partitionOf(routeOf(anchor)!);
+  for (let page = 0; ; page++) {
+    if (page === 200) throw new Error('Semantic links did not reach the publication repair fixture');
+    const applied = await links.run(home);
+    if (applied.status === 'stopped') throw new Error(`Semantic links stopped: ${applied.reason}`);
+    if (applied.status === 'busy') await Bun.sleep(5);
+    else if (applied.envelopes === 0) break;
+  }
   const read = () => app.handle(new Request(`http://kernel.test/v1/subjects/${anchor}`));
   let response = await read();
   let value = (await response.json()) as Record<string, any>;
