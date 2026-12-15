@@ -29,13 +29,16 @@ function currentVisit() {
 
 // Categorical events only. A collapsed seat may have no events. Keep the
 // sequence so a recovered attempt cannot be mistaken for a terminal refusal.
-function observeDiscoveryServing({ stage, result, rankRole }) {
+function observeDiscoveryServing({ stage, result, rankRole, rankGroupSize }) {
   const row = currentVisit();
   if (!row) return;
   const event = [stage, rankRole, result].filter(Boolean).join('/');
   const decisions = (row.decisions ??= []);
   if (decisions.length >= 256) overflow ??= 'decisions';
-  else decisions.push(event);
+  else {
+    decisions.push(event);
+    if (result === 'session_reused') (row.rankRoster ??= []).push(rankGroupSize ?? 1);
+  }
 }
 
 function rankVisit(request) {
@@ -223,6 +226,12 @@ function attach(pool, listener, record) {
   };
 }
 
+// The queue reports relative proximity only. Never record the writer's route.
+channel('rezics.http.subject.placement').subscribe(({ width, queued, skipped, passed, nearHead, near }) => {
+  const row = currentVisit();
+  if (row && row.kind === 'birth') row.placement = { width, queued, skipped, passed, nearHead, near };
+});
+
 // A writer can be rejected before requesting a permit. Keep the terminal
 // HTTP decision distinct from scheduler failures a caller might recover.
 channel('rezics.http.admission.rejection').subscribe(({ lane, stage, reason }) => {
@@ -300,6 +309,8 @@ const fields = [
   'rejection',
   'conflicts',
   'rankClock',
+  'rankRoster',
+  'placement',
 ];
 const ms = (v) => Math.round(v * 1000) / 1000;
 
@@ -350,6 +361,8 @@ export async function serve(plan, listener, signal, ready) {
         row.status === 503 ? row.rejection : undefined,
         row.conflicts,
         row.rankClock,
+        row.rankRoster,
+        row.placement,
       ]) + '\n';
     if (buffer.length >= 256 * 1024) flush();
   }

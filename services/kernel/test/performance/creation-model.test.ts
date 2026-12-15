@@ -30,6 +30,7 @@ import { matchesTarget } from '../../src/semantic/targets.ts';
 import { createSemanticDriver } from '../semantic/outcome-driver.ts';
 import { discoveryKey, discoveryStatement } from '../support/released-discovery.ts';
 import { seedSignedBookPopulation } from './support/signed-book-population.ts';
+import { measureBirthOverlap } from './support/birth-overlap.ts';
 
 // Measure a counterfactual on a disposable, unpublished database. The small
 // writer deliberately omits identity, erasure, Page, projection and repair.
@@ -337,6 +338,39 @@ test.skipIf(!process.env.REZICS_CREATION_STUDY)(
         background,
         service: capacityService(),
       };
+      if (process.env.REZICS_CREATION_OVERLAP === '1') {
+        const separate = process.env.REZICS_CREATION_SEPARATION === '1';
+        await measureBirthOverlap(pool, fixtures.pool, count, async (round) => {
+          if (round && round % 32 === 0) for (const actor of actors) await fixtures.renewCredential(actor, 60_000);
+          // Vary only the second idempotency key. Keep the same authority,
+          // hot target and route derivation. Pick both before either begins.
+          const order = ['any', 'near', 'far', 'far', 'near', 'any'] as const;
+          const placement = separate ? order[round % order.length]! : 'any';
+          const writers = [0, 1].map((side) => actors[(round * 2 + side) % actors.length]!);
+          const keys = ['overlap-' + round + '-0', 'overlap-' + round + '-1'];
+          const home = (side: number) =>
+            partitionOf(subjectTarget(host.routeKey, writers[side]!.accountId, keys[side]!).route);
+          const first = home(0);
+          const accepts = (gap: number) =>
+            placement === 'any' || (placement === 'near' ? gap > 0 && gap <= 16 : gap >= 1536);
+          for (let n = 1; !accepts(Math.abs(first - home(1))); n++) {
+            if (n > 16384) throw new Error('Unable to locate comparison home');
+            keys[1] = 'overlap-' + round + '-1-' + n;
+          }
+          const submit = (side: number) =>
+            withCommandTiming(async () => {
+              const actor = writers[side]!;
+              const key = keys[side]!;
+              const result = await write(host, actor, 'expanded', key);
+              expect(result.replayed).toBe(false);
+              expect(result.subject.labels.en).toBe(item(key, keyword).labels.en);
+              expect(result.component.partition).toBe(home(side));
+              return { retries: commandTimingSnapshot()!.contention_retries, home: result.component.partition };
+            });
+          return { placement, submit };
+        });
+        return;
+      }
       await pool.query(`CREATE SCHEMA creation_model;
       CREATE TABLE creation_model.original (
         route integer NOT NULL,id uuid NOT NULL,revision_id uuid NOT NULL,writer uuid NOT NULL,transaction_id uuid NOT NULL,

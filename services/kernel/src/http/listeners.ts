@@ -19,6 +19,7 @@ export type HttpListener = {
   port: number;
   limits: ListenerLimits;
   ingressBody: { permits: number; queue: number; shared: SharedArrayBuffer };
+  writerHomes?: SharedArrayBuffer;
 };
 
 export function readHttpLimit(value: string | number | undefined, name: string, fallback: number, max: number): number {
@@ -136,6 +137,8 @@ export function planHttpListeners(env: NodeJS.ProcessEnv, limits: Omit<ListenerL
     queue: ADMISSION_LIMITS.queue,
     shared: new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT),
   };
+  // Advisory only. Never transfer a permit, a queue position or a job.
+  const writerHomes = new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT * limits.permits);
   return Array.from({ length: count }, (_, index): Omit<HttpListener, 'port'> => ({
     kind: 'kernel-http-listener',
     limits: {
@@ -149,6 +152,7 @@ export function planHttpListeners(env: NodeJS.ProcessEnv, limits: Omit<ListenerL
       ...(limits.normalQueue === undefined ? {} : { normalQueue: share(limits.normalQueue, index) }),
     },
     ingressBody,
+    writerHomes,
   }));
 }
 

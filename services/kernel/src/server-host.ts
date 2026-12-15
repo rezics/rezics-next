@@ -53,6 +53,7 @@ import { setupPresentation } from './presentation/setup.ts';
 import { createRatedSubjectSource } from './search/rated-source.ts';
 import { createRealmRatingNativeSource } from './search/realm-rating-native.ts';
 import { setupSemantic } from './semantic/setup.ts';
+import { shareSubjectWriterHomes } from './semantic/http/create-admission.ts';
 import { setupContent } from './content/setup.ts';
 import { createRealmSubjectSearchSource } from './content/index.ts';
 import { createOpenSearch } from './search/opensearch.ts';
@@ -241,6 +242,7 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
       ...(config.httpSearchPermits === undefined ? {} : { searchPermits: config.httpSearchPermits }),
     },
   );
+  if (listener?.writerHomes) shareSubjectWriterHomes(admission, listener.writerHomes);
   composeRatingDependencies();
   installNativeHistory();
   let defaults: KernelRuntimeDefaults;
