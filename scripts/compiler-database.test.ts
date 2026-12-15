@@ -375,7 +375,9 @@ test('readiness waits for pg_isready in the container and a protocol reply, not 
   };
   await waitForPostgresContainer('pg-1', docker, 2_000);
   expect(calls[0]).toEqual(postgresContainerReadyArgs('pg-1'));
-  expect(calls[0]).toContain('pg_isready');
+  // The bootstrap server on the default Unix socket can accept this
+  // probe before the entrypoint has created the application database.
+  expect(calls[0]?.slice(0, 5)).toEqual(['exec', 'pg-1', 'pg_isready', '-h', '127.0.0.1']);
 
   const eof = createServer((socket) => socket.destroy());
   await new Promise<void>((resolve, reject) => {
