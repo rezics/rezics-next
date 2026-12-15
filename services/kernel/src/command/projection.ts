@@ -9,6 +9,7 @@ const routines = {
   search_subject_settle: 'search.subject_birth_settle',
 } as const;
 const reservations = {
+  semantic_initial_holder: 'semantic.install_initial_holder',
   search_subject_reserve: 'search.subject_birth_reserve',
   search_subject_launch: 'search.subject_birth_launch',
 } as const;
