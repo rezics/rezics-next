@@ -12,7 +12,7 @@ import type {
 } from '../contract/index.ts';
 import { readAuthoredField, readAuthoredFieldBounded } from '../authored-fields.ts';
 import { readImportedField, readImportedFieldBounded } from '../imported-fields.ts';
-import { refreshBoardRankBatch } from '../board-rank.ts';
+import { pendingBoardRankHomes, refreshBoardRankBatch } from '../board-rank.ts';
 import { readContentConfig } from '../config.ts';
 import { createNativeContentAmbient } from './ambient.ts';
 
@@ -66,6 +66,9 @@ function nativeAuthoredFields(ambient: ContentAmbient): ContentAuthoredFieldPort
 
 function nativeRanking(): ContentRankingPort {
   return {
+    async pendingHomes(pool, at, partitions, deadline) {
+      return pendingBoardRankHomes(asPool(pool), at, partitions, deadline);
+    },
     async refreshBatch(pool, at, partitions) {
       return refreshBoardRankBatch(asPool(pool), at, partitions);
     },

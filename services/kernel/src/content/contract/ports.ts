@@ -64,6 +64,12 @@ export type ContentRankingTotal = Readonly<{
 }>;
 
 export type ContentRankingPort = {
+  pendingHomes(
+    pool: ContentPool,
+    at: Date,
+    partitions: readonly number[],
+    deadline: ContentDeadline,
+  ): Promise<number[]>;
   refreshBatch(pool: ContentPool, at: Date, partitions: readonly number[]): Promise<number>;
   readRealmVotes(
     client: ContentQueryClient,
@@ -152,6 +158,7 @@ export type ContentApplication = {
   elapsed(deadline: ContentDeadline): boolean;
   admitsDocumentRead(route: number | null, deadline: ContentDeadline, maxSourceBytes?: number): boolean;
   activeRank(score: number, activityAt: Date): number;
+  pendingRankHomes(pool: ContentPool, partitions: readonly number[], deadline: ContentDeadline): Promise<number[]>;
   refreshRanks(pool: ContentPool, partitions?: readonly number[]): Promise<number>;
   admitAuthoredField(input: ContentAuthoredFieldInput): void;
   nextAuthoredFieldId(): string;

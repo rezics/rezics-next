@@ -1,10 +1,11 @@
 import type { Pool, PoolClient } from 'pg';
-import { withConnection } from '../database/pool.ts';
+import { withBoundedReadConnection, withConnection } from '../database/pool.ts';
 import { readRealmVotes, type RealmVotes } from '../community/content-capabilities.ts';
 import { PARTITIONS } from '../route/route.ts';
 import { contentClock } from './adapters/bind.ts';
-import { CONTENT_DEFAULT_REALM_VOTES } from './contract/index.ts';
-import { clampReactionScore, lemmyActiveRank, rankUpdate } from './core/index.ts';
+import { CONTENT_DEFAULT_REALM_VOTES, CONTENT_RANK_HOME_WINDOW } from './contract/index.ts';
+import { admitCollectionPartitions, clampReactionScore, lemmyActiveRank, rankUpdate } from './core/index.ts';
+import pending from './board-rank-pending.sql';
 import refresh from './board-rank-refresh.sql';
 import updateRanks from './board-rank-update.sql';
 import readScores from './board-rank-scores.sql';
@@ -87,6 +88,24 @@ async function updateBatch(
 ): Promise<number> {
   const rows = await updateRanks.run(client, { partition, updates: [...updates], at: at.toISOString() });
   return rows.length;
+}
+
+/** A scheduling hint. The independent partition owner rechecks time and locks its own batch. */
+export async function pendingBoardRankHomes(
+  pool: Pool,
+  at: Date,
+  homes: readonly number[],
+  deadline: number,
+): Promise<number[]> {
+  if (!Number.isFinite(at.getTime())) throw new TypeError('Invalid board rank refresh time');
+  if (homes.length > CONTENT_RANK_HOME_WINDOW || !admitCollectionPartitions(homes, PARTITIONS))
+    throw new RangeError('Invalid board rank home window');
+  const input = { homes: [...homes], at: at.toISOString() };
+  const rows = await withBoundedReadConnection(pool, deadline, (client) => pending.run(client, input));
+  return rows.map(({ home }) => {
+    if (typeof home !== 'number') throw new Error('Missing board rank home');
+    return home;
+  });
 }
 
 /** One indexed refresh batch per partition, each locking at most 500 due candidates. */

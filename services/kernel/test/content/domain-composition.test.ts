@@ -36,6 +36,9 @@ function fakePorts(overrides: Partial<ContentApplicationPorts> = {}): ContentApp
       },
     },
     ranking: {
+      async pendingHomes() {
+        return [];
+      },
       async refreshBatch(_pool, _at, partitions) {
         return partitions.length;
       },
@@ -101,6 +104,29 @@ test('Content application ranks, rejects media authored fields and budgets worke
     authorId: candidate,
   });
   expect(await application.eraseAuthoredField(subject, 500)).toBeNull();
+});
+
+test('rank selection uses the Content clock and cannot add or repeat a requested home', async () => {
+  const ports = fakePorts();
+  let due = [6, 12];
+  const application = createContentApplication({
+    ...ports,
+    ranking: {
+      ...ports.ranking,
+      async pendingHomes(_pool, at, partitions, deadline) {
+        expect(at).toEqual(new Date('2020-01-01T00:00:00.000Z'));
+        expect(partitions).toEqual([12, 9, 6]);
+        expect(deadline).toBe(1_000 + CONTENT_WORKER_STEP_MS);
+        return due;
+      },
+    },
+  });
+  const select = () => application.pendingRankHomes({}, [12, 9, 6], application.workerStepDeadline());
+  expect(await select()).toEqual([12, 6]);
+  due = [12, 12];
+  await expect(select()).rejects.toThrow(RangeError);
+  due = [13];
+  await expect(select()).rejects.toThrow(RangeError);
 });
 
 test('bindContentApplication exposes the fake application to Content facades', () => {
