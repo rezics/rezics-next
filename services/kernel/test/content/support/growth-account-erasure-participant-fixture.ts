@@ -350,7 +350,7 @@ export async function participantFixture() {
 
 /** Separate native executor, with all SQL observation in the process that does
  * the work. Queue delays select one durable workflow; they do not change a
- * lifecycle TTL or the production step's retry/sleep/page configuration. */
+ * lifecycle TTL or the production step's retry and page configuration. */
 async function worker() {
   const db = await openGrowthDatabase();
   const client = await createWorkClient(db.url, db.pool);
@@ -359,6 +359,7 @@ async function worker() {
   const observer = await createWorkClient(db.url, db.admin);
   const enqueue = client.enqueue.bind(client);
   const held = new Set<string>();
+  const requestedDelays = new Map<string, number>();
   const endpoint = process.env.CONTENT_TEST_STORAGE!;
   let now = new Date();
   let prefixDeletes = 0;
@@ -385,7 +386,8 @@ async function worker() {
     if (options.workflowName === RUN || options.workflowName === RETENTION) {
       assert(options.workflowID);
       held.add(options.workflowID);
-      return enqueue<T>({ ...options, delaySeconds: 3600 }, ...args);
+      if (options.delaySeconds) requestedDelays.set(options.workflowID, options.delaySeconds);
+      return enqueue<T>({ ...options, delaySeconds: options.delaySeconds || 3600 }, ...args);
     }
     return enqueue<T>(options, ...args);
   };
@@ -463,20 +465,7 @@ async function worker() {
     assert(held.has(id), `Registered continuation missing: ${id}`);
     await client.setWorkflowDelay(id, 0);
     const handle = observer.retrieveWorkflow(id);
-    if (delayed) {
-      // Observe the actual durable sleep before cancelling this test-owned
-      // sleeper. Settlement resumes the persisted next step, as the native
-      // account-erasure regression fixture does; no ten-minute TTL is shortened.
-      const deadline = Date.now() + 30_000;
-      for (;;) {
-        const steps = (await observer.listWorkflowSteps(id)) ?? [];
-        if (steps.some((entry) => entry.name !== 'content.account-erasure.run')) break;
-        assert(Date.now() < deadline, `Native pending sleep was not recorded: ${id}`);
-        await Bun.sleep(25);
-      }
-      await client.cancelWorkflow(id);
-      await assert.rejects(handle.getResult());
-    } else await handle.getResult();
+    await handle.getResult();
     const steps = (await observer.listWorkflowSteps(id)) ?? [];
     const native = steps.filter((entry) => entry.name === 'content.account-erasure.run');
     assert.equal(native.length, 1);
@@ -484,18 +473,9 @@ async function worker() {
     const output = native[0]!.output as Continuation;
     if (delayed) {
       assert.equal(output.delayMs, 600_000);
-      // The cancelled workflow slept before enqueueing. Persist the original
-      // continuation under its production identity, through the original SDK.
-      await client.enqueue(
-        {
-          workflowName: RUN,
-          queueName: 'governance',
-          workflowID: workflowId(item, output.phase, output.step),
-          workflowIDReusePolicy: 'return-existing',
-        },
-        item.person.accountId,
-        output.step,
-      );
+      const successor = workflowId(item, output.phase, output.step);
+      assert.equal(requestedDelays.get(successor), 600);
+      assert.equal((await observer.getWorkflow(successor))?.status, 'DELAYED');
     }
     if (phase === 'authored') await relay(partitionOf(home(item.published?.id ?? item.person.accountId)));
     return { id, output, steps };
@@ -1036,7 +1016,8 @@ async function worker() {
   } finally {
     for (const id of held) {
       const status = await client.getWorkflow(id);
-      if (status?.status === 'ENQUEUED' || status?.status === 'PENDING') await client.cancelWorkflow(id);
+      if (status?.status === 'ENQUEUED' || status?.status === 'PENDING' || status?.status === 'DELAYED')
+        await client.cancelWorkflow(id);
     }
     try {
       await runtime.shutdown();

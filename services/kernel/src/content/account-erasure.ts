@@ -523,6 +523,20 @@ async function step(
   return { phase: nextPhase, step: expectedStep + 1, ...(delayMs ? { delayMs } : {}) };
 }
 
+async function enqueueRetention(context: WorkContext, accountId: string, dueAt: string) {
+  await context.client.enqueue(
+    {
+      workflowName: retentionWorkflow,
+      queueName: 'governance',
+      workflowID: `content-account-erasure:${accountId}:retention:${dueAt}`,
+      workflowIDReusePolicy: 'return-existing',
+      delaySeconds: Math.max(0, Date.parse(dueAt) - context.clock().getTime()) / 1000,
+    },
+    accountId,
+    dueAt,
+  );
+}
+
 async function enqueue(context: Pick<WorkContext, 'client'>, accountId: string, next: Exclude<Continuation, null>) {
   await context.client.enqueue(
     {
@@ -530,6 +544,8 @@ async function enqueue(context: Pick<WorkContext, 'client'>, accountId: string, 
       queueName: 'governance',
       workflowID: workflowId(accountId, next.phase, next.step),
       workflowIDReusePolicy: 'return-existing',
+      // Persist the wait on the successor so this page can release its governance slot.
+      ...(next.delayMs ? { delaySeconds: next.delayMs / 1000 } : {}),
     },
     accountId,
     next.step,
@@ -576,20 +592,9 @@ export function registerAccountErasureWork(context: WorkContext, storage: MediaS
       const next = await run(accountId, expectedStep);
       if (!next) return;
       if (next.phase === 'complete') {
-        if (next.retentionAt)
-          await context.client.enqueue(
-            {
-              workflowName: retentionWorkflow,
-              queueName: 'governance',
-              workflowID: `content-account-erasure:${accountId}:retention:${next.retentionAt}`,
-              workflowIDReusePolicy: 'return-existing',
-            },
-            accountId,
-            next.retentionAt,
-          );
+        if (next.retentionAt) await enqueueRetention(context, accountId, next.retentionAt);
         return;
       }
-      if (next.delayMs) await DBOS.sleep(next.delayMs);
       await enqueue(context, accountId, next);
     },
     { name: workflow },
@@ -602,6 +607,7 @@ export function registerAccountErasureWork(context: WorkContext, storage: MediaS
   DBOS.registerWorkflow(
     async (accountId: string, dueAt: string) => {
       for (;;) {
+        // The queue schedules the expiry. Recheck the owner clock in case it moved back.
         const waitMs = Date.parse(dueAt) - context.clock().getTime();
         if (waitMs > 0) await DBOS.sleep(waitMs);
         let after: string | null = null;
@@ -612,16 +618,7 @@ export function registerAccountErasureWork(context: WorkContext, storage: MediaS
           nextDueAt = page.nextDueAt;
         } while (after !== null);
         if (nextDueAt && nextDueAt.getTime() > context.clock().getTime()) {
-          await context.client.enqueue(
-            {
-              workflowName: retentionWorkflow,
-              queueName: 'governance',
-              workflowID: `content-account-erasure:${accountId}:retention:${nextDueAt.toISOString()}`,
-              workflowIDReusePolicy: 'return-existing',
-            },
-            accountId,
-            nextDueAt.toISOString(),
-          );
+          await enqueueRetention(context, accountId, nextDueAt.toISOString());
           return;
         }
         if (!nextDueAt) {
