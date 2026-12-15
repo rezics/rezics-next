@@ -45,6 +45,11 @@ def publisher(points, start, end):
                 continue
             if kind not in ('sql', 'begin', 'commit', 'rollback'):
                 raise ValueError('Unclassified operation')
+            if not 0 <= charges['conflicts'] <= charges['calls']:
+                raise ValueError('Invalid serialization conflict count')
+            attribution = {'subject': 'subject', 'discovery': 'discovery', 'semantic_links': 'links',
+                           'semantic_subject_page_publication': 'page'}.get(owner, 'other')
+            counters[attribution + '_conflicts'] += charges['conflicts']
             if owner not in ('discovery', 'subject', 'other'):
                 owner = 'relay'
             counters['sql'] += charges['calls']
@@ -54,7 +59,8 @@ def publisher(points, start, end):
     return dict(start_error_ms=errors[0], end_error_ms=errors[1], sampled_s=round(span, 3),
                 worker_cpu_ms=round(cpu / 1000, 2), **{key: round(counters[key], 2) for key in (
                     'sql', 'sql_ms', 'conflicts', 'subject_sql', 'discovery_sql', 'relay_sql', 'other_sql',
-                    'engine', 'engine_ms')})
+                    'engine', 'engine_ms', 'subject_conflicts', 'discovery_conflicts',
+                    'links_conflicts', 'page_conflicts', 'other_conflicts')})
 
 
 def costs(snapshot):

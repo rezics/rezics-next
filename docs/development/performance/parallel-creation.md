@@ -242,3 +242,52 @@ compare CPU, commit rate, both publication clocks and growth of unfinished
 work. Preserve the single workflow executor and the original consumer
 checkpoints. Keep shared execution as the default until the whole mixed
 visit benefits.
+
+### Concurrent commands against one destination
+
+In broadA, 18 sessions on the shared executor produced 3,173 committed
+originals in the 105/s arm. Of those, 3,163 returned on time. Both physical
+indexes covered all commits within 2.092 s but the Links backlog peaked
+at 4,602 positions. Through the final observation, a commit used 144.94 ms
+of whole-system CPU and 274.37 active grant ms. The two relation consumers
+accounted for 158.09 grant ms. At 1,000/s mixed, 501.05/s finished on time
+and only 229.5/s met the proportions. Keep the larger pool out of the
+default configuration.
+
+The [worker census](models/publication_work.csv) attributes PostgreSQL
+`40001` failures at statement or commit completion to the submitting
+scheduler. Count each failed call once. The matching denominator is the
+number of entirely new durable originals in the offer. It includes those
+whose response was late. A failure does not identify the other writer.
+
+| 105/s offer | Commits | Subject | Discovery | Inverse | Page | Other |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| volumeA | 4,114 | 1,011 | 0 | 991 | 357 | 71 |
+| traceVolumeA | 5,306 | 1,519 | 0 | 1,369 | 491 | 52 |
+| broadA | 3,173 | 2,234 | 0 | 1,150 | 535 | 5 |
+| visitBillB | 2,373 | 746 | 0 | 482 | 197 | 25 |
+
+The B control lasted 30 s per arm. Its listener trace overflowed the
+per-visit backend list on shutdown. Use the independent worker observations
+and request census only. In particular, those runs cannot price each
+request's connection use. Running a separate thread on C also failed the
+publication clock. In threadC only 543 of 4,070 commits at 105/s reached
+both indexes within 15 s. There is no complete worker trace for a split
+executor. Keep those arms out of the grant estimates.
+
+Two additional costs grew with the unrelated population. The
+[dispatch control](../../../services/kernel/test/search/discovery-book-birth-dispatch.test.ts)
+captures the actual SQL and bindings. It adds unrelated Subjects and
+copies in a disposable transaction, analyzes the relations and executes
+each statement with normal planner settings. The credit close reads two
+Books. The intent encounters three existing copies in this observation.
+
+| Additional rows per table | Subjects before / after | Copies before / after |
+| ---: | ---: | ---: |
+| 1,024 | 1,060 / 2 | 1,059 / 3 |
+| 8,192 | 8,228 / 2 | 8,227 / 3 |
+
+The new plans look up complete keys. They preserve public visibility and
+the all-or-none admission of first intents. Count relation rows examined
+separately from index descent, commit latency and end-to-end throughput.
+These measurements cover the two rosters, not every access in publication.

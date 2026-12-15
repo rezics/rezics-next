@@ -138,6 +138,18 @@ class TestDemand(unittest.TestCase):
         self.assertEqual((result['start_error_ms'], result['end_error_ms']), (-20, 90))
         self.assertEqual((result['sql'], result['conflicts'], result['engine']), (4, 2, 2))
         self.assertEqual((result['worker_cpu_ms'], result['sampled_s']), (2, 2))
+        # Charge a failed commit as well as an earlier statement failure.
+        # The coarser relay SQL category used to hide competing receivers.
+        for lane in ('semantic_links', 'semantic_subject_page_publication', 'effects'):
+            points[2]['observations'][lane + '/commit'] = dict(calls=1, ms=3, conflicts=1)
+        split = publication_work.publisher(points, 1020, 2910)
+        self.assertEqual((split['relay_sql'], split['conflicts']), (3, 5))
+        self.assertEqual([split[role + '_conflicts'] for role in
+                          ('subject', 'discovery', 'links', 'page', 'other')], [2, 0, 1, 1, 1])
+        points[2]['observations']['semantic_links/commit']['conflicts'] = 2
+        with self.assertRaises(ValueError):
+            publication_work.publisher(points, 1020, 2910)
+        points[2] = sample(3000, 3000)
         with self.assertRaises(ValueError):
             publication_work.publisher(points, 1020, 6500)
         points[1] = sample(2000, 800)
