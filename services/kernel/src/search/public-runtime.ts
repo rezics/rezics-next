@@ -939,7 +939,11 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
           const options = { enrollSource: true, batchSource: true };
           const started = Date.now();
           const first = await native.step(job, context, options);
-          if (first.status !== 'progress' || !first.sourceAdvanced) return progress(first);
+          // The SDK background lock and a native child query need one session each.
+          // At minimum width let the delivery resume this same exclusive step. Two
+          // concurrent lane locks would consume the child query's last session.
+          if (first.status !== 'progress' || !first.sourceAdvanced || (config.pool.options.max ?? 10) < 4)
+            return progress(first);
           let longest = Date.now() - started;
           let capturing: ReturnType<typeof native.step> | undefined;
           const ready = () => active() && Date.now() + 2 * longest < context.deadline;

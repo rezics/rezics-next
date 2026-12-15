@@ -31,10 +31,14 @@ An incomplete durable step remains recoverable on its original workflow. Registr
 SDK client and bind Rating, Access and Community operands before replacing queue writes and forbidding further I/O.
 The original no-launch assertion and native Access checks remain.
 
-Decision: the native Worker requires at least three shared pool connections. The SDK holds one for `LISTEN`,
-then holds another in `backgroundJobLock` while its background jobs check out connections for their queries.
-One connection stalls the launch `NOTIFY` self-test; two stall background jobs and native service startup after
-SDK launch. Isolated walk stacks supply three connections, and Worker environment validation rejects smaller pools.
+Decision: the native Worker requires at least three shared pool connections. An SDK background job and a Search
+generation publication can each hold a connection for a lock while waiting for independent queries. Leave the third
+connection available to those queries. At this minimum, Subject enrollment repeats the exclusive native step
+instead of reserving two concurrent publication lanes. Four or more connections allow both lanes.
+Work uses the SDK's polling transport. Queue claims and workflow results already use durable reads, and Content
+reads progress immediately. A permanent `LISTEN` checkout would block both borrowers until publication expired.
+Revisit the session budget before introducing blocking message, event or stream consumers. Isolated walk stacks
+supply three connections, and Worker environment validation rejects smaller pools.
 The existing installed lifecycle runs the actual default modules at this minimum and retains its original deadline;
 the fresh Auth journey still owns the same 300-second budget, browser assertions and settlement reserve.
 The independent idempotent-stop fixture and direct-entrypoint host start together inside their existing 30-second

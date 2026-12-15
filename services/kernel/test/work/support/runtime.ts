@@ -9,7 +9,7 @@ import { composeWork, type WorkContext, type WorkModule } from '../../../src/wor
 const databaseUrl = process.env.DATABASE_URL!;
 const mode = process.argv[2];
 if (mode === 'registry') {
-  const pool = new pg.Pool({ connectionString: databaseUrl });
+  const pool = new pg.Pool({ connectionString: databaseUrl, max: 3 });
   const client = await createWorkClient(databaseUrl);
   await pool.query(`CREATE TABLE public.queue_registrations (name text);
     CREATE FUNCTION public.record_queue_registration() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -37,9 +37,16 @@ if (mode === 'registry') {
     const work = await composeWork(modules, options);
     assert.deepEqual(order, ['first', 'second']);
     assert.equal(DBOS.isInitialized(), false);
+    // A permanent SDK checkout would leave no backend for an independent read
+    // during overlapping SDK maintenance and Search generation publication.
+    const launchCheckouts = new Set<pg.PoolClient>();
+    const onAcquire = (client: pg.PoolClient) => launchCheckouts.add(client);
+    pool.on('acquire', onAcquire);
+    pool.on('release', (_, client) => launchCheckouts.delete(client));
     const launch = work.launch();
     assert.equal(work.launch(), launch);
     await launch;
+    pool.off('acquire', onAcquire);
     assert.equal(DBOS.isInitialized(), true);
     await assert.rejects(composeWork([{ name: 'late', register() {} }], options), /launch|compos|registration/i);
     assert.throws(() => DBOS.registerWorkflow(async () => {}, { name: 'late.workflow' }));
@@ -61,6 +68,7 @@ if (mode === 'registry') {
         name,
       );
     }
+    assert.equal(launchCheckouts.size, 0, 'SDK launch retained a shared connection through both workflows');
     const shutdown = work.shutdown();
     assert.equal(work.shutdown(), shutdown);
     await shutdown;

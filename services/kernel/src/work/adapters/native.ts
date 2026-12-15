@@ -149,6 +149,10 @@ export function createNativeWorkPorts(
           systemDatabaseSchemaName: config.systemDatabaseSchemaName,
           systemDatabasePool: asPool(config.systemDatabasePool),
           runMigrations: config.runMigrations,
+          // Work polls durable results and reads progress without waiting for an event.
+          // A permanent listener would consume the last shared backend for nested queries
+          // when generation publication and the SDK background lock overlap.
+          useListenNotify: false,
           ...(config.drainOriginals ? { drainOriginals: true } : {}),
           logLevel: config.logLevel as 'warn',
           ...(config.executorID === undefined ? {} : { executorID: config.executorID }),
