@@ -46,6 +46,11 @@ class TestDemand(unittest.TestCase):
         budget = creation_budget.sensitivity(seats=4, births=100, timely=90, paid=5000, clean_body=1000, opened=200)
         self.assertAlmostEqual(budget['limit_ms'], 36)
         self.assertAlmostEqual(budget['retained_fraction'], -0.4)
+        unsampled = creation_budget.sensitivity(seats=4, births=100, timely=90, paid=5000,
+                                                clean_body=1000, opened=None)
+        self.assertEqual(unsampled['retained_fraction'], budget['retained_fraction'])
+        self.assertIsNone(unsampled['waiting_ms'])
+        self.assertIsNone(unsampled['without_waiting_s'])
         self.assertAlmostEqual(budget['body_100x_s'], 360000 / 4010)
         self.assertAlmostEqual(budget['without_waiting_s'], 75)
         with self.assertRaises(ValueError):
