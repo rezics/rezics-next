@@ -137,6 +137,56 @@ export async function readProjectorEnvelopePage(client: Pick<PoolClient, 'query'
   return gap === -1 ? envelopes : envelopes.slice(0, gap);
 }
 
+type ProjectionRow = LogRow & { partition_no: number };
+export type InlineProjectionSuffix = {
+  after: string;
+  rows: Array<Omit<ProjectionRow, 'position'> & { position: string }> | null;
+};
+
+/** One home, one owner statement. Use only trusted SQL expressions.
+ * The same ordered source, probe limit and payload restrictions apply.
+ * Return both bigint positions as strings across the JSON boundary. */
+export function inlineProjectionSuffixSql(home: string, epoch: string, through: string, consumer: string) {
+  const args = [
+    `ARRAY[${home}]`,
+    `ARRAY[${epoch}]`,
+    'ARRAY[progress.position]',
+    `ARRAY[${through}]`,
+    String(BATCH_ENVELOPES + 1),
+    'false',
+  ];
+  const select = readProjectionSuffix.sql
+    .trim()
+    .replace(/;$/, '')
+    .replace(/\$(\d+)\b/g, (_, n: string) => {
+      const arg = args[Number(n) - 1];
+      if (!arg) throw new TypeError('Unknown projection suffix operand');
+      return arg;
+    });
+  return `SELECT jsonb_build_object('after',progress.position::text,'rows',(
+      SELECT jsonb_agg(to_jsonb(entry) || jsonb_build_object('position',entry.position::text)
+        ORDER BY entry.position,entry.event_seq)
+      FROM (${select}) entry))
+    FROM core.consumer_checkpoint progress
+    WHERE progress.partition_no=${home} AND progress.epoch=${epoch} AND progress.consumer=${consumer}
+      AND progress.position>0 AND (${through})-progress.position BETWEEN 1 AND ${BATCH_ENVELOPES}
+    LIMIT 1`;
+}
+
+export function inlineProjectionUnaffected(
+  input: InlineProjectionSuffix | null,
+  partition: number,
+  epoch: number,
+  through: bigint,
+  noEffects: (envelopes: readonly Envelope[]) => boolean,
+) {
+  if (!input?.rows) return false;
+  const after = BigInt(input.after);
+  if (after <= 0n || through <= after || through - after > BigInt(BATCH_ENVELOPES)) return false;
+  const rows = input.rows.map((row) => ({ ...row, position: BigInt(row.position) }));
+  return validateUnaffectingProjectionSuffixes(rows, [{ partition, epoch, after, through }], noEffects);
+}
+
 /** Certify complete per-home suffixes on one snapshot within a single shared event budget. */
 export async function readUnaffectingProjectionSuffixes(
   client: Pick<PoolClient, 'query'>,
@@ -154,6 +204,14 @@ export async function readUnaffectingProjectionSuffixes(
   }
   if (!suffixes.length) return true;
   const rows = await projectionSuffixRows(client, suffixes, BATCH_ENVELOPES);
+  return validateUnaffectingProjectionSuffixes(rows, suffixes, noEffects);
+}
+
+function validateUnaffectingProjectionSuffixes(
+  rows: ProjectionRow[],
+  suffixes: readonly ProjectionSuffix[],
+  noEffects: (envelopes: readonly Envelope[]) => boolean,
+) {
   if (rows.length > BATCH_ENVELOPES || rows.some((row) => row.data === null)) return false;
   const byHome = Map.groupBy(rows, (row) => row.partition_no);
   return suffixes.every(({ partition, epoch, after, through }) => {

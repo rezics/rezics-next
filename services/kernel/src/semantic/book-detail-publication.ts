@@ -1,3 +1,5 @@
+import { inlineProjectionSuffixSql, inlineProjectionUnaffected, type InlineProjectionSuffix } from '../events/log.ts';
+import { linksUnaffected } from './link-projection-inputs.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Pool, PoolClient } from 'pg';
 import { preparePublicSubjectObservation } from '../access/anonymous-subject-read.ts';
@@ -31,6 +33,7 @@ type Point = {
   revision: string;
   links: string | null;
   covered: boolean;
+  suffix?: InlineProjectionSuffix | null;
   digest: string;
   head: number;
   lineage: string;
@@ -64,19 +67,32 @@ const overlapMs = 6;
 // Keep the array lengths inside the statement. Exposing a one- or two-ID
 // call to the planner can keep the connection replanning every visit and
 // selecting a full scan of other Subjects' rejected alternatives.
-export const currentPublicBookSql = `WITH roster AS MATERIALIZED (
+function statement(includeSuffix: boolean) {
+  const selection = includeSuffix ? 'points' : 'observed';
+  const extra = includeSuffix
+    ? `), observed AS MATERIALIZED (
+  SELECT p.*, CASE WHEN p.id=(SELECT id FROM points WHERE type='schema:Book' AND NOT covered LIMIT 1)
+    THEN (${inlineProjectionSuffixSql('p.home', 'p.epoch', 'p.position::bigint', "'semantic_links'")})
+  END AS suffix FROM points p
+`
+    : '';
+  return `WITH roster AS MATERIALIZED (
   SELECT $1::integer[] AS routes,$2::uuid[] AS ids
-), observed AS MATERIALIZED (
-  SELECT point.*,active.digest,active.head,(${publicStoreLineageSql}) AS lineage
+), ${selection} AS MATERIALIZED (
+  SELECT point.*,${includeSuffix ? 'requested.route/16 AS home,' : ''}active.digest,active.head,(${publicStoreLineageSql}) AS lineage
   FROM roster CROSS JOIN LATERAL unnest(roster.routes,roster.ids) AS requested(route,id)
   CROSS JOIN LATERAL (${publicSubjectPointSql('requested.route', 'requested.id')}) point
   CROSS JOIN (${publicActivationSql}) active
   WHERE ${noRejectedAlternativeSql('requested.route', 'requested.id')}
-), finished AS MATERIALIZED (
+${extra}), finished AS MATERIALIZED (
   SELECT count(*) AS n,transaction_timestamp()::text AS at,clock_timestamp()::text AS "checkedAt"
   FROM observed
 )
 SELECT observed.*,finished.at,finished."checkedAt" FROM observed CROSS JOIN finished WHERE finished.n>0`;
+}
+
+export const currentPublicBookSql = statement(false);
+const delayedPublicBookSql = statement(true);
 
 function unchanged(point: Point | undefined, expected: PublicStamp, basis: BookPresentationBasis): point is Point {
   return (
@@ -92,17 +108,23 @@ function unchanged(point: Point | undefined, expected: PublicStamp, basis: BookP
   );
 }
 
-function open(client: PoolClient, points: ReadonlyMap<string, Point>, visit: Visit): Open | undefined {
-  const { candidate, original, permission } = visit;
+function matchingBook(points: ReadonlyMap<string, Point>, { candidate, original }: Visit) {
   const basis = candidate.proof;
   const root = points.get(original);
-  if (!unchanged(root, basis.original, basis) || root.type !== 'schema:Book' || !root.covered) return;
-  const ids = [original];
+  if (!unchanged(root, basis.original, basis) || root.type !== 'schema:Book') return;
   if (basis.target) {
     const target = points.get(basis.target.id);
     if (!unchanged(target, basis.target, basis) || target.type !== 'skos:Concept') return;
-    ids.push(target.id);
   }
+  return root;
+}
+
+function open(client: PoolClient, points: ReadonlyMap<string, Point>, visit: Visit): Open | undefined {
+  const { candidate, original, permission } = visit;
+  const basis = candidate.proof;
+  const root = matchingBook(points, visit);
+  if (!root?.covered) return;
+  const ids = basis.target ? [original, basis.target.id] : [original];
   if (!permission.close(client, ids, new Set(ids), root) || Date.now() >= candidate.expiresAtMs) return;
   return {
     kind: 'published',
@@ -256,6 +278,10 @@ export class PublicBookDetails {
         return [];
       }
     });
+    return this.observe(ready, false);
+  }
+
+  private async observe(ready: { member: Member; visit: Visit }[], suffix: boolean): Promise<void> {
     if (!ready.length) return;
     const ids = [
       ...new Set(
@@ -270,23 +296,57 @@ export class PublicBookDetails {
       ),
     ];
     try {
-      const outcomes = await withBookDetailObservation(
+      const result = await withBookDetailObservation(
         this.pool,
         async (client) => {
           const { rows } = await client.query<Point>({
-            name: 'semantic_public_book_detail_v1',
-            text: currentPublicBookSql,
+            name: suffix ? 'semantic_public_book_detail_delayed_v1' : 'semantic_public_book_detail_v1',
+            text: suffix ? delayedPublicBookSql : currentPublicBookSql,
             values: [ids.map((id) => routeOf(id)), ids],
           });
           const points = new Map(rows.map((p) => [p.id, p]));
           if (points.size !== rows.length) throw new Error('Repeated public Subject observation');
-          return Promise.allSettled(ready.map(async ({ member, visit }) => member.close(client, points, visit)));
+          if (suffix) {
+            for (const p of rows) {
+              if (p.suffix)
+                p.covered = inlineProjectionUnaffected(
+                  p.suffix,
+                  partitionOf(routeOf(p.id)!),
+                  p.epoch,
+                  BigInt(p.position),
+                  linksUnaffected,
+                );
+            }
+          } else if (rows.some((p) => !p.covered && p.type === 'schema:Book')) {
+            // A delayed Book can trigger one new observation. Reopen
+            // every still-equivalent participant together before any
+            // Access close. No point, clock or decision crosses over.
+            const pending = ready.filter(({ visit }) => matchingBook(points, visit));
+            if (pending.some(({ visit }) => !points.get(visit.original)!.covered)) return { pending };
+          }
+          const outcomes = await Promise.allSettled(
+            ready.map(async ({ member, visit }) => member.close(client, points, visit)),
+          );
+          return { outcomes };
         },
         Math.min(...ready.map(({ member }) => member.job.deadline)),
       );
+      if (result.pending) {
+        const live = result.pending.filter(({ member, visit }) => {
+          try {
+            requireLiveJob(member.job);
+            requireAccessDeadline(visit.permission.expires);
+            return Date.now() < visit.candidate.expiresAtMs;
+          } catch (reason) {
+            member.result = { status: 'rejected', reason };
+            return false;
+          }
+        });
+        return this.observe(live, true);
+      }
       for (const [i, { member, visit }] of ready.entries()) {
         member.expires = visit.permission.expires;
-        member.result = outcomes[i]!;
+        member.result = result.outcomes[i]!;
       }
     } catch (reason) {
       for (const { member } of ready) {

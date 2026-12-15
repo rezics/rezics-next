@@ -22,17 +22,25 @@ def top_level(before, after):
 
     >>> top_level({'info': {'dealloc': '0'}}, {'info': {'dealloc': '1'}})
     ('changed', {})
+
+    Both the current and the delayed statement can have the same recorded prefix.
+
+    >>> point = dict(toplevel=True, verb='WITH', relations=POINT)
+    >>> before = dict(queries=[point], info=dict(stats_reset=1))
+    >>> after = dict(queries=[point, point], info=before['info'])
+    >>> top_level(before, after), top_level(after, before)
+    (('ambiguous', {}), ('ambiguous', {}))
     """
     if before['info'] != after['info'] or after['info']['stats_reset'] is None:
         return 'changed', {}
 
     def find(sample):
-        found = [q for q in sample['queries'] if q['toplevel'] and q['verb'] == 'WITH' and q['relations'] == POINT]
-        if len(found) > 1:
-            raise ValueError('Ambiguous public Detail statement')
-        return found[0] if found else None
+        return [q for q in sample['queries'] if q['toplevel'] and q['verb'] == 'WITH' and q['relations'] == POINT]
 
-    left, right = find(before), find(after)
+    start, end = find(before), find(after)
+    if len(start) > 1 or len(end) > 1:
+        return 'ambiguous', {}
+    left, right = next(iter(start), None), next(iter(end), None)
     if right is None or left and (left['id'], left['userid']) != (right['id'], right['userid']):
         raise ValueError('Missing or changed public Detail statement')
     cost = {k: right[k] - (left[k] if left else 0) for k in COSTS}

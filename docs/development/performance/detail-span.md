@@ -27,7 +27,9 @@ were 23.57 and 23.56, with no physical reads reported. The observed difference
 in calls understates growth in the number of distinct points in the rosters.
 A policy of forcing another plan would have little measured planning to save.
 At 1,000/s the statement deallocation counter changed. Leave those statement
-columns empty. All three arms retain the independently recorded listener work.
+columns empty. A second statement with the same eight-table prefix also
+makes attribution ambiguous. In either case retain all independently
+recorded visit costs.
 
 | 1,000/s offer | Multi-call visits | Their SQL calls | Their PG / Normal slots | PG slots for single-call visits |
 | --- | ---: | ---: | ---: | ---: |
@@ -58,6 +60,53 @@ Even deleting all multi-call Detail work could cover only 18% of that
 exchange those slots. Judge a change by its effect on repeated disclosure,
 then check whole mixed traffic and the same-original publication bounds
 before crediting more capacity.
+
+## One late Links checkpoint
+
+The [mounted test](../../../services/kernel/test/semantic/book-card-publication-store.test.ts)
+warms a Book with one public label, word count and Concept. Commit one
+harmless position in its home without running Links. Compare the complete
+anonymous body each time. A malformed interval must withhold the body,
+as must a pending order-key walk after a title edit. Run only that home's
+Links receipt and require the edited label before Book-card publication.
+
+| Variant on C | Warm under delay | New language under delay | Repeat that language | Warm after progress |
+| --- | ---: | ---: | ---: | ---: |
+| Original | 17, 15, 15 | — | — | 1 |
+| Always include the suffix probe | 1 | 4 | 1 | 1 |
+| Reopen only after a matching delay | 2 | 4 | 2 | 1 |
+
+Counts include every mounted SQL statement. The original repeated the full
+read even after proving a harmless interval because the uncovered original
+could neither reuse nor publish its body. These constructed observations
+establish a cause of repeated work. They do not identify the historical
+burst.
+
+Measure the two prepared point statements separately from the mounted
+checks, on one connection with the same two points. With all inputs
+current, 20 alternating rounds of 16 calls, omitting the first two rounds,
+gave upper medians of 286 µs for the original and 317 µs for the combined
+query. Both used five custom and 315 generic plans. In a second comparison,
+rotate three variants over 21 rounds of 16 calls, discard the first three,
+and report the same upper median of per-round elapsed time per call.
+
+| C, µs | Original | Combined | Conditional |
+| --- | ---: | ---: | ---: |
+| Current | 318 | 357 | 318 |
+| Delayed | 286 | 362 | 668 |
+
+The original delayed probe returns an uncovered point. Its cost excludes
+all subsequent reconstruction. The conditional delayed figure includes both
+SQL calls on one connection. As a sensitivity check, the combined query
+saves 306 µs on delayed probes and adds 39 µs on current ones. Weighting
+these medians suggests a crossover at 39 / (39 + 306) or 11.3% delayed
+probes. The traces do not establish that frequency.
+
+The point timings exclude checkout, scheduling, permission, validation
+and HTTP delivery. Compare total calls and useful responses in a fresh
+mixed run before inferring any increase in capacity.
+
+## Reproduction
 
 Run from `models` with the private returned series under `E`.
 

@@ -2758,7 +2758,7 @@ The [native check](../../test/semantic/book-card-publication-store.test.ts) queu
 17 visits behind one permit, refuses the next, cancels the first and observes two
 queries for the remaining callers.
 
-One fresh [statement](book-detail-proof.ts) admits at most 16 ready visits, 32 distinct
+A fresh [statement](book-detail-proof.ts) observes at most 16 ready visits, 32 distinct
 Subject points. Require matching store and restore lineage, active release and home,
 title-input revision, unmerged visible original at security zero, no redirect or account
 and the exact complete present Global link inputs. A ninth link disqualifies the point.
@@ -2772,6 +2772,22 @@ for each visit. A changed input, including an unrelated title input on either ho
 the full reader. An unavailable dependency fails closed. Deliver the entire body with
 that visit's session and the original ETag. The root revision alone cannot validate
 related labels. Signed, metered, private and session reads retain their normal paths.
+
+A delayed Links checkpoint need not evict otherwise current public bytes.
+Only an otherwise identical Book missing Link coverage can trigger a
+[second statement](book-detail-publication.ts). Release the first checkout
+and reopen every still-equivalent participant together before any Access
+decision. Keep the original permission deadlines. Use only the final
+observation for disclosure and session anchors.
+
+Check at most one delayed Book per roster with the same [Events interval](../events/log.ts)
+and [Links classifier](link-projection-inputs.ts) as the ordinary reader.
+A lone cold original with one label can do the same in the holder query.
+Require a positive checkpoint in the active home epoch. Check every position
+through this observation, at most 64 events plus one overflow probe.
+Never retain the interval, advance a checkpoint or infer permission from it.
+A gap, changed link key, omitted payload or pending merge prevents this
+shortcut. The ordinary reader still owns the wait and refusal.
 
 B listener diagnostic `mxnh2xhq-bf66364a` served 24 published Books over HTTP with
 eight concurrent clients, one listener, 32 Normal permits and 40 database sessions.
