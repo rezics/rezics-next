@@ -46,8 +46,8 @@ export async function tryAdvanceCheckpoint(client: PoolClient, input: Checkpoint
   return (await compareCheckpoints(client, [input])).length > 0;
 }
 
-/** Consumer checkpoints on one partition share a freshness row. Keeping each
- * transaction on that partition prevents reverse-order locks on other homes. */
+/** Keep the home ceiling local to one transaction. Search orders all changed
+ * consumer groups before the head shared by this and neighbouring homes. */
 function scheduledRelayBatch<Input extends Checkpoint, Result>(
   maximum: number,
   run: (pool: Pool, inputs: readonly Input[]) => Promise<readonly Result[]>,

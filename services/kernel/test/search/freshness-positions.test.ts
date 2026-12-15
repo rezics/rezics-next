@@ -3,11 +3,18 @@ import pg from 'pg';
 import freshness from '../../src/search/freshness.sql';
 import { subjectConsumer } from '../../src/search/consumer-name.ts';
 
-const [foldHeads, restoreHeadGroups] = (
+const [fold, restoreGroups] = (
   await Bun.file(
     new URL('../../db/search/migrations/20261122023200_defer_freshness_head_group_writes.sql', import.meta.url),
   ).text()
 ).split('-- migrate:down');
+const [ordered, restoreRowTrigger] = (
+  await Bun.file(
+    new URL('../../db/search/migrations/20261215165403_order_freshness_rosters.sql', import.meta.url),
+  ).text()
+).split('-- migrate:down');
+const foldHeads = fold! + ordered!;
+const restoreHeadGroups = restoreRowTrigger! + restoreGroups!;
 
 test('whole-generation freshness follows native backfill, replay, retirement and rollback', async () => {
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL must name the migrated test database');
@@ -15,6 +22,11 @@ test('whole-generation freshness follows native backfill, replay, retirement and
   const [up, down] = (
     await Bun.file(
       new URL('../../db/search/migrations/20261121024000_freshness_home_lanes.sql', import.meta.url),
+    ).text()
+  ).split('-- migrate:down');
+  const [reconcile] = (
+    await Bun.file(
+      new URL('../../db/search/migrations/20261122012659_reconcile_freshness_home_history.sql', import.meta.url),
     ).text()
   ).split('-- migrate:down');
   const [bound, restore] = (
@@ -49,7 +61,7 @@ test('whole-generation freshness follows native backfill, replay, retirement and
   await db.connect();
   try {
     await db.query('BEGIN');
-    await db.query(restoreHeadGroups!);
+    await db.query(restoreHeadGroups);
     await db.query(restore!);
     await db.query(down!);
     const homes = (await db.query('SELECT count(*)::int AS homes FROM core.partition')).rows[0]!.homes;
@@ -61,9 +73,10 @@ test('whole-generation freshness follows native backfill, replay, retirement and
       [[first, next, generic]],
     );
     await db.query(up!);
+    await db.query(reconcile!);
     expect(await legacy(first)).toMatchObject({ behind: 0, oldest: null });
     await db.query(bound!);
-    await db.query(foldHeads!);
+    await db.query(foldHeads);
     await db.query('ANALYZE search.freshness_groups, search.freshness_positions');
     const before = await tuples();
     expect(await read(first)).toMatchObject({ behind: 0, oldest: null });
@@ -183,7 +196,7 @@ test('whole-generation freshness follows native backfill, replay, retirement and
     expect(await read(next)).toMatchObject({ behind: 2, oldest: earlier });
     await db.query('TRUNCATE core.consumer_checkpoint');
     expect(await read(next)).toMatchObject({ behind: homes, oldest: firstEnvelope });
-    await db.query(restoreHeadGroups!);
+    await db.query(restoreHeadGroups);
     await db.query(restore!);
     const exact = await db.query(
       "SELECT (positions->>'0')::bigint AS head FROM search.freshness_positions WHERE consumer='' AND shard=0",
@@ -210,6 +223,7 @@ test('a concurrent head and checkpoint preserve the same committed freshness com
   // This fenced fixture home cannot accept a routed application command.
   const home = 16_384 + (crypto.getRandomValues(new Uint32Array(1))[0]! % 32_768);
   const consumer = 'search_concurrent_freshness';
+  const other = 'search_other_freshness';
   const writerPid = (await head.query('SELECT pg_backend_pid() AS pid')).rows[0]!.pid;
   const checkpointPid = (await checkpoint.query('SELECT pg_backend_pid() AS pid')).rows[0]!.pid;
   const waitForLock = async (blocker: number, waiter: number) => {
@@ -290,6 +304,50 @@ test('a concurrent head and checkpoint preserve the same committed freshness com
       { head: '30', checkpoint_ceiling: '25', published: '26', group_head: '26', group_checkpoint: '25' },
     ]);
 
+    // A second home in this 64-home group can already hold either consumer.
+    // Stop the roster on its shared head. No consumer group can still be free
+    // here, regardless of which checkpoint the UPDATE happened to visit first.
+    await head.query('INSERT INTO core.consumer_checkpoint(partition_no,consumer,epoch,position) VALUES($1,$2,1,1)', [
+      home,
+      other,
+    ]);
+    await head.query('BEGIN');
+    const shard = Math.floor(home / 64);
+    expect(
+      (await head.query("SELECT 1 FROM search.freshness_groups WHERE consumer='' AND shard=$1 FOR UPDATE", [shard]))
+        .rowCount,
+    ).toBe(1);
+    await checkpoint.query('BEGIN');
+    const roster = checkpoint.query(
+      'UPDATE core.consumer_checkpoint SET position=28 WHERE partition_no=$1 AND consumer=ANY($2::text[])',
+      [home, [consumer, other]],
+    );
+    try {
+      await waitForLock(writerPid, checkpointPid);
+      const free = await head.query(
+        'SELECT consumer FROM search.freshness_groups WHERE shard=$1 AND consumer=ANY($2::text[]) FOR UPDATE SKIP LOCKED',
+        [shard, [consumer, other]],
+      );
+      expect(free.rows).toEqual([]);
+    } finally {
+      await head.query('ROLLBACK');
+      await roster;
+    }
+    expect(
+      (
+        await checkpoint.query(
+          `SELECT consumer, (positions->>$1::text)::int AS slot FROM search.grouped_freshness_positions
+       WHERE shard=$2 AND consumer=ANY($3::text[]) ORDER BY consumer COLLATE "C"`,
+          [String(home), shard, ['', consumer, other]],
+        )
+      ).rows,
+    ).toEqual([
+      { consumer: '', slot: 29 },
+      { consumer, slot: 28 },
+      { consumer: other, slot: 28 },
+    ]);
+    await checkpoint.query('ROLLBACK');
+
     const [, restore] = (
       await Bun.file(
         new URL('../../db/search/migrations/20261122012700_bound_shared_freshness_writes.sql', import.meta.url),
@@ -298,7 +356,7 @@ test('a concurrent head and checkpoint preserve the same committed freshness com
     await head.query('BEGIN');
     await head.query('UPDATE core.partition SET position=60 WHERE partition_no=$1', [home]);
     await checkpoint.query('BEGIN');
-    const restoring = checkpoint.query(restoreHeadGroups! + restore!);
+    const restoring = checkpoint.query(restoreHeadGroups + restore!);
     try {
       await waitForLock(writerPid, checkpointPid);
     } finally {
@@ -319,9 +377,9 @@ test('a concurrent head and checkpoint preserve the same committed freshness com
     try {
       await Promise.all([head.query('ROLLBACK'), checkpoint.query('ROLLBACK')]);
       if (created) {
-        await head.query('DELETE FROM core.consumer_checkpoint WHERE partition_no=$1 AND consumer=$2', [
+        await head.query('DELETE FROM core.consumer_checkpoint WHERE partition_no=$1 AND consumer=ANY($2::text[])', [
           home,
-          consumer,
+          [consumer, other],
         ]);
         await head.query('DELETE FROM core.partition WHERE partition_no=$1', [home]);
         await head.query('DELETE FROM search.freshness_home WHERE partition_no=$1 AND head=0', [home]);
@@ -352,7 +410,7 @@ test('cutover reconciles native checkpoints that replica replay delivered before
   await db.connect();
   try {
     await db.query('BEGIN');
-    await db.query(restoreHeadGroups!);
+    await db.query(restoreHeadGroups);
     await db.query(restore!);
     await db.query('SET LOCAL session_replication_role=replica');
     await db.query(
@@ -440,10 +498,10 @@ test('a newly registered checkpoint leaves the exact head visible until the firs
         { consumer: '', value: ceiling },
         ...(position ? [{ consumer, value: position }] : []),
       ]);
-      await client.query('UPDATE core.consumer_checkpoint SET epoch=1,position=2 WHERE partition_no=$1 AND consumer=$2', [
-        home,
-        consumer,
-      ]);
+      await client.query(
+        'UPDATE core.consumer_checkpoint SET epoch=1,position=2 WHERE partition_no=$1 AND consumer=$2',
+        [home, consumer],
+      );
       expect(await point()).toEqual({ pending: false, head: 3 });
       expect(await grouped()).toEqual([
         { consumer: '', value: 3 },
