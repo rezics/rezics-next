@@ -746,7 +746,13 @@ test('overlapping ordered grants pair initial inverse and Page membership with i
       routeOf(accounts.editor),
       accounts.editor,
     ]);
-    const target = (await created({ type: 'skos:Concept', labels: { en: 'One shared owner' } })).id as string;
+    const tag = await call('POST', '/v1/subjects', {
+      token: 'editor',
+      key: key(),
+      body: { type: 'skos:Concept', labels: { en: 'One shared owner' } },
+    });
+    expect(tag.response.status).toBe(201);
+    const target = tag.body.subject.id as string;
     const receiver = partitionOf(routeOf(target)!);
     const destinations = createRelationDestinations();
     const pages = createSubjectPagePublicationRelay({
@@ -755,7 +761,7 @@ test('overlapping ordered grants pair initial inverse and Page membership with i
       destinations,
     });
     const holders = new Map<number, string>();
-    for (let attempt = 0; holders.size < 8 && attempt < 24; attempt++) {
+    for (let attempt = 0; holders.size < 10 && attempt < 24; attempt++) {
       const book = await work(`Receiving ${attempt}`, {
         'schema:keywords': [statement('schema:keywords', target)],
         'schema:wordCount': [statement('schema:wordCount', { amount: '+19000', unit: '1' })],
@@ -765,10 +771,12 @@ test('overlapping ordered grants pair initial inverse and Page membership with i
       if (home !== receiver && rows[0].position === '1') holders.set(home, book.id);
       else holders.delete(home);
     }
-    expect(holders.size).toBe(8);
+    expect(holders.size).toBe(10);
     const homes = [...holders.keys()];
     const scalar = homes.slice(0, 4);
-    const concurrent = homes.slice(4);
+    const concurrent = homes.slice(4, 8);
+    const solo = homes[8]!;
+    const delayed = homes[9]!;
     await admin.query(
       `INSERT INTO core.consumer_checkpoint(partition_no,consumer)
        SELECT unnest($1::int[]),$2 ON CONFLICT DO NOTHING`,
@@ -795,9 +803,10 @@ test('overlapping ordered grants pair initial inverse and Page membership with i
         )
       ).rows[0];
     const links = linkProjection(pool, undefined, { receivePageDependencies: true, destinations });
+    const independent = linkProjection(pool, undefined, { receivePageDependencies: false, destinations });
     const before = await positions();
     for (const home of scalar) {
-      expect((await links.run(home)).status).toBe('read');
+      expect((await independent.run(home)).status).toBe('read');
       expect((await pages.run(home)).status).toBe('read');
     }
     expect(await reverse(scalar)).toEqual({ members: 4, paired: 0, commands: 4 });
@@ -853,6 +862,68 @@ test('overlapping ordered grants pair initial inverse and Page membership with i
     expect(after - middle).toBe(result.commands + 4 - result.paired);
     expect(after - middle).toBeLessThan(8);
     console.info('semantic-receiver-comparison', { scalar: middle - before, concurrent: after - middle, ...result });
+
+    // The first holder is alone. It can still share one target commit with
+    // its own Page membership. Confirming Page cannot require another command.
+    let commands = 0;
+    await withQueryAccounting(
+      {
+        connection: (dispatch) => dispatch(),
+        query(sql, _args, dispatch) {
+          if (sql.includes('BEGIN ISOLATION LEVEL SERIALIZABLE')) commands++;
+          return dispatch();
+        },
+      },
+      async () => {
+        expect((await links.run(solo)).status).toBe('read');
+        expect((await pages.run(solo)).status).toBe('read');
+      },
+    );
+    expect(commands).toBe(2);
+    expect(await reverse([solo])).toEqual({ members: 1, paired: 1, commands: 1 });
+    expect(await positions()).toBe(after + 1);
+
+    // Rename after the private holder and its cut have been read but before
+    // the target transaction. The direct receiving attempt must roll back.
+    const labels = { en: 'After the holder' };
+    let renamed = false;
+    await withQueryAccounting(
+      {
+        connection: (dispatch) => dispatch(),
+        async query(sql, _args, dispatch) {
+          const result = await dispatch();
+          if (renamed || !sql.includes('i.live_transaction')) return result;
+          renamed = true;
+          const response = await kernel.handle(
+            new Request(`http://kernel.test/v1/subjects/${target}/terms`, {
+              method: 'PATCH',
+              headers: {
+                authorization: `Bearer ${realAccess.bearer('editor')}`,
+                'content-type': 'application/json',
+                'idempotency-key': key(),
+                'if-match': tag.response.headers.get('etag')!,
+              },
+              body: JSON.stringify({ labels }),
+            }),
+          );
+          expect(response.status).toBe(200);
+          return result;
+        },
+      },
+      () => links.run(delayed),
+    );
+    expect(renamed).toBe(true);
+    expect(await reverse([delayed])).toEqual({ members: 0, paired: 0, commands: 0 });
+    expect((await pages.run(delayed)).status).toBe('read');
+    expect(await reverse([delayed])).toEqual({ members: 1, paired: 0, commands: 1 });
+    expect(
+      (
+        await admin.query(
+          'SELECT order_key,target_revision FROM semantic.outbound_link WHERE subject_id=$1 AND target_subject_id=$2',
+          [holders.get(delayed), target],
+        )
+      ).rows,
+    ).toEqual([{ order_key: labelOrderKey(labels), target_revision: 2 }]);
   } finally {
     relays.resume();
   }

@@ -279,9 +279,10 @@ arrival, duplicate or intervening inverse starts a new turn. On failure
 each participant keeps its own source obligation and releases the turn.
 Remote writers and replay still use the ordinary owner transaction.
 
-When Links and Page run under one scheduler, a grouped direct inverse may
+When Links and Page run under one scheduler, a direct inverse may
 install its single matching version-one dependency at the same owner, even
-before the holder commands. An [inverse receipt](links-claim-initial-inverse.sql)
+before the holder commands for a grouped grant. A lone grant must first
+prove its committed private holder. An [inverse receipt](links-claim-initial-inverse.sql)
 only covers the Link copy. It never proves a Page obligation complete. The
 Page checkpoint must independently precede that exact birth. The Link receiver checks
 the source, relation and owner identities and passes the admitted event ID and
