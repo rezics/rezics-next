@@ -8397,6 +8397,31 @@ END $$;
 
 
 --
+-- Name: retain_revision_source_loss(); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.retain_revision_source_loss() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $_$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    RAISE EXCEPTION 'Revision source loss cannot be supplied' USING ERRCODE = '23514';
+  END IF;
+  IF NEW.source_unavailable IS DISTINCT FROM OLD.source_unavailable THEN
+    RAISE EXCEPTION 'Revision source loss is immutable' USING ERRCODE = '23514';
+  END IF;
+  -- An agent self-reference is native attribution. An unrecognized source
+  -- that loses its payload cannot prove the same origin.
+  IF OLD.source->>'subject' ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+    AND OLD.source = jsonb_build_object('kind','agent','subject',OLD.source->>'subject')
+  THEN RETURN NEW; END IF;
+  NEW.source_unavailable := true;
+  RETURN NEW;
+END;
+$_$;
+
+
+--
 -- Name: seal_record_source_set(integer, uuid, integer); Type: FUNCTION; Schema: semantic; Owner: -
 --
 
@@ -14832,6 +14857,7 @@ CREATE TABLE semantic.revision (
     erasure_key bigint DEFAULT nextval('semantic.erasure_record_key'::regclass) NOT NULL,
     term_changes jsonb,
     term_support integer[],
+    source_unavailable boolean DEFAULT false NOT NULL,
     CONSTRAINT revision_kind_check CHECK ((kind = ANY (ARRAY['create'::text, 'propose'::text, 'accept'::text, 'reject'::text, 'adopt'::text, 'merge'::text, 'retract'::text, 'identity'::text, 'terms'::text]))),
     CONSTRAINT revision_release_check CHECK ((release ~ '^sha256:[0-9a-f]{64}$'::text)),
     CONSTRAINT revision_revision_check CHECK ((revision >= 1)),
@@ -22208,6 +22234,20 @@ CREATE TRIGGER revision_immutable BEFORE DELETE OR UPDATE ON semantic.revision F
 --
 
 CREATE TRIGGER revision_immutable_truncate BEFORE TRUNCATE ON semantic.revision FOR EACH STATEMENT EXECUTE FUNCTION semantic.prevent_revision_mutation();
+
+
+--
+-- Name: revision revision_source_insert; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER revision_source_insert BEFORE INSERT ON semantic.revision FOR EACH ROW WHEN (new.source_unavailable) EXECUTE FUNCTION semantic.retain_revision_source_loss();
+
+
+--
+-- Name: revision revision_source_loss; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER revision_source_loss BEFORE UPDATE OF source ON semantic.revision FOR EACH ROW WHEN (((NULLIF(old.source, 'null'::jsonb) IS NOT NULL) AND (NULLIF(new.source, 'null'::jsonb) IS NULL))) EXECUTE FUNCTION semantic.retain_revision_source_loss();
 
 
 --

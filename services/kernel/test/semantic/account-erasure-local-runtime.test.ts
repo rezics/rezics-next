@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { EXTENSION_FORMAT, termPrefix } from '@rezics/definitions/extension';
+import { tupleRoute } from '../../src/content/imported-contract.ts';
+import { withReadTransaction } from '../../src/semantic/read.ts';
 import { accountAgentId } from '../../src/semantic/agents.ts';
 import { subjectTarget } from '../../src/semantic/subject.ts';
 import { testRouteKey } from '../support/test-kernel.ts';
@@ -958,6 +960,110 @@ test('erasing a hidden label announces its native canonical generation without s
       )
     ).rows,
   ).toHaveLength(1);
+}, 120_000);
+
+test('erasure preserves the difference between restored imported and native public labels', async () => {
+  const importer = await f.author();
+  const editor = await f.author();
+  await f.grant(GLOBAL_CONTEXT, importer, ['subject:batch_write']);
+  const routeKey = testRouteKey();
+  // Keep the native local cursor bounded, as in the hidden-label case.
+  let externalId: string | undefined;
+  const prefix = randomUUID();
+  for (let attempt = 0; attempt < 16384; attempt++) {
+    const value = `shared-${prefix}-${attempt}`;
+    if (partitionOf(tupleRoute(routeKey, 'openlibrary', value)) < 16) {
+      externalId = value;
+      break;
+    }
+  }
+  if (!externalId) throw new Error('Could not locate an imported Subject in the first 16 native homes');
+  const batch = await f.call(importer, 'POST', '/v1/subjects:batchWrite', {
+    commands: [
+      {
+        op: 'create',
+        key: randomUUID(),
+        source: {
+          source: 'openlibrary',
+          external_id: externalId,
+          field_group: 'facts',
+          record_revision: '1',
+          converter_revision: 'openlibrary@1',
+          digest: 'd'.repeat(64),
+        },
+        subject: { type: 'schema:Book', labels: { en: 'Imported' } },
+      },
+    ],
+  });
+  expect(batch.status).toBe(200);
+  expect(batch.body.results[0].status).toBe(201);
+  const id = batch.body.results[0].value.id as string;
+  const route = routeOf(id)!;
+  const path = `/v1/subjects/${id}/terms`;
+  const removed = await f.call(
+    importer,
+    'PATCH',
+    path,
+    { labels: { en: null, ja: 'Native contribution' } },
+    { 'if-match': '"1"' },
+  );
+  expect(removed.status).toBe(200);
+  const restored = await f.call(
+    editor,
+    'PATCH',
+    path,
+    { labels: { en: 'Restored import', de: 'Shared contribution' } },
+    { 'if-match': '"2"' },
+  );
+  expect(restored.status).toBe(200);
+  const { readSubjectPageLabel } = await import('../../src/semantic/subject-page-publication-native.ts');
+  const label = (language: string) =>
+    withReadTransaction(f.db.pool, (client) => readSubjectPageLabel(client, { route, id }, language, routeKey));
+  expect((await label('en'))?.dependencies.map(({ kind }) => kind)).toEqual(['source-fence']);
+  const basis = [route, id];
+  await expect(
+    f.db.admin.query(
+      `INSERT INTO semantic.revision(route,subject_id,revision,kind,release,recorded_transaction_id,source_unavailable)
+     SELECT route,subject_id,1000,'identity',release,recorded_transaction_id,true
+     FROM semantic.revision WHERE route=$1 AND subject_id=$2 AND revision=1`,
+      basis,
+    ),
+  ).rejects.toMatchObject({ code: '23514' });
+
+  await f.tombstone(importer);
+  await beginSemanticErasure(f.db.pool, importer.accountId);
+  const minimized = async () =>
+    (
+      await f.db.admin.query(
+        `SELECT r.revision,r.source IS NULL AS cleared,r.source_unavailable AS missing
+     FROM semantic.revision r
+     WHERE r.route=$1 AND r.subject_id=$2 AND r.revision <= 2 AND EXISTS (
+       SELECT FROM semantic.erasure_locator l
+       WHERE l.partition_no=r.route/16 AND l.store='revision' AND l.record_key=r.erasure_key
+         AND l.account_id=$3 AND l.state='minimized')
+     ORDER BY r.revision`,
+        [...basis, importer.accountId],
+      )
+    ).rows;
+  for (let step = 0; step < 100 && (await minimized()).length < 2; step++) {
+    const page = await stepSemanticErasure(f.db.pool, importer.accountId, 'workflow');
+    expect(page.rawKeys).toBeLessThanOrEqual(100);
+    expect(page.bytes).toBeLessThanOrEqual(65536);
+    if (page.localComplete) break;
+  }
+  expect(await minimized()).toEqual([
+    { revision: 1, cleared: true, missing: true },
+    { revision: 2, cleared: true, missing: false },
+  ]);
+  expect(await label('en')).toBeUndefined();
+  expect((await label('ja'))?.state.shown).toBe(true);
+  expect((await label('de'))?.state.shown).toBe(true);
+  await expect(
+    f.db.admin.query(
+      'UPDATE semantic.revision SET source_unavailable=false WHERE route=$1 AND subject_id=$2 AND revision=1',
+      basis,
+    ),
+  ).rejects.toMatchObject({ code: '23514' });
 }, 120_000);
 
 test('a lost empty-prefix checkpoint reuses every home seal and its native EOF', async () => {

@@ -8,6 +8,7 @@ import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions
 import { linkProjection } from '../../src/semantic/links.ts';
 import { itemFacts } from '../../src/semantic/item.ts';
 import { capture, openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
+import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { createRealAccess } from './real-access.ts';
 import type { PublicationRunner, PublicationStore } from './subject-page-local-publication.test.ts';
 
@@ -41,6 +42,7 @@ beforeAll(async () => {
     routeKey,
     clock,
     writeRate: real.writeRate,
+    receiptKeys: testReceiptKeys(),
     tokens: { current: 1, keys: new Map([[1, new Uint8Array(32).fill(84)]]) },
     access(config) {
       access = real.access(config);
@@ -88,9 +90,10 @@ const statement = (property: string, content: string) => ({
 
 // Inspect real EXPLAIN ANALYZE source-window producers, before current-owner filtering.
 // The handoff names these materialized CTEs so a fabricated processed counter cannot prove a bound.
-function examined(plans: readonly unknown[]): { total: number; descriptive: number } {
+function examined(plans: readonly unknown[]): { total: number; descriptive: number; evidence: number } {
   let rows = 0;
   let descriptive = 0;
+  let evidence = 0;
   let windows = 0;
   function visit(value: unknown) {
     if (Array.isArray(value)) {
@@ -115,6 +118,7 @@ function examined(plans: readonly unknown[]): { total: number; descriptive: numb
     ) {
       const count = Number(node['Actual Rows']) * Number(node['Actual Loops']);
       rows += count;
+      if (/^CTE subject_page_source_window_evidence\b/.test(node['Subplan Name'])) evidence += count;
       if (/^CTE subject_page_source_window_descriptive\b/.test(node['Subplan Name'])) descriptive += count;
       expect(Array.isArray(node.Output), 'source materialization exposes key columns only').toBe(true);
       expect((node.Output as string[]).join(' ')).not.toMatch(
@@ -127,7 +131,7 @@ function examined(plans: readonly unknown[]): { total: number; descriptive: numb
   visit(plans);
   expect(Number.isFinite(rows)).toBe(true);
   if (rows) expect(windows).toBeGreaterThan(0);
-  return { total: rows, descriptive };
+  return { total: rows, descriptive, evidence };
 }
 
 test('durable publication repair advances a fixed combined key budget and settles', async () => {
@@ -152,6 +156,7 @@ test('durable publication repair advances a fixed combined key budget and settle
   const cursors = new Set<string>();
   let nonidle = 0;
   let descriptiveKeys = 0;
+  let evidenceKeys = 0;
   let sourceOwnerReads = 0;
   async function step(limit = 32) {
     const result = await capture(db, () => runner.step({ limit }));
@@ -164,6 +169,7 @@ test('durable publication repair advances a fixed combined key budget and settle
     const source = examined(result.capture.plans);
     const sourceKeys = source.total;
     descriptiveKeys += source.descriptive;
+    evidenceKeys += source.evidence;
     expect(sourceKeys).toBeGreaterThanOrEqual(value.processed);
     expect(
       sourceKeys,
@@ -236,10 +242,88 @@ test('durable publication repair advances a fixed combined key budget and settle
     expect(await store.readCurrent({ route: 0, id })).toEqual({ id, labels: [{ language: 'en', value: 'Bootstrap' }] });
     expect(await runner.step({ limit: 32 })).toEqual({ processed: 0, next: null, done: true });
   }
+  // A repair page may contain an empty slot, repeated occurrences or
+  // historical keys whose location changed. Only the live address owns proof.
+  const language = facts.find((f) => f.property === 'schema:inLanguage')!;
+  const url = facts.find((f) => f.property === 'schema:url')!;
+  const slots = [
+    { property: language.property!, slot: newId(0) },
+    { property: language.property!, slot: language.slot_id },
+    { property: url.property!, slot: url.slot_id },
+    { property: language.property!, slot: language.slot_id },
+  ];
+  const checkSlotPage = async (shown: boolean) => {
+    const client = await db.admin.connect();
+    try {
+      await client.query('BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
+      const { subjectPageSlot, readSubjectPageSlots } =
+        await import('../../src/semantic/subject-page-publication-native.ts');
+      const { readDisclosedCandidatePoint } = await import('../../src/semantic/disclosure.ts');
+      const located = await readDisclosedCandidatePoint(client, { subject: id, candidate: language.statement_id! });
+      if (shown)
+        expect(located?.address).toEqual({ property: language.property, slot_id: language.slot_id, relation: false });
+      else expect(located).toBeNull();
+      expect(await readSubjectPageSlots(client, id, [], bundledRelease, routeKey)).toEqual([]);
+      const page = await readSubjectPageSlots(client, id, slots, bundledRelease, routeKey);
+      expect(page).toHaveLength(slots.length);
+      expect(page[0]!.size).toBe(0);
+      const key = `fact:${language.statement_id}`;
+      expect(page[1]!.has(key)).toBe(shown);
+      expect(page[2]!.has(key)).toBe(false);
+      for (const [index, { property, slot }] of slots.entries()) {
+        const direct = await subjectPageSlot(client, id, property, slot, bundledRelease, routeKey);
+        expect([...page[index]!]).toEqual([...direct]);
+      }
+      const { createSubjectPageComponentReader } =
+        await import('../../src/semantic/subject-page-publication-reader.ts');
+      const current = createSubjectPageComponentReader(client, { route: 0, id }, routeKey);
+      const component = { kind: 'fact' as const, key: language.statement_id! };
+      const stale = { sourceKey: [slots[0]!.slot, '1'], component };
+      const duplicate = { sourceKey: [language.slot_id, '2'], component };
+      const repaired = await current([stale, duplicate]);
+      expect(repaired).toHaveLength(2);
+      expect(repaired[0]!.after.shown).toBe(shown);
+      expect(repaired[1]).toEqual(repaired[0]);
+      if (shown) expect(repaired[0]!.after).toEqual(page[1]!.get(key)!.state);
+    } finally {
+      await client.query('ROLLBACK');
+      client.release();
+    }
+  };
+  await checkSlotPage(true);
+  // An identity may have another live slot even if its latest operation
+  // retracted one slot. Such evidence cannot identify a sole assertion.
+  const copy = await db.admin.connect();
+  try {
+    await copy.query('BEGIN');
+    const { readCandidateDisclosure, readDisclosedCandidatePoint } = await import('../../src/semantic/disclosure.ts');
+    const ref = { subject: id, candidate: language.statement_id! };
+    const alternate = newId(0);
+    for (const seq of [1, 2]) {
+      const inserted = await copy.query(
+        `INSERT INTO semantic.fact
+        (route,subject_id,slot_id,log_seq,kind,operation,property,statement_id,body,recorded_transaction_id,release,relation)
+        SELECT route,subject_id,$3::uuid,$4::integer,kind,CASE WHEN $4=1 THEN 'assert' ELSE 'retract' END,
+          property,statement_id,body,recorded_transaction_id,CASE WHEN $4=1 THEN release END,relation
+        FROM semantic.fact WHERE route=0 AND subject_id=$1 AND statement_id=$2 AND slot_id=$5 AND operation='assert'`,
+        [id, ref.candidate, alternate, seq, language.slot_id],
+      );
+      expect(inserted.rowCount).toBe(1);
+      expect((await readCandidateDisclosure(copy, ref))?.disclosed).toBe(true);
+      const ambiguous = await readDisclosedCandidatePoint(copy, ref);
+      expect(ambiguous).not.toBeNull();
+      expect(ambiguous?.address).toBeUndefined();
+    }
+  } finally {
+    await copy.query('ROLLBACK');
+    copy.release();
+  }
+
   // Current hidden keys must consume budget too; keep enough native survivors to qualify.
   for (const fact of facts.filter((f) => f.property === 'schema:inLanguage').slice(0, 9))
     await post(`/v1/subjects/${id}/candidates/${fact.statement_id}:hide`, { reason: 'Filtered source key' });
   const key = { route: 0, id };
+  await checkSlotPage(false);
   const beforeFilteredPass = descriptiveKeys;
   await runner.requestRebuild(key);
   await drain();
@@ -282,6 +366,64 @@ test('durable publication repair advances a fixed combined key budget and settle
   now = new Date(now.getTime() + 1000);
   await post(mutationPath, mutationBody, 200, receipt);
   expect(await store.read(key)).toEqual(settled);
+
+  // A proposal with no public predecessor still consumes its native repair
+  // key. After the first adoption and withdrawal the tombstone is permanent.
+  const sparse = (await post('/v1/subjects', { type: 'schema:Book', labels: { en: 'Sparse' } }, 201)).subject;
+  const sparseKey = { route: routeOf(sparse.id)!, id: sparse.id as string };
+  const pending = (
+    await post(
+      `/v1/subjects/${sparse.id}/candidates`,
+      {
+        statement: {
+          ...statement('schema:inLanguage', 'fr'),
+          references: [{ parts: [statement('schema:url', 'https://example.test/source')] }],
+        },
+      },
+      201,
+    )
+  ).candidate as string;
+  const currentSparse = async () =>
+    (
+      await db.admin.query(
+        `SELECT shown,source_version::text AS version FROM semantic.subject_page_component
+    WHERE (route,subject_id,component_kind,component_key)=($1,$2,'fact',$3)`,
+        [sparseKey.route, sparse.id, pending],
+      )
+    ).rows;
+  const beforeSparse = evidenceKeys;
+  await runner.requestRebuild(sparseKey);
+  await drain();
+  expect(evidenceKeys - beforeSparse).toBeGreaterThanOrEqual(1);
+  expect(await currentSparse()).toEqual([]);
+  await post(`/v1/subjects/${sparse.id}/candidates/${pending}:accept`, {
+    context: GLOBAL_CONTEXT,
+    expected_head: null,
+  });
+  const priorSparse = await db.admin.query(
+    `SELECT max(head)::int AS head FROM semantic.adoption
+    WHERE route=$1 AND subject_id=$2 AND context_id=$3`,
+    [sparseKey.route, sparse.id, GLOBAL_CONTEXT],
+  );
+  await post(`/v1/subjects/${sparse.id}:adopt`, {
+    context: GLOBAL_CONTEXT,
+    property: 'schema:inLanguage',
+    mode: 'replace',
+    selection: [{ candidate: pending, rank: 'normal' }],
+    expected_head: priorSparse.rows[0].head,
+  });
+  expect((await currentSparse())[0]?.shown).toBe(true);
+  now = new Date(now.getTime() + 1000);
+  await post(`/v1/subjects/${sparse.id}/candidates/${pending}:hide`, {
+    reason: 'A previously shown owner must survive',
+  });
+  const withdrawnSparse = (await currentSparse())[0];
+  expect(withdrawnSparse?.shown).toBe(false);
+  await runner.requestRebuild(sparseKey);
+  await drain();
+  const tombstone = (await currentSparse())[0];
+  expect(tombstone?.shown).toBe(false);
+  expect(BigInt(tombstone.version)).toBeGreaterThan(BigInt(withdrawnSparse.version));
 
   // Twelve independent foreign semantic target owners; no Content clock/event adapter needed here.
   const targets: string[] = [person.id];

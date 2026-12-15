@@ -1,6 +1,11 @@
 import { IndirectSubjectBirth, subjectBirthInstall } from '../command/subject-birth.ts';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
-import { closeInitialBookFacts, type InitialBookBody, type SemanticRecordSourceSet } from './record-source-set.ts';
+import {
+  closeInitialBookFacts,
+  currentSemanticRecordSourceSet,
+  type InitialBookBody,
+  type SemanticRecordSourceSet,
+} from './record-source-set.ts';
 import { jsonParameter } from '../database/json.ts';
 import workHomes from './subject-page-publication-homes.sql';
 import generationWitnesses from './subject-page-publication-witnesses.sql';
@@ -29,11 +34,12 @@ import { partitionOf, routeOf } from '../route/route.ts';
 import { deadlineFor } from '../request/deadline.ts';
 import { globalReadEligibility, subjectReadEligibility } from './eligibility.ts';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-values.ts';
-import { slotView } from './slots.ts';
+import { slotId, slotView } from './slots.ts';
 import { withPublicStatementReader } from './statement-disclosure.ts';
-import { readCandidateDisclosure } from './disclosure.ts';
+import { readCandidateDisclosure, readDisclosedCandidatePoint } from './disclosure.ts';
 import { candidateSources, fencedIds } from './fences.ts';
-import { loadRelated } from './related-subject-read.ts';
+import { loadRelatedIdentities } from './related-subject-read.ts';
+import { readSubjectPageLabels } from './subject-page-publication-labels.ts';
 import { withReadTransaction } from './read.ts';
 import locateCandidate from './moderation-read-live-candidate.sql';
 import {
@@ -50,6 +56,7 @@ import lockPointStatement from './subject-page-publication-lock.sql';
 import publishPointStatement from './subject-page-publication-publish.sql';
 import insertChangeStatement from './subject-page-publication-change.sql';
 import installComponentStatement from './subject-page-publication-component.sql';
+import emptyRepair from './subject-page-publication-empty-repair.sql';
 import readDependenciesStatement from './subject-page-publication-dependencies.sql';
 import installDependencyStatement from './subject-page-publication-dependency.sql';
 import enqueueStatement from './subject-page-publication-enqueue.sql';
@@ -734,6 +741,40 @@ export async function enqueueSubjectPageRepair(
   });
 }
 
+/** Only a first absence has no predecessor, effective time or source version to preserve. */
+async function emptyRepairPositions(
+  tx: CommandTransaction,
+  subject: SubjectKey,
+  components: readonly (ComponentTransition & EvidenceTime)[],
+) {
+  const counts = new Map<string, number>();
+  for (const { component } of components) {
+    const key = encoded(component);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  const absences = components.flatMap((entry, idx) =>
+    counts.get(encoded(entry.component)) === 1 &&
+    !entry.before.shown &&
+    entry.before.digest === null &&
+    !entry.after.shown &&
+    entry.after.digest === null &&
+    entry.evidence === 'missing' &&
+    entry.effectiveAt === null &&
+    !entry.dependencies.length
+      ? [{ idx, kind: entry.component.kind, key: entry.component.key }]
+      : [],
+  );
+  if (!absences.length) return new Set<number>();
+  const rows = listed(
+    await emptyRepair.run(tx, {
+      route: subject.route,
+      subject_id: subject.id,
+      absences: jsonParameter(absences),
+    }),
+  );
+  return new Set(rows.map((row) => row.idx));
+}
+
 export async function commitSubjectPageRepairPage(
   tx: CommandTransaction,
   input: {
@@ -763,7 +804,11 @@ export async function commitSubjectPageRepairPage(
   if (!updated.length) return false;
   const point = (await lockPoint.run(tx, { route: input.subject.route, subject_id: input.subject.id }))[0]! as Point;
   let effectiveAt: string | null = null;
-  for (const component of input.components) {
+  // Charge every source key and advance the same checkpoint. An unseen
+  // absence without any dependency needs no materialized tombstone.
+  const empty = await emptyRepairPositions(tx, input.subject, input.components);
+  for (const [index, component] of input.components.entries()) {
+    if (empty.has(index)) continue;
     const installed = await installComponent.run(tx, {
       route: input.subject.route,
       subject_id: input.subject.id,
@@ -1162,20 +1207,45 @@ export async function readSubjectPageFanoutWindow(
 // Keep tag admission identical to apps/web/src/subject/language.ts.
 const LANGUAGE_CODE = /^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|[0-9]{3}))?$/;
 
+type CurrentWitness = {
+  property: string;
+  slot: string;
+  candidate: string;
+  view: Awaited<ReturnType<typeof slotView>>;
+  sources: Awaited<ReturnType<typeof candidateSources>>;
+};
+
 /** Two bounded descriptive slots, resolved by the same public selector as the native page. */
-async function readOriginalLanguage(client: PoolClient, subject: SubjectKey, routeKey: Uint8Array) {
+async function readOriginalLanguage(
+  client: PoolClient,
+  subject: SubjectKey,
+  routeKey: Uint8Array,
+  witness: CurrentWitness,
+) {
   for (const property of ['schema:name', 'schema:inLanguage']) {
-    const view = await slotView(client, subject.id, property, GLOBAL_CONTEXT);
+    // A Global witness can also supply the canonical display selection within this
+    // exact read-only snapshot. Never share between slots or command source sets.
+    const matched =
+      witness.property === property &&
+      witness.slot === slotId(subject.id, property) &&
+      !currentSemanticRecordSourceSet(client);
+    const view = matched ? witness.view : await slotView(client, subject.id, property, GLOBAL_CONTEXT);
     const selected = view.facts.filter(
       (fact) => fact.statement_id && (fact.body as { rank: string }).rank !== 'deprecated',
     );
     const gone = new Set<string>();
     for (let offset = 0; offset < selected.length; offset += 256) {
       const batch = selected.slice(offset, offset + 256);
-      const sources = await candidateSources(
-        client,
-        batch.map((fact) => ({ route: subject.route, subject_id: subject.id, candidate_id: fact.statement_id! })),
-      );
+      const sources =
+        matched &&
+        batch.length === 1 &&
+        batch[0]!.statement_id === witness.candidate &&
+        witness.sources.has(`${subject.id}\n${witness.candidate}`)
+          ? witness.sources
+          : await candidateSources(
+              client,
+              batch.map((fact) => ({ route: subject.route, subject_id: subject.id, candidate_id: fact.statement_id! })),
+            );
       for (const id of await fencedIds(
         client,
         routeKey,
@@ -1244,7 +1314,7 @@ export function createSubjectPagePublicationStore({ pool, access, clock, routeKe
             const id = body?.value?.type === 'value' ? body.value.content : undefined;
             if (typeof id === 'string' && routeOf(id) !== null) ids.add(id);
           }
-          const owners = await loadRelated({ query: client.query.bind(client) }, [...ids]);
+          const owners = await loadRelatedIdentities(client, [...ids]);
           for (const owner of owners.values()) if (owner.redirect) ids.add(owner.redirect);
           return [...ids];
         }),
@@ -1265,9 +1335,7 @@ export function createSubjectPagePublicationStore({ pool, access, clock, routeKe
       const result = await withPublicStatementReader(() =>
         withReadTransaction(pool, async (client) => {
           if (!(await gate(client)) || !(await original(client))) return null;
-          // Related-reader memoization belongs to this snapshot, not the pooled connection.
-          const relatedClient = { query: client.query.bind(client) };
-          const state = (await loadRelated(relatedClient, [subject.id])).get(subject.id);
+          const state = (await loadRelatedIdentities(client, [subject.id])).get(subject.id);
           if (!state || state.redirect || state.visibility !== 'visible') return null;
           const point = (await readPoint.run(client, { route: subject.route, subject_id: subject.id }))[0] as
             | Point
@@ -1276,25 +1344,28 @@ export function createSubjectPagePublicationStore({ pool, access, clock, routeKe
             uncertain = true;
             return null;
           }
-          let proved: string | null = null;
+          let proved: CurrentWitness | null = null;
           const identities = witnesses(point.witnesses).slice(0, 8);
           for (const identity of identities) {
             if (routeOf(identity.key) !== subject.route) continue;
-            const located = await locateCandidate.run(client, {
-              route: subject.route,
-              subject_id: subject.id,
-              candidate_id: identity.key,
+            const disclosed = await readDisclosedCandidatePoint(client, {
+              subject: subject.id,
+              candidate: identity.key,
             });
+            if (!disclosed) continue;
+            const located =
+              disclosed.address ??
+              (await locateCandidate.run(client, {
+                route: subject.route,
+                subject_id: subject.id,
+                candidate_id: identity.key,
+              }));
             if (!located?.property) continue;
             const view = await slotView(client, subject.id, located.property, GLOBAL_CONTEXT, {}, located.slot_id);
             const fact = view.facts.find(
               (f) => f.statement_id === identity.key && (f.body as { rank?: string }).rank !== 'deprecated',
             );
-            if (
-              !fact ||
-              !(await readCandidateDisclosure(client, { subject: subject.id, candidate: identity.key }))?.disclosed
-            )
-              continue;
+            if (!fact) continue;
             const sources = await candidateSources(client, [
               { route: subject.route, subject_id: subject.id, candidate_id: identity.key },
             ]);
@@ -1311,11 +1382,11 @@ export function createSubjectPagePublicationStore({ pool, access, clock, routeKe
               if (body.value.type === 'value') {
                 const id = body.value.content;
                 if (typeof id !== 'string' || routeOf(id) === null) continue;
-                const owner = (await loadRelated(relatedClient, [id])).get(id);
+                const owner = (await loadRelatedIdentities(client, [id])).get(id);
                 if (!owner || owner.visibility !== 'visible') continue;
                 const ownerIds = [id];
                 if (owner.redirect) {
-                  const redirected = (await loadRelated(relatedClient, [owner.redirect])).get(owner.redirect);
+                  const redirected = (await loadRelatedIdentities(client, [owner.redirect])).get(owner.redirect);
                   if (redirected?.visibility !== 'visible') continue;
                   ownerIds.push(owner.redirect);
                 }
@@ -1327,24 +1398,25 @@ export function createSubjectPagePublicationStore({ pool, access, clock, routeKe
                 if (!disclosed) continue;
               }
             }
-            proved = identity.key;
+            proved = { property: located.property, slot: located.slot_id, candidate: identity.key, view, sources };
             break;
           }
           if (!proved) {
             uncertain = identities.length > 0 || point.readiness !== 'ready';
             return null;
           }
-          const originalLanguage = await readOriginalLanguage(client, subject, routeKey);
+          const originalLanguage = await readOriginalLanguage(client, subject, routeKey, proved);
+          const current = await readSubjectPageLabels(client, subject, routeKey);
+          const labels = current.labels
+            .filter(({ language }) => !current.hidden.has(language))
+            .sort((left, right) => left.language.localeCompare(right.language, 'en'))
+            .map(({ language, value }) => ({ language, value }));
           if (
             !(await gate(client)) ||
             !(await original(client)) ||
-            !(await readCandidateDisclosure(client, { subject: subject.id, candidate: proved }))?.disclosed
+            !(await readCandidateDisclosure(client, { subject: subject.id, candidate: proved.candidate }))?.disclosed
           )
             return null;
-          const labels = Object.entries(state.labels)
-            .sort(([left], [right]) => left.localeCompare(right, 'en'))
-            .slice(0, 512)
-            .map(([language, value]) => ({ language, value }));
           const entry = {
             id: subject.id,
             labels,

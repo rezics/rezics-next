@@ -6,24 +6,25 @@ import type { Access } from '../../src/request/access.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { linkProjection } from '../../src/semantic/links.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
-import { checkGrowth, openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
+import { checkGrowth } from '../support/growth.ts';
+import { openIsolatedGrowthDatabase } from '../support/isolated-growth-database.ts';
 import {
   assertPublicationHistory,
   seedSubjectPageAnchor,
   subjectPageAxes,
-  seedSubjectPagePopulation,
+  assertPublicationSourceAccess,
+  publicationGrowthPopulation,
 } from './support/subject-page-population.ts';
 import { createRealAccess } from './real-access.ts';
 import type { PublicationStore, PublicationRunner } from './subject-page-local-publication.test.ts';
 
-let mounted: GrowthDatabase | undefined;
+let mounted: Awaited<ReturnType<typeof openIsolatedGrowthDatabase>> | undefined;
 let app: ReturnType<typeof createKernel>;
 let real: Awaited<ReturnType<typeof createRealAccess<{ editor: string }>>>;
 let access: Access;
 let now = new Date();
 const clock = () => now;
 const scales = [1, 8, 64] as const;
-const units = 32;
 let anchor: string;
 let editor: string;
 const routeKey = new Uint8Array(32).fill(85);
@@ -64,8 +65,9 @@ async function post(path: string, body: unknown) {
   expect([path, response.status, response.status === 200 ? null : value]).toEqual([path, 200, null]);
 }
 async function setup() {
-  const db = await openGrowthDatabase();
-  mounted = db;
+  mounted = await openIsolatedGrowthDatabase();
+  const db = mounted.database;
+  now = new Date();
   anchor = newId(0);
   editor = newId(0x185);
   await bootstrapRelease(db.pool, bundledRelease);
@@ -179,15 +181,14 @@ for (const mode of ['local', 'current', 'repair'] as const) {
         warmups: 1,
         repetitions: 3,
         bounds: { rows: 'constant', blocks: 'logarithmic', statements: 'constant' },
-        grow: async (database, scale, previous) => {
-          await seedSubjectPagePopulation(
-            database,
-            axis,
-            { route: 0, id: anchor },
-            { from: previous * units, to: scale * units },
-            mode === 'local' ? { editor, post } : undefined,
-          );
-        },
+        ...publicationGrowthPopulation(
+          axis,
+          { route: 0, id: anchor },
+          {
+            ...(mode === 'local' && { writer: { editor, post } }),
+            ...(mode === 'repair' && { settleRepair: () => drain(runner) }),
+          },
+        ),
         operation: async () => {
           if (mode === 'local') {
             now = new Date(now.getTime() + 1000);
@@ -207,12 +208,14 @@ for (const mode of ['local', 'current', 'repair'] as const) {
             // Enqueue and all owner/checkpoint/background work are inside the measured sample.
             await runner.requestRebuild(key);
             const step = await runner.step({ limit: 32 });
-            expect(step.processed, 'idle work cannot satisfy repair cost').toBeGreaterThan(0);
-            expect(step.processed).toBeLessThanOrEqual(32);
+            expect(step.processed, 'repair must start at the requested anchor').toBe(
+              axis === 'population' || axis === 'noindex' ? 2 : 32,
+            );
           }
         },
       });
       expect(report.samples.map(({ scale }) => scale)).toEqual([...scales]);
+      assertPublicationSourceAccess(report);
       if (mode === 'local') assertPublicationHistory(report);
       for (const sample of report.samples) {
         expect(sample.repetitions).toHaveLength(3);
