@@ -92,3 +92,16 @@ distinctA,4,1000,60,search,normal/entry/lane_queue_full,acquire,14,10,10,1048,14
 distinctA,4,1000,60,search,normal/entry/lane_queue_full,unsampled,0,0,0,172,,,,,,,,,,,,,,,,,,,,
 distinctA,4,1000,60,write,bearer/entry/shared_queue_full,acquire,4,12,12,2,8,12,0,0,12,0,8,0,0,0,12,0,0,0,0,0,0,0,0,0
 distinctA,4,1000,60,write,normal/entry/lane_queue_full,unsampled,0,0,0,3077,,,,,,,,,,,,,,,,,,,,
+triC,0,750,30,read,normal/entry/lane_queue_full,acquire,6,4,4,222,1332,47,841,0,0,0,0,1332,0,0,0,47,0,0,0,0,0,0,0,0
+triC,1,150,30,read,normal/entry/lane_queue_full,acquire,6,4,4,2,12,8,0,0,0,0,0,12,0,0,0,8,0,0,0,0,0,0,0,0
+triC,1,150,30,search,normal/continuation/lane_queue_full,acquire,16,14,14,8,128,75,14,23,0,0,0,0,128,0,0,0,75,0,31,26,41,15,15,0
+triC,1,150,30,search,normal/entry/lane_queue_full,acquire,16,14,14,1,16,11,1,2,0,0,0,0,16,0,0,0,11,0,4,3,7,2,0,0
+triC,2,105,30,write,bearer/entry/shared_queue_full,acquire,4,10,10,13,26,40,0,0,90,0,26,0,0,0,40,0,0,0,0,0,0,0,0,0
+triC,2,105,30,write,normal/entry/lane_queue_full,unsampled,0,0,0,2015,,,,,,,,,,,,,,,,,,,,
+triC,3,600,30,read,normal/entry/lane_queue_full,acquire,6,4,4,3,18,11,1,0,0,0,0,18,0,0,0,11,0,0,0,0,0,0,0,0
+triC,3,600,30,read,normal/return/lane_queue_full,acquire,6,4,4,1,6,3,1,0,0,0,0,6,0,0,0,3,0,0,0,0,0,0,0,0
+triC,3,600,30,write,normal/entry/lane_queue_full,unsampled,0,0,0,313,,,,,,,,,,,,,,,,,,,,
+triC,4,1000,30,read,normal/entry/lane_queue_full,acquire,6,4,4,14,84,35,21,0,0,0,0,84,0,0,0,35,0,0,0,0,0,0,0,0
+triC,4,1000,30,read,normal/return/lane_queue_full,acquire,6,4,4,2,12,8,0,0,0,0,0,12,0,0,0,8,0,0,0,0,0,0,0,0
+triC,4,1000,30,write,bearer/entry/shared_queue_full,acquire,4,10,10,27,108,48,0,0,222,0,108,0,0,0,48,0,0,0,0,0,0,0,0,0
+triC,4,1000,30,write,normal/entry/lane_queue_full,unsampled,0,0,0,1028,,,,,,,,,,,,,,,,,,,,

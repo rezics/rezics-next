@@ -231,3 +231,38 @@ Search connections outside reuse rose from 0.825 to 1.483. A dedicated
 writer does not remove a single one of those openings. Measure whether
 paying for each distinct rank cut once can prevent this amplification.
 Keep the current deployment while diagnosing the shared work.
+
+## How many times does a visitor pay for the same cut?
+
+TriC grouped visitors by operation. Route standalone and selected Detail
+to two listeners, First and signed Next to a third, and creation to a
+fourth. Keep four data connections, one bearer and one health permit per
+listener. Each has its own shared pool. Reserve 6, 6, 16 and 4 active
+permits, 4, 4, 14 and 10 waiting places and both funded returns for Search.
+The [settings column](models/window_service.csv) records the outer
+`separate` request. This disposable launcher overrode it inside each
+listener. This trial included private Search confirmation and ordinary
+Links installation. There was no change to the enrollment of individual
+visitors. Separate loopback URLs omit ingress routing cost.
+
+| C, 30 s in order | Timely Detail / Search / creation per second | Failed / late | Both within 15 s | Last upper bound, s |
+| --- | --- | ---: | ---: | ---: |
+| 750 Detail | 742.57 / — / — | 222 / 1 | — | — |
+| 150 rankings | — / 149.27 / — | 18 / 4 | — | — |
+| 105 writes | — / — / 37.13 | 2,030 / 6 | 1,120 / 1,120 | 8.708 |
+| 600 mixed | 449.83 / 89.03 / 49.50 | 340 / 9 | 1,492 / 1,492 | 12.165 |
+| 1,000 mixed | 749.43 / 149.77 / 64.63 | 1,070 / 15 | 652 / 1,949 | 27.140 |
+
+In the final offer [one listener](models/listener_service.csv) ran all
+Search visits. Of [9,000 successful page responses less three Next](models/admission_tails.csv),
+8,887 reused a complete cut, with 3,663 [physical payments](models/rank_service.csv),
+21 point-in-time openings and 14 seals. The successful complete journey
+p95 was 92 ms. All 14 refused ordinary read entries with a full queue
+saw six read holders and zero Search holders. No arrival was missed and
+no wrong body passed. Among 1,939 timely creation receipts only 649 had
+both publications on time. The resulting fixed mix was **216.33/s**.
+The offer used 8.51 cores. Closing the original population took another
+47.8 seconds of observation including drain. Isolating Search can coincide
+with strong read throughput while masking a large delivery deficit.
+Recheck on A with both receipts, the same duration, control and complete
+public path before adopting the placement.
