@@ -5,6 +5,7 @@ import math
 import re
 import tempfile
 import unittest
+from collections import Counter
 from dataclasses import replace
 from pathlib import Path
 
@@ -155,6 +156,22 @@ class TestDemand(unittest.TestCase):
         self.assertEqual((split['relay_sql'], split['conflicts']), (3, 5))
         self.assertEqual([split[role + '_conflicts'] for role in
                           ('subject', 'discovery', 'links', 'page', 'other')], [2, 0, 1, 1, 1])
+        # A sample without attribution cannot certify zero authority conflicts.
+        with self.assertRaises(ValueError):
+            publication_work.publisher(points, 1020, 2910, Counter())
+        for point in points[1:3]:
+            point['observations']['subject/sql']['sites'] = {'concurrent/authority': 1}
+            for kind, charges in point['observations'].items():
+                if kind.endswith('/commit'):
+                    charges['sites'] = {'dependency/commit': 1}
+        sites = Counter()
+        publication_work.publisher(points, 1020, 2910, sites)
+        self.assertEqual(sum(sites.values()), 5)
+        self.assertEqual(sites['subject', 'concurrent', 'authority'], 2)
+        self.assertEqual(sites['links', 'dependency', 'commit'], 1)
+        points[2]['observations']['semantic_links/commit']['sites'] = {'dependency/inbound': 1}
+        with self.assertRaises(ValueError):
+            publication_work.publisher(points, 1020, 2910, Counter())
         points[2]['observations']['semantic_links/commit']['conflicts'] = 2
         with self.assertRaises(ValueError):
             publication_work.publisher(points, 1020, 2910)

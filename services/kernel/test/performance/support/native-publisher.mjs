@@ -60,7 +60,35 @@ function grants() {
   }
   return result;
 }
-function track(kind, count = 1) {
+// Attribute only the point where PostgreSQL rejected an attempt. The
+// conflicting writer and both sides of a dependency cycle are unknown.
+// Never export SQL, error messages, identifiers or server context.
+function conflictSite(kind, query, failure) {
+  const reason = /read\/write dependencies/.test(failure.message)
+    ? 'dependency'
+    : /concurrent (?:update|delete)/.test(failure.message)
+      ? 'concurrent'
+      : 'unknown';
+  const context = failure.where ?? '';
+  const text = typeof query === 'string' ? query : query?.text;
+  let phase = kind;
+  if (kind === 'sql') {
+    if (/advance_public_filter_repair_authority|search\.public_filter_repair_authority/.test(context))
+      phase = 'authority';
+    else if (/search\.(?:maintain_freshness_home|group_freshness_checkpoint|capture_freshness_position)/.test(context))
+      phase = 'freshness';
+    else if (/search\.subject_birth_reserve/.test(text)) phase = 'reserve';
+    else if (/search\.subject_birth_launch/.test(text)) phase = 'launch';
+    else if (/search\.subject_birth_settle/.test(text)) phase = 'settle';
+    else if (/semantic\.outbound_link\b/.test(text)) phase = 'outbound';
+    else if (/semantic\.inbound_link\b/.test(text)) phase = 'inbound';
+    else if (/UPDATE\s+core\.partition\b/i.test(text)) phase = 'fence';
+    else if (/core\.consumer_checkpoint\b/.test(text)) phase = 'checkpoint';
+  }
+  return reason + '/' + phase;
+}
+
+function track(kind, count = 1, query) {
   const lane = owner() + '/' + kind;
   const start = performance.now();
   return (failure) => {
@@ -71,7 +99,12 @@ function track(kind, count = 1) {
     row.ms += elapsed;
     row.max = Math.max(row.max, elapsed);
     if (failure) row.errors++;
-    if (failure?.code === '40001') row.conflicts++;
+    if (failure?.code === '40001') {
+      row.conflicts++;
+      const site = conflictSite(kind, query, failure);
+      const sites = (row.sites ??= {});
+      sites[site] = (sites[site] ?? 0) + 1;
+    }
   };
 }
 
@@ -79,7 +112,7 @@ const query = pg.Client.prototype.query;
 pg.Client.prototype.query = function (...args) {
   const text = typeof args[0] === 'string' ? args[0] : args[0]?.text;
   const stamp = typeof text === 'string' && /^\s*(BEGIN|ROLLBACK|COMMIT)\b/i.exec(text);
-  const done = track(stamp ? stamp[1].toLowerCase() : 'sql');
+  const done = track(stamp ? stamp[1].toLowerCase() : 'sql', 1, args[0]);
   try {
     const callback = args.at(-1);
     if (typeof callback === 'function') {

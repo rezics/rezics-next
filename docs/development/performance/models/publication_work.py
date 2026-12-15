@@ -23,7 +23,7 @@ def snapshots(path):
     return rows
 
 
-def publisher(points, start, end):
+def publisher(points, start, end, sites=None):
     a, b = [min(range(len(points)), key=lambda i: abs(points[i]['time'] - at)) for at in (start, end)]
     errors = [points[a]['time'] - start, points[b]['time'] - end]
     if a >= b or max(map(abs, errors)) > 2100:
@@ -49,6 +49,18 @@ def publisher(points, start, end):
                 raise ValueError('Invalid serialization conflict count')
             attribution = {'subject': 'subject', 'discovery': 'discovery', 'semantic_links': 'links',
                            'semantic_subject_page_publication': 'page'}.get(owner, 'other')
+            if sites is not None:
+                counts = charges.get('sites', {})
+                if sum(counts.values()) != charges['conflicts']:
+                    raise ValueError('Missing serialization conflict sites')
+                for site, count in counts.items():
+                    reason, phase = site.split('/')
+                    allowed = ('sql', 'freshness', 'authority', 'reserve', 'launch', 'settle', 'inbound',
+                               'outbound', 'fence', 'checkpoint') if kind == 'sql' else (kind,)
+                    if (reason not in ('dependency', 'concurrent', 'unknown') or phase not in allowed
+                            or type(count) is not int or count < 1):
+                        raise ValueError('Invalid serialization conflict site')
+                    sites[attribution, reason, phase] += count
             counters[attribution + '_conflicts'] += charges['conflicts']
             if owner not in ('discovery', 'subject', 'other'):
                 owner = 'relay'
@@ -87,7 +99,7 @@ def costs(snapshot):
     return counters
 
 
-def work(label, path, points):
+def work(label, path, points, sites=None):
     start, row = score(label, path)
     if row['relation_sessions']:
         raise ValueError('The main worker sampler cannot account for a separate relation executor')
@@ -98,7 +110,7 @@ def work(label, path, points):
         raise ValueError('Negative counter delta')
     selected = ('series', 'profile', 'rate', 'seconds', 'births', 'both_15', 'observed_s', 'drained')
     result = {key: row[key] for key in selected}
-    result.update(publisher(points, start, end))
+    result.update(publisher(points, start, end, sites))
     result.update({key: final[key] for key in (
         'events', 'originals', 'create_originals', 'writer_originals', 'links_originals',
         'page_originals', 'canonical_originals', 'other_originals', 'touched', 'checkpoint_touches',
@@ -106,16 +118,30 @@ def work(label, path, points):
     return start, result
 
 
+def rows(label, root, breakdown=False):
+    points = snapshots(root / 'publisher.ndjson')
+    observations = []
+    for f in root.glob('book-*/proof.json'):
+        sites = Counter() if breakdown else None
+        start, row = work(label, f.parent, points, sites)
+        observations.append((start, row, sites))
+    if not observations:
+        raise ValueError(f'Missing completed arms in {label}')
+    for arm, (_, row, sites) in enumerate(sorted(observations)):
+        if not breakdown:
+            yield row
+            continue
+        for (owner, reason, phase), count in sorted(sites.items()):
+            yield dict(series=label, arm=arm, rate=row['rate'], births=row['births'], owner=owner,
+                       reason=reason, phase=phase, conflicts=count)
+
+
 def main(inputs):
     out = None
-    for arg in inputs:
+    breakdown = inputs[:1] == ['--sites']
+    for arg in inputs[int(breakdown):]:
         label, directory = arg.split('=', 1)
-        root = Path(directory)
-        points = snapshots(root / 'publisher.ndjson')
-        observations = sorted(work(label, f.parent, points) for f in root.glob('book-*/proof.json'))
-        if not observations:
-            raise ValueError(f'Missing completed arms in {label}')
-        for _, row in observations:
+        for row in rows(label, Path(directory), breakdown):
             if out is None:
                 out = csv.DictWriter(sys.stdout, fieldnames=row.keys(), lineterminator='\n')
                 out.writeheader()

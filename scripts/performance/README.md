@@ -575,6 +575,10 @@ With a unique run label, `REZICS_CAPACITY_WORKER=1` loads the
 [publisher sampler](../../services/kernel/test/performance/support/native-publisher.mjs)
 only in the disposable worker. One record per second in `publisher.ndjson` contains
 process CPU counters and aggregate completed PostgreSQL and transport intervals.
+For SQLSTATE `40001`, `sites` partitions the count by the reported dependency
+or concurrent change and a bounded statement or routine category. Unknown
+causes remain explicit. These are detection points. The failed operation may
+have read the conflicting row earlier. No SQL or error text is recorded.
 The `grants` section integrates time across sampling boundaries for active homes,
 page receivers, parked transports and completed calls awaiting a turn. The
 `visibility` and `readmit` states also yield ordinary admission. Divide the sum
