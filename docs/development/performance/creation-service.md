@@ -1309,6 +1309,43 @@ thread count and clock rate. The issuer's final CPU counters include the gap aft
 last sample. Match each arm to its writer admission record and reconcile against the
 [whole check](models/capacity_service.csv). Retain both orders and disclosure failures.
 
+### How many active writers lose the same millisecond?
+
+For N physical originals with timely fraction f, a single application
+thread has `10 f` ms per original at 100 timely creations/s. Divide its
+observed running plus runnable time by N. At unchanged prices this demand
+alone can exceed the thread budget even when there are idle connections.
+The thread spends its time once. Several held permits can depend on it.
+
+Let L be this thread's runnable delay per original and Q the sum across
+writer backends per original. Credit a fraction b of Q to the corresponding
+commands. For every lost listener interval count the distinct permits
+whose next required step could have run, excluding any time already
+credited to the same permit. Let m be the duration-weighted mean of that
+count, including zero when none depend on the thread. Holding work and
+other prices fixed, the direct recovery is at most `b Q + m L`, with
+`0 ≤ m ≤ 4`. This model excludes secondary effects on locks, scheduling,
+retries and CPU prices. Busy permits alone cannot establish m.
+
+| Host and arm | Thread demand / budget ms | Missing permit ms | Q / L, ms | Required m at half Q | Required m at full Q |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| A 1 | 12.79 / 9.96 | 22.70 | 16.21 / 5.02 | 2.91 | 1.29 |
+| A 4 | 10.38 / 9.96 | 12.37 | 12.19 / 3.57 | 1.76 | 0.05 |
+| C 1 | 6.34 / 9.96 | 7.40 | 0.14 / 0.08 | 87.00 | 86.19 |
+| C 4 | 6.05 / 9.97 | 2.60 | 0.12 / 0.07 | 35.86 | 34.99 |
+
+Run [creation_listener.py](models/creation_listener.py) for unrounded
+prices and both orders. On A 1, eliminating listener delay alone can
+recover at most 20.09 permit ms. Full backend credit and one affected
+permit per listener ms would recover 21.23. With four affected permits
+the envelope is 36.30 ms. Only the last of these three cases can cover
+22.70. None of them lowers the CPU bill by assumption. On C, even the
+largest direct exposure leaves 6.93 and 2.19 permit ms uncovered.
+Distinguish splitting the application thread at the same database width
+from limiting competing demand for processors. Collect the complete
+machine costs for each, including any extra processing and publication
+delay.
+
 ## How much of a creation is writing the final rows?
 
 At `ed86c5f862c0e`, `layout2A` and `layout2C` priced the
@@ -1390,10 +1427,10 @@ database roles. This transfer is a hypothesis, not a measured floor.
 
 Run `python3 -B models/creation_layout.py` against both retained ledgers.
 Pass `A="$E/layout2A.log" C="$E/layout2C.log"` to extract the original
-measurements. Neither order excludes the final rows on CPU alone. Even
-deleting all observed writer and listener runnable delays in arm 1 would
-account for at most 21.23 ms of the 22.70 ms shortfall if the clocks were
-disjoint. Require a change in actual foreground work as well. Retain the
+measurements. Neither order excludes the final rows on CPU alone.
+The [shared listener](#how-many-active-writers-lose-the-same-millisecond)
+can affect multiple permits during one delay. The transfer above gives
+it no credit. Keep the separate CPU and permit conditions. Retain the
 ordinary layout until an owner can price one derivation before commit and
 reuse its eligible results after commit under the live disclosure checks.
 
