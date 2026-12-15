@@ -289,9 +289,19 @@ async function holdSuccessor(pool: Pool, original: Source): Promise<Source | nul
           successor.terminal,
           1,
         );
+        // Parent acceptance and this receiving commit can race. Leave the
+        // existing home repair cursor armed even if this reply never arrives.
         await tx.query(
-          `UPDATE semantic.identity_epoch_mapping SET closure_successor_ticket=$3,closure_ticket_reservation=$4,closure_successor_original=$5
-        WHERE route=$1 AND original=$2`,
+          `WITH held AS (
+            UPDATE semantic.identity_epoch_mapping SET closure_successor_ticket=$3,closure_ticket_reservation=$4,closure_successor_original=$5
+            WHERE route=$1 AND original=$2 RETURNING route,owner_epoch
+          )
+          INSERT INTO semantic.identity_epoch_bootstrap_home AS h
+            (partition_no,phase,after_route,after_original,after_member,owner_epoch)
+          SELECT route/16,'subjects',(route/16)*16-1,'00000000-0000-0000-0000-000000000000',
+                 '00000000-0000-0000-0000-000000000000',owner_epoch FROM held
+          ON CONFLICT (partition_no) DO UPDATE SET needs_work=true,sealed_generation=NULL,
+             sealed_transaction_id=NULL,sealed_epoch=NULL,sealed_position=NULL WHERE NOT h.needs_work`,
           [successor.route, successor.original, original.closure_enrollment, allocation, original.original],
         );
       }
@@ -560,16 +570,23 @@ async function acknowledge(pool: Pool, original: Source, entry: Directory): Prom
 
 async function releaseSuccessor(pool: Pool, original: Source): Promise<void> {
   if (original.closure_immediate === original.original) return;
-  await native(pool, home(original.closure_immediate), async (tx) => {
-    const held = await source(tx, original.closure_immediate);
+  await releaseTicket(pool, original.closure_immediate, original.original, original.closure_enrollment);
+}
+
+async function releaseTicket(pool: Pool, successor: string, parent: string, enrollment: string) {
+  await native(pool, home(successor), async (tx) => {
+    const held = await source(tx, successor);
+    if (!held || held.closure_successor_ticket !== enrollment || held.closure_successor_original !== parent)
+      return null;
+    if (held.actual_epoch !== held.owner_epoch || !held.closure_ticket_reservation) throw unavailable();
     const released = await tx.query(
       `UPDATE semantic.identity_epoch_mapping SET closure_successor_ticket=NULL,closure_ticket_reservation=NULL,closure_successor_original=NULL
       WHERE route=$1 AND original=$2 AND closure_successor_ticket=$3 AND closure_successor_original=$4
       RETURNING closure_export_transaction`,
-      [key(original.closure_immediate), original.closure_immediate, original.closure_enrollment, original.original],
+      [key(successor), successor, enrollment, parent],
     );
-    if (released.rowCount && held?.closure_ticket_reservation)
-      await releaseCopies(tx, held.closure_ticket_reservation, 1);
+    if (released.rowCount !== 1) throw unavailable();
+    await releaseCopies(tx, held.closure_ticket_reservation, 1);
     return null;
   });
 }
@@ -646,7 +663,10 @@ export async function stepIdentityTerminalClosure(
         );
         return true;
       });
-      if (!bound.value) continue;
+      if (!bound.value) {
+        await resolveSuccessorTicket(pool, original.closure_immediate, original.original, original.closure_enrollment);
+        continue;
+      }
     }
     const entry = await register(pool, exported, original, successor);
     if (!entry) continue;
@@ -1152,40 +1172,37 @@ export async function cancelUnregisteredIdentityTerminalCapture(
   return true;
 }
 
-async function recoverSuccessorTickets(pool: Pool, partition: number) {
-  const tickets = await recoveryPage(pool, partition, 'incoming');
-  for (const ticket of tickets) {
-    if (!ticket.parent) throw unavailable();
-    const resolved = await withReadTransaction(pool, async (tx) => {
-      const owner = await readPartition(tx, home(ticket.parent));
-      if (!owner || owner.writeState !== 'active') return false;
-      const current = (
+/** An old delivery can take the successor after another delivery already
+ * completed the same enrollment. Only committed retirement or installation
+ * at the current parent owner can dispose of such a ticket. */
+async function resolveSuccessorTicket(pool: Pool, successor: string, parent: string, enrollment: string) {
+  const resolved = await withReadTransaction(pool, async (tx) => {
+    const owner = await readPartition(tx, home(parent));
+    if (!owner || owner.writeState !== 'active') return false;
+    return (
+      (
         await tx.query(
-          `SELECT closure_state,closure_enrollment,owner_epoch
-        FROM semantic.identity_epoch_mapping WHERE route=$1 AND original=$2`,
-          [key(ticket.parent), ticket.parent],
+          `SELECT 1 FROM semantic.identity_epoch_mapping m
+       WHERE m.route=$1 AND m.original=$2 AND m.owner_epoch=$3
+       AND (m.closure_enrollment IS DISTINCT FROM $4 OR m.closure_state='withdrawn'
+         OR (m.closure_enrollment=$4 AND m.closure_immediate=$5
+             AND m.closure_state IN ('installed','active') AND m.closure_registration_transaction IS NOT NULL
+             AND EXISTS(SELECT 1 FROM semantic.identity_epoch_native_commit n
+               WHERE n.partition_no=m.route/16 AND n.transaction_id=m.closure_install_transaction
+               AND n.xmin::text=m.closure_install_xid AND n.purpose='bootstrap'
+               AND n.epoch=m.owner_epoch AND n.position<=$6)))`,
+          [key(parent), parent, owner.epoch, enrollment, successor, owner.position.toString()],
         )
-      ).rows[0];
-      // Source enrollment is never reused. A different enrollment is an actual
-      // native retirement fence, not absence of a workflow response.
-      return (
-        current &&
-        current.owner_epoch === owner.epoch &&
-        (current.closure_enrollment !== ticket.enrollment || current.closure_state === 'withdrawn')
-      );
-    });
-    if (!resolved) continue;
-    await native(pool, partition, async (tx) => {
-      const current = await source(tx, ticket.original);
-      if (!current || current.closure_successor_ticket !== ticket.enrollment) return false;
-      await tx.query(
-        `UPDATE semantic.identity_epoch_mapping SET closure_successor_ticket=NULL,
-        closure_successor_original=NULL,closure_ticket_reservation=NULL WHERE route=$1 AND original=$2`,
-        [key(ticket.original), ticket.original],
-      );
-      if (current.closure_ticket_reservation) await releaseCopies(tx, current.closure_ticket_reservation, 1);
-      return true;
-    });
+      ).rowCount === 1
+    );
+  });
+  if (resolved) await releaseTicket(pool, successor, parent, enrollment);
+}
+
+async function recoverSuccessorTickets(pool: Pool, partition: number) {
+  for (const ticket of await recoveryPage(pool, partition, 'incoming')) {
+    if (!ticket.parent) throw unavailable();
+    await resolveSuccessorTicket(pool, ticket.original, ticket.parent, ticket.enrollment);
   }
 }
 

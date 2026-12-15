@@ -57,7 +57,15 @@ import { subjectIndexName } from '../../src/search/indices.ts';
 import { workerTestEnv } from '../support/worker-env.ts';
 import { accessCommandAuthorization } from '../../src/request/access.ts';
 import { createRealAccess } from './real-access.ts';
-import { seedLegacyRoot, seedLegacyGroup, digest, globalResource, home, release } from './support/identity-epoch.ts';
+import {
+  epochFixture,
+  seedLegacyRoot,
+  seedLegacyGroup,
+  digest,
+  globalResource,
+  home,
+  release,
+} from './support/identity-epoch.ts';
 import {
   afterSourceRelease,
   allChanges,
@@ -91,7 +99,7 @@ async function installLegacyTopology(f: Fixture) {
   throw new Error('Native scheduler did not close the finite legacy topology');
 }
 
-async function bootstrapHomes(f: Fixture, ids: readonly string[]) {
+async function bootstrapHomes(f: Pick<Fixture, 'pool'>, ids: readonly string[]) {
   const homes = [...new Set(ids.map(home))];
   // Each replay creates a new export. Preserve the actual native ACK, then
   // verify the entire cut after the last peer can still dirty a sealed home.
@@ -646,6 +654,7 @@ test('a moved control retains the pending approval and refuses a replacement SDK
 import { createPool } from '../../src/database/pool.ts';
 import { startWorker } from '../../src/worker.ts';
 import {
+  assertIdentityGenerationCapacity,
   hasIdentityGenerationToReclaim,
   stepIdentityGenerationReclaim,
 } from '../../src/semantic/identity-generation-reclaim.ts';
@@ -912,6 +921,145 @@ test('released alias recovery charges a hidden receipt page and wraps to retry i
     await db.close();
   }
 });
+
+for (const lost of [false, true]) {
+  test(`released alias ignores a delayed predecessor${lost ? ' with a lost successor reply' : ''}`, async () => {
+    const f = await isolatedDeployment();
+    let setup: Awaited<ReturnType<typeof epochFixture>> | undefined;
+    try {
+      setup = await epochFixture(f.url, { pool: f.pool });
+      const original = (await setup.create('Delayed alias', 0x6630)).id;
+      const terminal = (await setup.create('Terminal with committed transfer', 0x6730)).id;
+      await appendEdge(f, original, terminal);
+      await appendMember(f, terminal, original);
+      await f.install();
+      await stepIdentityEpochBootstrap(f.pool, home(original));
+      await bootstrapHomes(f, [terminal]);
+      const peer = createPool(f.url);
+      const snapshot = async () =>
+        (
+          await f.admin.query(
+            `SELECT m.closure_state,m.closure_enrollment,m.closure_ack_transaction,m.closure_install_transaction,
+        t.closure_successor_ticket,t.closure_successor_original,h.needs_work AS repair,
+        s.closure_copies AS copies
+      FROM semantic.identity_epoch_mapping m JOIN semantic.identity_epoch_mapping t ON (t.route,t.original)=($3,$4)
+      JOIN semantic.identity_epoch_bootstrap_home h ON h.partition_no=t.route/16
+      LEFT JOIN semantic.identity_epoch_mapping_generation s ON (s.partition_no,s.generation)=(t.route/16,t.closure_ticket_reservation)
+      WHERE (m.route,m.original)=($1,$2)`,
+            [routeOf(original), original, routeOf(terminal), terminal],
+          )
+        ).rows[0];
+      let exported = false;
+      let before: Awaited<ReturnType<typeof snapshot>>;
+      try {
+        const fault = new Error('Lost delayed successor reply');
+        const resume = () => advanceIdentityTerminalClosures(f.pool, home(original));
+        // The peer finishes the same registration after the old delivery read
+        // exporting, before its successor BEGIN. Neither pool holds a transaction.
+        const attempt = duringNativeSQL(
+          f,
+          /SELECT m\.\*,coalesce\(d\.revision,0\)::text AS revision|^\s*BEGIN ISOLATION LEVEL SERIALIZABLE\b/i,
+          lost
+            ? () =>
+                atBoundary(
+                  f,
+                  'hold',
+                  'after-commit',
+                  async () => {
+                    throw fault;
+                  },
+                  resume,
+                  home(terminal),
+                  original,
+                )
+            : resume,
+          async () => {
+            await advanceIdentityTerminalClosures(peer, home(original));
+            await stepIdentityEpochBootstrap(peer, home(terminal));
+            before = await snapshot();
+            expect(before).toMatchObject({
+              closure_state: 'active',
+              closure_successor_ticket: null,
+              copies: null,
+              repair: false,
+            });
+            expect(before.closure_install_transaction).toBeTruthy();
+            expect(before.closure_ack_transaction).toBeTruthy();
+            expect(before.closure_enrollment).toBeTruthy();
+            await assertIdentityGenerationCapacity(peer, home(terminal));
+          },
+          {
+            values: (values) => {
+              if (values[2] === original) exported = true;
+              return exported && values.length === 0;
+            },
+          },
+        );
+        if (lost) {
+          const failure = await attempt.catch((error: unknown) => error);
+          if (!isUnconfirmedCommandCommit(failure)) throw failure;
+          expect(failure.cause).toBe(fault);
+        } else await attempt;
+        const delayed = await snapshot();
+        if (lost) {
+          expect(delayed).toMatchObject({
+            closure_successor_ticket: before.closure_enrollment,
+            closure_successor_original: original,
+            copies: 1,
+            repair: true,
+          });
+          await expect(
+            withReadTransaction(f.pool, (tx) => assertIdentityGenerationCapacity(tx, home(terminal))),
+          ).rejects.toMatchObject({
+            code: 'identity_epoch_unavailable',
+          });
+          // The same enrollment alone does not license disposal. Hide only
+          // the parent's real installation until the next native recipient pass.
+          const proofRows = () =>
+            withReadTransaction(
+              f.pool,
+              async (tx) =>
+                (
+                  await tx.query(
+                    "SELECT 1 FROM semantic.identity_epoch_native_commit WHERE partition_no=$1 AND transaction_id=$2 AND purpose='bootstrap'",
+                    [home(original), before.closure_install_transaction],
+                  )
+                ).rowCount,
+            );
+          expect(await proofRows()).toBe(1);
+          await f.admin.query(`CREATE POLICY cutover_missing_install ON semantic.identity_epoch_native_commit
+            AS RESTRICTIVE FOR SELECT USING (transaction_id<>'${before.closure_install_transaction}'::uuid)`);
+          try {
+            expect(await proofRows()).toBe(0);
+            const blocked = await stepIdentityEpochBootstrap(f.pool, home(terminal));
+            expect(blocked.state).toBe('more');
+            expect(await snapshot()).toMatchObject({
+              closure_successor_ticket: before.closure_enrollment,
+              closure_successor_original: original,
+              copies: 1,
+              repair: true,
+            });
+          } finally {
+            await f.admin.query('DROP POLICY cutover_missing_install ON semantic.identity_epoch_native_commit');
+          }
+          expect(await proofRows()).toBe(1);
+        } else await withReadTransaction(f.pool, (tx) => assertIdentityGenerationCapacity(tx, home(terminal)));
+        await stepIdentityEpochBootstrap(f.pool, home(terminal));
+        const after = await snapshot();
+        expect(after).toEqual(before);
+        await withReadTransaction(f.pool, (tx) => assertIdentityGenerationCapacity(tx, home(terminal)));
+      } finally {
+        await peer.end();
+      }
+    } finally {
+      try {
+        await setup?.close();
+      } finally {
+        await f.close();
+      }
+    }
+  });
+}
 
 test('Library canonical directory effects are required before the fixed participant can publish and redrive completes all records', async () => {
   await withPublication(async (f, active) => {
