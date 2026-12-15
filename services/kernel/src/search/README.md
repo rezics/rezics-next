@@ -2902,6 +2902,14 @@ five-second limit and pool membership still apply at return. A local continuatio
 credit carries the exact slot digest for one attempt. It cannot substitute for the
 signed state or select a different PIT.
 
+An embedded facet preview can wait for its own admission after the ranked page
+has been signed. Keep a shared page provisional until the complete HTTP response
+is encoded. Recheck the selected slot, both clocks and the request's permission
+lifetime before issuing any continuation or Detail credit. On a miss discard
+those bytes and reopen once under the same deadline. First takes an ordinary
+opening. Next follows the caller's original signed rank. Assemble the requested
+facets for the replacement page.
+
 The [issuer](http/public-book-issuers.ts) lets the first stock roster enroll as
 usual. Further identical anonymous Firsts on that listener may wait for the
 real issuer's signed Next. Each waiting original takes a Normal queue position,
