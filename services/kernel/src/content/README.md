@@ -4065,6 +4065,16 @@ instead of 4,096, a 128-fold reduction. With every home due the selection adds 3
 DBOS bookkeeping. `test/content/board-rank-partition.test.ts` covers gaps, the inclusive cutoff and lock
 recovery. `test/content/board-hot-refresh.test.ts` checks the index probes against a dense fresh route.
 
+The same check measures a fresh 500-row batch at 128,000, 512,000 and 2,048,000 background candidates.
+Each candidate has its own Realm, revision, policy, thread entry and reaction total. The private growth database
+uses ordinary triggers for every due batch and the first 32 background rows of each scale. Two disposable
+admin connections initialize the remaining background rows in sets, including the seven related membership,
+follow, discovery and moderation rows per candidate. Replica mode on those connections bypasses row triggers
+and foreign keys during setup. Every write count is checked and both ends of each lane verify persisted
+identity links. The connections are destroyed before restoring the shared counters and checking them against
+the ordinary slice. Population setup has a cumulative 300-second guard. The original 180 seconds still cover
+the rest of the series, including vacuum, analysis, warm-ups, retries, measurement and cleanup.
+
 ### Board pins
 
 #### Selected pin advice
