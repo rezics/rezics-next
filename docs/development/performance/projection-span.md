@@ -398,6 +398,70 @@ while retaining exact per-item effects. One-sided failures still require
 replay of the affected destination. Matching creation IDs alone never
 justify advancing both predecessors.
 
+## Can one confirmation replace another commit?
+
+Keep the [three Subject transitions](../../../services/kernel/src/search/subject-birth-custody.ts).
+The [late-write rule](../../search-index-erasure-plan.md#late-write-rule)
+requires a durable owner even for the first Source or sort-key read.
+A conditional launch at enrollment would leave the same durable state
+for a process that died before reading and one delayed after sending.
+The owner could neither release the first safely nor recover the second
+by its exact intent. A later comparison of the local head cannot recover
+the selected foreign evidence. A positive initial write also supplies
+no proof that a later withdrawal deleted its copies.
+
+The [command boundary](../../architecture.md) limits each durable write to
+one partition. For independent uniformly placed births at 100/s on 4,096
+homes, suppose each home could collect every arrival for `t` seconds
+after the first, then commit them all at once. The expected width is
+`1 + 100t/4096`. At 20 ms that would remove 0.049% of commits and at
+300 ms 0.73%. Even spending the entire 15 s, leaving no time for
+transport or confirmation, would remove 26.8%. This estimate assumes
+Poisson arrivals and no other work. A hot home or existing backlog can
+have a different distribution. Physical dispatch already spans homes.
+
+The exact pending birth and predecessor checked by confirmation expose
+one possible same-home saving. [Events](../../../services/kernel/src/events/log.ts)
+could accept a terminal confirmation together with its checkpoint CAS
+after a single successful apply. That would still require the predecessor
+lock, reset revision, update and freshness trigger. A lost COMMIT would
+need proof of both outcomes. Even with no other effect, callback, blocked
+position or maintenance tail, at most one submission disappears. It may
+already be shared with another consumer.
+
+Across **all** worker owners, laneCostB2 arm 3 spent 88.62 active ms and
+72.67 client calls per birth through drain. LaneMixB arm 1 spent 116.77 ms
+and 73.89 calls. Sum active and page grant intervals across owners and use
+all four query categories in the [worker observations](models/publication_work.py).
+At the two Search lanes' mean SQL body prices, eliminating a whole body
+would expose 1.19 and 1.53 ms respectively, about 1.3% of the worker
+bill. That sensitivity even counts the work the checkpoint must retain.
+Keep the independent checkpoint. At nine grants and 100/s the price must
+fall to 90 ms across all owners before allowing any slack.
+
+### Actual use of physical groups
+
+Take the nearest publisher intervals at 5 s and 25 s of each 30 s offer.
+Integrate [occupied grants](models/parallel_service.py) over the interval.
+Count completed native operations and independently subtract the confirmed
+counts in the nearest publication samples. The maximum sample mismatch
+was 235 ms. The counts include work crossing either boundary. They give
+throughput ratios without identifying individual group members.
+
+| Run and arm | Interval s | All active / 9 | Ordinary homes Subject / Discovery, each of 9 | Parked homes Subject / Discovery | Confirmed Subject / Discovery | Subject bulks | Discovery bulks / refreshes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| laneCostB2 3 | 20.005 | 7.51 | 8.32 / 8.11 | 16.79 / 5.49 | 1,601 / 1,594 | 197 | 446 / 197 |
+| laneMixB 1 | 20.031 | 7.36 | 7.28 / 7.55 | 12.61 / 5.45 | 1,240 / 1,250 | 187 | 372 / 195 |
+
+The first interval saw 8.13 confirmations per Subject bulk, 3.57 per
+Discovery bulk and 8.09 per Discovery refresh. The second saw 6.63, 3.36
+and 6.41. Compare [32 Subject places](../../../services/kernel/src/search/subject-birth-window.ts)
+and [eight Discovery places](../../../services/kernel/src/search/discovery-book-dispatch.ts)
+with the roughly ten and five new originals arriving at 100/s during
+100 and 50 ms respectively. Raising the group ceilings alone would leave
+the arrival and refresh clocks in place. A larger change needs to remove
+work from the ordinary admissions and the receiver grants together.
+
 ## Reproduce the ledger
 
 From this directory pass the returned series directories to the
