@@ -189,3 +189,45 @@ only the acknowledgement would hide the larger cost.
 ```sh
 python3 -B models/delivery_cost.py debtB="$E/debtB/data"
 ```
+
+## Can a dedicated executor insulate creation?
+
+If reading stole most of the command thread's turn, removing all reads from
+that thread should keep clean service near its write-only price. On A route
+real creation requests to a third listener with four data connections, four
+active permits and twelve waiting places. Keep two read listeners with
+four Detail and two Search connections, fourteen active and ten waiting each.
+Keep the aggregate health, bearer, data, active and queue limits and 18 worker
+sessions with seven on relations. Each listener receives its own real HTTP
+requests. The load generator chooses the endpoint. This diagnostic excludes
+the cost of public routing and changes the distribution of waiting space.
+
+| A, 60 s | Timely Detail / Search / creation per second | Clean writer ms | Creation p95 ms | Failed / late | Both within 15 s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Home, 105 writes | — / — / 81.82 | 26.41 | 389 | 1,374 / 17 | 4,926 / 4,926 |
+| Distinct, 105 writes | — / — / 88.45 | 26.45 | 161 | 988 / 5 | 5,312 / 5,312 |
+| Home, 1,000 mixed | 722.62 / 141.08 / 49.67 | 48.47 | 691 | 5,153 / 45 | 3,002 / 3,002 |
+| Distinct, 1,000 mixed | 650.67 / 116.07 / 48.55 | 50.73 | 356 | 11,035 / 48 | 2,927 / 2,927 |
+
+The [third listener](models/listener_service.csv) held zero read checkouts
+and the first two received zero creates. The mixed offer still nearly
+doubled clean occupancy. With 1,077 retries and the cost of refusals the
+third listener occupied 3.267 sessions at 66.97 ms per created original.
+Clean work alone exceeded the four-session budget for 100/s. The shorter
+p95 coexisted with fewer [timely completions](models/window_service.csv).
+The writer still shared the database, CPUs and storage. From 105 writes to
+mixed traffic [CPU pressure](models/capacity_pressure.csv) rose from 21.46%
+to 48.91% while memory pressure stayed below 0.04% and I/O pressure rose
+from 4.04% to 4.35%. These observations leave the writer's precise wait
+source unresolved.
+
+At 5,552 denied [read entries](models/admission_room.csv) Search occupied
+61,124 of 77,728 observed active places. Of those Search observations,
+21,921 had already opened a point in time on a live request and 2,651
+had opened one on a member that had left. These are repeated samples of
+holders at refusal. Across the two mixed offers the [actual opening count](models/rank_service.csv)
+rose from 112 to 243 and reused visits fell from 16,477 to 13,474. Occupied
+Search connections outside reuse rose from 0.825 to 1.483. A dedicated
+writer does not remove a single one of those openings. Measure whether
+paying for each distinct rank cut once can prevent this amplification.
+Keep the current deployment while diagnosing the shared work.

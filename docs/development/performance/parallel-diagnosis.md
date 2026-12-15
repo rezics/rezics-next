@@ -481,3 +481,5 @@ replacement attempts did not demonstrate more successful reuse. A
 stronger experiment would concentrate the visitors to a cut on one
 executor and measure actual roster widths, repeated openings, spillover
 to Detail and creation, and the [full cost](models/origin_work.csv).
+The [dedicated command listener](knowledge-change.md#can-a-dedicated-executor-insulate-creation)
+tests how much of the loss can be attributed to running the reads on the writer.
