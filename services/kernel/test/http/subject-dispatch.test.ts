@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { MessageChannel } from 'node:worker_threads';
 import { planHttpListeners } from '../../src/http/listeners.ts';
-import { receiveSubjects, subjectDispatch } from '../../src/http/subject-dispatch.ts';
+import { paceSubjectTransfers, receiveSubjects, subjectDispatch } from '../../src/http/subject-dispatch.ts';
 import { bindDispatchDeadline, httpRequestDeadline } from '../../src/request/deadline.ts';
 import { DEFAULT_BODY_LIMIT } from '../../src/http/body.ts';
 
@@ -205,6 +205,36 @@ test.skipIf(process.platform !== 'linux')(
     }
   },
 );
+
+test('A writer pulls live transfers in order and releases its place even after a lost reply', async () => {
+  const hold = Promise.withResolvers<void>();
+  const seen: string[] = [];
+  const serve = paceSubjectTransfers(1, async (request, peer) => {
+    seen.push(peer!);
+    if (peer === 'running') {
+      await hold.promise;
+      throw new Error('lost after dispatch');
+    }
+    return new Response(await request.text());
+  });
+  const first = serve(post(''), 'running');
+  const next = serve(post(''), 'next');
+  const cancel = new AbortController();
+  const cancelled = serve(post('', cancel.signal), 'cancelled');
+  const late = serve(bindDispatchDeadline(post(''), Date.now() + 50), 'late');
+  const last = serve(post(''), 'last');
+  cancel.abort();
+  for (const response of await Promise.all([cancelled, late])) {
+    expect(await response.json()).toMatchObject({ code: 'deadline_exceeded', effect_status: 'not_applied' });
+  }
+  expect(seen).toEqual(['running']);
+  hold.resolve();
+  await expect(first).rejects.toThrow('lost after dispatch');
+  expect(await (await next).text()).toBe('{ "語" : 1 }');
+  expect(await (await last).text()).toBe('{ "語" : 1 }');
+  expect((await serve(post(''), 'return')).status).toBe(200);
+  expect(seen).toEqual(['running', 'next', 'last', 'return']);
+});
 
 test.skipIf(process.platform !== 'linux')(
   'Timing out the caller leaves the unacknowledged transfer charged until its one late reply',

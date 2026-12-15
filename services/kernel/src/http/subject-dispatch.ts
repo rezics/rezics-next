@@ -191,6 +191,52 @@ export function subjectDispatch(listener: HttpListener) {
   };
 }
 
+/** The entries already bound the number and bytes of outstanding transfers.
+ * Pull those transfers in arrival order on the writer, before opening any
+ * body, credential or database work. Both ports feed the same window. */
+export function paceSubjectTransfers(
+  width: number,
+  dispatch: (request: Request, address?: string) => Response | Promise<Response>,
+): Dispatch {
+  if (!Number.isSafeInteger(width) || width < 1) throw new RangeError('Invalid Subject transfer width');
+  const pending = new Set<() => void>();
+  let active = 0;
+
+  function wait(signal: AbortSignal, deadline: number) {
+    return new Promise<boolean>((resolve) => {
+      const leave = (ready: boolean) => {
+        if (!pending.delete(resume)) return;
+        clearTimeout(timer);
+        signal.removeEventListener('abort', cancel);
+        resolve(ready);
+      };
+      const cancel = () => leave(false);
+      const resume = () => leave(true);
+      const timer = setTimeout(cancel, Math.max(1, deadline - Date.now()));
+      pending.add(resume);
+      signal.addEventListener('abort', cancel, { once: true });
+    });
+  }
+
+  return async (request, address) => {
+    const deadline = httpRequestDeadline(request, DEFAULT_REQUEST_DEADLINE_MS);
+    const expired = () => request.signal.aborted || Date.now() >= deadline;
+    const refuse = () => failure(new ProblemError('deadline_exceeded'), true);
+    if (expired()) return refuse();
+    if (active < width) active++;
+    else if (!(await wait(request.signal, deadline))) return refuse();
+    try {
+      if (expired()) return refuse();
+      return await dispatch(request, address);
+    } finally {
+      // Hand off the occupied place before another entry can take it.
+      const next = pending.values().next().value;
+      if (next) next();
+      else active--;
+    }
+  };
+}
+
 /** A private executor has no listening socket. Preserve the original
  * source address and deadline, then enter the owner's native handler. */
 export function receiveSubjects(ports: MessagePort[], dispatch: Dispatch) {

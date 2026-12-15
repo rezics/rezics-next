@@ -357,6 +357,16 @@ checks the body, rate, authority, disclosure and admission. No bearer decision
 or grant crosses this boundary. The bounded transfer holds its body reservation
 until the executor replies or disconnects. A lost creation reply can follow a
 commit and yields an unknown effect. The listener never resubmits the command.
+
+When the writer has Normal waiting space for a follower, it starts one
+more handler than the smaller of its Normal permit and connection counts.
+This lets the next request prepare while sessions are busy. Excess transfers
+from both entries wait in arrival order with their original deadline and
+wire reservation. They still count against the existing 32 outstanding
+command transfers per entry. They acquire no native work, authorization
+or session while waiting. Aborting before dispatch leaves the effect
+unapplied. Shutdown waits for these transfers as for any other request.
+
 With 32 permits, 32 waiting places and 16 foreground connections the
 [plan](src/http/listeners.ts) gives four workers 6/6/16/4 permits,
 4/4/14/10 waiting places and 4/4/4/4 connections. Both reserved returns
