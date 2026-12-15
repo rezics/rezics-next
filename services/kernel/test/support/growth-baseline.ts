@@ -58,11 +58,6 @@ export const GROWTH_BASELINE: readonly GrowthBaselineEntry[] = [
     reason: 'T: docs/research/growth-shadow-triage-content-b.md',
   },
   {
-    name: 'content write participation with unrelated Realms, members and bans',
-    file: 'services/kernel/test/content/realm-participation.test.ts',
-    reason: 'T: docs/research/growth-shadow-triage-content-b.md',
-  },
-  {
     name: 'report HTTP admission and create',
     file: 'services/kernel/test/content/reports-http.test.ts',
     reason: 'T: docs/research/growth-shadow-triage-content-b.md',
