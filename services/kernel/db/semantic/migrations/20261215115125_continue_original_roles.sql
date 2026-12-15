@@ -348,38 +348,6 @@ CREATE OR REPLACE FUNCTION semantic.birth_holder_origin(home_no integer, native_
                   AND g.ready AND g.pending_job IS NULL AND b.job_id IS NULL)
 $$;
 
-
-SET default_tablespace = '';
-
-SET default_table_access_method = heap;
-
---
--- Name: ordinary_link_delivery; Type: TABLE; Schema: semantic; Owner: -
---
-
-CREATE TABLE semantic.ordinary_link_delivery (
-    partition_no integer NOT NULL,
-    origin_epoch integer NOT NULL,
-    origin_position bigint NOT NULL,
-    envelope_id uuid NOT NULL,
-    page_key text NOT NULL,
-    receiver_partition integer NOT NULL,
-    receiver_epoch integer NOT NULL,
-    receiver_position bigint,
-    receiver_transaction_id uuid NOT NULL,
-    holder_original_v1 uuid,
-    holder_through bigint,
-    holder_key bigint,
-    CONSTRAINT ordinary_link_delivery_kind CHECK ((((receiver_position IS NOT NULL) AND (holder_original_v1 IS NULL) AND (holder_through IS NULL) AND (holder_key IS NULL)) OR ((receiver_position IS NULL) AND (holder_original_v1 IS NOT NULL) AND (holder_through IS NOT NULL) AND (holder_key IS NOT NULL) AND (receiver_partition = partition_no) AND (receiver_epoch = origin_epoch) AND (holder_through >= origin_position) AND (receiver_transaction_id <> holder_original_v1) AND (page_key ~ '^out:[0-9]+:0$'::text)))),
-    CONSTRAINT ordinary_link_delivery_origin_epoch_check CHECK ((origin_epoch > 0)),
-    CONSTRAINT ordinary_link_delivery_origin_position_check CHECK ((origin_position > 0)),
-    CONSTRAINT ordinary_link_delivery_page_key_check CHECK (((page_key = 'complete'::text) OR (page_key ~ '^(in|out):[0-9]+:[0-9]+$'::text))),
-    CONSTRAINT ordinary_link_delivery_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095))),
-    CONSTRAINT ordinary_link_delivery_receiver_epoch_check CHECK ((receiver_epoch > 0)),
-    CONSTRAINT ordinary_link_delivery_receiver_partition_check CHECK (((receiver_partition >= 0) AND (receiver_partition <= 4095))),
-    CONSTRAINT ordinary_link_delivery_receiver_position_check CHECK ((receiver_position > 0))
-);
-
 CREATE OR REPLACE FUNCTION semantic.require_expanded_original() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
@@ -616,38 +584,6 @@ CREATE OR REPLACE FUNCTION semantic.birth_holder_origin(home_no integer, native_
                 WHERE (g.partition_no,g.terminal)=(home_no,o.subject)
                   AND g.ready AND g.pending_job IS NULL AND b.job_id IS NULL)
 $$;
-
-
-SET default_tablespace = '';
-
-SET default_table_access_method = heap;
-
---
--- Name: ordinary_link_delivery; Type: TABLE; Schema: semantic; Owner: -
---
-
-CREATE TABLE semantic.ordinary_link_delivery (
-    partition_no integer NOT NULL,
-    origin_epoch integer NOT NULL,
-    origin_position bigint NOT NULL,
-    envelope_id uuid NOT NULL,
-    page_key text NOT NULL,
-    receiver_partition integer NOT NULL,
-    receiver_epoch integer NOT NULL,
-    receiver_position bigint,
-    receiver_transaction_id uuid NOT NULL,
-    holder_original_v1 uuid,
-    holder_through bigint,
-    holder_key bigint,
-    CONSTRAINT ordinary_link_delivery_kind CHECK ((((receiver_position IS NOT NULL) AND (holder_original_v1 IS NULL) AND (holder_through IS NULL) AND (holder_key IS NULL)) OR ((receiver_position IS NULL) AND (holder_original_v1 IS NOT NULL) AND (holder_through IS NOT NULL) AND (holder_key IS NOT NULL) AND (receiver_partition = partition_no) AND (receiver_epoch = origin_epoch) AND (holder_through >= origin_position) AND (receiver_transaction_id <> holder_original_v1) AND (page_key ~ '^out:[0-9]+:0$'::text)))),
-    CONSTRAINT ordinary_link_delivery_origin_epoch_check CHECK ((origin_epoch > 0)),
-    CONSTRAINT ordinary_link_delivery_origin_position_check CHECK ((origin_position > 0)),
-    CONSTRAINT ordinary_link_delivery_page_key_check CHECK (((page_key = 'complete'::text) OR (page_key ~ '^(in|out):[0-9]+:[0-9]+$'::text))),
-    CONSTRAINT ordinary_link_delivery_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095))),
-    CONSTRAINT ordinary_link_delivery_receiver_epoch_check CHECK ((receiver_epoch > 0)),
-    CONSTRAINT ordinary_link_delivery_receiver_partition_check CHECK (((receiver_partition >= 0) AND (receiver_partition <= 4095))),
-    CONSTRAINT ordinary_link_delivery_receiver_position_check CHECK ((receiver_position > 0))
-);
 
 CREATE OR REPLACE FUNCTION semantic.enroll_original_delivery() RETURNS trigger
     LANGUAGE plpgsql
