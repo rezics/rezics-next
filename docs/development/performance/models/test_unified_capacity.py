@@ -35,6 +35,27 @@ class TestDemand(unittest.TestCase):
             with self.assertRaises(ValueError):
                 measure({'tables': rows}, 'semantic.subject')
 
+    def test_listener_cost_includes_refused_writers_and_closing_tail(self):
+        fields = ['listener', 'kind', 'at', 'status', 'command', 'retries', 'bearer', 'data', 'normal',
+                  'elapsed', 'queued', 'sqlBusy', 'rejection']
+        command = dict(phases_ms={'before_command': 1, 'commit': 4}, elapsed_ms=5)
+        success = [1, 'birth', 1999, 201, command, 1, 1, 3, 4, 5, 0, 2, None]
+        denied = [1, 'birth', 1000, 503, command, 0, 1, 0, 0, 5, 1, 0, 'normal/entry/lane_queue_full']
+        trace = dict(fields=fields, rows=[success, denied, [2, 'birth', 2000, *success[3:]],
+                                         [1, 'linked', 1000, *success[3:]], [1, 'next', 1001, *success[3:]]],
+                     listeners=[dict(listener=1, rows=4), dict(listener=2, rows=1)])
+        bill = parallel_service.writer_intervals(trace, 2, 1000, 1)
+        self.assertEqual((bill[1]['paid'], bill[1]['search'], bill[1]['detail']), (3, 3, 3))
+        self.assertEqual((bill[1]['created'], bill[1]['refused'], bill[1]['bearer'], bill[1]['commit']), (1, 1, 2, 4))
+        self.assertFalse(bill[2])
+        with self.assertRaises(ValueError):
+            parallel_service.writer_intervals(trace, 1, 1000, 1)
+        with self.assertRaises(ValueError):
+            parallel_service.writer_intervals(dict(trace, rows=trace['rows'][:-1]), 2, 1000, 1)
+        command['elapsed_ms'] += 1
+        with self.assertRaises(ValueError):
+            parallel_service.writer_intervals(trace, 2, 1000, 1)
+
     def test_only_complete_isolated_costs_can_size_active_grants(self):
         arm = dict(profile='create-only', births=100, relation_sessions=0, drained=1, stable=1)
         owners = ['subject', 'discovery', 'semantic_links', 'semantic_subject_page_publication', 'other']

@@ -374,3 +374,50 @@ statement used five custom plans and the old one used 270. Keep normal
 planner selection, row locks and the same compare-and-set. At two such
 calls per creation the saving at 100/s is about 80 ms of occupied service
 per second. It cannot explain the remaining creation deficit.
+
+### Which queue limits the foreground?
+
+Use `python3 -B models/parallel_service.py listeners series=PATH` on a
+sealed visit capture. The [listener prices](models/listener_service.csv)
+charge complete visits that start in each offer, including work that
+finishes late. Sum connection time across successful and failed visits
+and divide by the offer duration to obtain equivalent slots. These values
+can include a closing tail. Report HTTP 201 separately from timely
+durable originals. Probes, replays and visits spanning the boundary can
+make those counts differ. Only the latter qualify.
+
+| Host and offer | Create starts / 201 | Before command / checkout / body ms | Data ms per 201 | Data slots for writes / Search / Detail |
+| --- | ---: | ---: | ---: | ---: |
+| pricedThreadA, 105 writes/s | 6,300 / 4,174 | 197.80 / 0.14 / 27.75 | 38.27 | 2.70 / 0 / 0 |
+| pricedThreadA, 600/s | 3,608 / 2,858 | 225.98 / 0.24 / 40.68 | 59.00 | 2.84 / 2.94 / 1.46 |
+| pricedThreadA, 1,000/s | 6,008 / 2,566 | 368.39 / 0.80 / 47.02 | 71.97 | 3.25 / 3.61 / 2.05 |
+| pricedDestB, 105 writes/s | 3,150 / 2,707 | 75.30 / 0.09 / 18.29 | 24.64 | 2.23 / 0 / 0 |
+| pricedDestB, 600/s | 1,805 / 1,788 | 33.59 / 0.09 / 23.35 | 34.03 | 2.03 / 2.08 / 1.04 |
+| pricedDestB, 1,000/s | 3,002 / 1,439 | 255.60 / 0.41 / 35.59 | 55.38 | 2.82 / 3.34 / 1.94 |
+
+Weight the phase means by the number of 201 responses. Before command
+includes verification, the bounded writer queue, preflight and definition
+resolution. Checkout is the transaction pool wait after admission. The
+71.97 data ms include 67.54 ms with at least one query outstanding. SQL
+intervals overlap the command, include waiting for the listener and do not
+measure database CPU. Of 3,442 admission refusals for creation on A at
+1,000/s, 2,955 reported a full Normal lane at entry. Neither listener ran
+out of eligible arrivals. The two received 3,236 and 2,772 starts.
+
+At the A price, four dedicated write connections can pay for at most
+55.6 successful writes/s without any other use. Six would still require
+the data price to fall below 60 ms for 100/s. Test six each for writes
+and Search, leaving four for Detail at the same total and the same two
+listeners. Watch for displacement of Detail, increased conflict rates and
+CPU pressure. Preserve the existing adaptive writer ceiling, demand and
+deadlines. Separate A and B in all comparisons. The A run included the
+relation thread, the B run used ten worker sessions and half the duration.
+
+The two A creation-only arms yielded 34.00 and 66.09 committed and drained
+originals/s. The slope was 58.95 whole-system CPU ms per additional original,
+including 51.13 ms in PostgreSQL. Extrapolating the fit gives 8.97 cores at
+100/s. The residual slope outside the application and PostgreSQL was
+negative. At the mixed price of 8.93 cores for 889.6 timely visits/s,
+adding 57.5 writes/s at that marginal cost would need about 12.32 cores
+before accounting for missing reads. This is a rejection of fixed-price
+scaling on eleven cores. Test whether the service price itself falls.

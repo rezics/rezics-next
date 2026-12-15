@@ -158,8 +158,80 @@ def probes(series, path):
                        **{k: b[k] - a[k] for k in a})
 
 
+def writer_intervals(trace, listeners, start, seconds):
+    """Charge complete visits starting in this window, including returned failures and tail work."""
+    count = Counter()
+    output = {i: Counter() for i in range(1, listeners + 1)}
+    if len(set(trace['fields'])) != len(trace['fields']):
+        raise ValueError('Duplicate visit field')
+    for values in trace['rows']:
+        row = dict(zip(trace['fields'], values, strict=True))
+        listener = row['listener']
+        if listener not in output:
+            raise ValueError('Unidentified writer listener')
+        count[listener] += 1
+        if not start <= row['at'] < start + seconds * 1000:
+            continue
+        costs = output[listener]
+        if row['kind'] != 'birth':
+            if row['kind'] in ('detail', 'linked'):
+                costs['detail'] += row['data']
+            elif row['kind'] in ('first', 'next', 'rank', 'probe'):
+                costs['search'] += row['data']
+            else:
+                costs['unassigned'] += row['data']
+            continue
+        command = row.get('command')
+        if not command:
+            raise ValueError('Missing command price')
+        phases = command['phases_ms']
+        if (not all(math.isfinite(ms) and ms >= 0 for ms in phases.values()) or
+                not math.isclose(sum(phases.values()), command['elapsed_ms'], abs_tol=0.01)):
+            raise ValueError('Unbalanced writer phases')
+        costs['visits'] += 1
+        costs['retries'] += row['retries']
+        costs['data'] += row['data']
+        costs['normal'] += row['normal']
+        costs['bearer'] += row['bearer']
+        if row['status'] == 201:
+            costs['created'] += 1
+            costs['paid'] += row['data']
+            costs['elapsed'] += row['elapsed']
+            costs['queued'] += row['queued']
+            costs['sql'] += row['sqlBusy']
+            costs.update(phases)
+        elif row.get('rejection'):
+            costs['refused'] += 1
+        else:
+            costs['other'] += 1
+    expected = [dict(listener=i, rows=count[i]) for i in output]
+    if expected != [{k: s[k] for k in ('listener', 'rows')} for s in trace['listeners']]:
+        raise ValueError('Incomplete listener group')
+    return output
+
+
+def listeners(series, path):
+    trace = read(path / 'visits.json')
+    arms = sorted(score(series, p.parent) for p in path.glob('book-*/proof.json'))
+    if not arms:
+        raise ValueError('No native arms')
+    for number, (start, arm) in enumerate(arms):
+        seconds = arm['seconds']
+        observations = writer_intervals(trace, arm['listeners'], start, seconds)
+        for listener, costs in observations.items():
+            yield dict(series=series, arm=number, rate=arm['rate'], seconds=seconds, listener=listener,
+                       **{key: costs[key] for key in ('visits', 'created', 'refused', 'other', 'retries')},
+                       **{key + '_slots': round(costs[key] / (1000 * seconds), 4)
+                          for key in ('data', 'detail', 'search', 'unassigned', 'normal', 'bearer')},
+                       **{key + '_ms': round(costs[key] / costs['created'], 3) if costs['created'] else None
+                          for key in ('elapsed', 'queued', 'sql', 'paid', 'before_command', 'gate_wait',
+                                      'transaction_pool_wait', 'access_prepare', 'time_mint', 'transaction_body',
+                                      'commit', 'contention_pause', 'retry_admission')})
+
+
 def main(mode, inputs):
-    reduce = {'commands': command, 'relays': relay, 'budgets': budgets, 'probes': probes}[mode]
+    reduce = {'commands': command, 'relays': relay, 'budgets': budgets, 'probes': probes,
+              'listeners': listeners}[mode]
     writer = None
     for arg in inputs:
         series, path = arg.split('=', 1)
