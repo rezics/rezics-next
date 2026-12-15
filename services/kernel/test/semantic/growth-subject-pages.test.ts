@@ -2,8 +2,12 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { createKernel } from '../../src/http/kernel.ts';
 import { bootstrapRelease } from '../../src/semantic/definitions.ts';
-import { checkGrowth, openGrowthDatabase, seed, type GrowthDatabase } from '../support/growth.ts';
-import { seedSubjectPageAnchor, subjectPageAxes, subjectPagePopulation } from './support/subject-page-population.ts';
+import { checkGrowth, openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
+import {
+  seedSubjectPageAnchor,
+  subjectPageAxes,
+  seedSubjectPagePopulation,
+} from './support/subject-page-population.ts';
 
 let db: GrowthDatabase;
 let app: ReturnType<typeof createKernel>;
@@ -79,7 +83,12 @@ test('subject page feed cost is bounded per candidate page as subjects and histo
         repetitions: 3,
         bounds: { rows: 'constant', blocks: 'logarithmic', statements: 'constant' },
         grow: async (database, scale, previous) => {
-          await seed(database, subjectPagePopulation(axis, anchor), { from: previous * units, to: scale * units });
+          await seedSubjectPagePopulation(
+            database,
+            axis,
+            { route: 0, id: anchor },
+            { from: previous * units, to: scale * units },
+          );
         },
         operation: async () => {
           if (mode === 'feed') {
@@ -102,7 +111,7 @@ test('subject page feed cost is bounded per candidate page as subjects and histo
       for (const sample of report.samples) {
         expect(sample.repetitions).toHaveLength(3);
         // This prevents a route that returns constant empty output without enumerating candidates from passing.
-        const subject = sample.cost.relations.subject;
+        const subject = sample.cost.relations['semantic.subject'];
         expect(subject, 'candidate examinations must be captured').toBeDefined();
         expect(subject!.rows).toBeGreaterThan(0);
         const relations = Object.keys(sample.cost.relations);

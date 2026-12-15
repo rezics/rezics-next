@@ -1,6 +1,6 @@
 import { beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
+import { bundledRelease } from '@rezics/definitions/bundled';
 import { createKernel } from '../../src/http/kernel.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { ensureAccountAgent, verifyAccountAgent, unverifyAccountAgent } from '../../src/semantic/account-agents.ts';
@@ -17,8 +17,8 @@ import { explainUnresolvedResourceType, resourceRoleCatalogue } from '../../src/
 import { authoritativeTimeValue } from '../../src/command/command.ts';
 import { contextTarget, createContext, globalContextAnchor } from '../../src/semantic/context.ts';
 import readCreatedContext from '../../src/semantic/http/contexts-read-creation.sql';
-import { capture, costOf, openGrowthDatabase, seed } from '../support/growth.ts';
-import { itemFacts } from '../../src/semantic/item.ts';
+import { capture, costOf, openGrowthDatabase } from '../support/growth.ts';
+import { seedSubjectPagePopulation } from './support/subject-page-population.ts';
 import { openSemanticTestDatabase } from './support/database.ts';
 
 const { pool, admin } = openSemanticTestDatabase();
@@ -679,64 +679,12 @@ test('native publication cost diagnostics identify any degree-wide statement', a
     ).subject;
     const route = routeOf(subject.id)!;
     const selected = subject.statements['schema:inLanguage'][0].id;
-    await seed(
+    await seedSubjectPagePopulation(
       db,
-      {
-        name: 'native-publication-degree-diagnostics',
-        hotPartition: partitionOf(route),
-        rows() {
-          const id = newId(route);
-          const tx = randomUUID();
-          const relation = itemFacts(
-            subject.id,
-            {
-              statements: {
-                'schema:author': [
-                  {
-                    property: { id: 'schema:author' },
-                    value: { type: 'value', content: id },
-                  },
-                ],
-              },
-            },
-            'schema:Book',
-            bundledRelease,
-          )[0]!;
-          return {
-            'semantic.subject': [
-              {
-                route,
-                subject_id: id,
-                type: 'schema:Person',
-                recorded_transaction_id: tx,
-                current_facts: 1,
-                current_release: bundledDigest,
-              },
-            ],
-            'semantic.revision': [
-              {
-                route,
-                subject_id: id,
-                revision: 1,
-                kind: 'create',
-                release: bundledDigest,
-                recorded_transaction_id: tx,
-              },
-            ],
-            'semantic.fact': [
-              {
-                ...relation,
-                route,
-                subject_id: subject.id,
-                recorded_transaction_id: tx,
-                release: bundledDigest,
-                relation: true,
-              },
-            ],
-          };
-        },
-      },
+      'degree-facts',
+      { route, id: subject.id },
       { from: 0, to: 2048 },
+      { editor: account },
     );
     await db.admin.query('VACUUM (ANALYZE)');
     const { createSubjectPagePublicationStore } = await import('../../src/semantic/subject-page-publication-store.ts');
