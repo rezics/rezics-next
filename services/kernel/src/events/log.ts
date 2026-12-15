@@ -277,6 +277,7 @@ async function readSnapshot(
     envelopes?: number;
     observe?: (progress: ProjectionProgress) => void;
     noEffects?: (envelopes: readonly Envelope[]) => boolean;
+    prefixLength?: (envelopes: readonly Envelope[]) => number;
     intake?: RelayIntake;
   },
 ) {
@@ -286,6 +287,15 @@ async function readSnapshot(
   const queued = !opening && options.intake?.(partition, limit);
   const captured = opening || (queued && (await queued));
   const finish = async (snapshot: LogSnapshot, client?: PoolClient) => {
+    // Keep an ordinary diagnostic or a known stop intact. For a complete
+    // native read, an owner may select a smaller nonempty leading batch.
+    if (options.prefixLength && !options.observe && !snapshot.reason && snapshot.envelopes.length > 1) {
+      const length = options.prefixLength(snapshot.envelopes);
+      if (!Number.isInteger(length) || length < 1 || length > snapshot.envelopes.length)
+        throw new RangeError('Invalid selected envelope count');
+      if (length < snapshot.envelopes.length)
+        snapshot = { ...snapshot, envelopes: snapshot.envelopes.slice(0, length) };
+    }
     const last = snapshot.envelopes.at(-1);
     let advanced = false;
     if (last && !options.observe && options.noEffects?.(snapshot.envelopes)) {
@@ -382,6 +392,8 @@ export async function projectBatch(
     trace?: (progress: ProjectionTrace) => void;
     /** Recognize a validated batch with no apply effects for this consumer. */
     noEffects?: (envelopes: readonly Envelope[]) => boolean;
+    /** Select a leading obligation before classification, tracing or owner apply. */
+    prefixLength?: (envelopes: readonly Envelope[]) => number;
     /** An empty singleton event owned by this consumer that can extend a successful checkpoint. */
     checkpointMaintenanceEvent?: string;
     intake?: RelayIntake;

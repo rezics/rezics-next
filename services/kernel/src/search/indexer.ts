@@ -29,6 +29,12 @@ import {
   CANONICAL_GENERATION_REBUILD_CONTINUED,
 } from '../semantic/canonical-generation-events.ts';
 import { SEMANTIC_LOCATOR_ADVANCED } from '../semantic/erasure-locator-receipt.ts';
+import {
+  LINKS_CHANGED,
+  LINKS_PROJECTED,
+  SUBJECT_PAGE_DEPENDENCIES_CHANGED,
+  SUBJECT_PAGE_WORK_COMMITTED,
+} from '../semantic/events.ts';
 import { SEARCH_IDENTITY_WRITER_CHANGED } from './identity-epoch-participant-events.ts';
 
 export { IndexWriteError } from './write-actions.ts';
@@ -79,6 +85,48 @@ function subjectBirth(event: Envelope['events'][number]): boolean {
     record(event.data) &&
     event.data.id === event.subject
   );
+}
+
+// A backlog can combine independent originals into a bulk repair. Isolate
+// them only when the *entire* read is distinct births and known inert work.
+// Keep every edit, erasure, mixed owner and repeated key on the full path.
+function birthPrefix(envelopes: readonly Envelope[], owner: 'subject' | 'discovery'): number {
+  const ids = new Set<string>();
+  let first = -1;
+  let second = -1;
+  for (const [index, envelope] of envelopes.entries()) {
+    const [birth, ...rest] = envelope.events;
+    if (!birth) return envelopes.length;
+    if (
+      !rest.length &&
+      (birth.type === SEARCH_IDENTITY_WRITER_CHANGED ||
+        birth.type === LINKS_PROJECTED ||
+        birth.type === SUBJECT_PAGE_WORK_COMMITTED)
+    )
+      continue;
+    const id = birth.subject;
+    if (
+      !id ||
+      !subjectBirth(birth) ||
+      ids.has(id) ||
+      routeOf(id) === null ||
+      subjectPartition(id) !== envelope.partition ||
+      rest.length > 15 ||
+      rest.some(
+        (event) =>
+          event.subject !== id || (event.type !== LINKS_CHANGED && event.type !== SUBJECT_PAGE_DEPENDENCIES_CHANGED),
+      )
+    )
+      return envelopes.length;
+    ids.add(id);
+    if (first < 0) first = index;
+    else if (second < 0) second = index;
+  }
+  if (first < 0) return envelopes.length;
+  // Subject's native reservation checks checkpoint = origin - 1. A
+  // maintenance prefix must commit before the birth may even be nominated.
+  if (owner === 'subject') return first || 1;
+  return second < 0 ? envelopes.length : second;
 }
 
 function subjectIndexKeys(partition: number, envelopes: readonly Envelope[]): string[] {
@@ -150,6 +198,12 @@ export function createSubjectIndexer(options: {
         consumer: options.consumer,
         partition,
         ...(intake && { intake }),
+        ...(intake &&
+          options.writer?.writeBornSubject &&
+          options.envelopes === undefined &&
+          isScheduledRelay(options.pool) && {
+            prefixLength: (input: readonly Envelope[]) => birthPrefix(input, 'subject'),
+          }),
         ...(trace ? { trace } : {}),
         ...(options.envelopes === undefined ? {} : { envelopes: options.envelopes }),
         ...(options.writer && !options.aroundApply && { checkpointMaintenanceEvent: SEARCH_IDENTITY_WRITER_CHANGED }),
@@ -231,6 +285,10 @@ export function createSubjectIndexer(options: {
 }
 
 const discoveryMaintenanceEvents: ReadonlySet<string> = new Set([
+  // These confirm receipt by other projections. Discovery invalidations
+  // arrive from the changed original, never from this derived bookkeeping.
+  LINKS_PROJECTED,
+  SUBJECT_PAGE_WORK_COMMITTED,
   CANONICAL_GENERATION_COMMITTED,
   CANONICAL_GENERATION_CONTINUATION,
   CANONICAL_GENERATION_DELIVERED,
@@ -279,6 +337,9 @@ export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjecti
         consumer,
         partition,
         intake,
+        ...(isScheduledRelay(pool) && {
+          prefixLength: (input: readonly Envelope[]) => birthPrefix(input, 'discovery'),
+        }),
         ...(trace ? { trace } : {}),
         checkpointMaintenanceEvent: SEARCH_IDENTITY_WRITER_CHANGED,
         noEffects: unaffected,

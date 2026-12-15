@@ -852,6 +852,52 @@ function recoverableSubjectRelay(t: Awaited<ReturnType<typeof target>>, search =
   });
 }
 
+test('two distinct creations behind a receipt each retain native custody and an independent checkpoint', async () => {
+  const { t, firstKey, secondKey } = await sameHomeBookTarget();
+  const relay = recoverableSubjectRelay(t);
+  expect((await relay.run(t.partition)).status).toBe('read');
+  const notice = await runCommand(f.pool, { partition: t.partition }, async () => ({
+    value: null,
+    events: searchIdentityWriterChanged(),
+  }));
+  const first = await postBook(firstKey, 'Earlier original');
+  const second = await postBook(secondKey, 'Later original');
+  const grant = () => withScheduledRelay(f.pool, () => relay.run(t.partition), t.consumer);
+  const settled = async () =>
+    (
+      await f.admin.query(
+        `SELECT w.original_id, w.reservation_position::text, w.dispatch_state,
+            w.visible_position IS NOT NULL AS visible,
+            e.id=w.reservation_origin AS matches
+       FROM search.identity_writer w
+       LEFT JOIN core.outbox e ON (e.partition_no,e.position,e.event_seq)=(w.partition_no,w.reservation_position,0)
+       WHERE w.partition_no=$1 AND w.physical_target=$2 AND w.original_id=ANY($3::uuid[])
+       ORDER BY w.reservation_position`,
+        [t.partition, t.index, [first.id, second.id]],
+      )
+    ).rows;
+  const row = (id: string, position: bigint) => ({
+    original_id: id,
+    reservation_position: String(position),
+    dispatch_state: 'settled',
+    visible: true,
+    matches: true,
+  });
+  expect(await grant()).toMatchObject({ status: 'read', position: notice.position });
+  expect(await settled()).toEqual([]);
+  const a = notice.position + 1n;
+  const b = a + 1n;
+  expect(await grant()).toMatchObject({ status: 'read', position: a });
+  expect(await checkpoint(t)).toBe(a);
+  expect(await settled()).toEqual([row(first.id, a)]);
+  await expect(f.search.request('GET', '/' + t.index + '/_doc/' + second.id)).rejects.toMatchObject({ status: 404 });
+  expect((await grant()).status).toBe('read');
+  expect(await checkpoint(t)).toBeGreaterThanOrEqual(b);
+  expect(await settled()).toEqual([row(first.id, a), row(second.id, b)]);
+  for (const id of [first.id, second.id])
+    expect((await f.search.request('GET', '/' + t.index + '/_doc/' + id)).body).toMatchObject({ found: true, _id: id });
+}, 60_000);
+
 type UnsentSubject = 'qualified 429' | 'interrupted before ready claim';
 
 test.each(['qualified 429', 'interrupted before ready claim'] as const)(
