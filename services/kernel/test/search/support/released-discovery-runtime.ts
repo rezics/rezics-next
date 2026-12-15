@@ -42,7 +42,7 @@ import { outcomeClockInstant, outcomeWorkerProcessEnvironment, startOutcomeWorke
 import { searchProxy } from './outcome-supervisor.ts';
 import { searchWorkerOwnership, type SearchWorkerKind } from './runner-slot.ts';
 import type { SearchNativePorts } from '../../../src/search/composition.ts';
-import { readConfig, startServer } from '../../../src/server.ts';
+import { readConfig, startServer, type ServerConfig } from '../../../src/server.ts';
 import type { DiscoveryServingObservation } from '../../../src/search/default-discovery.ts';
 import { createDiscoveryProducerEntry } from '../../../src/composition/discovery.ts';
 import { requestDiscoveryRebuild } from '../../../src/search/discovery-rebuild.ts';
@@ -87,7 +87,7 @@ export interface ReleasedDiscoveryRuntime extends ReleasedNativeConsumers {
   /** Up to two independent listeners against the same native worker, keys and Search transport. */
   startDefaultSearchServer(
     observeServing: (observation: DiscoveryServingObservation) => void,
-    limits?: { httpPermits: number; normalQueueLimit?: number },
+    limits?: { httpPermits: number; normalQueueLimit?: number } & Pick<ServerConfig, 'observeHttp'>,
   ): Promise<URL>;
   /** Allocate through the canonical rebuild command, leaving execution to the running worker. */
   requestDiscoveryRebuild(): Promise<{ generation: number; previous: number | null }>;
