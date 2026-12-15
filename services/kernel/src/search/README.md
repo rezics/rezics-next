@@ -2906,8 +2906,11 @@ deadline. Each Subject observation closes once, with separate check, expiry and
 response signing. The observer can report the number sharing this statement as
 `rankGroupSize`.
 
-After at least one successful warm First, one actual visitor in the last second
-of that entry's original lifetime takes the ordinary ranked opening. This chance
+After at least one successful warm First, one actual First in the last two seconds
+of that entry's original five-second lifetime takes the ordinary ranked opening.
+This [lead](../../../../docs/development/performance/parallel-diagnosis.md)
+allows time for two separately admitted pages. A signed Next stays on its own
+rank and cannot spend the nomination. The opportunity
 is consumed on selection, even on abandonment. There is no timer or background
 request. All other visitors can still independently qualify for the older cut.
 The replacement must obtain its own physical PIT, native proof and signed Next

@@ -1595,9 +1595,22 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       repeatEnd.serving.some(({ result }) => result === 'session_reused'),
       repeatEnd.detail,
     ).toBe(true);
-    // One real First in the last second of a visited cut opens its own PIT.
-    // Until its signed Next succeeds, another First keeps using the old cut.
-    await Bun.sleep(Math.max(0, distinctStarted + 4_060 - performance.now()));
+    // A warm First before the last two seconds keeps the visited cut.
+    // Its signed Next inside the lead cannot spend the one nomination.
+    await Bun.sleep(Math.max(0, distinctStarted + 2_200 - performance.now()));
+    const preLeadFirst = await send(1, undefined, 'distinct');
+    expect(page(preLeadFirst, selected.generation).hits).toEqual(firstTitle.hits);
+    expect(preLeadFirst.body.as_of).toBe(distinctFirst.body.as_of);
+    expect(preLeadFirst.serving.some((o) => o.result === 'session_reused' && o.rankRole === 'first')).toBeTrue();
+    await Bun.sleep(Math.max(0, distinctStarted + 3_120 - performance.now()));
+    const leadNext = await send(1, preLeadFirst.body.next!, 'distinct');
+    expect(page(leadNext, selected.generation).hits).toEqual(otherTitle.hits);
+    expect(leadNext.body.as_of).toBe(distinctFirst.body.as_of);
+    expect(leadNext.body.freshness).toEqual(distinctFirst.body.freshness);
+    expect(leadNext.serving.some((o) => o.result === 'session_reused' && o.rankRole === 'next')).toBeTrue();
+    // A real First now opens its own PIT. Until its signed Next succeeds,
+    // every other First can still qualify for the original cut.
+    expect(performance.now() - distinctStarted, 'The nomination must precede the last second').toBeLessThan(4_000);
     const renewal = await send(1, undefined, 'distinct');
     const renewalFirst = page(renewal, selected.generation);
     expect(renewalFirst.hits).toEqual(firstTitle.hits);

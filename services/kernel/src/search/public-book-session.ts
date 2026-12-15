@@ -81,6 +81,9 @@ const keyOf = (request: string) => createHash('sha256').update(request).digest('
 const identityOf = (rank: BookRankWindowCursor) =>
   rank.queried.snapshot.observation + '/' + rank.execution + '/' + rank.consumed;
 const limits = { maxEntries: 64, maxBytes: 4 * 1024 * 1024, maxEntryBytes: 192 * 1024, ttlMs: 5000 };
+// A fresh First and its signed return can take separate trips through
+// admission. This allowance only advances the one nomination per cut.
+const renewalLeadMs = 2_000;
 
 function publicInputs(ids: readonly string[], positions: readonly string[], keyword: string) {
   const inputs = publicBookInputs(ids, positions, keyword);
@@ -300,7 +303,7 @@ export class PublicBookSessions {
     if (
       issued === undefined &&
       this.renewal.get(entry) === 'visited' &&
-      performance.now() >= entry.proof.openedAt.monotonic + limits.ttlMs - 1_000
+      performance.now() >= entry.proof.openedAt.monotonic + limits.ttlMs - renewalLeadMs
     ) {
       this.renewal.set(entry, 'claimed');
       return;
