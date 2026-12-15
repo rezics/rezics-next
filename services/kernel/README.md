@@ -465,7 +465,18 @@ Run `bun run worker` for the kernel's single durable-work process. It requires `
 identity. `KERNEL_WORKER_POOL_SIZE` defaults to 10 and must be between 3 and 100. The SDK retains one connection
 for notifications and another for its background-job lock; the jobs need a third checkout to run. The module pool, enqueue client and SDK
 share this bounded pool. SIGINT and SIGTERM stop dispatch and drain in-flight workflows before closing it.
-Migrations, not the worker, create and upgrade the `dbos` schema.
+Migrations create and upgrade the `dbos` schema.
+
+By default, inverse links, Page dependencies and provider review share a scheduler.
+`KERNEL_WORKER_RELATION_SESSIONS` may reserve part of the total worker pool for a
+separate thread running the first two consumers together. Set it to zero for shared
+execution or to an integer from 2 through `KERNEL_WORKER_POOL_SIZE - 3`. For example,
+18 total and 7 reserved give the parent 11 sessions and the relation thread 7.
+Both run under the same process supervisor. The parent starts DBOS once and retains
+review, effects and bootstrap. Only readiness, stop and drain signals cross the port
+after startup. Unexpected exit fails the parent. Closing waits for admitted work
+and connection release. A drain-only process starts no projection thread. Custom
+clocks, pool factories and module lists require shared execution.
 
 The worker registers the queues in `src/work/core/queues.ts` once, calls every module registration in order, then
 launches DBOS once. Governance and publication classification have separate concurrency. Import work supplies its

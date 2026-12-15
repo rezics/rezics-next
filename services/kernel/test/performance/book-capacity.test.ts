@@ -23,6 +23,7 @@ const listeners = Number(process.env.REZICS_CAPACITY_LISTENERS ?? 1);
 const sessions = Number(process.env.REZICS_CAPACITY_SESSIONS ?? 40);
 const writers = Number(process.env.REZICS_CAPACITY_WRITERS ?? 100);
 const workerSessions = Number(process.env.KERNEL_WORKER_POOL_SIZE ?? 10);
+const relationSessions = Number(process.env.KERNEL_WORKER_RELATION_SESSIONS ?? 0);
 const label = process.env.REZICS_CAPACITY_RUN;
 const population = Number(process.env.REZICS_CAPACITY_POPULATION ?? 0);
 const preparationMs = population ? 4500000 : 720000;
@@ -307,6 +308,7 @@ test.skipIf(!process.env.REZICS_CAPACITY_RATE)(
           sessions,
           poolPolicy,
           workerSessions,
+          relationSessions,
           pid: cli.pid,
           settings,
         });

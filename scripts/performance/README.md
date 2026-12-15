@@ -530,7 +530,13 @@ to size the contributor population independently of the HTTP session budget. A s
 [30 per minute budget](../../services/kernel/src/access/write-rate-budgets.ts).
 Use at least 210 writers plus headroom for setup and adjacent arms when testing
 that rate. Preserve ordinary rate enforcement. Record any change in population
-and `KERNEL_WORKER_POOL_SIZE` as independent controls.
+and `KERNEL_WORKER_POOL_SIZE` as independent controls. `KERNEL_WORKER_RELATION_SESSIONS`
+is a subset of that total. Compare shared and separate execution at the same
+total, HTTP session policy, population and offer. Both values appear in every
+new proof. Use cgroup CPU, the physical publication audit and checkpoint debt
+for a separate relation thread. Leave `REZICS_CAPACITY_WORKER` unset there
+because the preload sees only the main scheduler. The per-owner grant and
+worker cost reducers reject such partial observations.
 
 Read `visits.json` by zipping `fields` with each row. Rows are grouped by one-based
 `listener`. Use `at` to compare overlapping requests. `listeners` accounts for every

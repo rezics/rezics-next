@@ -86,6 +86,8 @@ def relay(series, path):
     if not arms:
         raise ValueError('No native arms')
     for number, ((start, arm), directory) in enumerate(arms):
+        if arm['relation_sessions']:
+            raise ValueError('Incomplete grant coverage for a separate relation executor')
         close = start + arm['seconds'] * 1000
         last = read(directory / 'samples.json')[-1]['time']
         for period, stop in (('offer', close), ('through', last)):

@@ -83,6 +83,8 @@ def costs(snapshot):
 
 def work(label, path, points):
     start, row = score(label, path)
+    if row['relation_sessions']:
+        raise ValueError('The main worker sampler cannot account for a separate relation executor')
     end = read(path / 'samples.json')[-1]['time']
     previous, final = [costs(read(path / ('tables-' + cut + '.json'))) for cut in ('before', 'drained')]
     final.subtract(previous)

@@ -99,12 +99,15 @@ def score(label, path):
     worker = proof.get('workerSessions')
     if worker is not None and (type(worker) is not int or not 3 <= worker <= 100):
         raise ValueError('Invalid worker session count')
+    relations = proof.get('relationSessions', 0)
+    if type(relations) is not int or (relations and (worker is None or not 2 <= relations <= worker - 3)):
+        raise ValueError('Invalid relation session allocation')
     writers = report['accounts']
     if type(writers) is not int or not 1 <= writers <= 400:
         raise ValueError('Invalid signed writer count')
     row = dict(
         series=label, profile=proof['profile'], listeners=proof['listeners'], sessions=sessions, pool_policy=policy,
-        worker_sessions=worker or 'unrecorded', writers=writers,
+        worker_sessions=worker or 'unrecorded', relation_sessions=relations, writers=writers,
         buffers=proof['settings']['shared_buffers'], statements=int(proof['statements']),
         rate=proof['rate'], seconds=seconds, on_time=rate(sum(timely.values()), seconds),
         missed=report['missedArrivals'], failed=report['failed'], late=report['successfulAfterWindow'],

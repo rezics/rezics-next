@@ -173,6 +173,7 @@ export async function nativeCapacity({
   sessions,
   poolPolicy,
   workerSessions,
+  relationSessions,
   run,
   pid,
   settings,
@@ -264,7 +265,7 @@ export async function nativeCapacity({
   await sample();
   const before = await snapshot(pool, capture);
   observer = await publicationObserver({ pool, search, prefix, consumers, before, lanes });
-  console.info('Capacity offer', { rate, seconds, listeners, sessions, poolPolicy, workerSessions });
+  console.info('Capacity offer', { rate, seconds, listeners, sessions, poolPolicy, workerSessions, relationSessions });
   let sampling;
   let error;
   const timer = setInterval(() => {
@@ -360,6 +361,7 @@ export async function nativeCapacity({
     sessions,
     poolPolicy,
     workerSessions,
+    relationSessions,
     statements,
     run,
     scheduled: report.planned,
