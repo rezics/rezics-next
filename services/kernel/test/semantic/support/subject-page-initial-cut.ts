@@ -77,7 +77,7 @@ export async function checkInitialPageCut(
         expect(state.rows).toEqual([
           { version: 2, edge: 2, present: false, shown: false, position: 4, retained: true },
         ]);
-        expect(await read(tx, '2', 1)).toEqual({ changes: [before.changes[2]], hasMore: true });
+        expect(await read(tx, '2', 1)).toEqual({ changes: [before.changes[2]!], hasMore: true });
         const crossed = await read(tx, '2', 2);
         expect(crossed.changes[0]).toEqual(before.changes[2]!);
         expect(crossed.changes[1]).toMatchObject({ position: '4', component, before: relation.after, after: absent });

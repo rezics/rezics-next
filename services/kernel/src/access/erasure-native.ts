@@ -175,7 +175,7 @@ export async function advanceNativeErasure(
   allow(spec);
   // At the retry boundary the main phase and page stay fixed. Discovery may
   // finish after another worker has consumed or advanced this blocked page.
-  async function lockCurrentPage(tx: PoolClient) {
+  const lockCurrentPage = async (tx: PoolClient) => {
     const locked = await tx.query<Progress>(
       `SELECT route,account_id,progress_id,phase,page,retry_phase FROM access.erasure_native_progress
        WHERE progress_id=$1 FOR UPDATE`,
@@ -192,7 +192,7 @@ export async function advanceNativeErasure(
       if (!blocked.rows[0] || blocked.rows[0].page !== expected.page) return null;
     }
     return current;
-  }
+  };
   let page: ErasureDiscoveryPage;
   try {
     page = await discoverErasurePage(pool, {

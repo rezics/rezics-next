@@ -1446,7 +1446,10 @@ export async function readSubjectPageGenerationWitnesses(
 ): Promise<Witness[]> {
   home(tx, subject.route);
   return listed(await generationWitnesses.run(tx, { route: subject.route, subject_id: subject.id, generation })).map(
-    (row) => ({ kind: row.component_kind as Witness['kind'], key: row.component_key }),
+    (row) => {
+      if (row.component_key === null) throw new TypeError('Subject Page witness has no component key');
+      return { kind: row.component_kind as Witness['kind'], key: row.component_key };
+    },
   );
 }
 export async function readSubjectPageOwnerTime(tx: CommandTransaction, owner: OwnerKey): Promise<EvidenceTime> {
