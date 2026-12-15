@@ -1,6 +1,6 @@
 import { isMainThread } from 'node:worker_threads';
 
-// Each listener still loads the complete production graph and its real SQL.
+// Each listener loads its native route owners and real SQL.
 // The process that only splits budgets and supervises must load neither.
 if (isMainThread)
   Bun.plugin({

@@ -4,7 +4,13 @@ import 'reylo/register';
 import { createHash } from 'node:crypto';
 import { closeSync, createReadStream, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { parentPort, Worker, workerData } from 'node:worker_threads';
-import { planHttpListeners, readHttpAddress, readHttpBudgets, runHttpListeners } from '../../../src/http/listeners.ts';
+import {
+  listenerPorts,
+  planHttpListeners,
+  readHttpAddress,
+  readHttpBudgets,
+  runHttpListeners,
+} from '../../../src/http/listeners.ts';
 
 const child = parentPort && workerData?.listener?.kind === 'kernel-http-listener';
 if (import.meta.main || child) {
@@ -38,7 +44,7 @@ if (import.meta.main || child) {
         (listener, ordinal) =>
           new Worker(new URL(import.meta.url), {
             workerData: { listener, ordinal },
-            transferList: listener.ports ?? [],
+            transferList: listenerPorts(listener),
           }),
       );
     } else {

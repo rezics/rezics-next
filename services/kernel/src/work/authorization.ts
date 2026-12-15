@@ -5,7 +5,6 @@ import { readMembershipWorkConfig } from '../access/membership-work-config.ts';
 import { AccessUnavailableError } from '../access/unavailable.ts';
 import type { KernelClock } from '../clock.ts';
 import { readReceiptKeyRing } from '../command/receipt-key.ts';
-import { createKernelActionCatalogue, realmAwareContentAccess } from '../http/kernel.ts';
 import type { Access } from '../request/access.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import type { WorkClient } from './client.ts';
@@ -32,6 +31,9 @@ export function createWorkerAuthorization(
         }
       : createAuthConsentReader(consent);
   let access: Access | undefined;
+  // HTTP executors also import this module. Only the standalone authority host needs every route owner.
+  const { createKernelActionCatalogue, realmAwareContentAccess } =
+    require('../http/kernel.ts') as typeof import('../http/kernel.ts');
   createKernelActionCatalogue({
     pool: deps.pool,
     workClient: deps.client,

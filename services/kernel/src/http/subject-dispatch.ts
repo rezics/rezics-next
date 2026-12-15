@@ -11,8 +11,24 @@ import {
   releaseIngressBody,
   reserveIngressBody,
 } from './body.ts';
+import { customMethod, customMethodPath } from './custom-method.ts';
 import type { HttpListener } from './listeners.ts';
 import { lostCommandReply, ProblemError, problemResponse } from './problem.ts';
+
+// The startup check and the transport select the same exact native POST handlers.
+export const subjectExecutors = {
+  create: ['/v1/subjects'],
+  search: [customMethod('/v1/subjects', 'search'), customMethod('/v1/subjects', 'facets')],
+} as const;
+
+const destinations = new Map<string, keyof typeof subjectExecutors>();
+for (const role of ['create', 'search'] as const) {
+  for (const path of subjectExecutors[role]) {
+    const publicPath = customMethodPath(path);
+    destinations.set(publicPath, role);
+    destinations.set(publicPath + '/', role);
+  }
+}
 
 type Envelope = {
   id: number;
@@ -138,15 +154,15 @@ export function subjectDispatch(listener: HttpListener) {
     if (request.method !== 'POST') return;
     const mime = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase();
     if (request.body && mime !== 'application/json' && !mime?.endsWith('+json')) return;
-    const path = new URL(request.url).pathname;
-    if (/^\/v1\/subjects:(?:search|facets)\/?$/.test(path)) return search(request, address);
-    if (/^\/v1\/subjects\/?$/.test(path)) return create(request, address);
+    const role = destinations.get(new URL(request.url).pathname);
+    if (role === 'search') return search(request, address);
+    if (role === 'create') return create(request, address);
     return;
   };
 }
 
 /** A private executor has no listening socket. Preserve the original
- * source address and deadline, then enter the complete mounted app. */
+ * source address and deadline, then enter the owner's native handler. */
 export function receiveSubjects(ports: MessagePort[], dispatch: Dispatch) {
   for (const port of ports) {
     const readers = new Map<number, AbortController>();
@@ -165,7 +181,7 @@ export function receiveSubjects(ports: MessagePort[], dispatch: Dispatch) {
         const request = new Request(url, { method: 'POST', headers, body, signal: controller.signal });
         const response =
           Date.now() >= deadline
-            ? failure(new ProblemError('deadline_exceeded'), /^\/v1\/subjects\/?$/.test(new URL(url).pathname))
+            ? failure(new ProblemError('deadline_exceeded'), destinations.get(new URL(url).pathname) === 'create')
             : await dispatch(bindDispatchDeadline(request, deadline), address);
         const bytes = response.body === null ? null : await response.arrayBuffer();
         const reply: Reply = {

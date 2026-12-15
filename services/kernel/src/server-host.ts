@@ -20,7 +20,7 @@ import { createPool, KERNEL_POOL_MAX, readPoolAcquireTimeoutMillis } from './dat
 import { fillPool } from './database/http-pool.ts';
 import { readHttpPoolPolicy, type HttpPoolPolicy } from './database/pool-settings.ts';
 import type { Pool } from 'pg';
-import { createKernel } from './http/kernel.ts';
+import type { Kernel, KernelDependencies } from './http/kernel.ts';
 import { createSteamPlaytimeLookup } from './footprint/steam.ts';
 import type { KeyRing } from './tokens/seal.ts';
 import {
@@ -77,6 +77,7 @@ import { receiveSubjects, subjectDispatch } from './http/subject-dispatch.ts';
 import { ADMISSION_LIMITS, ADMISSION_RETURN_LIMIT } from './http/admission.ts';
 import {
   createListenerAdmission,
+  listenerPorts,
   readHttpAddress,
   readHttpBudgets,
   readHttpLimit,
@@ -288,7 +289,7 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
       openSearch,
       config.bookRank?.lifetime,
     );
-  let app: ReturnType<typeof createKernel> | undefined;
+  let app: Pick<Kernel, 'fetch'> | undefined;
   let publicFilters: DefaultPublicFilterRuntime | undefined;
   let discovery: DefaultDiscoverySearch | undefined;
   let workClient: ReturnType<typeof createWorkClient> | undefined;
@@ -406,7 +407,7 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
           .createFirstPostTrialComposition(config.firstPostTrial)
           .view(pool)
       : undefined;
-    app = createKernel({
+    const dependencies: KernelDependencies = {
       ...(geoSpatial ? { geoSpatial } : {}),
       ...(config.firstPostTrial === undefined ? {} : { achievementNode: config.firstPostTrial.credit.node }),
       ...(contributionTrialView === undefined ? {} : { contributionTrialView }),
@@ -555,7 +556,14 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
               },
             },
           }),
-    });
+    };
+    if (listener?.placement) {
+      const { createSubjectListener } = await import('./http/subject-kernel.ts');
+      app = await createSubjectListener(dependencies, listener.placement, listener.declarations ?? []);
+    } else {
+      const { createKernel } = await import('./http/kernel.ts');
+      app = createKernel(dependencies);
+    }
   }
   const forward = listener?.placement === 'entry' ? subjectDispatch(listener) : undefined;
   async function handle(request: Request, address?: string) {
@@ -628,7 +636,7 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
           await server?.stop(false);
           await Promise.all([...activeRequests]);
         } finally {
-          for (const port of listener?.ports ?? []) port.close();
+          if (listener) for (const port of listenerPorts(listener)) port.close();
           try {
             await boot.catch(() => {});
             try {

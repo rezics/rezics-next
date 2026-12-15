@@ -22,6 +22,8 @@ export type HttpListener = {
   writerHomes?: SharedArrayBuffer;
   placement?: 'entry' | 'search' | 'create';
   ports?: MessagePort[];
+  /** Startup declarations from the first complete entry, separate from untrusted request bytes. */
+  declarations?: MessagePort[];
 };
 
 const dedicated = (listener: Pick<HttpListener, 'placement'>) =>
@@ -200,13 +202,22 @@ export function planHttpListeners(env: NodeJS.ProcessEnv, limits: Omit<ListenerL
   return plan;
 }
 
+export function listenerPorts(listener: HttpListener) {
+  return [...(listener.ports ?? []), ...(listener.declarations ?? [])];
+}
+
 function connectListeners(plan: readonly Omit<HttpListener, 'port'>[]) {
-  const wired = plan.map((l) => ({ ...l, ports: [] as MessagePort[] }));
+  const wired = plan.map((l) => ({ ...l, ports: [] as MessagePort[], declarations: [] as MessagePort[] }));
   for (const source of wired.filter((l) => l.placement === 'entry')) {
     for (const destination of wired.filter(dedicated)) {
       const pair = new MessageChannel();
       source.ports.push(pair.port1);
       destination.ports.push(pair.port2);
+      if (source === wired[0]) {
+        const setup = new MessageChannel();
+        source.declarations.push(setup.port1);
+        destination.declarations.push(setup.port2);
+      }
     }
   }
   return wired;
@@ -219,7 +230,10 @@ export async function runHttpListeners(
   signal: AbortSignal,
   announce: (url: string) => void,
   createWorker: (listener: HttpListener, ordinal: number) => Worker = (workerData) =>
-    new Worker(new URL('./listener-worker.ts', import.meta.url), { workerData, transferList: workerData.ports ?? [] }),
+    new Worker(new URL('./listener-worker.ts', import.meta.url), {
+      workerData,
+      transferList: listenerPorts(workerData),
+    }),
 ): Promise<void> {
   if (signal.aborted) return;
   const [first, ...rest] = connectListeners(plan);
