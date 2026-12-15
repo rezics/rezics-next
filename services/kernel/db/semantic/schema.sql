@@ -5027,6 +5027,7 @@ END $$;
 
 CREATE FUNCTION semantic.guard_record_source_set() RETURNS trigger
     LANGUAGE plpgsql
+    SET plan_cache_mode TO 'force_generic_plan'
     AS $_$
 DECLARE owner semantic.record_source_set; first_id uuid; initial semantic.initial_source_member[];
 BEGIN
@@ -8372,6 +8373,7 @@ END $$;
 
 CREATE FUNCTION semantic.seal_record_source_set(p_home integer, p_tx uuid, p_revision integer) RETURNS void
     LANGUAGE plpgsql
+    SET plan_cache_mode TO 'force_generic_plan'
     AS $_$
 DECLARE owner semantic.record_source_set; n integer; calculated text; failure text;
 BEGIN
