@@ -26,6 +26,7 @@ import repair_routing
 import scheduled_service
 import shared_demand
 import window_service
+import writer_admission
 import writer_rate
 from book_schedule import recurring_peaks, replay
 from single_a_demand import COUNTERS, reduce_arm
@@ -36,6 +37,19 @@ from unified_capacity import (
 
 
 class TestDemand(unittest.TestCase):
+    def test_writer_price_counts_failure_time_and_rejects_width_leaks(self):
+        sample = dict(width=4, widths=[0, 1, 0, 0, 3, 0, 0], total=4, clean=2, retried=1,
+                      conflicts=2, paid=96, cleanMs=40, retriedMs=50)
+        fees = writer_admission.charge(sample, 3, 30)
+        self.assertEqual(fees['ms_per_birth'], 32)
+        self.assertEqual(fees['clean_ms'], 20)
+        self.assertEqual(fees['retry_excess_per_birth'], 10)
+        self.assertEqual(fees['other_ms_per_birth'], 2)
+        for override in [dict(widths=[0, 1, 0, 0, 2, 1, 0]), dict(paid=89),
+                         dict(conflicts=0), dict(clean=1), dict(retriedMs=float('nan'))]:
+            with self.assertRaises(ValueError):
+                writer_admission.charge({**sample, **override}, 3, 30)
+
     def test_pause_excludes_only_the_issuers_proven_setup_position(self):
         def sample(births, progress):
             return dict(changes=[dict(type=origin_work.BIRTH, events=births, originals=births)],

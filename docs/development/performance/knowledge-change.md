@@ -671,3 +671,48 @@ work. Do not transfer a B result to A.
 ```sh
 python3 -B models/split_workers.py --copies holderRunB="$E/holderRunB/data"
 ```
+
+## Do two more simultaneous writers make the difference?
+
+In `priceWidthB` at `785ef2ecca8c9` keep the listener roles, 16 data
+sessions and 32 Normal permits. Give the two entry listeners three
+sessions and five permits each, Search four and sixteen, and creation
+six and six. Repeat the 30-second B schedule. Only the upper limit on
+original writers changes within this series. Start at four. Keep the
+controller's contention response. Confirm the limit at each barrier
+and reject starts above it.
+
+The [permit clock](models/writer_admission.py) runs from promotion past
+the follower queue until release. It includes Normal, retries, backoff
+and work that failed after promotion. Earlier refusals still count in
+the [journey results](models/window_service.csv). Divide by committed
+births including setup. Multiplying these prices by the birth rate
+gives permit seconds per offer second, including tail work. The measure
+differs from occupied database sessions. A width of six at promotion
+does not establish that any other writer was running.
+
+| B arm / limit | Detail / Search / Create per second | Failed / late | Starts above four | Permit s per offer s | ms per birth / clean / retry excess | Both by 15 s / births |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 / 4 | 763.67 / 147.13 / 100.63 | 1,126 / 31 | 0 | 3.63 | 35.93 / 32.95 / 2.97 | 3,031 / 3,031 |
+| 2 / 6 | 781.13 / 153.70 / 104.50 | 303 / 17 | 3,139 | 3.63 | 34.68 / 30.97 / 3.71 | 3,141 / 3,141 |
+| 3 / 6 | 774.83 / 138.20 / 100.80 | 1,022 / 63 | 2,999 | 5.18 | 51.15 / 43.15 / 7.99 | 3,039 / 3,039 |
+| 4 / 4 | 781.90 / 146.33 / 89.97 | 923 / 31 | 0 | 3.93 | 43.52 / 40.20 / 3.31 | 2,711 / 2,711 |
+
+The warm-up at four returned 88.73/s. No missed arrivals or wrong
+results. In the two offers at six, the increase in consumption was
+entirely absorbed by longer service. Of the 16.47 extra ms per birth,
+12.18 came from the unretried price, 4.29 from the excess over that
+price on retried commits and less than 0.01 from other promotions.
+This decomposition compares observed groups. It cannot assign the
+additional time on clean visits to retries on their peers.
+
+The [pressure trace](models/capacity_pressure.csv) records 3,480 then
+17,657 application major faults in those two offers, rising again to
+27,372 after the ceiling returned to four. I/O pressure rose from
+3.27% to 6.55% to 8.46%. The latest dual observation reached 13.143 s
+in the third mixed offer. Charging only the best offer hides this
+instability. Reject a capacity claim based on the raised ceiling.
+
+```sh
+python3 -B models/writer_admission.py priceWidthB="$E/priceWidthB/data"
+```
