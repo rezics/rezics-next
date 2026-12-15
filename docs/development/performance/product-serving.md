@@ -23,7 +23,8 @@ before and after the change. Examples already exercised by this service include 
 | --- | --- | --- |
 | Revisit unrelated additions on every Next | [Check the original members](#cost-and-stopping-rules) of an eligible exhaustive window | Original order and expiry, a fresh First for a possible winner, live disclosure and withdrawal |
 | Rebuild the initial state for each receiver | [Interpret one committed original](knowledge-change.md#replace-repeated-announcements-with-private-settlement) and reuse eligible inputs | Each owner proves its own generation, exact destination, effects, checkpoint and recovery |
-| Decide unrestricted purchases per Post | [Decide the page together](#which-work-goes-away) on both sides of hydration | Real purchases for protected Posts, current ancestors, moderation, private state and reply access |
+| Check purchases for each unrestricted Post | [Decide the page together](#which-work-goes-away) on both sides of hydration | Real purchases for protected Posts, current ancestors, moderation, private state and reply access |
+| Apply a public reaction count once per arriving workflow | [Fold concurrent changes for the same target](../../../services/kernel/test/content/reaction-effect-batch.test.ts) and let other targets proceed | Each actor's version, erasure barrier and independent evidence after commit |
 | Scan unrelated Posts to resolve five Reviews | [Bound the raw keys first](parallel-diagnosis.md#why-two-scans-of-five-reviews-can-have-very-different-costs) | Preserve each column, order, sparse pages and authorization |
 
 The second decision is **whether the saving can buy the missing complete visits**. Use the
@@ -33,11 +34,24 @@ the critical path and each held resource. Parallel tasks can still contend for o
 one original, a shared destination or the same CPUs. Moving work after the reply changes its
 deadline. It still consumes capacity.
 
+Price CPU, I/O, checkouts and resident memory at the offered rates. Project the effect of
+100 times as much unrelated data and history independently of 100 times as many affected
+relationships or concurrent readers. Compare the work on first use, concentrated changes
+and recovery with the warm price. The [cold-read model](../../research/knowledge-serving-codex.md#why-the-size-of-a-repair-matters)
+shows why an average hit rate cannot cover a burst of invalidations. In
+[ordered search](../../research/knowledge-serving-codex.md#can-the-same-posting-budget-fill-more-ordered-pages),
+hold total selectivity fixed and vary the clustering of unresolved candidates. Keep
+uncertain matches until the owner can decide. Charge population, invalidation, correction,
+withdrawal and catch-up to any work moved out of the read.
+
 On A, [activeA](unified-capacity.md#price-the-whole-check) delivered 9.30 timely creations/s
-at 1,000 arrivals/s for 20 s. At 1,050 arrivals/s for 60 s the four
+at 1,000 arrivals/s for 20 s. At 1,050 arrivals/s for 60 s,
+[addressA](knowledge-change.md#one-public-address) delivered 59.67/s and 154.47
+complete Search visits/s. At that same demand and duration the four
 [emptyA](creation-service.md#a-bounded-proof-of-empty-review-partitions) offers averaged
-79.69/s and peaked at 82.95/s. The four [siteClosureA](creation-service.md#one-initial-fact-and-source-proof)
-offers averaged 76.51/s. Those are different releases and observations. They establish
+79.69/s with 149.33 complete Search visits/s and peaked at 82.95 creations/s. The four
+[siteClosureA](creation-service.md#one-initial-fact-and-source-proof) offers averaged
+76.51/s with 143.94 complete Search visits/s. These are different releases and observations. They establish
 neither a controlled tenfold improvement nor a regression caused by one change. On B the
 [first two cadenceSB offers](creation-service.md#when-to-release-the-next-subject-page)
 met all three rates and the physical deadline with different release clocks. The next two
@@ -45,7 +59,10 @@ missed the creation floor. Keep that positive evidence separate from acceptance 
 
 With four writers and a timely share `f` per durable original, 100/s allows
 `40 × f` permit-ms per original. The ordinary siteClosureA offers need to recover
-10.68 and 13.19 ms and both still owe Search deliveries at the required rate.
+10.68 and 13.19 ms and both still miss the Search floor. Even a 100-fold reduction of
+one operation must cover at least 21.3% and 25.1% of the respective original holds at
+unchanged prices. A tenfold change to the whole service would instead need 90.91% of
+its limiting cost to receive that speedup, with no other constraint binding.
 Even a free terminal comparison leaves the foreground work in place. A scheduling change
 must explain how it reduces actual critical-path waiting while keeping sufficient CPU
 and publication progress. A proposed change to the writer must price lost sharing or
