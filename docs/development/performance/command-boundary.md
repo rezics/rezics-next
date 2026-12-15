@@ -337,7 +337,9 @@ and other costs gives 1.74×. This is an additive bound in the isolated
 serial trial. It excludes changes to contention, retries and WAL size.
 The [populated image control](parallel-creation.md#a-smaller-durable-original)
 saved 8.18 and 11.25 whole-command CPU ms at widths one and four on C.
-It omitted obligations. It cannot price a compliant replacement on A.
+It omitted obligations and used
+[referenced statements](#can-one-initial-image-still-pay-for-reverse-lookup).
+It cannot price a compliant replacement on A.
 
 For HomeA at 1,000 starts/s, charge every writer checkout to the 2,980
 timely receipts, including the 22 additional durable originals. Write
@@ -664,6 +666,165 @@ not support changing selection semantics or paying for a second write
 path. The candidate tests passed, but the separate community decision
 fixture returned two unexpected 404s. No general correctness or mixed
 capacity claim follows from this isolated diagnostic.
+
+## Can one initial image still pay for reverse lookup?
+
+The earlier [one-event image](parallel-creation.md#a-smaller-durable-original)
+omitted obligations. A second issue affects that comparison. Its
+[discovery helper](../../../services/kernel/test/support/released-discovery.ts)
+uses preferred rank and a URL reference per statement.
+[Ordered Book creation](../../../services/kernel/src/semantic/subject-birth-opening.ts)
+requires empty references and qualifiers. Keep this **referenced** case
+and repeat on a fresh database with the
+[plain statements](../../../scripts/performance/book-journey.js) used
+in the mixed workload. Only the statement factory changes.
+
+### Reproduce the price
+
+Extend the [command study](../../../services/kernel/test/performance/creation-model.test.ts)
+on C at `279174e5ffdb9` in a disposable database. Require fsync,
+synchronous commit and full-page writes. Set `KERNEL_CHECK_DURABLE_DATABASE=1`,
+`KERNEL_CHECK_CAPACITY_BUFFERS=1`, `REZICS_CREATION_BACKGROUND=3500`
+and `REZICS_CREATION_STUDY=128`. Preload by signed HTTP with one English
+label, a shared keyword and a word count. Seed both model layouts and
+their indexes from those native rows and analyze. No publisher runs.
+
+Time independent serializable commands with sixteen authenticated writers,
+the current release, parent permission, target check, both
+[resource initializations](../../../services/kernel/src/access/resource-initialization-subject-birth.sql),
+basis and receipt. Exclude HTTP, rate checks and the mounted route's
+optional retained account session. Only Native proves the real Subject
+and revision. Experimental grants accept the two identifiers from
+the model insert in the same attempt.
+
+| Arm | Work |
+| --- | --- |
+| Native (`expanded`) | Current creation, including holder preparation when eligible |
+| Image (`envelope`) | One row and the creation event |
+| Events (`events`) | Image plus Link changes and a Page dependency, three registered events and four account locators |
+| Indexed (`indexed`) | Events plus the following keys, copy associations and commit guard |
+
+Pack three Facts, Page states and digests, target, generation and writer
+into Indexed. Index Subject, revision, relation, home and transaction,
+target, dependency, title digest, identity and account. Insert all
+three Source keys, hashes and versions. Clone member, operator,
+provenance, erasure packet, History set and copy tables with
+`LIKE ... INCLUDING ALL` and separate key allocation. This retains
+checks and indexes but omits foreign keys and native capture triggers.
+
+At deferred close check this transaction's active fence, basis, receipt,
+events, members, actor barriers and account locators. Store twelve
+images for 23 roles, a building History set and four independently
+addressable associations. Synthetic keys cannot prove current owner
+state. Events and Indexed use the per-artifact History writer. Native
+already [combines locators and associations](../../../services/kernel/src/history/adapters/record-source-set.ts).
+
+Warm each arm with one original, an exact replay and sixteen more
+creations. For each writer, group fixed-length keys by actual
+`subjectRoute` home. Consume four different keys per group to
+match the actor, target and home sequence across arms without
+remapping. Run the arms in table order at widths one, four and eight,
+then reverse both orders. Actors and keys differ across databases.
+Only compare arms within the same shape.
+
+[Each block](models/creation_indexed.csv) has 128 commands. Divide the
+managed slice's CPU by all successes over both orders. Include retries.
+Divide successes by summed elapsed time for rates. WAL includes
+maintenance. Request phases overlap across concurrent calls.
+
+Each run passed 95 assertions. All 6,144 timed commands succeeded.
+The 768 Native originals per shape each had three events, a sealed
+three-member Source set, four copy associations and twelve role images.
+Every plain original had a prepared holder. None of the referenced
+originals did. The image arms omit that operational copy.
+
+| Width | Arm | Plain CPU ms | Plain retries | Plain/s | Referenced CPU ms | Referenced retries | Referenced/s |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | Native | 15.17 | 0 | 48.61 | 15.81 | 0 | 47.22 |
+| 1 | Image | 9.74 | 0 | 59.31 | 8.65 | 0 | 70.43 |
+| 1 | Events | 9.87 | 0 | 56.26 | 9.24 | 0 | 66.93 |
+| 1 | Indexed | 10.46 | 0 | 62.89 | 10.76 | 0 | 58.46 |
+| 4 | Native | 21.06 | 53 | 110.63 | 20.71 | 25 | 72.29 |
+| 4 | Image | 9.00 | 7 | 191.57 | 8.94 | 5 | 109.40 |
+| 4 | Events | 9.37 | 4 | 153.12 | 10.56 | 11 | 114.96 |
+| 4 | Indexed | 11.33 | 10 | 103.59 | 10.96 | 7 | 163.53 |
+| 8 | Native | 27.95 | 110 | 166.94 | 26.89 | 69 | 136.23 |
+| 8 | Image | 10.05 | 25 | 287.52 | 9.17 | 17 | 300.84 |
+| 8 | Events | 12.02 | 29 | 172.29 | 10.97 | 13 | 261.50 |
+| 8 | Indexed | 13.03 | 27 | 224.22 | 12.51 | 21 | 252.26 |
+
+### Why did lower CPU coincide with lower throughput?
+
+For the plain fixture at width four, Indexed reduced the mean
+transaction body from 15.31 to 8.49 ms per success. Its commit phase
+rose from 15.78 to 26.20 ms. In forward order the Indexed commit phase
+alone took 43.09 ms per original and the arm achieved 0.66 times the
+Native rate. In reverse it took 9.31 ms and achieved 1.59 times the
+rate. The commit phase includes deferred work and waiting. Without
+backend sync attribution the counters cannot distinguish either from
+scheduling. A smaller WAL delta cannot establish a faster commit.
+
+To separate repeated attempts from their price, let `a` be one plus
+retries per success and `p` be total CPU per success divided by `a`.
+The difference in `ap` equals the mean of `a` times the difference in
+`p` plus the mean of `p` times the difference in `a`. These are
+accounting terms. Different attempts can stop at different points.
+
+| Plain Native minus Indexed | CPU ms saved | From price per attempt | From attempt count | Forward / reverse CPU ms saved |
+| --- | ---: | ---: | ---: | ---: |
+| Width 1 | 4.71 | 4.71 | 0.00 | 5.10 / 4.32 |
+| Width 4 | 9.74 | 7.36 | 2.38 | 12.88 / 6.60 |
+| Width 8 | 14.91 | 9.83 | 5.08 | 18.06 / 11.77 |
+
+At width four, Events used 0.37 more CPU ms than Image for the plain
+fixture. Indexed used 1.96 more CPU ms than Events. The
+remaining gap includes omitted owner work and different installation
+plans. It cannot all be attributed to storage.
+
+### What a first change would cost
+
+Price [each operation](models/creation_lifecycle.csv) separately,
+outside creation. Use three disjoint groups of 96 Indexed originals,
+one call at a time, with populated copies of native tables and indexes.
+
+- Replay the first group under the same account and key. Check the
+  Subject and home. Read the image, count members and copies,
+  enumerate 23 roles and minimize one event association. Verify
+  the remaining three copies stay pending.
+- For the second group compare and swap the untouched generation and
+  insert three Facts, two slot heads, two selected values, a selection
+  state, three Page changes, three components and an identity mapping
+  in one statement. Require all fifteen inserts.
+- For the third, require the recorded operator, disable the image and
+  minimize provenance. Confirm repeat transitions make no changes and
+  the initial state is no longer readable.
+
+All probes succeeded. The read uses a warm database. Expansion excludes
+the edit, new authorization, closure, role enrollment and repair.
+Withdrawal prices only two changed rows and partial index maintenance.
+Changing an association does not purge its payload. These are separate
+prices for incomplete operations. Neither crossover qualifies public
+reads, erasure, publication or mixed capacity.
+
+| Operation | Plain CPU ms | Plain elapsed ms | Referenced CPU ms | Referenced elapsed ms |
+| --- | ---: | ---: | ---: | ---: |
+| Signed replay | 3.487 | 2.413 | 3.071 | 2.763 |
+| Indexed read | 0.160 | 0.152 | 0.203 | 0.156 |
+| Enumerate roles | 0.123 | 0.113 | 0.134 | 0.115 |
+| Minimize one copy | 2.040 | 13.662 | 2.210 | 12.843 |
+| First expansion | 2.633 | 8.692 | 1.836 | 8.576 |
+| Mark withdrawn | 1.019 | 7.068 | 1.210 | 7.003 |
+
+Keep the current representation. As a sensitivity only, transferring
+the earlier [7.66 CPU ms requirement](#cpu-required-at-the-same-time)
+from A to this plain width-four trial would leave 2.08 ms per original
+on average to restore all missing duties, including the initial
+holder. The reverse block already falls short. Even with zero other
+cost, first expansion on 79% of originals at the measured price
+would consume that mean allowance. A realistic candidate must price
+the remaining custody, identity and visibility work, the actual
+expansion fraction and the complete mounted journey before changing
+storage. The observed rates do not support a tenfold estimate.
 
 ## Reproduce the hosted cut
 
