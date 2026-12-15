@@ -529,3 +529,57 @@ which only share a source partition with a new original. A successful
 experiment must still publish all originals and refuse any unproved read.
 Neither suspension nor the extra acknowledgement throughput earns
 capacity credit.
+
+## Where does batch delivery stop?
+
+Instrument [dispatch](../../../services/kernel/src/events/relays.ts) at
+`25f9b29289a33` with the bounded wait from `c1cf81055fbd3`. Keep private
+confirmations on in both modes. A prior scheduler (P) turns away a full
+page. A fair scheduler (F) can take the next released grant, rechecks
+priority, conflicting work and shutdown, and alternates with individual
+homes. Count every attempt, busy offer, exclusion, refusal, cancellation,
+stale admission, grant, deferred reservation, input home and returned home.
+Capture the counters at the barrier and again after stable drain.
+[Receiver offers](models/receiver_offers.csv) include setup and recovery.
+[Five-second observations](models/relation_turns.csv) cover issuance only.
+
+Start with 105 writes/s, then issue 1,050 mixed visits/s per arm. Keep
+the same four-listener, 16 HTTP data session and 18 worker session setup
+with seven for relations. The first and last mixed offers use the initial
+write-only policy. Reverse the order on B. Include every missed arrival.
+
+| Host / seconds / arm | Detail / Search / Create per second | Missed / failed / late | Both in 15 s / committed | Links / Page refusals | Deferred Page grants | Grant ms per birth |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| A 60 F1 | 725.88 / 118.37 / 55.83 | 0 / 8,930 / 65 | 3,366 / 3,366 | 0 / 0 | 15 | 42.79 |
+| A 60 P2 | 759.43 / 133.42 / 51.50 | 0 / 6,271 / 68 | 3,106 / 3,106 | 15 / 26 | 0 | 58.02 |
+| A 60 P3 | 761.72 / 142.32 / 48.17 | 0 / 5,842 / 26 | 2,900 / 2,900 | 34 / 57 | 0 | 88.37 |
+| A 60 F4 | 762.85 / 142.43 / 56.38 | 0 / 5,215 / 85 | 3,398 / 3,398 | 0 / 0 | 28 | 46.41 |
+| B 30 P1 | 759.67 / 146.27 / 89.37 | 0 / 1,610 / 31 | 2,693 / 2,693 | 7 / 26 | 0 | 36.05 |
+| B 30 F2 | 607.50 / 112.53 / 70.57 | 5,454 / 2,308 / 20 | 2,023 / 2,133 | 0 / 0 | 36 | 44.65 |
+| B 30 F3 | 704.00 / 127.03 / 77.23 | 1,865 / 2,360 / 27 | 2,331 / 2,331 | 0 / 0 | 17 | 39.36 |
+| B 30 P4 | 779.30 / 147.93 / 74.03 | 0 / 1,438 / 24 | 2,233 / 2,233 | 18 / 35 | 0 | 54.90 |
+
+There were zero wrong answers. The released grants did reach pending
+Page work. During F on A, Page returned coverage for 6,738 of 6,747
+input homes. Links returned **zero of 6,458**. On B the corresponding
+counts were 4,413 of 4,424 and **zero of 3,869**. Inputs count attempts
+including repeat offers. Returning zero means the source still requires
+individual handling. A successful target-first transaction may have
+installed many inverses and dependencies even then. On A F1/F4 the
+sender recorded 3,344 and 3,372 private holder returns and the relation
+executor still made 14.32 and 14.53 SQL calls per original.
+
+The bounded scheduling rule removes a demonstrated refusal mechanism.
+It cannot establish mixed capacity. B F2 missed publication for 110
+originals and the last upper bound was 17.064 seconds. Application major
+faults in the four mixed B offers were 6,436, 212,465, 104,925 and 18,265.
+On A the F arms already cost 64.17 and 63.28 ms per clean creation even
+though the relation budget could cover 100/s at the observed price.
+Retest the ordinary HTTP server without listener attribution. Separately
+test whether the validated originals in a committed inverse group can
+pay for fewer independent checkouts and settlements while preserving
+every holder's order, copy rules, rename recovery and replay.
+
+```sh
+python3 -B models/receiver_offers.py turnA2="$E/turnA2/data" turnB2="$E/turnB2/data"
+```

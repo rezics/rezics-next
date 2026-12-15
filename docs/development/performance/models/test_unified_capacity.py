@@ -18,6 +18,7 @@ import native_screen
 import offer_screen
 import origin_work
 import parallel_service
+import receiver_offers
 import relation_turns
 import split_workers
 import publication_work
@@ -92,6 +93,17 @@ class TestDemand(unittest.TestCase):
                     [baseline, [2000, 199_000_000, 0, 88]], [baseline, [2000, 210_000_000, 0, 2]]):
             with self.assertRaises(ValueError):
                 cost(bad, 1000, 2000)
+
+    def test_receiving_an_inverse_can_leave_all_sources_outstanding(self):
+        prior = dict.fromkeys(receiver_offers.FIELDS, 0)
+        # The second grant rechecked and lost eligibility after it waited.
+        current = dict(prior, attempts=2, full=2, delayed=2, stale=1, granted=1, inputs=17)
+        self.assertEqual(receiver_offers.difference(prior, current, 'F')['covered'], 0)
+        for patch in [dict(covered=18), dict(attempts=3), dict(delayed=1), dict(inputs=-1), dict(granted=True)]:
+            with self.assertRaises(ValueError):
+                receiver_offers.difference(prior, dict(current, **patch), 'F')
+        with self.assertRaises(ValueError):
+            receiver_offers.difference(prior, current, 'P')
 
     def test_retained_delivery_requires_an_intersection_within_the_original_population(self):
         self.assertEqual(origin_work.settlements(None, 2)['retained_holders'], '')
