@@ -6,19 +6,21 @@ WITH input AS NOT MATERIALIZED (
 point AS MATERIALIZED (
   SELECT initial_changes,initial_effective_at FROM semantic.subject_page_publication
   WHERE (SELECT cursor_pos FROM input) < 8 AND (route,subject_id)=(SELECT route,id FROM input) AND initial_changes IS NOT NULL
-), opening AS MATERIALIZED (
+), subject_page_source_window_opening AS MATERIALIZED (
   SELECT ordinal::bigint AS position
   FROM point CROSS JOIN LATERAL generate_series(1,jsonb_array_length(initial_changes)) AS slots(ordinal)
   WHERE ordinal > (SELECT cursor_pos FROM input)
   ORDER BY position LIMIT (SELECT scan_size FROM input)
 ), subject_page_source_window_replay AS MATERIALIZED (
-  SELECT position FROM opening
-  UNION ALL
-  (SELECT position FROM semantic.subject_page_change
-   WHERE (route, subject_id) = (SELECT route, id FROM input) AND position > (SELECT cursor_pos FROM input)
-   ORDER BY position LIMIT ((SELECT scan_size FROM input) - (SELECT count(*) FROM opening)))
+  SELECT position FROM semantic.subject_page_change
+  WHERE (route, subject_id) = (SELECT route, id FROM input) AND position > (SELECT cursor_pos FROM input)
+  ORDER BY position LIMIT ((SELECT scan_size FROM input) - (SELECT count(*) FROM subject_page_source_window_opening))
 ), ordered AS (
-  SELECT position, row_number() OVER (ORDER BY position) AS ordinal FROM subject_page_source_window_replay
+  SELECT position, row_number() OVER (ORDER BY position) AS ordinal FROM (
+    SELECT position FROM subject_page_source_window_opening
+    UNION ALL
+    SELECT position FROM subject_page_source_window_replay
+  ) keys
 )
 SELECT ordered.position::text AS position, change.change_id, change.component_kind, change.component_key,
        change.before_state, change.after_state, change.effective_at::text, change.evidence

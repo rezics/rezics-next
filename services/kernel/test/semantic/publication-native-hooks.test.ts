@@ -8,6 +8,7 @@ import { moveMergePage } from '../../src/semantic/merge-moves.ts';
 import { linkProjection } from '../../src/semantic/links.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { createRealAccess } from './real-access.ts';
+import { testReceiptKeys } from '../support/receipt-keys.ts';
 import type { Access } from '../../src/request/access.ts';
 import type { PublicationStore } from './subject-page-local-publication.test.ts';
 import { deriveAccess } from '../../src/access/derived-access.ts';
@@ -44,6 +45,7 @@ let access: Access;
 const app = createKernel({
   pool,
   routeKey,
+  receiptKeys: testReceiptKeys(),
   clock,
   tokens: { current: 1, keys: new Map([[1, new Uint8Array(32).fill(92)]]) },
   writeRate: real.writeRate,
@@ -521,6 +523,7 @@ test('private Context creation preserves live parent and creation evidence acros
   const kernel = createKernel({
     pool,
     routeKey,
+    receiptKeys: testReceiptKeys(),
     clock: contextClock,
     tokens: { current: 1, keys: new Map([[1, new Uint8Array(32).fill(93)]]) },
     writeRate: fixture.writeRate,
@@ -640,6 +643,7 @@ test('native publication cost diagnostics identify any degree-wide statement', a
     const kernel = createKernel({
       pool: db.pool,
       routeKey,
+      receiptKeys: testReceiptKeys(),
       clock,
       writeRate: fixture.writeRate,
       access(config) {

@@ -5038,6 +5038,11 @@ BEGIN
    END IF;
    RETURN NEW;
   END IF;
+  IF OLD.sealed OR OLD.native_xid<>pg_current_xact_id()::text
+    OR (NEW.partition_no,NEW.transaction_id,NEW.revision,NEW.native_xid,NEW.erasure_key)
+      IS DISTINCT FROM (OLD.partition_no,OLD.transaction_id,OLD.revision,OLD.native_xid,OLD.erasure_key) THEN
+   RAISE EXCEPTION 'Immutable Semantic record source set';
+  END IF;
   IF NEW.initial_sources IS DISTINCT FROM OLD.initial_sources THEN
    first_id:=(NEW.initial_sources[1]).subject_id;
    IF OLD.initial_sources IS NOT NULL OR NEW.sealed OR cardinality(NEW.initial_sources) NOT BETWEEN 1 AND 6
@@ -5069,11 +5074,6 @@ BEGIN
    HAVING count(*)=cardinality(NEW.initial_sources) AND count(DISTINCT u.unit_key)=count(*);
    IF initial IS NULL THEN RAISE EXCEPTION 'Invalid initial Semantic Source membership' USING ERRCODE='23514'; END IF;
    NEW.initial_sources:=initial;
-  END IF;
-  IF TG_OP='UPDATE' AND (OLD.sealed OR OLD.native_xid<>pg_current_xact_id()::text
-    OR (NEW.partition_no,NEW.transaction_id,NEW.revision,NEW.native_xid,NEW.erasure_key)
-      IS DISTINCT FROM (OLD.partition_no,OLD.transaction_id,OLD.revision,OLD.native_xid,OLD.erasure_key)) THEN
-   RAISE EXCEPTION 'Immutable Semantic record source set';
   END IF;
  ELSE
   SELECT * INTO STRICT owner FROM semantic.record_source_set
