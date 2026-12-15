@@ -1397,6 +1397,58 @@ disjoint. Require a change in actual foreground work as well. Retain the
 ordinary layout until an owner can price one derivation before commit and
 reuse its eligible results after commit under the live disclosure checks.
 
+### Can one input produce both commitments and local read state?
+
+Start with the signed command at `8851ca1128e5f`. Take its submitted
+Fact vector, target, actor, order, timestamp and allocated identifiers,
+including native log positions. Do not copy its final rows as input.
+In a separate transaction derive the initial Subject, Revision, Identity,
+Source, local page, selection and delivery records together. Return
+current terms and active selections from the same derivation. The 32
+copied tables retain 103 indexes. They lack the live foreign keys,
+triggers and independent checks. Other owners, allocation, disclosure
+and downstream settlement still have to be paid for. **Never publish
+from these copies.**
+
+After 3,500 background objects and 32 warm commands, pair eight blocks
+of 80 on each host. Cross one and four writers with one and two labels,
+then reverse both block and arm order. Count attempts through completion.
+Reopen and compare all 24,832 keyed rows per host. All 672 local outputs
+on each host matched the live reader and eight sampled receipts replayed.
+There were 15 raw differences on A and 19 on B. All were permutations of
+Facts within the original erasure packet. Comparing every position outside
+the Fact range, every Fact by key with multiplicity and every continuation
+left no differences. Preserve the native packet and its order.
+
+| Four writers, one label | Signed PG ms per original | Derived PG ms | Signed / derived opens |
+| --- | ---: | ---: | ---: |
+| A, signed first | 22.44 | 6.65 | 90 / 83 |
+| A, derived first | 15.63 | 3.66 | 91 / 82 |
+| B, signed first | 13.92 | 3.49 | 99 / 83 |
+| B, derived first | 13.35 | 2.66 | 92 / 83 |
+
+Small tables exposed another dependency. Scanning the entire Subject,
+Revision or Identity original in a serializable transaction made disjoint
+inserts conflict. Use the known keys and count every reopened transaction.
+Preserve member input order. Current local terms exclude relations, even
+though the same relation is required in the submitted Fact vector.
+
+For a derived fraction of the price `r`, eligible fraction `a` and budget
+`B` above, the room per eligible original for the omitted work is
+`P × (1 − r) − (P − B) / a`. This assumes free dispatch and the old price
+for each ineligible command. In the tighter A arm at full eligibility,
+both observed orders leave 2.70–4.11 ms if runnable wait falls in full
+proportion. At half that recovery the range is −0.79 to +0.62 ms. At 90%
+eligibility and half recovery both estimates are negative. Even successful
+local derivation leaves a second problem. Price the **complete signed
+transition** and measure the occupied interval separately, including work
+that could run independently of a writer. Do not add the two savings.
+
+Run [creation_transition.py](models/creation_transition.py) without
+arguments for the [paired ledger](models/creation_transition.csv) and
+both mixed budgets. To reconstruct the ledger pass
+`A="$E/derive6A.log" B="$E/derive6B.log"` in that order.
+
 ## Does a smaller group of operations explain an increase in throughput?
 
 Keep the full [offer](models/window_service.csv), [attempt](models/creation_occupancy.csv)
