@@ -103,11 +103,46 @@ def phase_rows(name, root):
                        retained=copies, **price_phases(phases, count, paid))
 
 
+def lookup_counts(start, end):
+    # Account for all owners on each table. Aborted transactions and
+    # maintenance can contribute to these counters as well.
+    values = {}
+    for relation, prefix in [('ordinary_link_delivery', 'receipt'), ('outbound_link', 'holder')]:
+        def meters(snapshot):
+            row, = [r for r in snapshot['tables'] if (r['schemaname'], r['relname']) == ('semantic', relation)]
+            return [int(row[field]) for field in ('seq_scan', 'seq_tup_read', 'idx_scan', 'idx_tup_fetch',
+                                                   'n_tup_ins', 'n_tup_del')]
+        for field, a, b in zip(('scans', 'read', 'index', 'fetch', 'insert', 'delete'),
+                               meters(start), meters(end), strict=True):
+            if not 0 <= a <= b:
+                raise ValueError('Table accounting changed epoch')
+            values[prefix + '_' + field] = b - a
+    return values
+
+
+def lookup_rows(name, root):
+    paths = {}
+    for f in root.glob('book-*/writer-width.json'):
+        snap = read(f)
+        if snap['arm'] in paths:
+            raise ValueError('Ambiguous writer activation')
+        paths[snap['arm']] = f.parent, snap
+    for row in reduce(name, root):
+        path, snap = paths[row['arm']]
+        if not 0 <= snap['installed'] <= snap['admitted']:
+            raise ValueError('Unpriced local holder')
+        counts = lookup_counts(read(path / 'tables-before.json'), read(path / 'tables-drained.json'))
+        replies = snap['installed']
+        data = dict(series=name, arm=row['arm'], mode=row['mode'], width=row['ceiling'], births=row['births'],
+                    conflicts=row['conflicts'], positive=replies, excess=max(0, replies - row['births']))
+        yield {**data, **counts}
+
+
 if __name__ == '__main__':
     out = None
-    phases = sys.argv[1:2] == ['--phases']
-    reader = phase_rows if phases else reduce
-    for arg in sys.argv[2 if phases else 1:]:
+    modes = {'--phases': phase_rows, '--lookups': lookup_rows}
+    reader = modes.get(sys.argv[1] if len(sys.argv) > 1 else None, reduce)
+    for arg in sys.argv[1 if reader is reduce else 2:]:
         series, root = arg.split('=', 1)
         for row in reader(series, Path(root)):
             if out is None:

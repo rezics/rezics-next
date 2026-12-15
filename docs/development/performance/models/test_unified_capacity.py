@@ -37,6 +37,21 @@ from unified_capacity import (
 
 
 class TestDemand(unittest.TestCase):
+    def test_receipt_counters_must_share_an_epoch_and_keep_the_holder_separate(self):
+        def snapshot(scans, fetches):
+            empty = dict(schemaname='semantic', seq_tup_read='0', idx_scan='0', n_tup_ins='0', n_tup_del='0')
+            return dict(tables=[
+                dict(**empty, relname='ordinary_link_delivery', seq_scan=str(scans), idx_tup_fetch='0'),
+                dict(**empty, relname='outbound_link', seq_scan='0', idx_tup_fetch=str(fetches)),
+            ])
+
+        first = snapshot(8, 10)
+        priced = writer_admission.lookup_counts(first, snapshot(10, 19))
+        self.assertEqual((priced['receipt_scans'], priced['holder_fetch'], priced['holder_scans']), (2, 9, 0))
+        for restored in [snapshot(7, 19), snapshot(12, 9)]:
+            with self.assertRaises(ValueError):
+                writer_admission.lookup_counts(first, restored)
+
     def test_writer_admission_does_not_bill_the_prior_follower_wait(self):
         timing = dict.fromkeys(writer_admission.PHASES, 0)
         timing.update(elapsed=120, before_command=70, transaction_body=40, commit=10)

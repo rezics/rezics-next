@@ -831,3 +831,48 @@ both changed retries and displaced receiver work.
 ```sh
 python3 -B models/writer_admission.py --phases birthLocalB="$E/birthLocalB/data"
 ```
+
+## Why did the cost change at the same width?
+
+At `5dba5a38209ea` keep L throughout a fresh A database. Run 60 s
+at 105 creates/s and four 60 s mixed offers at 1,050/s. Keep the same
+issuer, publication workers and fixed 16 HTTP sessions as the six-writer
+study. Split the sessions 3/3/4/6 across the two entry processes, Search
+and Create. Their respective permit limits are 5/5/16/6. For the middle
+two offers cap writes at four without transferring their sessions. Warmup
+returned 56/s and had 2,370 conflicts for 3,363 originals.
+
+| priceWidthA | Ceiling | Detail / Search / Create per second | Failed / missed / late | Both by 15 s / births | Last upper bound, s | Fixed mix lower/s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 6 | 753.95 / 138.72 / 77.17 | 4,758 / 0 / 52 | 3,669 / 4,649 | 18.566 | 608.5 |
+| 2 | 4 | 772.33 / 148.13 / 68.57 | 3,617 / 3 / 38 | 4,130 / 4,130 | 12.109 | 685.7 |
+| 3 | 4 | 780.12 / 151.05 / 45.53 | 4,363 / 0 / 35 | 2,743 / 2,743 | 2.105 | 455.3 |
+| 4 | 6 | 782.50 / 154.42 / 38.28 | 4,460 / 0 / 28 | 2,309 / 2,309 | 3.025 | 382.8 |
+
+There were no wrong results. The first offer gave the largest HTTP
+Create rate, but 980 originals lacked evidence for both indexes within
+the window. The fastest complete publication happened when much less
+work arrived.
+
+| Arm | Occupied permits | Unretried / retried ms | Conflicts | Minimum excess positive replies | Receipt sequential / index scans |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 5.98 | 67.23 / 138.57 | 853 | 123 | 74 / 21,950 |
+| 2 | 4.00 | 54.19 / 111.99 | 337 | 45 | 384 / 12,747 |
+| 3 | 3.31 | 41.10 / 239.00 | 1,414 | 1,229 | 8,845 / 5,726 |
+| 4 | 3.14 | 36.63 / 209.79 | 1,945 | 1,741 | 9,335 / 765 |
+
+[Table counter deltas](models/copy_lookups.csv) span the pre-offer
+snapshot through drain. They include other owners, work later rolled back,
+maintenance and reporting lag. No sequential scan was recorded on
+`outbound_link` during the four mixed offers. The receipt exists for a
+short time until the consumer advances. Sequential access to a small
+table can still couple transactions creating unrelated records. Between
+offers 2 and 3 the shorter unretried command cost was outweighed by retry
+time and reduced admission. Neither table counters nor the conflict
+victim alone identify the dependency. Hold the inserted data, transaction
+isolation and all proof comparisons fixed and change how each deferred
+check finds its own inserted row.
+
+```sh
+python3 -B models/writer_admission.py --lookups birthLocalB="$E/birthLocalB/data" priceWidthA="$E/priceWidthA/data"
+```
