@@ -15,6 +15,7 @@ import capacity_service
 import discovery_scope
 import native_screen
 import offer_screen
+import origin_work
 import parallel_service
 import publication_work
 import repair_routing
@@ -31,6 +32,32 @@ from unified_capacity import (
 
 
 class TestDemand(unittest.TestCase):
+    def test_a_notification_can_have_more_slots_than_positions_and_a_partial_consumer(self):
+        before = dict(changes=[], checkpoints=[])
+        drained = dict(changes=[
+            dict(type=origin_work.BIRTH, events=1, originals=1),
+            dict(type='companion', events=2, originals=0),
+            dict(type=origin_work.SEARCH, events=1, originals=1),
+        ], checkpoints=[dict(consumer='both', positions='2'), dict(consumer='one', positions='1')])
+        seen = origin_work.fanout(before, drained, 1)
+        self.assertEqual([seen[k] for k in ('events', 'positions', 'consumers', 'partial', 'advances')],
+                         [4, 2, 1, 1, 3])
+        with self.assertRaises(ValueError):
+            origin_work.fanout(before, drained, 2)
+        with self.assertRaises(ValueError):
+            origin_work.fanout(drained, before, 0)
+
+    def test_wal_sync_cost_excludes_background_and_refuses_resets(self):
+        initial = dict(backend_type='client backend', context='normal', writes=1, fsyncs=1,
+                       write_time=.2, fsync_time=2., stats_reset='same', timing='on')
+        last = dict(initial, writes=5, fsyncs=4, fsync_time=9.)
+        counts = origin_work.wal([initial, dict(initial, backend_type='walwriter')],
+                                 [last, dict(last, backend_type='walwriter')])
+        self.assertEqual((counts['fsyncs'], counts['fsync_time']), (3, 7))
+        for changed in (dict(stats_reset='new'), dict(timing='off'), dict(fsyncs=0), dict(writes=-1)):
+            with self.assertRaises(ValueError):
+                origin_work.wal([initial], [dict(last, **changed)])
+
     def test_sweep_observations_do_not_turn_absent_counters_into_free_maintenance(self):
         prices = {k: 10 for k in scheduled_service.COUNTERS}
         with self.assertRaises(ValueError):

@@ -79,7 +79,7 @@ function conflictSite(kind, query, failure) {
       phase = 'freshness';
     else if (/search\.subject_birth_reserve/.test(text)) phase = 'reserve';
     else if (/search\.subject_birth_launch/.test(text)) phase = 'launch';
-    else if (/search\.subject_birth_settle/.test(text)) phase = 'settle';
+    else if (/search\.subject_birth_(?:settle|confirm)/.test(text)) phase = 'settle';
     else if (/semantic\.outbound_link\b/.test(text)) phase = 'outbound';
     else if (/semantic\.inbound_link\b/.test(text)) phase = 'inbound';
     else if (/UPDATE\s+core\.partition\b/i.test(text)) phase = 'fence';

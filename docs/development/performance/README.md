@@ -14,6 +14,7 @@ stopping rules. The earlier single-A studies below supply evidence and independe
 | Read when investigating                                        | Evidence and next decision                                                                                |
 | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | [Journey status](journey-status.md) | Find each of the 17 product and capacity decisions, the latest measured harm and the next acceptance evidence |
+| [One knowledge change](knowledge-change.md) | Relate the user action to durable positions, receiver work, foreground service, recovery and the capacity gate. |
 | [Parallel work](parallel-creation.md) and [failed predictions](parallel-diagnosis.md) | Locate serial dependencies, price changes in throughput, and separate scheduling effects from cheaper successful visits |
 | [Detail during Link lag](detail-span.md) and [Search publication](projection-span.md) | Compare conditional checks, projection input sharing and actual checkpoint scans under increasing histories |
 | [Model decisions](decision-model.md) | Compare forecasts with measured A visits, price a freshness window and reject changes that cannot close the gap. |
