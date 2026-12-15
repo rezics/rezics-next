@@ -13,7 +13,10 @@ import anonymousPermission from '../../src/access/permission-check-anonymous.sql
 import { ACCESS_EVIDENCE_TTL_MS } from '../../src/access/evidence-deadline.ts';
 import { SESSION_HEADER } from '../../src/http/request.ts';
 import { Admission } from '../../src/http/admission.ts';
+import { runCommand } from '../../src/command/command.ts';
 import type { CloudEvent } from '../../src/events/log.ts';
+import { LINK_KEYS_CHANGED } from '../../src/semantic/events.ts';
+import { linkProjection } from '../../src/semantic/links.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { createSemanticCopyWorkEvidencePort } from '../../src/search/composition.ts';
 import { beginSemanticErasure, stepSemanticErasure } from '../../src/semantic/account-erasure.ts';
@@ -467,11 +470,22 @@ test('native Book card delivery warms locale changes and statement visibility be
       { 'if-match': '"1"' },
     );
     expect(edited.status).toBe(200);
+    // The English label edit emits both Link key walks. Require the
+    // source checkpoint to cover them before returning the author edge.
+    const revision = await event(book, 'com.rezics.subject.revised.v1');
+    expect((await event(book, LINK_KEYS_CHANGED)).sequence).toBe(revision.sequence);
+    const pendingDetail = await detail();
+    expect(pendingDetail.response).toMatchObject({
+      status: 503,
+      body: { code: 'semantic_not_ready', retryable: true },
+    });
+    expect(pendingDetail.response.body).not.toHaveProperty('subject');
+    const projected = await linkProjection(fixture.pool).run(partitionOf(routeOf(book)!));
+    expect(projected).toMatchObject({ status: 'read', position: BigInt(revision.sequence) });
     const changedDetail = await detail();
     expect(changedDetail.response.status).toBe(200);
     expect(changedDetail.response.body.summary.label.value).toBe('Revised native Book');
     expect(changedDetail.reconstructed).toBeGreaterThan(0);
-    const revision = await event(book, 'com.rezics.subject.revised.v1');
     await effect.run(revision);
     await effect.run(original);
     await readPublishedBookCards.discard(fixture.pool, new Map([[book, loaded.get(book)!]]));
@@ -806,6 +820,46 @@ test('native Book Detail closes a single label before independently admitting it
         expect(response.headers.get(SESSION_HEADER)).toBeTruthy();
         expect(await response.text()).toBe(JSON.stringify(before.body));
       }
+      // A harmless, unconsumed position must not make one Book pay for
+      // reconstruction on every visit. No worker or checkpoint runs here.
+      const maintenance = (id: string) =>
+        runCommand(fixture.pool, { partition: partitionOf(routeOf(id)!) }, async () => ({
+          value: null,
+          events: [{ type: 'com.rezics.fixture.created.v1', data: {} }],
+        }));
+      const lag = await maintenance(book);
+      const settled = async (languages?: string, delayed = true) => {
+        const from = trace.records.length;
+        expect(await read(languages)).toEqual(before);
+        expect(trace.records.slice(from).map(({ preparedName }) => preparedName)).toEqual([
+          'semantic_public_book_detail_v1',
+          ...(delayed ? ['semantic_public_book_detail_delayed_v1'] : []),
+        ]);
+      };
+      await settled();
+      // A cold visitor can publish from the same fully checked interval.
+      expect(await read('ja,en')).toEqual(before);
+      await settled('ja,en');
+      const home = partitionOf(routeOf(book)!);
+      const alter = (count: number) =>
+        fixture.db.admin.query(
+          'UPDATE core.outbox SET event_count=$3 WHERE partition_no=$1 AND position=$2 AND event_seq=0',
+          [home, lag.position.toString(), count],
+        );
+      expect((await alter(2)).rowCount).toBe(1);
+      try {
+        const blocked = await raw();
+        expect(blocked.status).toBe(503);
+        const refusal = await blocked.json();
+        expect(refusal).toMatchObject({ code: 'semantic_not_ready', retryable: true });
+        expect(refusal).not.toHaveProperty('subject');
+      } finally {
+        await alter(1);
+      }
+      expect(await linkProjection(fixture.pool).run(home)).toMatchObject({ status: 'read', position: lag.position });
+      expect(await read()).toEqual(before);
+      await settled(undefined, false);
+
       // Even with one Normal permit, each waiting original costs a queue
       // position. The first cancellation cannot revoke the other callers.
       const gate = Promise.withResolvers<void>();
@@ -932,6 +986,7 @@ test('native Book Detail closes a single label before independently admitting it
           expect(edited.status).toBe(200);
         }
         await fixture.drain();
+        if (change === 'edit') await maintenance(id);
         const response = await raw(id);
         if (change === 'hide') {
           expect(response.status).toBe(404);
