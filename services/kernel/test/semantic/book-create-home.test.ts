@@ -167,12 +167,22 @@ test('simultaneous signed Book births settle independent receipts and replay the
   composeBirthCanonicalCoverage(pool);
   let ordered = 0;
   let guarded = 0;
+  let forgetReceipt = false;
   pool.on('connect', (client) => {
     const native = client.query;
     client.query = ((...args: unknown[]) => {
       const statement = args[0] as { name?: string } | undefined;
       if (statement?.name === 'core_open_subject_v1') guarded++;
       if (statement?.name === 'core_book_fence_v1') ordered++;
+      if (forgetReceipt && statement?.name === 'semantic_prepare_birth_holder_v1') {
+        return Promise.resolve(Reflect.apply(native, client, args)).then(async (result) => {
+          // Lose only the transaction-local address, leaving the actual new
+          // row intact. Falling back to an inherited erasure role is unsafe.
+          await client.query("SELECT set_config('semantic.birth_receipt_row','',true)");
+          forgetReceipt = false;
+          return result;
+        });
+      }
       return Reflect.apply(native, client, args);
     }) as typeof native;
   });
@@ -433,6 +443,10 @@ test('simultaneous signed Book births settle independent receipts and replay the
     // the receiving identity must roll back even the signed birth.
     const rejected = items[1]!;
     const unchanged = await state(rejected.home);
+    forgetReceipt = true;
+    expect((await create(rejected.writer, rejected.next)).status).toBe(500);
+    expect(forgetReceipt).toBe(false);
+    expect(await state(rejected.home)).toEqual(unchanged);
     for (const proof of ['original', 'role']) {
       await pool.query(`CREATE OR REPLACE FUNCTION public.tamper_birth_holder() RETURNS trigger LANGUAGE plpgsql AS $$
         BEGIN

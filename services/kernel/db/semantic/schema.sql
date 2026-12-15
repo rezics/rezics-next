@@ -769,6 +769,51 @@ CREATE FUNCTION semantic.birth_holder_origin(home_no integer, native_id uuid) RE
 $$;
 
 
+SET default_tablespace = '';
+
+SET default_table_access_method = heap;
+
+--
+-- Name: ordinary_link_delivery; Type: TABLE; Schema: semantic; Owner: -
+--
+
+CREATE TABLE semantic.ordinary_link_delivery (
+    partition_no integer NOT NULL,
+    origin_epoch integer NOT NULL,
+    origin_position bigint NOT NULL,
+    envelope_id uuid NOT NULL,
+    page_key text NOT NULL,
+    receiver_partition integer NOT NULL,
+    receiver_epoch integer NOT NULL,
+    receiver_position bigint,
+    receiver_transaction_id uuid NOT NULL,
+    holder_original_v1 uuid,
+    holder_through bigint,
+    holder_key bigint,
+    CONSTRAINT ordinary_link_delivery_kind CHECK ((((receiver_position IS NOT NULL) AND (holder_original_v1 IS NULL) AND (holder_through IS NULL) AND (holder_key IS NULL)) OR ((receiver_position IS NULL) AND (holder_original_v1 IS NOT NULL) AND (holder_through IS NOT NULL) AND (holder_key IS NOT NULL) AND (receiver_partition = partition_no) AND (receiver_epoch = origin_epoch) AND (holder_through >= origin_position) AND (receiver_transaction_id <> holder_original_v1) AND (page_key ~ '^out:[0-9]+:0$'::text)))),
+    CONSTRAINT ordinary_link_delivery_origin_epoch_check CHECK ((origin_epoch > 0)),
+    CONSTRAINT ordinary_link_delivery_origin_position_check CHECK ((origin_position > 0)),
+    CONSTRAINT ordinary_link_delivery_page_key_check CHECK (((page_key = 'complete'::text) OR (page_key ~ '^(in|out):[0-9]+:[0-9]+$'::text))),
+    CONSTRAINT ordinary_link_delivery_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095))),
+    CONSTRAINT ordinary_link_delivery_receiver_epoch_check CHECK ((receiver_epoch > 0)),
+    CONSTRAINT ordinary_link_delivery_receiver_partition_check CHECK (((receiver_partition >= 0) AND (receiver_partition <= 4095))),
+    CONSTRAINT ordinary_link_delivery_receiver_position_check CHECK ((receiver_position > 0))
+);
+
+
+--
+-- Name: birth_link_receipt(tid); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.birth_link_receipt(receipt_row tid) RETURNS SETOF semantic.ordinary_link_delivery
+    LANGUAGE sql STABLE STRICT ROWS 1
+    SET enable_seqscan TO 'off'
+    AS $$
+  SELECT d.* FROM semantic.ordinary_link_delivery d
+  WHERE d.ctid=receipt_row AND d.xmin=pg_current_xact_id()::xid
+$$;
+
+
 --
 -- Name: bump_search_canonical_generation(); Type: FUNCTION; Schema: semantic; Owner: -
 --
@@ -2697,11 +2742,12 @@ BEGIN
     AND EXISTS (
       SELECT FROM semantic.birth_holder_origin(NEW.route/16,
           nullif(current_setting('semantic.erasure_native_transaction',true),'')::uuid) o
-      JOIN semantic.ordinary_link_delivery d ON (d.partition_no,d.origin_epoch,d.origin_position,d.page_key)=
+      JOIN semantic.birth_link_receipt(nullif(current_setting('semantic.birth_receipt_row',true),'')::tid) d
+        ON (d.partition_no,d.origin_epoch,d.origin_position,d.page_key)=
         (NEW.route/16,o.epoch,o.original_position,'out:'||NEW.route||':0')
       WHERE (o.source_route,o.holder,o.prop,o.statement_key,o.slot,o.target,o.source_order)=
         (NEW.route,NEW.subject_id,NEW.property,NEW.statement_id,NEW.slot_id,NEW.target_subject_id,NEW.source_order_key)
-        AND d.xmin=pg_current_xact_id()::xid AND d.receiver_position IS NULL
+        AND d.receiver_position IS NULL
         AND (d.receiver_transaction_id,d.envelope_id,d.holder_through,d.holder_key)=
             (NEW.recorded_transaction_id,o.event_id,o.original_position,NEW.erasure_key)
         AND d.holder_original_v1::text=current_setting('semantic.erasure_native_transaction',true)
@@ -3272,6 +3318,7 @@ BEGIN
         AND l.xmin=pg_current_xact_id()::xid
     ) OR (nullif(current_setting('semantic.erasure_native_transaction',true),'') IS NOT NULL AND (
       NEW.holder_original_v1::text IS DISTINCT FROM current_setting('semantic.erasure_native_transaction',true)
+      OR NEW.ctid IS DISTINCT FROM nullif(current_setting('semantic.birth_receipt_row',true),'')::tid
       OR NEW.holder_through<>NEW.origin_position
       OR NOT EXISTS (SELECT FROM semantic.erasure_original o
         WHERE (o.partition_no,o.transaction_id,o.position)=(home_no,NEW.holder_original_v1,NEW.origin_position)
@@ -5067,10 +5114,6 @@ BEGIN
 END $$;
 
 
-SET default_tablespace = '';
-
-SET default_table_access_method = heap;
-
 --
 -- Name: identity_epoch_group; Type: TABLE; Schema: semantic; Owner: -
 --
@@ -5992,6 +6035,7 @@ DECLARE
   attempt uuid:=gen_random_uuid();
   nil uuid:='00000000-0000-0000-0000-000000000000';
   installed bigint;
+  receipt_row tid;
 BEGIN
   IF native_id::text IS DISTINCT FROM current_setting('semantic.erasure_native_transaction',true)
     OR EXISTS (SELECT FROM semantic.erasure_source_seal
@@ -6023,7 +6067,10 @@ BEGIN
   ) VALUES (
     home_no,item.epoch,item.original_position,item.event_id,'out:'||item.source_route||':0',
     home_no,item.epoch,attempt,native_id,item.original_position,installed
-  );
+  ) RETURNING ctid INTO STRICT receipt_row;
+  -- One original and one outbound page in this transaction. The receipt
+  -- cannot be updated. Keep the address only until the deferred checks.
+  PERFORM set_config('semantic.birth_receipt_row',receipt_row::text,true);
   RETURN true;
 END $$;
 
@@ -13388,34 +13435,6 @@ CREATE TABLE semantic.moderation (
     CONSTRAINT moderation_route_check CHECK (((route >= 0) AND (route <= 65535))),
     CONSTRAINT moderation_security_revision_check CHECK ((security_revision > 0)),
     CONSTRAINT moderation_visibility_check CHECK ((visibility = ANY (ARRAY['visible'::text, 'hidden'::text, 'taken_down'::text])))
-);
-
-
---
--- Name: ordinary_link_delivery; Type: TABLE; Schema: semantic; Owner: -
---
-
-CREATE TABLE semantic.ordinary_link_delivery (
-    partition_no integer NOT NULL,
-    origin_epoch integer NOT NULL,
-    origin_position bigint NOT NULL,
-    envelope_id uuid NOT NULL,
-    page_key text NOT NULL,
-    receiver_partition integer NOT NULL,
-    receiver_epoch integer NOT NULL,
-    receiver_position bigint,
-    receiver_transaction_id uuid NOT NULL,
-    holder_original_v1 uuid,
-    holder_through bigint,
-    holder_key bigint,
-    CONSTRAINT ordinary_link_delivery_kind CHECK ((((receiver_position IS NOT NULL) AND (holder_original_v1 IS NULL) AND (holder_through IS NULL) AND (holder_key IS NULL)) OR ((receiver_position IS NULL) AND (holder_original_v1 IS NOT NULL) AND (holder_through IS NOT NULL) AND (holder_key IS NOT NULL) AND (receiver_partition = partition_no) AND (receiver_epoch = origin_epoch) AND (holder_through >= origin_position) AND (receiver_transaction_id <> holder_original_v1) AND (page_key ~ '^out:[0-9]+:0$'::text)))),
-    CONSTRAINT ordinary_link_delivery_origin_epoch_check CHECK ((origin_epoch > 0)),
-    CONSTRAINT ordinary_link_delivery_origin_position_check CHECK ((origin_position > 0)),
-    CONSTRAINT ordinary_link_delivery_page_key_check CHECK (((page_key = 'complete'::text) OR (page_key ~ '^(in|out):[0-9]+:[0-9]+$'::text))),
-    CONSTRAINT ordinary_link_delivery_partition_no_check CHECK (((partition_no >= 0) AND (partition_no <= 4095))),
-    CONSTRAINT ordinary_link_delivery_receiver_epoch_check CHECK ((receiver_epoch > 0)),
-    CONSTRAINT ordinary_link_delivery_receiver_partition_check CHECK (((receiver_partition >= 0) AND (receiver_partition <= 4095))),
-    CONSTRAINT ordinary_link_delivery_receiver_position_check CHECK ((receiver_position > 0))
 );
 
 

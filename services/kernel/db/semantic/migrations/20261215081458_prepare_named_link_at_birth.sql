@@ -74,6 +74,7 @@ DECLARE
   attempt uuid:=gen_random_uuid();
   nil uuid:='00000000-0000-0000-0000-000000000000';
   installed bigint;
+  receipt_row tid;
 BEGIN
   IF native_id::text IS DISTINCT FROM current_setting('semantic.erasure_native_transaction',true)
     OR EXISTS (SELECT FROM semantic.erasure_source_seal
@@ -105,9 +106,23 @@ BEGIN
   ) VALUES (
     home_no,item.epoch,item.original_position,item.event_id,'out:'||item.source_route||':0',
     home_no,item.epoch,attempt,native_id,item.original_position,installed
-  );
+  ) RETURNING ctid INTO STRICT receipt_row;
+  -- One original and one outbound page in this transaction. The receipt
+  -- cannot be updated. Keep the address only until the deferred checks.
+  PERFORM set_config('semantic.birth_receipt_row',receipt_row::text,true);
   RETURN true;
 END $$;
+
+-- A nearly empty receipt table is attractive to a sequential scan. At
+-- serializable isolation that scan can see other in-flight installations.
+-- Limit the plan preference to this one physical lookup. The caller still
+-- checks the entire logical identity and independent authenticated origin.
+CREATE FUNCTION semantic.birth_link_receipt(receipt_row tid)
+RETURNS SETOF semantic.ordinary_link_delivery
+LANGUAGE sql STABLE STRICT ROWS 1 SET enable_seqscan TO off AS $$
+  SELECT d.* FROM semantic.ordinary_link_delivery d
+  WHERE d.ctid=receipt_row AND d.xmin=pg_current_xact_id()::xid
+$$;
 
 CREATE OR REPLACE FUNCTION semantic.capture_outbound_link_erasure() RETURNS trigger
     LANGUAGE plpgsql
@@ -128,11 +143,12 @@ BEGIN
     AND EXISTS (
       SELECT FROM semantic.birth_holder_origin(NEW.route/16,
           nullif(current_setting('semantic.erasure_native_transaction',true),'')::uuid) o
-      JOIN semantic.ordinary_link_delivery d ON (d.partition_no,d.origin_epoch,d.origin_position,d.page_key)=
+      JOIN semantic.birth_link_receipt(nullif(current_setting('semantic.birth_receipt_row',true),'')::tid) d
+        ON (d.partition_no,d.origin_epoch,d.origin_position,d.page_key)=
         (NEW.route/16,o.epoch,o.original_position,'out:'||NEW.route||':0')
       WHERE (o.source_route,o.holder,o.prop,o.statement_key,o.slot,o.target,o.source_order)=
         (NEW.route,NEW.subject_id,NEW.property,NEW.statement_id,NEW.slot_id,NEW.target_subject_id,NEW.source_order_key)
-        AND d.xmin=pg_current_xact_id()::xid AND d.receiver_position IS NULL
+        AND d.receiver_position IS NULL
         AND (d.receiver_transaction_id,d.envelope_id,d.holder_through,d.holder_key)=
             (NEW.recorded_transaction_id,o.event_id,o.original_position,NEW.erasure_key)
         AND d.holder_original_v1::text=current_setting('semantic.erasure_native_transaction',true)
@@ -161,6 +177,7 @@ BEGIN
         AND l.xmin=pg_current_xact_id()::xid
     ) OR (nullif(current_setting('semantic.erasure_native_transaction',true),'') IS NOT NULL AND (
       NEW.holder_original_v1::text IS DISTINCT FROM current_setting('semantic.erasure_native_transaction',true)
+      OR NEW.ctid IS DISTINCT FROM nullif(current_setting('semantic.birth_receipt_row',true),'')::tid
       OR NEW.holder_through<>NEW.origin_position
       OR NOT EXISTS (SELECT FROM semantic.erasure_original o
         WHERE (o.partition_no,o.transaction_id,o.position)=(home_no,NEW.holder_original_v1,NEW.origin_position)
@@ -219,5 +236,6 @@ BEGIN
  RETURN NEW;
 END; $$;
 
+DROP FUNCTION semantic.birth_link_receipt(tid);
 DROP FUNCTION semantic.prepare_birth_holder(integer,uuid,uuid,uuid,text,text);
 DROP FUNCTION semantic.birth_holder_origin(integer,uuid);
