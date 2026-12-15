@@ -27,6 +27,7 @@ import { installIdentityRatingRepairProducer } from './composition/identity-rati
 import { composeWork, type WorkModule } from './work/registry.ts';
 import { effectsRelay, type EffectsRelayProbe } from './events/effects.ts';
 import { relayConcurrencyForPool, startRelays } from './events/relays.ts';
+import { startRelationService } from './worker-relations.ts';
 import { configureReceiptKeys, readReceiptKeyRing } from './command/receipt-key.ts';
 import type { KeyRing } from './tokens/seal.ts';
 import type { CurrentConsentReader } from './access/auth-consent.ts';
@@ -69,6 +70,8 @@ export type WorkerConfig = {
   databaseUrl: string;
   executorId?: string;
   poolSize: number;
+  /** Included in poolSize. Zero keeps both consumers in the main executor. */
+  relationSessions?: number;
   drainOriginals?: boolean;
   receiptKeys?: KeyRing;
   /** Trusted service composition only; never read from the environment. */
@@ -91,6 +94,14 @@ export type WorkerConfig = {
   handleSignals?: boolean;
 };
 
+function relationBudget(total: number, sessions: number) {
+  // Retain a receiver checkout in the child and the three SDK checkouts
+  // in the parent. No connection is borrowed across executors.
+  if (!Number.isInteger(sessions) || (sessions !== 0 && (sessions < 2 || total - sessions < 3)))
+    throw new ConfigError('KERNEL_WORKER_RELATION_SESSIONS');
+  return sessions;
+}
+
 export function readWorkerConfig(env: NodeJS.ProcessEnv): WorkerConfig {
   const receiptKeys = readReceiptKeyRing(env);
   const databaseUrl = env.DATABASE_URL;
@@ -109,6 +120,9 @@ export function readWorkerConfig(env: NodeJS.ProcessEnv): WorkerConfig {
   }
   const mode = env.KERNEL_WORKER_MODE ?? 'active';
   if (mode !== 'active' && mode !== 'drain-originals') throw new ConfigError('KERNEL_WORKER_MODE');
+  const reserved = env.KERNEL_WORKER_RELATION_SESSIONS ?? '0';
+  if (!/^\d+$/.test(reserved)) throw new ConfigError('KERNEL_WORKER_RELATION_SESSIONS');
+  const relationSessions = relationBudget(Number(size), Number(reserved));
   let executorId = env.KERNEL_EXECUTOR_ID;
   if (executorId !== undefined) {
     if (!/^[A-Za-z0-9_.:-]{1,255}$/.test(executorId)) throw new ConfigError('KERNEL_EXECUTOR_ID');
@@ -128,6 +142,7 @@ export function readWorkerConfig(env: NodeJS.ProcessEnv): WorkerConfig {
     databaseUrl: databaseUrl!,
     ...(firstPostTrial === undefined ? {} : { firstPostTrial }),
     poolSize: Number(size),
+    ...(relationSessions && { relationSessions }),
     ...(mode === 'drain-originals' ? { drainOriginals: true } : {}),
     ...(receiptKeys === undefined ? {} : { receiptKeys }),
     ...(executorId === undefined ? {} : { executorId }),
@@ -148,6 +163,14 @@ export async function startWorker(
   env: Readonly<Record<string, string | undefined>> = process.env,
 ) {
   if (config.buyerPaymentMethods) validateTestPaymentProfilesConfig(config.buyerPaymentMethods);
+  if (!config.kernelPool && (!Number.isInteger(config.poolSize) || config.poolSize < 3 || config.poolSize > 100))
+    throw new ConfigError('KERNEL_WORKER_POOL_SIZE');
+  const reserved = relationBudget(config.poolSize, config.relationSessions ?? 0);
+  const relationSessions = config.drainOriginals ? 0 : reserved;
+  // An injected clock, pool or substitute registration cannot be cloned
+  // into the standard native executor without losing its semantics.
+  if (relationSessions && (config.clock || config.kernelPool || modules !== undefined))
+    throw new ConfigError('KERNEL_WORKER_RELATION_SESSIONS');
   composeRatingDependencies();
   composeAccessApplication();
   composeWorkApplication();
@@ -169,6 +192,7 @@ export async function startWorker(
         catalogue.achievementCatalogueWorkModule(firstPost.credit.node),
       ])
     : [];
+  const receiptKeys = readReceiptKeyRing(env, config.receiptKeys);
   const content = startContentApplication(config.clock ? { clock: config.clock } : undefined);
   const composed = () => {
     const ordinary = createKernelWorkModules(
@@ -186,16 +210,28 @@ export async function startWorker(
       config.sessionRevocation,
       config.realmConsent,
       config.buyerPaymentMethods,
+      relationSessions
+        ? (routeKey) =>
+            startRelationService(
+              { databaseUrl: config.databaseUrl, sessions: relationSessions, routeKey, receiptKeys },
+              () => {
+                console.error('Relation service exited unexpectedly');
+                process.exitCode = 1;
+                void stop(workerShutdownDeadline()).catch(() => console.error('Worker shutdown failed'));
+              },
+            )
+        : undefined,
     );
     return [...ordinary, ...trial];
   };
-  const receiptKeys = readReceiptKeyRing(env, config.receiptKeys);
   initializeEventTypes();
   let pool: pg.Pool;
   try {
     pool = config.kernelPool
       ? await config.kernelPool(config.databaseUrl)
-      : accountPoolQueries(new pg.Pool({ connectionString: config.databaseUrl, max: config.poolSize }));
+      : accountPoolQueries(
+          new pg.Pool({ connectionString: config.databaseUrl, max: config.poolSize - relationSessions }),
+        );
   } catch (error) {
     content.stop();
     throw error;

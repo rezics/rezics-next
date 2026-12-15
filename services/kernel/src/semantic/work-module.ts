@@ -4,7 +4,8 @@ import {
   populateContextDirectory,
   registerContextDirectoryWork,
 } from './context-application.ts';
-import type { WorkContext, WorkModule } from '../work/registry.ts';
+import { startRelays } from '../events/relays.ts';
+import type { WorkContext, WorkModule, WorkService } from '../work/registry.ts';
 import type { Pool } from 'pg';
 import type { IdentityEpochParticipantPorts } from './contract/identity-epoch-ports.ts';
 import type { NativeSemanticDomain } from './adapters/native-domain.ts';
@@ -100,11 +101,12 @@ function installedDomain(composed: IdentityEpochParticipantPorts<Pool> | NativeS
   return { participants: composed, domain: null };
 }
 
-/** Native relation projection shares the worker pool and registered service lifecycle. */
+/** The executor owns one registration and one lifecycle for each consumer. */
 export function createSemanticWorkModule(
   composeParticipants: SemanticDomainComposer,
   composeSearchNativePorts?: SearchNativePortsComposer,
   coverEmpty?: EmptyCanonicalReceiver,
+  separateRelations?: (routeKey: Uint8Array) => Promise<WorkService>,
 ): WorkModule {
   return {
     name: 'semantic',
@@ -202,13 +204,12 @@ export function createSemanticWorkModule(
           // Four bounded wake chains share the existing effect registration and queue limits.
           events: Array.from({ length: 4 }, (_, partition) => identityBootstrapWake(partition, 1n)),
         }));
-        return startRelationRelays(
-          context.pool,
-          context.clock,
-          config.routeKey,
-          providerReviewProjection(context.pool),
-        );
+        const review = providerReviewProjection(context.pool);
+        return separateRelations
+          ? startRelays(context.pool, [review])
+          : startRelationRelays(context.pool, context.clock, config.routeKey, review);
       });
+      if (separateRelations) context.addService(() => separateRelations(config.routeKey));
       context.addService(() => createCanonicalGenerationSource(context.pool, coverEmpty).start());
     },
   };

@@ -7,7 +7,7 @@ import { createSubjectPagePublicationRelay } from './subject-page-publication-re
 
 /** Keep inverse and Page consumers together. They can share one destination
  * mutation only while both independent source grants remain held here. */
-export function startRelationRelays(pool: Pool, clock: KernelClock, routeKey: Uint8Array, review: Relay) {
+export function startRelationRelays(pool: Pool, clock: KernelClock, routeKey: Uint8Array, review?: Relay) {
   const links = linkProjection(pool, contextRelationRepair(pool, routeKey), {
     repairSteps: 8,
     receivePageDependencies: true,
@@ -15,8 +15,8 @@ export function startRelationRelays(pool: Pool, clock: KernelClock, routeKey: Ui
   const pages = createSubjectPagePublicationRelay({ pool, clock });
   // Preserve four slots on a ten-session worker. Scale the same share on
   // larger pools, capped at eight to bound simultaneous receivers.
-  const ceiling = Math.min(8, Math.max(4, Math.floor((pool.options.max ?? 10) * 0.4)));
-  return startRelays(pool, [links, review, pages], {
+  const ceiling = review ? Math.min(8, Math.max(4, Math.floor((pool.options.max ?? 10) * 0.4))) : 8;
+  return startRelays(pool, review ? [links, review, pages] : [links, pages], {
     concurrency: relayConcurrencyForPool(pool, ceiling),
     ...importCatalogueLinkRelayObservers(LINKS_CONSUMER),
   });

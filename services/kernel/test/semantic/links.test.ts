@@ -3,6 +3,8 @@ import pg from 'pg';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { settleChangePage, type ProjectionPage } from '../../src/events/change-page.ts';
 import { startRelays } from '../../src/events/relays.ts';
+import { startRelationService } from '../../src/worker-relations.ts';
+import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { committedOpenApi } from '../support/committed-openapi.ts';
 import { createRealAccess } from './real-access.ts';
@@ -830,6 +832,65 @@ test('an ordered inverse page survives restart before any holder, without lendin
         )
       ).rows,
     ).toEqual([{ value: 8 }]);
+  } finally {
+    relays.resume();
+  }
+}, 60_000);
+
+test('the relation executor independently publishes both mirrors and releases its sessions on drain', async () => {
+  await relays.pause();
+  try {
+    const options = { databaseUrl, sessions: 3, routeKey: new Uint8Array(32).fill(4), receiptKeys: testReceiptKeys() };
+    let deaths = 0;
+    const unexpectedExit = () => {
+      deaths++;
+    };
+    await expect(
+      startRelationService(
+        {
+          ...options,
+          receiptKeys: { current: 0, keys: new Map() },
+        },
+        unexpectedExit,
+      ),
+    ).rejects.toThrow('Relation service startup failed');
+    await realAccess.renew('editor');
+    const target = (await created({ type: 'skos:Concept', labels: { en: 'Independent receiver' } })).id as string;
+    const { id } = await work('Independent projection', {
+      'schema:keywords': [statement('schema:keywords', target)],
+      'schema:wordCount': [statement('schema:wordCount', { amount: '+19000', unit: '1' })],
+    });
+    const progress = async () =>
+      (
+        await admin.query(
+          `SELECT (SELECT count(*)::int FROM core.consumer_checkpoint c JOIN core.outbox e
+         ON e.partition_no=c.partition_no AND e.position<=c.position
+         WHERE c.consumer IN ($3,'semantic_subject_page_publication')
+           AND e.type='com.rezics.subject.created.v1' AND e.subject=$1::uuid::text) AS checkpoints,
+         EXISTS(SELECT FROM semantic.inbound_link WHERE source_subject_id=$1 AND subject_id=$2
+           AND property='schema:keywords' AND present) AS inverse,
+         EXISTS(SELECT FROM semantic.subject_page_owner_dependency WHERE source_subject_id=$1
+           AND owner_kind='subject' AND owner_key=$2::uuid::text AND present) AS dependency`,
+          [id, target, LINKS_CONSUMER],
+        )
+      ).rows[0];
+    expect(await progress()).toEqual({ checkpoints: 0, inverse: false, dependency: false });
+    const service = await startRelationService(options, unexpectedExit);
+    try {
+      const until = Date.now() + 30_000;
+      while ((await progress()).checkpoints !== 2 && Date.now() < until) await Bun.sleep(50);
+      expect(await progress()).toEqual({ checkpoints: 2, inverse: true, dependency: true });
+    } finally {
+      await Promise.all([service.stop(), service.stop()]);
+    }
+    expect(deaths).toBe(0);
+    expect(
+      (
+        await admin.query(
+          "SELECT count(*)::int AS active FROM pg_stat_activity WHERE datname=current_database() AND application_name='rezics-relations'",
+        )
+      ).rows[0].active,
+    ).toBe(0);
   } finally {
     relays.resume();
   }

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { readWorkerConfig } from '../../src/worker.ts';
+import { readWorkerConfig, startWorker } from '../../src/worker.ts';
 import { createWorkClient } from '../../src/work/client.ts';
 import { WORK_QUEUES } from '../../src/work/queues.ts';
 import { commerceWorkModule } from '../../src/commerce/work-module.ts';
@@ -13,6 +13,36 @@ const workerEnvironment = workerTestEnv();
 const elapsedSeconds = (started: number) => Math.round(((performance.now() - started) / 1000) * 10_000) / 10_000;
 const reportFixturePhases = (phases: Record<string, number>) =>
   process.stdout.write(`REZICS_KERNEL_FIXTURE_PHASES=${JSON.stringify(phases)}\n`);
+
+test('projection sessions come out of the worker budget and cannot discard injected dependencies', async () => {
+  const read = (size: string, reserved: string) =>
+    readWorkerConfig({
+      ...workerEnvironment,
+      DATABASE_URL: databaseUrl,
+      KERNEL_WORKER_POOL_SIZE: size,
+      KERNEL_WORKER_RELATION_SESSIONS: reserved,
+    });
+  expect(read('3', '0').relationSessions).toBeUndefined();
+  const configured = read('5', '2');
+  expect(configured).toMatchObject({ poolSize: 5, relationSessions: 2 });
+  for (const value of ['1', '-1', '2.5', '3', 'Infinity', '']) {
+    expect(() => read('5', value)).toThrow('KERNEL_WORKER_RELATION_SESSIONS');
+  }
+  for (const relationSessions of [1, 3, NaN, 2.5])
+    await expect(startWorker({ ...configured, relationSessions })).rejects.toThrow('KERNEL_WORKER_RELATION_SESSIONS');
+  await expect(startWorker({ ...configured, clock: () => new Date() })).rejects.toThrow(
+    'KERNEL_WORKER_RELATION_SESSIONS',
+  );
+  await expect(startWorker(configured, [])).rejects.toThrow('KERNEL_WORKER_RELATION_SESSIONS');
+  await expect(
+    startWorker({
+      ...configured,
+      kernelPool() {
+        throw new Error('Unexpected pool construction');
+      },
+    }),
+  ).rejects.toThrow('KERNEL_WORKER_RELATION_SESSIONS');
+});
 
 test('worker configuration names invalid variables without revealing values', () => {
   expect(KERNEL_WORK_MODULES.filter((module) => module === commerceWorkModule)).toHaveLength(1);

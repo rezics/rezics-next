@@ -123,6 +123,7 @@ export function createKernelWorkModules(
   sessionRevocation?: CommittedSessionRevocationWorkflow,
   realmConsent?: CurrentConsentReader,
   buyerPaymentMethods?: TestStripePaymentProfilesConfig,
+  separateRelations?: Parameters<typeof createSemanticWorkModule>[3],
 ): readonly WorkModule[] {
   composeRatingDependencies();
   installIdentityRatingRepairProducer();
@@ -143,6 +144,7 @@ export function createKernelWorkModules(
     composeSemantic,
     composeNativePorts,
     ambient?.receiveCanonicalGeneration ? undefined : coverEmptyRealmRankCanonicalOrder,
+    separateRelations,
   );
   const contentWorkModule = contentDeclaration().work(contentWorkAmbient(ambient));
   const community = createCommunityDeclaration(communityAmbient);
