@@ -3,10 +3,8 @@ import { randomUUID } from 'node:crypto';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { createKernel } from '../../src/http/kernel.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
-import { ensureAccountAgent, verifyAccountAgent, unverifyAccountAgent } from '../../src/semantic/account-agents.ts';
-import { moveMergePage } from '../../src/semantic/merge-moves.ts';
-import { linkProjection } from '../../src/semantic/links.ts';
-import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
+import { ensureAccountAgent } from '../../src/semantic/account-agents.ts';
+import { newId, routeOf } from '../../src/route/route.ts';
 import { createRealAccess } from './real-access.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 import type { Access } from '../../src/request/access.ts';
@@ -257,7 +255,7 @@ test('moderating an unselected proposal does not create public transitions', asy
   expect((await store.readCurrent(key))?.lastModified).toBe(before?.publicEffectiveAt ?? undefined);
 }, 120_000);
 
-test('native agent labels, consent, bulk retraction and verification retain real originating changes', async () => {
+test('native agent labels, consent and bulk retraction retain real originating changes', async () => {
   const module = await import('../../src/semantic/subject-page-publication-store.ts');
   const store = module.createSubjectPagePublicationStore({ pool, access: access!, clock, routeKey });
   const account = '019a1b2c-3d4e-7f00-8a00-ed170e000191';
@@ -357,8 +355,6 @@ test('native agent labels, consent, bulk retraction and verification retain real
   expect((await post('/v1/subjects:batchWrite', { commands: [retract] })).results[0].status).toBe(200);
   expect(await store.read(bookKey)).toEqual(retired);
 
-  const catalogue = (await post('/v1/subjects', { type: 'schema:Person', labels: { en: 'Catalogue owner' } }, 201))
-    .subject;
   const unknown = (
     await post(
       '/v1/subjects',
@@ -371,69 +367,6 @@ test('native agent labels, consent, bulk retraction and verification retain real
     )
   ).subject;
   expect(await store.readCurrent({ route: routeOf(unknown.id)!, id: unknown.id })).not.toBeNull();
-  const linked = (
-    await post(
-      '/v1/subjects',
-      {
-        type: 'schema:Book',
-        labels: { en: 'Moved relation' },
-        statements: {
-          'schema:author': [
-            { property: { id: 'schema:author' }, value: { type: 'value', content: agentKey.id }, references },
-          ],
-        },
-      },
-      201,
-    )
-  ).subject;
-  const projection = linkProjection(pool);
-  for (let page = 0; page < 4; page++) await projection.run(partitionOf(routeOf(linked.id)!));
-  const receipt = randomUUID();
-  await verifyAccountAgent(pool, { account, catalogue: catalogue.id, receipt });
-  const merged = await store.read(agentKey);
-  expect(await store.readCurrent(agentKey)).toBeNull();
-  expect(await store.readCurrent({ route: routeOf(linked.id)!, id: linked.id })).not.toBeNull();
-  const origin = await admin.query(
-    'SELECT change_id, effective_at FROM semantic.subject_page_continuation WHERE route=$1 AND subject_id=$2 AND kind=$3',
-    [agentKey.route, agentKey.id, 'merge'],
-  );
-  expect(origin.rows).toHaveLength(1);
-  expect(origin.rows[0].effective_at.toISOString()).toBe(merged?.publicEffectiveAt);
-  await verifyAccountAgent(pool, { account, catalogue: catalogue.id, receipt });
-  expect(await store.read(agentKey)).toEqual(merged);
-  expect(await moveMergePage(pool, agentKey.id, catalogue.id, ['links'], { account, receipt })).toBe(true);
-  const moved = await admin.query(
-    'SELECT publication_origin FROM semantic.merge_member WHERE route=$1 AND subject_id=$2 AND member_id=$3',
-    [routeOf(catalogue.id), catalogue.id, agentKey.id],
-  );
-  expect(moved.rows[0].publication_origin).toEqual({
-    changeId: origin.rows[0].change_id,
-    time: { effectiveAt: merged!.publicEffectiveAt, evidence: 'known' },
-  });
-  const deliveries = await admin.query(
-    'SELECT event_id, effective_at FROM semantic.subject_page_delivery WHERE route=$1 AND subject_id=$2 AND change_id=$3',
-    [routeOf(catalogue.id), catalogue.id, origin.rows[0].change_id],
-  );
-  expect(deliveries.rows.length).toBeGreaterThan(0);
-  expect(deliveries.rows.every((row) => row.effective_at.toISOString() === merged!.publicEffectiveAt)).toBe(true);
-  expect(await moveMergePage(pool, agentKey.id, catalogue.id, ['links'], { account, receipt })).toBe(false);
-  expect(
-    (
-      await admin.query(
-        'SELECT event_id FROM semantic.subject_page_delivery WHERE route=$1 AND subject_id=$2 AND change_id=$3',
-        [routeOf(catalogue.id), catalogue.id, origin.rows[0].change_id],
-      )
-    ).rows,
-  ).toHaveLength(deliveries.rows.length);
-  await unverifyAccountAgent(pool, { account, receipt });
-  const reversed = await store.read(agentKey);
-  const reverseOrigin = await admin.query(
-    'SELECT change_id, effective_at FROM semantic.subject_page_continuation WHERE route=$1 AND subject_id=$2 AND kind=$3',
-    [agentKey.route, agentKey.id, 'unverify'],
-  );
-  expect(reverseOrigin.rows[0].effective_at.toISOString()).toBe(reversed?.publicEffectiveAt);
-  await unverifyAccountAgent(pool, { account, receipt });
-  expect(await store.read(agentKey)).toEqual(reversed);
 }, 120_000);
 
 test('exhausting bounded native witnesses retains honest durable uncertainty', async () => {

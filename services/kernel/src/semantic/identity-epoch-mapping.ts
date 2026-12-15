@@ -6,6 +6,7 @@ import {
   noEffect,
   registerCommandCallback,
   runCommand,
+  type CommandEvent,
   type CommandTransaction,
 } from '../command/command.ts';
 import { withReadTransaction } from './read.ts';
@@ -40,6 +41,12 @@ import {
 } from './identity-mapping-point-withdrawal.ts';
 import { bindForeignMappingPointCustody } from './identity-mapping-point-custody.ts';
 import { identityErasureRoles, bindSemanticProducerRoles, type SemanticCopyRole } from './erasure-producer.ts';
+import { invalidateSubjectPage } from './subject-page-publication-native.ts';
+import {
+  enqueueSubjectPageRepair,
+  retainSubjectPageContinuation,
+  type PublicationOrigin,
+} from './subject-page-publication-store.ts';
 
 const NIL = '00000000-0000-0000-0000-000000000000';
 type Input = {
@@ -51,7 +58,7 @@ type Input = {
   basis_version: string;
 };
 type Output = { terminal: string; generation: string; home: number; count: number };
-type Change = IdentityChange & { sourceGeneration: string };
+type Change = IdentityChange & { sourceGeneration: string; pageOrigin?: PublicationOrigin };
 type Phase =
   | 'input'
   | 'source'
@@ -742,8 +749,9 @@ export const stepIdentityEpochMapping: IdentityEpochStep = async (pool, job) => 
       const sources = new Set<string>();
       mappingSourceFrames.set(tx, { targets: sources, unit: head.unit + 1, planDigest: digest, foreignUnregistered });
       let result: Plan;
+      const events: CommandEvent[] = [wake(job, proposed.home)];
       try {
-        result = await apply(tx, job, saved, head, proposed, point, published, measured, transactionId);
+        result = await apply(tx, job, saved, head, proposed, point, published, measured, transactionId, events);
       } finally {
         mappingSourceFrames.delete(tx);
       }
@@ -780,7 +788,7 @@ export const stepIdentityEpochMapping: IdentityEpochStep = async (pool, job) => 
             throw unavailable('Native mapping Source image lacks exact same-frame custody');
         });
       }
-      return { value: null, events: [wake(job, proposed.home)] };
+      return { value: null, events };
     });
     local = (await readUnit(pool, job, proposed.home, head.unit + 1, digest, measured)).effect;
   }
@@ -994,6 +1002,45 @@ async function withdrawMappingSourcePoint(
   );
   return status === 'withdrawn';
 }
+// The Page store needs the original command object for its home and clock.
+// Charge its bounded point statements on this unit, including repair admission.
+async function withPageWork<T>(tx: CommandTransaction, measured: Work, run: () => Promise<T>): Promise<T> {
+  const original = tx.query;
+  tx.query = new Proxy(original, {
+    async apply(statement, client, args) {
+      const [config, params] = args;
+      measured.statements++;
+      measured.bytes += Buffer.byteLength(JSON.stringify((typeof config === 'string' ? params : config.values) ?? []));
+      const result = await Reflect.apply(statement, client, args);
+      measured.points += result.rowCount ?? 0;
+      measured.bytes += Buffer.byteLength(JSON.stringify(result.rows));
+      return result;
+    },
+  });
+  try {
+    return await run();
+  } finally {
+    tx.query = original;
+  }
+}
+
+async function repairMemberPage(tx: CommandTransaction, change: Change, terminal: string, measured: Work) {
+  if (terminal === change.original) return;
+  const origin = change.pageOrigin;
+  if (!origin) throw stale();
+  await withPageWork(tx, measured, () =>
+    enqueueSubjectPageRepair(tx, {
+      subject: { route: routed(terminal), id: terminal },
+      cause: 'continuation',
+      delivery: {
+        owner: { kind: 'subject', route: routed(change.original), key: change.original },
+        eventId: `identity:${origin.changeId}:${terminal}`,
+        ...origin,
+      },
+    }),
+  );
+}
+
 async function apply(
   tx: CommandTransaction,
   job: IdentityJobRef,
@@ -1004,6 +1051,7 @@ async function apply(
   published: PublishedPoints,
   measured: Work,
   transactionId: string,
+  events: CommandEvent[],
 ): Promise<Plan> {
   if (currentCommand(tx).basis !== null || currentCommand(tx).partition !== plan.home) throw stale();
   const change = head.change;
@@ -1202,7 +1250,19 @@ async function apply(
     ]);
     if (withdrawn) await completeIdentityMappingPointWithdrawal(tx, change.original, measured);
     if (saved.intent.kind === 'unmerge') consumeRaw(measured, 2);
-    return plan;
+    if (change.previousTerminal === change.terminal) return plan;
+    // This is the command which actually appends the redirect or restoration.
+    // Carry its time in the committed result across released homes and retries.
+    const pageOrigin = await withPageWork(tx, measured, async () => {
+      const origin = await retainSubjectPageContinuation(tx, {
+        subject: { route: sourceRoute, id: change.original },
+        kind: change.terminal === change.original ? 'unverify' : 'merge',
+        changeId: transactionId,
+      });
+      await invalidateSubjectPage(tx, change.original, transactionId, events);
+      return origin;
+    });
+    return { ...plan, change: { ...change, pageOrigin } };
   }
   if (plan.action === 'restore') {
     if (saved.intent.kind !== 'unmerge' || change.original !== saved.intent.original) throw stale();
@@ -1504,6 +1564,7 @@ async function apply(
       change.previousTerminal,
       change.original,
     ]);
+    await repairMemberPage(tx, change, change.previousTerminal, measured);
     await query(
       tx,
       measured,
@@ -1537,13 +1598,18 @@ async function apply(
       );
       if (installed.rowCount !== 1) throw stale();
     }
-    if (change.original !== change.terminal)
+    if (change.original !== change.terminal) {
+      if (!change.pageOrigin) throw stale();
       await query(
         tx,
         measured,
-        `INSERT INTO semantic.merge_member(route,subject_id,member_id,phase,cursor) VALUES($1,$2,$3,'done','[]') ON CONFLICT(route,subject_id,member_id) DO UPDATE SET phase='done',cursor='[]'`,
-        [routed(change.terminal), change.terminal, change.original],
+        `INSERT INTO semantic.merge_member(route,subject_id,member_id,phase,cursor,publication_origin)
+         VALUES($1,$2,$3,'done','[]',$4::jsonb) ON CONFLICT(route,subject_id,member_id) DO UPDATE
+         SET phase='done',cursor='[]',publication_origin=excluded.publication_origin`,
+        [routed(change.terminal), change.terminal, change.original, json(change.pageOrigin)],
       );
+      await repairMemberPage(tx, change, change.terminal, measured);
+    }
     await query(
       tx,
       measured,

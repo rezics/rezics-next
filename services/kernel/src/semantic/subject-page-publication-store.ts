@@ -1412,16 +1412,18 @@ export type PublicationOrigin = { changeId: string; time: EvidenceTime };
 export async function retainSubjectPageContinuation(
   tx: CommandTransaction,
   input: { subject: SubjectKey; kind: string; changeId: string },
-): Promise<void> {
+): Promise<PublicationOrigin> {
   home(tx, input.subject.route);
+  const time = { effectiveAt: authoritativeTimeValue(commandTime(tx)!), evidence: 'known' as const };
   await saveContinuation.run(tx, {
     route: input.subject.route,
     subject_id: input.subject.id,
     kind: input.kind,
     change_id: input.changeId,
-    effective_at: authoritativeTimeValue(commandTime(tx)!),
-    evidence: 'known',
+    effective_at: time.effectiveAt,
+    evidence: time.evidence,
   });
+  return { changeId: input.changeId, time };
 }
 export async function readSubjectPageContinuation(
   client: CommandTransaction,
