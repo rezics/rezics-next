@@ -158,6 +158,8 @@ export async function runHttpListeners(
   plan: readonly Omit<HttpListener, 'port'>[],
   signal: AbortSignal,
   announce: (url: string) => void,
+  createWorker: (listener: HttpListener, ordinal: number) => Worker = (workerData) =>
+    new Worker(new URL('./listener-worker.ts', import.meta.url), { workerData }),
 ): Promise<void> {
   if (signal.aborted) return;
   const [first, ...rest] = plan;
@@ -173,7 +175,7 @@ export async function runHttpListeners(
     closed.resolve();
   };
   function start(listener: Omit<HttpListener, 'port'>, port: number): Promise<URL> {
-    const worker = new Worker(new URL('./listener-worker.ts', import.meta.url), { workerData: { ...listener, port } });
+    const worker = createWorker({ ...listener, port }, listeners.length + 1);
     const ready = Promise.withResolvers<URL>();
     const exited = new Promise<number>((resolve) => {
       worker.once('exit', (code) => {

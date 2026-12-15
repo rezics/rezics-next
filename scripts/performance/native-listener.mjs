@@ -1,20 +1,28 @@
-// Diagnostic entry for the single-listener capacity experiment. No SQL, headers,
-// identities, keys or bodies leave this process. The acceptance run uses server.ts.
+// Instrument one real serving isolate. No SQL, headers, identities, keys
+// or bodies leave this process. The acceptance run uses server.ts.
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { channel } from 'node:diagnostics_channel';
+import { closeSync, openSync, writeFileSync } from 'node:fs';
+import { AdmissionRefusal } from '../../services/kernel/src/http/problem-error.ts';
 import { Admission } from '../../services/kernel/src/http/admission.ts';
 import { commandTimingSnapshot, withCommandTiming } from '../../services/kernel/src/command/timing.ts';
-import { readConfig, startServer } from '../../services/kernel/src/server.ts';
+import { readConfig, startServer } from '../../services/kernel/src/server-host.ts';
 import { startKernelTelemetry } from '../../services/kernel/src/telemetry.ts';
 import { QueryIntervals } from '../../services/kernel/test/performance/support/product-reads.ts';
 
-const path = process.env.REZICS_CAPACITY_COST_FILE;
-if (!path || process.env.KERNEL_HTTP_WORKERS !== '1') throw new Error('Expected an isolated single listener');
 const visits = new AsyncLocalStorage();
-const records = [];
+const workers = Number(process.env.KERNEL_HTTP_WORKERS);
+const prefix = process.env.REZICS_CAPACITY_COST_FILE;
 const leases = new WeakMap();
 const sessions = new WeakMap();
 const backend = { opened: 0, closed: 0 };
+let overflow = false;
+
+function append(sequence, value) {
+  if (sequence.length < 256 && value !== undefined) sequence.push(value);
+  else overflow = true;
+}
 
 // Categorical events only. A collapsed seat may have no events. Keep the
 // sequence so a recovered attempt cannot be mistaken for a terminal refusal.
@@ -22,7 +30,7 @@ function observeDiscoveryServing({ stage, result, rankRole }) {
   const row = visits.getStore();
   if (!row) return;
   const event = [stage, rankRole, result].filter(Boolean).join('/');
-  (row.decisions ??= []).push(event);
+  append((row.decisions ??= []), event);
 }
 
 function rankVisit(request) {
@@ -38,24 +46,37 @@ function rankVisit(request) {
   }
 }
 
-function attach(pool) {
+function attach(pool, listener, record) {
   pool.on('remove', () => backend.closed++);
-  pool.on('acquire', (client) => {
+  // A queued pg checkout can be fulfilled on the previous borrower's call
+  // stack. Capture its owner before enqueue, including Pool.query callbacks.
+  const connect = pool.connect.bind(pool);
+  pool.connect = function (callback) {
     const row = visits.getStore();
-    if (row) {
-      leases.set(client, { row, start: performance.now() });
-      // Only listener-local ordinals. Do not retain backend or actor identities.
-      if (row.kind === 'birth') (row.backends ??= []).push(sessions.get(client));
-    }
-  });
+    if (!row) return connect(callback);
+    const acquired = (client) => {
+      leases.set(client, row);
+      row.active++;
+      row.data -= performance.now();
+      append(row.backends, sessions.get(client));
+      return client;
+    };
+    if (!callback) return connect().then(acquired);
+    return connect(function (error, client, release) {
+      if (!error) acquired(client);
+      return visits.run(row, () => callback.call(this, error, client, release));
+    });
+  };
   pool.on('release', (_error, client) => {
-    const lease = leases.get(client);
-    if (!lease) return;
+    const owner = leases.get(client);
+    if (!owner) return;
     leases.delete(client);
-    lease.row.data += performance.now() - lease.start;
+    owner.active--;
+    owner.data += performance.now();
   });
   pool.on('connect', (client) => {
-    sessions.set(client, ++backend.opened);
+    // Interleaved ordinals stay unique even when one listener reconnects.
+    sessions.set(client, backend.opened++ * workers + listener);
     const query = client.query;
     client.query = function (...args) {
       const row = visits.getStore();
@@ -99,11 +120,15 @@ function attach(pool) {
             : 'other';
     const row = {
       kind,
+      grants: {},
+      refusals: {},
       at: Date.now(),
       normal: 0,
       bearer: 0,
       queued: 0,
       data: 0,
+      active: 0,
+      backends: [],
       retries: 0,
       deadlocks: 0,
       status: 0,
@@ -127,22 +152,50 @@ function attach(pool) {
       } finally {
         const end = performance.now();
         row.intervals.close(end);
+        // Clip unfinished leases at return, like unfinished queries.
+        row.data += row.active * end;
         row.elapsed = end - start;
-        records.push(row);
+        record(row);
       }
     });
   };
 }
 
-// Measure held intervals including yield and re-entry. Only one leader owns shared work.
-const acquire = Admission.prototype.acquire;
-Admission.prototype.acquire = function (lane, ...args) {
+// A writer can be rejected before requesting a permit. Keep the terminal
+// HTTP decision distinct from scheduler failures a caller might recover.
+channel('rezics.http.admission.rejection').subscribe(({ lane, stage, reason }) => {
   const row = visits.getStore();
-  if (!row || lane === 'reserved') return acquire.call(this, lane, ...args);
+  if (row) row.rejection = [lane, stage, reason].join('/');
+});
+
+// Measure held intervals including yield and re-entry. Only one leader owns shared work.
+function count(bucket, key) {
+  bucket[key] = (bucket[key] ?? 0) + 1;
+}
+function refused(row, error, lane, stage) {
+  const reason = error instanceof AdmissionRefusal ? error.admission.reason : 'other';
+  count(row.refusals, [lane, stage, reason].join('/'));
+}
+const check = Admission.prototype.requireNormalCapacity;
+Admission.prototype.requireNormalCapacity = function (context) {
+  try {
+    return check.call(this, context);
+  } catch (error) {
+    const row = visits.getStore();
+    if (row) refused(row, error, 'normal', 'capacity_check');
+    throw error;
+  }
+};
+const acquire = Admission.prototype.acquire;
+Admission.prototype.acquire = function (lane, context, stage) {
+  const row = visits.getStore();
+  if (!row) return acquire.call(this, lane, context, stage);
   const start = performance.now();
-  return acquire.call(this, lane, ...args).then(
+  return acquire.call(this, lane, context, stage).then(
     (release) => {
       const held = performance.now();
+      count(row.grants, lane + '/' + stage);
+      if (lane === 'reserved') return release;
       row.queued += held - start;
       let active = true;
       return () => {
@@ -152,89 +205,118 @@ Admission.prototype.acquire = function (lane, ...args) {
       };
     },
     (error) => {
-      row.queued += performance.now() - start;
+      refused(row, error, lane, stage);
+      if (lane !== 'reserved') row.queued += performance.now() - start;
       throw error;
     },
   );
 };
 
-const shutdown = Promise.withResolvers();
-process.once('SIGTERM', () => shutdown.resolve());
-process.once('SIGINT', () => shutdown.resolve());
-const stop = await startKernelTelemetry();
-try {
-  const server = startServer({ ...readConfig(process.env), observeHttp: attach, observeDiscoveryServing });
-  try {
-    await server;
-    console.info(server.url.href);
-    await shutdown.promise;
-  } finally {
-    await server.stop();
-    const ms = (v) => Math.round(v * 1000) / 1000;
-    const rows = records.map(
-      ({
-        intervals: i,
-        at,
-        kind,
-        status,
-        retries,
-        deadlocks,
-        normal,
-        bearer,
-        data,
-        queued,
-        elapsed,
-        decisions,
-        command,
-        backends,
-      }) => [
-        at,
-        kind,
-        status,
-        retries,
-        deadlocks,
-        ms(normal),
-        ms(bearer),
-        ms(data),
-        ms(queued),
-        ms(elapsed),
+const fields = [
+  'at',
+  'kind',
+  'status',
+  'retries',
+  'deadlocks',
+  'normal',
+  'bearer',
+  'data',
+  'queued',
+  'elapsed',
+  'calls',
+  'unsettled',
+  'sqlBusy',
+  'sqlSum',
+  'decisions',
+  'command',
+  'backends',
+  'listener',
+  'grants',
+  'refusals',
+  'rejection',
+];
+const ms = (v) => Math.round(v * 1000) / 1000;
+
+export async function serve(plan, listener, signal, ready) {
+  if (!prefix || ![1, 2, 4].includes(workers) || !Number.isSafeInteger(listener) || listener < 1 || listener > workers)
+    throw new Error('Invalid capacity listener');
+  const path = prefix + '.' + listener;
+  const hash = createHash('sha256');
+  const fd = openSync(path, 'wx', 0o600);
+  let rows = 0;
+  let buffer = '';
+  const flush = () => {
+    hash.update(buffer);
+    writeFileSync(fd, buffer);
+    buffer = '';
+  };
+  function record(row) {
+    const i = row.intervals;
+    if (rows++) buffer += ',';
+    buffer +=
+      JSON.stringify([
+        row.at,
+        row.kind,
+        row.status,
+        row.retries,
+        row.deadlocks,
+        ms(row.normal),
+        ms(row.bearer),
+        ms(row.data),
+        ms(row.queued),
+        ms(row.elapsed),
         i.count,
         i.outstanding,
         ms(i.busy),
         ms(i.sum),
-        decisions,
-        command,
-        backends,
-      ],
-    );
-    writeFileSync(
-      path,
-      JSON.stringify({
-        backend,
-        fields: [
-          'at',
-          'kind',
-          'status',
-          'retries',
-          'deadlocks',
-          'normal',
-          'bearer',
-          'data',
-          'queued',
-          'elapsed',
-          'calls',
-          'unsettled',
-          'sqlBusy',
-          'sqlSum',
-          'decisions',
-          'command',
-          'backends',
-        ],
-        rows,
-      }),
-      { mode: 0o600 },
-    );
+        row.decisions,
+        row.command,
+        row.backends,
+        listener,
+        row.grants,
+        row.refusals,
+        row.status === 503 ? row.rejection : undefined,
+      ]) + '\n';
+    if (buffer.length >= 256 * 1024) flush();
   }
-} finally {
-  await stop?.();
+  try {
+    const config = readConfig(process.env);
+    const stop = await startKernelTelemetry();
+    try {
+      const server = startServer(
+        {
+          ...config,
+          observeHttp: (pool) => attach(pool, listener, record),
+          observeDiscoveryServing,
+        },
+        plan,
+      );
+      try {
+        await server;
+        if (signal.aborted) throw new Error('Stopped before listener readiness');
+        ready(server.url.href);
+        await new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }));
+      } finally {
+        await server.stop();
+      }
+    } finally {
+      await stop?.();
+    }
+    if (overflow) throw new Error('Capacity listener exceeded attribution bounds');
+    flush();
+  } finally {
+    closeSync(fd);
+  }
+  writeFileSync(
+    path + '.json',
+    JSON.stringify({
+      backend,
+      fields,
+      listener,
+      workers,
+      rows,
+      digest: hash.digest('hex'),
+    }),
+    { mode: 0o600, flag: 'wx' },
+  );
 }

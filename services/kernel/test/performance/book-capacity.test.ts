@@ -2,6 +2,8 @@ import { expect, test } from 'bun:test';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { Pool } from 'pg';
+import { newId } from '../../src/route/route.ts';
 import { readHttpPoolPolicy } from '../../src/database/pool-settings.ts';
 import { createOpenSearch } from '../../src/search/opensearch.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
@@ -24,6 +26,36 @@ const workerSessions = Number(process.env.KERNEL_WORKER_POOL_SIZE ?? 10);
 const label = process.env.REZICS_CAPACITY_RUN;
 const population = Number(process.env.REZICS_CAPACITY_POPULATION ?? 0);
 const preparationMs = population ? 4500000 : 720000;
+
+const costHost = new URL('./support/native-listener-host.mjs', import.meta.url);
+
+async function readyListener(cli: Bun.Subprocess, out: string) {
+  const deadline = Date.now() + 90000;
+  while (Date.now() < deadline && cli.exitCode === null) {
+    const output = await Bun.file(out)
+      .text()
+      .catch(() => '');
+    const origin = /^http:\/\/127\.0\.0\.1:\d+\/$/m.exec(output)?.[0];
+    if (origin) return origin;
+    await Bun.sleep(100);
+  }
+  throw new Error('No listener ready, exit ' + cli.exitCode);
+}
+
+async function stopListener(cli: Bun.Subprocess, costs?: { prefix: string; count: number; destination: string }) {
+  const early = cli.exitCode !== null || cli.signalCode !== null;
+  if (!early) cli.kill('SIGTERM');
+  const timeout = setTimeout(() => cli.kill('SIGKILL'), 30000);
+  try {
+    const status = await cli.exited;
+    if (!costs) return;
+    if (early || status !== 0 || cli.signalCode !== null) throw new Error('Incomplete listener shutdown');
+  } finally {
+    clearTimeout(timeout);
+  }
+  const { combineCosts } = await import(costHost.href);
+  await combineCosts(costs.prefix, costs.count, costs.destination);
+}
 
 // The rank oracle precedes publication. The same title has three different reasons for exclusion.
 async function seed(driver: SemanticOutcomeDriver) {
@@ -112,6 +144,7 @@ test.skipIf(!process.env.REZICS_CAPACITY_RATE)(
     const { runtime, pool } = fixtures;
     const scratch = mkdtempSync(join(root, '.temp/book-schedule-'));
     let cli: Bun.Subprocess | undefined;
+    let trace: Parameters<typeof stopListener>[1];
     try {
       const supplied = Bun.file(join(import.meta.dir, 'issuer.k6.gz'));
       const installed = process.env.REZICS_CAPACITY_ISSUER ?? Bun.which('k6');
@@ -168,9 +201,13 @@ test.skipIf(!process.env.REZICS_CAPACITY_RATE)(
       const out = join(scratch, 'listener.out');
       const profile = process.env.REZICS_CAPACITY_PROFILE === '1';
       const costs = process.env.REZICS_CAPACITY_COSTS === '1';
-      if (costs && (profile || listeners !== 1)) throw new Error('Use one listener for attribution');
+      if (costs && profile) throw new Error('Separate CPU profiling from request attribution');
       const output = join(root, '.temp', label ? 'book-capacity-' + label : 'book-capacity');
       mkdirSync(output, { recursive: true, mode: 0o700 });
+      if (costs) {
+        trace = { prefix: join(scratch, 'costs'), count: listeners, destination: join(output, 'visits.json') };
+        rmSync(trace.destination, { force: true });
+      }
       if (extra) {
         const { writeMs, analyzeMs, stats } = extra;
         const proof = await verifySignedBookPublication(pool, search, runtime.searchPrefix, extra.ids);
@@ -186,7 +223,7 @@ test.skipIf(!process.env.REZICS_CAPACITY_RATE)(
         [
           process.execPath,
           ...(profile ? ['--cpu-prof', '--cpu-prof-dir=' + profiles] : []),
-          costs ? join(root, 'scripts/performance/native-listener.mjs') : 'src/server.ts',
+          costs ? costHost.pathname : 'src/server.ts',
         ],
         {
           cwd: resolve(import.meta.dir, '../..'),
@@ -211,24 +248,14 @@ test.skipIf(!process.env.REZICS_CAPACITY_RATE)(
             KERNEL_HTTP_HEALTH_PERMITS: '4',
             KERNEL_NORMAL_QUEUE_LIMIT: '32',
             KERNEL_POOL_ACQUIRE_TIMEOUT_MS: '200',
-            ...(costs && { REZICS_CAPACITY_COST_FILE: join(output, 'visits.json') }),
+            ...(trace && { REZICS_CAPACITY_COST_FILE: trace.prefix }),
           }),
           stdin: 'ignore',
           stdout: Bun.file(out),
           stderr: Bun.file(join(scratch, 'listener.err')),
         },
       );
-      let origin: string | undefined;
-      const deadline = Date.now() + 90000;
-      while (Date.now() < deadline && cli.exitCode === null) {
-        const output = await Bun.file(out)
-          .text()
-          .catch(() => '');
-        origin = /^http:\/\/127\.0\.0\.1:\d+\/$/m.exec(output)?.[0];
-        if (origin) break;
-        await Bun.sleep(100);
-      }
-      if (!origin) throw new Error('No listener ready, exit ' + cli.exitCode);
+      const origin = await readyListener(cli, out);
       const mod = new URL('../../../../scripts/performance/native-capacity.mjs', import.meta.url);
       const { nativeCapacity } = await import(mod.href);
       const failures: number[] = [];
@@ -269,15 +296,7 @@ test.skipIf(!process.env.REZICS_CAPACITY_RATE)(
       expect(failures).toEqual([]);
     } finally {
       try {
-        if (cli) {
-          cli.kill('SIGTERM');
-          const timeout = setTimeout(() => cli?.kill('SIGKILL'), 30000);
-          try {
-            await cli.exited;
-          } finally {
-            clearTimeout(timeout);
-          }
-        }
+        if (cli) await stopListener(cli, trace);
       } finally {
         try {
           rmSync(scratch, { recursive: true, force: true });
@@ -289,3 +308,125 @@ test.skipIf(!process.env.REZICS_CAPACITY_RATE)(
   },
   preparationMs + 330000 + Math.max(0, rates.length - 1) * 280000 + arms.filter((a) => a === 'write').length * 120000,
 );
+
+for (const [count, policy] of [
+  [1, 'shared'],
+  [2, 'separate'],
+] as const)
+  test.skipIf(Boolean(process.env.REZICS_CAPACITY_RATE) || (count > 1 && process.platform !== 'linux'))(
+    'attributed listeners retain all ' + count + ' isolates and reject a truncated visit stream',
+    async () => {
+      const observer = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
+      const opened = async () =>
+        (
+          await observer.query<{ n: number }>(`
+        SELECT count(*)::int AS n FROM pg_stat_activity
+        WHERE datname=current_database() AND backend_type='client backend' AND pid<>pg_backend_pid()
+      `)
+        ).rows[0]!.n;
+      const scratch = mkdtempSync(join(root, '.temp/book-cost-'));
+      const out = join(scratch, 'listener.out');
+      const trace = { prefix: join(scratch, 'costs'), count, destination: join(scratch, 'visits.json') };
+      let cli: Bun.Subprocess | undefined;
+      try {
+        const before = await opened();
+        cli = Bun.spawn(
+          [
+            process.execPath,
+            ...(count > 1 ? ['--preload', resolve(import.meta.dir, '../support/http-supervisor.ts')] : []),
+            costHost.pathname,
+          ],
+          {
+            cwd: resolve(import.meta.dir, '../..'),
+            env: workerTestEnv({
+              ...process.env,
+              KERNEL_WRITE_RATE_SECRET: randomUUID(),
+              KERNEL_HOSTNAME: '127.0.0.1',
+              KERNEL_PORT: '0',
+              KERNEL_HTTP_WORKERS: String(count),
+              KERNEL_HTTP_PERMITS: '9',
+              KERNEL_HTTP_BEARER_PERMITS: '4',
+              KERNEL_HTTP_HEALTH_PERMITS: '3',
+              KERNEL_HTTP_POOL_POLICY: policy,
+              KERNEL_HTTP_POOL_SIZE: '9',
+              REZICS_CAPACITY_COST_FILE: trace.prefix,
+            }),
+            stdout: Bun.file(out),
+            stderr: 'inherit',
+          },
+        );
+        const origin = await readyListener(cli, out);
+        expect(await opened()).toBe(before + 9 + 3);
+        const privateValue = randomUUID();
+        const missing = newId(0x0042);
+        const responses = await Promise.all([
+          fetch(new URL('/health', origin)),
+          fetch(new URL('/v1/subjects/' + missing, origin)),
+          fetch(new URL('/v1/subjects', origin), {
+            method: 'POST',
+            headers: { ...discoveryKey(), 'Content-Type': 'application/json', Authorization: 'Bearer ' + privateValue },
+            body: JSON.stringify({ type: 'schema:Book', labels: { en: privateValue }, statements: {} }),
+          }),
+        ]);
+        for (const response of responses) await response.body?.cancel();
+        await stopListener(cli, trace);
+        expect(responses.map((response) => response.status)).toEqual([200, 404, 401]);
+        expect(await opened()).toBe(before);
+        const raw = await Bun.file(trace.destination).text();
+        expect(raw).not.toContain(privateValue);
+        expect(raw).not.toContain(missing);
+        const report = JSON.parse(raw);
+        expect(report.backend.opened).toBe(9);
+        expect(report.listeners).toMatchObject(
+          count === 2
+            ? [
+                { listener: 1, backend: { opened: 5 } },
+                { listener: 2, backend: { opened: 4 } },
+              ]
+            : [{ listener: 1, backend: { opened: 9 } }],
+        );
+        expect(report.rows).toHaveLength(3);
+        const visits = report.rows.map((row: unknown[]) =>
+          Object.fromEntries(report.fields.map((field: string, i: number) => [field, row[i]])),
+        );
+        for (const listener of report.listeners)
+          expect(visits.filter((row: { listener: number }) => row.listener === listener.listener)).toHaveLength(
+            listener.rows,
+          );
+        expect(visits).toContainEqual(expect.objectContaining({ status: 200, grants: { 'reserved/entry': 1 } }));
+        expect(visits).toContainEqual(
+          expect.objectContaining({
+            kind: 'birth',
+            status: 401,
+            grants: { 'bearer/entry': 1 },
+            refusals: {},
+            rejection: null,
+            command: expect.objectContaining({ phases_ms: expect.any(Object) }),
+          }),
+        );
+        const detail = visits.find((row: { kind: string }) => row.kind === 'detail');
+        expect(detail.calls).toBeGreaterThan(0);
+        expect(detail.grants['normal/entry']).toBeGreaterThan(0);
+        expect(detail.data).toBeGreaterThan(0);
+        expect(detail.backends.length).toBeGreaterThan(0);
+        for (const session of detail.backends) {
+          expect(session).toBeGreaterThan(0);
+          expect(session).toBeLessThanOrEqual(9);
+          expect(((session - 1) % count) + 1).toBe(detail.listener);
+        }
+        const { combineCosts } = await import(costHost.href);
+        const partial = join(scratch, 'partial.json');
+        writeFileSync(trace.prefix + '.' + detail.listener, '');
+        await expect(combineCosts(trace.prefix, count, partial)).rejects.toThrow('Incomplete listener costs');
+        expect(await Bun.file(partial).exists()).toBe(false);
+        rmSync(trace.prefix + '.1.json');
+        await expect(combineCosts(trace.prefix, count, partial)).rejects.toThrow();
+        expect(await Bun.file(partial).exists()).toBe(false);
+      } finally {
+        if (cli && cli.exitCode === null) await stopListener(cli);
+        await observer.end();
+        rmSync(scratch, { recursive: true, force: true });
+      }
+    },
+    130_000,
+  );
