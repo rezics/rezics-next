@@ -70,10 +70,22 @@ function subjectChanged(event: Envelope['events'][number]): boolean {
 // Only this parsed batch can offer custody to its own scheduled writer.
 // A copied observation, adapter or direct invocation retains positioned admission.
 // PostgreSQL independently confirms the exact pending slots in both transactions.
-const issuedBirths = new WeakMap<SubjectBirthObservation, SearchWriterGuard>();
+const issuedBirths = new WeakMap<
+  SubjectBirthObservation,
+  { writer: SearchWriterGuard; partition: number; id: string; obligation: bigint }
+>();
 
-export function claimSubjectBirth(writer: SearchWriterGuard, observation?: SubjectBirthObservation) {
-  if (!observation || issuedBirths.get(observation) !== writer) return undefined;
+export function claimSubjectBirth(
+  writer: SearchWriterGuard,
+  partition: number,
+  id: string,
+  obligation: bigint,
+  observation?: SubjectBirthObservation,
+) {
+  if (!observation) return undefined;
+  const grant = issuedBirths.get(observation);
+  if (grant?.writer !== writer || grant.partition !== partition || grant.id !== id || grant.obligation !== obligation)
+    return undefined;
   issuedBirths.delete(observation);
   return observation;
 }
@@ -87,6 +99,12 @@ function subjectBirth(event: Envelope['events'][number]): boolean {
   );
 }
 
+function birthReceipt({ events }: Envelope): boolean {
+  if (events.length !== 1) return false;
+  const { type } = events[0]!;
+  return type === SEARCH_IDENTITY_WRITER_CHANGED || type === LINKS_PROJECTED || type === SUBJECT_PAGE_WORK_COMMITTED;
+}
+
 // A backlog can combine independent originals into a bulk repair. Isolate
 // them only when the *entire* read is distinct births and known inert work.
 // Keep every edit, erasure, mixed owner and repeated key on the full path.
@@ -97,13 +115,7 @@ function birthPrefix(envelopes: readonly Envelope[], owner: 'subject' | 'discove
   for (const [index, envelope] of envelopes.entries()) {
     const [birth, ...rest] = envelope.events;
     if (!birth) return envelopes.length;
-    if (
-      !rest.length &&
-      (birth.type === SEARCH_IDENTITY_WRITER_CHANGED ||
-        birth.type === LINKS_PROJECTED ||
-        birth.type === SUBJECT_PAGE_WORK_COMMITTED)
-    )
-      continue;
+    if (birthReceipt(envelope)) continue;
     const id = birth.subject;
     if (
       !id ||
@@ -125,18 +137,9 @@ function birthPrefix(envelopes: readonly Envelope[], owner: 'subject' | 'discove
   if (first < 0) return envelopes.length;
   // Subject's native reservation checks checkpoint = origin - 1. A
   // maintenance prefix must commit before the birth may even be nominated.
-  if (owner === 'subject') {
-    // A writer marker following one original can be its own interrupted
-    // enrollment. Recovery must retain the whole captured obligation and
-    // the original maintenance look-ahead budget.
-    if (
-      !first &&
-      second < 0 &&
-      envelopes.slice(1).some(({ events }) => events[0]!.type === SEARCH_IDENTITY_WRITER_CHANGED)
-    )
-      return envelopes.length;
-    return first || 1;
-  }
+  if (owner === 'subject' && first > 0) return first;
+  // Keep trailing receipts with their original. Recovery needs the full
+  // captured floor and its normal maintenance look-ahead after applying.
   return second < 0 ? envelopes.length : second;
 }
 
@@ -245,8 +248,10 @@ export function createSubjectIndexer(options: {
             ) {
               const first = envelopes[0]!;
               const [birth] = first.events;
+              // Custody observes one birth. The Source must still cover
+              // the last receipt, including an interrupted writer's marker.
               const singleton =
-                envelopes.length === 1 &&
+                envelopes.every((entry, n) => !n || birthReceipt(entry)) &&
                 first.partition === partition &&
                 first.events.length <= 16 &&
                 birth?.subject === id &&
@@ -263,7 +268,7 @@ export function createSubjectIndexer(options: {
                 position: String(first.position),
                 ids: Object.freeze(first.events.map((event) => event.id)),
               });
-              issuedBirths.set(observation, options.writer);
+              issuedBirths.set(observation, { writer: options.writer, partition, id, obligation });
               try {
                 await options.writer.writeBornSubject(partition, id, obligation, observation);
               } finally {

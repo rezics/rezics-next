@@ -3351,7 +3351,7 @@ export function createSearchWriterGuard(options: {
         return guard.write(partition, [id], obligation);
       const source = admitBookIndexSource(partition, id);
       try {
-        await guard.write(partition, [id], obligation, undefined, source, claimSubjectBirth(guard, observation));
+        await guard.write(partition, [id], obligation, undefined, source, observation);
       } finally {
         source.skip();
       }
@@ -3369,6 +3369,7 @@ export function createSearchWriterGuard(options: {
       const ids = keys(partition, input);
       const relay = options.recoverRelayEnrollment === true && !renewal;
       const born = bookSource !== undefined && relay && ids.length === 1;
+      const observed = born ? claimSubjectBirth(guard, partition, ids[0]!, obligation, observation) : undefined;
       // No writer is enrolled and no PostgreSQL session is held during this physical lookup.
       const { incarnation, writeAlias } = await (relay
         ? awaitRelayTransport(options.pool, born ? readBirthAllocation : readAllocation)
@@ -3433,7 +3434,7 @@ export function createSearchWriterGuard(options: {
               alias: writeAlias,
               original: ids[0]!,
               token,
-              ...(observation?.position === String(obligation) && { observation }),
+              ...(observed && { observation: observed }),
             })
           : undefined;
       const enrollment =

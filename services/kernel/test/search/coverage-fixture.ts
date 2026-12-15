@@ -61,7 +61,9 @@ export function createSubjectRelayFixture() {
         Object.fromEntries(
           ['new-account', 'member', 'trusted', 'service'].map((kind) => [
             kind,
-            { write: { maximum: 100, seconds: 60 } },
+            // The native shutdown and recovery matrix issues more than
+            // 100 setup commands when all cases finish within one minute.
+            { write: { maximum: 200, seconds: 60 } },
           ]),
         ),
       ),
