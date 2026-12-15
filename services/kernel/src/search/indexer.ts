@@ -191,7 +191,7 @@ export function createSubjectIndexer(options: {
   aroundApply?: SubjectApplyGuard;
   /** Trusted native runner composition; independent of aroundApply/privacy repair. */
   writer?: SearchWriterGuard;
-  wakeCatalogue?: (index: string) => void;
+  wakeCatalogue?: (index: string) => void | Promise<void>;
   envelopes?: number;
 }): Relay {
   const intake =
@@ -292,8 +292,10 @@ export function createSubjectIndexer(options: {
                   (data.visibility === 'hidden' || data.visibility === 'taken_down'),
               ),
             )
-          )
-            options.wakeCatalogue(options.index);
+          ) {
+            const notice = options.wakeCatalogue(options.index);
+            if (notice) await notice;
+          }
         },
       });
     },

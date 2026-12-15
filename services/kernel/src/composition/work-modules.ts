@@ -124,6 +124,7 @@ export function createKernelWorkModules(
   realmConsent?: CurrentConsentReader,
   buyerPaymentMethods?: TestStripePaymentProfilesConfig,
   separateRelations?: Parameters<typeof createSemanticWorkModule>[3],
+  subjectExecutor?: Parameters<typeof createSearchWorkModule>[5],
 ): readonly WorkModule[] {
   composeRatingDependencies();
   installIdentityRatingRepairProducer();
@@ -139,6 +140,7 @@ export function createKernelWorkModules(
     composeCreditSearch,
     composeNativePorts,
     composeNativeAccess,
+    subjectExecutor,
   );
   const semanticWorkModule = createSemanticWorkModule(
     composeSemantic,
