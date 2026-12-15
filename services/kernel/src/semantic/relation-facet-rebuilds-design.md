@@ -34,7 +34,7 @@ are canonical routable UUID strings, routes are integers 0..65535, revisions bel
 | `com.rezics.semantic.facet_rebuild.completed.v1`  | `{route, source, external_id, field_group, securityRevision, after}`                                         | no subject; tuple home                                     |
 | `com.rezics.semantic.facet_dependency.applied.v1` | `{route, source, external_id, field_group, subject, candidate, revision, security_revision}`                 | no subject; tuple home                                     |
 | `com.rezics.semantic.facet_rebuild.checked.v1`    | `{cause, subject}`                                                                                           | no subject; source anchor partition; internal no-op result |
-| `com.rezics.subject.relation_facet_changed.v1`    | `{route, source, external_id, field_group, securityRevision, cause}`                                         | affected SOURCE UUID; source anchor partition              |
+| `com.rezics.subject.relation_facet_changed.v1`    | `{phase, generation}`                                                                                        | affected SOURCE UUID at the source anchor partition        |
 
 Here `route` always means tuple route; derive the source route from `subject`, never overload tuple route. `after` is
 null or the fixed-length cursor `[sourceRoute, subject, candidate]`. `plan` is a deterministic UUID derived from the
@@ -98,9 +98,12 @@ placement checking. Never join tuple state to remote source tables in SQL.
   `(source subject,candidate,source revision,security revision)` for late registration; stores a bounded immutable
   plan (at most pageSize dependencies plus one lookahead), next cursor and completion flag. Uniqueness includes page
   size/config generation, fixed for an active fence run. Do not change page size mid-run; new runs use new settings.
-- `semantic.facet_rebuild_request`: SOURCE `(route,subject_id,cause)` primary key, fence revision. Exact
-  insert/return-existing coalesces accepted requests across candidates/pages. The row and additive subject event commit
-  together through `runCommand`. A skipped check commits an internal `checked` event with a receipt keyed by cause,
+- `semantic.facet_rebuild_request` keeps the source `(route,subject_id,cause)` primary key, fence revision
+  and requested source generation. Exact insert or return-existing coalesces accepted requests across candidates
+  and pages. Do not forward tuple identity, cause or the fence revision to Search. The
+  [source generation contract](relation-facets-design.md) owns the positive decimal generation and
+  `requested` and `published` notices. Commit the row, dirty job and any first request notice together
+  through `runCommand`. A skipped check commits an internal `checked` event with a receipt keyed by cause,
   candidate/version set and checked subject generation; it MUST NOT reserve the cause in the request table. Another
   live candidate on a later page may still justify that source's rebuild. Only positive requests coalesce by cause.
 - `semantic.facet_relay_receipt`: primary key `(route,kind,work_key)`, bounded saved result. `work_key` is SHA-256
@@ -208,8 +211,10 @@ These are required implementation schemas, not extra behavior tests of relation 
 ## Search trace and implementation work
 
 `search/indexer.ts:createSubjectIndexer` accepts every `com.rezics.subject.*` event with a subject, rejects foreign
-anchors via `subjectPartition`, and deduplicates source UUIDs per batch. The new additive event therefore calls the
-existing source snapshot once per distinct source. The source command advances the ordinary partition outbox position; it does not fabricate a semantic revision. Keep its external-version snapshot behavior, `documentActions`,
+anchors via `subjectPartition`, and deduplicates source UUIDs per batch. The [registered notice](events.ts)
+and [receiver tests](../../test/search/relation-facet-events.test.ts) cover this boundary. The proposed
+rebuild producer still needs independent proof. A source notice advances the ordinary partition position
+without fabricating a semantic revision. Keep the external-version snapshot behavior, `documentActions`,
 bulk `refresh=wait_for` and checkpoint-after-bulk ordering unchanged. Target documents receive no event from this path.
 No callback into Search internals and no edit to `search-source.ts` is needed for this work.
 

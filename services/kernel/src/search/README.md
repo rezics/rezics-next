@@ -3148,6 +3148,28 @@ The writer checks the copy high water and retains the exact pending intent in on
 that custody. A refused statement returns the existing position, revision and deletion or settlement state
 for the normal replay decision. A settled replay still needs the identical visible winner.
 
+### Creation in a shared log
+
+The [scheduled indexer](indexer.ts) can split a validated batch of
+distinct creations from the same home. Each original must have its own
+created event first. Only its Link and Page dependency changes may share
+that envelope. Known single-event writer, projected Link and Page work
+receipts are inert here. An edit, repeated original, foreign home, erasure,
+unrecognized payload or mixed work keeps the full ordinary path.
+
+Subject commits a leading receipt interval first. It must observe the exact
+birth immediately after its own checkpoint. Trailing receipts stay with
+that birth through the next boundary, including on interrupted enrollment.
+Admission binds a one-use observation to the writer, home, original and
+last required position. The database rechecks the pending birth slots.
+Source must cover the **end** of the interval even when the reservation
+belongs to its first envelope. Discovery can include leading receipts with
+the first creation. Neither consumer advances through another original
+on that grant. The [native tests](../../test/search/subject-guard-drain.test.ts)
+check two originals behind a marker and independent recovery after dispatch.
+
+### Scheduled Book dispatch
+
 The scheduled relay can nominate one original Book per home for a common physical dispatch.
 A maintenance position in the same captured batch does not require another Book. A second
 changed Subject, credit fanout, another owner, repair or a separate generation uses its own

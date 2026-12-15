@@ -42,6 +42,21 @@ compares each original checkpoint and current active epoch under lock. A racing 
 can win any subset. No new cursor, coverage inferred from time or process-local success
 survives a restart.
 
+For an affected home a [validated page](validated-log.ts) can feed the
+first individual grant synchronously. It must reach the observed head.
+Only an owner without a pending probe or page receiver can offer this read.
+The pool, consumer, intake, partition, grant and batch limit must agree.
+The offer disappears as soon as the first call returns a promise. A queued
+grant, a failed page, a diagnostic that needs raw rows or a different
+consumer starts its own read. No shared page grants writer custody.
+
+The [log reader](log.ts) permits an owner to choose a nonempty contiguous
+prefix after validating the entire captured batch. A known invalid suffix
+or a raw observation disables this cut. Only the selected interval can be
+applied and compared. Remaining work reopens from the committed checkpoint.
+The [Search owner](../search/README.md#creation-in-a-shared-log) describes
+which notifications may travel with a new original.
+
 When a home starts an independent native read and an engine request, keep
 the grant until the native read releases its checkout. Yield the grant for
 any remaining engine wait and resume before consulting either result. Drain
@@ -49,6 +64,9 @@ both branches on failure. A Source reader collecting peers can also yield
 while its invitation is open. It retains ordinary home admission so a full
 set of waiting followers cannot prevent the reader from returning to SQL.
 Only dispatched visibility work can also give up ordinary admission.
+The schedule observer labels an unfinished external input as `inputs`.
+If analysis finishes first there is no such pause. Verify the sequence
+of grants through shutdown, including the final reentry after dispatch.
 
 Each scheduler visit offers at most eight pages per participating consumer, starting
 with four ready homes. Keep the ordered remainder of the native scan, at most 4,096
