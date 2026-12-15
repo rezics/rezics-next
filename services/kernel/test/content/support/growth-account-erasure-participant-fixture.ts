@@ -25,6 +25,7 @@ import { bootstrapRelease } from '../../../src/semantic/definitions.ts';
 import { createWorkClient, type WorkClient } from '../../../src/work/client.ts';
 import { composeWork } from '../../../src/work/registry.ts';
 import { accountDeletionRuntime, deletePersona, drainEffects } from '../../support/account-deletion.ts';
+import { growthWorkflowClient } from '../../support/growth-capture.ts';
 import { checkGrowth, assertGrowthAccessPaths, openGrowthDatabase, seed } from '../../support/growth.ts';
 import { createNativeContentSystem } from './native-system.ts';
 import { installRealmMember, provisionNativeDiscussionPlace } from './native-board-host.ts';
@@ -362,6 +363,7 @@ async function worker() {
   // Polling belongs to the observer, not to the registered executor's cost.
   // Its administrative pool never substitutes a workflow result or effect.
   const observer = await createWorkClient(db.url, db.admin);
+  const measured = growthWorkflowClient(client);
   const enqueue = client.enqueue.bind(client);
   const enqueueInTransaction = client.enqueueInTransaction.bind(client);
   const held = new Set<string>();
@@ -399,7 +401,10 @@ async function worker() {
   client.enqueue = <T extends (...args: any[]) => Promise<any>>(
     options: Parameters<WorkClient['enqueue']>[0],
     ...args: Parameters<T>
-  ) => enqueue<T>(select(options), ...args);
+  ) =>
+    options.workflowName === 'content.erasePostRevisions' && options.queueName === 'governance'
+      ? measured.enqueue<T>(options, ...args)
+      : enqueue<T>(select(options), ...args);
   client.enqueueInTransaction = <T extends (...args: any[]) => Promise<any>>(
     tx: Parameters<WorkClient['enqueueInTransaction']>[0],
     options: Parameters<WorkClient['enqueueInTransaction']>[1],
@@ -495,17 +500,14 @@ async function worker() {
   }
   const workflowId = (item: Selected, phase: string, step: number) =>
     `content-account-erasure:${item.person.accountId}:${phase}:${step}`;
-  async function release(id: string) {
+  async function release(id: string, name: typeof RUN | typeof RETENTION) {
     assert(held.has(id), 'Registered continuation missing');
-    const workflow = await observer.getWorkflow(id);
-    assert.equal(workflow?.queueName, 'governance');
-    assert.equal(workflow?.status, 'DELAYED');
-    await client.setWorkflowDelay(id, { delayUntilEpochMS: Date.now() });
+    await measured.release(id, name, 'governance');
   }
   async function selectedStep(item: Selected, phase: string, step: number, delayed = false) {
     const id = workflowId(item, phase, step);
     if (phase === 'close') assert(transferred.has(item.person.accountId), 'Missing native tombstone transfer');
-    await release(id);
+    await release(id, RUN);
     const handle = observer.retrieveWorkflow(id);
     await handle.getResult();
     const steps = (await observer.listWorkflowSteps(id)) ?? [];
@@ -834,7 +836,7 @@ async function worker() {
     } else if (stage.name === 'registered-collection-settlement') {
       await fetch(`${endpoint}/fixture/release?id=${item.mediaId}`, { method: 'POST' });
       const id = `growth-collection:${item.person.accountId}`;
-      const handle = await enqueue(
+      const handle = await measured.enqueue(
         { workflowName: 'content.collect.partition', queueName: 'maintenance', workflowID: id },
         partitionOf(home(item.mediaId!)),
       );
@@ -896,7 +898,7 @@ async function worker() {
         datacontenttype: 'application/json',
       };
       const id = `growth-replay:${item.person.accountId}`;
-      const handle = await enqueue(
+      const handle = await measured.enqueue(
         {
           workflowName: 'effect',
           queueName: 'effects',
@@ -924,7 +926,7 @@ async function worker() {
       now = new Date(Date.parse(item.dueAt!) + 1);
       const id = `content-account-erasure:${item.person.accountId}:retention:${item.dueAt}`;
       assert((requestedDelays.get(id) ?? 0) > 0);
-      await release(id);
+      await release(id, RETENTION);
       await observer.retrieveWorkflow(id).getResult();
       const steps = (await observer.listWorkflowSteps(id))!;
       assert.equal(steps.filter((entry) => entry.name === 'content.account-erasure.retention-page').length, 1);
