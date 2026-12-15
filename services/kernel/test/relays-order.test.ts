@@ -179,6 +179,59 @@ test('page intake skips locked and raced checkpoints and never advances beyond i
   }
 });
 
+test('uncommitted checkpoint enrollment leaves peer checkpoints and individual dispatch live', async () => {
+  const consumer = await consumerAtHead();
+  const [blocked, passive, missing, affected] = [3436, 3437, 3438, 3439] as const;
+  await admin.query('DELETE FROM core.consumer_checkpoint WHERE consumer=$1 AND partition_no=ANY($2::integer[])', [
+    consumer,
+    [blocked, missing],
+  ]);
+  const through = new Map<number, string>();
+  for (const home of [blocked, passive, missing, affected]) through.set(home, String(await append(home)));
+  const caughtUp = async (home: number) => (await checkpoint(consumer, home)) === through.get(home);
+  const applied: number[] = [];
+  let busy = false;
+  const relay: Relay = {
+    consumer,
+    projectionPage: { unaffected: (envelopes) => envelopes[0]!.partition === passive },
+    async run(partition) {
+      const result = await projectBatch(pool, {
+        consumer,
+        partition,
+        async apply() {
+          applied.push(partition);
+        },
+      });
+      if (partition === blocked && result.status === 'busy') busy = true;
+      return result;
+    },
+  };
+  const held = await admin.connect();
+  let runner: ReturnType<typeof startRelays> | undefined;
+  try {
+    try {
+      await held.query('BEGIN');
+      await held.query('INSERT INTO core.consumer_checkpoint (partition_no, consumer) VALUES ($1, $2)', [
+        blocked,
+        consumer,
+      ]);
+      // The oldest home must release the only grant while its competing insert is still invisible.
+      runner = startRelays(pool, [relay], { concurrency: 1, intervalMs: 15 });
+      await until(async () => busy && (await caughtUp(missing)) && (await caughtUp(affected)), 3_000);
+      expect(await caughtUp(passive)).toBe(true);
+      expect(await checkpoint(consumer, blocked)).toBeUndefined();
+      expect(applied).toEqual([missing, affected]);
+    } finally {
+      await held.query('ROLLBACK');
+      held.release();
+    }
+    await until(() => caughtUp(blocked), 3_000);
+    expect(applied).toEqual([missing, affected, blocked]);
+  } finally {
+    await runner?.stop();
+  }
+}, 10_000);
+
 test('receiver loss preserves the source cut and partial replay advances only accepted homes', async () => {
   const consumer = await consumerAtHead();
   const homes: { partition_no: number; position: bigint }[] = [];

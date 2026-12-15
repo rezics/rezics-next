@@ -1,5 +1,6 @@
 import readProjectionSuffix from './read-projection-suffix.sql';
 import type { Pool, PoolClient } from 'pg';
+import { isPostgresServerError } from '../database/bounded-read-lifetime.ts';
 import { MAX_COMMAND_EVENTS } from '../command/command.ts';
 import { takeOpening } from './change-page.ts';
 import { parseRows, type LogRow, type Envelope, type StopReason } from './validated-log.ts';
@@ -313,6 +314,17 @@ export function createProjectionIntake(pool: Pool, consumer: string): RelayIntak
   };
 }
 
+// Enroll in autocommit so the lock timeout ends before any read or apply.
+async function enrollCheckpoint(client: PoolClient, key: { partition_no: number; consumer: string }) {
+  try {
+    await ensureCheckpoint.run(client, key);
+    return true;
+  } catch (error) {
+    if (isPostgresServerError(error) && error.code === '55P03') return false;
+    throw error;
+  }
+}
+
 async function readCheckpointLog(client: PoolClient, consumer: string, partition: number, limit: number) {
   const key = { partition_no: partition, consumer };
   const params = { ...key, envelopes: limit };
@@ -321,7 +333,7 @@ async function readCheckpointLog(client: PoolClient, consumer: string, partition
   if (rows.length === 0) {
     // A competing insert can commit after the first statement's snapshot.
     // Enroll if needed, then observe its committed position or a still-locked row.
-    await ensureCheckpoint.run(client, key);
+    if (!(await enrollCheckpoint(client, key))) return;
     rows = await readLog.run(reader, params);
   }
   return captureCheckpointLog(rows, partition);
@@ -402,7 +414,8 @@ export async function readBatch(
 ): Promise<BatchResult> {
   return withConnection(pool, async (client) => {
     const limit = validateOptions(options);
-    await ensureCheckpoint.run(client, { partition_no: options.partition, consumer: options.consumer });
+    if (!(await enrollCheckpoint(client, { partition_no: options.partition, consumer: options.consumer })))
+      return { status: 'busy' };
     await client.query('BEGIN ISOLATION LEVEL READ COMMITTED');
     try {
       const rows = await readLog.run(client, {
