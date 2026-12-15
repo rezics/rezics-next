@@ -1,7 +1,13 @@
-WITH input AS MATERIALIZED (
-  SELECT * FROM unnest(:partitions::integer[], :consumers::text[], :expected_epochs::integer[],
-    :expected_positions::bigint[], :next_epochs::integer[], :next_positions::bigint[],
-    :maintenance_events::text[], :maintenance_limits::integer[])
+-- A scheduler turn is a single home with a small, variable roster of
+-- independently held consumers. Keep that roster one input to the plan.
+WITH roster AS MATERIALIZED (
+  SELECT :partitions::integer[] AS homes, :consumers::text[] AS owners,
+    :expected_epochs::integer[] AS prior_epoch, :expected_positions::bigint[] AS prior_position,
+    :next_epochs::integer[] AS advance_epoch, :next_positions::bigint[] AS advance_position,
+    :maintenance_events::text[] AS markers, :maintenance_limits::integer[] AS bounds
+), input AS MATERIALIZED (
+  SELECT requested.* FROM roster CROSS JOIN LATERAL
+    unnest(homes, owners, prior_epoch, prior_position, advance_epoch, advance_position, markers, bounds)
     AS requested(partition_no, consumer, expected_epoch, expected_position, next_epoch, next_position,
       maintenance_event, maintenance_limit)
 ), locked AS MATERIALIZED (

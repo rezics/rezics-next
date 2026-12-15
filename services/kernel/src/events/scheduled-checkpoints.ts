@@ -28,7 +28,7 @@ function compareCheckpoints(client: PoolClient, inputs: readonly Checkpoint[]) {
       next_position: only.next.position,
     });
   }
-  const writer = preparedStatementClient(client, advance['~standard'].query.text, 'events_scheduled_checkpoint_v1');
+  const writer = preparedStatementClient(client, advance['~standard'].query.text, 'events_scheduled_checkpoint_v2');
   return advance.run(writer, {
     partitions: inputs.map((item) => item.partition),
     consumers: inputs.map((item) => item.consumer),
