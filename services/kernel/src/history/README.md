@@ -128,8 +128,11 @@ The original Account command and its later `access.agent-identity.recover` comma
 original finite `core.agent_identity_inventory` still describes only its 2..3 actual serializers and its SDK
 obligation stays independent. Recovery never fills a missing original cut or asserts the old SDK enqueue seam.
 
-`declareAgentIdentityInventory` dispatches recovery declarations to a private writer that inserts one
-`core.agent_identity_recovery_inventory` row under the original source key. It binds the immutable source digest,
+Recovery registers the original and guards its accounts before serialization. The command fence advances
+the home and writes the receipt and outbox together. On the first real receipt association,
+`declareAgentIdentityInventory` requires that exact new home position and the receipt written by this
+transaction. It inserts one `core.agent_identity_recovery_inventory` row under the original source key.
+The row binds the immutable source digest,
 recovery partition/epoch/position/transaction/receipt codec, request digest, current owner epoch and restore domain.
 The expected receipt and single account-updated event are captured before serialization by
 `captureAgentIdentityInventory`; actual serialized rows are associated by `recordCommandHistory`; the executor

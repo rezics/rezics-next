@@ -76,7 +76,9 @@ export async function declareAgentIdentitySource(
     }),
   );
   await guardHistoryAccounts(tx, command.partition, accounts);
-  await declareAgentIdentityInventory(tx, original, accounts);
+  // Recovery also needs the actual persisted request digest. Only the
+  // command fence can supply it, once the response has been serialized.
+  if (original.writerKind !== 'recovery') await declareAgentIdentityInventory(tx, original, accounts);
 }
 
 export function commandAgentIdentitySource(tx: CommandTransaction): Declaration | undefined {
@@ -124,6 +126,7 @@ export async function recordAgentIdentityCopy(
       token !== receipt.storageKey
     )
       throw new TypeError('Identity copy requires its actual original receipt codec');
+    if (original.writerKind === 'recovery') await declareAgentIdentityInventory(tx, original, declared.accounts);
   } else if (locator.position !== position) throw new TypeError('Identity copy requires its actual outbox position');
   const inserted = await tx.query(
     `INSERT INTO core.agent_identity_history_copy

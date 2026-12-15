@@ -392,7 +392,7 @@ BEGIN
      RAISE EXCEPTION 'Recovery identity inventory requires its actual command receipt' USING ERRCODE='23514'; END IF;
    PERFORM 1 FROM core.partition p JOIN core.history_family_domain d ON d.singleton
      WHERE p.partition_no=NEW.partition_no AND p.write_state='active' AND p.epoch=NEW.recovery_epoch
-       AND p.position=NEW.recovery_position-1 AND d.generation=NEW.domain_generation FOR SHARE OF p,d;
+       AND p.position=NEW.recovery_position AND d.generation=NEW.domain_generation FOR SHARE OF p,d;
    IF NOT FOUND THEN RAISE EXCEPTION 'Recovery identity inventory home unavailable' USING ERRCODE='23514'; END IF;
    RETURN NEW;
  END IF;
@@ -2079,7 +2079,7 @@ CREATE FUNCTION core.validate_agent_identity_recovery_inventory() RETURNS trigge
     AS $$
 DECLARE i core.agent_identity_recovery_inventory; a access.agent_identity_recovery; r core.receipt;
  expected_receipt bytea; expected_event bytea; c core.agent_identity_history_copy; n integer:=0;
- actual_accounts jsonb; role_count integer; event_count integer;
+ actual_accounts jsonb; role_count integer;
 BEGIN
  SELECT * INTO STRICT i FROM core.agent_identity_recovery_inventory WHERE partition_no=NEW.partition_no
    AND source_route=NEW.source_route AND source_account_id=NEW.source_account_id

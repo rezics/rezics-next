@@ -72,6 +72,29 @@ export type IdentityAdmissionSource = Readonly<{
   /** Captured only for terminal detachment, retained with its immutable generation basis. */
   remainder_terminal?: string | null;
 }>;
+
+/** The accepted claim and a recovered original must carry the same closed
+ * projection. A group's live closure, pending epoch and cleanup state are
+ * independent of this receipt. */
+export function identityAdmissionSource(s: IdentityAdmissionSource): IdentityAdmissionSource {
+  return {
+    input_original: s.input_original,
+    source_route: s.source_route,
+    source_revision: s.source_revision,
+    source_transaction_id: s.source_transaction_id,
+    source_owner_epoch: s.source_owner_epoch,
+    partition_no: s.partition_no,
+    terminal: s.terminal,
+    generation: s.generation,
+    version: s.version,
+    observed_count: s.observed_count,
+    owner_epoch: s.owner_epoch,
+    ready: s.ready,
+    pending_job: s.pending_job,
+    remainder_terminal: s.remainder_terminal ?? null,
+  };
+}
+
 export type IdentityBindingData = Readonly<{
   partition: number;
   key: string;

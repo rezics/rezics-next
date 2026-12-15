@@ -14,6 +14,7 @@ import custodyPrepare from './identity-epoch-admission-custody-prepare.sql';
 import { IDENTITY_EPOCH_PROGRESS } from './events.ts';
 import {
   createIdentityBindingOperations,
+  identityAdmissionSource,
   identityBindingAccountRoles,
   identityBindingData,
   identityBindingDigest,
@@ -194,7 +195,8 @@ export function createIdentityAdmissionOperations(
         if (!owner || owner.writeState !== 'active') throw unavailable();
         const groups = (
           await tx.query(
-            `SELECT * FROM semantic.identity_epoch_group WHERE partition_no=$1 AND terminal=ANY($2::uuid[])`,
+            `SELECT partition_no,terminal,generation,version,observed_count,owner_epoch,ready,pending_job,closure_state
+             FROM semantic.identity_epoch_group WHERE partition_no=$1 AND terminal=ANY($2::uuid[])`,
             [home, local.map((p) => p.control_group)],
           )
         ).rows.filter((g) => g.owner_epoch === owner.epoch);
@@ -245,14 +247,16 @@ export function createIdentityAdmissionOperations(
           });
           if (!ready) throw unavailable();
         }
-        result.push({
-          ...group,
-          input_original: point.original,
-          source_route: point.route,
-          source_revision: point.source_revision,
-          source_transaction_id: point.recorded_transaction_id,
-          source_owner_epoch: point.source_owner_epoch,
-        });
+        result.push(
+          identityAdmissionSource({
+            ...group,
+            input_original: point.original,
+            source_route: point.route,
+            source_revision: point.source_revision,
+            source_transaction_id: point.recorded_transaction_id,
+            source_owner_epoch: point.source_owner_epoch,
+          }),
+        );
       }
     }
     return result.sort((a, b) => a.input_original.localeCompare(b.input_original));

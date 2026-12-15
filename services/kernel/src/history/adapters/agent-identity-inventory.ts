@@ -99,7 +99,7 @@ function params(key: AgentIdentitySourceKey): [number, number, string, string, s
   return [partitionOf(key.route), key.route, key.accountId, key.direction, key.receiptId];
 }
 
-/** Only the original native writer issues this binding, before any nested serializer. */
+/** The native writer binds its own cut. Recovery binds at the first post-fence receipt. */
 export async function declareAgentIdentityInventory(
   tx: CommandTransaction,
   original: ReturnType<typeof originalAccountIdentitySource>,
@@ -196,7 +196,7 @@ async function declareAgentIdentityRecoveryInventory(
        AND r.command_kind=$10 AND r.idempotency_key=$13 AND r.transaction_id=$9
        AND r.epoch=$7 AND r.position=$8 AND r.payload_state='present'
        AND r.xmin::text=pg_current_xact_id()::text
-     WHERE p.partition_no=$1 AND p.write_state='active' AND p.epoch=$7 AND p.position=$8-1 AND d.singleton`,
+     WHERE p.partition_no=$1 AND p.write_state='active' AND p.epoch=$7 AND p.position=$8 AND d.singleton`,
     [
       ...params(original.key),
       original.digest,

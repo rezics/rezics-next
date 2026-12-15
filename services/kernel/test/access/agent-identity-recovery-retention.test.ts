@@ -18,10 +18,15 @@ import { identityEpochStore } from '../../src/semantic/identity-epoch-store.ts';
 import { ensureAccountAgent } from '../../src/semantic/account-agents.ts';
 import { createRealAccess } from '../semantic/real-access.ts';
 import { epochFixture, type EpochFixture } from '../semantic/support/identity-epoch.ts';
+import { expectIdentityDiscovery } from './support/identity-discovery.ts';
+import { installIdentityEpochBootstrap } from '../../src/semantic/identity-epoch-bootstrap-install.ts';
+import { configureTestReceiptKeys } from '../support/receipt-keys.ts';
 
 let fixture: EpochFixture;
 beforeAll(async () => {
   fixture = await epochFixture();
+  configureTestReceiptKeys(fixture.pool);
+  expect((await installIdentityEpochBootstrap(fixture.pool)).mode).toBe('absence');
 });
 afterAll(async () => {
   await fixture?.close();
@@ -72,16 +77,40 @@ test('missing-source recovery seals its exact receipt and account-updated cut wi
   const selection = { account: accounts.owner, direction: identityReceipt.kind, receipt };
   const accepted = await readOriginalAccountAgentIdentity(fixture.pool, selection);
   expect(accepted?.input).toEqual(original.input);
+  expect(accepted?.claim.sources).toHaveLength(2);
+  for (const source of accepted!.claim.sources) {
+    expect(source.remainder_terminal).toBeNull();
+    expect(source).not.toHaveProperty('closure_incarnation');
+    expect(source).not.toHaveProperty('pending_epoch');
+  }
   const restore = await fixture.pool.connect();
   try {
     await restore.query('BEGIN');
-    await restore.query("SET LOCAL session_replication_role='replica'");
-    await restore.query(
+    // Restore an image missing the original and its exact inventory. Keep
+    // the accepted Semantic receipt. Only this discarded database and
+    // transaction can see the loss before the guard is reinstated.
+    await restore.query('SET LOCAL session_replication_role = replica');
+    const inventory = await restore.query(
+      `DELETE FROM core.agent_identity_inventory
+       WHERE partition_no=$1 AND source_route=$2 AND source_account_id=$3
+         AND source_direction=$4 AND source_receipt_id=$5`,
+      [partitionOf(route), routeOf(accounts.owner), accounts.owner, identityReceipt.kind, receipt],
+    );
+    expect(inventory.rowCount).toBe(1);
+    await restore.query('ALTER TABLE access.agent_identity_intent DISABLE TRIGGER agent_identity_intent_immutable');
+    const removed = await restore.query(
       `DELETE FROM access.agent_identity_intent
        WHERE route=$1 AND account_id=$2 AND direction=$3 AND receipt_id=$4`,
       [routeOf(accounts.owner), accounts.owner, identityReceipt.kind, receipt],
     );
+    expect(removed.rowCount).toBe(1);
+    await restore.query(
+      'ALTER TABLE access.agent_identity_intent ENABLE ALWAYS TRIGGER agent_identity_intent_immutable',
+    );
     await restore.query('COMMIT');
+  } catch (error) {
+    await restore.query('ROLLBACK');
+    throw error;
   } finally {
     restore.release();
   }
@@ -264,4 +293,10 @@ test('missing-source recovery seals its exact receipt and account-updated cut wi
     ],
   );
   expect(replayCounts.rows[0]).toEqual({ cuts: '1', recovery_copies: '2', events: '1' });
+  const key = [String(route), accounts.owner, identityReceipt.kind, receipt];
+  for (const store of ['agent_identity_intent', 'agent_identity_recovery']) {
+    await expectIdentityDiscovery(fixture.pool, accounts.owner, store, 'account_id', key);
+    await expectIdentityDiscovery(fixture.pool, accounts.owner, store, 'requested_by', key);
+    await expectIdentityDiscovery(fixture.pool, accounts.reviewer, store, 'decided_by', key);
+  }
 });

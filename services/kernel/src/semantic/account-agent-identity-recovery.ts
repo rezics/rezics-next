@@ -14,6 +14,7 @@ import { partitionOf, routeOf } from '../route/route.ts';
 import { deadlineFor, withRequestDeadline } from '../request/deadline.ts';
 import { accountAgentId } from './agents.ts';
 import {
+  identityAdmissionSource,
   identityBindingDigest,
   type IdentityBindingData,
   type IdentityAdmissionSource,
@@ -194,25 +195,18 @@ function decode(row: SourceRow, selection: OriginalAccountAgentIdentitySelection
       !Number.isInteger(s.source_owner_epoch) ||
       s.source_owner_epoch <= 0 ||
       typeof s.ready !== 'boolean' ||
-      s.pending_job !== null
+      s.pending_job !== null ||
+      (s.remainder_terminal !== null &&
+        (nativeIntent.kind === 'merge' ||
+          nativeIntent.original !== s.terminal ||
+          s.remainder_terminal === s.terminal ||
+          !s.remainder_terminal ||
+          routeOf(s.remainder_terminal) === null))
     )
       return null;
-    // Only the existing closed source fields, never extra group columns or personal payloads.
-    sources.push({
-      input_original: s.input_original,
-      source_route: s.source_route,
-      source_revision: s.source_revision,
-      source_transaction_id: s.source_transaction_id,
-      source_owner_epoch: s.source_owner_epoch,
-      partition_no: s.partition_no,
-      terminal: s.terminal,
-      generation: s.generation,
-      version: s.version,
-      observed_count: s.observed_count,
-      owner_epoch: s.owner_epoch,
-      ready: s.ready,
-      pending_job: s.pending_job,
-    });
+    const source = identityAdmissionSource(s);
+    if (normalized(source) !== normalized(s)) return null;
+    sources.push(source);
   }
   return {
     signature: fingerprint(row),
