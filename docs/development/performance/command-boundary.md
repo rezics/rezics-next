@@ -538,6 +538,86 @@ Neither transfer was observed. A new representation needs evidence of a
 larger effect on repeated receiver work or conflicts across the full
 mounted journey, including cold reads and first edits through drain.
 
+## Can History delay separate event associations?
+
+Keep the [current associations](../../../services/kernel/src/history/adapters/record-source-set.ts).
+A disposable C trial at `153d667590618` saved two heap and six B-tree
+records per three-event original. The measured History statement became
+more expensive at both widths. No prototype schema or alternate writer
+remains.
+
+### Reproduce the contrast
+
+Extend the [signed home case](../../../services/kernel/test/semantic/book-create-home.test.ts)
+in a throwaway database. Enable `KERNEL_CHECK_DURABLE_DATABASE=1`,
+`KERNEL_CHECK_STATEMENTS=1` and `KERNEL_CHECK_CAPACITY_BUFFERS=1` for
+the Kernel runner. Use the four-account setup above with 256 MiB of
+buffers, one shared keyword, one quantity and one label. Keep the same
+pipelined command, authorization, original position check, deferred
+constraints, signed receipt and independent commits.
+Alternate twelve warmups across three statements. Issue 64 new Books per
+block, A B C C B A at width one and C B A A B C at width four.
+
+- **A** uses the current scalar writer, including prior association checks.
+- **B** uses direct insertion only for the first, unstaged, ordered
+  installation with a matching sealed Source set in this transaction.
+  Insert the parent from the positive seal check, then all four copies
+  from the inserted parent and the original artifact arrays. Reject
+  conflicts and a short returned count. This isolates changing the SQL
+  from changing the representation.
+- **C** takes the same direct path. Match 2–16 contiguous event locators
+  to the actual new outbox at that home and position. Keep the receipt
+  and event zero with a span equal to the event count. Preserve every
+  account locator and role in all arms. An insert trigger requires a
+  matching event zero for later ordinals and excludes overlap with a
+  folded span. This additional guard ran in A and B too. The first
+  verified transition from building to native snapshot expands each
+  missing ordinal in that transaction, before independent progress.
+
+All 768 creations returned 201 with the expected revision and values.
+Every block checked 64 distinct Subjects with matching receipts, sealed
+three-member sets, erasure deliveries, three outbox events, per-event
+account lookups and the expected physical association count. One replay
+per block returned identical bytes. A signed original rejected a premature
+ordinal insertion. Exercising the inventory update with its sealed native
+metadata produced three exact locators with independent gaps, rolled back
+to one and expanded once on retry. This tested the transition in isolation.
+A full purge and the lifetime expansion rate were unmeasured.
+
+### Price the new plan separately
+
+Use top-level `pg_stat_statements` deltas for the copy insertion alone,
+including planning. Reject reset or eviction across a block. Flush session
+statistics outside timing to read trigger self time separately. It is
+already inside execution. Values are **ms per successful original**,
+including repeated work. Body uses only retry-free 24-call requests.
+
+| Width | Arm | Clean / 128 | Retries | Plan | Execute | Guard | Body | Run CPU |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | A | 128 | 0 | 0.012 | 0.811 | 0.053 | 10.770 | 18.475 |
+| 1 | B | 128 | 0 | 0.138 | 0.741 | 0.045 | 9.913 | 16.802 |
+| 1 | C | 128 | 0 | 0.150 | 0.732 | 0.059 | 10.017 | 16.704 |
+| 4 | A | 82 | 59 | 0.043 | 1.197 | 0.070 | 11.870 | 22.150 |
+| 4 | B | 90 | 54 | 0.212 | 1.195 | 0.089 | 11.771 | 22.128 |
+| 4 | C | 93 | 43 | 0.199 | 1.176 | 0.106 | 13.836 | 22.962 |
+
+Apply the WAL method above to the first width-one block of each arm.
+Copy associations generated 256 heap and 768 B-tree records in both
+A and B, then 128 and 384 in C. Account locators stayed at 256 and 768.
+Those 512 saved records are 3.1% of A's 16,715 selected records.
+Expansion would pay for the missing associations later.
+
+At width one B already captured 0.070 of C's 0.079 ms execution saving.
+Planning added 0.138 ms in C versus A. Even assigning C zero planning
+cost and discounting A's extra guard gives only about 0.04 ms per
+original, or 4 ms of server elapsed per second at 100 births/s. That
+sensitivity holds execution fixed. A different plan could change it.
+The counters do not identify why planning differed. To reconsider,
+compare equivalent arms after warmup with plan counts and actual plans,
+and charge both planning and execution. The width-one run CPU advantage
+did not repeat at width four. One ordered series on a shared host cannot
+attribute retries, scheduling or mixed-load CPU to this layout.
+
 ## Reproduce the hosted cut
 
 Run from this directory with `E` pointing to the private directory of
