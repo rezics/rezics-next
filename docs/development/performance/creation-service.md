@@ -1100,12 +1100,40 @@ were 50.57 and 54.47 ms under 6/4. More admitted writers can increase
 waiting for all of them. These observations require an isolated repeat
 before assigning causality to width.
 
+Repeat the same order on A at `bf7f8ea9c0271` with 60 s windows in
+`bodyRateA`. Hold concurrent transitions at four. All 252,000 mixed
+arrivals ran. The table pools the two observations at each width. Rates
+use scheduled seconds. Times are ms per physical original. Both writer
+connections and listener threads remained matched across samples.
+
+| Outer / inner | Originals | Timely Detail / Search / creation per s | Request | Body | Writer database CPU / runnable wait | Listener CPU / runnable wait |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 4 / 4 | 8,042 | 772.83 / 141.16 / 66.80 | 59.47 | 39.19 | 23.09 / 16.24 | 7.55 / 4.53 |
+| 6 / 4 | 8,538 | 758.74 / 139.50 / 70.89 | 84.04 | 49.46 | 24.27 / 23.23 | 7.46 / 4.47 |
+
+All 16,580 originals reached both physical indexes by 2.234 s. There
+were 16,523 timely durable replies, 17,824 failed requests, 185 late
+responses and zero wrong results. The two outside arms gained 2.00 and
+6.18 timely creations/s against their adjacent controls. The full request
+cost another 24.56 ms including 6.05 ms queued for a body. The additional
+10.28 body ms split into 2.52 due to attempts and 7.75 due to their mean
+duration. The database spent 1.18 more CPU ms and waited 6.98 more ms
+for CPU per original across the request. This is consistent with queueing
+amplification. Only the request-wide backend clocks were sampled, so it
+would be wrong to attribute all those waits to the body. Arm three also
+had 43.27% of WAL in full-page images. The other pair had less than 1%
+in each arm and still showed longer runnable waits with more writers.
+Retain the control. Require a reduction in work per complete creation
+before increasing admission.
+
 From this directory, with E naming the returned evidence directory, run
 
 ```sh
 python3 -B models/creation_stages.py diagnose stageFirstB="$E/stageFirstB/data" \
   stageOwnerC="$E/stageOwnerC/data" bodyRateB="$E/bodyRateB/data"
 python3 -B models/creation_schedule.py --diagnose bodyRateB="$E/bodyRateB/data"
+python3 -B models/creation_stages.py observe bodyRateA="$E/bodyRateA/data"
+python3 -B models/creation_schedule.py bodyRateA="$E/bodyRateA/data"
 ```
 
 The default observation rejects a missing arrival. Diagnostic output
