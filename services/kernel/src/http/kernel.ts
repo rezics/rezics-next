@@ -784,10 +784,7 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
     ? createContentShelfTitleSource(dependencies.content.shelfTitleInputs)
     : (dependencies.shelves?.titleSource ??
       createContentShelfTitleSource(
-        composeNativeContentShelfTitleInputs(dependencies.pool, dependencies.routeKey, () => {
-          if (!composedActions) throw new KernelAccessCompositionError();
-          return resolveAccess({ actions: composedActions, realmRoleReader });
-        }),
+        composeNativeContentShelfTitleInputs(dependencies.pool, dependencies.routeKey, host.composedAccess),
       ));
   const personal = personalLibraryRoutes(community as unknown as ReturnType<typeof definitionRoutes>, {
     ...(dependencies.typeSourceObserved ? { typeSourceObserved: dependencies.typeSourceObserved } : {}),

@@ -55,7 +55,7 @@ import { configureDefinitionCatalogue } from '../semantic/definition-catalogue.t
 import { subjectRoutes } from '../semantic/http/subjects.ts';
 import { createApp } from './app.ts';
 import { actionCatalogue, bindKernelActionCatalogue } from './request.ts';
-import { createKernelAccessResolver, realmAwareContentAccess } from './kernel-access.ts';
+import { createKernelAccessResolver, KernelAccessCompositionError, realmAwareContentAccess } from './kernel-access.ts';
 import type { KernelDependencies } from './kernel.ts';
 
 /** Bind the native capabilities before constructing a public or private HTTP app.
@@ -229,6 +229,10 @@ export function prepareKernel(dependencies: KernelDependencies) {
     communityAmbient,
     communityHttp,
     resolveAccess,
+    composedAccess() {
+      if (!composedActions) throw new KernelAccessCompositionError();
+      return resolveAccess({ actions: composedActions, realmRoleReader });
+    },
     realmRoleReader,
     subjects,
     search,
