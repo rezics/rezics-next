@@ -1,5 +1,6 @@
+import { registerErasureTurns } from './erasure-dispatch.ts';
 import { memoizedValue } from '../memoized.ts';
-import { minimizeLiveCopyInventory } from './live-copy-erasure.ts';
+import { LIVE_COPY_PREFIX, minimizeLiveCopyInventory } from './live-copy-erasure.ts';
 import { LiveCopyPendingError } from './live-copy.ts';
 import {
   continuationRoleBlocker,
@@ -125,6 +126,14 @@ export async function advanceNativeErasure(
   progressId: string,
   identity?: AgentIdentityRetentionDependencies,
 ): Promise<NativeErasureResult> {
+  return advancePage(pool, progressId, identity);
+}
+async function advancePage(
+  pool: Pool,
+  progressId: string,
+  identity?: AgentIdentityRetentionDependencies,
+  chargeCopy?: () => void,
+): Promise<NativeErasureResult> {
   const initial = await withConnection(pool, (tx) =>
     tx.query<Progress>(
       'SELECT route,account_id,progress_id,phase,page,retry_phase FROM access.erasure_native_progress WHERE progress_id=$1',
@@ -193,6 +202,7 @@ export async function advanceNativeErasure(
     }
     return current;
   };
+  if (store === 'live_copy_inventory' || store === 'live_copy_business_inventory') chargeCopy?.();
   let page: ErasureDiscoveryPage;
   try {
     page = await discoverErasurePage(pool, {
@@ -573,17 +583,42 @@ async function claimsReady(tx: PoolClient, page: ErasureDiscoveryPage): Promise<
  * even when the completed DBOS attempt is deleted. No fake shared-history handoff.
  */
 export function registerNativeErasureWork(context: WorkContext): void {
-  const step = DBOS.registerStep((progressId: string) => advanceNativeErasure(context.pool, progressId, context), {
-    name: 'access.erasure.native-page',
-    retriesAllowed: true,
-    maxAttempts: 10,
-  });
+  const turns = registerErasureTurns(context, 'native');
+  const step = DBOS.registerStep(
+    async (progressId: string) => {
+      let copy = false;
+      const result = await advancePage(context.pool, progressId, context, () => {
+        copy = true;
+      });
+      // Only the durable step's own result controls scheduling on replay.
+      return copy && result === 'advanced' ? ('advanced-copy' as const) : result;
+    },
+    {
+      name: 'access.erasure.native-page',
+      retriesAllowed: true,
+      maxAttempts: 10,
+    },
+  );
   DBOS.registerWorkflow(
     async (progressId: string) => {
+      const bounded = await DBOS.patch('access-native-erasure-dispatch');
+      if (bounded && !(await turns.claim(progressId))) return;
+      let charged = 0;
       for (;;) {
         const result = await step(progressId);
         if (result === 'pending-native-inventory' || result === 'pending-shared-custody') return result;
-        if (result === 'pending-handle-consumer' || result === 'pending-native-consumer') await DBOS.sleep(1000);
+        const waiting = result === 'pending-handle-consumer' || result === 'pending-native-consumer';
+        charged += result === 'advanced-copy' ? LIVE_COPY_PREFIX : 1;
+        // Reserve the worst case before starting another page. Even a long
+        // empty inventory yields after at most 64 home visits per turn.
+        if (waiting || charged + LIVE_COPY_PREFIX > 64) {
+          if (bounded || (await DBOS.patch('access-native-erasure-continue'))) {
+            await turns.post(progressId, waiting ? 1 : 0);
+            return;
+          }
+          charged = 0;
+          if (waiting) await DBOS.sleep(1000);
+        }
       }
     },
     { name: 'access.erasure.native' },
@@ -595,15 +630,7 @@ export function registerNativeErasureWork(context: WorkContext): void {
       async run(event) {
         const { accountId } = event.data as { accountId: string };
         const progressId = await openNativeErasure(context.pool, accountId);
-        await context.client.enqueue(
-          {
-            workflowName: 'access.erasure.native',
-            workflowID: `access-native:${progressId}`,
-            workflowIDReusePolicy: 'return-existing',
-            queueName: 'maintenance',
-          },
-          progressId,
-        );
+        await turns.open(progressId);
       },
     },
   ]);
