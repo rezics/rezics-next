@@ -3485,7 +3485,10 @@ before advancement must recover that exact comparison. Independent settlement ch
 locator and reopens the physical winner under the ordinary refresh, authority and shard checkpoint checks.
 
 A strictly newer settled physical version under the original home, epoch and allocation can supersede a
-comparison while its Source page remains current. The settlement attempt fails and returns one repair
+comparison while its Source page remains current. Compare with the retained physical version.
+Discovery can initially verify an older winner, then replay it up to the very same Source cut.
+That replay must enter replacement even when the home has made no further progress.
+The settlement attempt fails and returns one repair
 coordinate to its maintenance caller. Outside the verification transaction the worker verifies the
 original page again and dispatches the ordinary writer. Items one through the number of locators retain
 each new native receipt in order. Item zero is unchanged. Interrupted dispatch reuses that exact writer

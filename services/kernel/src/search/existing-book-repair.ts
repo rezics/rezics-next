@@ -358,10 +358,11 @@ export async function reopenOriginalBooks(
   if (!copies) return false;
   for (const [i, { source, proof, superseded }] of books.entries()) {
     const copy = copies[i]!;
-    // Only a positively newer settled copy from this same owner can demand a
-    // replacement. Loss, unknown transport and equal-version mismatches cannot.
-    if (BigInt(copy.position) > source.position && source.position >= proof.version) superseded?.();
-    if (hash(copy) !== proof.custody || BigInt(copy.position) !== proof.version) return false;
+    // A Discovery comparison can cover a copy older than its Source page.
+    // Replaying the same Book up to that cut already replaces the winner.
+    const version = BigInt(copy.position);
+    if (proof.version > 0n && proof.version <= source.position && version > proof.version) superseded?.();
+    if (hash(copy) !== proof.custody || version !== proof.version) return false;
   }
   return matchesWinners(search, q.consumer.physicalTarget, books);
 }

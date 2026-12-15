@@ -105,6 +105,43 @@ test('cold publication independently compares both physical Book copies before s
         expect(await reopen({ ...proof, body: 'changed' })).toBeFalse();
         expect(await reopen({ ...proof, version: proof.version + 1n })).toBeFalse();
         expect(await reopen({ ...proof, physical: { ...proof.physical, incarnation: 'other' } })).toBeFalse();
+        if (family === 'pit') {
+          // A newer home cut can retain a verified older Discovery winner.
+          // Replay catches up exactly to that cut before settlement reopens it.
+          const db = await pool.connect();
+          try {
+            await db.query('BEGIN');
+            const head = await db.query(
+              'UPDATE core.partition SET position=position+1 WHERE partition_no=$1 RETURNING position::text',
+              [source.partition],
+            );
+            const later = { ...source, position: BigInt(head.rows[0].position) };
+            const check = (compared: ComparedBook) =>
+              reopenOriginalBook(db, search, q, later, physical, compared, () => {
+                throw new Error('replacement required');
+              });
+            expect(later.position).toBeGreaterThan(proof.version);
+            expect(await check(proof)).toBeTrue();
+            expect(await check({ ...proof, custody: 'changed' })).toBeFalse();
+            const advanced = await db.query(
+              `UPDATE search.discovery_copy SET position=$1,book_write_attempt=gen_random_uuid()
+                WHERE route=$2 AND source_id=$3 AND generation=1 AND kind='schema:Book' AND settled
+                  AND prefix || 'discovery-g1'=$4 AND position=$5`,
+              [
+                String(later.position),
+                routeOf(source.subject),
+                source.subject,
+                q.consumer.physicalTarget,
+                String(proof.version),
+              ],
+            );
+            expect(advanced.rowCount).toBe(1);
+            await expect(check(proof)).rejects.toThrow('replacement required');
+          } finally {
+            await db.query('ROLLBACK');
+            db.release();
+          }
+        }
       }
       covered.add(source.subject);
       installed.set(family, covered);
