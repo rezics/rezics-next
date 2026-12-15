@@ -43,9 +43,13 @@ export declare function runSemanticCopyCommand<T>(pool: Pool, options: Pick<Lega
         replay: T;
     };
 }, body: (tx: CommandTransaction, transactionId: string, roles: SemanticCopyRole[][]) => Promise<CommandResult<T>>): Promise<import("../command/command.ts").CommandOutcome<T>>;
+/** The owner's native row version, independent of both partition position and identity epoch. */
+/** A first-version member shares its immutable owner's transaction, but
+ * has its own role address. Both are needed to prove native presence. */
+export declare function readSourceMemberVersion(tx: CommandTransaction, key: string, owner: string | null): Promise<string | null>;
 /** Recheck real payload and minimizer custody in the actual same-home command. Missing
  * payload is accepted only with its real native removal receipt, never by absence alone.
  */
-export declare function readSemanticSourceDisposition(tx: CommandTransaction, store: string, key: string): Promise<'removed' | 'retained-nonpersonal' | null>;
+export declare function readSemanticSourceDisposition(tx: CommandTransaction, store: string, key: string, owner?: string | null): Promise<'removed' | 'retained-nonpersonal' | null>;
 /** Persist only after the owner's real minimizer has run in this same source command. */
-export declare function recordSemanticSourceDisposition(tx: CommandTransaction, store: string, recordKey: string, disposition: 'removed' | 'retained-nonpersonal'): void;
+export declare function recordSemanticSourceDisposition(tx: CommandTransaction, store: string, recordKey: string, disposition: 'removed' | 'retained-nonpersonal', owner?: string | null): void;
