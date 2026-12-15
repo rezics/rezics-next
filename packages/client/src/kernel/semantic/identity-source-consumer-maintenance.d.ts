@@ -619,10 +619,10 @@ export declare function readIdentitySourceOriginalCostDisposition(): Promise<Rea
         }>;
     }>;
     widerExecutor: Readonly<{
-        prepare: "custody insert + recordSemanticSourceCommit + producer roles + SEMANTIC_ERASURE_PROGRESS";
-        checkpoint: "terminal append + recordSemanticSourceCommit + producer roles + SEMANTIC_ERASURE_PROGRESS";
+        prepare: "custody insert + native custody and Source receipts + producer roles + SEMANTIC_ERASURE_PROGRESS";
+        checkpoint: "terminal append + native custody and Source receipts + producer roles + SEMANTIC_ERASURE_PROGRESS";
         exhaustedReceiving: "single-source-fence: retainIdentityScopeConsumerFence + native commit SQL + SEMANTIC_ERASURE_PROGRESS";
-        finish: "terminal append + binding cut + Account technical receiver + SEMANTIC_ERASURE_PROGRESS";
+        finish: "terminal append + binding cut + Account technical receiver + native custody and Source receipts + producer roles + SEMANTIC_ERASURE_PROGRESS";
         profile: "event-callback-source-association";
     }>;
     historyComponents: Readonly<{

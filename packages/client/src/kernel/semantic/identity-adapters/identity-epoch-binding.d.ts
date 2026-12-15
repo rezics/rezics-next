@@ -22,6 +22,10 @@ export type IdentityAdmissionSource = Readonly<{
     /** Captured only for terminal detachment, retained with its immutable generation basis. */
     remainder_terminal?: string | null;
 }>;
+/** The accepted claim and a recovered original must carry the same closed
+ * projection. A group's live closure, pending epoch and cleanup state are
+ * independent of this receipt. */
+export declare function identityAdmissionSource(s: IdentityAdmissionSource): IdentityAdmissionSource;
 export type IdentityBindingData = Readonly<{
     partition: number;
     key: string;

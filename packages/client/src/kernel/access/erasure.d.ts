@@ -86,7 +86,14 @@ export declare function resolveLateErasureItem(deps: {
 export declare function advanceErasureCompletion(deps: {
     pool: Pool;
     clock?: () => Date;
-}, accountId: string): Promise<import("../command/command.ts").CommandOutcome<boolean>>;
+}, accountId: string): Promise<{
+    value: boolean;
+    partition: number;
+    epoch: number;
+    position: bigint;
+    transactionId: string;
+    replayed: boolean;
+}>;
 /** The terminal workflow survives retries and completion is independent of retained DBOS history. */
 export declare const erasureWorkModule: WorkModule;
 /** Commit the locator batch before the relay enqueues any workflow. */

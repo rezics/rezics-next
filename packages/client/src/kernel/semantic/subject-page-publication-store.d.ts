@@ -263,7 +263,7 @@ export declare function retainSubjectPageContinuation(tx: CommandTransaction, in
     subject: SubjectKey;
     kind: string;
     changeId: string;
-}): Promise<void>;
+}): Promise<PublicationOrigin>;
 export declare function readSubjectPageContinuation(client: CommandTransaction, input: {
     subject: SubjectKey;
     kind: string;

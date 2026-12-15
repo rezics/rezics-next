@@ -69,7 +69,10 @@ export declare class PublicBookSessions {
         close: BookGlobalCompanion;
         share: (peers: BookGlobalCompanion[]) => BookGlobalCompanion;
         eligible(): Promise<boolean>;
-        reply: () => Promise<DiscoveryHttpPage | undefined>;
+        reply: () => Promise<{
+            page: DiscoveryHttpPage;
+            publish(): boolean;
+        } | undefined>;
     } | undefined;
 }
 export {};

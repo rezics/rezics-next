@@ -440,7 +440,7 @@ export declare function IDENTITY_SOURCE_DIRECTORY_PLAN_DECLARATION(): Readonly<{
         emptySeeks: number;
     }>;
 }>;
-/** recordSemanticSourceCommit: partition owner plus the same-transaction insert. */
+/** One active owner and two unique receipts. No projection leaves the statement. */
 export declare function IDENTITY_SOURCE_COMMIT_DECLARATION(): Readonly<{
     engineRequests: 0;
     work: Readonly<{
@@ -454,7 +454,6 @@ export declare function IDENTITY_SOURCE_COMMIT_DECLARATION(): Readonly<{
         emptySeeks: number;
     }>;
 }>;
-/** bindSemanticProducerRoles deferred insert: set_config plus at most eight roles. */
 export declare function IDENTITY_SOURCE_PRODUCER_ROLE_DECLARATION(): Readonly<{
     engineRequests: 0;
     work: Readonly<{
@@ -563,12 +562,12 @@ export declare function IDENTITY_HISTORY_ORIGINAL_SOURCE_DECLARATION(): Readonly
 }>;
 export declare function identitySourceCustodyFootprint(sql: string, values: readonly unknown[]): WorkDimensions | undefined;
 /** Installed Core profiles for event-bearing Source commands. Association admits
- * SEMANTIC_ERASURE_PROGRESS plus two Source callbacks; fence admits the event alone. */
+ * SEMANTIC_ERASURE_PROGRESS and at most two callbacks, including any Account finalizer. */
 export declare const IDENTITY_SOURCE_WIDER_COMMAND_REQUIREMENTS: Readonly<{
-    prepare: "custody insert + recordSemanticSourceCommit + producer roles + SEMANTIC_ERASURE_PROGRESS";
-    checkpoint: "terminal append + recordSemanticSourceCommit + producer roles + SEMANTIC_ERASURE_PROGRESS";
+    prepare: "custody insert + native custody and Source receipts + producer roles + SEMANTIC_ERASURE_PROGRESS";
+    checkpoint: "terminal append + native custody and Source receipts + producer roles + SEMANTIC_ERASURE_PROGRESS";
     exhaustedReceiving: "single-source-fence: retainIdentityScopeConsumerFence + native commit SQL + SEMANTIC_ERASURE_PROGRESS";
-    finish: "terminal append + binding cut + Account technical receiver + SEMANTIC_ERASURE_PROGRESS";
+    finish: "terminal append + binding cut + Account technical receiver + native custody and Source receipts + producer roles + SEMANTIC_ERASURE_PROGRESS";
     profile: "event-callback-source-association";
 }>;
 /** Exact additive receiving ABI. The ordinary Library entry constructs its own

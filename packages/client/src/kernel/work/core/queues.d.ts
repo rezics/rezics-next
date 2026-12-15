@@ -3,6 +3,7 @@ import { type WorkQueueName } from '../contract/vocabulary.ts';
 export declare const WORK_QUEUES: Readonly<{
     governance: Readonly<{
         workerConcurrency: 2;
+        minPollingIntervalMs: 250;
     }>;
     effects: Readonly<{
         workerConcurrency: 8;

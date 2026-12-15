@@ -1,5 +1,5 @@
 import type { Pool } from 'pg';
-import { type CommandResult, type CommandTransaction, type LegacyCommandOptions } from '../command/command.ts';
+import { type CommandCallback, type CommandResult, type CommandTransaction, type LegacyCommandOptions } from '../command/command.ts';
 import { type IdentityJobRef } from './identity-adapters/identity-epoch-contract.ts';
 export { SEMANTIC_RECEIVING_ERASURE_STORES } from './account-erasure-stores.ts';
 /** Explicit account input of a native platform producer, in the producer's own home/transaction.
@@ -12,6 +12,7 @@ export type SemanticCopyRole = {
     account_id: string;
     role: string;
 };
+export declare const exposeSemanticOriginSql = "SELECT set_config('semantic.erasure_native_transaction',$1,true)";
 export declare const bindSemanticProducerRolesSql = "INSERT INTO semantic.erasure_source_role(partition_no,transaction_id,account_id,role)\n      SELECT $1,$2,account_id,role FROM unnest($3::uuid[],$4::text[]) AS input(account_id,role) ON CONFLICT DO NOTHING";
 export declare const identityErasureRolesSql = "SELECT l.account_id::text,l.role FROM semantic.identity_epoch_job j\n     JOIN semantic.erasure_locator l\n       ON l.partition_no=j.partition_no AND l.store='identity_epoch_job' AND l.record_key=j.erasure_key\n     WHERE j.partition_no=$1 AND j.job_id=$2 ORDER BY l.account_id,l.role LIMIT 9";
 export declare const identityErasureRolePairSql = "SELECT l.account_id::text,l.role FROM semantic.identity_epoch_job j\n     JOIN semantic.erasure_locator l\n       ON l.partition_no=j.partition_no AND l.store='identity_epoch_job' AND l.record_key=j.erasure_key\n     WHERE j.partition_no=$1 AND j.job_id=$2 ORDER BY l.account_id,l.role LIMIT 2";
@@ -19,10 +20,14 @@ export declare const identityErasureRolePairSql = "SELECT l.account_id::text,l.r
 export declare function identityErasureRoles(pool: import('pg').Pool, jobId: string, options?: Readonly<{
     preferSingleRole: boolean;
 }>): Promise<SemanticCopyRole[]>;
-/** Bind roles to this source transaction. Other captures can also inherit them through the native origin. */
-export declare function bindSemanticProducerRoles(tx: CommandTransaction, roles: readonly SemanticCopyRole[], options?: Readonly<{
+type ProducerRoleOptions = Readonly<{
     exposeCaptureOrigin: boolean;
-}>): void;
+}>;
+/** A Source owner with a deferred write can run this binding first inside
+ * that callback. It belongs to this one executor transaction. */
+export declare function semanticProducerRoleBinding(tx: CommandTransaction, roles: readonly SemanticCopyRole[], options?: ProducerRoleOptions): CommandCallback;
+/** Bind roles to this source transaction. Other captures can also inherit them through the native origin. */
+export declare function bindSemanticProducerRoles(tx: CommandTransaction, roles: readonly SemanticCopyRole[], options?: ProducerRoleOptions): void;
 /** Fixed Search steps on the job home inherit the admission's provenance. Foreign steps
  * carry the job roles on their own source transaction. Both still bind roles for native records.
  */
