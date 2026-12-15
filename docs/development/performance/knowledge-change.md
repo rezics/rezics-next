@@ -404,3 +404,62 @@ a new checkpoint census at that barrier, then full recovery.
 python3 -B models/origin_work.py componentB2="$E/componentB2/data"
 python3 -B models/split_workers.py componentB2="$E/componentB2/data"
 ```
+
+## Does a receiver keep its cheaper path under load?
+
+On B at `f67d264b7993a`, use the single public address with four HTTP
+workers, the same 16 data sessions and 18 background sessions (seven for
+relations). Retain both publisher threads, signed public reads and full
+delivery. The initial P write-only offer at 105/s achieved 67.63 timely/s.
+All four subsequent 30-second offers scheduled 1,050 mixed journeys/s on
+the same growing stack. The two P offers bracket ordinary delivery (O).
+
+| Arm | Detail / Search / Create per second | Failed / late | Originals | Private holder returns | Positions | Links / Page peak pending | Relation grant ms per original |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| P1 | 771.47 / 151.50 / 87.60 | 1,160 / 23 | 2,639 | 2,602 | 3,474 | 130 / 68 | 36.40 |
+| O2 | 779.07 / 146.67 / 72.77 | 1,523 / 22 | 2,195 | 0 | 7,481 | 211 / 204 | 48.49 |
+| O3 | 782.33 / 152.23 / 74.77 | 1,191 / 29 | 2,254 | 0 | 8,018 | 377 / 299 | 56.32 |
+| P4 | 779.23 / 149.93 / 75.33 | 1,334 / 31 | 2,271 | 1,970 | 4,661 | 1,168 / 1,018 | 75.97 |
+
+All 9,359 originals reached both physical indexes within 4.061 seconds.
+There were no missed arrivals or wrong responses. All four offers failed
+the mixed gate. P4 avoided all positioned Search confirmations, but Links
+and Page issued 1,397 and 993 additional positions after 565 and 270 in
+P1. The six local relation grants need to serve **at most 60 grant ms per
+birth** to keep up with 100/s, even ignoring competing work. The two
+private offers straddle that bound. Total the occupied time of the two
+receivers through stable drain and divide by all original commits,
+including setup. Queue sizes count pending positions independently
+and must never be summed as distinct Books.
+
+Read [the five-second windows](models/relation_turns.csv) between seconds
+10 and 25. P1 observed 1,474 new Books, admitted 62 Links pages and 63
+Page batches and occupied 2.57–3.19 grants. P4 observed 1,170 new Books
+and admitted **zero** batches to either receiver. Individual home turns
+occupied 5.997–5.999 of the six grants in each interval. Pending Links grew
+from 152 to 1,168 and Page from 60 to 916. Both kinds of batches resumed
+in the last interval. The observer and scheduler sample independently.
+The [reducer](models/relation_turns.py) reports each offset and span,
+counts actual entries separately from busy time and retains zero entries.
+
+A batch can amortize a destination change across several sources.
+At this revision [dispatch](../../../services/kernel/src/events/relays.ts)
+immediately rejects a ready page when all local grants are busy. A free
+grant can then go to another individual home before the next poll.
+This can increase service per original exactly when headroom vanishes.
+Zero observed entries do not establish that any eligible page requested
+a turn. Count those attempts, refusals, in-flight exclusions, resumed
+grants, actual coverage and remaining scalar work. Test bounded waiting
+at the next release in both orders without adding a grant or holding
+a source connection. Charge the entire original visit.
+
+Two other effects coincide. Clean command holds grew from 31.23 to
+35.29 ms, occupied write sessions from 3.186 to 3.210 and checkout ms per
+timely creation from 36.37 to 42.61. The [application's major page faults](models/capacity_pressure.csv)
+grew from 5,398 to 21,465 and group I/O stall time with at least one
+task waiting from 2.37% to 6.19%. There is no estimate here of the
+fraction of slowdown caused by reclaim.
+
+```sh
+python3 -B models/relation_turns.py addressPairB="$E/addressPairB/data"
+```

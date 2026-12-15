@@ -18,6 +18,7 @@ import native_screen
 import offer_screen
 import origin_work
 import parallel_service
+import relation_turns
 import split_workers
 import publication_work
 import repair_routing
@@ -34,6 +35,21 @@ from unified_capacity import (
 
 
 class TestDemand(unittest.TestCase):
+    def test_full_scalar_occupancy_never_counts_as_a_page_turn(self):
+        def interval(active, batch=0):
+            def grant(n):
+                return dict(ms=1000*n, count=0, peak=n, entered=n)
+            return [dict(time=0, grants={}), dict(time=1000, grants={
+                'semantic_links/active': grant(active), 'semantic_links/page': grant(batch)})]
+
+        row = relation_turns.turns(interval(6), 0, 1000, 6)
+        self.assertEqual((row['links_scalar'], row['links_batch'], row['busy']), (6, 0, 6))
+        self.assertEqual(relation_turns.turns(interval(5, 1), 0, 1000, 6)['links_batch'], 1)
+        with self.assertRaises(ValueError):
+            relation_turns.turns(interval(6, 1), 0, 1000, 6)
+        with self.assertRaises(ValueError):
+            relation_turns.turns(interval(5), 0, 5000, 6)
+
     def test_empty_or_repeated_owners_cannot_pay_for_a_second_executor(self):
         links = dict(owner='semantic_links', active=1, page=0)
         page = dict(owner='semantic_subject_page_publication', active=0, page=1)
