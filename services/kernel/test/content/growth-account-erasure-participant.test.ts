@@ -7,9 +7,9 @@ test('registered Content participant phases, closure, pending Collection, retent
   const fixture = await participantFixture();
   try {
     const result = await fixture.measure();
-    // Empty: twelve operations; contributions: sixteen, including the registered
-    // slow-mode, Knowledge and notices phases, Collection and retention expiry.
-    expect(result.reports).toBe(3 * (12 + 16));
+    // Both modes measure the full participant including favorites, publication
+    // shadow, manuscripts and ballots. Contributions also exercise Collection and expiry.
+    expect(result.reports).toBe(3 * (16 + 20));
     expect(result.revision).toMatch(/^[a-f0-9]{40}$/);
     expect(result.completed.length).toBeGreaterThanOrEqual(3 * 3 * 2 * 2);
     for (const item of fixture.selected) {

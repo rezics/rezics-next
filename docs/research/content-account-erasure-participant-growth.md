@@ -12,9 +12,16 @@ A separate registered executor preserves the live Auth executor. Source events a
 tombstones then enqueue the actual participant. Collection failure occurs at physical prefix deletion after its native
 pending fence. Storage and databases are isolated resources owned by this invocation.
 
-Decision: select individual registered workflows with the SDK's queue delay/release controls; retain production page,
-retry, expiry and ten-minute sleep settings, and cancel only this fixture's observed sleeper before resuming its persisted
-next step through the native enqueue seam already used by `account-erasure.test.ts`.
+The fixture selects individual registered workflows with the SDK's queue delay and release controls. It delays the
+initial close on the original tombstone transaction and verifies its transferred receipt. Each subsequent page keeps
+its stable workflow ID. A pending Collection page must finish with its ten-minute successor in the delayed governance
+queue. The fixture releases that same successor through the SDK after Collection settles. At expiry the fixture
+advances the owner clock and releases the original delayed retention job. All queue releases use an absolute due time.
+
+Each axis covers sixteen operations for empty accounts and twenty for contributions. Both include favorites,
+publication shadow, manuscripts and poll ballots. The latter three use a maximum of two 100-row shadow child pages,
+a 25-revision and 100-input manuscript page, and a 50-locator ballot page respectively. Favorites delete up to
+50 keys at a time.
 
 | Operation             | Selected work and asserted completion                                                                                                                                      |
 | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

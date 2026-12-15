@@ -3882,7 +3882,7 @@ account-partition expiry-key write.
 
 ### Knowledge phase and existing development data
 
-The Content participant advances `authored → knowledge → uploads`. Knowledge runs one account-home native
+The Content participant advances `authored → manuscripts → knowledge → uploads`. Knowledge runs one account-home native
 command per participant step, under the original committed Access erasure and the current phase, cursor and step.
 Each call examines at most 100 candidate keys and has a 120-second command deadline. Its native hook commits eligible selected
 publications as de-identified licensed contributions before removing private ancestry, working titles, unselected
