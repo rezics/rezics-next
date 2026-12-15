@@ -143,7 +143,8 @@ function boundedEnvelope(
 export async function readEmptyRecovery(input: {
   query: string;
   asOf: string;
-  cut?: RecoveryCut | undefined;
+  /** Null means a required native proof failed. Omission retains exact timestamp matching. */
+  cut?: RecoveryCut | null | undefined;
   actions: readonly EmptyRecoveryAction[];
   read(
     prefix: string,
@@ -152,7 +153,7 @@ export async function readEmptyRecovery(input: {
   failureStatus?: (error: unknown) => 'preparing' | 'unavailable';
 }): Promise<EmptyRecoveryEnvelope> {
   const prefixes = emptyRecoveryPrefixes(input.query).slice(0, EMPTY_RECOVERY_LIMITS.reads);
-  if (!prefixes.length) return boundedEnvelope('unavailable', [], input.actions);
+  if (input.cut === null || !prefixes.length) return boundedEnvelope('unavailable', [], input.actions);
   try {
     const reads = await Promise.allSettled(
       prefixes.map((prefix) => input.read(prefix, EMPTY_RECOVERY_LIMITS.candidatesPerRead)),

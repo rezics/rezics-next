@@ -78,7 +78,20 @@ test('recovery compares every caught-up native frontier and preserves both actua
     alternatives: [{ query: 'Pride and Prejudice', label: 'Pride and Prejudice' }],
     actions,
   });
+  let reads = 0;
+  const missing = await readEmptyRecovery({
+    query: 'prejudise',
+    asOf: parent.asOf,
+    cut: null,
+    actions,
+    async read() {
+      reads++;
+      return { asOf: parent.asOf, candidates: [{ id: 'one', label: 'Pride and Prejudice' }] };
+    },
+  });
+  expect(reads).toBe(0);
   for (const result of [
+    missing,
     await read({ ...child, digest: 'new-frontier' }),
     await read({ ...child, owner: {} }),
     await read(undefined, parent.asOf),
