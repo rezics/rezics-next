@@ -1067,6 +1067,11 @@ export function startPostgresContainer(
         `synchronous_commit=${durability}`,
         '-c',
         `full_page_writes=${durability}`,
+        // Observe the whole private cluster, including relay commits. Keep
+        // the extra clock reads out of the ordinary acceptance database.
+        ...(options.durable && options.capacityBuffers && process.env.REZICS_CAPACITY_COSTS === '1'
+          ? ['-c', 'track_wal_io_timing=on']
+          : []),
         ...(options.statements
           ? [
               '-c',

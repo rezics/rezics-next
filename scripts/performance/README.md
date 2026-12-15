@@ -517,7 +517,13 @@ Use `REZICS_CAPACITY_WRITES=1` for the independent signed writer and publisher c
 before the offer. Allocate a longer remote deadline for a large population. Record
 `KERNEL_CHECK_CAPACITY_BUFFERS=1` separately for 256 MiB of shared buffers. Diagnose planning,
 execution, WAL and block costs with `KERNEL_CHECK_STATEMENTS=1`. Use `REZICS_CAPACITY_COSTS=1`
-with one, two or four listeners to capture lease and query intervals. Use a separate run for
+with one, two or four listeners to capture lease and query intervals. On the durable
+256 MiB fixture this also enables `track_wal_io_timing` before any client connects.
+Use the `wal` entries in the three table snapshots to compare WAL writes and syncs
+by backend type and context. Check timing, reset timestamps and increasing counters
+before differencing. The client aggregate includes writers and relay work. Allow
+for delayed statistics at the end of the offer and report the drained delta too.
+Use a separate run for
 `REZICS_CAPACITY_PROFILE=1`. The cost fixture uses the same listener planner, shared ingress
 budget, pool policy and drain as the stock CLI. Its supervisor loads no serving graph.
 Set `KERNEL_HTTP_POOL_POLICY=separate` to reserve a quarter of each listener's sessions for

@@ -239,7 +239,19 @@ export async function nativeCapacity({
     const checkpoints = await pool.query(
       `SELECT consumer,sum(position)::text AS positions FROM core.consumer_checkpoint GROUP BY consumer`,
     );
+    // Do not acquire any writer leases to force a statistics flush. The
+    // drained boundary exposes late publications of these same counters.
+    const wal =
+      process.env.REZICS_CAPACITY_COSTS === '1'
+        ? (
+            await pool.query(`SELECT backend_type,context,stats_reset::text,
+              current_setting('track_wal_io_timing') AS timing,
+              writes,write_time,fsyncs,fsync_time FROM pg_stat_io WHERE object='wal'
+              ORDER BY backend_type,context`)
+          ).rows
+        : undefined;
     record(name, {
+      wal,
       tables: rows,
       changes: changes.rows,
       checkpoints: checkpoints.rows,
