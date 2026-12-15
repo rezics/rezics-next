@@ -42,11 +42,7 @@ export async function readSubjectPageNativeWindow(
       keys: found.slice(0, input.limit).map((row) => ({
         sourceKey: [row.candidate_id],
         component: {
-          kind: (row.relation
-            ? 'relation'
-            : row.property === 'schema:image'
-              ? 'cover'
-              : 'fact') as ComponentKey['kind'],
+          kind: (row.relation ? 'relation' : row.cover ? 'cover' : 'fact') as ComponentKey['kind'],
           key: row.candidate_id,
         },
       })),
