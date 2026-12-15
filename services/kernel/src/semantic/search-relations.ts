@@ -33,7 +33,7 @@ import { deadlineFor, withRequestDeadline } from '../request/deadline.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { readFences } from '../content/source-fences.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
-import { currentReadSnapshot, withReadTransaction } from './read.ts';
+import { currentReadSnapshot, withReadTransaction, withSingleStatementObservation } from './read.ts';
 import { nativeSourceQuery, preparedStatementClient } from '../database/native-source-query.ts';
 import {
   BOOK_KEYWORD_PREFIX_LIMIT,
@@ -271,11 +271,11 @@ function relationHeaderOperands(subjects: readonly { id: string; route: number }
   });
 }
 
-async function readRelationHeadersOnSnapshot(
+export async function readRelationHeadersOnSnapshot(
   tx: CommandTransaction,
   subjects: readonly { id: string; route: number }[],
   homes: readonly number[],
-  purpose: 'book-keyword' | 'source',
+  purpose: 'book-keyword' | 'source' | 'book-opening',
 ) {
   const operands = relationHeaderOperands(subjects);
   const {
@@ -284,8 +284,10 @@ async function readRelationHeadersOnSnapshot(
     name:
       purpose === 'book-keyword'
         ? 'semantic_search_book_keyword_closing_headers_v1'
-        : 'semantic_search_source_relation_headers_v1',
-    text: `/* semantic:${purpose}:closing-headers */\n${relationHeadersOnSnapshot(operands.length + 1)}`,
+        : purpose === 'book-opening'
+          ? 'semantic_search_book_opening_headers_v1'
+          : 'semantic_search_source_relation_headers_v1',
+    text: `/* semantic:${purpose}:${purpose === 'book-opening' ? 'headers' : 'closing-headers'} */\n${relationHeadersOnSnapshot(operands.length + 1)}`,
     values: [...operands, homes],
   });
   return observed;
@@ -564,7 +566,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
           : undefined;
       const headers =
         batched && batched.length <= MAX_RELATION_FACET_PROBES
-          ? await inSearchSnapshot(pool, async (client) => {
+          ? await withSingleStatementObservation(pool, async (client) => {
               const observed = await readRelationHeadersOnSnapshot(client, batched, [...groups.keys()], 'source');
               return new Map(observed?.subjects.map((subject) => [subject.id, subject]));
             })
@@ -1800,9 +1802,11 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
       if (requests.length) {
         const inputLimit = partition === null ? subjects.length * 1000 : 1000;
         prepared.rows = (await readBatch.run(
-          partition !== null && subjects.length === 1
-            ? preparedStatementClient(client, readBatch['~standard'].query.text, 'semantic_search_one_relations_v2')
-            : client,
+          partition === null
+            ? preparedStatementClient(client, readBatch['~standard'].query.text, 'semantic_book_cohort_relations_v1')
+            : subjects.length === 1
+              ? preparedStatementClient(client, readBatch['~standard'].query.text, 'semantic_search_one_relations_v2')
+              : client,
           {
             partition_no: partition,
             requests,

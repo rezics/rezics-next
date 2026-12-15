@@ -1494,6 +1494,20 @@ inputs and check their own minimum positions. A late, conflicting, missing or
 behind-floor input uses an independent read. No document, dispatch authority,
 external version, acknowledgement or checkpoint is transferable.
 
+The [rated opening](../semantic/search-source.ts) reads active home positions, epochs
+and routed Subject headers in one statement on its original read-only snapshot.
+An inactive home cannot supply a cut. Terms, released property plans, selection,
+disclosure, provenance and rating still belong to that snapshot. After any
+tuple-owner reads, [relation targets](../semantic/search-relations.ts) on multiple
+homes can be reanchored in one fresh statement. The release and the final
+[empty-credit check](../semantic/credit-search-selection.ts) are still independent.
+When a composed release needs more evidence, discard the entire one-statement
+close and recompute it on one read-only transaction within the original deadline.
+A previously accepted sibling cannot cross that boundary. Metered callers keep
+distinct transaction controls. Fixed statements can reuse plans under the
+database's normal planner. No permission, prior result or selected key survives
+a read. [Publication costs](../../../../docs/development/performance/projection-span.md)
+
 After validation, a scheduled singleton Book birth can share the
 [installed analysis request](book-birth-analysis.ts) with up to three other
 inputs ready on that event-loop turn. The Subject writer binds its current UUID
