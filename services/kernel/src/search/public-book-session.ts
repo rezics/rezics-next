@@ -484,7 +484,7 @@ export class PublicBookSessions {
         const token = await decodeDiscoveryCursor(runtime.keys, binding, cursor, now);
         return token.ok && isDeepStrictEqual(token.state, state);
       },
-      reply: async (): Promise<DiscoveryHttpPage | undefined> => {
+      reply: async (): Promise<{ page: DiscoveryHttpPage; publish(): boolean } | undefined> => {
         if (refusal) throw refusal.error;
         if (!confirmed || !runtime.open() || !admitted() || Date.now() >= authorize.expires) return;
         const pages = JSON.parse(entry.encoded) as [DiscoveryHttpPage, DiscoveryHttpPage];
@@ -510,12 +510,21 @@ export class PublicBookSessions {
             },
             proof.issued,
           );
-        if (!admitted() || !runtime.open() || !owners.current() || Date.now() >= authorize.expires) return;
-        if (opening && !this.renewal.has(entry)) this.renewal.set(entry, 'visited');
-        report('session_reused');
-        runtime.observe?.({ generation: target.generation, stage: 'allocation', result: 'book-view' });
-        runtime.observe?.({ generation: target.generation, stage: 'final', result: 'finished' });
-        return { ...page, bookDisclosureChecked: true };
+        const current = () => admitted() && runtime.open() && owners.current() && Date.now() < authorize.expires;
+        if (!current()) return;
+        return {
+          page: { ...page, bookDisclosureChecked: true },
+          // Facets can take another permit after signing. Keep this exact
+          // slot provisional until the route has encoded the entire reply.
+          publish: () => {
+            if (!current()) return false;
+            if (opening && !this.renewal.has(entry)) this.renewal.set(entry, 'visited');
+            report('session_reused');
+            runtime.observe?.({ generation: target.generation, stage: 'allocation', result: 'book-view' });
+            runtime.observe?.({ generation: target.generation, stage: 'final', result: 'finished' });
+            return true;
+          },
+        };
       },
     };
   }

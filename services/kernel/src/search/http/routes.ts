@@ -42,6 +42,7 @@ import type { Static } from 'typebox';
 import { Compile } from 'typebox/compile';
 import type { Pool } from 'pg';
 import { withBoundedReadConnection } from '../../database/pool.ts';
+import { requireLiveJob } from '../../http/admission.ts';
 import { BOOK_DETAIL_ADMISSION_HEADER, issueBookDetailAdmission } from '../../http/book-detail-admission.ts';
 import { customMethod } from '../../http/custom-method.ts';
 import { noteKernelSearchMode } from '../../telemetry.ts';
@@ -253,9 +254,11 @@ export function searchRoutes<App>(
   const bookRankContinuations = createBookRankContinuations();
   const publicBooks = new PublicBookSessions(pool);
   const publicBookIssuers = createPublicBookIssuers();
+  type MixedPage = DiscoveryHttpPage | DiscoveryKindDirectoryHttpPage;
+  type PendingBookPage = { page: DiscoveryHttpPage; publish(): boolean; reopen(): Promise<MixedPage> };
   const publicBookReads = createPublicBookReads<
     { needsAdvanced: boolean; check: AccessCheck },
-    DiscoveryHttpPage | DiscoveryKindDirectoryHttpPage | undefined
+    PendingBookPage | undefined
   >(pool, clock, bookSearchOpeningGroups);
 
   const trending = createTrendingSearchesService({ pool, clock });
@@ -887,7 +890,7 @@ export function searchRoutes<App>(
             ...(bookDisclosure.state === 'confirmed' ? { bookDisclosureChecked: true as const } : {}),
           };
         }
-        function mixed(shareStockRank = false): Promise<DiscoveryHttpPage | DiscoveryKindDirectoryHttpPage> {
+        function mixed(shareStockRank = false): Promise<MixedPage | PendingBookPage> {
           set.headers['cache-control'] = 'private, no-store';
           let rankRequest: string | undefined;
           const individual = (credited: boolean) =>
@@ -910,9 +913,10 @@ export function searchRoutes<App>(
             isBookViewRequest({ ...nativeBody, representation: 'discovery-v1' })
           ) {
             rankRequest = canonicalize({ ...nativeBody, cursor: undefined });
+            if (!rankRequest) return individual(false);
+            const request = rankRequest;
             const cursor = body.cursor;
-            const credit =
-              rankRequest && cursor ? bookRankContinuations.claim(admission, rankRequest, cursor) : undefined;
+            const credit = cursor ? bookRankContinuations.claim(admission, request, cursor) : undefined;
             const openRank = (request: string, options?: { issue?: BookIssue; reentry?: true }) => {
               // Only locally issued siblings can propose the same retained rank.
               // A visitor that already used its preference rejoins at ordinary
@@ -941,6 +945,11 @@ export function searchRoutes<App>(
                 },
               });
             };
+            const reopen = () => {
+              requireLiveJob(job);
+              if (!cursor) return openRank(request);
+              return credit && credit.expires > Date.now() ? openRank(request, { reentry: true }) : individual(false);
+            };
             // Re-select the First cut only after queueing. A Next credit selects its
             // own candidate, and never replaces signature and exact-state checks.
             const published = (request: string) => {
@@ -965,19 +974,24 @@ export function searchRoutes<App>(
                 async reply(_permit, session, prepared) {
                   if (session && prepared && canShareBookGlobalRead(prepared.check)) {
                     const held = await session.reply();
-                    if (held) {
-                      if (held.next) bookRankContinuations.issue(admission, request, held.next, undefined, session.id);
-                      if (cursor) detailCredit(held, cursor);
-                      return held;
-                    }
+                    if (held)
+                      return {
+                        page: held.page,
+                        reopen,
+                        publish() {
+                          if (!held.publish()) return false;
+                          if (held.page.next)
+                            bookRankContinuations.issue(admission, request, held.page.next, undefined, session.id);
+                          if (cursor) detailCredit(held.page, cursor);
+                          return true;
+                        },
+                      };
                   }
                   // Leave this permit before any member re-enters at the
                   // original deadline. A Next must reopen the signed rank.
                 },
               });
             };
-            if (!rankRequest) return individual(false);
-            const request = rankRequest;
             if (cursor !== undefined) {
               const finish = credit?.pending?.resume();
               const retained = async () => {
@@ -985,9 +999,7 @@ export function searchRoutes<App>(
                 if (held) {
                   const page = await held;
                   if (page) return page;
-                  return credit && credit.expires > Date.now()
-                    ? openRank(request, { reentry: true })
-                    : individual(false);
+                  return reopen();
                 }
                 return credit?.group || credit?.session ? openRank(request) : individual(!!credit);
               };
@@ -1008,7 +1020,7 @@ export function searchRoutes<App>(
               }
             };
             const held = published(request);
-            return held ? held.then((page) => page ?? cold()) : cold();
+            return held ? held.then(async (page) => page ?? cold()) : cold();
           }
           return individual(false);
         }
@@ -1135,13 +1147,21 @@ export function searchRoutes<App>(
           return projection;
         }
         if (body.representation === 'discovery-v1') {
-          const page = await mixed(true);
-          // This page passed Discovery's wire validation before serialization. The route type describes its JSON body.
-          if ('hits' in page) {
+          const selected = await mixed(true);
+          const encode = async (page: DiscoveryHttpPage) => {
             const response = await withFacetPreview(page);
             return Response.json(response) as unknown as typeof response;
+          };
+          if ('publish' in selected) {
+            const encoded = await encode(selected.page);
+            requireLiveJob(job);
+            if (selected.publish()) return encoded;
+            // Discard the provisional body and cursors. Reopen at most once,
+            // on the same request deadline, with a Next bound to its signed rank.
+            const reopened = await selected.reopen();
+            return 'hits' in reopened ? encode(reopened) : reopened;
           }
-          return page;
+          return 'hits' in selected ? encode(selected) : selected;
         }
         if (body.representation === 'release-groups-v1') return grouped();
         return withFacetPreview(await catalogue());

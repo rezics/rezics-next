@@ -14,6 +14,7 @@ import { discoveryConsumer } from '../../src/search/consumer-name.ts';
 import { PublicBookSessions } from '../../src/search/public-book-session.ts';
 import type { DiscoveryServingObservation } from '../../src/search/default-discovery.ts';
 import * as discoveryFilter from '../../src/search/discovery-filter.ts';
+import * as httpFacets from '../../src/search/http/facets.ts';
 import type { SubjectHttpHit } from '../../src/search/http/discovery/subject.ts';
 import {
   discoveryAlias,
@@ -405,14 +406,14 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     async function send(
       limit: number,
       cursor?: string,
-      form: 'facets' | 'editor' | 'distinct' | 'originals' = 'facets',
+      form: 'facets' | 'editor' | 'distinct' | 'originals' | 'preview' = 'facets',
       listener = origin,
       signal?: AbortSignal,
     ) {
       const submitted =
         form === 'editor'
           ? editorRequest
-          : form === 'distinct'
+          : form === 'distinct' || form === 'preview'
             ? narrowed({ gte: 100_001 })
             : form === 'originals'
               ? narrowed({ gte: 100_000, lte: 100_001 })
@@ -422,7 +423,14 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       const response = await fetch(new URL('/v1/subjects:search', listener), {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ ...submitted, limit, ...(cursor ? { cursor } : {}) }),
+        body: JSON.stringify({
+          ...submitted,
+          limit,
+          ...(cursor ? { cursor } : {}),
+          ...(form === 'preview' && {
+            facetPreview: { query: { text: title }, properties: ['type'], keepType: true },
+          }),
+        }),
         ...(signal && { signal }),
       });
       const body: {
@@ -430,6 +438,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
         next?: string | null;
         code?: string;
         bookDisclosureChecked?: true;
+        facetPreview?: { status: number };
         as_of?: string;
         freshness?: { state: string };
       } = await response.json();
@@ -1698,6 +1707,61 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       expect(queries('stock_book_rank_opening_v2')).toHaveLength(1);
       expect(queries('stock_book_rank_disclosure_v1')).toHaveLength(1);
       expect(plannedOpenings()).toHaveLength(1); // only the permit holder
+    }
+    // The previous miss retired the exact slot. Seal a new pair, then
+    // expire just its elapsed clock while a Web First assembles its facets.
+    const capture = spyOn(PublicBookSessions.prototype, 'capture');
+    const select = httpFacets.selectFacetPreview;
+    const preview = spyOn(httpFacets, 'selectFacetPreview');
+    try {
+      const seed = await send(1, undefined, 'distinct');
+      const seedFirst = page(seed, selected.generation);
+      const sealed = await send(1, seedFirst.next!, 'distinct');
+      expect(
+        sealed.serving.some((o) => o.result === 'session_sealed'),
+        sealed.detail,
+      ).toBeTrue();
+      const openedAt = capture.mock.calls[0]![1];
+      const live = await send(1, undefined, 'preview');
+      expect(
+        live.serving.some((o) => o.result === 'session_reused'),
+        live.detail,
+      ).toBeTrue();
+      expect(live.body.as_of).toBe(seed.body.as_of);
+      expect(live.body.facetPreview?.status).toEqual(expect.any(Number));
+      preview.mockImplementationOnce((...args) => {
+        openedAt.monotonic -= 5_000;
+        return select(...args);
+      });
+      sql.mockClear();
+      const expired = await send(1, undefined, 'preview');
+      expect(queries(sessionName)).toHaveLength(1);
+      expect(
+        expired.serving.some((o) => o.result === 'session_reused'),
+        expired.detail,
+      ).toBeFalse();
+      expect(
+        expired.serving.some((o) => o.result === 'pit_opened'),
+        expired.detail,
+      ).toBeTrue();
+      const replacement = page(expired, selected.generation);
+      expect(replacement.hits).toEqual(firstTitle.hits);
+      expect(expired.body.facetPreview?.status).toEqual(expect.any(Number));
+      expect(replacement.next).toEqual(expect.any(String));
+      const continued = await send(1, replacement.next!, 'distinct');
+      expect(page(continued, selected.generation)).toMatchObject({ hits: otherTitle.hits, next: null });
+      expect(
+        continued.serving.some((o) => o.result === 'session_sealed'),
+        continued.detail,
+      ).toBeTrue();
+      expect(continued.response.headers.get(BOOK_DETAIL_ADMISSION_HEADER)).toMatch(/^[A-Za-z0-9_-]{43}$/);
+      const original = await send(1, live.body.next!, 'distinct');
+      expect(page(original, selected.generation)).toMatchObject({ hits: otherTitle.hits, next: null });
+      expect(original.body.as_of).toBe(live.body.as_of);
+      expect(original.serving.some((o) => o.result === 'session_reused' || o.result === 'pit_opened')).toBeFalse();
+    } finally {
+      preview.mockRestore();
+      capture.mockRestore();
     }
     const replayed = await create();
     expect(replayed.status, JSON.stringify(replayed.body)).toBe(201);
