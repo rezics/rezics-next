@@ -4,7 +4,7 @@ import { NestedPoolCheckoutError, withConnection } from '../database/pool.ts';
 import { createRelayDiscovery } from './relay-discovery.ts';
 import { CHANGE_SCAN_LIMIT, settleReadyChanges, type Opening, type ProjectionPage } from './change-page.ts';
 import type { BatchResult, ProjectionTrace } from './log.ts';
-import { withRelayTransportParking } from './relay-transport.ts';
+import { type RelayTransportPhase, withRelayTransportParking } from './relay-transport.ts';
 import { withScheduledRelay } from './scheduled-checkpoints.ts';
 
 type RelayHome = { partition_no: number; position: string | bigint };
@@ -31,7 +31,12 @@ export type Relay = {
 };
 
 type RelayRelease = BatchResult['status'] | 'failed' | 'interrupted' | 'parked';
-type RelayResume = { resumed: true; parkedGrantSequence: number; transportSettledAtMs: number };
+type RelayResume = {
+  resumed: true;
+  parkedGrantSequence: number;
+  transportSettledAtMs: number;
+  transportPhase?: RelayTransportPhase;
+};
 type RelayScheduleEdge = { consumer: string } & (
   | { kind: 'scan'; homes: { partition: number; through: string }[] }
   | ({ kind: 'claim'; partition: number; through: string } & Partial<RelayResume>)
@@ -257,7 +262,7 @@ export function startRelays(
     };
     claim();
     let holdingGrant = true;
-    const park = async <T>(send: () => Promise<T>, phase?: 'visibility'): Promise<T> => {
+    const park = async <T>(send: () => Promise<T>, phase?: RelayTransportPhase): Promise<T> => {
       if (!holdingGrant) throw new Error('A parked relay cannot park another transport');
       const needsAdmission = phase === 'visibility' && parkedVisibilityHomes < maxParkedVisibilityHomes;
       if (needsAdmission) parkedVisibilityHomes++;
@@ -275,7 +280,12 @@ export function startRelays(
       } finally {
         transition(relay.consumer, waiting, ready);
         const resume: RelayResume | undefined = observeSchedule
-          ? { resumed: true, parkedGrantSequence: grantSequence, transportSettledAtMs: performance.now() }
+          ? {
+              resumed: true,
+              parkedGrantSequence: grantSequence,
+              transportSettledAtMs: performance.now(),
+              ...(phase && { transportPhase: phase }),
+            }
           : undefined;
         // Drain admitted home work even if the scheduler stopped accepting new homes.
         await new Promise<void>((resolve) => {

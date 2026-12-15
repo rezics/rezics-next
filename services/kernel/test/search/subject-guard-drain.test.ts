@@ -3432,8 +3432,10 @@ test.each([
       const claim = prior.findLast((event) => event.kind === 'claim' && event.partition === t.partition);
       if (claim?.kind !== 'claim') throw new Error('Subject home was not claimed before sending its bulk');
       const grants = new Set([claim.sequence]);
+      const resumptions = [];
       let priorClaim = claim;
       while (priorClaim.parkedGrantSequence !== undefined) {
+        resumptions.unshift(priorClaim.transportPhase ?? 'transport');
         const previous = prior.find(
           (event) =>
             event.kind === 'claim' &&
@@ -3446,7 +3448,12 @@ test.each([
         grants.add(previous.sequence);
         priorClaim = previous;
       }
-      expect(grants.size).toBe(parked ? 2 : 1);
+      // Allocation always precedes the Source read. Analysis can finish
+      // either side of Listing. Only its unfinished tail may yield again.
+      const expected = parked ? ['transport'] : [];
+      if (parked && claim.transportPhase === 'inputs') expected.push('inputs');
+      expect(resumptions).toEqual(expected);
+      expect(grants.size).toBe(1 + expected.length);
       const applying = projection.findLast(
         (event) =>
           event.session === claim.session &&
