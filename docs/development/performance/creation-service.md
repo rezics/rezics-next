@@ -793,3 +793,52 @@ target. Check for a reduction in both image bytes and paid time, then
 test timely responses, delivery to both targets, and recovery cost.
 `python3 -B creation_cycles.py NAME=DIRECTORY` leaves unobserved columns
 blank on earlier samples.
+
+## Which prices changed together?
+
+In `walBaseA` use `e00f651e2c201` with the same S placement and arrival
+schedule as [the first comparison](#separating-two-constraints). Include
+diagnostic counters for admission, writer phases, Search openings and
+checkpoints. Leave handoff disabled and statement counters off. Keep the
+256 MiB WAL target and full durability. Account for every original using
+the [physical census](models/window_service.csv). In the first mixed
+minute 2,167 Books existed, 2,164 successful replies reached the issuer
+and 2,152 were timely. The three counts answer different questions.
+
+| Minute | Timely Detail / Search / Create per second | Missed / failed / late | Both by 15 s / born | Completed checkpoints | Image share | Other KiB per birth |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Create only | — / — / 61.83 | 0 / 2,581 / 9 | 3,719 / 3,719 | 3 | 42.43% | 76.52 |
+| 1 | 695.73 / 28.68 / 35.87 | 52 / 17,252 / 79 | 2,167 / 2,167 | 4 | 68.01% | 76.73 |
+| 2 | 723.77 / 26.05 / 34.37 | 0 / 15,860 / 89 | 2,077 / 2,077 | 4 | 73.12% | 74.27 |
+| 3 | 708.17 / 36.88 / 32.55 | 0 / 16,301 / 43 | 1,968 / 1,968 | 6 | 82.02% | 73.54 |
+| 4 | 743.03 / 107.78 / 41.98 | 0 / 9,383 / 49 | 2,533 / 2,533 | 9 | 84.96% | 69.28 |
+
+Count [changes between the offer boundaries](models/creation_cycles.csv).
+Setup or drain can contain other checkpoints. The last mixed offer paid
+the highest image share and delivered the most timely ranked visits and
+creations. Holding the other permit costs fixed, [removing 99%](models/creation_budget.csv)
+of unretried bodies from these mixed offers would still allow only 76.35
+timely creations/s. Every published pair completed by 2.302 s. That leaves
+substantial delivery time at the observed creation rate.
+
+Use `python3 -B models/creation_coupling.py NAME=DIRECTORY` on a signed
+series that also captures [listener scheduling](https://docs.kernel.org/scheduler/sched-stats.html).
+Sample the create thread before setup and after the last request. Charge
+its CPU and runnable wait separately. During a wait, at most one interval
+per live writer can overlap it. For H paid permit ms, W runnable ms and a
+ceiling C, even giving all that time back to every writer leaves at least
+`max(0, H − CW)` ms at unchanged other prices. Compare the result with
+`10 × C × timely` ms. This bound excludes changes in contention and queueing.
+The [mixed residuals](models/creation_coupling.csv) were 65.83, 69.67,
+73.11 and 59.41 ms per birth at budgets below 40 ms.
+
+Use the two **create-only** offers to check for a common price change.
+In slotSplitA and walBaseA the database saw 4,419 and 4,315 buffer hits
+per birth. PostgreSQL CPU per thousand hits rose from 8.32 to 13.67 ms.
+The create listener used 6.34 and 10.91 CPU ms per birth. Its runnable
+wait rose from 1.04 to 1.69 ms. Neither check slice recorded a local
+throttle event. The samples include delivery, observation and unsuccessful
+work. Buffer hits are an activity count. The releases, diagnostics and
+execution times differ. Compare an identical workload with a fixed
+computation before attributing this change to a specific procedure,
+runtime, or host.
