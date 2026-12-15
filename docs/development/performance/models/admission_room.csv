@@ -105,3 +105,14 @@ triC,4,1000,30,read,normal/entry/lane_queue_full,acquire,6,4,4,14,84,35,21,0,0,0
 triC,4,1000,30,read,normal/return/lane_queue_full,acquire,6,4,4,2,12,8,0,0,0,0,0,12,0,0,0,8,0,0,0,0,0,0,0,0
 triC,4,1000,30,write,bearer/entry/shared_queue_full,acquire,4,10,10,27,108,48,0,0,222,0,108,0,0,0,48,0,0,0,0,0,0,0,0,0
 triC,4,1000,30,write,normal/entry/lane_queue_full,unsampled,0,0,0,1028,,,,,,,,,,,,,,,,,,,,
+addressA,0,750,60,read,normal/entry/lane_queue_full,acquire,6,4,4,312,1872,253,995,0,0,0,0,1872,0,0,0,253,0,0,0,0,0,0,0,0
+addressA,2,105,60,write,bearer/entry/shared_queue_full,acquire,4,10,10,27,54,121,0,0,149,0,54,0,0,0,121,0,0,0,0,0,0,0,0,0
+addressA,2,105,60,write,normal/entry/lane_queue_full,unsampled,0,0,0,2923,,,,,,,,,,,,,,,,,,,,
+addressA,3,1000,60,read,normal/entry/lane_queue_full,acquire,6,4,4,662,3972,2197,451,0,0,0,0,3972,0,0,0,2197,0,0,0,0,0,0,0,0
+addressA,3,1000,60,read,normal/return/lane_queue_full,acquire,6,4,4,9,54,33,3,0,0,0,0,54,0,0,0,33,0,0,0,0,0,0,0,0
+addressA,3,1000,60,write,bearer/entry/shared_queue_full,acquire,4,10,10,58,232,281,0,0,299,0,232,0,0,0,281,0,0,0,0,0,0,0,0,0
+addressA,3,1000,60,write,normal/entry/lane_queue_full,unsampled,0,0,0,2240,,,,,,,,,,,,,,,,,,,,
+addressA,4,1050,60,read,normal/entry/lane_queue_full,acquire,6,4,4,828,4968,3118,194,0,0,0,0,4968,0,0,0,3118,0,0,0,0,0,0,0,0
+addressA,4,1050,60,read,normal/return/lane_queue_full,acquire,6,4,4,25,150,93,7,0,0,0,0,150,0,0,0,93,0,0,0,0,0,0,0,0
+addressA,4,1050,60,write,bearer/entry/shared_queue_full,acquire,4,10,10,136,540,656,0,0,704,0,540,0,0,0,656,0,0,0,0,0,0,0,0,0
+addressA,4,1050,60,write,normal/entry/lane_queue_full,unsampled,0,0,0,2576,,,,,,,,,,,,,,,,,,,,

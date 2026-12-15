@@ -266,3 +266,83 @@ The offer used 8.51 cores. Closing the original population took another
 with strong read throughput while masking a large delivery deficit.
 Recheck on A with both receipts, the same duration, control and complete
 public path before adopting the placement.
+
+## Why did idle ranked requests return 503?
+
+The first controls on A and B failed before the issuer opened a window.
+The engine returned results. Presentation lacked a Links checkpoint.
+The two schedulers completed about 192 database transactions/s each over
+the final forty idle seconds. The commits measured receipt rechecks.
+A progress update after those transactions was failing in the application.
+
+On B, keep the same 24 reference Books and six accounts, sample relay outcomes
+and inspect the owner, predecessor and receipt counts at 3.9 s intervals.
+With the relation sampler statically imported into the Bun worker entry
+module, both attempts exhausted their 2,048 outcome samples. All 4,096
+failures came from reading the first prepared statement in
+[checkpoint comparison](../../../services/kernel/src/events/scheduled-checkpoints.ts).
+Of these, 3,927 came from a scheduled completion and 169 from checking
+an unaffected snapshot. Four ranking requests failed with `semantic_not_ready`.
+The native query was never submitted. A lower SQL error rate could not
+have detected the problem.
+
+The preload imported the comparison implementation for its current
+owner label. The static module graph linked the SQL dependency before
+the worker's own SQL loader was installed. Change just that import to
+`await import(...)` after registration. The first two progress probes
+caught up. At the third, a fresh head had advanced one position beyond
+one observed checkpoint. All 274 sampled batches returned a read result.
+Both rankings returned 200. All 70 creations across seven seconds at
+10/s reached the two indexes within 2.040 s. This identifies a defect in
+the instrumentation. Neither failed launch estimates the price of a
+private holder.
+
+The [sampler](../../../services/kernel/test/performance/support/native-publisher.mjs)
+now reads a [context with no SQL dependency](../../../services/kernel/src/events/relay-context.ts).
+The [startup check](../../../services/kernel/test/performance/support/product-restoration.ts)
+also requires actual Links progress under the existing deadline. It
+cannot write that progress. Keep the mounted reference requests and
+the ordinary fail-closed presentation check.
+
+## One public address
+
+AddressA used the four-worker [Subject placement](../../../services/kernel/src/http/subject-dispatch.ts)
+at `535576714f0c2` with the four ordinary Links source files from
+`08cc48719ad39` and a bounded cold reference diagnostic. This comparison
+kept the private Search confirmation. It included transfer and parsing
+on the public path, 16 HTTP data sessions, 18 worker sessions including
+seven for relations, 240 signed writers, active publication, 256 MiB of
+shared buffers and the same authorization for every turn. All offers
+lasted 60 s in order on one database.
+
+| Offer/s | Timely Detail / Search / creation per second | Failed / late | Dual delivery by 15 s | Last bound, s | Fixed mix/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 750 Detail | 744.78 / — / — | 312 / 1 | — | — | — |
+| 150 Search | — / 149.17 / — | 45 / 5 | — | — | — |
+| 105 creation | — / — / 55.72 | 2,951 / 6 | 3,349 / 3,349 | 3.084 | — |
+| 1,000 mixed | 740.13 / 146.40 / 61.60 | 3,079 / 33 | 3,709 / 3,709 | 3.091 | 616.00 |
+| 1,050 mixed | 774.82 / 154.47 / 59.67 | 3,632 / 31 | 3,594 / 3,594 | 2.162 | 596.67 |
+
+Every [offer](models/window_service.csv) failed the issuer check. There
+were no missed starts or wrong bodies. Five and four individual visibility
+probes failed in the two mixed offers. Keep these distinct from the full
+physical census. At 1,050 the two read rates exceeded the required minima
+but 988.95 total timely visits only bought 596.67/s of the required mix.
+
+At 1,000 there were 9,292 [durable positions](models/origin_work.csv)
+including 4,640 Links and 943 Page updates. All 3,709 confirmations
+were private. At 1,050 the corresponding counts were 9,909, 4,825,
+1,490 and 3,594. The extra Page updates per creation offset some of
+the work displaced in Search. Price the entire closed cohort.
+
+At 1,050 [Detail and Search occupied](models/listener_service.csv)
+1.584 and 2.147 data sessions. Creation used 3.480 of four with 1,226
+retries. That is 58.33 checkout ms per timely creation. The clean mean
+alone was 45.52 ms. A continuously occupied four-session writer cannot
+reach 100/s at either price. The sixty-second offer averaged
+[8.87 cores](models/capacity_service.csv), with [CPU stalls](models/capacity_pressure.csv)
+somewhere in the group for 46.73% of the interval. The application had
+7,357 major faults, up from 1,866 at 1,000. Redistributing idle checkouts
+cannot by itself make the CPU, retry and memory costs stay fixed.
+Separate the foreground from concurrent delivery on this same path before
+choosing a new allocation.
