@@ -264,6 +264,14 @@ test.skipIf(process.platform !== 'linux').each([
         expect(invalid.status).toBe(400);
         expect(await invalid.json()).toMatchObject({ code: 'invalid_request' });
       }
+      const unauthenticated = await fetch(new URL('/v1/subjects', origin), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'idempotency-key': JSON.stringify(crypto.randomUUID()) },
+        body: JSON.stringify({ type: 'schema:Book', labels: { en: 'Private executor' }, statements: {} }),
+        signal: AbortSignal.timeout(5000),
+      });
+      expect(unauthenticated.status).toBe(401);
+      await unauthenticated.body?.cancel();
       running.kill('SIGTERM');
       expect(await running.exited).toBe(0);
       expect(await connections()).toBe(before);

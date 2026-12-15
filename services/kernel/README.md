@@ -343,8 +343,16 @@ shutdown signal or a listener failure. The publication worker remains a separate
 requires four workers, shared local pools and no separate Search permit setting.
 Two listeners bind the public address. For ordinary JSON POSTs they pass Subject
 Search and facets to one private executor and Subject creation to another.
-All other routes remain local. The [dispatcher](src/http/subject-dispatch.ts)
-passes the raw bytes, original deadline, headers and peer. The receiving app still
+All other routes remain local. Both entries compile every public route.
+Each [private executor](src/http/subject-kernel.ts)
+compiles its native route group. During startup the first entry sends its complete
+action and viewer binding catalogues over separate setup ports. Each executor
+builds Access and viewer readers locally and checks the mounted POST schemas,
+admission, exposure and rates against the entry before reporting readiness.
+A disagreement fails startup for the group.
+
+The [dispatcher](src/http/subject-dispatch.ts) passes the raw bytes,
+original deadline, headers and peer. The receiving app still
 checks the body, rate, authority, disclosure and admission. No bearer decision
 or grant crosses this boundary. The bounded transfer holds its body reservation
 until the executor replies or disconnects. A lost creation reply can follow a
