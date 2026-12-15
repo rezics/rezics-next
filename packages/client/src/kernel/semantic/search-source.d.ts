@@ -44,7 +44,14 @@ export declare function readBookIndexCohortHeaders(client: PoolClient, ids: read
         route: number;
         home: number;
     }[];
-    homes: Map<number, Partition>;
+    homes: Map<number, {
+        partitionNo: number;
+        node: string;
+        writeState: import("../partition/partition.ts").WriteState;
+        movedTo: string | null;
+        epoch: number;
+        position: bigint;
+    }>;
     cuts: {
         work: SubjectRow;
         epoch: number;
@@ -53,7 +60,7 @@ export declare function readBookIndexCohortHeaders(client: PoolClient, ids: read
 } | undefined>;
 export declare function subjectSource(pool: Pool, routeKey?: Uint8Array): Omit<SubjectSource, 'read'> & SubjectSourceKeyPages & {
     read(partition: number, ids: readonly string[], observe?: SubjectSnapshotObserver, captureEmptyBookCredit?: boolean): Promise<SubjectSnapshot>;
-    readBookIndexSources(ids: readonly string[], observe: (client: Pick<PoolClient, 'query'>, admitted: readonly string[]) => Promise<void>): Promise<ReadonlyMap<string, BookIndexSourceRow>>;
+    readBookIndexSources(ids: readonly string[], observe: (client: Pick<PoolClient, 'query'>, admitted: readonly string[]) => Promise<void>, birth?: true): Promise<ReadonlyMap<string, BookIndexSourceRow>>;
     canonicalNames: SubjectCanonicalNames;
     conceptBrowse: ReturnType<typeof relationSource>['conceptBrowse'];
     readConceptStatements: ConceptStatementReader;

@@ -36,7 +36,7 @@ type BookCardLookahead = Readonly<{
 type PublishedBookSummary = Pick<BookCardPublication, 'original' | 'languages' | 'summary' | 'summaryInputs'>;
 /** Admit the same published summary on the Detail snapshot using its exact selected edition and cover. */
 export declare function preparePublishedBookSummary(deps: CopyWorkListPresentationDependencies, original: string, languages: readonly string[], digest: string, prepareDecisions: () => Promise<SubjectSummaryBatchAuthorizer>): Promise<{
-    confirm: (client: AccessClient, card: PublishedBookSummary, observedInputs: BookSummaryClosingObservation, observedDecide?: AnonymousSubjectDecision) => Promise<SubjectSummary | undefined>;
+    confirm: (client: AccessClient, card: PublishedBookSummary, observedInputs: BookSummaryClosingObservation, observedDecide?: AnonymousSubjectDecision, detailLabels?: Record<string, string> | null) => Promise<SubjectSummary | undefined>;
     anonymousSubjectRead: Readonly<{
         read<Row, Result>(client: AccessClient, load: (client: AccessClient, databaseDeadline: string) => Promise<{
             row: Row;

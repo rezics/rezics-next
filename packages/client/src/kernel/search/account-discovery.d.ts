@@ -94,7 +94,7 @@ export declare function createDiscoveryProjection(options: {
 }): {
     project: (partition: number, input: readonly DiscoveryKey[], atLeast?: bigint, repair?: boolean, births?: ReadonlySet<string>, admission?: BookBirthAdmission) => Promise<void>;
     createBookBirthAdmission: () => (home: number) => {
-        grouped: () => boolean;
+        eligible: (writer: import("./discovery-book-dispatch.ts").BookBirthDispatcher, partition: number) => boolean;
         skip(): void;
         dispatch(write: Omit<BookBirthWrite, 'home'>): Promise<BookBirthDisposition>;
     };

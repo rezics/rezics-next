@@ -52,7 +52,7 @@ export declare function creationCapability(tx: CommandTransaction, resource: Res
 }>>;
 /** Prepare independently anchored identity/org evidence before checking out the
  * parent. The sole resource formula then runs on the parent at the attempt's T;
- * the connection is released before runCommand checks out the child partition.
+ * the read settles before runCommand enters the child transaction.
  * Both preparation and proof minting repeat on every serialization/fence retry.
  */
 export declare function parentCreationAuthorization(input: {

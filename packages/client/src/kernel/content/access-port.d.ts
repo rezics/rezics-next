@@ -24,6 +24,7 @@ export interface ContentAccessPort {
     readonly deadlineClient: typeof NativeAccess.deadlineClient;
     readonly withDeadlineClientOrigin: typeof NativeAccess.withDeadlineClientOrigin;
     readonly withDiscussionReadSnapshot: typeof NativeAccess.withDiscussionReadSnapshot;
+    readonly withDiscussionReadPreparation: typeof NativeAccess.withDiscussionReadPreparation;
     readonly durableInitiatorCommitment: typeof NativeAccess.durableInitiatorCommitment;
     readonly initializeResourceGrants: typeof NativeAccess.initializeResourceGrants;
     readonly isActiveKnowledgeAccount: typeof NativeAccess.isActiveKnowledgeAccount;
@@ -81,6 +82,7 @@ export declare const creationDeclares: typeof NativeAccess.creationDeclares;
 export declare const deadlineClient: typeof NativeAccess.deadlineClient;
 export declare const withDeadlineClientOrigin: typeof NativeAccess.withDeadlineClientOrigin;
 export declare const withDiscussionReadSnapshot: typeof NativeAccess.withDiscussionReadSnapshot;
+export declare const withDiscussionReadPreparation: typeof NativeAccess.withDiscussionReadPreparation;
 export declare const durableInitiatorCommitment: typeof NativeAccess.durableInitiatorCommitment;
 export declare const initializeResourceGrants: typeof NativeAccess.initializeResourceGrants;
 export declare const isActiveKnowledgeAccount: typeof NativeAccess.isActiveKnowledgeAccount;

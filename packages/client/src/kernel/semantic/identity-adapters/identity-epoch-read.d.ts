@@ -115,7 +115,7 @@ type ReleasedIdentityMappingRow = {
 /** Embed the same native point evidence in another read on the owner's snapshot. */
 export declare function prepareReleasedIdentityScopePoint(original: string): {
     text: string;
-    values: (string[] | number[])[];
+    values: (string | number)[];
     decode: (row: ReleasedIdentityMappingRow) => {
         evidence: Readonly<{
             sourceOwners: readonly IdentityOwnerEvidence[];

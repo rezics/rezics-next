@@ -43,13 +43,16 @@ export declare class Admission {
     constructor(limits?: Limits, search?: Admission | undefined);
     get running(): Readonly<Record<AdmissionWork, number>>;
     get waiting(): number;
+    get normalConcurrency(): number;
+    /** A single producer class may reserve at most half the shared waiting room. */
+    get normalWaitShare(): number;
     get waitingNormal(): number;
     /** Untouched credentials need no account checkout when their next native stage cannot even queue. */
     verify<T>(context: JobContext, requiresNormal: boolean, verify: () => Promise<T>): Promise<T>;
     private requireNormalCapacity;
     private queueFull;
     private normalQueueFull;
-    /** Charge an original waiting on a queued shared read. It does not request a permit. */
+    /** Charge an original waiting before Normal admission. It does not request a permit. */
     reserveNormalFollower(context: JobContext): (() => void) | undefined;
     private canReserveNormalReturn;
     /** A sequential Access preparation may use the enclosing native job's live permit. */

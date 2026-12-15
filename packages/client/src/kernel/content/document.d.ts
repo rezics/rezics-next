@@ -1,5 +1,8 @@
 import { type DocumentSnapshot } from '@rezics/document';
 export { MAX_DOCUMENT_BYTES } from './document-limits.ts';
+/** Byte identity is separate from current authority over the selected revision. */
+export declare function readCanonicalBody(bytes: Buffer, digest: string): DocumentSnapshot | null;
+export declare function verifiedPostBytes(body: DocumentSnapshot, digest: string): Buffer<ArrayBuffer> | null;
 export declare class InvalidDocumentError extends Error {
     constructor(message?: string);
 }

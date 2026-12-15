@@ -4,6 +4,8 @@ import { type Pool, type PoolClient } from 'pg';
 import type { StandardQueryV1 } from 'reylo';
 import type { Actor } from '../request/access.ts';
 export { CommandUnavailableError } from '../access/unavailable.ts';
+import { type ProjectionInput, type ProjectionReceipt, type ReservationInput } from './projection.ts';
+export { isProjectionCommandDeclined, type ProjectionSettlement } from './projection.ts';
 import { type CommandWorkAssociation } from './work-context.ts';
 export type CommandEvent = {
     type: string;
@@ -124,7 +126,8 @@ export type CommandAttempt = Readonly<{
 }>;
 export type CommandAuthorizationMode = 'execute' | 'receipt-only';
 /** Trusted service binding, never operation JSON. prepare runs with no resource
- * connection held; it can check a separately anchored parent at this attempt's T.
+ * transaction open. The native Subject path can retain a physical session
+ * across separately settled read snapshots before the writer takes its home.
  * authorize makes the final resource check before any receipt is read.
  */
 export type CommandAuthorization = {
@@ -135,7 +138,10 @@ export type CommandAuthorization = {
     }>;
     prepare?(attempt: CommandAttempt): Promise<unknown>;
     authorize(tx: CommandTransaction, attempt: CommandAttempt, evidence: unknown): Promise<CommandAuthorizationMode>;
-    /** Runs only after a successful body, before receipt/outbox writes. Never on replay. */
+    /** Runs only after a successful body and before receipt/outbox writes.
+     * The registered Subject creation manifest alone may confirm its ordered
+     * provisional writes immediately before COMMIT. Never runs on replay.
+     */
     finalize?(tx: CommandTransaction, attempt: CommandAttempt, evidence: unknown): Promise<void>;
     denied(): Error;
 };
@@ -254,3 +260,28 @@ export declare function runCommandWithPreparation<Preparation, T>(pool: Pool, op
  */
 export declare function preflightCommandReceipt<T>(pool: Pool, options: LegacyCommandOptions): Promise<CommandOutcome<T> | undefined>;
 export declare function preflightCommandReceipt<T>(pool: Pool, options: PrincipalCommandInput): Promise<CommandOutcome<T> | undefined>;
+export declare function projectionSettlementAttempt(error: unknown): Readonly<{
+    kind: 'settlement';
+    partition: number;
+    epoch: number;
+    through: bigint;
+    transactionId: string;
+}> | undefined;
+export declare function projectionCommandAttempt(error: unknown): Readonly<{
+    transactionId: string;
+    epoch: number;
+    position: bigint;
+}> | undefined;
+/** A fixed non-personal projection can submit its conditional native mutation
+ * with the event fence. It still pays the original gate, deadline, transaction,
+ * retry, history validation and explicit COMMIT under the same checkout. */
+export declare function runProjectionCommand(pool: Pool, input: ProjectionInput): Promise<ProjectionReceipt>;
+/** Internal writer custody with no feed effect. A committed cut is not a
+ * native command receipt. A lost COMMIT reply grants no dispatch authority. */
+export declare function runProjectionReservation(pool: Pool, input: ReservationInput): Promise<{
+    kind: 'reservation';
+    partition: number;
+    epoch: number;
+    through: bigint;
+    transactionId: string;
+}>;

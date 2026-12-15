@@ -1,4 +1,4 @@
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 export declare const REALM_DISCOVERY_DEPENDENCY_PAGE = 50;
 export declare const REALM_DISCOVERY_DEPENDENCY_BASIS: {
     actorAccountId: string;
@@ -35,6 +35,20 @@ export type RealmDiscoveryDependencyReadiness = Readonly<{
  * the captured native installation and the current tuple coverage frontier.
  */
 export declare function realmDiscoveryDependencyReadiness(pool: Pool): Promise<RealmDiscoveryDependencyReadiness>;
+type Companion = Readonly<{
+    text: string;
+    values: readonly unknown[];
+    name?: string;
+}>;
+type NativeDispatch = <Row extends Record<string, unknown>>(statement: Companion) => Promise<Row>;
+export declare function nativeRealmDependencyReader(pool: Pool): () => Promise<RealmDiscoveryDependencyReadiness>;
+/** Preserve the exact native source and session cache when another owner
+ * reads one scalar in the same statement. Only the native result can fill the cache.
+ */
+export declare function companionRealmDependencyReader(pool: Pool, read: () => Promise<RealmDiscoveryDependencyReadiness>): ((client: Pick<PoolClient, 'query'>, companion: Companion, dispatch?: NativeDispatch) => Promise<{
+    realm: RealmDiscoveryDependencyReadiness;
+    companion: unknown;
+}>) | undefined;
 export declare function dependencyPageLimit(limit: number): void;
 /** The deployment census is independent of eligibility. Native deferred writer
  * triggers maintain changes on both sides of the captured installation cut.

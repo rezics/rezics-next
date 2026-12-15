@@ -26,6 +26,9 @@ export declare class BookCardPresentationStale extends Error {
 }
 export type BookPageDisposition = 'close-exhausted' | 'keep-cursor';
 export type BookRankWait = (delayMs: number) => Promise<void>;
+/** Request-local milestones only. Never persist these as a grant or a coverage receipt. */
+export type BookRankEvent = 'claim_pending' | 'claim_unavailable' | 'claim_granted' | 'claim_retry_pending' | 'claim_retry_unavailable' | 'claim_retry_granted' | 'pit_opened' | 'retention_started' | 'retention_unproved' | 'retained_strict' | 'retained_scoped' | 'retained_history' | 'seal_strict_unavailable' | 'seal_moved' | 'delta_strict_missing' | 'delta_scoped_missing' | 'delta_overflow' | 'delta_unproven' | 'delta_changed' | 'delta_disjoint' | 'delta_stable' | 'source_final_pending' | 'opening_window_missing' | 'opening_parent_missing' | 'opening_originals_unavailable' | 'opening_ready' | 'disclosure_window_unproved' | 'disclosure_parent_unproved' | 'disclosure_keyword_changed' | 'disclosure_ready';
+export type ObserveBookRank = (event: BookRankEvent) => void;
 /** Request-local access to the SAME native consumer. This object is never serialized
  * or accepted as permission: every transition resolves the original native rows.
  */
@@ -56,7 +59,7 @@ export type PublicFilterCoveragePage = Readonly<{
 }>;
 type Opener = (context: PublicFilterConsumerContext, capture?: Extract<PublicFilterConsumerCapture, {
     status: 'captured';
-}>) => PublicFilterCoveragePage;
+}>, observeRank?: ObserveBookRank) => PublicFilterCoveragePage;
 type HomeCustodyHandoff = (capture: Extract<PublicFilterConsumerCapture, {
     status: 'captured';
 }>) => boolean;
@@ -71,7 +74,7 @@ export declare function handHomeCustodyToPublisher(operations: PublicFilterConsu
 }>): boolean;
 export declare function openPublicFilterCoveragePage(operations: PublicFilterConsumerOperations, context: PublicFilterConsumerContext, capture?: Extract<PublicFilterConsumerCapture, {
     status: 'captured';
-}>): PublicFilterCoveragePage;
+}>, observeRank?: ObserveBookRank): PublicFilterCoveragePage;
 /** Each ID names an already planned native page. The Source statement resolves
  * every original binding and deadline before it retains a start for that page.
  */

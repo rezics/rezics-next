@@ -89,7 +89,7 @@ export type DiscoveryGeneration = DiscoveryTarget & {
 };
 export declare function discoveryCapabilityMatches(target: DiscoveryTarget, binding: DiscoveryCapabilityBinding | null | undefined, witnesses: DiscoveryCapabilityBinding['witnesses']): boolean;
 /** Used before and after native work, including final disclosure on a retained physical target. */
-export declare function assertDiscoveryCapabilityBinding(pool: Pool, target: DiscoveryTarget & Partial<Pick<DiscoveryGeneration, 'capability'>>, producers: DiscoveryMetadataProducers): Promise<void>;
+export declare function assertDiscoveryCapabilityBinding(pool: Pool, target: DiscoveryTarget & Partial<Pick<DiscoveryGeneration, 'capability'>>, producers: DiscoveryMetadataProducers, bookPage?: boolean): Promise<void>;
 export type DiscoveryProducerRegistration = Readonly<{
     kind: string;
     owner: string;

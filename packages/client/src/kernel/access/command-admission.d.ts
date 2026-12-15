@@ -17,6 +17,21 @@ type CapturedAccount = Readonly<{
     minimumAuthnEpoch: string;
     operatorAccountId: string | null;
 }>;
+/** Only an accepted observation of the authenticated actor at this exact T
+ * may supply permission preparation with its account-home clock and inverse. */
+export declare function admittedSubjectObservation(time: CommandAttempt['time'], actor: AccountActor): {
+    actor: AccountActor;
+    pool: import("pg").Pool;
+    deadline: number;
+    current: Account | null;
+    retained?: true;
+    recorded: {
+        databaseAt: string;
+        at: string;
+        observedAt: number;
+        emptyInverse: boolean;
+    };
+} | undefined;
 /** Internal capture port: consumes only a successful observation of this actor at this live T. */
 export declare function admittedCommandAccount(context: AccessContext, actor: AccountActor): CapturedAccount | null;
 type Admission = (actor: Actor, context: AccessContext) => Promise<Account | null>;

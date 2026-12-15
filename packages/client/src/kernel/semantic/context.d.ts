@@ -66,6 +66,15 @@ export declare function readContext(pool: Pool, id: string, authorize: (client: 
         position: bigint;
     };
 } | null>;
+/** No snapshot crosses a page phase. Keep metered reads on their individually admitted statements. */
+export declare function readPageContext(pool: Pool, id: string, authorize?: (client: ContextQueryClient) => Promise<boolean>): Promise<{
+    context: ContextRecord;
+    component: {
+        partition: number;
+        epoch: number;
+        position: bigint;
+    };
+} | null>;
 /** Creation-snapshotted defaults on the caller's connection, with the ordinary Context availability rules.
  * Authorization and absent-Context policy remain with the caller. Reuse this snapshot across a mutation's views.
  */

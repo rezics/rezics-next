@@ -309,10 +309,13 @@ export type MixedDiscoveryRequest = DiscoveryRequest & {
     kindCountLeaf?: number;
 };
 export type DiscoveryReadContext = Pick<SummaryReaderDependencies, 'access' | 'actor' | 'deadline'> & {
+    /** Local evidence for the optional empty first-page suggestions, never part of a cursor. */
+    recoveryCut?: (cut: import('./recovery-cut.ts').RecoveryCut | null) => void;
     /** Content authorizes the exact anonymous default Home lane. */
     publishedHomeOrder?: true;
     /** Mounted anonymous Book requests recheck their result gates at native FINAL. */
     bookDisclosure?: Readonly<{
+        session?: import('./public-book-session.ts').BookSessionCapture;
         check: BookPageDisclosureCheck;
         checkGroup?: BookPageDisclosureCheck;
         confirmed(): void;

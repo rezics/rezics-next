@@ -1,8 +1,9 @@
+import { type WriterEnrollment, type SubjectBirthObservation } from './subject-birth-custody.ts';
 import type { Pool } from 'pg';
 import type { AccountDiscoveryRepairObservation } from '../access/account-discovery-source.ts';
 import type { PublicFilterConsumer } from '../semantic/public-filter-source-contract.ts';
 import type { PublicFilterConsumerContext, PublicFilterConsumerUnavailable } from './public-filter-consumer-contract.ts';
-import { type CommandTransaction } from '../command/command.ts';
+import { type ProjectionSettlement, type CommandTransaction } from '../command/command.ts';
 import type { StoredSource } from './identity-receiving-native-internal.ts';
 import type { IdentityJobRef, IdentityNativeReceipt } from '../semantic/identity-epoch-contract.ts';
 import repairWriters from './public-filter-custody-repair-writers.sql.d.ts';
@@ -172,13 +173,13 @@ export type SearchWriterBarrier = Readonly<{
 export type SearchRetainedCopy = Readonly<{
     original: string;
     sourcePosition: bigint | null;
-    visible: IdentityNativeReceipt | null;
-    enrollment: IdentityNativeReceipt | null;
+    visible: IdentityNativeReceipt | ProjectionSettlement | null;
+    enrollment: WriterEnrollment | null;
     state: 'enrolled' | 'dispatched' | 'settled' | 'cancelled';
 }>;
 export type SearchWriterGuard = Readonly<{
     write(partition: number, ids: readonly string[], obligation: bigint): Promise<void>;
-    writeBornSubject?(partition: number, id: string, obligation: bigint): Promise<void>;
+    writeBornSubject?(partition: number, id: string, obligation: bigint, observation?: SubjectBirthObservation): Promise<void>;
 }>;
 export type SearchIdentityWriterAdmission = Readonly<{
     incarnation: string;
@@ -209,7 +210,7 @@ export type SearchWriterNativeCustody = SearchWriterGuard & Readonly<{
         actionDigest: string;
         previousPlan: string | null;
         firstAbsence: boolean;
-        previousVisible: IdentityNativeReceipt | null;
+        previousVisible: SearchRetainedCopy['visible'];
     }>>;
     dispatchIdentityAction(tx: CommandTransaction, job: IdentityJobRef, source: StoredSource, token: string): Promise<IdentityNativeReceipt>;
     settleIdentityAction(tx: CommandTransaction, job: IdentityJobRef, source: StoredSource, token: string, dispatch: IdentityNativeReceipt, action: IndexAction, bulk: unknown): Promise<number>;
@@ -269,8 +270,8 @@ export declare function bindSearchWriterPublicationReader(guard: SearchWriterPub
  * Missing/uncertain custody returns null and cannot certify a generation.
  */
 export declare function readSearchWriterGenerationActions(guard: SearchWriterGuard, partition: number, ids: readonly string[], obligation: bigint, work?: () => SearchRequestWork, retryHomeAdvance?: () => boolean): Promise<readonly IndexAction<SubjectDocument>[] | null>;
-export declare const readRetainedWriterCopySql = "SELECT g.incarnation AS gate_incarnation,g.owner_epoch AS gate_epoch,\n  w.original_id::text,w.source_position,w.visible_transaction_id,w.visible_position,\n  w.writer_transaction_id,w.writer_position,w.writer_token,w.dispatch_state,w.owner_epoch,w.incarnation\n FROM core.partition p\n JOIN search.identity_writer_gate g ON g.partition_no=p.partition_no AND g.physical_target=$2\n LEFT JOIN search.identity_writer w ON (w.partition_no,w.physical_target,w.original_id)=(g.partition_no,g.physical_target,$5)\n WHERE p.partition_no=$1 AND p.write_state='active' AND p.epoch=g.owner_epoch AND p.position>=g.closed_position\n  AND g.closed_token=$3 AND g.consumer=$4";
-export declare function searchIdentityWriterSettlementSql(): "/* search:identity-writer:settle */\nWITH input AS (\n  SELECT $1::integer AS partition_no, $2::text AS physical_target, $3::text AS incarnation,\n    $4::integer AS owner_epoch, $5::uuid AS writer_token, $6::uuid AS writer_transaction_id,\n    $7::bigint AS writer_position, $8::uuid[] AS ids,\n    $9::uuid AS settled_transaction_id, $10::bigint AS settled_position, $11::bigint AS source_position\n)\nUPDATE search.identity_writer AS writer SET writer_token=NULL,\n  relay_receipt=NULL, relay_intent=NULL,\n  settled_transaction_id=input.settled_transaction_id, settled_position=input.settled_position,\n  visible_transaction_id=CASE WHEN input.source_position IS NULL THEN writer.visible_transaction_id ELSE input.settled_transaction_id END,\n  visible_position=CASE WHEN input.source_position IS NULL THEN writer.visible_position ELSE input.settled_position END,\n  source_position=COALESCE(input.source_position,writer.source_position),\n  dispatch_state=CASE WHEN input.source_position IS NULL THEN 'cancelled' ELSE 'settled' END\nFROM input\nWHERE writer.partition_no=input.partition_no AND writer.physical_target=input.physical_target\n  AND writer.incarnation=input.incarnation AND writer.owner_epoch=input.owner_epoch\n  AND writer.writer_token=input.writer_token AND writer.writer_transaction_id=input.writer_transaction_id\n  AND writer.writer_position=input.writer_position AND writer.original_id=ANY(input.ids)\n  AND ((input.source_position IS NULL AND writer.dispatch_state='enrolled')\n    OR (input.source_position IS NOT NULL AND writer.dispatch_state='dispatched'))\nRETURNING writer.original_id;";
+export declare const readRetainedWriterCopySql = "SELECT g.incarnation AS gate_incarnation,g.owner_epoch AS gate_epoch,\n  w.original_id::text,w.source_position,w.visible_transaction_id,w.visible_position,w.visible_as_observation,\n  w.writer_transaction_id,w.writer_position,w.reservation_origin,w.writer_token,w.dispatch_state,w.owner_epoch,w.incarnation\n FROM core.partition p\n JOIN search.identity_writer_gate g ON g.partition_no=p.partition_no AND g.physical_target=$2\n LEFT JOIN search.identity_writer w ON (w.partition_no,w.physical_target,w.original_id)=(g.partition_no,g.physical_target,$5)\n WHERE p.partition_no=$1 AND p.write_state='active' AND p.epoch=g.owner_epoch AND p.position>=g.closed_position\n  AND g.closed_token=$3 AND g.consumer=$4";
+export declare function searchIdentityWriterSettlementSql(): "/* search:identity-writer:settle */\nWITH input AS (\n  SELECT $1::integer AS partition_no, $2::text AS physical_target, $3::text AS incarnation,\n    $4::integer AS owner_epoch, $5::uuid AS writer_token, $6::uuid AS writer_transaction_id,\n    $7::bigint AS writer_position, $8::uuid[] AS ids,\n    $9::uuid AS settled_transaction_id, $10::bigint AS settled_position, $11::bigint AS source_position\n)\nUPDATE search.identity_writer AS writer SET writer_token=NULL,\n  relay_receipt=NULL, relay_intent=NULL,\n  settled_transaction_id=input.settled_transaction_id, settled_position=input.settled_position,\n  visible_transaction_id=CASE WHEN input.source_position IS NULL THEN writer.visible_transaction_id ELSE input.settled_transaction_id END,\n  visible_position=CASE WHEN input.source_position IS NULL THEN writer.visible_position ELSE input.settled_position END,\n  visible_as_observation=input.source_position IS NULL AND writer.visible_as_observation,\n  source_position=COALESCE(input.source_position,writer.source_position),\n  dispatch_state=CASE WHEN input.source_position IS NULL THEN 'cancelled' ELSE 'settled' END\nFROM input\nWHERE writer.partition_no=input.partition_no AND writer.physical_target=input.physical_target\n  AND writer.incarnation=input.incarnation AND writer.owner_epoch=input.owner_epoch\n  AND writer.writer_token=input.writer_token AND writer.writer_transaction_id=input.writer_transaction_id\n  AND writer.writer_position=input.writer_position AND writer.original_id=ANY(input.ids)\n  AND ((input.source_position IS NULL AND writer.dispatch_state='enrolled')\n    OR (input.source_position IS NOT NULL AND writer.dispatch_state='dispatched'))\nRETURNING writer.original_id;";
 export declare function searchIdentityWriterAdmissionSql(): {
     gate: "/* search:writer-guard:gate */\nSELECT enrollment_generation, fence_generation, closed_token\nFROM search.identity_writer_gate\nWHERE partition_no=$1 AND physical_target=$2 AND consumer=$3\n  AND incarnation=$4 AND owner_epoch=$5 AND write_alias=$6\nFOR UPDATE;";
     insertGate: string;
@@ -295,8 +296,8 @@ export declare function createSearchWriterGuard(options: {
 export type SearchIdentityWriterFence = Readonly<{
     state: 'draining' | 'closed';
     gate: IdentityNativeReceipt;
-    writer: IdentityNativeReceipt | null;
-    settlement: IdentityNativeReceipt | null;
+    writer: WriterEnrollment | null;
+    settlement: SearchRetainedCopy['visible'];
     sourcePosition: bigint | null;
 }>;
 /** Install the real home-local structural close, including first absence, and observe in-flight custody.

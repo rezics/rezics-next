@@ -13,13 +13,11 @@ export type BookBirthWrite = {
 export type BookBirthDisposition = 'ordinary' | 'covered' | {
     refresh: BookWriteCoordinates | undefined;
 };
-type Dispatch = (writes: BookBirthWrite[]) => Promise<PromiseSettledResult<BookBirthDisposition>[]>;
-export declare const MAX_BOOK_BIRTH_ITEM_BYTES: number;
-/** Nominate compatible homes at relay intake and dispatch only the writes ready on the first ready turn. */
-export declare function createBookBirthAdmission(dispatch: Dispatch, waitForPeer?: (result: Promise<BookBirthDisposition>) => Promise<BookBirthDisposition>): (home: number) => {
-    grouped: () => boolean;
+export type BookBirthDispatcher = (writes: BookBirthWrite[]) => Promise<PromiseSettledResult<BookBirthDisposition>[]>;
+/** Group by actual write readiness. Independent source reads may span many intake turns. */
+export declare function createBookBirthAdmission(dispatch: BookBirthDispatcher, park?: <T>(result: Promise<T>) => Promise<T>, spacingMs?: number): (home: number) => {
+    eligible: (writer: BookBirthDispatcher, partition: number) => boolean;
     skip(): void;
     dispatch(write: Omit<BookBirthWrite, 'home'>): Promise<BookBirthDisposition>;
 };
 export type BookBirthAdmission = ReturnType<ReturnType<typeof createBookBirthAdmission>>;
-export {};

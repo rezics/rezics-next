@@ -141,6 +141,14 @@ export declare const REVIEW_DISCOVERY_BOUNDS: Readonly<{
     continuationHomes: 256;
     countCandidateReads: 0;
 }>;
+/** Admission alone can use an empty raw prefix and root cut from one statement.
+ * A nonempty prefix still requires the complete native dependency and hydration read. */
+export declare function prepareReviewDiscoveryAdmission(source: ReviewDiscoverySource, pool: Pool): (() => {
+    deadline: number;
+    text: string;
+    values: (string | number)[];
+    read(value: unknown): "ready" | "unavailable" | undefined;
+}) | undefined;
 /** A scheduling decision never advances the installation. A changed or multi-home cut takes the ordinary page. */
 export declare function pendingReviewCensusHomes(pool: Pool, homes: readonly number[], deadline: number): Promise<number[]>;
 export declare class ReviewDiscoverySourceError extends Error {

@@ -46,6 +46,8 @@ export type RetainedUsefulPage<T> = Omit<UsefulPage<T>, 'frontier'> & Readonly<{
 export declare function collectRetainedUsefulPage<T>(options: {
     limit: number;
     prepared?: boolean;
+    /** A fresh, independently captured ID-order page can spend its last refill on sparse matches. */
+    freshIdPage?: boolean;
     continuation?: SearchConsumedWindow;
     spent?: SearchWindowWork;
     frontier?: SearchFrontier;

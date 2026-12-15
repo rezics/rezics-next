@@ -1992,6 +1992,10 @@ export declare function EVENT_TYPES(): Readonly<{
         id: Type.TString;
         survivor: Type.TString;
     }>;
+    readonly "com.rezics.subject.relation_facet_changed.v1": Type.TObject<{
+        phase: Type.TUnion<[Type.TLiteral<"requested">, Type.TLiteral<"published">]>;
+        generation: Type.TString;
+    }>;
     readonly "com.rezics.subject.revised.v1": Type.TObject<{
         id: Type.TString;
         revision: Type.TInteger;

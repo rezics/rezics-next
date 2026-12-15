@@ -16,16 +16,18 @@ type ScopeSelection = number | 'preparation' | undefined;
 export type BookRankGrantHint = Pick<BookRankGrant, 'id' | 'boot' | 'reader' | 'epoch' | 'expires'>;
 /** Allocation creates the same owner slots in every home. Home zero owns the bounded scope lookup. */
 export declare function readDiscoveryScope(pool: Pool, prefix: string, deadline: number, generation?: ScopeSelection): Promise<DiscoveryScope | undefined>;
+/** The exact same two-candidate read as the ordinary Book opening. */
+export declare const publicBookScopeSql: string;
 export declare function readBookDiscoveryScope(pool: Pool, prefix: string, deadline: number, includeRankHint?: boolean): Promise<{
     scope: {
         state: string;
         capability: import("./generations.ts").DiscoveryCapabilityBinding | null;
         bookRetained?: boolean;
-        metadataKinds: DiscoveryMetadataKind[];
         prefix: string;
         generation: number;
         uuid: string;
         incarnation: string;
+        metadataKinds: DiscoveryMetadataKind[];
     } | undefined;
     release: import("@rezics/definitions").Release;
     digest: string;
@@ -37,11 +39,11 @@ export declare function readDiscoveryPreparationScope(pool: Pool, prefix: string
         state: string;
         capability: import("./generations.ts").DiscoveryCapabilityBinding | null;
         bookRetained?: boolean;
-        metadataKinds: DiscoveryMetadataKind[];
         prefix: string;
         generation: number;
         uuid: string;
         incarnation: string;
+        metadataKinds: DiscoveryMetadataKind[];
     } | undefined;
     release: import("@rezics/definitions").Release;
     digest: string;
@@ -57,11 +59,11 @@ export declare function readActiveDiscoveryDirectoryScope(pool: Pool, prefix: st
         state: string;
         capability: import("./generations.ts").DiscoveryCapabilityBinding | null;
         bookRetained?: boolean;
-        metadataKinds: DiscoveryMetadataKind[];
         prefix: string;
         generation: number;
         uuid: string;
         incarnation: string;
+        metadataKinds: DiscoveryMetadataKind[];
     };
 } | undefined>;
 type DiscoveryOwners = Pick<DiscoveryProducerEntry, 'ownerAdapters' | 'metadataProducers'>;

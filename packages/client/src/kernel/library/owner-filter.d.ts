@@ -138,5 +138,5 @@ export declare function admitSavedCollectionMemberQuery(deps: Dependencies, view
 export declare function prepareCollectionMemberFilter(deps: Dependencies, options: CollectionMemberQuery, input: PrepareCollectionSource): Promise<{
     admission: CollectionMemberAdmission;
     source: import("./collection-source.ts").PreparedCollectionSource;
-    work: import("./collection-source-work.ts").WorkReceipt;
+    work: import("./access-capabilities.ts").WorkReceipt;
 }>;

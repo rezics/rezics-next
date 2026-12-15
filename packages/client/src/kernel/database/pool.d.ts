@@ -1,10 +1,10 @@
 import { type Pool, type PoolClient } from 'pg';
+import { KERNEL_POOL_MAX, readPoolAcquireTimeoutMillis, type HttpPoolPolicy } from './pool-settings.ts';
 import { type BoundedReadLifetimeOptions } from './bounded-read-lifetime.ts';
 export { partitionReadClient, partitionReadClientObservation, partitionReadClients } from './read-snapshot.ts';
 export { boundedReadWindow } from './bounded-read-window.ts';
 export { BoundedReadDeadlineError, isPostgresTransactionAbort, RetiredReadClientError, type NativeReadQueryConfig, } from './bounded-read-lifetime.ts';
-export declare const KERNEL_POOL_MAX = 10;
-export declare function readPoolAcquireTimeoutMillis(env?: NodeJS.ProcessEnv): number;
+export { KERNEL_POOL_MAX, readPoolAcquireTimeoutMillis };
 export declare class NestedPoolCheckoutError extends Error {
     constructor();
 }
@@ -13,6 +13,8 @@ export declare function createPool(url: string, options?: {
     idleTimeoutMillis?: number;
     min?: number;
     max?: number;
+    pipeline?: boolean;
+    httpPolicy?: HttpPoolPolicy;
 }): Pool;
 /** Direct pool queries and checked-out commands charge the same active owner meter. */
 export declare function accountPoolQueries(pool: Pool): Pool;

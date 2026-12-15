@@ -216,7 +216,7 @@ export interface SubjectSource {
     /** Index-only complete input. Ordinary reader observations must not pay for creator projection. */
     readForIndex?(partition: number, ids: readonly string[]): Promise<SubjectSnapshot>;
     /** Optional ordinary writer source for distinct homes. Omitted members still use the stock reader. */
-    readBookIndexCohort?(ids: readonly string[]): Promise<ReadonlyMap<string, SubjectSnapshot>>;
+    readBookIndexCohort?(ids: readonly string[], birth?: true): Promise<ReadonlyMap<string, SubjectSnapshot>>;
     /** Exact current native support for one bounded credited-name projection. */
     creditSearch?: CreditSearchSource;
     /** Visible, non-redirected subjects of the partition and its position, in one snapshot. */

@@ -32,6 +32,8 @@ export declare function withCurrentRelationRelease<T>(observe: () => Promise<Cur
  * an undisclosed or exhausted forward window cannot certify an inverse negative.
  */
 export declare function matchInverseRelationFacets(source: SubjectSource, partition: number, probes: readonly InverseRelationFacetProbe[], observe: () => Promise<CurrentRelationRelease | null>): Promise<RelationFacetMatch[]>;
+/** A retired cut cannot supply an empty context list with a definitive end marker. */
+export declare function matchStableInverseWindow(source: SubjectSource, partition: number, probes: readonly InverseRelationFacetProbe[], observe: () => Promise<CurrentRelationRelease | null>): Promise<RelationFacetMatch[] | null>;
 /** Recheck candidates against current anchor snapshots; any failed read rejects the whole page. */
 export declare function checkHits<NativeHit extends Hit>(source: SubjectSource, hits: readonly NativeHit[], clauses: ReadonlyMap<string, FactClause>, options?: {
     concurrency?: number;
@@ -45,6 +47,8 @@ export declare function checkHits<NativeHit extends Hit>(source: SubjectSource, 
     includeOutcomes?: boolean;
     /** Identify individual unresolved candidates after the shared observations close. */
     includeUnprovenCandidates?: true;
+    /** A prefix window needs only names and scalar Book terms, but cannot consume a rejected live relation. */
+    bookPrefix?: true;
     /** A ranked candidate superset can consume an authoritatively false predicate. */
     allowDefiniteRelationNonmatches?: true;
     /** Resolve both polarities over a complete intrinsic keyword window. */

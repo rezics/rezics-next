@@ -15,13 +15,15 @@ export type StockBookRankMember = Readonly<{
 }>;
 export type StockBookPagePeer = Readonly<{
     member: StockBookRankMember;
+    cursor?: string;
     check(client: AccessClient, time: AuthoritativeTime): Promise<boolean>;
 }>;
 export type StockBookPageCursors = Readonly<{
-    next: string;
+    next: string | null;
     kindsNext: string | null;
 }>;
 export type StockBookPageShare = Readonly<{
+    group: string;
     peers: readonly StockBookPagePeer[];
     confirm(authorized: ReadonlySet<string>): void;
     retainCursors(create: () => Promise<StockBookPageCursors>): void;
@@ -37,6 +39,10 @@ export type StockBookRankBorrow = Readonly<{
     group: readonly StockBookRankMember[];
 }>;
 export type StockBookRankOpening = Readonly<{
+    kind: 'continue';
+    seal(): Promise<readonly StockBookRankMember[]>;
+    share?: StockBookPageShare | undefined;
+}> | Readonly<{
     kind: 'open';
     members: readonly StockBookRankMember[];
     seal?: () => Promise<readonly StockBookRankMember[]>;
@@ -76,6 +82,8 @@ type StockRankRow = {
     originalCut: Readonly<Record<string, unknown>>;
     currentCut: Readonly<Record<string, unknown>> | null;
 };
+/** All parameters are developer-owned SQL expressions. */
+export declare function bookRankTermRunSql(target: string, capture: string, original: string, current: string): string;
 export declare function prepareStockBookRankWindow(prefix: string, read: BookRankWindowCursor | StockBookRankBorrow, capture: string, deadline: number): {
     text: string;
     values: (string | number | boolean | null)[];
@@ -104,6 +112,16 @@ export declare function stockBookRankWindowProof(prefix: string, read: BookRankW
     copies: string;
 }>, cut: Readonly<Record<string, unknown>> | undefined, deadline: number): {
     text: string;
+    values: (string | number | boolean | null)[];
+} | undefined;
+/** Same stock custody as an original continuation. Retain the hash of the
+ * immutable payload, never the whole possibly private raw Search response.
+ * An independent arrival must also re-establish the complete rank interval. */
+export declare function publicStockRankProof(proof: NonNullable<ReturnType<typeof publicStockRankInputs>>, first: boolean, deadline: number): {
+    text: string;
+    values: (string | number | boolean | null)[];
+};
+export declare function publicStockRankInputs(proof: NonNullable<ReturnType<typeof stockBookRankWindowProof>>): {
     values: (string | number | boolean | null)[];
 } | undefined;
 export {};

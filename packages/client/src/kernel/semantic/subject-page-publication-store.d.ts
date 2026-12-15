@@ -1,4 +1,4 @@
-import { type SemanticRecordSourceSet } from './record-source-set.ts';
+import { type InitialBookBody, type SemanticRecordSourceSet } from './record-source-set.ts';
 import type { Source } from '@rezics/definitions/bulk';
 import type { Pool } from 'pg';
 import type { KernelClock } from '../clock.ts';
@@ -35,6 +35,16 @@ export type ComponentTransition = {
 export type EvidenceTime = {
     effectiveAt: string | null;
     evidence: 'known' | 'missing';
+};
+type DependencyDelta = {
+    subject: SubjectKey;
+    component: ComponentKey;
+    owner: OwnerKey;
+    sourceVersion: string;
+    eventId: string;
+    changeId: string;
+    present: boolean;
+    time: EvidenceTime;
 };
 export type RepairPhase = 'bootstrap' | 'descriptive' | 'relations' | 'evidence' | 'replay' | 'done';
 export type RepairCheckpoint = {
@@ -97,7 +107,7 @@ export declare function recordSubjectPageTransition(tx: CommandTransaction, inpu
     initialize?: true;
 }): Promise<void>;
 /** Keep the opening, its observations and the retained Page lock on the creating command. */
-export declare function recordInitialBookPage(tx: CommandTransaction, subject: SubjectKey, set: SemanticRecordSourceSet, targets: readonly string[], candidates: string[], outbox: CommandEvent[], project: (direct: boolean) => Promise<ComponentTransition[]>): Promise<void>;
+export declare function recordInitialBookPage(tx: CommandTransaction, subject: SubjectKey, set: SemanticRecordSourceSet, targets: readonly string[], candidates: string[], outbox: CommandEvent[], body: InitialBookBody | undefined, project: (direct: boolean) => Promise<ComponentTransition[]>): Promise<void>;
 export type InitialLabelOutcome = {
     stage: 'done';
 } | {
@@ -136,6 +146,19 @@ export declare function applySubjectPageOwnerChange(tx: CommandTransaction, inpu
     changeId: string;
     time: EvidenceTime;
 }): Promise<void>;
+export type ReceivedDependency = Omit<DependencyDelta, 'changeId'>;
+/** A paired inverse may already have installed this exact Page membership.
+ * Check the retained owner rows independently of Links, including after a
+ * restart. A miss anywhere leaves the whole group to the ordinary command. */
+export declare function confirmInitialDependencies(pool: Pool, partition: number, inputs: readonly ReceivedDependency[]): Promise<boolean>;
+/** One mutation per key at a single destination. A delayed arrival observes
+ * the pending owner change under exactly the same fence as scalar delivery. */
+export declare function applySubjectPageDependencyPage(tx: CommandTransaction, inputs: readonly ReceivedDependency[], { unchangedOwnersOnly }?: {
+    unchangedOwnersOnly?: boolean | undefined;
+}): Promise<{
+    outbox: CommandEvent[];
+    installed: number;
+}>;
 export declare function applySubjectPageDependencyDelta(tx: CommandTransaction, input: {
     owner: OwnerKey;
     subject: SubjectKey;

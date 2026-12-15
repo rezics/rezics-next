@@ -49,6 +49,7 @@ export declare const HISTORY_SELECTED_LOCAL_CONTROL: Readonly<{
     authProof: AccessWorkDimensions;
     pending: AccessWorkDimensions;
 }>;
+export declare const HISTORY_SELECTION_ATTEMPTS = 3;
 export declare const HISTORY_ORIGINAL_LOCAL_ALLOWANCE: AccessWorkDimensions;
 export declare const HISTORY_ORIGINAL_TRANSFER_CONTROL: Readonly<{
     discoveryControls: AccessWorkDimensions;

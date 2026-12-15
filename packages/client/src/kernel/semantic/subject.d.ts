@@ -10,6 +10,7 @@ export { readItemDetails, readItemTypes, readLabels, type ItemTypeDetails } from
 import { type DefinitionReleaseSelection } from './definition-release-read.ts';
 export { writeFacts } from './write-facts.ts';
 export declare const CREATE_SUBJECT = "subject.create";
+export declare function subjectRoute(routeKey: Uint8Array, accountId: string, idempotencyKey: string): number;
 /** Retries reach the partition holding their receipt while each attempt gets a new subject id. */
 export declare function subjectTarget(routeKey: Uint8Array, accountId: string, idempotencyKey: string): Resource;
 export declare class SubjectAccessDeniedError extends Error {

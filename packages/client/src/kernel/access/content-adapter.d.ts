@@ -10,6 +10,7 @@ export type { accountStandingCheck } from './account-standing.ts';
 export type { verifiedBearerExpiry } from './approved-identity.ts';
 export type { deadlineClient, readNativeAccessTime, within } from './authenticate.ts';
 export type { withDiscussionReadSnapshot } from './discussion-read.ts';
+export type { withDiscussionReadPreparation } from './permission.ts';
 export type { withDeadlineClientOrigin } from './deadline.ts';
 export type { accessCommandAttempt, commandAccessContext, requireCommandAdmission } from './command-admission.ts';
 export type { readAssignment } from './delegation-commands.ts';

@@ -50,6 +50,7 @@ export declare const STATEMENT_NS = "9f44e74c-b77c-47aa-96d0-b7a4aa330182";
 export declare function factDataTypes(release: Release, facts: readonly FactRow[]): Record<string, DataType>;
 export declare function isRelationProperty(release: Release, property: string): boolean;
 export declare function statementSlotId(subject: string, property: string): string;
+export declare function detailSlotId(subject: string, property: string): string;
 export declare function relationSlotId(subject: string, property: string, target: string, slotKey?: {
     declared: boolean;
     value: string;

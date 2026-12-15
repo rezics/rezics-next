@@ -16,6 +16,7 @@ import { type FactRow, type Item } from './item.ts';
 import { type BookSummaryPublicationInputs } from './book-summary-publication-inputs.ts';
 import { type SelectedSynopsisInput, type SelectedSynopsisResult } from './selected-synopsis.ts';
 import { type ReviewedPersonEndpoint, type ReviewedPersonSource } from './reviewed-person-identity.ts';
+import type { readBookDisplayPoint } from './book-detail-display.ts';
 import { loadRelated, readRelated as readRelatedNative, type readBookRelatedReference } from './related-subject-read.ts';
 export type { RelatedState } from './related-subject-read.ts';
 import { type ViewerActionBindings, type ViewerActionResource, type ViewerActionResources } from '../access/index.ts';
@@ -56,6 +57,7 @@ type SubjectCharacterDocumentsRead = {
 };
 export type SubjectReadingPorts = SubjectReadingNativePort<SubjectReadingRuntime, Pool | Pick<PoolClient, 'query'>, Release, ContextRecord, SubjectDocumentRead, SubjectCharacterDocumentsRead, ContentCoverRef, SubjectFenceTuple, SubjectFence> & Readonly<{
     readBookRelatedReference?: typeof readBookRelatedReference;
+    readBookDisplayPoint?: typeof readBookDisplayPoint;
     readPublishedBookSummary?(runtime: SubjectReadingRuntime, original: string, languages: readonly string[], digest: string, prepareDecisions: () => Promise<SubjectSummaryBatchAuthorizer>): Promise<SubjectSummary | undefined>;
 }>;
 type SubjectFenceTuple = SubjectReadingFenceTuple & {
