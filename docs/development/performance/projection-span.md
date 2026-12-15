@@ -235,6 +235,42 @@ and 0.79–1.38 ms of execution per statement. The major protection here
 is for an accumulating hot home. Multiplying the 528-position price by
 two calls per original would overstate the ordinary workload.
 
+## One return from Subject visibility
+
+A positive initial Subject bulk used to reacquire the ordinary admission
+and active grant before sending the allocation GET, then give back the
+grant and acquire it again. The [writer](../../../services/kernel/src/search/writer-guard.ts)
+now performs these two transport operations in order within one visibility
+wait. It sends no new native work until readmitted. The initial allocation,
+pre-dispatch check, full bulk and post-bulk GET all remain. Each allocation
+page seals before the physical request and accepts at most 32 callers.
+The 24 ms spacing rule, transport deadlines and recovery rights are
+unchanged. At most one external phase is outstanding per participating
+home. With nine ordinary slots and 32 visibility slots there are still
+at most 41 such homes. The split worker allows at most 42.
+
+At 100/s, moving a hypothetical 12 ms allocation wait per eligible
+original shifts 1.2 homes from ordinary admission to the parked class
+when funded. The laneCostB2 arm 3 sensitivity becomes 90.57 ordinary
+ms and 221.98 parked ms. This alone falls slightly short of the
+90 ms ordinary target with nine slots. It does remove one grant return,
+including one opportunity to queue. If parking is full, only that
+return goes away. The observed aggregate request charge per Subject
+was 1.30 ms in that arm. It cannot identify the collection delay or
+price a specific shared GET. Measure the actual change in both
+occupancy classes, both 15 s outcomes, refresh widths and failure
+counts before inferring a throughput gain.
+
+The [native writer controls](../../../services/kernel/test/search/subject-guard-drain.test.ts)
+on C observed one final visibility return per successful scheduled home
+without a subsequent allocation return. A failed allocation retained the
+positive reply for recovery. Moving the native write alias immediately
+after a real successful GET blocked both settlement and retention. The
+dispatch stayed pending until the gate was restored and recovery proved
+the physical winner. Both protocols can wait between GET and settlement.
+Neither serializes an out-of-band cluster mutation against PostgreSQL.
+Current gate, epoch, token, version and intent checks remain mandatory.
+
 ## Reproduce the ledger
 
 From this directory pass the returned series directories to the

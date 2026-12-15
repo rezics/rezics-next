@@ -2561,6 +2561,7 @@ test.each(['available', 'shared lookup fails', 'one lookup fails'] as const)(
     const arrivals: number[] = [];
     const terminal = Promise.withResolvers<void>();
     const outcomes = new Map<number, string>();
+    const resumed = new Map<number, string[]>();
     const enrollers = new Set<number>();
     let opened = false;
     let openingReads = 0;
@@ -2622,7 +2623,13 @@ test.each(['available', 'shared lookup fails', 'one lookup fails'] as const)(
         intervalMs: 60_000,
         concurrency: 2,
         maxTransportHomes: 2,
+        maxParkedVisibilityHomes: 2,
         observeSchedule(edge) {
+          if (edge.kind === 'claim' && edge.resumed && births.has(edge.partition)) {
+            const list = resumed.get(edge.partition) ?? [];
+            list.push(edge.transportPhase ?? 'transport');
+            resumed.set(edge.partition, list);
+          }
           if (edge.kind !== 'release' || !births.has(edge.partition)) return;
           if (edge.outcome === 'parked') {
             parked.add(edge.partition);
@@ -2680,6 +2687,10 @@ test.each(['available', 'shared lookup fails', 'one lookup fails'] as const)(
         expect(row.checkpoint).toBe(previous.get(home));
         continue;
       }
+      // Reopening ordinary admission between the positive bulk and the
+      // allocation GET would add another transport turn after visibility.
+      const phases = resumed.get(home)!;
+      expect(phases.slice(phases.indexOf('visibility'))).toEqual(['visibility']);
       expect(row).toMatchObject({
         enrollment_generation: '1',
         dispatch_state: 'settled',
@@ -2955,6 +2966,7 @@ test.each([
   'dispatch rolled back',
   'bulk reply lost',
   'allocation lost',
+  'gate changed after GET',
   'settlement rolled back',
   'commit reply lost',
 ] as const)(
@@ -2979,6 +2991,7 @@ test.each([
       ).rows;
     let atBulk: Awaited<ReturnType<typeof authority>> | undefined;
     let sends = 0;
+    let changedAlias: string | undefined;
     const transitions: string[] = [];
     const transport: typeof f.search = {
       ...f.search,
@@ -3006,7 +3019,18 @@ test.each([
       },
       async request<T>(...args: Parameters<typeof f.search.request>) {
         if (mode === 'allocation lost' && sends && args[0] === 'GET' && args[1] === `/${t.index}`) throw lost;
-        return f.search.request<T>(...args);
+        const reply = await f.search.request<T>(...args);
+        if (mode === 'gate changed after GET' && sends && !changedAlias && args[0] === 'GET' && args[1] === `/${t.index}`) {
+          // A positive physical observation must still lose to a new
+          // native gate while waiting to reacquire its settlement grant.
+          const result = await f.admin.query<{ alias: string }>(
+            `UPDATE search.identity_writer_gate SET write_alias = write_alias || '-shift'
+             WHERE partition_no=$1 AND physical_target=$2 RETURNING left(write_alias,-6) AS alias`,
+            [t.partition, t.index],
+          );
+          changedAlias = result.rows[0]!.alias;
+        }
+        return reply;
       },
     };
     const relay = (search = transport) => {
@@ -3127,6 +3151,28 @@ test.each([
         expect(pending).toMatchObject({ dispatch_state: 'dispatched' });
         expect(pending.writer_token).toBeString();
         expect(pending.relay_intent).toBeString();
+      }
+      expect((await withScheduledRelay(f.pool, () => relay(f.search).run(t.partition))).status).toBe('read');
+    } else if (mode === 'gate changed after GET') {
+      try {
+        await expect(run).rejects.toThrow('Search publication repair lost its native writer gate');
+        expect(changedAlias).toBeString();
+        expect(transitions).toEqual([...opened, 'settle']);
+        const pending = await nativeRow();
+        expect(pending).toMatchObject({ dispatch_state: 'dispatched', source_position: null, relay_receipt: null });
+        expect(pending.writer_token).toBeString();
+        expect(pending.relay_intent).toBeString();
+        expect(await checkpoint(t)).toBe(0n);
+        expect(await dirty()).toBeUndefined();
+      } finally {
+        if (changedAlias) {
+          const restored = await f.admin.query(
+            `UPDATE search.identity_writer_gate SET write_alias=$3
+             WHERE partition_no=$1 AND physical_target=$2 AND write_alias=$3 || '-shift'`,
+            [t.partition, t.index, changedAlias],
+          );
+          expect(restored.rowCount).toBe(1);
+        }
       }
       expect((await withScheduledRelay(f.pool, () => relay(f.search).run(t.partition))).status).toBe('read');
     } else if (mode === 'allocation lost' || mode === 'settlement rolled back') {

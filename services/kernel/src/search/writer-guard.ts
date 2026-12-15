@@ -2018,10 +2018,12 @@ export function createSearchWriterGuard(options: {
     { incarnation, writeAlias }: { incarnation: string; writeAlias: string },
   ) {
     const { partition } = commandOptions;
-    const checkAllocation = async (birth = false) => {
-      const current = await (birth ? awaitRelayTransport(options.pool, readBirthAllocation) : readAllocation());
+    const verifyAllocation = (current: Awaited<ReturnType<typeof readAllocation>>) => {
       if (current.incarnation !== incarnation || current.writeAlias !== writeAlias)
         throw unavailable('Search physical index changed after dispatch');
+    };
+    const checkAllocation = async (birth = false) => {
+      verifyAllocation(await (birth ? awaitRelayTransport(options.pool, readBirthAllocation) : readAllocation()));
     };
     type RelayDispatch = {
       original_id: string;
@@ -2077,10 +2079,26 @@ export function createSearchWriterGuard(options: {
           previousOutcomeUncertain: retryAction !== null,
         });
       };
-      // The original dispatch and an exact claimed retry both retain native writer custody across transport.
-      // Reacquire the scheduler grant before retaining or settling the response.
-      const outcomes =
-        initialIntents || retryAction !== null
+      // The positive birth item and its post-reply allocation GET are one
+      // transport wait. A failed GET must still return the exact ACK to the
+      // funded owner for retention. Nothing native can run before readmission.
+      const birth = settleBirth
+        ? await awaitRelayTransport(
+            options.pool,
+            async () => {
+              const response = await send();
+              const [allocation] =
+                response.kind === 'response' && !response.failure && response.items[0] != null
+                  ? await Promise.allSettled([Promise.resolve().then(readBirthAllocation)])
+                  : [];
+              return { response, allocation };
+            },
+            'visibility',
+          )
+        : undefined;
+      const outcomes = birth
+        ? birth.response
+        : initialIntents || retryAction !== null
           ? await awaitRelayTransport(options.pool, send, settleBook ? 'visibility' : undefined)
           : await send();
       const retained = outcomes.items.flatMap((item, offset) =>
@@ -2142,7 +2160,9 @@ export function createSearchWriterGuard(options: {
           let attempted: Pick<IdentityNativeReceipt, 'transactionId' | 'position'> | undefined;
           try {
             if (settleBirth) {
-              await checkAllocation(true);
+              if (!birth?.allocation) throw unavailable('Subject birth has no allocation observation');
+              if (birth.allocation.status === 'rejected') throw birth.allocation.reason;
+              verifyAllocation(birth.allocation.value);
               await settleBirth(retained[0]!.item);
             } else {
               await settleRelay(token, 'all', actions, async (tx, completion) => {

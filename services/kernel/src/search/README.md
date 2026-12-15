@@ -1547,6 +1547,18 @@ preceding response, on reaching capacity, on a conflict or after 100 ms, whichev
 comes first. The default scheduler allows 32 homes parked for visibility. Active
 SQL grants remain bounded separately.
 
+For a dispatched initial Book, a positive bulk result and the subsequent
+[allocation GET](writer-guard.ts) share one visibility wait. Start the GET
+after validating that very response. It must still match the original
+incarnation and write alias. No second grant or ordinary admission is
+required between these two external calls. A full parking budget keeps
+the original ordinary reservation. In either case, reacquire before any
+native settlement or receipt retention. Compare the current gate, owner,
+token, dispatch intent and exact receipt under the original locks. A
+failed lookup can retain a positive reply for recovery. If the gate
+has changed even that retention must fail. [Writer controls](../../test/search/subject-guard-drain.test.ts)
+cover both interruptions and the ordered readmission.
+
 Validate the complete bulk reply before splitting it by item. A successful sibling
 cannot settle a rejected or uncertain dispatch. An invalid response leaves every
 member under its own recovery guard. Replay, uncertain dispatch, oversize and other
