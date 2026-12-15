@@ -433,6 +433,9 @@ async function checkDirection(direction: 'holder' | 'target') {
       name: `${direction} key re-emission`,
       scales: [64, 512, 4096],
       repetitions: 1,
+      // Fold every measured notice under the shared cap. The separate preparation
+      // capture retains full plans for per-statement and access-path assertions.
+      captureMode: 'cost-folded',
       bounds: { rows: 'constant', blocks: 'logarithmic', statements: 'constant' },
       grow: async (_, scale, previous) => {
         if (previous) await catchUp();
