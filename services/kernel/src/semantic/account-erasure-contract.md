@@ -37,11 +37,16 @@ home commit. Its first event supplies the Subject address, its write basis the a
 same transaction it verifies active placement, original receipt, sealed Source set, Subject,
 initial revision, mapping and home gate at their native keys. A missing or mismatched witness
 leaves the original on the expanded path. No actor or role is inferred from a caller's key.
-The immutable `erasure_original` row
-holds at most twelve native images with a common original, terminal and identity epoch. The creator
-owns separate actor and operator roles per record, and the basis has only its independent actor role.
-A sentinel excludes overflow. The receipt requires all these roles, no additional scalar delivery, and
-the same signed command. Absent admission expands the packet before the original can commit.
+One `erasure_original` row binds the common original, terminal and identity epoch for at most six
+Source members. Its primary array retains up to twelve immutable native images including the sole
+write basis. A full array can have one continuation of up to six images on the same row. The creator
+owns separate actor and operator roles per record. Only the actor owns the basis. Each image must
+pass the same original and copy checks. All readers, including the private Links holder proof,
+use both arrays. An eighteenth non-basis image forces ordinary scalar capture.
+Both parts of a continued original must independently fit the discovery key and byte limits before
+the producer claims the basis. A refusal leaves scalar capture in charge. The receipt requires
+all roles, no additional scalar delivery and the same signed command. If enrollment fails after
+capture, the producer expands both parts before commit.
 No existing cleanup home or Source seal can be crossed.
 The resulting `erasure_delivery` row carries `original_transaction_id` and `original_epoch` and is permanent.
 It needs neither an account inbox copy nor a second source checkpoint or terminal event. A replacement
@@ -54,11 +59,14 @@ Personal roles on the same copy still establish their own delivery and original 
 Every new actor sweep closes the account fence before walking the 4,096 homes. In each home, local
 discovery records the individual late obligation before minimizing its payload. The home gate serializes
 enrollment against the final pending-role check and Source seal, including when a commit races the sweep.
-Before choosing children, discovery expands at most one packet per command in account and position
-order. It copies frozen source images first. A newer live locator wins without losing that historical
-image. Retirement verifies every immutable image and live key in the same transaction. An interrupted
-expansion rolls back. A committed expansion leaves no packet to replay. Both normal discovery and
-late delivery recheck the actor index under the home gate. The native seal refuses pending packets.
+Before choosing children, discovery locks the first original in account and position order and expands
+one part per command. It copies frozen source images first. A newer live locator wins without losing
+that historical image. Retirement verifies every promoted image and live key in the same transaction.
+Only then can the continuation clear, with the primary array and every other field unchanged. The
+next command rediscovers the same original by its actor index. Only the final verified part can delete
+the row. An interruption rolls back the current part. A lost reply leaves only the remaining work.
+Normal discovery and late delivery recheck the actor index under the home gate. The native seal refuses
+any remaining original.
 First-term replacement and later Source-set enrollment read the prior Fact's exact key and originating
 transaction in either representation. The original receipt certifies only that the roles are durably
 discoverable. It never certifies cleanup, custody, account closure or completion of a foreign copy.
@@ -346,11 +354,13 @@ verification receipt text. An erased receipt is an observation, never an admissi
   progress commit after releasing the source. Discovery visits fixed 4096 native homes, with no subject, name,
   JSON payload, account graph, ownership mirror or account-wide count scan.
 - Bound: the adopted ceilings remain 100 raw keys, 64 KiB returned and 1 KiB per locator. This implementation
-  expands one packet or uses one pending locator, at most one unsettled receipt key and one additional
-  exact Context child key. Expansion charges both records and their retirement checks for each of at
-  most 23 roles, plus four keys for original discovery and ownership, at most 96 total. All raw
-  keys and their returned bytes count. Rejected and absent keys count. Native SQL/pool/row/block/request/response costs
-  are captured by the shared growth harness; total steps grow with owned roles plus fixed routing discovery.
+  expands one part of an original or uses one pending locator, at most one unsettled receipt key and one
+  additional exact Context child key. Each expansion charges the entire locked original in bytes and
+  four keys per role for both records and both retirement checks, plus four keys for discovery and
+  ownership. The continuation costs up to 52 keys for 12 roles and the primary up to 96 keys for
+  23 roles in a separate command. All raw keys and their returned bytes count, including rejected
+  and absent keys. The shared growth harness records SQL, pool, row, block, request and response costs.
+  Total steps grow with owned roles plus fixed routing discovery.
   Empty discovery uses one raw home key. Each durable step includes its native SQL and DBOS step receipt costs;
   it does not hide a loop of pages. Indexed inbox, progress and late-item predicates stay bounded even before
   fresh planner statistics.

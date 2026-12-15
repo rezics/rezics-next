@@ -111,6 +111,7 @@ test('authored Book birth confirms one native name and captures its full erasure
       { labels: { ja: '一冊' }, erasureCount: 15, seed: 'generation' },
       { labels: { en: 'Retained dependency' }, erasureCount: 15, seed: 'dependency' },
       { labels: { ja: '二冊', en: 'The first native name' }, erasureCount: 19 },
+      { labels: { en: 'Several names', ja: '書名', fr: 'Titre', it: 'Titolo' }, erasureCount: 27 },
     ] as const;
     for (const scenario of cases) {
       const { labels, erasureCount } = scenario;
@@ -258,7 +259,7 @@ test('authored Book birth confirms one native name and captures its full erasure
             (SELECT sum(w.visible)::int FROM public.book_birth_partition_writes w
              WHERE w.home_no=b.route/16 AND w.xmin=b.xmin) AS visible_delta,
             (SELECT a.epoch::text FROM core.publication_authority_epoch a WHERE a.home_no=b.route/16) AS authority_epoch,
-            (SELECT 2*cardinality(p.images)-1 FROM semantic.erasure_original p
+            (SELECT 2*cardinality(p.images || p.continuation)-1 FROM semantic.erasure_original p
               WHERE (p.partition_no,p.transaction_id,p.account_id)=(b.route/16,b.recorded_transaction_id,$3)) AS locators,
             (SELECT count(*)::int FROM semantic.erasure_original p CROSS JOIN LATERAL semantic.original_role_records(p) r
               WHERE (p.partition_no,p.transaction_id,p.account_id)=(b.route/16,b.recorded_transaction_id,$3)

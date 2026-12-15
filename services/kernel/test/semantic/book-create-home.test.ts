@@ -221,10 +221,16 @@ test('simultaneous signed Book births settle independent receipts and replay the
     expect(keyword.status).toBe(201);
     const tag = JSON.parse(keyword.bytes).subject.id;
     const statement = (id: string, content: unknown) => ({ property: { id }, value: { type: 'value', content } });
+    // Two labels and two statements require a continuation. Seven members
+    // exceed the sealed Source limit and still require ordinary delivery.
+    const labels = (writer: string, key: string) => {
+      if (writer === '3') return { en: key, ja: '別の書名', fr: 'Titre', it: 'Titolo', es: 'Título' };
+      return writer === '0' ? { en: key, ja: '別の書名' } : { en: key };
+    };
     const create = (writer: string, key: string) =>
       post(writer, key, {
         type: 'schema:Book',
-        labels: writer === '0' ? { en: key, ja: '別の書名' } : { en: key },
+        labels: labels(writer, key),
         statements: {
           'schema:keywords': [statement('schema:keywords', tag)],
           'schema:wordCount': [statement('schema:wordCount', { amount: '+100002', unit: '1' })],
@@ -252,7 +258,7 @@ test('simultaneous signed Book births settle independent receipts and replay the
       }
       throw new Error('Cannot locate independent homes');
     });
-    // One command has a second label and must keep its separate visible increment.
+    // Extra labels keep their canonical increments but add no visible Subjects.
     const counts = await pool.query(
       'SELECT partition_no,visible::text FROM semantic.partition_subjects WHERE partition_no=ANY($1::int[])',
       [[...homes]],
@@ -301,9 +307,9 @@ test('simultaneous signed Book births settle independent receipts and replay the
           id: subject.id,
           same_position: true,
           sealed: true,
-          members: writer === '0' ? 4 : 3,
+          members: 2 + Object.keys(labels(writer, key)).length,
           visible: (BigInt(before.visible) + 1n).toString(),
-          generation: writer === '0' ? 7 : 5,
+          generation: 3 + 2 * Object.keys(labels(writer, key)).length,
           coverage: 3,
           exact: true,
         },
@@ -354,7 +360,7 @@ test('simultaneous signed Book births settle independent receipts and replay the
          WHERE d.holder_original_v1=$2 AND l.subject_id=$3 AND l.present`,
         [home, row.transaction_id, subject.id, accounts[writer]],
       );
-      if (index === 0) expect(holder.rows).toEqual([]);
+      if (writer === '3') expect(holder.rows).toEqual([]);
       else {
         expect(holder.rows).toEqual([
           {
@@ -508,7 +514,11 @@ test('simultaneous signed Book births settle independent receipts and replay the
     for (const { home, writer, next } of items.slice(1)) {
       const before = await state(home);
       expect((await create(writer, next)).status).toBe(201);
-      expect(await state(home)).toEqual({ ...before, generation: before.generation + 4, receipts: 2 });
+      expect(await state(home)).toEqual({
+        ...before,
+        generation: before.generation + 2 + 2 * Object.keys(labels(writer, next)).length,
+        receipts: 2,
+      });
     }
     // Once the current parent grant is gone the completed original gives
     // no authority to run a receipt probe, let alone another installation.

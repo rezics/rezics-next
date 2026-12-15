@@ -122,7 +122,7 @@ async function inspectHome(pool: Pool, partition: number, accountId: string) {
   });
 }
 
-/** One bounded original is expanded before child selection. No payload,
+/** One part of a locked original is expanded before child selection. No payload,
  * account cursor, participant ACK or late resolution can move in this step. */
 async function prepareOriginal(
   pool: Pool,
@@ -738,7 +738,7 @@ export async function refreshSemanticErasureSourceRecord(
   });
 }
 
-/** One home. Expand a single original or process two locator keys and one inherited child, including rejected records.
+/** One home. Expand one part of an original or process two locator keys and one inherited child, including rejected records.
  * The owning mutation and local checkpoint commit together. No connection crosses a home or service call.
  */
 export async function stepSemanticErasure(
