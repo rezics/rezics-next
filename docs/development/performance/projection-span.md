@@ -517,6 +517,44 @@ bill. That sensitivity even counts the work the checkpoint must retain.
 Keep the independent checkpoint. At nine grants and 100/s the price must
 fall to 90 ms across all owners before allowing any slack.
 
+### What removing three client exchanges actually saved
+
+On C at `785ef2ecca8c9`, a disposable variant of the
+[scheduled Subject writer](../../../services/kernel/test/search/subject-guard-drain.test.ts)
+submitted the serializable start, local timeouts and parameterized
+reservation with one PostgreSQL extended-query Sync per phase. The body
+returned its transaction clock and active owner fence. History validation
+requires a live command with that clock. Keep COMMIT separate, after
+the command checks the result. Sending it in the first group would bypass
+the application's decision to abort.
+
+Use a durable database, one scheduled home at a time and an actual physical
+index. Create a fresh Book on a previously unused home for every apply.
+Warm each path once. Run ten originals per block in `ABBABAAB` order,
+with A the named statement and B the grouped unnamed statement. Sum client
+time for the three phases per original. Check the ordered submissions,
+visible settlement, released writer and checkpoint each time. Separate
+loss injections dropped the COMMIT reply at each phase. Only confirmation
+could leave a covered checkpoint. A changed opening event ID left no
+writer or progress.
+
+| Per original, 40 per path | A | B |
+| --- | ---: | ---: |
+| Client submissions for reserve, launch and confirm | 9 | 6 |
+| Mean ms before the three commits | 2.80 | 3.04 |
+| Mean ms in the three commits | 19.38 | 19.00 |
+| Mean / median ms in all submissions | 22.17 / 22.01 | 22.03 / 22.49 |
+| Nearest-rank p90 ms for the entire scheduled relay run | 187.28 | 187.26 |
+
+The three start calls together cost 0.65 ms on average. Grouping removed
+their separate waits while changing parse reuse and response decoding.
+The larger combined pre-commit interval rules out crediting that entire
+0.65 ms as a saving. The test does not separate the parse and decode
+costs. COMMIT alone consumed 87% of control submission time and still
+required three durable acknowledgements. Refresh timing also varied by
+block. Keep the named command path. This isolated diagnostic supplies no
+mixed-service capacity estimate.
+
 ### Actual use of physical groups
 
 Take the nearest publisher intervals at 5 s and 25 s of each 30 s offer.
