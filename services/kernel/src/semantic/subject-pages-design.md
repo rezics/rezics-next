@@ -83,6 +83,25 @@ The label/descriptive read is capped at the existing 512 descriptive facts per
 subject. D bounds relation/foreign witness attempts, independently of degree;
 each attempt has a fixed set of keyed selection/owner reads. No full-degree
 HTTP read, target-label traversal, historical scan or repair loop occurs in GET.
+
+Current public labels and repair use the active head’s original support
+transaction, including after correction or restoration. A transaction is not
+a revision key. Resolve at most three rows for the exact Subject transaction.
+A single term-bearing revision qualifies, as does a native account birth with
+an unlabeled create followed by its initial native identity. Missing, malformed
+or conflicting support withholds that label. An imported label retains its
+exact facts-fence dependency. Check the live fence in the disclosure snapshot,
+even while another public statement still qualifies the page.
+
+A revision may have a native SQL or JSON null source. Both the account and
+record minimizers can clear a previously imported source. The revision keeps
+one immutable loss marker when the authorized update removes the payload.
+No tuple or account data is copied. A marked revision cannot prove a label
+on its own, even if a later editor restores or corrects the term. A shared
+native term remains eligible on its own proof. The marker survives repeated
+cleanup and physical restore. Never serve a preproduction snapshot that lost
+source metadata before this distinction was recorded.
+
 A 1000-candidate request uses fixed-size batches; it does not enlarge owner
 limits. SQL must materialize candidate and witness key windows before joins
 that filter current state. Include filtered rows and all owner work in costs.

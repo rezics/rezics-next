@@ -38,7 +38,8 @@ import { slotId, slotView } from './slots.ts';
 import { withPublicStatementReader } from './statement-disclosure.ts';
 import { readCandidateDisclosure } from './disclosure.ts';
 import { candidateSources, fencedIds } from './fences.ts';
-import { loadRelated } from './related-subject-read.ts';
+import { loadRelatedIdentities } from './related-subject-read.ts';
+import { readSubjectPageLabels } from './subject-page-publication-labels.ts';
 import { withReadTransaction } from './read.ts';
 import locateCandidate from './moderation-read-live-candidate.sql';
 import {
@@ -1274,7 +1275,7 @@ export function createSubjectPagePublicationStore({ pool, access, clock, routeKe
             const id = body?.value?.type === 'value' ? body.value.content : undefined;
             if (typeof id === 'string' && routeOf(id) !== null) ids.add(id);
           }
-          const owners = await loadRelated({ query: client.query.bind(client) }, [...ids]);
+          const owners = await loadRelatedIdentities(client, [...ids]);
           for (const owner of owners.values()) if (owner.redirect) ids.add(owner.redirect);
           return [...ids];
         }),
@@ -1295,9 +1296,7 @@ export function createSubjectPagePublicationStore({ pool, access, clock, routeKe
       const result = await withPublicStatementReader(() =>
         withReadTransaction(pool, async (client) => {
           if (!(await gate(client)) || !(await original(client))) return null;
-          // Related-reader memoization belongs to this snapshot, not the pooled connection.
-          const relatedClient = { query: client.query.bind(client) };
-          const state = (await loadRelated(relatedClient, [subject.id])).get(subject.id);
+          const state = (await loadRelatedIdentities(client, [subject.id])).get(subject.id);
           if (!state || state.redirect || state.visibility !== 'visible') return null;
           const point = (await readPoint.run(client, { route: subject.route, subject_id: subject.id }))[0] as
             | Point
@@ -1341,11 +1340,11 @@ export function createSubjectPagePublicationStore({ pool, access, clock, routeKe
               if (body.value.type === 'value') {
                 const id = body.value.content;
                 if (typeof id !== 'string' || routeOf(id) === null) continue;
-                const owner = (await loadRelated(relatedClient, [id])).get(id);
+                const owner = (await loadRelatedIdentities(client, [id])).get(id);
                 if (!owner || owner.visibility !== 'visible') continue;
                 const ownerIds = [id];
                 if (owner.redirect) {
-                  const redirected = (await loadRelated(relatedClient, [owner.redirect])).get(owner.redirect);
+                  const redirected = (await loadRelatedIdentities(client, [owner.redirect])).get(owner.redirect);
                   if (redirected?.visibility !== 'visible') continue;
                   ownerIds.push(owner.redirect);
                 }
@@ -1365,16 +1364,17 @@ export function createSubjectPagePublicationStore({ pool, access, clock, routeKe
             return null;
           }
           const originalLanguage = await readOriginalLanguage(client, subject, routeKey, proved);
+          const current = await readSubjectPageLabels(client, subject, routeKey);
+          const labels = current.labels
+            .filter(({ language }) => !current.hidden.has(language))
+            .sort((left, right) => left.language.localeCompare(right.language, 'en'))
+            .map(({ language, value }) => ({ language, value }));
           if (
             !(await gate(client)) ||
             !(await original(client)) ||
             !(await readCandidateDisclosure(client, { subject: subject.id, candidate: proved.candidate }))?.disclosed
           )
             return null;
-          const labels = Object.entries(state.labels)
-            .sort(([left], [right]) => left.localeCompare(right, 'en'))
-            .slice(0, 512)
-            .map(([language, value]) => ({ language, value }));
           const entry = {
             id: subject.id,
             labels,
