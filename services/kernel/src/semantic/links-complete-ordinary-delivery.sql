@@ -14,7 +14,9 @@ WHERE home.write_state = 'active' AND NOT EXISTS (
     SELECT FROM semantic.ordinary_link_delivery AS page
     JOIN semantic.erasure_source_commit AS native
       ON (native.partition_no, native.epoch, native.position, native.transaction_id) =
-         (page.receiver_partition, page.receiver_epoch, page.receiver_position, page.receiver_transaction_id)
+         (page.receiver_partition, page.receiver_epoch, coalesce(page.receiver_position,page.origin_position),
+          coalesce(page.holder_original_v1,page.receiver_transaction_id))
+     AND (page.holder_through IS NULL OR page.holder_through<=home.position)
     WHERE (page.partition_no, page.origin_epoch, page.origin_position, page.envelope_id, page.page_key) =
           (origin.partition_no, origin.origin_epoch, origin.origin_position, origin.envelope_id, expected.page_key)
   )
