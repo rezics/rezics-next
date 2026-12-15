@@ -4,6 +4,11 @@ import { Pool } from 'pg';
 import { Value } from 'typebox/value';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { createPool } from '../../src/database/pool.ts';
+import { expectIdentityDiscovery } from './support/identity-discovery.ts';
+import { composeLibraryDomain } from '../../src/composition/library.ts';
+import { agentIdentityMaintenance } from '../../src/access/adapters/bind.ts';
+import { classifyUnavailability } from '../../src/access/unavailable.ts';
+import { installIdentityEpochBootstrap } from '../../src/semantic/identity-epoch-bootstrap-install.ts';
 import { accountAgentId } from '../../src/semantic/agents.ts';
 import { ensureAccountAgent } from '../../src/semantic/account-agents.ts';
 import { bootstrapRelease } from '../../src/semantic/definitions.ts';
@@ -128,7 +133,9 @@ beforeAll(async () => {
   databaseUrl = target.toString();
   await admin.query(`CREATE DATABASE "${databaseName}" TEMPLATE "${template.replaceAll('"', '""')}"`);
   pool = createPool(databaseUrl);
+  composeLibraryDomain({ pool });
   await bootstrapRelease(pool, bundledRelease);
+  expect((await installIdentityEpochBootstrap(pool)).mode).toBe('absence');
   const receiptKeys = testReceiptKeys();
   kernel = createKernel({
     pool,
@@ -185,10 +192,33 @@ afterAll(
   60_000,
 );
 
+// The command's five-second budget can expire while the registered worker
+// is still publishing. Follow only the accepted original and require a
+// successful replay through the ordinary Account entry point.
+async function publishAcceptedIdentity(
+  receipt: Parameters<typeof loadAccountIdentitySource>[1],
+  deliver: () => Promise<void>,
+) {
+  try {
+    await deliver();
+  } catch (error) {
+    if (classifyUnavailability(error) !== 'deadline') throw error;
+    const source = await loadAccountIdentitySource(pool, receipt);
+    const maintenance = agentIdentityMaintenance();
+    const job = await maintenance.store().prepareAdmission(pool, {}, source.input);
+    await maintenance.waitPublished(pool, job);
+    await deliver();
+    expect(await probeAccountIdentityPublication(pool, receipt)).toEqual(job);
+  }
+}
+
 async function publishVerification(account: Seeded, subject: string, token: string) {
   const workflow = await approveVerification(account, subject, token, staff);
   await recordPendingAgentVerification(pool, workflow, clock);
-  await mergeVerifiedAgent(pool, workflow);
+  await publishAcceptedIdentity(
+    { kind: 'account-agent.verify', account: workflow.accountId, receipt: workflow.receiptId },
+    () => mergeVerifiedAgent(pool, workflow),
+  );
   await writeAgentVerificationPage(pool, workflow);
   await completeAgentVerification(pool, workflow, clock);
   await finishAgentVerification(pool, workflow, clock);
@@ -1854,7 +1884,12 @@ test('Native technical identity receiver retains no requester or decider copies 
   } finally {
     client.release();
   }
-}, 60_000);
+  const subjectKey = [String(accountRoute), account.id, reference.receipt.kind, reference.receipt.receipt];
+  await expectIdentityDiscovery(pool, account.id, 'agent_identity_technical_source', 'account_id', subjectKey);
+  for (const role of ['account_id', 'role_account_id']) {
+    await expectIdentityDiscovery(pool, account.id, 'agent_identity_technical_role', role, [...subjectKey, account.id]);
+  }
+}, 240_000);
 
 test('technical identity receiver rejects mismatched originals without callbacks or inventory and rolls back a failed local post-write verification', async () => {
   const { acceptAccountIdentityTechnicalSource, verifyAccountIdentityTechnicalSource } =
@@ -2099,7 +2134,33 @@ test("Original Account reversal writer publishes exact native reversal settlemen
   expect(released.response.status).toBe(200);
   const decision = released.body.reversal as AgentVerificationReversal;
   const receipt = { kind: 'account-agent.unverify' as const, account: account.id, receipt: decision.receiptId };
-  await unmergeVerifiedAgent(pool, decision);
+  // The first completion appends coverage before a serialization conflict.
+  // Only the retry may publish that proof. A nontransactional sequence lets
+  // the test distinguish a genuine retry from an unexercised conflict.
+  await pool.query(`
+    CREATE SEQUENCE public.reversal_completion_attempt;
+    CREATE FUNCTION public.retry_reversal_completion() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN
+      IF nextval('public.reversal_completion_attempt') = 1 THEN
+        RAISE EXCEPTION 'reversal completion retry' USING ERRCODE='40001';
+      END IF;
+      RETURN NULL;
+    END $$;
+    CREATE CONSTRAINT TRIGGER retry_reversal_completion AFTER INSERT ON semantic.identity_epoch_step
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
+    WHEN (NEW.step='library-private-follow-counts' AND NEW.state='complete'
+      AND NEW.frontier->'after'->>3='foreign-follow-coverage')
+    EXECUTE FUNCTION public.retry_reversal_completion()`);
+  try {
+    await publishAcceptedIdentity(receipt, () => unmergeVerifiedAgent(pool, decision));
+    const attempts = await pool.query('SELECT last_value FROM public.reversal_completion_attempt');
+    expect(Number(attempts.rows[0].last_value)).toBeGreaterThanOrEqual(2);
+  } finally {
+    await pool.query(`
+      DROP TRIGGER retry_reversal_completion ON semantic.identity_epoch_step;
+      DROP FUNCTION public.retry_reversal_completion();
+      DROP SEQUENCE public.reversal_completion_attempt`);
+  }
   await removeAgentVerificationPage(pool, decision);
   const source = await loadAccountIdentitySource(pool, receipt);
   const job = await probeAccountIdentityPublication(pool, receipt);
@@ -2243,7 +2304,8 @@ test("Original Account reversal writer publishes exact native reversal settlemen
   ).rejects.toThrow('Live copy domain requires native lineage reconciliation before activation');
   await pool.query("UPDATE core.partition SET write_state='fenced' WHERE partition_no=$1", [source.partition]);
   try {
-    expect(await verify()).toBe(false);
+    // Admission refuses the entire command before the verifier can run.
+    await expect(verify()).rejects.toMatchObject({ reason: 'fenced', partition: source.partition });
     expect(await frame((context) => readAccountIdentityReversalSettlement(pool, reference, context))).toBeNull();
   } finally {
     await pool.query("UPDATE core.partition SET write_state='active' WHERE partition_no=$1", [source.partition]);
@@ -2254,16 +2316,18 @@ test("Original Account reversal writer publishes exact native reversal settlemen
   try {
     await loss.query('BEGIN');
     await loss.query("SET LOCAL session_replication_role='replica'");
-    await loss.query(
+    const roles = await loss.query(
       `DELETE FROM access.agent_identity_technical_role WHERE route=$1 AND account_id=$2
       AND direction=$3 AND receipt_id=$4`,
       [accountRoute, account.id, receipt.kind, receipt.receipt],
     );
-    await loss.query(
+    expect(roles.rowCount).toBeGreaterThan(0);
+    const removed = await loss.query(
       `DELETE FROM access.agent_identity_technical_source WHERE route=$1 AND account_id=$2
       AND direction=$3 AND receipt_id=$4`,
       [accountRoute, account.id, receipt.kind, receipt.receipt],
     );
+    expect(removed.rowCount).toBe(1);
     await loss.query('COMMIT');
   } catch (error) {
     await loss.query('ROLLBACK');
@@ -2274,7 +2338,12 @@ test("Original Account reversal writer publishes exact native reversal settlemen
   expect(await verify()).toBe(false);
   expect(await frame((context) => readAccountIdentityReversalSettlement(pool, reference, context))).toBeNull();
   expect(await independent()).toEqual(before);
-});
+  await expectIdentityDiscovery(pool, account.id, 'agent_identity_reversal_settlement', 'account_id', [
+    String(accountRoute),
+    account.id,
+    decision.receiptId,
+  ]);
+}, 480_000);
 
 test('original identity SDK receiving observation rejects wrong sources and a native fence without Source transfer', async () => {
   const { enqueueAgentIdentityReversal } = await import('../../src/history/adapters/agent-identity-work.ts');

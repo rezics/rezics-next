@@ -6,6 +6,7 @@ import {
   registerCommandCallback,
   runCommand,
   runCommandWithPreparation,
+  type CommandCallback,
   type CommandResult,
   type CommandTransaction,
   type LegacyCommandOptions,
@@ -34,7 +35,7 @@ export async function recordSemanticProducerRole(
   role: 'subject' | 'operator',
 ): Promise<void> {
   const command = currentCommand(tx);
-  await tx.query("SELECT set_config('semantic.erasure_native_transaction',$1,true)", [transactionId]);
+  await tx.query(exposeSemanticOriginSql, [transactionId]);
   await tx.query(
     `${sourceRoleInsert}
     VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING`,
@@ -127,6 +128,7 @@ export async function enrollRevisionErasureSource(
 
 export type SemanticCopyRole = { account_id: string; role: string };
 
+export const exposeSemanticOriginSql = "SELECT set_config('semantic.erasure_native_transaction',$1,true)";
 export const bindSemanticProducerRolesSql = `${sourceRoleInsert}
       SELECT $1,$2,account_id,role FROM unnest($3::uuid[],$4::text[]) AS input(account_id,role) ON CONFLICT DO NOTHING`;
 
@@ -157,24 +159,36 @@ export async function identityErasureRoles(
   return result.rows;
 }
 
-/** Bind roles to this source transaction. Other captures can also inherit them through the native origin. */
-export function bindSemanticProducerRoles(
+type ProducerRoleOptions = Readonly<{ exposeCaptureOrigin: boolean }>;
+
+/** A Source owner with a deferred write can run this binding first inside
+ * that callback. It belongs to this one executor transaction. */
+export function semanticProducerRoleBinding(
   tx: CommandTransaction,
   roles: readonly SemanticCopyRole[],
-  options?: Readonly<{ exposeCaptureOrigin: boolean }>,
-): void {
-  const { partition } = currentCommand(tx);
+  options?: ProducerRoleOptions,
+): CommandCallback {
+  const { partition, transactionId: origin } = currentCommand(tx);
   if (roles.length > 8) throw new TypeError('Identity producer role bound exceeded');
-  registerCommandCallback(tx, async (transactionId) => {
-    if (options?.exposeCaptureOrigin !== false)
-      await tx.query("SELECT set_config('semantic.erasure_native_transaction',$1,true)", [transactionId]);
+  return async (transactionId) => {
+    if (transactionId !== origin) throw new TypeError('Semantic producer transaction changed');
+    if (options?.exposeCaptureOrigin !== false) await tx.query(exposeSemanticOriginSql, [transactionId]);
     await tx.query(bindSemanticProducerRolesSql, [
       partition,
       transactionId,
       roles.map((r) => r.account_id),
       roles.map((r) => r.role),
     ]);
-  });
+  };
+}
+
+/** Bind roles to this source transaction. Other captures can also inherit them through the native origin. */
+export function bindSemanticProducerRoles(
+  tx: CommandTransaction,
+  roles: readonly SemanticCopyRole[],
+  options?: ProducerRoleOptions,
+): void {
+  registerCommandCallback(tx, semanticProducerRoleBinding(tx, roles, options));
 }
 
 /** Fixed Search steps on the job home inherit the admission's provenance. Foreign steps

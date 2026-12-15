@@ -262,8 +262,8 @@ export async function afterSourceRelease<T>(
   }
 }
 
-/** Real Access request, decision and pending command; no caller-created verification receipt. */
-export async function approvedVerification(
+/** Stop after the real decision so a live worker can associate its own pending command. */
+export async function decidedVerification(
   f: EpochFixture,
   catalogue: string,
   options?: { registerActors: boolean; ownBook?: boolean },
@@ -304,8 +304,14 @@ export async function approvedVerification(
   expect(saved?.decisionReceiptId).toBe(decided.value.decisionReceiptId);
   if (!saved?.decisionReceiptId) throw new Error('Actual Access decision did not retain its native receipt');
   const workflow = { ...saved, receiptId: saved.decisionReceiptId };
-  await recordPendingAgentVerification(f.pool, workflow, clock);
   return { account: accounts.person, workflow, commands, context, clock, access, real };
+}
+
+/** Cutover cases stop at the actual pending write before running the next phase. */
+export async function approvedVerification(...args: Parameters<typeof decidedVerification>) {
+  const approval = await decidedVerification(...args);
+  await recordPendingAgentVerification(args[0].pool, approval.workflow, approval.clock);
+  return approval;
 }
 
 /** Move the persisted control owner halfway through the receipt read, before either direction can publish. */

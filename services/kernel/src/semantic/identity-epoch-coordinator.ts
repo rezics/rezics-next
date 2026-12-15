@@ -90,6 +90,12 @@ async function readWorkflowState(client: WorkContext['client'], id: string): Pro
   return { status: workflow.status, nextSegment };
 }
 
+// Command callers can enqueue on a separate worker. Only a workflow
+// outside a step can record another durable step in its own history.
+function workflowStatus(binding: Installation): Installation['status'] {
+  return DBOS.isInWorkflow() && !DBOS.isInStep() ? binding.status : (id) => readWorkflowState(binding.client, id);
+}
+
 /** Select the first absent segment, or append after the first terminal workflow failure. */
 async function recoverySegment(
   status: Installation['status'],
@@ -357,7 +363,7 @@ export const resumeIdentityEpochJob: ResumeIdentityEpochJob = async (pool, job) 
   const next = await readNext(pool, job);
   if (next === 'cancelled' || (next === 'published' && !(await hasIdentityGenerationToReclaim(pool, job)))) return;
   const binding = installed(pool);
-  const segment = await recoverySegment(binding.status, input, next === 'published');
+  const segment = await recoverySegment(workflowStatus(binding), input, next === 'published');
   if (segment === null) return;
   const id = identityEpochWorkflowId(input, segment);
   const options = {
@@ -382,9 +388,8 @@ export const waitIdentityEpochPublished: WaitIdentityEpochPublished = async (poo
       throw new IdentityEpochStoreError('identity_effect_stale', 'Cancelled native identity work cannot publish');
     const current = installed(pool);
     const id = identityEpochWorkflowId(input, segment);
-    const workflow = await (DBOS.isInWorkflow() && !DBOS.isInStep()
-      ? current.status(id)
-      : readWorkflowState(current.client, id));
+    const status = workflowStatus(current);
+    const workflow = await status(id);
     if (!workflow) throw unavailable('Native identity publication work has not been enqueued');
     if (
       workflow.status === 'ERROR' ||
@@ -402,7 +407,7 @@ export const waitIdentityEpochPublished: WaitIdentityEpochPublished = async (poo
         // resumeIdentityEpochJob may already have created the successor after this immutable
         // terminal history. Follow it only when it exists; otherwise the caller can explicitly
         // resume the still-pending native job without resetting any native cursor or receipt.
-        const successor = await current.status(identityEpochWorkflowId(input, segment + 1));
+        const successor = await status(identityEpochWorkflowId(input, segment + 1));
         if (!successor)
           throw unavailable(
             'Native identity publication workflow stopped before publication; the original job remains pending',

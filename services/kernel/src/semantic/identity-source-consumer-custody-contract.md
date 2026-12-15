@@ -32,9 +32,17 @@ transaction, accepted job/epoch, scope and binding transaction are fixed columns
 evidence or new receiver UUIDs. No intent, reason, requester, decider or private payload is
 mirrored. This is a custody receipt for the existing source, not another source registry.
 
-The receipt is serialized through the real command executor and `erasure_source_commit`,
-and enrolls all actual source roles with the existing Semantic native producer trigger and
-locator plumbing. The default minimizer defers it: a retained receipt still has personal
+Preparation, each checkpoint and finalization use the original command executor.
+A newly accepted technical receiver first registers its Account finalizer, which
+checks the receiving transaction and technical receipt. Reused technical receipts
+and subject discharges need no such callback. The single Source callback then
+binds the actual producer roles once, locks the active home at the checked epoch
+and inserts an `identity-receiving-custody` native commit
+for the executor's transaction and next position. Its returned coordinates supply
+`erasure_source_commit` in the same statement. A missing fence or conflicting
+receipt aborts the command. The custody insert or terminal append then uses that
+same transaction ID. Both commit rows and the progress event remain subject to
+the original deferred checks. The default minimizer defers it: a retained receipt still has personal
 locators and cannot acquire a retained-nonpersonal disposition or family acknowledgment.
 This keeps the original source and surviving verification's undo/intent support pending.
 
@@ -769,8 +777,14 @@ unchanged but makes each independently reached Source verifier explicitly spend
 History verification, terminal reconstruction and Source post-commit verification;
 none may borrow the eight H calls' allowance.
 
-Source staging separately reserves its fixed admission/progress/cleanup prefix
-32/32/29/32768 before checkout. The original binding work reader additionally
+Independent Source staging reserves 34/38/29/33470 before checkout. Its fixed
+admission, progress and cleanup allowance is 20/26/23/31212. Each association
+adds 4/3/2/556 for the producer roles and 3/3/1/573 for the receipt pair. Pay
+once at preparation and once for either checkpoint or finish. A serialization
+failure ends that attempt. Another turn must obtain its own reservation.
+The selected prepaid schedule prices all three independently. Source limits
+the number of calls and Accounts charges its own reader once on each call.
+The original binding work reader additionally
 reserves 9/9/5/8192, then 4/4/5/8192 before its two released snapshots; a missing
 first result spends only the first reservation. A discharged terminal reconstruction
 reads actual Account settlement at 64/64/20/65536 and invokes the independently
@@ -1140,8 +1154,19 @@ barrier account, reserving its complete effect plus cleanup from Source. Its nat
 body SQL is charged separately on Source; both Library checks use the exact Library
 ledger, and SEMANTIC_ERASURE_PROGRESS is preserved. Preparation, checkpoint and
 finalization dispatch Core's `event-callback-source-association` profile: the same
-progress event plus at most two Source callbacks for producer roles and custody
-insert or terminal append. History record-sources stay refused. Intermediate compatible
+progress event plus at most two callbacks for the optional Account finalizer and
+the Source association. Source reserves the role declaration, both receipts and
+the selected mutation body together before registering the association callback.
+The Accounts inventory has at most one subject, actor and editor. Count the origin
+setting result and three role keys. The role statements use 268 SQL bytes, 233
+serialized bind bytes and a 55-byte result at the largest input. The receipt
+statement costs three native rows and three points (one owner and two insert keys),
+one statement and 573 bytes (517 SQL and 56 maximum serialized bind bytes).
+Candidate keys, identity metadata, witness keys, empty seeks and engine requests
+are zero. Each of the three scheduled calls has its own role and receipt terms,
+including finish. The native title-input trigger and deferred Source custody
+validation remain database work outside this disjoint body price.
+History record-sources stay refused. Intermediate compatible
 currentness can run without publishing a fence or advancing a checkpoint. Positive
 receiving-selection hold/reconcile charges the Library `revalidateHold` declaration
 and the Source selection/reconcile terms before dispatch.

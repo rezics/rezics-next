@@ -340,7 +340,9 @@ test('released mapping observes pending once and coherently revalidates epoch', 
     expect(next.unit).toBeGreaterThan(afterUnit);
     afterUnit = next.unit;
     const id = next.change.original;
-    expect(next.change).toEqual({ original: id, previousTerminal: expected.get(id), terminal });
+    const previousTerminal = expected.get(id);
+    if (previousTerminal === undefined) throw new Error('Unexpected or duplicate native Follow original');
+    expect(next.change).toEqual({ original: id, previousTerminal, terminal });
     expect(expected.delete(id)).toBe(true);
     const currentPoint = await withReadTransaction(f.pool, (tx) =>
       tx.query(pendingLibraryMappingSQL.affected, [routeOf(id), id, pending.jobId, pending.epoch.toString(), scope]),

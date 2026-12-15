@@ -1709,7 +1709,10 @@ export const stepLibraryIdentityEpoch: IdentityParticipantStepPort<Pool> = (pool
     }
 
     const roles = await identityErasureRoles(pool, job.jobId);
-    let frontier: IdentityStepProgress['frontier'] = { after: ['directory', 16, 'admitted-inputs'], segment: 0 };
+    // Completion appends foreign Follow coverage. A retry after the callback must
+    // start from the original directory cut, never the rolled-back proof.
+    const directory: IdentityStepProgress['frontier'] = { after: ['directory', 16, 'admitted-inputs'], segment: 0 };
+    let frontier = directory;
     const work = { rows: 24, points: 24, statements: 6, bytes: 4096, engineRequests: 0 };
     const key = [home, job.jobId, job.epoch.toString()];
     const sealed = await runCommand<IdentityStepProgress['receipt']['native'] | null>(
@@ -1760,7 +1763,7 @@ export const stepLibraryIdentityEpoch: IdentityParticipantStepPort<Pool> = (pool
             job.jobId,
             job.epoch.toString(),
             admitted.scope_digest,
-            json(frontier),
+            json(directory),
             json(work),
           ]);
           const completed = outcome.rows.length === 1 ? outcome.rows[0] : null;

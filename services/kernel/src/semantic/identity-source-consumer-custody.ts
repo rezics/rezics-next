@@ -34,11 +34,16 @@ import {
   noEffect,
   registerCommandCallback,
   runCommand,
+  withSingleCommandAttempt,
 } from '../command/command.ts';
 import { readPartition } from '../partition/partition.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { withRequestDeadline } from '../request/deadline.ts';
-import { bindSemanticProducerRoles, recordSemanticSourceCommit } from './erasure-producer.ts';
+import {
+  bindSemanticProducerRolesSql,
+  exposeSemanticOriginSql,
+  semanticProducerRoleBinding,
+} from './erasure-producer.ts';
 import {
   identityBindingData,
   lookupIdentityBinding,
@@ -339,7 +344,7 @@ export function IDENTITY_SOURCE_LOCAL_CALLS() {
         reads: Object.freeze({ accepted: 1, retained: 1 }),
         mutation: 'custodyInsert',
         foreign: Object.freeze([
-          'readAccountIdentitySource; readPartition; bindSemanticProducerRoles; recordSemanticSourceCommit',
+          'readAccountIdentitySource; readPartition; semanticProducerRoleBinding; native custody and Source receipts',
         ]),
       }),
       checkpoint: Object.freeze({
@@ -347,7 +352,7 @@ export function IDENTITY_SOURCE_LOCAL_CALLS() {
         reads: Object.freeze({ accepted: 1, progress: 1 }),
         mutation: 'terminalAppend',
         foreign: Object.freeze([
-          'readAccountIdentitySource; readPartition; bindSemanticProducerRoles; recordSemanticSourceCommit',
+          'readAccountIdentitySource; readPartition; semanticProducerRoleBinding; native custody and Source receipts',
         ]),
       }),
       finish: Object.freeze({
@@ -355,7 +360,7 @@ export function IDENTITY_SOURCE_LOCAL_CALLS() {
         reads: Object.freeze({ accepted: 1, progress: 1 }),
         mutation: 'terminalAppend',
         foreign: Object.freeze([
-          'verifyIdentityPrearmCustodyCut; binding cut; Account receiving/reversal; erasure roles; source commit',
+          'verifyIdentityPrearmCustodyCut; binding cut; Account receiving/reversal; erasure roles; native custody and Source receipts',
         ]),
       }),
     }),
@@ -383,28 +388,43 @@ export function IDENTITY_SOURCE_DIRECTORY_PLAN_DECLARATION() {
   return memoizedValue(IDENTITY_SOURCE_DIRECTORY_PLAN_DECLARATION, () => classified(100, 200, 36, 229376, 1));
 }
 
-/** recordSemanticSourceCommit: partition owner plus the same-transaction insert. */
+// Both receipts come from one active-home fence. The dependent Source
+// insert shares its transaction and is registered only on an emitting path.
+const sourceCommitSQL = `WITH native AS (
+  INSERT INTO semantic.identity_epoch_native_commit(partition_no,transaction_id,epoch,position,purpose)
+  SELECT partition_no,$2::uuid,epoch,position+1,'identity-receiving-custody'
+  FROM core.partition WHERE partition_no=$1 AND epoch=$3 AND write_state='active' AND moved_to IS NULL
+  FOR UPDATE RETURNING partition_no,transaction_id,epoch,position
+)
+INSERT INTO semantic.erasure_source_commit(partition_no,transaction_id,epoch,position)
+SELECT partition_no,transaction_id,epoch,position FROM native`;
+
+/** One active owner and two unique receipts. No projection leaves the statement. */
 export function IDENTITY_SOURCE_COMMIT_DECLARATION() {
   return memoizedValue(IDENTITY_SOURCE_COMMIT_DECLARATION, () =>
     classified(
-      2,
+      3,
+      3,
       1,
-      1,
-      Buffer.byteLength(
-        `INSERT INTO semantic.erasure_source_commit(partition_no,transaction_id,epoch,position)
-     SELECT partition_no,$2,epoch,position+1 FROM core.partition WHERE partition_no=$1 AND write_state='active'
-     ON CONFLICT DO NOTHING`,
-      ) +
-        4 +
-        36,
+      Buffer.byteLength(sourceCommitSQL) + Buffer.byteLength(JSON.stringify([4095, uuid36, 2147483647])),
       0,
     ),
   );
 }
 
-/** bindSemanticProducerRoles deferred insert: set_config plus at most eight roles. */
+// One row per distinct role key. The consumer admits the native and
+// technical Accounts inventories only, regardless of the generic producer cap.
+const sourceRoles = ['subject', 'actor', 'editor'] as const;
 export function IDENTITY_SOURCE_PRODUCER_ROLE_DECLARATION() {
-  return memoizedValue(IDENTITY_SOURCE_PRODUCER_ROLE_DECLARATION, () => classified(8, 2, 2, 512, 0));
+  return memoizedValue(IDENTITY_SOURCE_PRODUCER_ROLE_DECLARATION, () => {
+    const bytes =
+      Buffer.byteLength(exposeSemanticOriginSql) +
+      Buffer.byteLength(JSON.stringify([uuid36])) +
+      Buffer.byteLength(JSON.stringify([{ set_config: uuid36 }])) +
+      Buffer.byteLength(bindSemanticProducerRolesSql) +
+      Buffer.byteLength(JSON.stringify([4095, uuid36, sourceRoles.map(() => uuid36), sourceRoles]));
+    return classified(1 + sourceRoles.length, sourceRoles.length, 2, bytes, 0);
+  });
 }
 
 /** Receiving locator at the Source home. Native hold revalidation stays Library-owned. */
@@ -522,6 +542,11 @@ export function IDENTITY_SOURCE_OWNED_REACHED_DECLARATIONS(): readonly IdentityS
         declaration: IDENTITY_SOURCE_COMMIT_DECLARATION(),
       },
       {
+        name: 'Source.finishCommit',
+        calls: schedule.finish,
+        declaration: IDENTITY_SOURCE_COMMIT_DECLARATION(),
+      },
+      {
         name: 'Source.prepareRoles',
         calls: schedule.prepare,
         declaration: IDENTITY_SOURCE_PRODUCER_ROLE_DECLARATION(),
@@ -529,6 +554,11 @@ export function IDENTITY_SOURCE_OWNED_REACHED_DECLARATIONS(): readonly IdentityS
       {
         name: 'Source.checkpointRoles',
         calls: schedule.checkpoint,
+        declaration: IDENTITY_SOURCE_PRODUCER_ROLE_DECLARATION(),
+      },
+      {
+        name: 'Source.finishRoles',
+        calls: schedule.finish,
         declaration: IDENTITY_SOURCE_PRODUCER_ROLE_DECLARATION(),
       },
       {
@@ -688,13 +718,14 @@ function sourceNoEffectCommand<T>(
 }
 
 /** Installed Core profiles for event-bearing Source commands. Association admits
- * SEMANTIC_ERASURE_PROGRESS plus two Source callbacks; fence admits the event alone. */
+ * SEMANTIC_ERASURE_PROGRESS and at most two callbacks, including any Account finalizer. */
 export const IDENTITY_SOURCE_WIDER_COMMAND_REQUIREMENTS = Object.freeze({
-  prepare: 'custody insert + recordSemanticSourceCommit + producer roles + SEMANTIC_ERASURE_PROGRESS',
-  checkpoint: 'terminal append + recordSemanticSourceCommit + producer roles + SEMANTIC_ERASURE_PROGRESS',
+  prepare: 'custody insert + native custody and Source receipts + producer roles + SEMANTIC_ERASURE_PROGRESS',
+  checkpoint: 'terminal append + native custody and Source receipts + producer roles + SEMANTIC_ERASURE_PROGRESS',
   exhaustedReceiving:
     'single-source-fence: retainIdentityScopeConsumerFence + native commit SQL + SEMANTIC_ERASURE_PROGRESS',
-  finish: 'terminal append + binding cut + Account technical receiver + SEMANTIC_ERASURE_PROGRESS',
+  finish:
+    'terminal append + binding cut + Account technical receiver + native custody and Source receipts + producer roles + SEMANTIC_ERASURE_PROGRESS',
   profile: 'event-callback-source-association',
 });
 function withWiderSourceCommand<T>(
@@ -704,7 +735,9 @@ function withWiderSourceCommand<T>(
   operation: 'prepare' | 'checkpoint' | 'finish',
   body: () => Promise<T>,
 ): Promise<T> {
-  if (!isPrepaidIdentitySourceConsumerMaintenance(pool)) return body();
+  // The independent prefix paid for one association at this step. A serialization
+  // failure returns to the caller for a newly funded turn.
+  if (!isPrepaidIdentitySourceConsumerMaintenance(pool)) return withSingleCommandAttempt(body);
   claimIdentitySourceScheduledCall(pool, operation);
   return withIdentitySourceAssociationCommand(pool, deadline, accountId, body);
 }
@@ -733,6 +766,45 @@ function chargeDeclared(
     )
   )
     throw new IdentitySourceOriginalUnavailable(detail);
+}
+
+function bindSourceAssociation(
+  tx: CommandTransaction,
+  roles: AccountIdentitySource['roles'],
+  epoch: number,
+  mutation: 'custodyInsert' | 'terminalAppend',
+  persist: (transactionId: string) => Promise<void>,
+): void {
+  const { pool, deadline } = currentCommandResources(tx);
+  const { partition } = currentCommand(tx);
+  if (
+    roles.length > sourceRoles.length ||
+    new Set(roles.map((row) => row.role)).size !== roles.length ||
+    roles.some((row) => !uuid.test(row.account_id) || !sourceRoles.some((role) => row.role === role))
+  )
+    throw new IdentityEpochStoreError('identity_epoch_unavailable', 'Invalid Account source roles');
+  if (isPrepaidIdentitySourceConsumerMaintenance(pool)) {
+    chargeDeclared(
+      pool,
+      deadline,
+      sumIdentitySourceWork([
+        IDENTITY_SOURCE_PRODUCER_ROLE_DECLARATION(),
+        IDENTITY_SOURCE_COMMIT_DECLARATION(),
+        IDENTITY_SOURCE_LOCAL_MUTATION_COMPONENTS()[mutation].body,
+      ]),
+      'identity-source-association-unavailable-before-dispatch',
+    );
+  }
+  // A fresh technical receiver already registered its Account finalizer.
+  // Preserve that order and use one remaining callback for Source.
+  const bindRoles = semanticProducerRoleBinding(tx, roles);
+  registerCommandCallback(tx, async (transactionId) => {
+    await bindRoles(transactionId);
+    const result = await tx.query(sourceCommitSQL, [partition, transactionId, epoch]);
+    if (result.rowCount !== 1)
+      throw new IdentityEpochStoreError('identity_epoch_unavailable', 'Source custody lost its active owner');
+    await persist(transactionId);
+  });
 }
 
 /** Exact additive receiving ABI. The ordinary Library entry constructs its own
@@ -917,16 +989,10 @@ function sameSource(reference: IdentitySourceConsumerReference, source: AccountI
  * its home before the next probe. No admission is performed to repair a missing hint.
  */
 async function original(pool: Pool, reference: IdentitySourceConsumerReference, deadline: number) {
-  if (isPrepaidIdentitySourceConsumerMaintenance(pool)) {
-    claimIdentitySourceScheduledCall(pool, 'original');
-    chargeDeclared(
-      pool,
-      deadline,
-      identitySourceConsumerRuntime().originalSourceDeclaration(),
-      'identity-source-original-Account-reader-declaration-missing',
-    );
-  }
+  // Accounts debits its own native reader on every call, including the
+  // prepare, checkpoint and finish rechecks. Source owns the call schedule.
   const prepaid = isPrepaidIdentitySourceConsumerMaintenance(pool);
+  if (prepaid) claimIdentitySourceScheduledCall(pool, 'original');
   const accounts = identitySourceConsumerRuntime();
   if (prepaid) {
     const source = (
@@ -1121,17 +1187,24 @@ export async function readIdentitySourceConsumerCustody(
   if (!valid(reference) || !Number.isFinite(context.deadline) || context.deadline <= Date.now()) return null;
   // Fixed Source admission, original-source/claim/job and participant probes, progress,
   // terminal and cleanup commands are reserved before this callback's first checkout.
-  if (
-    !isPrepaidIdentitySourceConsumerMaintenance(pool) &&
-    !reserveIdentitySourceConsumerNativeWork(pool, funded, {
-      rows: 32,
-      points: 32,
-      statements: 29,
-      bytes: 32768,
-      engineRequests: 0,
-    })
-  )
-    return null;
+  if (!isPrepaidIdentitySourceConsumerMaintenance(pool)) {
+    // The independent prefix reaches prepare and at most one of checkpoint
+    // or finish. Charge both before discovery, with no refund on early exit.
+    const association = sumIdentitySourceWork([
+      IDENTITY_SOURCE_PRODUCER_ROLE_DECLARATION(),
+      IDENTITY_SOURCE_COMMIT_DECLARATION(),
+    ]).work;
+    if (
+      !reserveIdentitySourceConsumerNativeWork(pool, funded, {
+        rows: 20 + 2 * association.nativeRows,
+        points: 26 + 2 * association.nativePoints,
+        statements: 23 + 2 * association.statements,
+        bytes: 31212 + 2 * association.bytes,
+        engineRequests: 0,
+      })
+    )
+      return null;
+  }
   if (!claimIdentitySourceCustodyAdvancement(pool, funded, context.deadline, reference.barrier)) return null;
   reference = Object.freeze({
     ...reference,
@@ -1192,12 +1265,6 @@ export async function readIdentitySourceConsumerCustody(
               json(current.sources) !== json(binding.sources)
             )
               return noEffect(null);
-            chargeDeclared(
-              pool,
-              context.deadline,
-              identitySourceConsumerRuntime().originalSourceDeclaration(),
-              'identity-source-original-Account-reader-declaration-missing',
-            );
             const live = await identitySourceConsumerRuntime().readAccountIdentitySource(
               tx,
               reference.receipt,
@@ -1207,11 +1274,9 @@ export async function readIdentitySourceConsumerCustody(
             const owner = await readPartition(tx, reference.source.partition);
             if (!sameSource(reference, live) || !owner || owner.writeState !== 'active') return noEffect(null);
             const values = referenceValues(reference);
-            const existing = (await tx.query<Retained>(select.sql, values)).rows[0];
+            const existing = (await sourceQuery<Retained>(tx, select.sql, values)).rows[0];
             if (existing) return noEffect(existing);
-            bindSemanticProducerRoles(tx, live.roles);
-            registerCommandCallback(tx, async (transactionId) => {
-              await recordSemanticSourceCommit(tx, transactionId);
+            bindSourceAssociation(tx, live.roles, owner.epoch, 'custodyInsert', async (transactionId) => {
               await tx.query(insert.sql, [
                 ...values,
                 current.generation,
@@ -1480,12 +1545,6 @@ async function checkpoint(
         if ((current?.sequence ?? null) !== (previous?.sequence ?? null) || (current && terminal(current.state)))
           return noEffect(false);
         const owner = await readPartition(tx, reference.source.partition);
-        chargeDeclared(
-          pool,
-          deadline,
-          identitySourceConsumerRuntime().originalSourceDeclaration(),
-          'identity-source-original-Account-reader-declaration-missing',
-        );
         const source = await identitySourceConsumerRuntime().readAccountIdentitySource(
           tx,
           reference.receipt,
@@ -1493,9 +1552,7 @@ async function checkpoint(
           true,
         );
         if (!owner || owner.writeState !== 'active' || !sameSource(reference, source)) return noEffect(false);
-        bindSemanticProducerRoles(tx, roles);
-        registerCommandCallback(tx, async (transactionId) => {
-          await recordSemanticSourceCommit(tx, transactionId);
+        bindSourceAssociation(tx, roles, owner.epoch, 'terminalAppend', async (transactionId) => {
           await tx.query(appendSQL.sql, [
             reference.source.partition,
             retained.erasure_key,
@@ -1910,12 +1967,6 @@ async function finishConsumers(
       )
         return noEffect(false);
       const owner = await readPartition(tx, reference.source.partition);
-      chargeDeclared(
-        pool,
-        deadline,
-        identitySourceConsumerRuntime().originalSourceDeclaration(),
-        'identity-source-original-Account-reader-declaration-missing',
-      );
       const source = await identitySourceConsumerRuntime().readAccountIdentitySource(
         tx,
         reference.receipt,
@@ -1965,9 +2016,7 @@ async function finishConsumers(
         ))
       )
         throw new IdentityEpochStoreError('identity_effect_stale', 'Original consumer fence changed during transfer');
-      bindSemanticProducerRoles(tx, roles);
-      registerCommandCallback(tx, async (transactionId) => {
-        await recordSemanticSourceCommit(tx, transactionId);
+      bindSourceAssociation(tx, roles, owner.epoch, 'terminalAppend', async (transactionId) => {
         await tx.query(appendSQL.sql, [
           reference.source.partition,
           retained.erasure_key,

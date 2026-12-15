@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
-import { mergeVerifiedAgent } from '../../src/access/agent-verification.ts';
+import type { AgentVerificationWorkflowRequest } from '../../src/access/agent-verification.ts';
+import { runAccountIdentityVerification } from '../support/account-identity-publication.ts';
 import { noEffect, runCommand } from '../../src/command/command.ts';
 import { verifyAgentIdentityRecoveryArtifactReadiness } from '../../src/history/adapters/agent-identity-recovery-receiving.ts';
 import {
@@ -30,11 +31,9 @@ import {
   identitySourceConsumerDirectoryPlan,
   readIdentitySourceMaintenanceConfig,
 } from '../../src/semantic/identity-source-maintenance-config.ts';
-import {
-  approvedVerification,
-  cutoverFixture,
-  installIdentityEpochPublication,
-} from './support/identity-epoch-cutover.ts';
+import { cutoverFixture, decidedVerification } from './support/identity-epoch-cutover.ts';
+import { startAccountIdentityPublication } from '../support/identity-work-process.ts';
+import { workerTestEnv } from '../support/worker-env.ts';
 import * as bindingConsumer from '../../src/semantic/identity-epoch-binding.ts';
 import {
   readIdentityScopeConsumerWork,
@@ -44,34 +43,34 @@ import type { IdentityPrearmTicketData } from '../../src/semantic/identity-epoch
 import type { LibraryScopeEffectSeal } from '../../src/library/identity-scope-effects.ts';
 import { IdentityHistoryWorkUnavailable } from '../../src/history/contract/errors.ts';
 
-/** Publish the original Accounts job through installed Search and Library participants. */
-async function publishOriginalAccountIdentity(pool: Pool, workflow: Parameters<typeof mergeVerifiedAgent>[1]) {
-  const receipt = { kind: 'account-agent.verify' as const, account: workflow.accountId, receipt: workflow.receiptId };
-  const until = Date.now() + 120_000;
-  let last: unknown;
-  while (Date.now() < until) {
-    try {
-      await mergeVerifiedAgent(pool, workflow);
-      await readAccountIdentityUndo(pool, receipt);
-      return receipt;
-    } catch (error) {
-      last = error;
-      await Bun.sleep(250);
-    }
-  }
-  throw last instanceof Error ? last : new Error('Native identity publication did not complete');
+/** Join the real Account approval, including its recorded pending decision,
+ * committed SDK association, merge and both native participant receipts. */
+async function publishOriginalAccountIdentity(
+  pool: Pool,
+  workflow: AgentVerificationWorkflowRequest & { receiptId: string },
+) {
+  await runAccountIdentityVerification(pool, publication.workClient, workflow.id, workflow.receiptId);
+  return { kind: 'account-agent.verify' as const, account: workflow.accountId, receipt: workflow.receiptId };
 }
 
 // Authored native cases only. Run through the existing kernel fixture runner after integration.
 let f: Awaited<ReturnType<typeof cutoverFixture>>;
-let publication: Awaited<ReturnType<typeof installIdentityEpochPublication>>;
+let publication: Awaited<ReturnType<typeof startAccountIdentityPublication>>;
 let reference: IdentitySourceConsumerReference;
 beforeAll(async () => {
   f = await cutoverFixture();
   const catalogue = (await f.create('Custody verification catalogue')).subject.id;
-  const approved = await approvedVerification(f, catalogue);
+  const approved = await decidedVerification(f, catalogue);
   await ensureAccountAgent(f.pool, { account: approved.account, kind: 'person', name: null });
-  publication = await installIdentityEpochPublication(f);
+  // The single-client cutover fault fixture cannot also host the SDK and
+  // background relays. Keep all participants and the effects relay in the real worker.
+  publication = await startAccountIdentityPublication({
+    databaseUrl: f.deployment.url,
+    routeKey: workerTestEnv().KERNEL_ROUTE_KEY!,
+    searchPrefix: `custody-${randomUUID().slice(0, 8)}-`,
+    openSearchUrl: process.env.OPENSEARCH_URL,
+    effectsRelay: true,
+  });
   const receipt = await publishOriginalAccountIdentity(f.pool, approved.workflow);
   const accepted = await readAccountIdentityUndo(f.pool, receipt);
   reference = {
@@ -172,10 +171,30 @@ test('Original account identity source bytes remain retained until exact native 
   );
   expect(proof, 'publication alone does not discharge future native undo/replay consumers').toBeNull();
   expect(await originalBytes()).toBe(before);
-  const retained = await f.admin.query<{ state: string; source_position: string }>(
-    `SELECT state,source_position::text FROM semantic.identity_epoch_source_consumer_custody
-     WHERE partition_no=$1 AND receipt_key=$2 AND source_digest=$3 AND barrier_account_id=$4
-       AND barrier_version=$5 AND barrier_at=$6::timestamptz AND erased_role=$7`,
+  // The retained obligation and every emitted checkpoint must share their own
+  // native receipt, Source commitment and progress event, even while pending.
+  const retained = await f.admin.query<{ state: string; source_position: string; witnessed: boolean }>(
+    `SELECT r.state,r.source_position::text,bool_and(e.id IS NOT NULL AND role.account_id IS NOT NULL) AS witnessed
+     FROM semantic.identity_epoch_source_consumer_custody r
+     CROSS JOIN LATERAL (
+       SELECT r.transaction_id,r.owner_epoch,r.xmin AS xid
+       UNION ALL
+       SELECT t.transaction_id,t.owner_epoch,t.xmin FROM semantic.identity_epoch_source_consumer_terminal t
+       WHERE t.partition_no=r.partition_no AND t.custody_key=r.erasure_key
+     ) x
+     LEFT JOIN semantic.erasure_source_commit c ON c.partition_no=r.partition_no AND c.epoch=x.owner_epoch
+       AND c.transaction_id=x.transaction_id AND c.xmin=x.xid
+     LEFT JOIN semantic.identity_epoch_native_commit n ON (n.partition_no,n.transaction_id,n.epoch,n.position)=
+       (c.partition_no,c.transaction_id,c.epoch,c.position) AND n.xmin=x.xid AND n.purpose='identity-receiving-custody'
+     LEFT JOIN semantic.erasure_source_role role ON role.partition_no=r.partition_no
+       AND role.transaction_id=x.transaction_id AND role.account_id=r.barrier_account_id
+       AND role.role='subject' AND role.xmin=x.xid
+     LEFT JOIN core.outbox e ON (e.partition_no,e.epoch,e.position,e.event_seq)=(n.partition_no,n.epoch,n.position,0)
+       AND e.event_count=1 AND e.xmin=x.xid AND e.type='com.rezics.semantic.erasure.progress.v1'
+       AND e.subject=r.barrier_account_id::text
+     WHERE r.partition_no=$1 AND r.receipt_key=$2 AND r.source_digest=$3 AND r.barrier_account_id=$4
+       AND r.barrier_version=$5 AND r.barrier_at=$6::timestamptz AND r.erased_role=$7
+     GROUP BY r.erasure_key,r.state,r.source_position`,
     [
       reference.source.partition,
       JSON.stringify([reference.receipt.kind, reference.receipt.account, reference.receipt.receipt]),
@@ -186,7 +205,9 @@ test('Original account identity source bytes remain retained until exact native 
       reference.erasedRole,
     ],
   );
-  expect(retained.rows).toEqual([{ state: 'retained', source_position: reference.source.position.toString() }]);
+  expect(retained.rows).toEqual([
+    { state: 'retained', source_position: reference.source.position.toString(), witnessed: true },
+  ]);
   expect(await readIdentitySourceConsumerCustody(f.pool, reference, { deadline: Date.now() + 5000 })).toBeNull();
   expect(await originalBytes()).toBe(before);
 });
@@ -273,13 +294,17 @@ test('History-sized Source funding preserves the directory child bounds and refu
     },
   } as unknown as Pool;
   const deadline = Date.now() + 5000;
-  await withIdentitySourceConsumerMaintenance(
-    { pool, env: { KERNEL_IDENTITY_SOURCE_MAINTENANCE_NATIVE_ROWS: '31' } },
-    { deadline },
-    async (funded) => {
-      expect(await readIdentitySourceConsumerCustody(pool, reference, funded)).toBeNull();
-    },
-  );
+  // The fixed prefix includes a native receipt at preparation and either
+  // checkpoint or finish. A one-unit shortfall must fail before discovery.
+  for (const [axis, limit] of Object.entries({ ROWS: 34, POINTS: 38, STATEMENTS: 29, BYTES: 33470 })) {
+    await withIdentitySourceConsumerMaintenance(
+      { pool, env: { [`KERNEL_IDENTITY_SOURCE_MAINTENANCE_NATIVE_${axis}`]: String(limit - 1) } },
+      { deadline },
+      async (funded) => {
+        expect(await readIdentitySourceConsumerCustody(pool, reference, funded)).toBeNull();
+      },
+    );
+  }
   expect(checkouts).toBe(0);
 });
 
@@ -545,8 +570,8 @@ test('both original work readers reject absent copied foreign ended or exhausted
 test('The original Source owner durably guards exact History readiness and closure handoff under current same-home source and SDK fences with bounded single-frame accounting', async () => {
   const { newId } = await import('../../src/route/route.ts');
   const { createRealAccess } = await import('./real-access.ts');
-  const { bootstrapGovernance, PLATFORM_RESOURCE } = await import('../../src/access/bootstrap-governance.ts');
-  const { createAgentVerificationCommands, readAgentVerificationWorkflowRequest, recordPendingAgentVerification } =
+  const { PLATFORM_RESOURCE } = await import('../../src/access/bootstrap-governance.ts');
+  const { createAgentVerificationCommands, readAgentVerificationWorkflowRequest } =
     await import('../../src/access/agent-verification.ts');
   const { lockIdentitySourceHistoryAuthority, lockIdentitySourceHistoryHandoff, IDENTITY_SOURCE_HISTORY_GUARD_COST } =
     await import('../../src/semantic/identity-source-consumer-custody.ts');
@@ -562,7 +587,8 @@ test('The original Source owner durably guards exact History readiness and closu
   const actions = ['account:update', 'account:verify_agent'];
   const real = await createRealAccess(f.admin, accounts, actions);
   const access = real.access({ actions: new Map(actions.map((action) => [action, { anonymous: false }])) });
-  await bootstrapGovernance(f.pool, accounts.staff);
+  // decidedVerification already installed this database's unique bootstrap.
+  // Keep this independent home-zero reviewer on the actual verification grant.
   await real.grant({ route: 1, id: accounts.person }, 'person', 'account:update');
   await real.grant(PLATFORM_RESOURCE, 'staff', 'account:verify_agent');
   await ensureAccountAgent(f.pool, { account: accounts.person, kind: 'person', name: null });
@@ -586,7 +612,6 @@ test('The original Source owner durably guards exact History readiness and closu
   if (!decided.value.decisionReceiptId) throw new Error('Expected committed decision receipt');
   expect(saved.decisionReceiptId).toBe(decided.value.decisionReceiptId);
   const workflow = { ...saved, receiptId: saved.decisionReceiptId };
-  await recordPendingAgentVerification(f.pool, workflow, () => new Date());
   const receipt = await publishOriginalAccountIdentity(f.pool, workflow);
   const accepted = await readAccountIdentityUndo(f.pool, receipt);
   const erased = (
@@ -610,10 +635,12 @@ test('The original Source owner durably guards exact History readiness and closu
   };
   expect(original.source.partition).toBe(0);
   const deadline = Date.now() + 20_000;
+  let attempts = 0;
   const native = (ref = original, expected = null) =>
-    runCommand(f.pool, { partition: 0, deadline }, async (tx) =>
-      noEffect(await lockIdentitySourceHistoryAuthority(tx, ref, expected)),
-    ).then((result) => result.value);
+    runCommand(f.pool, { partition: 0, deadline }, async (tx) => {
+      attempts++;
+      return noEffect(await lockIdentitySourceHistoryAuthority(tx, ref, expected));
+    }).then((result) => result.value);
   expect(await native()).toBeNull(); // no live frame
   await withIdentitySourceConsumerMaintenance({ pool: f.pool, env: {} }, { deadline }, async (funded) => {
     // Real default Source preparation retains the obligation. Publication and a
@@ -634,14 +661,17 @@ test('The original Source owner durably guards exact History readiness and closu
       { ...original, erasedRole: 'decider' as const },
     ]) {
       const before = balance();
+      const prior = attempts;
       expect(await native(ref)).toBeNull();
-      // Each missing/stale native lookup is charged before dispatch; repeated
-      // failures receive neither refunds nor a cached verdict.
+      // A serializable retry runs the body again. Each real attempt, including
+      // a rollback, must consume exactly one lookup from the same frame.
+      const calls = attempts - prior;
+      expect(calls).toBeGreaterThan(0);
       expect(balance()).toEqual({
-        rows: before.rows - IDENTITY_SOURCE_HISTORY_GUARD_COST.rows,
-        points: before.points - IDENTITY_SOURCE_HISTORY_GUARD_COST.points,
-        statements: before.statements - IDENTITY_SOURCE_HISTORY_GUARD_COST.statements,
-        bytes: before.bytes - IDENTITY_SOURCE_HISTORY_GUARD_COST.bytes,
+        rows: before.rows - calls * IDENTITY_SOURCE_HISTORY_GUARD_COST.rows,
+        points: before.points - calls * IDENTITY_SOURCE_HISTORY_GUARD_COST.points,
+        statements: before.statements - calls * IDENTITY_SOURCE_HISTORY_GUARD_COST.statements,
+        bytes: before.bytes - calls * IDENTITY_SOURCE_HISTORY_GUARD_COST.bytes,
         engineRequests: 0,
       });
     }
@@ -2186,8 +2216,24 @@ test('local component arithmetic preserves exact Core cleanup and exposes event 
   const { readIdentitySourceOriginalCostDisposition: read } =
     await import('../../src/semantic/identity-source-consumer-maintenance.ts');
   const { COMMAND_DISPATCH_ALLOWANCE: command } = await import('../../src/command/dispatch-lifetime.ts');
-  const { IDENTITY_SOURCE_LOCAL_READ_DECLARATIONS: readsGetter, IDENTITY_SOURCE_WIDER_COMMAND_REQUIREMENTS: wider } =
-    await import('../../src/semantic/identity-source-consumer-custody.ts');
+  const {
+    IDENTITY_SOURCE_LOCAL_READ_DECLARATIONS: readsGetter,
+    IDENTITY_SOURCE_WIDER_COMMAND_REQUIREMENTS: wider,
+    IDENTITY_SOURCE_OWNED_REACHED_DECLARATIONS: reached,
+    IDENTITY_SOURCE_COMMIT_DECLARATION: commit,
+    IDENTITY_SOURCE_PRODUCER_ROLE_DECLARATION: roles,
+  } = await import('../../src/semantic/identity-source-consumer-custody.ts');
+  expect(commit().work).toMatchObject({ nativeRows: 3, nativePoints: 3, statements: 1, emptySeeks: 0 });
+  expect(roles().work).toMatchObject({ nativeRows: 4, nativePoints: 3, statements: 2, bytes: 556, emptySeeks: 0 });
+  for (const phase of ['prepare', 'checkpoint', 'finish']) {
+    for (const [name, declaration] of [
+      ['Commit', commit()],
+      ['Roles', roles()],
+    ] as const) {
+      const key = `Source.${phase}${name}`;
+      expect(reached().filter((term) => term.name === key)).toEqual([{ name: key, calls: 1, declaration }]);
+    }
+  }
   const reads = readsGetter();
   const total = compose([
     { name: 'Core.effect', calls: 1, declaration: command.effect },

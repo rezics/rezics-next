@@ -101,6 +101,7 @@ export async function startAccountIdentityPublication(config: {
   searchPrefix: string;
   openSearchUrl?: string | undefined;
   selectedFollowsIdentity?: boolean;
+  effectsRelay?: boolean;
 }): Promise<AccountIdentityPublicationRuntime> {
   const workClient = await createWorkClient(config.databaseUrl);
   try {
@@ -111,6 +112,7 @@ export async function startAccountIdentityPublication(config: {
       searchPrefix: config.searchPrefix,
       executorId: `identity-publication-${randomUUID()}`,
       ...(config.openSearchUrl === undefined ? {} : { openSearchUrl: config.openSearchUrl }),
+      ...(config.effectsRelay ? { effectsRelay: true } : {}),
       ...(config.selectedFollowsIdentity ? { selectedFollowsIdentity: true } : {}),
     });
     let stopping: Promise<void> | undefined;
