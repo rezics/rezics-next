@@ -3,6 +3,8 @@ import type { PoolClient } from 'pg';
 import { withConnection } from '../../src/database/pool.ts';
 import {
   checkGrowth,
+  checkGrowthPair,
+  growthFailureEvidence,
   GrowthBoundError,
   measure,
   openGrowthDatabase,
@@ -350,4 +352,66 @@ test('a warmed series that still grows fails after discard exhaustion', async ()
       (sample) => ((sample as GrowthReport['samples'][number]).coldBackendExhaustion?.length ?? 0) > 0,
     ),
   ).toBe(true);
+}, 60_000);
+
+test('paired checks own every scale in sequence and never pool the two measured costs', async () => {
+  const database = db!;
+  const calls: string[] = [];
+  const check = (name: string, count: number) => ({
+    name,
+    bounds,
+    repetitions: 1,
+    captureMode: 'cost-folded' as const,
+    grow: async (_db: GrowthDatabase, scale: number) => {
+      calls.push(`${name}:${scale}`);
+    },
+    warmup: async () => {
+      await database.pool.query('SELECT 1');
+    },
+    operation: async () => {
+      for (let i = 0; i < count; i++) await database.pool.query('SELECT 1');
+    },
+    verify: async (_db: GrowthDatabase, scale: number) => {
+      await database.admin.query('SELECT 1');
+      calls.push(`verified ${name}:${scale}`);
+    },
+  });
+  const left = check('one', 1);
+  const right = check('two', 2);
+  await expect(checkGrowthPair(database, left, { ...right, scales: [1, 4, 16] })).rejects.toThrow('identical scales');
+  await expect(checkGrowthPair(database, left, left)).rejects.toThrow('distinct names');
+  await expect(checkGrowthPair(database, { ...left, repetitions: 5 }, { ...right, repetitions: 5 })).rejects.toThrow(
+    'sampling work (66)',
+  );
+  expect(calls).toEqual([]);
+
+  const [[one, two]] = await Promise.all([
+    checkGrowthPair(database, left, right),
+    checkGrowth(database, check('queued', 1)),
+  ]);
+  expect(calls).toEqual([
+    ...[1, 8, 64].flatMap((scale) => [
+      `one:${scale}`,
+      `verified one:${scale}`,
+      `two:${scale}`,
+      `verified two:${scale}`,
+    ]),
+    ...[1, 8, 64].flatMap((scale) => [`queued:${scale}`, `verified queued:${scale}`]),
+  ]);
+  expect(one.samples.map((s) => s.cost.statements)).toEqual([1, 1, 1]);
+  expect(two.samples.map((s) => s.cost.statements)).toEqual([2, 2, 2]);
+
+  let failure: unknown;
+  try {
+    await checkGrowthPair(database, left, {
+      ...right,
+      operation: async (_, scale) => {
+        for (let i = 0; i < scale; i++) await database.pool.query('SELECT 1');
+      },
+    });
+  } catch (error) {
+    failure = error;
+  }
+  expect(failure).toBeInstanceOf(GrowthBoundError);
+  expect(growthFailureEvidence(failure)).toMatchObject({ check: 'two', phase: 'report', scale: 64 });
 }, 60_000);

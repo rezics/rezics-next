@@ -70,7 +70,12 @@ import {
   type StatementOccurrences,
 } from './growth-report.ts';
 import { appendGrowthProfile, growthProfileExportMode, type GrowthProfileExportMode } from './growth-profile-output.ts';
-import { admitGrowthCheck, COLD_BACKEND_DISCARD_LIMIT, type AdmittedGrowthCheck } from './growth-config.ts';
+import {
+  admitGrowthCheck,
+  assertGrowthSamplingWork,
+  COLD_BACKEND_DISCARD_LIMIT,
+  type AdmittedGrowthCheck,
+} from './growth-config.ts';
 import { growthMeasurementIdentity, type GrowthProfileEligibility } from './growth-profile-read.ts';
 import {
   countedSample,
@@ -1222,26 +1227,75 @@ export async function checkGrowth(
   db: GrowthDatabase,
   check: GrowthCheck,
 ): Promise<GrowthReport | RawGrowthReport | CostFoldedGrowthReport> {
+  const [report] = await runGrowthChecks(db, [check]);
+  return report!;
+}
+
+/** Two independent profiles over one population. Each scale finishes both
+ * operations in order before the first grow hook may advance the data. */
+export async function checkGrowthPair(
+  db: GrowthDatabase,
+  first: GrowthCheck & { readonly captureMode: 'cost-folded' },
+  second: GrowthCheck & { readonly captureMode: 'cost-folded' },
+): Promise<readonly [GrowthReport, GrowthReport]> {
+  const [left, right] = await runGrowthChecks(db, [first, second]);
+  return [left!, right!];
+}
+
+async function runGrowthChecks(
+  db: GrowthDatabase,
+  checks: readonly [GrowthCheck] | readonly [GrowthCheck, GrowthCheck],
+): Promise<GrowthReport[]> {
   const checkFile = relative(process.cwd(), Bun.main);
   const source = growthMeasurementSource();
-  const failureContext: GrowthCheckFailureContext = {
+  const context = (check: GrowthCheck): GrowthCheckFailureContext => ({
     file: checkFile || '<unknown growth check file>',
     check: check.name || '<unnamed growth check>',
     ...(source === undefined ? {} : { source }),
     phase: 'check-setup',
     captureMode: check.captureMode === 'cost-folded' ? 'cost-folded' : 'raw',
-  };
+  });
+  let failureContext = context(checks[0]);
   try {
-    if (check.captureMode !== undefined && check.captureMode !== 'raw' && check.captureMode !== 'cost-folded')
-      throw new TypeError(`${check.name}: captureMode must be 'raw' or 'cost-folded'`);
-    if (check.captureMode === 'cost-folded' && check.aggregateCaptures !== undefined)
-      throw new TypeError(`${check.name}: aggregateCaptures is unavailable with cost-folded capture`);
-    if (check.retainForegroundPlan && check.captureMode !== 'cost-folded')
-      throw new TypeError(`${check.name}: retainForegroundPlan requires cost-folded capture`);
-    const admitted = admitGrowthCheck(check);
-    check = { ...check, ...admitted };
-    failureContext.captureMode = check.captureMode ?? 'raw';
-    return await withGrowthCheck(db, () => runGrowthCheck(db, check, admitted, failureContext));
+    const runs = checks.map((check) => {
+      failureContext = context(check);
+      if (check.captureMode !== undefined && check.captureMode !== 'raw' && check.captureMode !== 'cost-folded')
+        throw new TypeError(`${check.name}: captureMode must be 'raw' or 'cost-folded'`);
+      if (check.captureMode === 'cost-folded' && check.aggregateCaptures !== undefined)
+        throw new TypeError(`${check.name}: aggregateCaptures is unavailable with cost-folded capture`);
+      if (check.retainForegroundPlan && check.captureMode !== 'cost-folded')
+        throw new TypeError(`${check.name}: retainForegroundPlan requires cost-folded capture`);
+      const admitted = admitGrowthCheck(check);
+      const steps = growthSteps(db, { ...check, ...admitted }, admitted, failureContext);
+      return { admitted, failureContext, steps };
+    });
+    const first = runs[0]!.admitted;
+    const second = runs[1]?.admitted;
+    if (second) {
+      if (first.captureMode !== 'cost-folded' || second.captureMode !== 'cost-folded')
+        throw new TypeError('Paired growth checks require cost-folded captures');
+      if (first.name === second.name) throw new TypeError('Paired growth checks require distinct names');
+      if (first.scales.length !== second.scales.length || first.scales.some((s, i) => s !== second.scales[i]))
+        throw new TypeError('Paired growth checks require identical scales');
+      assertGrowthSamplingWork(`${first.name} and ${second.name}`, [first, second]);
+    }
+    return await withGrowthCheck(db, async () => {
+      for (const scale of first.scales) {
+        for (const run of runs) {
+          failureContext = run.failureContext;
+          const result = await run.steps.next();
+          if (result.done || result.value !== scale) throw new Error('Unexpected growth scale');
+        }
+      }
+      const reports: GrowthReport[] = [];
+      for (const run of runs) {
+        failureContext = run.failureContext;
+        const result = await run.steps.next();
+        if (!result.done) throw new Error('Incomplete growth series');
+        reports.push(result.value);
+      }
+      return reports;
+    });
   } catch (error) {
     let diagnostic = enrichGrowthFailureEvidence(error, failureContext);
     addAttachedFailureCauses(error);
@@ -1262,12 +1316,12 @@ export async function checkGrowth(
   }
 }
 
-async function runGrowthCheck(
+async function* growthSteps(
   db: GrowthDatabase,
   check: GrowthCheck,
   admitted: AdmittedGrowthCheck,
   failureContext: GrowthCheckFailureContext,
-): Promise<GrowthReport> {
+): AsyncGenerator<number, GrowthReport> {
   const growthRule = process.env.GROWTH_RULE;
   failureContext.phase = 'profile-configuration';
   const profileMode = growthProfileExportMode(process.env.GROWTH_PROFILE_REQUIRED);
@@ -1506,6 +1560,8 @@ async function runGrowthCheck(
       ...(settleFailures.length === 0 ? {} : { settleFailures }),
     });
     previous = scale;
+    // All captures, verifications and relation footprint reads have drained.
+    yield scale;
   }
 
   const shadow: GrowthReport['shadow'] = {
