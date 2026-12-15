@@ -11,7 +11,7 @@ import {
   type SubjectSourceKeyTraversal as SubjectSourceKeyPages,
 } from './subject-source-key-pages.ts';
 import type { Release } from '@rezics/definitions';
-import { relationSource, type SearchSourceRelations } from './search-relations.ts';
+import { readRelationHeadersOnSnapshot, relationSource, type SearchSourceRelations } from './search-relations.ts';
 import type { Pool, PoolClient } from 'pg';
 import {
   AccessUnavailableError,
@@ -41,7 +41,7 @@ import { accessCheck, prepareReadDecisions } from '../request/access.ts';
 import { commandTime, DEFAULT_REQUEST_DEADLINE_MS, mintReadTime, type CommandTransaction } from '../command/command.ts';
 import { nativeSourceQuery, preparedStatementClient } from '../database/native-source-query.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
-import { readPartition, readPartitions, type Partition } from '../partition/partition.ts';
+import { readPartition, type Partition } from '../partition/partition.ts';
 import { subjectReadEligibility } from './eligibility.ts';
 import { withPublicStatementReader } from './statement-disclosure.ts';
 import { withIdentitySourceSupportJob } from './identity-source-support-scope.ts';
@@ -218,26 +218,26 @@ export async function readBookIndexCohortHeaders(client: PoolClient, ids: readon
   });
   if (new Set(keys.map(({ home }) => home)).size !== keys.length)
     throw new TypeError('An index cohort requires distinct homes');
+  // The ordinary relation reader already observes the exact routed headers
+  // and owner epochs together. Index admission additionally requires active homes.
+  const observed = await readRelationHeadersOnSnapshot(
+    client,
+    keys,
+    keys.map(({ home }) => home),
+    'book-opening',
+  );
+  if (!observed) throw new Error('Missing Book index home observation');
   const homes = new Map(
-    (
-      await readPartitions(
-        client,
-        keys.map(({ home }) => home),
-      )
-    )
+    observed.owners
       .filter(({ writeState }) => writeState === 'active')
-      .map((home) => [home.partitionNo, home]),
+      .map((home) => [home.partitionNo, { ...home, position: BigInt(home.position) }]),
   );
   const admitted = keys.filter(({ home }) => homes.has(home));
   if (admitted.length === 0) return;
-  const rows = (await readSubjects.run(client, {
-    partition_no: null,
-    routes: admitted.map(({ route }) => route),
-    subject_ids: admitted.map(({ id }) => id),
-  })) as SubjectRow[];
-  const cuts = rows
+  const cuts = (observed.subjects as SubjectRow[])
     .filter(
       (row) =>
+        homes.has(partitionOf(row.route)) &&
         row.type === 'schema:Book' &&
         row.visibility === 'visible' &&
         !row.redirect &&
@@ -276,11 +276,11 @@ async function readSearchSourceContent(
   const currentRows = noActiveStatements
     ? []
     : ((await readCurrentStatements.run(
-        partition !== null && present.length === 1
+        partition === null || present.length === 1
           ? preparedStatementClient(
               client,
               readCurrentStatements['~standard'].query.text,
-              'semantic_search_one_statements_v1',
+              partition === null ? 'semantic_book_cohort_statements_v1' : 'semantic_search_one_statements_v1',
             )
           : client,
         {
@@ -330,10 +330,15 @@ async function readSearchSourceContent(
   }
   const visible = routeKey && entries.length ? await withoutFencedEntries(client, routeKey, entries) : entries;
   const statements = visible.length
-    ? ((await readStatements.run(client, {
-        partition_no: partition,
-        entries: jsonParameter(visible),
-      })) as StatementRow[])
+    ? ((await readStatements.run(
+        partition === null
+          ? preparedStatementClient(client, readStatements['~standard'].query.text, 'semantic_book_cohort_disclosure_v1')
+          : client,
+        {
+          partition_no: partition,
+          entries: jsonParameter(visible),
+        },
+      )) as StatementRow[])
     : [];
   const digests = new Set<string>();
   for (const row of rows) if (row.currentRelease) digests.add(row.currentRelease);
@@ -519,6 +524,7 @@ export function subjectSource(
           return { subjects: content.subjects, homes, credits, relation };
         },
         deadline,
+        { batchTransactionSetup: true },
       );
       if (!opening) return output;
       const related = await withRequestDeadline(deadline, () => relations.finish(opening.relation));

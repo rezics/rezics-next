@@ -117,8 +117,11 @@ A one-connection pool runs at most one batch. A waiting scheduler receives the n
 between batches on a long home. Each scheduler also enforces its own configured concurrency and scan order.
 
 Scheduled projections share a checkpoint commit for up to 32 independently applied consumers of one partition.
-An idle partition collects its first batch for up to one millisecond. While that commit is in flight, later
-attempts for the same partition queue in the worker and other partitions can commit independently. Repeated
+An idle partition normally collects its first batch for up to one millisecond. If an applied writer with a
+maintenance tail opens the batch, it collects peers until the next microtask. At that point the paid grant
+needs only the checkpoint comparison. There is no checkout while gathering. The first ready submission
+sets the policy for that batch. While that commit is in flight, later attempts for the same partition queue
+in the worker and other partitions can commit independently. Repeated
 attempts by one consumer run in successive batches. Each consumer advances only from its expected epoch and
 position. A stale or locked checkpoint reports busy and can retry while the other consumers commit. An apply
 failure never enters the checkpoint batch.
@@ -132,6 +135,12 @@ An applied consumer can declare an empty maintenance event it owns. The
 checkpoint statement can also cover a contiguous singleton tail of that
 event on the same active home and epoch, using at most four positions from
 the remaining batch budget. The first unproven position stays pending.
+For each distance, [look up slot zero](advance-scheduled-checkpoints.sql)
+by its full primary key and reject any positive event sequence at that
+position. A scalar probe preserves that key through query planning. A
+join over all candidate distances can instead scan the full home twice.
+The [crowded-home control](../../test/relays-order.test.ts) checks the
+measured rows of automatic, custom and generic plans.
 
 `readConsumerLag(client, consumer)` returns the consumer's `{ oldestPendingAt, observedAt }` with one primary-key
 read, or `null` if no tick has recorded the consumer. `consumerReady(lag, { maxLagMs, now })` is true only when the

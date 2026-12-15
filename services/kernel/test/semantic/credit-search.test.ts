@@ -3,7 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { runCommand } from '../../src/command/command.ts';
-import { withoutQueryAccounting, withQueryAccounting } from '../../src/database/pool.ts';
+import { createPool, withoutQueryAccounting, withQueryAccounting } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { accessCommandAuthorization } from '../../src/request/access.ts';
 import { createKernelCreditSearchSource, createKernelRuntimeDefaults } from '../../src/composition/runtime-defaults.ts';
@@ -37,7 +37,7 @@ import { openSemanticTestDatabase } from './support/database.ts';
 
 // Each test drives the real HTTP command path and several native projections against the migrated database.
 setDefaultTimeout(120_000);
-const { pool, admin } = openSemanticTestDatabase();
+const { pool, admin, databaseUrl } = openSemanticTestDatabase();
 const routeKey = new Uint8Array(32).fill(91);
 const adapter = createCreditSearchSource(pool, routeKey);
 
@@ -582,6 +582,19 @@ test('native Book index cohort keeps a rated sibling when a credit changes after
   expect(stock.subjects[0]?.publicRating).toMatchObject({ mean: 6.5 });
 
   const slot = randomUUID();
+  async function addCredit() {
+    const changed = await admin.query(
+      `INSERT INTO semantic.search_selected
+       (route,subject_id,slot_id,candidate_id,property,rank,ordinal,body,release,
+         revision,source,relation,compact,active,log_seq)
+       SELECT route,subject_id,$3,$4,'schema:author','normal',0,'{}',current_release,
+              1,NULL,true,true,true,0 FROM semantic.subject WHERE (route,subject_id)=($1,$2)`,
+      [route, first, slot, randomUUID()],
+    );
+    expect(changed.rowCount).toBe(1);
+  }
+  const clear = () =>
+    admin.query('DELETE FROM semantic.search_selected WHERE (route,subject_id,slot_id)=($1,$2,$3)', [route, first, slot]);
   let checkouts = 0;
   const queries: { sql: string; operands: readonly unknown[] }[] = [];
   try {
@@ -594,19 +607,7 @@ test('native Book index cohort keeps a rated sibling when a credit changes after
         async connection(dispatch) {
           const opening = ++checkouts === 1;
           const result = await dispatch();
-          if (opening) {
-            const changed = await withoutQueryAccounting(() =>
-              admin.query(
-                `INSERT INTO semantic.search_selected
-                 (route,subject_id,slot_id,candidate_id,property,rank,ordinal,body,release,
-                   revision,source,relation,compact,active,log_seq)
-             SELECT route,subject_id,$3,$4,'schema:author','normal',0,'{}',current_release,
-                     1,NULL,true,true,true,0 FROM semantic.subject WHERE (route,subject_id)=($1,$2)`,
-                [route, first, slot, randomUUID()],
-              ),
-            );
-            expect(changed.rowCount).toBe(1);
-          }
+          if (opening) await withoutQueryAccounting(addCredit);
           return result;
         },
       },
@@ -632,11 +633,45 @@ test('native Book index cohort keeps a rated sibling when a credit changes after
     );
     expect(await adapter.confirmEmptyBookIndexCohort!(pool, new Map([[second, {}]]))).toEqual(new Set());
   } finally {
-    await admin.query('DELETE FROM semantic.search_selected WHERE (route,subject_id,slot_id)=($1,$2,$3)', [
-      route,
-      first,
-      slot,
-    ]);
+    await clear();
+  }
+
+  // The registered meter keeps the expanded reader. Exercise the ordinary
+  // worker separately and change the selected credit after its opening commit.
+  const ordinary = createPool(databaseUrl, { max: 1 });
+  const local = createRatedSubjectSource(ordinary, routeKey, createCreditSearchSource(ordinary, routeKey)).source;
+  const client = await ordinary.connect();
+  const query = client.query;
+  const probe = spyOn(client, 'query');
+  client.release();
+  const phases: string[] = [];
+  let changed = false;
+  probe.mockImplementation(function (this: typeof client, ...args: unknown[]) {
+    const request = args[0] as { name?: string; text: string } | string;
+    const text = typeof request === 'string' ? request : request.text;
+    if (text.startsWith('BEGIN')) phases.push('begin');
+    if (text === 'COMMIT') phases.push('commit');
+    if (typeof request === 'object' && request.name) {
+      if (request.name === 'semantic_search_book_opening_headers_v1') phases.push('opening');
+      if (request.name === 'semantic_search_source_relation_headers_v1') phases.push('targets');
+      if (request.name === 'semantic_empty_book_credit_close_v3') phases.push('credits');
+    }
+    const result = Reflect.apply(query, this, args);
+    if (changed || text !== 'COMMIT') return result;
+    changed = true;
+    return Promise.resolve(result).then(async (reply) => {
+      await addCredit();
+      return reply;
+    });
+  } as typeof query);
+  try {
+    const accepted = await local.readBookIndexCohort!([first, second]);
+    expect(accepted).toEqual(new Map([[second, stock]]));
+    expect(phases).toEqual(['begin', 'opening', 'commit', 'targets', 'credits']);
+  } finally {
+    probe.mockRestore();
+    await ordinary.end();
+    await clear();
   }
 });
 

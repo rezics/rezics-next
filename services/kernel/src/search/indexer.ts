@@ -325,12 +325,13 @@ async function readDiscoverySubjectKeys(
       pool,
       async (client) =>
         (
-          await client.query<{ id: string; route: number; kind: string }>(
-            `SELECT subject_id::text AS id,route,type AS kind FROM semantic.subject WHERE route >= $1 AND route < $2 AND subject_id=ANY($3::uuid[])
+          await client.query<{ id: string; route: number; kind: string }>({
+            ...(ids.length === 1 && { name: 'search_discovery_single_subject_keys_v1' }),
+            text: `SELECT subject_id::text AS id,route,type AS kind FROM semantic.subject WHERE route >= $1 AND route < $2 AND subject_id=ANY($3::uuid[])
              UNION SELECT source_id::text,route,kind FROM search.discovery_copy WHERE prefix=$4 AND generation=$5
              AND route >= $1 AND route < $2 AND source_id=ANY($3::uuid[]) AND kind <> 'account'`,
-            [partition * 16, (partition + 1) * 16, ids.slice(offset, offset + 256), prefix, generation],
-          )
+            values: [partition * 16, (partition + 1) * 16, ids.slice(offset, offset + 256), prefix, generation],
+          })
         ).rows,
     );
     keys.push(...rows.map((row): DiscoveryKey => ({ owner: 'semantic', ...row })));

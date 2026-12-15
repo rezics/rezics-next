@@ -128,15 +128,14 @@ export function withReadStatement<T>(
   );
 }
 
-/** Each public Detail observation materializes its own evidence in one
- * native SELECT on the ordinary path. A cold release, redirect, changed home or
- * dependent cover can need more evidence. Admit no second statement on
- * this checkout. Discard the incomplete result and reopen the whole close
- * on a fresh RR snapshot, under the same deadline. */
-export async function withBookDetailObservation<T>(
+/** Run a native read that normally needs one SELECT. Keep metered and
+ * inherited work on its original snapshot path. If more evidence is needed,
+ * release this checkout and repeat the whole observation in a fresh read-only
+ * transaction under the same deadline. Neither attempt can feed the other. */
+export async function withSingleStatementObservation<T>(
   pool: Pool,
   read: (client: PoolClient) => Promise<T>,
-  deadline: number,
+  deadline = deadlineFor(DEFAULT_REQUEST_DEADLINE_MS),
   expanded: (client: PoolClient) => Promise<T> = read,
 ): Promise<T> {
   const expand = () => withReadTransaction(pool, expanded, deadline, { batchTransactionSetup: true });
@@ -169,6 +168,10 @@ export async function withBookDetailObservation<T>(
   requireAccessDeadline(deadline);
   return value === needsSnapshot ? expand() : value;
 }
+
+/** Detail can supply a separate full reader for a cold release, redirect,
+ * changed home or dependent cover. */
+export const withBookDetailObservation = withSingleStatementObservation;
 
 /** Run one fixed, parameter-free SELECT with a local timeout in one Simple Query exchange. */
 export function withStaticReadStatement<T>(

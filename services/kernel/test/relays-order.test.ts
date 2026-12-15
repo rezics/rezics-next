@@ -1,14 +1,16 @@
 import { afterAll, expect, test } from 'bun:test';
 import pg from 'pg';
 import { createPool, withoutQueryAccounting, withQueryAccounting } from '../src/database/pool.ts';
+import advance from '../src/events/advance-scheduled-checkpoints.sql';
 import { settleChangePage } from '../src/events/change-page.ts';
 import { createRelayDiscovery } from '../src/events/relay-discovery.ts';
 import { createProjectionIntake, projectBatch, type ProjectionTrace, type RelayIntake } from '../src/events/log.ts';
-import { withScheduledRelay } from '../src/events/scheduled-checkpoints.ts';
+import { advanceProjectedCheckpoint, withScheduledRelay } from '../src/events/scheduled-checkpoints.ts';
 import { SEARCH_IDENTITY_WRITER_CHANGED } from '../src/search/identity-epoch-participant-events.ts';
 import { createBookBirthAdmission, type BookBirthWrite } from '../src/search/discovery-book-dispatch.ts';
 import { awaitRelayTransport } from '../src/events/relay-transport.ts';
 import { startRelays, type Relay, type RelayScheduleObservation } from '../src/events/relays.ts';
+import { costOfPlanEvidence } from './support/growth-cost.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
@@ -400,6 +402,126 @@ test('the projection checkpoint covers only the applied prefix before paused wor
       },
     }),
   ).toEqual({ status: 'read', envelopes: 2, position: third });
+});
+
+test('ready writer checkpoints share the same turn without holding their grants for another timer', async () => {
+  const partition = 969;
+  const consumers = [freshConsumer(), freshConsumer()];
+  const applied = await append(partition);
+  const through = await append(partition, SEARCH_IDENTITY_WRITER_CHANGED);
+  await admin.query(
+    `INSERT INTO core.consumer_checkpoint(partition_no,consumer,position)
+     SELECT $1,consumer,0 FROM unnest($2::text[]) consumer`,
+    [partition, consumers],
+  );
+  let checkouts = 0;
+  const statements: string[] = [];
+  const pending = withQueryAccounting(
+    {
+      connection(dispatch) {
+        checkouts++;
+        return dispatch();
+      },
+      query(sql, _, dispatch) {
+        statements.push(sql);
+        return dispatch();
+      },
+    },
+    () =>
+      withScheduledRelay(pool, () =>
+        Promise.all(
+          consumers.map((consumer) =>
+            advanceProjectedCheckpoint(pool, {
+              partition,
+              consumer,
+              previous: { epoch: null, position: 0n },
+              next: { epoch: 1, position: applied },
+              maintenance: { event: SEARCH_IDENTITY_WRITER_CHANGED, limit: 4 },
+            }),
+          ),
+        ),
+      ),
+  );
+  // Check dispatch order, never elapsed wall time. No checkout while collecting peers.
+  expect(checkouts).toBe(0);
+  await Promise.resolve();
+  const opened = checkouts;
+  expect(await pending).toEqual([through, through]);
+  expect(opened).toBe(1);
+  expect(statements.filter((text) => text.includes('FOR NO KEY UPDATE OF checkpoint SKIP LOCKED'))).toHaveLength(1);
+  for (const consumer of consumers) expect(await checkpoint(consumer, partition)).toBe(String(through));
+});
+
+test('a four-marker checkpoint tail stays a point probe on a crowded home', async () => {
+  const client = await admin.connect();
+  const home = 968;
+  const marker = SEARCH_IDENTITY_WRITER_CHANGED;
+  const owners = [freshConsumer(), freshConsumer()];
+  try {
+    await client.query('BEGIN');
+    // Seed one busy home without refreshing statistics. A promoted plan
+    // must not scan every marker twice to prove four positions per consumer.
+    const total = 4096;
+    await client.query(
+      `WITH head AS (
+         UPDATE core.partition SET position=$1 WHERE partition_no=$2 RETURNING partition_no,epoch
+       )
+       INSERT INTO core.outbox(partition_no,position,event_seq,event_count,epoch,id,type,subject,data)
+       SELECT partition_no,n,0,1,epoch,gen_random_uuid(),$3,NULL,'{}'::jsonb
+       FROM head CROSS JOIN generate_series(1::bigint,$1::bigint) n`,
+      [total, home, marker],
+    );
+    await client.query(
+      `INSERT INTO core.consumer_checkpoint(partition_no,consumer)
+       SELECT $1,consumer FROM unnest($2::text[]) consumer`,
+      [home, owners],
+    );
+    const statement = advance['~standard'].query;
+    const params = statement.encode({
+      partitions: [home, home],
+      consumers: owners,
+      expected_epochs: [-1, -1],
+      expected_positions: [0n, 0n],
+      next_epochs: [1, 1],
+      next_positions: owners.map(() => BigInt(total - 4)),
+      maintenance_events: [marker, marker],
+      maintenance_limits: [4, 4],
+    });
+    const literals = [...params].map((value) => client.escapeLiteral(String(value))).join(', ');
+    await client.query(`PREPARE tail_probe AS ${statement.text}`);
+    for (const mode of ['auto', 'force_custom_plan', 'force_generic_plan']) {
+      await client.query(`SET LOCAL plan_cache_mode = ${mode}`);
+      for (let i = 0; i < (mode === 'auto' ? 7 : 1); i++) {
+        await client.query('SAVEPOINT trial');
+        const result = await client.query(
+          `EXPLAIN (ANALYZE, BUFFERS, TIMING OFF, FORMAT JSON) EXECUTE tail_probe(${literals})`,
+        );
+        const { relationCosts } = costOfPlanEvidence(result.rows[0]['QUERY PLAN'][0].Plan, 'checkpoint tail');
+        const outbox = relationCosts.find(({ identity }) => identity?.name === 'outbox');
+        expect(outbox?.sequentialScans).toBe(0);
+        expect(outbox!.rows).toBe(8);
+        const { rows } = await client.query(
+          'SELECT position::int AS at FROM core.consumer_checkpoint WHERE partition_no=$1 AND consumer=ANY($2)',
+          [home, owners],
+        );
+        expect(rows).toEqual([{ at: total }, { at: total }]);
+        await client.query('ROLLBACK TO trial');
+      }
+    }
+    // A corrupt extra slot after an apparently complete singleton
+    // must leave that position and all later markers pending.
+    await client.query(
+      `INSERT INTO core.outbox(partition_no,position,event_seq,event_count,epoch,id,type,data)
+       VALUES ($1,$2,1,2,1,gen_random_uuid(),$3,'{}'::jsonb)`,
+      [home, total - 2, marker],
+    );
+    const partial = await client.query(`EXECUTE tail_probe(${literals})`);
+    expect(partial.rows.map(({ position }) => Number(position))).toEqual([total - 3, total - 3]);
+    await client.query('DEALLOCATE tail_probe');
+  } finally {
+    await client.query('ROLLBACK');
+    client.release();
+  }
 });
 
 test('the applied relay checkpoint includes only a contiguous bounded tail of its writer markers', async () => {

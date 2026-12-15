@@ -1494,6 +1494,20 @@ inputs and check their own minimum positions. A late, conflicting, missing or
 behind-floor input uses an independent read. No document, dispatch authority,
 external version, acknowledgement or checkpoint is transferable.
 
+The [rated opening](../semantic/search-source.ts) reads active home positions, epochs
+and routed Subject headers in one statement on its original read-only snapshot.
+An inactive home cannot supply a cut. Terms, released property plans, selection,
+disclosure, provenance and rating still belong to that snapshot. After any
+tuple-owner reads, [relation targets](../semantic/search-relations.ts) on multiple
+homes can be reanchored in one fresh statement. The release and the final
+[empty-credit check](../semantic/credit-search-selection.ts) are still independent.
+When a composed release needs more evidence, discard the entire one-statement
+close and recompute it on one read-only transaction within the original deadline.
+A previously accepted sibling cannot cross that boundary. Metered callers keep
+distinct transaction controls. Fixed statements can reuse plans under the
+database's normal planner. No permission, prior result or selected key survives
+a read. [Publication costs](../../../../docs/development/performance/projection-span.md)
+
 After validation, a scheduled singleton Book birth can share the
 [installed analysis request](book-birth-analysis.ts) with up to three other
 inputs ready on that event-loop turn. The Subject writer binds its current UUID
@@ -1532,6 +1546,18 @@ The first page goes on the next event loop turn. A waiting page leaves on the
 preceding response, on reaching capacity, on a conflict or after 100 ms, whichever
 comes first. The default scheduler allows 32 homes parked for visibility. Active
 SQL grants remain bounded separately.
+
+For a dispatched initial Book, a positive bulk result and the subsequent
+[allocation GET](writer-guard.ts) share one visibility wait. Start the GET
+after validating that very response. It must still match the original
+incarnation and write alias. No second grant or ordinary admission is
+required between these two external calls. A full parking budget keeps
+the original ordinary reservation. In either case, reacquire before any
+native settlement or receipt retention. Compare the current gate, owner,
+token, dispatch intent and exact receipt under the original locks. A
+failed lookup can retain a positive reply for recovery. If the gate
+has changed even that retention must fail. [Writer controls](../../test/search/subject-guard-drain.test.ts)
+cover both interruptions and the ordered readmission.
 
 Validate the complete bulk reply before splitting it by item. A successful sibling
 cannot settle a rejected or uncertain dispatch. An invalid response leaves every
