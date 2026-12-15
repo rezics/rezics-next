@@ -1,4 +1,5 @@
 import type { Pool } from 'pg';
+import { SEMANTIC_ERASURE_PROGRESS } from '../../../src/semantic/events.ts';
 import { PARTITIONS, routeOf } from '../../../src/route/route.ts';
 import { erasureWorkTurn, semanticErasureWorkKey } from '../../../src/semantic/account-erasure-owner.ts';
 import { WORK_APPLICATION, type WorkClient } from '../../../src/work/client.ts';
@@ -78,4 +79,55 @@ export async function pendingSemanticErasure(
     return rows[0].acknowledged ? rows[0].cause : 'waiting';
   }
   return workflow.status === 'PENDING' && rows[0].active && rows[0].acknowledged ? rows[0].cause : 'waiting';
+}
+
+const relayLimit = 64;
+const lag = `SELECT p.partition_no,p.epoch,p.position,
+          LEAST(COALESCE(e.position,0),COALESCE(l.position,0)) AS paid
+     FROM core.partition p
+     LEFT JOIN core.consumer_checkpoint e ON e.partition_no=p.partition_no AND e.consumer='effects'
+     LEFT JOIN core.consumer_checkpoint l ON l.partition_no=p.partition_no AND l.consumer='semantic_links'
+    WHERE p.position>LEAST(COALESCE(e.position,0),COALESCE(l.position,0))
+    LIMIT ${relayLimit + 1}`;
+
+/** Require both relays through the actual entry cut and every later dependent
+ * event. Only single-event progress markers on the exact pending deletions
+ * can remain in flight. Larger, incomplete and unrelated ranges keep waiting.
+ */
+export async function erasureRelayCut(pool: Pool, requests: ReadonlyMap<string, string>) {
+  if (!requests.size || requests.size > relayLimit) return;
+  const initial = await pool.query<{ partition_no: number; epoch: number; position: string }>(lag);
+  if (initial.rows.length > relayLimit) return;
+  const accounts = Array.from(requests, ([accountId, at]) => ({ route: routeOf(accountId), id: accountId, at }));
+  return async (owners: readonly string[]) => {
+    if (!owners.length || owners.length > relayLimit) return false;
+    const { rows } = await pool.query<{ ready: boolean }>(
+      `WITH gaps AS MATERIALIZED (${lag}),
+      entry AS (SELECT * FROM jsonb_to_recordset($1::jsonb) AS i(partition_no integer,epoch integer,position bigint)),
+      owners AS MATERIALIZED (
+        SELECT p.account_id::text AS subject FROM jsonb_to_recordset($2::jsonb) r(route integer,id uuid,at timestamptz)
+        JOIN access.erasure e ON (e.route,e.account_id)=(r.route,r.id)
+        JOIN semantic.erasure_progress p ON (p.route,p.account_id,p.at)=(e.route,e.account_id,e.at)
+        JOIN semantic.erasure_fence f ON (f.route,f.account_id,f.at)=(e.route,e.account_id,e.at)
+        JOIN dbos.workflow_status w ON w.workflow_uuid=p.workflow_id
+        WHERE p.workflow_id=ANY($3::text[]) AND w.status='PENDING' AND w.completed_at IS NULL
+          AND e.version=1 AND e.completed_at IS NULL AND date_trunc('milliseconds',e.at)=r.at
+      ), required AS (
+        SELECT coalesce(sum(g.position-g.paid),0) AS total,
+          coalesce(bool_and(g.paid>=coalesce(entry.position,0) AND g.epoch=coalesce(entry.epoch,g.epoch)),true) AS covered
+        FROM gaps g LEFT JOIN entry USING(partition_no)
+      )
+      SELECT covered AND total<=$5::bigint AND total=(
+        SELECT count(*) FROM gaps g
+        JOIN core.outbox o ON o.partition_no=g.partition_no AND o.epoch=g.epoch AND o.position>g.paid
+          AND o.position<=LEAST(g.position,g.paid+$5::bigint) AND o.event_seq=0 AND o.event_count=1
+        JOIN editorial.write_basis b ON (b.partition_no,b.epoch,b.position)=(o.partition_no,o.epoch,o.position)
+        JOIN owners x ON x.subject=o.subject
+        WHERE o.type=$4 AND o.data=jsonb_build_object('accountId',x.subject)
+          AND b.client_id IN ('internal-semantic-erasure','internal-semantic-erasure-source')
+      ) AS ready FROM required`,
+      [JSON.stringify(initial.rows), JSON.stringify(accounts), owners, SEMANTIC_ERASURE_PROGRESS, relayLimit],
+    );
+    return rows[0]?.ready === true;
+  };
 }

@@ -28,7 +28,7 @@ import { FollowCountUnavailableError } from '../../src/library/contract/index.ts
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import type { WorkClient } from '../../src/work/client.ts';
 import { createNativeLibraryWorkClient } from '../library/support/native-library-fixture-binding.ts';
-import { pendingSemanticErasure } from './support/erasure-settlement.ts';
+import { erasureRelayCut, pendingSemanticErasure } from './support/erasure-settlement.ts';
 import { communityFollowCountsReady, prepareCommunityFollowCounts } from './support/follow-count-readiness.ts';
 import {
   contentGovernanceCredential,
@@ -544,6 +544,7 @@ function bindDriver(
     for (const id of pending) await result(id);
     pending.clear();
     const deadline = Date.now() + settleTimeoutMs;
+    const cut = erasureRequests?.size ? await erasureRelayCut(system.database.pool, erasureRequests) : undefined;
     for (;;) {
       if (worker.failure()) throw new Error(`Production community worker failed: ${worker.failure()}`);
       // Check relay progress first so a just-enqueued effect is visible to the workflow scan.
@@ -557,21 +558,33 @@ function bindDriver(
          LIMIT 1`);
       // Periodic maintenance can enqueue its next sweep before the previous one finishes.
       // Its direct sweep children have no queue. Keep terminal failures and all requested operations visible.
-      const workflows = (await work.listWorkflows({ limit: 10_000 })).filter((row) => {
+      // A long native cleanup can retain thousands of completed steps. Keep
+      // those rows out of the scan limit without hiding failures or parked work.
+      const workList = await work.listWorkflows({
+        limit: 10_000,
+        ...(erasureRequests?.size && {
+          status: ['PENDING', 'ENQUEUED', 'ERROR', 'MAX_RECOVERY_ATTEMPTS_EXCEEDED', 'CANCELLED', 'SUSPENDED'],
+        }),
+      });
+      const workflows = workList.filter((row) => {
         if (row.status === 'SUCCESS' || row.status === 'DELAYED') return false;
         const maintenance = row.queueName === 'maintenance' || row.workflowName === 'library.followCountSweepBatch';
         return !maintenance || (row.status !== 'PENDING' && row.status !== 'ENQUEUED');
       });
       let busy = false;
+      const owners: string[] = [];
       for (const workflow of workflows) {
         const hold = erasureRequests?.size
           ? await pendingSemanticErasure(system.database.pool, erasureRequests, workflow)
           : undefined;
-        if (hold === 'local-cleanup' || hold === 'pending-shared-custody') continue;
+        if (hold === 'local-cleanup' || hold === 'pending-shared-custody') {
+          owners.push(workflow.workflowID);
+          continue;
+        }
         busy = true;
         if (hold !== 'waiting') await result(workflow.workflowID);
       }
-      if (!behind.rowCount && !busy) return;
+      if (!busy && (!behind.rowCount || (cut && (await cut(owners))))) return;
       if (Date.now() >= deadline)
         throw new Error(
           `Production community worker did not settle: ${JSON.stringify({ behind: behind.rows, workflows, exitCode: worker.child.exitCode })}`,
