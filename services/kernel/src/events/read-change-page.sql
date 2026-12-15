@@ -9,7 +9,10 @@ WITH request AS MATERIALIZED (
 ), enrolled AS (
   INSERT INTO core.consumer_checkpoint(partition_no,consumer)
   SELECT r.partition_no,r.consumer FROM request r JOIN core.partition h USING(partition_no)
-  WHERE r.through BETWEEN 1 AND (SELECT positions FROM limits) AND h.position>=r.through
+  -- SKIP LOCKED below cannot see an uncommitted insert. Bound the unique
+  -- index wait inside this autocommit statement, including a late race.
+  CROSS JOIN set_config('lock_timeout','1ms',true)
+  WHERE $6::boolean AND r.through BETWEEN 1 AND (SELECT positions FROM limits) AND h.position>=r.through
     AND h.write_state='active' AND h.moved_to IS NULL
     AND NOT EXISTS (
       SELECT FROM core.consumer_checkpoint c

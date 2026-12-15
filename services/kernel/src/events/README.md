@@ -34,9 +34,11 @@ schedulers can still share a page of passive proofs. Every command uses the
 existing grant budget and returns to the same checkout queue for its own
 checkpoint comparison. A page has at most 64 consumer and partition pairs,
 32 partitions, eight consecutive positions and 16 events per partition plus one overflow
-probe. Missing checkpoint rows start at zero in the same statement. A concurrent
-enrollment winner requires an independent read. Only uncompressed payloads up to
-8 KiB enter this path. Validate the log, epoch,
+probe. Missing checkpoint rows start at zero in the same statement. An uncommitted
+insert is invisible to `SKIP LOCKED`, so enrollment limits each lock wait to 1 ms.
+On timeout the page retries once on the same checkout with committed rows only.
+Individual grants enroll any missing rows and return busy on the same timeout.
+Only uncompressed payloads up to 8 KiB enter this path. Validate the log, epoch,
 contiguity, count and schema before running owner code. The final checkpoint statement
 compares each original checkpoint and current active epoch under lock. A racing reader
 can win any subset. No new cursor, coverage inferred from time or process-local success
@@ -85,9 +87,9 @@ active homes and priority before the receiver runs. A refusal still uses its
 turn. After 100 ms of waiting, return the page to individual delivery and
 allow no new waits in this scan. The bound covers waiting for a grant only.
 Pause and stop cancel queued offers and wait for already granted work.
-Shared capture and checkpoint
-require at most two statements per page plus the participating pending probes and
-receiving commands. Every uncovered case keeps the cost of ordinary dispatch. The
+Shared capture and checkpoint normally require at most two statements per page
+plus the participating pending probes and receiving commands. An enrollment timeout
+adds one read. Every uncovered case keeps the cost of ordinary dispatch. The
 [relay order tests](../../test/relays-order.test.ts) include holes, competing grants,
 lost receiver acknowledgement, two independent consumers on the same 32 homes,
 a fully affected first page with a 320-home backlog, a 32-home acceptance followed

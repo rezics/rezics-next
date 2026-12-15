@@ -1,4 +1,5 @@
 import type { Pool, PoolClient } from 'pg';
+import { isPostgresServerError } from '../database/bounded-read-lifetime.ts';
 import { withConnection } from '../database/pool.ts';
 import type { RelayIntake } from './log.ts';
 import { isScheduledRelay, scheduledConsumer } from './relay-context.ts';
@@ -133,7 +134,7 @@ function capture(rows: FrameRow[], owners: Map<string, Work>, valid: Map<string,
 }
 
 /** One bounded, validated read for the union of ready subscriptions. The
- * independent expected-position CAS is the only write. There is no private
+ * independent expected-position CAS alone advances progress. There is no private
  * progress pointer to recover after process loss, pause or checkpoint reset. */
 async function capturePage(client: PoolClient, work: readonly Work[], dispatch: Dispatch) {
   const inputs = work.flatMap(({ consumer, homes }) => homes.map((home) => ({ ...home, consumer })));
@@ -147,16 +148,24 @@ async function capturePage(client: PoolClient, work: readonly Work[], dispatch: 
     work.some((request) => new Set(request.homes.map((home) => home.partition_no)).size !== request.homes.length)
   )
     throw new RangeError('Invalid projection page');
-  const { rows } = await client.query<FrameRow>({
-    name: 'events_change_page_v3',
-    text: read.sql,
-    values: [
-      inputs.map((input) => input.partition_no),
-      inputs.map((input) => input.consumer),
-      inputs.map((input) => String(input.position)),
-      positions,
-      eventsPerHome,
-    ],
+  const readPage = (enroll: boolean) =>
+    client.query<FrameRow>({
+      name: 'events_change_page_v4',
+      text: read.sql,
+      values: [
+        inputs.map((input) => input.partition_no),
+        inputs.map((input) => input.consumer),
+        inputs.map((input) => String(input.position)),
+        positions,
+        eventsPerHome,
+        enroll,
+      ],
+    });
+  const { rows } = await readPage(true).catch((error: unknown) => {
+    if (!isPostgresServerError(error) || error.code !== '55P03') throw error;
+    // The failed statement enrolled nobody. Keep committed peers together
+    // on this checkout and leave missing rows to their individual grants.
+    return readPage(false);
   });
   const valid = new Map<string, Eligible[]>();
   for (const page of Map.groupBy(rows, (row) => row.partition_no).values()) capture(page, owners, valid, dispatch);
