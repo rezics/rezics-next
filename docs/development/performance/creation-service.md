@@ -879,3 +879,52 @@ listener leaves 38.72, 38.67, 39.56 and 39.88 ms in the four offers.
 Even this optimistic relief leaves at most 1.20 ms of headroom per birth.
 Test possible work reductions against CPU for the whole offer, separately
 from the time that an individual transaction waits.
+
+## What can another original cost the service?
+
+Treat the writer permit as a limit on concurrency. The machine has a
+second limit on CPU spent by everyone, including readers, issuers, relays
+and both engines. Removing 99% of unretried transaction body time from
+the four mixed walPace2A windows would give a permit ceiling of 160.68/s
+if everything else stayed fixed. It cannot multiply the service by ten.
+
+Let N be all physical originals, M the timely durable replies drawn from
+that cohort, T seconds offered and C the CPU cores charged during the
+offer. Preserve the observed success fraction. To obtain 100 timely
+creations/s, another `max(0, 100 × N / M − N / T)` physical originals/s
+must complete. Call this difference X. At an eleven-core ceiling the
+available CPU time per extra original is `1000 × (11 − C) / X` ms for
+positive X. A shortfall in either read operation makes this allowance
+optimistic. Do not spend an idle database session as if it were an idle
+core.
+
+As a sensitivity, charge each extra original at the average CPU cost of
+the creation-only offer through the complete drain. The average includes
+fixed service and failed attempts. The [observations](models/creation_frontier.csv)
+compare each of the four windows with its own series' warmup. The ranges
+summarize four calculations per row.
+
+| A series | Mixed cores | Extra originals/s | Room per extra, ms | Warmup CPU per original, ms | Projected cores |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| slotSplitA | 8.71–9.09 | 24.92–30.78 | 63.45–84.65 | 69.74 | 10.63–11.19 |
+| walBaseA | 9.31–9.53 | 58.34–67.97 | 22.30–28.90 | 117.25 | 16.15–17.44 |
+| walPace2A | 8.81–9.00 | 27.30–29.51 | 67.73–77.20 | 73.75 | 10.91–11.18 |
+
+Reproduce with `python3 -B models/creation_frontier.py NAME=DIRECTORY`.
+Only matched computation runs report the observer thread's kernel CPU
+time, runnable delay and transport counts. The check uses 1,048,576
+dependent integer operations on a 16,384-word array with final value
+352053641. Keep median CPU time, median absolute deviation and elapsed time
+separate. Time the observer outside the request path and retain its cost in
+the machine totals. Its clock cannot convert a delayed COMMIT into CPU time.
+
+To measure the added work directly, keep 787.5 Detail and 157.5 complete
+ranked visits/s in both arms. Add 105 signed creates/s in one. After a
+creation-only warmup, run a pair and its reverse without resetting the
+database. In `python3 -B models/creation_increment.py NAME=DIRECTORY`
+subtract the control's CPU through drain and database work from the
+mixed arm's, then divide by that arm's actual births. A read displaced
+by a write also reduces the difference. Check the two read counts, missed
+starts, outstanding obligations, sampling errors and machine conditions
+before interpreting the result. Compare both orders. Every contribution
+still owes its own receipt and publication in both physical targets.
