@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 import { resolve } from 'node:path';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createAuthHost, type AuthService } from '@rezics/auth';
@@ -21,6 +21,7 @@ import { createKernel } from '../../src/http/kernel.ts';
 import { actionCatalogue, IDEMPOTENCY_HEADER } from '../../src/http/request.ts';
 import { GLOBAL_CONTEXT, bootstrapRelease } from '../../src/semantic/definitions.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
+import { threadTarget } from '../../src/content/commands.ts';
 import { readPublicationPolicy } from '../../src/content/publication-policy.ts';
 import { createWorkClient, type WorkClient } from '../../src/work/client.ts';
 import { checkGrowth, openGrowthDatabase, seed, type GrowthDatabase, type Population } from '../support/growth.ts';
@@ -708,10 +709,37 @@ test.serial('a content write has constant participation cost as unrelated Realms
   const syntheticAccount = newId(growthRoute);
   const emptyBody = new Uint8Array();
   const emptyBodyHash = new Uint8Array(createHash('sha256').update(emptyBody).digest());
+  const at = '2020-01-01T00:00:00.000Z';
+  const actorKey = (account: string) =>
+    createHmac('sha256', routeKey).update(`content.board.slow-mode.actor\n${account}`).digest();
+  const authorKey = actorKey(syntheticAccount);
+  const requestDigest = new Uint8Array(32);
+  const reservedDigest = createHash('sha256').update(`pending ${syntheticAccount}`).digest();
+  const admission = (actor: Buffer, route: number, key: string, generation: number, digest: Uint8Array) => ({
+    board_id: policyId,
+    command_kind: 'content.thread.create',
+    command_key: createHmac('sha256', routeKey)
+      .update(
+        `content.board.slow-mode.command\n${policyId}\n${route}\ncontent.thread.create\n${actor.toString('hex')}\n${key}`,
+      )
+      .digest(),
+    request_digest: digest,
+    generation,
+  });
   await db.admin.query(
     `INSERT INTO access.account(route,account_id,kind,state,transaction_id,membership_inverse_complete)
      VALUES ($1,$2,'actor','active',$3,true)`,
     [growthRoute, syntheticAccount, newId(growthRoute)],
+  );
+  await db.admin.query(
+    `INSERT INTO content.publication_slow_mode(route,board_id,interval_seconds)
+     VALUES ($1,$2,0) ON CONFLICT DO NOTHING`,
+    [growthRoute, policyId],
+  );
+  await db.admin.query(
+    `INSERT INTO content.publication_slow_actor(route,board_id,actor_key,posted_at)
+     VALUES ($1,$2,$3,$4)`,
+    [growthRoute, policyId, authorKey, at],
   );
   const population: Population = {
     name: `realm-content-participation-neighbours-${crypto.randomUUID()}`,
@@ -725,7 +753,15 @@ test.serial('a content write has constant participation cost as unrelated Realms
       const revisionId = newId(growthRoute);
       const reservationId = newId(growthRoute);
       const transactionId = newId(growthRoute);
-      const at = '2020-01-01T00:00:00.000Z';
+      // Each neighbour has a completed opening on the hot route and a different account awaiting admission.
+      // The latter has a routed target ticket, but no committed thread or receipt.
+      const completed = admission(authorKey, growthRoute, transactionId, ordinal + 1, requestDigest);
+      const pendingActor = actorKey(transactionId);
+      const pendingKey = crypto.randomUUID();
+      const pendingRoute = threadTarget(routeKey, transactionId, pendingKey).route;
+      const pending = admission(pendingActor, pendingRoute, pendingKey, 1, reservedDigest);
+      const permits = { route: growthRoute, security_episode: 1, interval_seconds: 0 };
+      const now = new Date().toISOString();
       return {
         'access.account': [
           {
@@ -759,7 +795,7 @@ test.serial('a content write has constant participation cost as unrelated Realms
             principal_id: syntheticAccount,
             command_kind: 'content.thread.create',
             idempotency_key: transactionId,
-            request_digest: new Uint8Array(32),
+            request_digest: requestDigest,
             epoch: 1,
             position: 1,
             transaction_id: transactionId,
@@ -945,7 +981,84 @@ test.serial('a content write has constant participation cost as unrelated Realms
             media_ids: [],
           },
         ],
+        'content.publication_slow_actor': [
+          { route: growthRoute, board_id: policyId, actor_key: pendingActor, next_episode: 1 },
+        ],
+        'content.publication_slow_permit': [
+          {
+            ...permits,
+            ...completed,
+            actor_key: authorKey,
+            thread_route: growthRoute,
+            state: 'complete',
+            created_at: at,
+            updated_at: at,
+            completed_at: at,
+          },
+          {
+            ...permits,
+            ...pending,
+            actor_key: pendingActor,
+            thread_route: pendingRoute,
+            state: 'reserved',
+            created_at: now,
+            updated_at: now,
+            completed_at: null,
+          },
+        ],
+        'content.publication_slow_ticket': [
+          {
+            ...completed,
+            route: growthRoute,
+            board_route: growthRoute,
+            state: 'committed',
+            target_post_id: postId,
+            revision_id: revisionId,
+            transaction_id: transactionId,
+            posted_at: at,
+            updated_at: at,
+          },
+          {
+            ...pending,
+            route: pendingRoute,
+            board_route: growthRoute,
+            state: 'reserved',
+            target_post_id: null,
+            revision_id: null,
+            transaction_id: null,
+            posted_at: null,
+            updated_at: now,
+          },
+        ],
       };
+    },
+    async finish(admin, { from, to }) {
+      const advanced = await admin.query(
+        `UPDATE content.publication_slow_actor SET next_episode=$5
+         WHERE route=$1 AND board_id=$2 AND actor_key=$3 AND next_episode=$4`,
+        [growthRoute, policyId, authorKey, from, to],
+      );
+      expect(advanced.rowCount).toBe(1);
+      const history = await admin.query(
+        `SELECT count(*) FILTER (WHERE p.actor_key=$3 AND p.state='complete' AND t.state='committed'
+                  AND r.recorded_transaction_id=t.transaction_id AND c.transaction_id=t.transaction_id)::int AS completed,
+                count(*) FILTER (WHERE p.request_digest=$5 AND p.state='reserved' AND t.state='reserved'
+                  AND t.transaction_id IS NULL)::int AS pending
+         FROM content.publication_slow_permit p
+         JOIN content.publication_slow_actor a USING(route,board_id,actor_key)
+         JOIN content.publication_slow_mode m ON m.route=p.route AND m.board_id=p.board_id
+           AND m.security_episode=p.security_episode AND m.interval_seconds=p.interval_seconds
+         JOIN content.publication_slow_ticket t ON t.route=p.thread_route AND t.command_key=p.command_key
+           AND t.board_route=p.route AND t.board_id=p.board_id AND t.generation=p.generation
+           AND t.command_kind=p.command_kind AND t.request_digest=p.request_digest
+         LEFT JOIN content.revision r ON r.route=t.route AND r.post_id=t.target_post_id AND r.revision_id=t.revision_id
+         LEFT JOIN core.receipt c ON c.partition_no=t.route/16 AND c.command_kind=t.command_kind
+           AND c.principal_kind='account' AND c.principal_id=$4 AND c.idempotency_key=t.transaction_id::text
+           AND c.request_digest=t.request_digest
+         WHERE p.route=$1 AND p.board_id=$2 AND p.generation<=a.next_episode`,
+        [growthRoute, policyId, authorKey, syntheticAccount, reservedDigest],
+      );
+      expect(history.rows).toEqual([{ completed: to, pending: to }]);
     },
   };
   const report = await checkGrowth(db, {
@@ -978,10 +1091,25 @@ test.serial('a content write has constant participation cost as unrelated Realms
   });
   expect(report.samples.map(({ scale }) => scale)).toEqual([256, 1024, 4096]);
   expect(new Set(report.samples.map(({ cost }) => cost.statements)).size).toBe(1);
-  for (const { cost } of report.samples) {
-    for (const [name, relation] of Object.entries(cost.relations ?? {})) {
-      if (name.startsWith('community.') || name.startsWith('access.resource_') || name === 'access.membership_inverse')
-        expect(relation.sequentialScans).toBe(0);
+  for (const { cost, repetitions } of report.samples) {
+    expect(repetitions).toHaveLength(3);
+    for (const sample of [cost, ...repetitions]) {
+      for (const [name, relation] of Object.entries(sample.relations)) {
+        if (
+          name.startsWith('community.') ||
+          name.startsWith('access.resource_') ||
+          name === 'access.membership_inverse'
+        )
+          expect(relation.sequentialScans, name).toBe(0);
+      }
+      for (const name of [
+        'content.publication_slow_actor',
+        'content.publication_slow_permit',
+        'content.publication_slow_ticket',
+      ]) {
+        expect(sample.relations[name]?.nodes, name).toBeGreaterThan(0);
+        expect(sample.relations[name]?.sequentialScans, name).toBe(0);
+      }
     }
   }
 });

@@ -4501,6 +4501,9 @@ cannot be associated with an account after migration; they contain no identifier
   An existing receipt ends the request after the first attempt. Each transaction retry requires fresh evidence.
   [Realm participation coverage](../../test/content/realm-participation.test.ts) checks these time identities
   on creation and replay and repeats the opening bound as unrelated Realms, memberships and bans grow.
+  Each scale includes completed permits linked to their target tickets, revisions and receipts, plus unrelated
+  actors with outstanding reservations on the same board. Every opening repetition checks that actor, permit
+  and ticket lookups execute without sequential scans.
 - Bound: at most 20 slow-protocol statements over three sequential checkouts, plus the existing bounded Access
   evidence/formula and command executor work; at most one selected actor, one permit and one ticket. The legacy
   handoff may inspect two actor keys. No thread, account, permit-history or board enumeration; indexed blocks are
