@@ -1135,20 +1135,13 @@ async function settleLateLocator(pool: Pool, partition: number, accountId: strin
         [partition, accountId, locator.role, locator.store, locator.record_key],
       );
       if (!exact.rowCount) throw new TypeError('Missing native Semantic locator');
-      if (exact.rows[0].state === 'minimized' && !probe) return noEffect(true);
-      await tx.query(
-        `INSERT INTO semantic.erasure_home(partition_no,account_id,at) VALUES($1,$2,$3)
-      ON CONFLICT(partition_no,account_id) DO UPDATE SET state='local'`,
-        [partition, accountId, progress.at],
-      );
-      await tx.query('SELECT state FROM semantic.erasure_home WHERE partition_no=$1 AND account_id=$2 FOR UPDATE', [
-        partition,
-        accountId,
-      ]);
+      if (!probe) return noEffect(exact.rows[0].state === 'minimized');
+      // Validate the ordered candidate in this command's serializable snapshot.
+      // A stale inspection must not reopen a completed home without an event.
       const page = await tx.query<Locator>(
         `SELECT store,record_key::text,role,source_transaction_id::text,source_position::text,delivery_position::text
       FROM semantic.erasure_locator WHERE partition_no=$1 AND account_id=$2 AND state='pending'
-      ORDER BY priority,store,semantic.erasure_locator.record_key,role LIMIT 1 FOR UPDATE`,
+      ORDER BY priority,store,semantic.erasure_locator.record_key,role LIMIT 1`,
         [partition, accountId],
       );
       const child = page.rows[0];
@@ -1158,13 +1151,26 @@ async function settleLateLocator(pool: Pool, partition: number, accountId: strin
       if (Buffer.byteLength(JSON.stringify(child)) > SEMANTIC_ERASURE_LIMITS.locatorBytes)
         throw new TypeError('Semantic locator byte bound exceeded');
       if (
-        !probe ||
         probe.store !== child.store ||
         probe.record_key !== child.record_key ||
         probe.role !== child.role ||
         probe.delivery_position !== child.delivery_position
       )
         return noEffect(false);
+      // The upsert locks the home before the exact pending generation, as in
+      // local cleanup. A concurrent change after selection aborts this command.
+      await tx.query(
+        `INSERT INTO semantic.erasure_home(partition_no,account_id,at) VALUES($1,$2,$3)
+      ON CONFLICT(partition_no,account_id) DO UPDATE SET state='local'`,
+        [partition, accountId, progress.at],
+      );
+      const locked = await tx.query(
+        `SELECT FROM semantic.erasure_locator
+         WHERE partition_no=$1 AND account_id=$2 AND role=$3 AND store=$4 AND record_key=$5
+           AND delivery_position=$6 AND state='pending' FOR UPDATE`,
+        [partition, accountId, child.role, child.store, child.record_key, child.delivery_position],
+      );
+      if (locked.rowCount !== 1) throw new TypeError('Missing locked native Semantic locator');
       const events: CommandEvent[] = event(accountId);
       const deferred = await minimize(tx, partition, accountId, child, retain, events);
       if (!deferred?.defer)
