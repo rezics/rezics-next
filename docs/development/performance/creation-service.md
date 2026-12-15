@@ -1240,6 +1240,31 @@ to 18.68 ms per physical original in the early pair and worsened from
 left 2,216 originals beyond the publication bound. High adoption alone
 does not justify replacing an owner check.
 
+Repeat on A as `siteClosureA` at `278fd8900c9cd`. Give each listener
+four sessions and use the grouped operation in the middle two 60 s arms.
+Keep the ordered first Source and Fact proof and recheck the exact set
+of original erasure keys before sealing. Distinguish attempted installs,
+including retries, from the physical originals in the [delivery census](models/window_service.csv).
+
+| A arm | Adopted / eligible | Detail / Search / timely creates per second | Physical births | Writer permit / body ms | Creator backend CPU / runnable ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Create only | 0 / 6,856 | — / — / 95.55 | 5,743 | 35.95 / 23.89 | 19.76 / 4.15 |
+| Ordinary 1 | 0 / 5,171 | 762.40 / 137.65 / 78.63 | 4,735 | 50.53 / 32.35 | 19.68 / 13.05 |
+| Grouped 2 | 4,931 / 4,931 | 779.95 / 141.40 / 76.27 | 4,590 | 52.09 / 33.47 | 19.88 / 13.04 |
+| Grouped 3 | 4,988 / 4,988 | 777.98 / 147.90 / 76.22 | 4,588 | 51.90 / 33.13 | 20.11 / 12.65 |
+| Ordinary 4 | 0 / 4,845 | 777.03 / 148.82 / 74.92 | 4,510 | 53.06 / 34.48 | 20.93 / 12.67 |
+
+All 18,423 mixed originals reached both physical targets within 2.179 s.
+No arrivals were dropped and no wrong results were returned. Despite
+29,757 Facts using the proof, neither order recovered the missing
+10.68–13.19 ms of [permit time](models/creation_occupancy.csv) per
+original. Retain the ordinary path. The first ordinary arm paid almost
+the same [backend CPU](models/creation_schedule.csv) per original as
+the warmup while its runnable delay rose by 8.90 ms. The signing listener
+also spent 3.71 ms runnable, up from 0.96 ms. These clocks can overlap.
+They do not prove that reprioritizing a writer would recover both
+intervals or that delivery could afford the displaced service.
+
 ### One roster per active reader
 
 `burstMixB` at `278fd8900c9cd` kept four data connections per listener.
