@@ -826,6 +826,39 @@ the remaining custody, identity and visibility work, the actual
 expansion fraction and the complete mounted journey before changing
 storage. The observed rates do not support a tenfold estimate.
 
+## Can one typed set prove both Fact and Source installation?
+
+On C at `4538626b459a2` prepare 3,500 ordinary signed originals. In a
+disposable copy of `semantic.write_initial_book_body`, compare the exact
+typed first-revision Fact rows and Source members as sets in both
+directions, in place of separate append and seal functions. Require the
+same raw limits, subject, owner, canonical member keys, order and digest.
+Redirect only the named body call in the candidate arm. Keep all material
+rows, normal per-row and deferred checks and the complete signed response.
+Run 128 requests per arm at each of widths 1, 4 and 8, then repeat in the
+opposite width and arm order with durable PostgreSQL.
+
+| Width | Rollbacks, original / set | Body ms per completion | Whole CPU ms per success | WAL bytes per success |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 0 / 0 | 1.710 / 1.647 | 16.86 / 19.12 | 92,757 / 210,660 |
+| 4 | 78 / 50 | 2.103 / 1.979 | 23.05 / 20.99 | 148,718 / 70,181 |
+| 8 | 74 / 80 | 2.295 / 2.259 | 23.49 / 24.68 | 60,747 / 241,352 |
+
+All 1,536 originals retained their three events, sealed three-member
+Source, four History associations, twelve-image packet and initial
+holder. Twelve replays and seven rollback controls passed. The first
+edit retained actor and operator custody, and interrupted erasure and
+cold rename passed. The generic plan sample concerned the command
+receipt only. This trial cannot assign retry differences to the
+[private holder receipt](parallel-diagnosis.md#why-independent-originals-can-force-a-retry-at-commit).
+
+At width one both arms issued 25 calls per successful creation. The two
+procedures together cost 0.506 ms inclusive out of 23.0 ms elapsed.
+Removing 0.436 ms of their own execution required 0.325 ms more in the
+caller to prove the same data. The actual body saved 0.063 ms. At width
+eight the second arm was faster in both orders. Neither CPU nor WAL
+showed a consistent reduction. Keep the shared Source implementation.
+
 ## Reproduce the hosted cut
 
 Run from this directory with `E` pointing to the private directory of
