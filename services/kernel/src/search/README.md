@@ -3114,7 +3114,8 @@ standalone locator schedules for sources at or before opening, the ordinary Book
 one fresh native predicate observation after hydration. Read all original candidates in the affected
 homes together, including rejected rows. Require the exact closing position and unchanged epoch,
 and compare every value with the opening. Keep the current header, keyword, Access and withdrawal
-checks. The mounted FINAL keeps its own snapshot. [Book search and withdrawal](../../test/search/book-word-filter-http.test.ts)
+checks. Mounted FINAL performs its full native content comparison on the closing snapshot before
+accepting the advance. [Book search and withdrawal](../../test/search/book-word-filter-http.test.ts)
 
 The [HTTP case](../../test/search/book-word-filter-http.test.ts) opens a cursor, publishes a matching
 Book, then compares the new first search and old continuation. The [grant case](../../test/search/book-rank-grant-custody.test.ts)
