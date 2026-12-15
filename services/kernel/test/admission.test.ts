@@ -1,4 +1,5 @@
 import { afterAll, expect, spyOn, test } from 'bun:test';
+import { channel } from 'node:diagnostics_channel';
 import type { PoolClient } from 'pg';
 import { createPool } from '../src/database/pool.ts';
 import { Admission, ADMISSION_LIMITS } from '../src/http/admission.ts';
@@ -212,7 +213,13 @@ test('an overloaded request is served as a problem document', async () => {
     lanes.run('normal', job, async () => ({ ok: true })),
   );
   const logger = spyOn(console, 'error').mockImplementation(() => {});
+  const decisions: unknown[] = [];
+  const capture = (decision: unknown) => decisions.push(decision);
+  const rejections = channel('rezics.http.admission.rejection');
+  rejections.subscribe(capture);
   try {
+    await expect(admission.run('normal', later(), () => 'unreachable')).rejects.toMatchObject({ code: 'overloaded' });
+    expect(decisions).toEqual([]);
     const response = await app.handle(new Request('http://kernel.test/probe/work'));
     expect(response.status).toBe(503);
     expect(response.headers.get('retry-after')).toBe('1');
@@ -227,7 +234,10 @@ test('an overloaded request is served as a problem document', async () => {
       admission: { lane: 'normal', stage: 'entry', reason: 'shared_queue_full' },
     });
     expect(record).not.toHaveProperty('stack');
+    expect(decisions).toEqual([{ lane: 'normal', stage: 'entry', reason: 'shared_queue_full' }]);
+    expect(problem).not.toHaveProperty('admission');
   } finally {
+    rejections.unsubscribe(capture);
     logger.mockRestore();
     blocker.open();
     await holder;

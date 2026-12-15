@@ -4,6 +4,7 @@ import { classifyUnavailability, throwAccessUnavailable } from '../access/unavai
 import { DEFAULT_REQUEST_DEADLINE_MS } from '../command/command.ts';
 import { withPublicBodyObservation } from './public-representation.ts';
 import { randomBytes } from 'node:crypto';
+import { channel } from 'node:diagnostics_channel';
 import type { Pool } from 'pg';
 import type { TSchema } from 'typebox';
 import { Compile } from 'typebox/compile';
@@ -24,6 +25,7 @@ import {
 import { decodeSession, encodeSession, mergeSession, type SessionComponent } from '../tokens/session.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import { Admission, ADMISSION_LIMITS, type AdmissionYield } from './admission.ts';
+import { AdmissionRefusal } from './problem-error.ts';
 import { customMethodPath, customMethodVerb } from './custom-method.ts';
 import { kernelTelemetryEnabled, noteKernelRoute, observeKernelRequest } from '../telemetry.ts';
 import { logInternalError, PROBLEM_TYPE_BASE, ProblemError, problemResponse } from './problem.ts';
@@ -55,6 +57,7 @@ import {
   IngressBodyBudget,
 } from './body.ts';
 
+const admissionRejections = channel('rezics.http.admission.rejection');
 const searchOperations = new Set([
   'subject.search',
   'subject.facets',
@@ -241,6 +244,12 @@ export function createApp({
       const detail = mounted?.hooks?.detail as { 'x-private-response'?: boolean } | undefined;
       if (new URL(request.url).pathname === '/v1/viewerActions' || detail?.['x-private-response'] === true)
         problem.headers.set('cache-control', 'private, no-store');
+      // Report only the terminal decision, in the rejected caller's context.
+      // A queue displacement can originate in an unrelated incoming request.
+      if (admissionRejections.hasSubscribers && cause instanceof AdmissionRefusal) {
+        const { lane, stage, reason } = cause.admission;
+        admissionRejections.publish({ lane, stage, reason });
+      }
       return problem;
     })
     .onTransform('global', (context) => {

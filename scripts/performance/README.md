@@ -517,7 +517,9 @@ Use `REZICS_CAPACITY_WRITES=1` for the independent signed writer and publisher c
 before the offer. Allocate a longer remote deadline for a large population. Record
 `KERNEL_CHECK_CAPACITY_BUFFERS=1` separately for 256 MiB of shared buffers. Diagnose planning,
 execution, WAL and block costs with `KERNEL_CHECK_STATEMENTS=1`. Use `REZICS_CAPACITY_COSTS=1`
-with one listener to capture lease and query intervals, or `REZICS_CAPACITY_PROFILE=1` to profile CPU.
+with one, two or four listeners to capture lease and query intervals. Use a separate run for
+`REZICS_CAPACITY_PROFILE=1`. The cost fixture uses the same listener planner, shared ingress
+budget, pool policy and drain as the stock CLI. Its supervisor loads no serving graph.
 Set `KERNEL_HTTP_POOL_POLICY=separate` to reserve a quarter of each listener's sessions for
 write work and a quarter for search. The default is `shared`. Keep this setting and the
 aggregate session count fixed across the two write controls. Older traces leave the policy
@@ -529,11 +531,25 @@ to size the contributor population independently of the HTTP session budget. A s
 Use at least 210 writers plus headroom for setup and adjacent arms when testing
 that rate. Preserve ordinary rate enforcement. Record any change in population
 and `KERNEL_WORKER_POOL_SIZE` as independent controls.
-For each issued Create, `visits.json` also records the request's disjoint command phases
-and listener-local session numbers in checkout order. A session number is local to this
-diagnostic. The command clock includes admission before the first attempt. Compute phase
-totals over completed and refused requests separately. Lease times can overlap those phases.
-Repeat without attribution tools for the acceptance run.
+
+Read `visits.json` by zipping `fields` with each row. Rows are grouped by one-based
+`listener`. Use `at` to compare overlapping requests. `listeners` accounts for every
+listener, including idle ones. Each reports row and data session counts. The harness
+publishes only after a clean group exit and verification of every private fragment's
+identity, row count and digest. Missing or partial traces fail attribution.
+
+`grants` counts acquisitions by lane and stage, including returns. `refusals` counts
+failed scheduler attempts and pre-verification Normal capacity checks by lane, stage
+and reason. A retry can recover these. `rejection` records a final HTTP admission
+refusal, including an original writer refused before it requests Normal. A failed
+credential can hold a Bearer grant. A collapsed request can have no grants or rank `decisions`. Keep the
+request status alongside both. For each Create, `command` records disjoint phases
+including admission before the first attempt. `backends` lists anonymous data session
+numbers in checkout order, unique within the run by assigning each listener its own
+residue modulo the listener count. Lease and SQL intervals end at response return
+and can overlap command phases. Compute
+totals separately for completed and refused requests. Repeat without attribution tools
+for the acceptance run.
 
 On a matching check-host slice, `samples.json` records cumulative `cpuUs` for the complete run,
 the application scope including the issuer, and the bound PostgreSQL container. Compare deltas
