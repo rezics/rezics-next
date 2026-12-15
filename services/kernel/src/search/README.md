@@ -2882,7 +2882,14 @@ signed token.
 While a physical checkout is pending, separately funded rosters on the same
 scheduler can share it after selecting the same immutable slot. A First and
 an authenticated Next on that slot can share the physical observation while
-retaining both grants. Request the current interval if any member needs First.
+retaining both grants. When the last disclosure on this slot is still
+running, a new partial roster can wait for its completion before requesting
+a backend. Limit this wait to 20 ms from the earliest original arrival,
+including admission and the page-role gathering interval. A full roster,
+a tighter joining bound or a short remaining deadline can wake it early.
+The predecessor supplies only a wake-up. The new roster always takes
+its own opening and closing observations, even if its predecessor failed.
+Request the current interval if any member needs First.
 Evaluate stock custody, current disclosure and the original order for everyone.
 A lost opening interval retires that proposal for new visitors. It leaves a
 newer proposal alone and preserves a qualifying signed Next on the old cut.

@@ -99,6 +99,9 @@ test.skipIf(process.platform !== 'linux').each([
   async (_name, sharedPort) => {
     const settings = { permits: 5, connections: 7, reserved: 3, bearer: 3 };
     const plan = planHttpListeners({ KERNEL_HTTP_WORKERS: '2' }, settings);
+    expect(plan[0]!.writerHomes).toBe(plan[1]!.writerHomes!);
+    expect(plan[0]!.writerHomes?.byteLength).toBe(settings.permits * Int32Array.BYTES_PER_ELEMENT);
+    expect(plan[0]!.writerHomes).not.toBe(plan[0]!.ingressBody.shared);
     const reserved = new Int32Array(plan[0]!.ingressBody.shared);
     const observer = new Pool({ connectionString: databaseUrl, max: 2 });
     const signing = await generateKeyPair('ES256');

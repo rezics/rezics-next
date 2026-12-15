@@ -29,13 +29,16 @@ function currentVisit() {
 
 // Categorical events only. A collapsed seat may have no events. Keep the
 // sequence so a recovered attempt cannot be mistaken for a terminal refusal.
-function observeDiscoveryServing({ stage, result, rankRole }) {
+function observeDiscoveryServing({ stage, result, rankRole, rankGroupSize }) {
   const row = currentVisit();
   if (!row) return;
   const event = [stage, rankRole, result].filter(Boolean).join('/');
   const decisions = (row.decisions ??= []);
   if (decisions.length >= 256) overflow ??= 'decisions';
-  else decisions.push(event);
+  else {
+    decisions.push(event);
+    if (result === 'session_reused') (row.rankRoster ??= []).push(rankGroupSize ?? 1);
+  }
 }
 
 function rankVisit(request) {
@@ -223,6 +226,12 @@ function attach(pool, listener, record) {
   };
 }
 
+// The queue reports relative proximity only. Never record the writer's route.
+channel('rezics.http.subject.placement').subscribe(({ width, queued, skipped, passed, nearHead, near }) => {
+  const row = currentVisit();
+  if (row && row.kind === 'birth') row.placement = { width, queued, skipped, passed, nearHead, near };
+});
+
 // A writer can be rejected before requesting a permit. Keep the terminal
 // HTTP decision distinct from scheduler failures a caller might recover.
 channel('rezics.http.admission.rejection').subscribe(({ lane, stage, reason }) => {
@@ -230,13 +239,65 @@ channel('rezics.http.admission.rejection').subscribe(({ lane, stage, reason }) =
   if (row) row.rejection = [lane, stage, reason].join('/');
 });
 
+// Observe the waiting room at the actual capacity decision. An async rejection
+// can surface after peers have already returned permits. Keep one sample only
+// when its failing operation matches the eventual public refusal.
+const occupants = new WeakMap();
+function track(owner, row, counter) {
+  let counts = occupants.get(owner);
+  if (!counts) {
+    counts = { active: {}, followers: {} };
+    occupants.set(owner, counts);
+  }
+  const kind = row.kind;
+  const bucket = counts[counter];
+  count(bucket, kind);
+  return () => bucket[kind]--;
+}
+function snapshot(owner, source) {
+  const counts = occupants.get(owner);
+  return {
+    source,
+    permits: owner.normalConcurrency,
+    capacity: owner.limits.queue,
+    normalCapacity: owner.limits.normalQueue ?? owner.limits.queue,
+    active: owner.active.normal,
+    held: { ...counts?.active },
+    followers: owner.normalFollowersWaiting,
+    following: { ...counts?.followers },
+    waiting: owner.queues.normal.size,
+    continuing: owner.continuations.size,
+    other: owner.queues.bearer.size + owner.queues.reserved.size,
+    returning: owner.reservedNormalReturns,
+  };
+}
+const reserve = Admission.prototype.reserveNormalFollower;
+Admission.prototype.reserveNormalFollower = function (context) {
+  const release = reserve.call(this, context);
+  const row = currentVisit();
+  if (!row) return release;
+  if (!release) {
+    if (row.kind === 'birth') row.room = { reason: 'normal/entry/lane_queue_full', ...snapshot(this, 'reserve') };
+    return;
+  }
+  const leave = track(this, row, 'followers');
+  let active = true;
+  return () => {
+    if (active) leave();
+    active = false;
+    release();
+  };
+};
+
 // Measure held intervals including yield and re-entry. Only one leader owns shared work.
 function count(bucket, key) {
   bucket[key] = (bucket[key] ?? 0) + 1;
 }
-function refused(row, error, lane, stage) {
+function refused(row, error, lane, stage, room) {
   const reason = error instanceof AdmissionRefusal ? error.admission.reason : 'other';
-  count(row.refusals, [lane, stage, reason].join('/'));
+  const key = [lane, stage, reason].join('/');
+  count(row.refusals, key);
+  if (room && (reason === 'lane_queue_full' || reason === 'shared_queue_full')) row.room = { reason: key, ...room };
 }
 const check = Admission.prototype.requireNormalCapacity;
 Admission.prototype.requireNormalCapacity = function (context) {
@@ -244,7 +305,7 @@ Admission.prototype.requireNormalCapacity = function (context) {
     return check.call(this, context);
   } catch (error) {
     const row = currentVisit();
-    if (row) refused(row, error, 'normal', 'capacity_check');
+    if (row) refused(row, error, 'normal', 'capacity_check', snapshot(this, 'check'));
     throw error;
   }
 };
@@ -253,6 +314,10 @@ Admission.prototype.acquire = function (lane, context, stage) {
   const row = currentVisit();
   if (!row) return acquire.call(this, lane, context, stage);
   const start = performance.now();
+  const room =
+    !this.available(lane) && (this.queueFull() || (lane === 'normal' && this.normalQueueFull()))
+      ? snapshot(this, 'acquire')
+      : undefined;
   return acquire.call(this, lane, context, stage).then(
     (release) => {
       if (row.closed) return release;
@@ -260,8 +325,10 @@ Admission.prototype.acquire = function (lane, context, stage) {
       count(row.grants, lane + '/' + stage);
       if (lane === 'reserved') return release;
       row.queued += held - start;
+      const leave = lane === 'normal' ? track(this, row, 'active') : undefined;
       let active = true;
       return () => {
+        if (active) leave?.();
         if (active && !row.closed) row[lane] += performance.now() - held;
         active = false;
         release();
@@ -269,7 +336,7 @@ Admission.prototype.acquire = function (lane, context, stage) {
     },
     (error) => {
       if (row.closed) throw error;
-      refused(row, error, lane, stage);
+      refused(row, error, lane, stage, room);
       if (lane !== 'reserved') row.queued += performance.now() - start;
       throw error;
     },
@@ -300,6 +367,9 @@ const fields = [
   'rejection',
   'conflicts',
   'rankClock',
+  'rankRoster',
+  'placement',
+  'room',
 ];
 const ms = (v) => Math.round(v * 1000) / 1000;
 
@@ -350,6 +420,9 @@ export async function serve(plan, listener, signal, ready) {
         row.status === 503 ? row.rejection : undefined,
         row.conflicts,
         row.rankClock,
+        row.rankRoster,
+        row.placement,
+        row.status === 503 && row.room?.reason === row.rejection ? row.room : undefined,
       ]) + '\n';
     if (buffer.length >= 256 * 1024) flush();
   }

@@ -24,6 +24,10 @@ type Request<Prepared, Page> = {
 // The first arrival under an idle page takes its normal permit immediately.
 // Only an overlapping group may spend the remaining part of this interval.
 const overlapMs = 10;
+// Two reads form one disclosure. While the preceding disclosure is active
+// a second role can meet the first roster before either takes a connection.
+// The bound includes the original roster wait and any delay in admission.
+const handoffMs = 20;
 
 /** One queue charge per waiting original, one active Normal permit per sealed
  * roster. No observation can accept a peer once its opening has started. */
@@ -36,6 +40,7 @@ export function createPublicBookReads<Prepared, Page>(
     job: JobContext;
     answer: PromiseWithResolvers<Page>;
     settled: boolean;
+    gatherUntil: number;
     release?: () => void;
     selected?: Selected;
     prepared?: Prepared;
@@ -47,8 +52,15 @@ export function createPublicBookReads<Prepared, Page>(
   const queues = new WeakMap<Admission, WeakMap<object, Lane>>();
 
   type Participant = { member: Member; permit: AdmissionYield };
-  type Checkout = { participants: Participant[]; granted: boolean; complete: Promise<void> };
-  const checkouts = new WeakMap<Admission, WeakMap<object, Checkout>>();
+  type Checkout = {
+    participants: Participant[];
+    granted: boolean;
+    complete: Promise<void>;
+    until: number;
+    wake?: () => void;
+  };
+  type Turn = { pending?: Checkout; active?: Checkout };
+  const checkouts = new WeakMap<Admission, WeakMap<object, Turn>>();
   const live = (m: Member) => !m.settled && !m.job.signal?.aborted && m.job.deadline > Date.now();
 
   async function each(admission: Admission, permit: AdmissionYield, m: Member, work: () => Promise<void>) {
@@ -68,12 +80,21 @@ export function createPublicBookReads<Prepared, Page>(
     // The page roles retain separate admission and signed cursor checks.
     // Only now can they name the same immutable pair on this listener.
     const key = members[0]!.selected!.slot;
-    const pending = checkouts.get(admission) ?? new WeakMap<object, Checkout>();
-    checkouts.set(admission, pending);
-    const prior = pending.get(key);
+    const slots = checkouts.get(admission) ?? new WeakMap<object, Turn>();
+    checkouts.set(admission, slots);
+    const turn: Turn = slots.get(key) ?? {};
+    slots.set(key, turn);
+    const prior = turn.pending;
     const participants = members.map((member) => ({ member, permit }));
+    const until = Math.min(...members.map((m) => m.gatherUntil));
     if (prior && prior.participants.length + members.length <= STOCK_BOOK_RANK_GROUP_LIMIT) {
       prior.participants.push(...participants);
+      if (
+        prior.participants.length === STOCK_BOOK_RANK_GROUP_LIMIT ||
+        until < prior.until ||
+        members.some((member) => member.job.deadline <= Date.now() + handoffMs + overlapMs)
+      )
+        prior.wake?.();
       try {
         return await prior.complete;
       } catch (error) {
@@ -82,12 +103,40 @@ export function createPublicBookReads<Prepared, Page>(
         if (prior.granted || classifyUnavailability(error) !== 'deadline' || !members.some(live)) throw error;
       }
     }
-    const checkout: Checkout = { participants, granted: false, complete: Promise.resolve() };
-    const seal = () => {
-      if (pending.get(key) === checkout) pending.delete(key);
+    prior?.wake?.();
+    const checkout: Checkout = { participants, until, granted: false, complete: Promise.resolve() };
+    turn.pending = checkout;
+    const run = async () => {
+      // A predecessor only supplies a wake-up. Its snapshot, result, errors
+      // and permit never cross this boundary. Idle and full turns go now.
+      if (turn.active && participants.length < STOCK_BOOK_RANK_GROUP_LIMIT) {
+        const remaining = Math.min(
+          until - performance.now(),
+          Math.min(...members.map((m) => m.job.deadline)) - Date.now() - overlapMs,
+        );
+        if (remaining > 0)
+          await new Promise<void>((resolve) => {
+            const wake = () => {
+              clearTimeout(timer);
+              delete checkout.wake;
+              resolve();
+            };
+            const timer = setTimeout(wake, remaining);
+            checkout.wake = wake;
+          });
+      }
+      await observe(admission, checkout, () => {
+        if (turn.pending === checkout) delete turn.pending;
+        turn.active = checkout;
+      });
     };
-    pending.set(key, checkout);
-    checkout.complete = observe(admission, checkout, seal).finally(seal);
+    checkout.complete = run().finally(() => {
+      if (turn.pending === checkout) delete turn.pending;
+      if (turn.active === checkout) {
+        delete turn.active;
+        turn.pending?.wake?.();
+      }
+    });
     return checkout.complete;
   }
 
@@ -188,6 +237,7 @@ export function createPublicBookReads<Prepared, Page>(
       job,
       answer,
       settled: false,
+      gatherUntil: performance.now() + handoffMs,
       ...(release && { release }),
       select: AsyncLocalStorage.bind(request.select),
       prepare: AsyncLocalStorage.bind(request.prepare),

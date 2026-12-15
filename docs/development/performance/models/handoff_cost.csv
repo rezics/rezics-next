@@ -1,0 +1,7 @@
+series,arm,rate,seconds,baseline,warm,paid,previous_ms,current_ms,earlier_previous,current_previous,earlier_current,current_current,reuse_checks,single_checks,weighted_groups
+pricedThreadA,2,360,60,pricedThreadA,6353,6161,12.7731,12.7731,5782,5782,5782,5782,,,
+pricedThreadA,3,600,60,pricedThreadA,10345,7849,17.6912,17.6912,5969,5969,5969,5969,,,
+pricedThreadA,4,1000,60,pricedThreadA,16225,8542,19.7933,19.7933,5527,5527,5527,5527,,,
+paidHandoffA2,2,360,60,pricedThreadA,6299,6061,12.7731,9.6529,5782,5760,6128,6108,,,
+paidHandoffA2,3,600,60,pricedThreadA,10348,7645,17.6912,12.8855,5969,6007,7399,7449,,,
+paidHandoffA2,4,1000,60,pricedThreadA,15997,7291,19.7933,15.7148,5527,5459,6772,6704,,,

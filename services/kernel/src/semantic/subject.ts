@@ -94,9 +94,13 @@ export const CREATE_SUBJECT = 'subject.create';
 // Literal identity so this module can finish while definitions.ts is still evaluating.
 const CONTEXT = '00000000-0000-8000-8000-000000000000';
 
+export function subjectRoute(routeKey: Uint8Array, accountId: string, idempotencyKey: string) {
+  return anchorRoute(routeKey, `${accountId}\n${CREATE_SUBJECT}\n${idempotencyKey}`);
+}
+
 /** Retries reach the partition holding their receipt while each attempt gets a new subject id. */
 export function subjectTarget(routeKey: Uint8Array, accountId: string, idempotencyKey: string): Resource {
-  const route = anchorRoute(routeKey, `${accountId}\n${CREATE_SUBJECT}\n${idempotencyKey}`);
+  const route = subjectRoute(routeKey, accountId, idempotencyKey);
   return { route, id: newId(route) };
 }
 

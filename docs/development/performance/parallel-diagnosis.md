@@ -74,9 +74,10 @@ A shared host, cache state and ordered catalogue growth can also change prices.
 At N active homes the [due selection](../../../services/kernel/src/content/review-discovery.ts)
 already requires at most `ceil(N / 100)` durable selections per sweep.
 Let M be the number requiring a partition child under existing rules and V
-the number of these proven uninstalled and raw-empty on active unmoved homes
-without pending invalidation. The proposal needs M − V children. The selector
-still rechecks every home. For N = M = V = 4,096 this predicts a decrease
+the number of these proven uninstalled and raw-empty on active unmoved homes.
+An invalidation can withhold a page but cannot create a local Review. The
+selector needs M − V children and still rechecks every home. For
+N = M = V = 4,096 this predicts a decrease
 from 4,137 to 41 selections plus children. It predicts no child reduction
 when every home contains a Review. The comparison excludes parent steps,
 retries, output storage and the per-partition pages themselves.
@@ -99,3 +100,158 @@ and zero DML. Require all three DBOS relations. Cumulative statistics may
 lag commit. Use `flow` in place of `sweeps` on the shared-executor series
 with complete worker capture. Both series have diagnostic routing and
 cannot qualify a deployment.
+
+### Which work actually disappeared?
+
+Both C fixtures had 4,096 active homes, zero Reviews and no installations
+at first submission. They ran the registered parent twice to completion.
+One fixture used the original selector, the other omitted fresh empty
+children outside pending invalidation. The later extension to an empty
+home during invalidation has its own [native check](../../../services/kernel/test/content/review-census.test.ts).
+
+| Selector and sweep | New children | Installations added | Parent and child operation outputs | Wall seconds | Cluster WAL bytes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Original, first | 4,096 | 4,096 | 12,330 | 207.394 | 157,425,768 |
+| Empty check, first | 0 | 0 | 42 | 17.157 | 67,893,424 |
+| Original, second | 2 | 0 | 50 | 106.152 | 12,819,432 |
+| Empty check, second | 0 | 0 | 42 | 14.074 | 13,268,048 |
+
+The first difference is exactly three durable outputs per avoided child.
+Including the parent's common work gives 293.6 times fewer writes to that
+table and a 12.1-fold elapsed ratio in these observations. The second
+original sweep checked existing generations. It did not repeat the
+bootstrap cost. The ratio of output counts then falls to 1.19. The two
+samples cannot attribute the remaining wall time to child execution,
+installed-cut checks, scheduling or host pressure. The second WAL delta
+even has the opposite sign. Do not use the first ratio for ordinary
+traffic, populated homes or a steady-state forecast.
+
+## What the search handoff model got wrong
+
+The first [handoff forecast](parallel-creation.md#why-six-writer-connections-still-delivered-42-writess)
+held the occupied milliseconds per paid, warm disclosure constant. Earlier
+completion can release the next waiting members sooner, giving them less
+opportunity to share. Separate the inputs by [crossing the clocks](models/handoff_cost.csv)
+for pricedThreadA and paidHandoffA2. At 1,000/s on A, the first captured
+16,225 warm visitors at 19.7933 ms per payment. The second captured 15,997
+at 15.7148 ms. Both used two listeners.
+
+| Warm start times | Earlier mean cost | Later mean cost |
+| --- | ---: | ---: |
+| Earlier | 5,527 groups | 6,772 groups |
+| Later | 5,459 groups | 6,704 groups |
+
+In this replay changing starts alone subtracts 68 payments. Changing the
+service price alone adds 1,245 at either cadence. This explains 1,177
+of the 1,764 payment gap **inside the model**. The remaining 587 depend
+on assumptions that an HTTP start is already eligible, the publication
+does not change, every role can join any open roster and service never
+varies. A real First and a signed Next retain their own permits, cuts,
+deadlines and current checks. Count only visits with a positive data
+checkout as payments. No visitor inherits a prior decision.
+
+PaidHandoffA2 [measured](models/rank_service.csv) 7,291 warm payments
+and 1.91 occupied data sessions, compared with 8,542 and 2.82 earlier.
+Warm and remaining Search visits together used 2.81 sessions. On the 600/s
+arm 7,657 top-level rank queries spent 3.11 s planning and 47.10 s executing.
+On the 1,000/s arm PostgreSQL [evicted entries](https://www.postgresql.org/docs/19/pgstatstatements.html).
+Withhold all database statement deltas for that arm. The independent
+listener measured 7,313 completed rank calls in 92.37 summed seconds.
+The 71.07 seconds since the database clock samples include projection
+evaluation and scheduling on both sides of the socket.
+
+The [journey](models/window_service.csv) still missed the goal. Timely
+Detail, Search and Create were 718.15, 140.50 and 52.68/s. All 3,184 durable
+originals reached both indexes within 3.10 s, with 5,276 failed visits and
+44 late. The successful Search p95 rose from 379 to 882.6 ms even as the
+number of successful visits grew. A percentile of the survivors can move
+when a formerly refused slow visit succeeds. Track the cold population
+beside the warm timings. Statement profiling and several owner changes
+differ between these two runs, so the comparison cannot assign the whole
+gain or regression to the handoff.
+
+The [listener spans](models/admission_tails.csv) separate the populations.
+First visits returning 200 without reported reuse rose from 323 of 8,483
+to 558 of 8,593. Next rose from 200 of 8,265 to 536 of 8,498. Both
+populations crossed five percent. Within the successful reused group the
+First p95 fell from 120.7 to 108.6 ms and Next from 121.4 to 101.5 ms.
+Among successful First visits **without** reuse in the later run, 392 took
+over 500 ms and 318 of those paid no connection time. Among such Next
+visits, 403 took over 500 ms, 312 with no connection time. Waiting for a
+peer can dominate a visit even when it saves a payment. These HTTP cohorts
+cannot pair individual journeys. Count combined completions in the
+independent issuer.
+
+For 55 of the 88 new seals on this run, even the optimistic
+[opening-to-seal interval](listener-overlap.md) exceeded the one-second
+renewal lead. None exceeded two seconds. Compare one nomination during
+the last two seconds with the last one, retaining the five-second lifetime,
+actual visitor requirement and fresh two-page publication. Count additional
+cold openings and time paid on failures as well as successful tails.
+
+## Separating the read and write sides of a creation conflict
+
+The site reporting a serialization failure need not be where the conflicting
+access began. PostgreSQL tracks [predicate reads](https://www.postgresql.org/docs/19/transaction-iso.html)
+on physical keys, pages and relations. A matching pair of read locks does
+not establish a dependency. Test two predictions. First, overlapping
+predicates and *writes* in both directions should be more common for
+retried pairs. Second, changing only the home separation should change
+both the overlap rate and retries if physical proximity matters.
+
+The [disposable probe](../../../services/kernel/test/performance/support/birth-overlap.ts)
+runs two real serializable Subject creations, different writers and the
+same reference target, without publication workers. Stop both clients
+just before their first COMMIT for up to 65 ms of rendezvous time. An
+independent observer reads [SIReadLock](https://www.postgresql.org/docs/19/view-pg-locks.html)
+page and relation rows. Release the commands and wait for both original
+outcomes, including normal retries. Intersect each backend's reads with
+the other's heap changes and B-tree leaf inserts or split records from
+[WAL block metadata](https://www.postgresql.org/docs/19/pgwalinspect.html).
+Restrict by database, main fork, physical file, block and original
+transaction. Use no block payload, statement body or user key. Only
+aggregate relation names, directions and counts leave the reducer.
+
+| Background and home separation | Pairs | Both directions | Retried | Both directions without retry |
+| --- | ---: | ---: | ---: | ---: |
+| 768, uncontrolled | 96 | 52 | 34 | 18 |
+| 3,500, uncontrolled | 96 | 9 | 7 | 2 |
+| 3,500, 1–16 homes | 96 | 96 | 96 | 0 |
+| 3,500, at least 1,536 homes | 96 | 0 | 0 | 0 |
+
+All [384 pairs](models/birth_pairs.csv) reached the observer on distinct
+homes, had changes from both original transactions and shared some
+predicates. One retry was sufficient in every retried pair. In the near
+group, 94 pairs had both directions on the core partition index, 94 on
+the identity home index and 95 on the Subject Page publication index.
+[The relation counts](models/birth_relations.csv) overlap. Changing a
+single index can leave many other intersections. A read after another
+writer's insert, a page split and a promoted lock can all produce a match.
+The probe excludes tuple locks, does not reconstruct read order and cannot
+identify PostgreSQL's actual victim edge.
+
+Set `REZICS_CREATION_OVERLAP=1` for the [command study](../../../services/kernel/test/performance/creation-model.test.ts)
+with durable PostgreSQL and 256 MiB shared buffers. Use 96 rounds and 768
+background originals for the initial observation. Use 288 and 3,500 with
+`REZICS_CREATION_SEPARATION=1` for the intervention. Cycle uncontrolled,
+near, far, far, near, uncontrolled. Select the second request key before
+either starts, never remap a command. Run `python3 -B models/birth_overlap.py LABEL=LOG`
+and repeat with `--relations` before the input. Preserve pairs missing the
+rendezvous in the denominator. Reject a partial reversal.
+
+### From a pair to a busy listener
+
+The seven uncontrolled retries at 3,500 occurred at distances 90 to 253.
+Use 256 as a preference cutoff, not a promise about page boundaries.
+The [dispatcher](../../../services/kernel/src/semantic/http/create-admission.ts)
+holds the same writer width and queue limits. On release choose among at
+most four waiting originals by minimum distance to active writers, capped
+at the cutoff. Every skipped original can be passed at most twice. Charge
+the active position until the existing retry loop finishes. No waiting for
+a far home, moving the key or changing isolation is allowed.
+
+Measure how often a closer head gets replaced by a distant writer before
+claiming a benefit. A busy relay, an idle lane with no choice, work admitted
+later and multiple nearby arrivals can all leave residual conflicts.
+Compare failed-attempt occupancy, completed writes, useful mix and both
+publication clocks. A change limited to the error location fails this test.

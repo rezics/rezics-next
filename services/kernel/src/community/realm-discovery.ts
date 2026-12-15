@@ -7,7 +7,6 @@ import { createHash } from 'node:crypto';
 import type { Pool } from 'pg';
 import { DEFAULT_REQUEST_DEADLINE_MS, runCommand } from '../command/command.ts';
 import { CommandUnavailableError } from '../access/unavailable.ts';
-import { withConnection } from '../database/pool.ts';
 import { lookupEventType } from '../events/catalogue.ts';
 import type { Effect } from '../events/effects.ts';
 import type { CloudEvent } from '../events/log.ts';

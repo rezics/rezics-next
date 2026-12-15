@@ -314,6 +314,17 @@ wait in the existing bounded queue before taking a Normal permit. The limit crea
 no claim on a particular connection. Other operations keep their own deadlines
 and can still need the same write pool.
 
+When a Book writer finishes, its listener considers at most four waiting
+originals in order. Prefer the one furthest from the nearest active home,
+counting distances of 256 partitions or more equally. A tie favors the
+earlier arrival and no original can be passed more than twice. Dispatch
+immediately even if every home is close. Listeners share only a bounded
+array of active home numbers, one cell per configured Normal permit.
+Stale and missing hints can affect order only. A retry retains its writer
+position. New arrivals, denials, aborts, replay and retry still use the
+original queue budget, deadline, route, authority and transaction.
+See the [physical overlap measurements](../../docs/development/performance/parallel-diagnosis.md).
+
 On Linux, set `KERNEL_HTTP_WORKERS` to 2 through 8 to run direct HTTP listeners on one address in separate Bun
 worker isolates. The default is one listener. In a group the [CLI](src/server.ts) reads only the listener
 address and budgets. Each serving isolate validates the full configuration and loads the [HTTP host](src/server-host.ts)

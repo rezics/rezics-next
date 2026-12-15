@@ -116,7 +116,11 @@ test('empty Discovery and filtered Subject prefixes require one current frontier
         actions: [{ kind: 'edit-query' }],
       });
       expect(observe).toHaveBeenCalledTimes(1);
-      const unavailable = { status: 'unavailable', alternatives: [], actions: [{ kind: 'edit-query' }] };
+      const unavailable: EmptyRecoveryEnvelope = {
+        status: 'unavailable',
+        alternatives: [],
+        actions: [{ kind: 'edit-query' }],
+      };
       expect((await visit('zqxchroniclesz'))?.emptyRecovery).toEqual({ ...unavailable, status: 'preparing' });
       observe.mockResolvedValueOnce(undefined);
       expect((await visit())?.emptyRecovery).toEqual(unavailable);

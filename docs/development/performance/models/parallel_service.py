@@ -277,6 +277,15 @@ def rank_statements(before, after):
     return totals
 
 
+def price_rank_interval(before, after):
+    """An eviction invalidates the PG bill, not the independent listener clock."""
+    start, stop = before['info'], after['info']
+    if (start['stats_reset'] == stop['stats_reset'] and start['stats_reset'] is not None and
+            int(stop['dealloc']) > int(start['dealloc'])):
+        return 'evicted', None
+    return 'complete', rank_statements(before, after)
+
+
 def handoff(demand, service_ms, max_wait=20, width=8):
     """Replay an optimistic common slot per listener at the frozen paid mean.
 
@@ -306,7 +315,7 @@ def handoff(demand, service_ms, max_wait=20, width=8):
     return count, sum(waits) / len(waits), sorted(waits)[math.ceil(0.95 * len(waits)) - 1]
 
 
-def rank_prices(series, path):
+def rank_prices(series, path, controls=None):
     trace = read(path / 'visits.json')
     if len(set(trace['fields'])) != len(trace['fields']):
         raise ValueError('Duplicate visit field')
@@ -323,6 +332,13 @@ def rank_prices(series, path):
             lane = 'warm' if reused else 'remaining'
             if reused:
                 demand.setdefault(r['listener'], []).append(r['at'])
+                if 'rankRoster' in trace['fields']:
+                    sizes = r['rankRoster'] or []
+                    if not sizes or any(type(n) is not int or not 1 <= n <= 8 for n in sizes):
+                        raise ValueError('Missing or invalid size of reused rank group')
+                    costs['reuse_checks'] += len(sizes)
+                    costs['weighted_groups'] += sum(1 / n for n in sizes)
+                    costs['single_checks'] += sizes.count(1)
             costs[lane] += 1
             costs[lane + '_paid'] += int(r['data'] > 0)
             costs[lane + '_data'] += r['data']
@@ -342,10 +358,24 @@ def rank_prices(series, path):
                 costs.update(clock)
         if not costs['warm']:
             continue
-        pg = Counter()
+        if controls is not None:
+            if not costs['warm_paid']:
+                raise ValueError('Missing warm payment')
+            price = costs['warm_data'] / costs['warm_paid']
+            reference = controls.setdefault((arm['rate'], arm['seconds'], arm['listeners']),
+                                            (series, demand, price))
+            if reference[0] == series and reference[1] is not demand:
+                raise ValueError('Ambiguous baseline at this offer')
+            record = cross_handoff(demand, price, reference[1], reference[2])
+            yield dict(series=series, arm=ordinal, rate=arm['rate'], seconds=arm['seconds'],
+                       baseline=reference[0], warm=costs['warm'], paid=costs['warm_paid'],
+                       **record, **{k: round(costs[k], 3) if 'rankRoster' in trace['fields'] else ''
+                                    for k in ('reuse_checks', 'single_checks', 'weighted_groups')})
+            continue
+        pg_state, pg = 'unmeasured', None
         if arm['statements'] and 'rankClock' in trace['fields']:
-            pg = rank_statements(*(read(directory / ('tables-' + name + '.json'))['statements']
-                                   for name in ('before', 'drained')))
+            pg_state, pg = price_rank_interval(*(read(directory / ('tables-' + name + '.json'))['statements']
+                                                 for name in ('before', 'drained')))
         forecast = None
         if costs['warm_paid']:
             forecast = handoff(demand, costs['warm_data'] / costs['warm_paid'])
@@ -361,12 +391,24 @@ def rank_prices(series, path):
                       for k in ('calls', 'elapsed', 'afterSample')},
                    **{k: round(forecast[i], 3) if forecast else ''
                       for i, k in enumerate(('model_groups', 'model_wait_ms', 'model_p95_ms'))},
-                   **{'pg_' + k: round(pg[k], 3) if pg else ''
+                   pg_state=pg_state, **{'pg_' + k: round(pg[k], 3) if pg else ''
                       for k in ('calls', 'planning', 'execution', 'hits', 'custom', 'generic')})
 
 
+def cross_handoff(demand, price, earlier, previous):
+    if set(earlier) != set(demand):
+        raise ValueError('Different listener placements')
+    def groups(arrivals, duration):
+        return handoff(arrivals, duration)[0]
+    return dict(previous_ms=round(previous, 4), current_ms=round(price, 4),
+                earlier_previous=groups(earlier, previous), current_previous=groups(demand, previous),
+                earlier_current=groups(earlier, price), current_current=groups(demand, price))
+
+
 def main(mode, inputs):
+    controls = {}
     reduce = {'commands': command, 'relays': relay, 'budgets': budgets, 'probes': probes,
+              'handoffs': lambda s, p: rank_prices(s, p, controls),
               'listeners': listeners, 'conflicts': lambda s, p: listeners(s, p, True), 'ranks': rank_prices}[mode]
     writer = None
     for arg in inputs:

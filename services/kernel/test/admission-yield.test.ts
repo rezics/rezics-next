@@ -1,8 +1,58 @@
 import { expect, test } from 'bun:test';
 import { Admission, type JobContext } from '../src/http/admission.ts';
-import { runSubjectCreation } from '../src/semantic/http/create-admission.ts';
+import { runSubjectCreation, shareSubjectWriterHomes } from '../src/semantic/http/create-admission.ts';
 
 const later = () => ({ deadline: Date.now() + 5000 });
+
+test('Book writers see other listeners without blocking a neighbor or letting it starve', async () => {
+  const shared = new SharedArrayBuffer(2 * Int32Array.BYTES_PER_ELEMENT);
+  const left = new Admission({ permits: 1, reserved: 1, queue: 14 });
+  const right = new Admission({ permits: 1, reserved: 1, queue: 14 });
+  for (const listener of [left, right]) shareSubjectWriterHomes(listener, shared);
+  const hold = gate();
+  const opening = gate();
+  const started = gate();
+  const order: number[] = [];
+  const birth = (listener: Admission, home: number, work?: () => Promise<void>) =>
+    runSubjectCreation(
+      listener,
+      later(),
+      'schema:Book',
+      1,
+      async () => {
+        order.push(home);
+        if (order.length === 2) started.open();
+        await work?.();
+        return { replayed: false };
+      },
+      home,
+    );
+  const active = birth(left, 0, () => hold.opened);
+  try {
+    const first = birth(right, 12, () => opening.opened);
+    const turns = [1, 2, 2048, 3072, 4095].map((home) => birth(right, home));
+    await started.opened;
+    expect(order).toEqual([0, 12]);
+    expect(right.waitingNormal).toBe(5);
+    opening.open();
+    await Promise.all([first, ...turns]);
+    // Both adjacent jobs have been passed twice, even the one that was
+    // second in line. Neither waits for a matching remote home to leave.
+    expect(order).toEqual([0, 12, 2048, 3072, 1, 2, 4095]);
+    expect(right.waitingNormal).toBe(0);
+    await expect(
+      birth(right, 0, async () => {
+        throw new Error('denied');
+      }),
+    ).rejects.toThrow('denied');
+    expect([...new Int32Array(shared)].sort()).toEqual([0, 1]);
+  } finally {
+    opening.open();
+    hold.open();
+    await active;
+  }
+  expect([...new Int32Array(shared)]).toEqual([0, 0]);
+});
 
 test('conflicted Book writers wait before checkout, release aborted slots and grow again after clean commits', async () => {
   const admission = new Admission({ permits: 8, reserved: 1, queue: 12 });
