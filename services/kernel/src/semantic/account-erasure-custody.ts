@@ -2,6 +2,7 @@ import type { Pool } from 'pg';
 import { withConnection } from '../database/pool.ts';
 import { routeOf } from '../route/route.ts';
 import read from './account-erasure-custody-read.sql';
+import { erasureWorkTurn } from './account-erasure-owner.ts';
 import { advanceSubjectErasureSourceProof } from './account-erasure-source.ts';
 import { readHistoryOwnerCoverage } from '../history/application/index.ts';
 
@@ -36,12 +37,17 @@ export async function readSemanticErasureCustody(
     }
   });
   if (!current) throw new TypeError('No committed account erasure obligation');
-  if (current.version !== 1 || !current.sameObligation) return { state: 'pending', reason: 'local-cleanup' };
+  if (
+    current.version !== 1 ||
+    !current.sameObligation ||
+    current.workflowId !== workflowId ||
+    erasureWorkTurn(accountId, current.at, workflowId) === undefined
+  )
+    return { state: 'pending', reason: 'local-cleanup' };
   if (!current.localPagesComplete) {
     // A later role can reopen a previously exhausted home. A missing proof
     // or a different workflow must never authorize another local pass.
-    const resume = current.localWork === true && workflowId === `semantic:erasure:${accountId}:${current.at}`;
-    return { state: 'pending', reason: 'local-cleanup', ...(resume && { resumeLocal: true }) };
+    return { state: 'pending', reason: 'local-cleanup', ...(current.localWork === true && { resumeLocal: true }) };
   }
   if (current.unsettledLocator) return { state: 'pending', reason: 'late-locator' };
   // The last account checkpoint follows a separate source-home commit. Read that actual receipt,

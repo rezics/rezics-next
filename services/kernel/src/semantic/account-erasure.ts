@@ -1257,6 +1257,7 @@ export function createSemanticLocatorEffect(pool: Pool): Effect {
       'com.rezics.access.role-grant.create.v1',
       'com.rezics.access.role-grant.change.v1',
       'com.rezics.access.role-grant.revoke.v1',
+      'com.rezics.access.context-role-delivery-advanced.v1',
       subjectCreated,
       'com.rezics.semantic.context.created.v1',
       'com.rezics.semantic.context-directory.changed.v1',
