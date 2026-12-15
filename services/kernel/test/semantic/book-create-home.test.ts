@@ -3,6 +3,9 @@ import { bundledRelease } from '@rezics/definitions/bundled';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { createPool } from '../../src/database/pool.ts';
 import { readCommittedProjectionEnvelope } from '../../src/events/log.ts';
+import { settleChangePage } from '../../src/events/change-page.ts';
+import { linkProjection, LINKS_CONSUMER } from '../../src/semantic/links.ts';
+import { labelOrderKey } from '../../src/semantic/link-keys.ts';
 import { subjectBirthOriginal } from '../../src/semantic/subject-birth-original.ts';
 import { initialLink, initialLinkDependency } from '../../src/semantic/initial-link-page.ts';
 import { createKernel } from '../../src/http/kernel.ts';
@@ -248,6 +251,7 @@ test('simultaneous signed Book births settle independent receipts and replay the
     expect(ordered).toBeGreaterThanOrEqual(items.length);
     expect(guarded).toBeGreaterThanOrEqual(items.length);
     const beforeReplay = ordered;
+    const holders = new Map<number, string>();
     for (const [index, { writer, key, home }] of items.entries()) {
       const initial = first[index]!;
       expect(initial.status).toBe(201);
@@ -324,6 +328,37 @@ test('simultaneous signed Book births settle independent receipts and replay the
       if (!link) throw new Error('Missing initial link');
       expect(link.ids).toEqual(row.ids);
       expect(link.edge).toMatchObject({ statement: row.statement_id, slot_id: row.slot_id, target: tag });
+      const holder = await pool.query(
+        `SELECT l.recorded_transaction_id AS attempt,l.order_key,n.value::int AS members,
+           l.xmin=d.xmin AND d.xmin=o.xmin AND d.holder_through=o.position AS same_commit,
+           d.receiver_position IS NULL AND l.recorded_transaction_id<>o.transaction_id AS private,
+           EXISTS (SELECT FROM semantic.erasure_source_role r
+                   WHERE (r.partition_no,r.transaction_id,r.account_id,r.role)=($1,$2,$4,'operator')) AS operator,
+           EXISTS (SELECT FROM semantic.erasure_locator a
+                   WHERE (a.partition_no,a.store,a.record_key)=($1,'outbound_link',l.erasure_key)) AS located
+         FROM semantic.outbound_link l
+         JOIN semantic.outbound_link_count n USING(route,subject_id,property,filter_value)
+         JOIN semantic.ordinary_link_delivery d ON (d.partition_no,d.holder_key,d.receiver_transaction_id)=
+           ($1,l.erasure_key,l.recorded_transaction_id)
+         JOIN semantic.erasure_original o ON (o.partition_no,o.transaction_id)=(d.partition_no,d.holder_original_v1)
+         WHERE d.holder_original_v1=$2 AND l.subject_id=$3 AND l.present`,
+        [home, row.transaction_id, subject.id, accounts[writer]],
+      );
+      if (index === 0) expect(holder.rows).toEqual([]);
+      else {
+        expect(holder.rows).toEqual([
+          {
+            attempt: expect.any(String),
+            order_key: labelOrderKey({ en: 'New releases' }),
+            members: 1,
+            same_commit: true,
+            private: true,
+            operator: true,
+            located: false,
+          },
+        ]);
+        holders.set(home, holder.rows[0].attempt);
+      }
       expect(initialLinkDependency(link)).toMatchObject({
         changeId: row.transaction_id,
         eventId: row.ids[2],
@@ -346,6 +381,39 @@ test('simultaneous signed Book births settle independent receipts and replay the
         }
       }
     }
+    // The first two eligible origins share only their target. Restart the
+    // remaining one as an ordinary isolated grant. No holder is rewritten.
+    const offered = [...holders.keys()];
+    const paired = offered.slice(0, 2);
+    const solo = offered[2]!;
+    await pool.query(
+      'INSERT INTO core.consumer_checkpoint(partition_no,consumer) SELECT unnest($1::int[]),$2 ON CONFLICT DO NOTHING',
+      [offered, LINKS_CONSUMER],
+    );
+    const relay = () => linkProjection(pool, undefined, { receivePageDependencies: true });
+    const accepted = await settleChangePage(pool, [
+      {
+        consumer: LINKS_CONSUMER,
+        homes: paired.map((partition_no) => ({ partition_no, position: '1' })),
+        projection: relay().projectionPage!,
+      },
+    ]);
+    expect(accepted.get(LINKS_CONSUMER)).toEqual(new Set(paired));
+    expect((await relay().run(solo)).status).toBe('read');
+    const copies = await pool.query(
+      `SELECT l.route/16 AS home, l.recorded_transaction_id AS attempt, h.position::int AS head,
+          c.position::int AS through, i.recorded_transaction_id AS inverse
+       FROM semantic.outbound_link l JOIN core.partition h ON h.partition_no=l.route/16
+       JOIN core.consumer_checkpoint c ON c.partition_no=h.partition_no AND c.consumer=$1
+       JOIN semantic.inbound_link i ON (i.subject_id,i.source_subject_id,i.statement_id)=
+          (l.target_subject_id,l.subject_id,l.statement_id)
+       WHERE l.route/16=ANY($2) AND l.target_subject_id=$3 AND i.present AND l.present`,
+      [LINKS_CONSUMER, offered, tag],
+    );
+    expect(copies.rows).toHaveLength(3);
+    for (const copy of copies.rows)
+      expect(copy).toMatchObject({ head: 1, through: 1, attempt: holders.get(copy.home) });
+    expect(new Set(copies.rows.map((row) => row.inverse)).size).toBe(2);
     // A lost watermark must roll back the attempted Book, receipt and
     // certificate. The same key can then advance the previous complete state.
     const empty = items[0]!;
@@ -361,6 +429,30 @@ test('simultaneous signed Book births settle independent receipts and replay the
           [home],
         )
       ).rows[0];
+    // Changing the authenticated original or attaching a late actor to
+    // the receiving identity must roll back even the signed birth.
+    const rejected = items[1]!;
+    const unchanged = await state(rejected.home);
+    for (const proof of ['original', 'role']) {
+      await pool.query(`CREATE OR REPLACE FUNCTION public.tamper_birth_holder() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+          ${
+            proof === 'original'
+              ? 'NEW.holder_original_v1:=gen_random_uuid();'
+              : `INSERT INTO semantic.erasure_source_role(partition_no,transaction_id,account_id,role)
+             VALUES (NEW.partition_no,NEW.receiver_transaction_id,'${accounts[rejected.writer]!}','operator');`
+          }
+          RETURN NEW;
+        END $$;
+        CREATE TRIGGER tamper_birth_holder BEFORE INSERT ON semantic.ordinary_link_delivery
+        FOR EACH ROW WHEN (NEW.receiver_position IS NULL) EXECUTE FUNCTION public.tamper_birth_holder()`);
+      try {
+        expect((await create(rejected.writer, rejected.next)).status).toBe(500);
+        expect(await state(rejected.home)).toEqual(unchanged);
+      } finally {
+        await pool.query('DROP TRIGGER tamper_birth_holder ON semantic.ordinary_link_delivery');
+      }
+    }
     const prior = await state(empty.home);
     await pool.query(`CREATE FUNCTION public.refuse_birth_ack() RETURNS trigger LANGUAGE plpgsql AS $$
       BEGIN RETURN NULL; END $$;

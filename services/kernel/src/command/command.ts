@@ -1395,6 +1395,7 @@ async function executeCommand<T>(
               () => recordCommandHistory(tx, history),
               () => client.query('SET CONSTRAINTS ALL IMMEDIATE'),
               ...(install.operations.canonicalCoverage ? [install.operations.canonicalCoverage] : []),
+              ...(install.operations.initialHolder ? [install.operations.initialHolder] : []),
             ]);
             if (!orderedFence) throw new TypeError('Missing ordered Subject fence');
             await authorization!.finalize!(tx, attempt, evidence);

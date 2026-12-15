@@ -59,7 +59,9 @@ Final authorization runs inside the serializable transaction before the receipt 
 receipt cannot evaluate the allocation. Only a revision in this native transaction's unsealed Source set
 can enroll. The ordered installation submits creator grants, identity, facts, Page components, account
 guard, fence, History and deferred constraints on that same writer. The installed native receiver can
-finish [empty canonical coverage](../semantic/canonical-birth-coverage.ts) at the end of that flight.
+finish [empty canonical coverage](../semantic/canonical-birth-coverage.ts) and prepare a
+[local named Link holder](../semantic/README.md#links-projection-write) at the end of that flight.
+Only the original home writes. The independent Links checkpoint and target still follow commit.
 History uses the expected epoch and next position observed during Source enrollment. Commit requires
 agreement with the actual fence, every owner's successful reply, sealed Source and completed creation
 capabilities. Missing direct evidence discards provisional work and re-enters ordinary validation
