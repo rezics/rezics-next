@@ -137,8 +137,29 @@ def budgets(series, path):
                    **grant_bill(arm, charges, worker['worker_cpu_ms']))
 
 
+def access_counts(snapshot, name):
+    """Never interpret an absent or ambiguous counter as zero accesses."""
+    table, = [t for t in snapshot['tables'] if t['schemaname'] + '.' + t['relname'] == name]
+    return {k: int(table[k]) for k in ('seq_scan', 'seq_tup_read', 'idx_scan', 'idx_tup_fetch')}
+
+
+def probes(series, path):
+    arms = sorted((score(series, p.parent), p.parent) for p in path.glob('book-*/proof.json'))
+    if not arms:
+        raise ValueError('No native arms')
+    for number, ((_, arm), directory) in enumerate(arms):
+        opening, closing = [read(directory / ('tables-' + phase + '.json')) for phase in ('before', 'drained')]
+        for name in ('semantic.subject', 'search.discovery_copy', 'core.partition', 'core.consumer_checkpoint'):
+            a, b = (access_counts(s, name) for s in (opening, closing))
+            if any(a[k] < 0 or b[k] < a[k] for k in a):
+                raise ValueError('Table counters reset')
+            yield dict(series=series, arm=number, rate=arm['rate'], profile=arm['profile'],
+                       births=arm['births'], drained=arm['drained'], relation=name,
+                       **{k: b[k] - a[k] for k in a})
+
+
 def main(mode, inputs):
-    reduce = {'commands': command, 'relays': relay, 'budgets': budgets}[mode]
+    reduce = {'commands': command, 'relays': relay, 'budgets': budgets, 'probes': probes}[mode]
     writer = None
     for arg in inputs:
         series, path = arg.split('=', 1)

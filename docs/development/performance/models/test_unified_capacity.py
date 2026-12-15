@@ -25,6 +25,15 @@ from unified_capacity import (
 
 
 class TestDemand(unittest.TestCase):
+    def test_zero_sequential_scans_require_a_unique_counter(self):
+        relation = dict(schemaname='semantic', relname='subject', seq_scan='0', seq_tup_read='0',
+                        idx_scan='451', idx_tup_fetch='360')
+        measure = parallel_service.access_counts
+        self.assertEqual(measure({'tables': [relation]}, 'semantic.subject')['idx_scan'], 451)
+        for rows in ([], [relation, relation], [dict(relation, schemaname='other')]):
+            with self.assertRaises(ValueError):
+                measure({'tables': rows}, 'semantic.subject')
+
     def test_only_complete_isolated_costs_can_size_active_grants(self):
         arm = dict(profile='create-only', births=100, relation_sessions=0, drained=1, stable=1)
         owners = ['subject', 'discovery', 'semantic_links', 'semantic_subject_page_publication', 'other']

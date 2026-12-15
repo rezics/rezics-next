@@ -291,3 +291,53 @@ The new plans look up complete keys. They preserve public visibility and
 the all-or-none admission of first intents. Count relation rows examined
 separately from index descent, commit latency and end-to-end throughput.
 These measurements cover the two rosters, not every access in publication.
+
+In the second 105/s arm on pricedWorkB, the worker and foreground together
+recorded 1,435 sequential scans reading 5,889,627 Subject rows and 556
+reading 2,290,244 Discovery copies. All four arms on pointBillB recorded
+zero on both counters for both relations. The [table observations](models/publication_probes.csv)
+come from `python3 -B models/parallel_service.py probes series=PATH`.
+The reports captured in the latter run returned before its remote slot
+cleanup failed. Use them for diagnosis only. Each count covers all owners
+and can lag. In particular, the two 105/s arms committed 2,363 and 1,863
+originals respectively in these comparisons. Use the rolled-back plans
+above for the causal statement comparison.
+
+[PostgreSQL's isolation guidance](https://www.postgresql.org/docs/current/transaction-iso.html#XACT-SERIALIZABLE)
+explains why a sequential scan inside a serializable transaction can also
+widen predicate locks. Check which statements ran at that isolation level
+before attributing a retry to a plan. The
+[VLDB study of contention and batching](https://www.microsoft.com/en-us/research/publication/improving-optimistic-concurrency-control-through-transaction-batching-and-operation-reordering/)
+motivates grouping ready work where the conflicts occur. Our
+[receiver](../../../services/kernel/src/semantic/relation-destinations.ts)
+orders initial incoming edges and Page dependencies at the destination
+partition. The source holders of different originals can run concurrently,
+even for a single popular keyword.
+
+### Isolating the receivers
+
+The two A series below share the same application code, budgets and offer
+order. In threadA the two relation receivers had a separate thread with
+seven of the 18 sessions. The parent retained eleven. The shared control
+also recorded main-worker costs. The split series excludes that extra
+observer. Both preceded the exact-key and destination changes.
+
+| A at 1,000/s | Timely Detail / ranked visit / creation per second | Timely at fixed proportions | Failed / late / incorrect | Both within 15 s |
+| --- | --- | ---: | --- | ---: |
+| broadA | 429.62 / 48.48 / 22.95 | 229.50 | 29,873 / 64 / 0 | 1,401 of 1,401 |
+| threadA | 723.50 / 141.97 / 49.73 | 497.33 | 5,028 / 60 / 0 | 3,009 of 3,009 |
+
+At 600/s threadA already reached 49.90 timely creations/s. At 1,000/s
+it consumed 8.80 cores through the offer. The 105/s isolated write arm
+delivered 73.88 timely receipts/s at 96.77 CPU ms per commit through drain.
+Even a fully free scheduler cannot double current creation service at that
+unit cost with 2.20 cores left. That comparison assumes unchanged remaining
+service. Check whether there is less work per original when other demand
+changes. A repeated measurement with the listener observations can separate
+queue delay from work in the command. It cannot identify an isolated effect
+of the thread from these two observations.
+
+In the separate sealTrialC counterfactual the native command at widths four
+and eight completed 124.24 and 167.08/s with 19.91 and 26.50 CPU ms per
+commit. The sparse image completed 202.72 and 301.00/s. The test excludes
+publication. It cannot account for a 49.73/s mixed write plateau on A.
