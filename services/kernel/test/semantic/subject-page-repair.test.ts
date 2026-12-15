@@ -8,6 +8,7 @@ import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions
 import { linkProjection } from '../../src/semantic/links.ts';
 import { itemFacts } from '../../src/semantic/item.ts';
 import { capture, openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
+import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { createRealAccess } from './real-access.ts';
 import type { PublicationRunner, PublicationStore } from './subject-page-local-publication.test.ts';
 
@@ -41,6 +42,7 @@ beforeAll(async () => {
     routeKey,
     clock,
     writeRate: real.writeRate,
+    receiptKeys: testReceiptKeys(),
     tokens: { current: 1, keys: new Map([[1, new Uint8Array(32).fill(84)]]) },
     access(config) {
       access = real.access(config);

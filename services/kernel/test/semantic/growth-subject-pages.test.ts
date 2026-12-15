@@ -3,6 +3,7 @@ import { bundledRelease } from '@rezics/definitions/bundled';
 import { createKernel } from '../../src/http/kernel.ts';
 import { setupPresentation } from '../../src/presentation/setup.ts';
 import { bootstrapRelease } from '../../src/semantic/definitions.ts';
+import { pageSubjectPageCandidates } from '../../src/semantic/subject-page-candidates.ts';
 import { checkGrowth } from '../support/growth.ts';
 import { openIsolatedGrowthDatabase } from '../support/isolated-growth-database.ts';
 import {
@@ -130,9 +131,28 @@ for (const mode of ['feed', 'repair'] as const) {
       }
       await runtime.requestRebuild({ route: 0, id: anchor });
       await drain(runtime);
+      if (mode === 'repair' && axis === 'noindex') {
+        // The repair operation has not visited this raw feed window yet. Its
+        // first GET discovers the missing proofs of the title-only neighbors.
+        const { candidates } = await pageSubjectPageCandidates(db.pool, tokens, { partition: 0, size: limit });
+        const neighbors = candidates.filter(({ id }) => id !== anchor).map(({ id }) => id);
+        expect(neighbors).toHaveLength(limit - 1);
+        const first = await app.handle(new Request(`http://kernel.test/v1/subject-pages?limit=${limit}`));
+        expect(first.status).toBe(200);
+        const { subjectPages } = (await first.json()) as { subjectPages: { id: string }[] };
+        expect(subjectPages.map(({ id }) => id)).toEqual([anchor]);
+        const pending = await db.admin.query(
+          `SELECT count(*)::int AS total FROM semantic.subject_page_repair
+           WHERE route=0 AND subject_id=ANY($1::uuid[]) AND state='pending'`,
+          [neighbors],
+        );
+        expect(pending.rows[0].total).toBe(neighbors.length);
+        await drain(runtime);
+      }
       const response = await app.handle(new Request(`http://kernel.test/v1/subject-pages?limit=${limit}`));
       expect(response.status).toBe(200);
       const body = (await response.json()) as { subjectPages: { id: string; lastModified?: string }[] };
+      if (axis === 'noindex') expect(body.subjectPages.map(({ id }) => id)).toEqual([anchor]);
       const old = body.subjectPages.find(({ id }) => id === anchor);
       expect(old, 'converged legal preexisting anchor must return').toBeDefined();
       expect(Object.hasOwn(old!, 'lastModified')).toBe(false);
