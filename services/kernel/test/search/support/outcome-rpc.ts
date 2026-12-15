@@ -92,6 +92,27 @@ export function createOutcomeWorkerClock(supplied?: KernelClock) {
   };
 }
 
+// Keep only lifecycle labels. Worker output can also contain fixture data.
+function drainPhase(line: string): string | undefined {
+  const marker = /^outcome-worker phase=(close:(?:search|startup|ready|failed|sent|send-failed))$/.exec(line);
+  if (marker) return marker[1];
+  const prefix = 'worker: startup ';
+  if (!line.startsWith(prefix)) return;
+  try {
+    const event: unknown = JSON.parse(line.slice(prefix.length));
+    if (!isRecord(event)) return;
+    const { phase, state } = event;
+    if (
+      typeof phase === 'string' &&
+      /^(shutdown\.(relays|work|client|content|pool)|service\.[a-z][a-z0-9_-]{0,62}\.[0-9]{1,3}\.stop)$/.test(phase) &&
+      (state === 'starting' || state === 'ready' || state === 'failed')
+    )
+      return `${phase}:${state}`;
+  } catch {
+    // A partial diagnostic cannot affect the worker lifecycle.
+  }
+}
+
 /** Owns only the existing native worker executable; it never provisions fixture state. */
 export function startOutcomeWorkerProcess(
   env: Record<string, string | undefined>,
@@ -109,6 +130,8 @@ export function startOutcomeWorkerProcess(
     stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
   });
   let output = '';
+  let closeStarted: number | undefined;
+  const drain: string[] = [];
   const tracePrefix = env.REZICS_MIXED_HOME_TIMING === '1' ? env.KERNEL_SEARCH_PREFIX : undefined;
   let lastFinalizationOutcome: string | undefined;
   let exited = false;
@@ -121,6 +144,13 @@ export function startOutcomeWorkerProcess(
       const lines = `${outputRemainder}${text}`.split(/\r?\n/);
       outputRemainder = lines.pop() ?? '';
       for (const line of lines) {
+        if (closeStarted !== undefined) {
+          const phase = drainPhase(line);
+          if (phase) {
+            if (drain.length === 8) drain.shift();
+            drain.push(`+${Math.round(performance.now() - closeStarted)}ms ${phase}`);
+          }
+        }
         if (line.includes('outcome-worker phase=') || line.startsWith('Mixed Home rejected cuts ')) {
           process.stderr.write(`${line}\n`);
           continue;
@@ -230,10 +260,15 @@ export function startOutcomeWorkerProcess(
       ...(options.searchDisabled ? { searchDisabled: true } : {}),
     }),
   );
-  let readyFailure: unknown;
-  void ready.catch((error) => {
-    readyFailure = error;
-  });
+  let init = 'pending';
+  void ready.then(
+    () => {
+      init = 'ready';
+    },
+    () => {
+      init = 'failed';
+    },
+  );
   let closing: Promise<void> | undefined;
   let crashing: Promise<{ code: number | null; signal: string | null }> | undefined;
   const assertClockCustody = () => {
@@ -288,14 +323,13 @@ export function startOutcomeWorkerProcess(
             // makes a stuck startup impossible to cancel through the same child RPC.
             if (!exited) {
               await ipcReady;
-              if (!exited) await rpc.request<WorkerStats>('close', undefined, 60_000);
+              if (!exited) {
+                closeStarted = performance.now();
+                await rpc.request<WorkerStats>('close', undefined, 60_000);
+              }
             }
           } catch (error) {
-            const phases = output
-              .split(/\r?\n/)
-              .filter((line) => line.includes('outcome-worker phase='))
-              .join(' | ');
-            const init = readyFailure instanceof Error ? readyFailure.message : 'init pending';
+            const phases = closeStarted === undefined ? 'awaiting IPC' : drain.join(' | ');
             const close = error instanceof Error ? error.message : String(error);
             failures.push(new Error(`Owned worker close failed: ${close}; init=${init}; phases=${phases || 'none'}`));
           }
