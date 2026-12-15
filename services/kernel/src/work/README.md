@@ -66,6 +66,23 @@ cannot claim that row. Media isolates both the upload effect
 and its image job from unrelated effects.
 Priority and delay use the SDK's normal admission, execution-owner and recovery paths.
 
+The governance queue has two workers per executor and a 250 ms minimum polling interval. A ready
+successor remains a distinct durable job. Its original ID, owner checks, retry sequence and any later due
+time remain in force. Each poll can admit at most two jobs when both workers are available. The SDK's
+one-second default left capacity idle after short jobs, even with a backlog. At rest the shorter interval
+costs about three more claim attempts per second per executor.
+
+The native Community overlap test sends eight independent account deletions 7.5 seconds apart. The clock
+starts at each request, including its authorization. It requires Community by 30 seconds and Content and
+Delivery by 90 seconds. A Content cleanup job must arrive after the 30-second slow-mode delay while another
+account's Community work is active and Semantic is still pending. All ordinary serial cases retain their deadlines.
+On host B the same 224 governance jobs took 590.457 cumulative seconds waiting to start at the default
+interval and 48.258 at 250 ms, excluding the slow-mode jobs. The slowest Community receipt fell from
+39.637 seconds to 4.153 and the slowest Content receipt from 90.687 to 36.208. Summed job runtime rose
+from 5.853 to 7.144 seconds. These are queue and elapsed times. They do not measure CPU. Serializing the
+fixtures by waiting for prior Content and Delivery closure also made the cases pass but added 108.906 seconds
+and hid the overlapping arrivals.
+
 Decision: keep installed queue-wide deduplication with rejection on collision; partition keys do not scope a
 deduplication ID, and a caller does not silently receive another partition's workflow.
 
