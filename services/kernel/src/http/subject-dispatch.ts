@@ -37,18 +37,29 @@ function sendTo(port: MessagePort, budget: IngressBodyBudget, writing: boolean) 
   let seq = 0;
   let stopped = false;
   let active = 0;
-  const pending = new Map<number, PromiseWithResolvers<Reply>>();
+  const pending = new Map<number, { job: PromiseWithResolvers<Reply>; request: Request }>();
+  // A client timeout does not remove a queued message from the other end.
+  // Keep the slot and the wire bytes until the executor replies or detaches.
+  function complete(id: number, reply?: Reply) {
+    const transfer = pending.get(id);
+    if (!transfer) return;
+    pending.delete(id);
+    active--;
+    releaseIngressBody(transfer.request);
+    if (reply) transfer.job.resolve(reply);
+    else transfer.job.reject(new ProblemError('dependency_unavailable'));
+  }
   const close = () => {
+    if (stopped) return;
     stopped = true;
-    for (const job of pending.values()) job.reject(new ProblemError('dependency_unavailable'));
-    pending.clear();
+    for (const id of pending.keys()) complete(id);
     port.close();
   };
   port.once('close', close);
   port.once('messageerror', close);
   port.on('message', (response: Reply | { lost: number }) => {
-    if ('lost' in response) pending.get(response.lost)?.reject(new ProblemError('dependency_unavailable'));
-    else pending.get(response.id)?.resolve(response);
+    if ('lost' in response) complete(response.lost);
+    else complete(response.id, response);
   });
   const send: Dispatch = async (request, address) => {
     if (stopped) return failure(new ProblemError('dependency_unavailable'), writing);
@@ -61,7 +72,7 @@ function sendTo(port: MessagePort, budget: IngressBodyBudget, writing: boolean) 
     let sent = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const cancel = () => {
-      if (!stopped) port.postMessage({ cancel: id });
+      if (!stopped && pending.has(id)) port.postMessage({ cancel: id });
     };
     try {
       bindIngressBodyBudget(request, budget);
@@ -70,7 +81,6 @@ function sendTo(port: MessagePort, budget: IngressBodyBudget, writing: boolean) 
       if (stopped) throw new ProblemError('dependency_unavailable');
       if (request.signal.aborted || Date.now() >= deadline) throw new ProblemError('deadline_exceeded');
       const job = Promise.withResolvers<Reply>();
-      pending.set(id, job);
       request.signal.addEventListener('abort', cancel, { once: true });
       const message: Envelope = {
         id,
@@ -81,8 +91,9 @@ function sendTo(port: MessagePort, budget: IngressBodyBudget, writing: boolean) 
         body,
       };
       port.postMessage(message, body ? [body] : []);
+      pending.set(id, { job, request });
       sent = true;
-      // Bound an orphaned transfer even on runtimes without a close event.
+      // Bound the caller's wait even on runtimes without a close event.
       // This transport grace never lengthens the receiver's work deadline.
       timer = setTimeout(
         () => {
@@ -102,10 +113,11 @@ function sendTo(port: MessagePort, budget: IngressBodyBudget, writing: boolean) 
       return sent && writing ? lostCommandReply() : failure(error, writing);
     } finally {
       if (timer) clearTimeout(timer);
-      active--;
-      pending.delete(id);
       request.signal.removeEventListener('abort', cancel);
-      releaseIngressBody(request);
+      if (!sent) {
+        active--;
+        releaseIngressBody(request);
+      }
     }
   };
   return send;

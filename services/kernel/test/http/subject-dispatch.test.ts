@@ -140,3 +140,26 @@ test.skipIf(process.platform !== 'linux')(
     }
   },
 );
+
+test.skipIf(process.platform !== 'linux')(
+  'Timing out the caller leaves the unacknowledged transfer charged until its one late reply',
+  async () => {
+    const f = fixture();
+    try {
+      const received = Promise.withResolvers<number>();
+      f.create.once('message', ({ id }) => received.resolve(id));
+      const pending = f.dispatch(bindDispatchDeadline(post(''), Date.now() + 150))!;
+      const id = await received.promise;
+      const response = await pending;
+      expect(await response.json()).toMatchObject({ effect_status: 'unknown', retryable: false });
+      expect(Atomics.load(f.bytes, 0)).toBeGreaterThan(0);
+      f.create.postMessage({ lost: id });
+      f.create.postMessage({ lost: id });
+      const until = Date.now() + 500;
+      while (Atomics.load(f.bytes, 0) && Date.now() < until) await Bun.sleep(1);
+      expect(Atomics.load(f.bytes, 0)).toBe(0);
+    } finally {
+      f.close();
+    }
+  },
+);
