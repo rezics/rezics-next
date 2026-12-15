@@ -4,12 +4,42 @@ import { noEffect, runCommand } from '../command/command.ts';
 import { withConnection } from '../database/pool.ts';
 import type { Effect } from '../events/effects.ts';
 import { readPartition } from '../partition/partition.ts';
+import { PARTITIONS } from '../route/route.ts';
 import { installReportReporter } from './report-locator.ts';
 import { REPORT_EVENTS } from './report-events.ts';
 
 export const REPORT_LOCATOR_INSTALLATION_PAGE = 100;
 export const REPORT_LOCATOR_INSTALLED = 'com.rezics.content.report-locator.installed.v1';
 type Cut = { epoch: number; position: string; expected: string; applied: string; notified: boolean };
+
+export const REPORT_LOCATOR_WINDOW = 128;
+
+/**
+ * Empty migration cuts already have both a source notification and a matching
+ * control receipt under the source lock. Read those pairs in one bounded
+ * snapshot. Unknown, stale, moved and positive sources always use the original
+ * per-home installation, including its independent partition checks.
+ */
+export async function reportLocatorSources(pool: Pool, first: number): Promise<number[]> {
+  if (!Number.isInteger(first) || first < 0 || first >= PARTITIONS) throw new TypeError('Invalid report source window');
+  return withConnection(pool, async (client) => {
+    const { rows } = await client.query<{ home: number }>(
+      `SELECT source.home
+       FROM generate_series($1::integer,$2::integer) source(home)
+       LEFT JOIN core.partition p ON p.partition_no=source.home
+       LEFT JOIN content.report_locator_cut c ON c.partition_no=source.home
+       LEFT JOIN content.report_locator_installed i
+         ON i.route=0 AND (i.source_partition,i.epoch,i.position,i.expected)=(c.partition_no,c.epoch,c.position,c.expected)
+       WHERE p.partition_no IS NULL OR p.write_state<>'active' OR p.moved_to IS NOT NULL
+          OR c.partition_no IS NULL OR c.epoch<>p.epoch OR c.position>p.position
+          OR c.expected<>0 OR c.applied<>0 OR NOT c.notified OR i.source_partition IS NULL
+          OR EXISTS (SELECT FROM content.report_locator_pending j WHERE j.partition_no=source.home)
+       ORDER BY source.home`,
+      [first, Math.min(first + REPORT_LOCATOR_WINDOW, PARTITIONS) - 1],
+    );
+    return rows.map(({ home }) => home);
+  });
+}
 
 /** Exact durable source cut. The caller releases this checkout before delivery. */
 async function cut(pool: Pool, partition: number): Promise<Cut & { headEpoch: number; headPosition: bigint }> {

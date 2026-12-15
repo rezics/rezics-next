@@ -608,8 +608,12 @@ of present target readership.
 `report-locator-installation.ts` supplies `installReportLocatorPage(pool, partition)` and
 `createReportLocatorInstallationEffect(pool)`. A migration locks native command positions before report
 insertion, seals per-source epoch/position/count cuts and a finite identity-only journal, and seeds the
-corresponding zero-source certificates from those counted cuts. The worker delivers at most 100 current
-sources before acknowledging deletions and their applied count atomically in the source partition.
+corresponding zero-source certificates from those counted cuts. On a new installation the supervisor checks
+at most 128 homes per durable step. A home needs no installation page only when its active epoch covers the
+notified zero cut, the exact control receipt agrees, and its journal is empty. Missing, stale, positive and
+unavailable sources still enter the ordinary per-home path. Recovery of an older workflow preserves its
+recorded page sequence. The worker delivers at most 100 current sources before acknowledging deletions
+and their applied count atomically in the source partition.
 No reporter identity is copied into the journal. Crash replay repeats idempotent delivery; live creation
 after the cut uses its committed original event. Concurrent resolution changes no submitted identity or
 time. Erasure is rechecked at the source and through the existing recipient-home fence/late-item protocol.
