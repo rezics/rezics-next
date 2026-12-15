@@ -169,6 +169,92 @@ check, independent serializable transaction, receipt, denial, retry,
 deadline, finalizer and durable response. Delaying one command for another
 would add occupied time and could age its authorization.
 
+## Does per-record erasure explain the clean path?
+
+The [Book request](../../../scripts/performance/mixed-api.js) supplies one
+label. Its [two statements](../../../scripts/performance/book-journey.js)
+bring the initial Fact and Source member counts to three each. A second
+label is the nearest larger control. Follow the
+[original enrollment contract](../../../services/kernel/src/semantic/account-erasure-contract.md)
+for the exact proof, expansion and fallback rules.
+
+1. The opening inserts a Subject, revision and unsealed Source set. Revision
+   enrollment records one operator and a proposed commit address. The
+   transaction-local settings supply addresses only.
+2. Identity adds a self mapping and home gate. The body appends members,
+   inserts Facts, then seals the set. Each Fact still has a deferred check
+   against actual membership. The receipt, event, write basis and history
+   are installed before the ordered constraint close.
+3. Subject, revision, set, mapping and gate plus F Facts and M members invoke
+   the three role dispatch functions `5 + F + M` times. The first eligible
+   trigger checks the signed current transaction and constructs a bounded
+   original. Each later row needs its exact key. Each member also checks
+   inherited roles. A same-command packet cannot certify another transaction.
+4. Add the basis image. The direct case now has `6 + F + M` images. Each
+   has actor and operator roles except the single actor on the basis.
+   The delivery trigger checks the packet and Source commit, additional
+   account and copy roles, scalar delivery and the account home. Without
+   that receipt, the native roles need individual
+   locators and frozen source records.
+
+A third run on C held width at one. After warmup, issue 96 signed creations
+per block with one, two, two and one labels on a growing database. All 384
+returned 201 at 24 calls each. All three fixture cases and 79 assertions
+passed. Sample table mutations, function call counts and self times and
+top-level and nested statement counters separately at every boundary. Count
+the two enrollment forms from the stored records. All blocks created one
+provenance and Source commit per creation. No statistics reset was observed.
+
+| Per creation on C | One label | Two labels |
+| --- | ---: | ---: |
+| Facts, members | 3, 3 | 4, 4 |
+| Original packets / images | 1 / 12 | 0 / 0 |
+| Scalar locators / original deliveries | 0 / 1 | 27 / 0 |
+| Inserts / updates across owners | 62.93 / 17.04 | 119.88 / 18.08 |
+| Elapsed ms including WAL | 22.780 | 35.231 |
+| Backend WAL sync ms | 6.888 | 10.863 |
+| Top-level planning and execution ms | 9.707 | 17.711 |
+| Deferred close ms | 2.196 | 10.017 |
+| Erasure capture ms | 1.774 | 9.523 |
+| Row triggers | 0.472 | 0.623 |
+| Three dispatch functions | 0.498 | 6.008 |
+| Original construction | 0.405 | 0.329 |
+| Delivery and commit checks | 0.399 | 0.090 |
+| Scalar guards and source enrollment | 0 | 2.474 |
+
+The last five rows partition procedural self time in
+[Semantic](../../../services/kernel/db/semantic/schema.sql). Cross-check against inclusive
+time in the six row trigger functions for Subject, revision, identity mapping,
+identity gate, Fact and Source set plus `try_original_delivery` and
+`validate_erasure_source_commit`. Both sums agree within 0.001 ms. They
+overlap SQL. Exclude Source construction and membership checks (0.885 and
+0.985 ms of additional self time) and Access's distinct resource-role
+trigger. Four Source row calls in the ordinary case cost 0.421 ms. Even
+freeing those calls and all dispatch self time would recover at most
+0.919 ms in place. The larger control crosses the current 23-role bound.
+It cannot justify expanding the original or skipping any inherited role.
+
+### The cost of a mixed ledger
+
+| Nested operation | Block | Calls | Shared hits per call | Execution µs per call | Total planning ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Mixed delivery lookup | 1 | 96 | 5.43 | 7.51 | 0.322 |
+| Conditional home update | 2 | 1,248 | 26.56 | 100.36 | 1.099 |
+| Conditional home update | 3 | 1,248 | 68.15 | 276.00 | 0 |
+| Mixed delivery lookup | 4 | 96 | 89.00 | 441.76 | 0 |
+
+Between the two ordinary blocks, the larger controls added 5,184 scalar
+locators. In `enroll_original_delivery` the existing check for scalar
+delivery against `erasure_locator` and `erasure_home` became 59 times as
+expensive even though the last block still wrote only packets. In the
+larger blocks the conditional home update with a locator existence check
+ran 13 times per creation. The two later measurements showed no additional
+planning time. Retained plans are a hypothesis. This run recorded neither
+access paths nor predicate locks. Keep the negative check against all
+scalar roles. Compare actual plans and lock footprints across ledger sizes
+before attributing contention. A run containing only packets cannot
+exercise this growth.
+
 ## Reproduce the hosted cut
 
 Run from this directory with `E` pointing to the private directory of
