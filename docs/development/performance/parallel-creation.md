@@ -179,3 +179,66 @@ a sustainable rate. Require bounded growth during the offer, all deadlines,
 actual physical observations, recovery on lost replies, and a fresh mixed
 confirmation on A. Keep the [launcher and reductions](../../../scripts/performance/README.md)
 alongside the evidence.
+
+### What one more executor could change
+
+The [staged overload study](https://www.usenix.org/legacy/event/usits03/tech/full_papers/welsh/welsh.pdf)
+separates the work done at each stage from the rate admitted to it. The
+[Flink latency guide](https://flink.apache.org/2022/05/18/getting-into-low-latency-gears-with-apache-flink-part-one/)
+distinguishes busy time and downstream pressure. Measure active processing,
+outstanding transport, work waiting to resume, and CPU separately here.
+An available CPU does not help when all the grants needed to start work
+are occupied. Increasing concurrency can also lengthen each grant.
+
+In these 60 s arms, two listeners share 16 data sessions. There are 240
+signed writers. The worker has ten sessions and at most nine active grants
+across its schedulers. The shared semantic scheduler admits up to four.
+Subject and Discovery can already run concurrently. One executor also
+prepares publication, applies inverse links, maintains Page dependencies
+and dispatches effects. The CPU measurements include PostgreSQL, the
+issuer, both listeners, the worker and other processes in the check.
+
+| Series at 105 creates/s | On-time responses/s | Committed | Subject / Discovery / both in 15 s | Through observation | CPU ms per commit | Active grant ms per commit |
+| --- | ---: | ---: | --- | ---: | ---: | ---: |
+| volumeA | 68.25 | 4,114 | 3,274 / 4,114 / 3,274 | 77.05 s | 116.94 | 151.29 |
+| traceVolumeA | 88.25 | 5,306 | 2,383 / 3,838 / 2,319 | 84.70 s | 98.47 | 123.91 |
+| volumeC | 85.62 | 5,168 | 293 / 405 / 234 | 242 s, unfinished | unknown | at least 418.75 observed |
+
+The first and third runs separate the HTTP pools. The second shares them,
+adds the synchronous log handoff and splits eligible birth prefixes.
+Its listener failed to seal timing rows on shutdown. The [HTTP census](models/window_service.csv),
+[CPU samples](models/capacity_service.csv), [publisher observations](models/publication_work.csv)
+and physical audits returned. Use them for diagnosis only. Do not infer a
+gain from changing pool policy, revisions or machines together. In particular
+there were 5,295 timely responses and 2,319 timely dual publications among
+all commits. Their intersection contains 2,318 originals. With 1,000
+mixed arrivals/s, volumeA completed 799.23/s on time but only 383/s in the
+required proportions. The latter includes 38.30 timely dual publications/s.
+There were 11,970 failures, 76 late completions and zero incorrect responses.
+
+Compute the [grant bill](models/grant_budget.csv) with
+`python3 -B models/parallel_service.py budgets series=PATH` on the returned
+run directory. For each owner, divide the integral of active grants and
+page receivers through drain by all committed originals. Include failed
+attempts in the numerator. Waiting on external transport after releasing a
+grant consumes no active grant. A separate measurement prices worker CPU.
+Keep sample boundary offsets in the [underlying intervals](models/relay_service.csv).
+A missing drain can only price work already observed.
+
+At unchanged service times, 100 commits/s on volumeA would occupy 15.13
+grants. Inverse links and Page alone need 6.26. The worker consumed 14.55 ms
+of process CPU per commit. For traceVolumeA those values were 12.39, 5.58 and
+11.37 ms. A nine-grant worker has 90 grant ms per commit at 100/s. At 11
+cores, even the lower whole-system demand would use 9.85 cores for creation
+alone under proportional scaling. A larger pool can test the grant limit.
+It cannot account for all the CPU needed by the remaining reads.
+
+Test 18 total sessions with one executor, then reserve seven of the same 18
+for the [paired receiver](../../../services/kernel/src/semantic/relation-relays.ts).
+This gives the separate thread six active grants and the parent ten. The
+shared control allows seven grants for the semantic scheduler within 17
+total. Use the same offers, population, HTTP sessions and machine, and
+compare CPU, commit rate, both publication clocks and growth of unfinished
+work. Preserve the single workflow executor and the original consumer
+checkpoints. Keep shared execution as the default until the whole mixed
+visit benefits.

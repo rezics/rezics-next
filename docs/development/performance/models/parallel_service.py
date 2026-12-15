@@ -6,7 +6,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-from publication_work import snapshots
+from publication_work import publisher, snapshots
 from window_service import read, score
 
 WIDTHS = (1, 2, 4, 8)
@@ -95,8 +95,50 @@ def relay(series, path):
                 yield dict(series=series, arm=number, rate=arm['rate'], profile=arm['profile'], period=period, **row)
 
 
+def grant_bill(arm, rows, worker_ms):
+    """Gross worker demand per committed original, including failed attempts.
+
+    The two slot estimates assume unchanged service times at 100/s. Retain
+    costs for incomplete arms but refuse to extrapolate their censored work.
+    """
+    births = arm['births']
+    if arm['profile'] != 'create-only' or births <= 0 or arm['relation_sessions']:
+        raise ValueError('Require positive isolated writes with complete worker scope')
+    owners = {r['owner'] for r in rows}
+    if (len(owners) != len(rows) or len({r['span_ms'] for r in rows}) != 1 or
+            not {'subject', 'discovery', 'semantic_links', 'semantic_subject_page_publication'} <= owners):
+        raise ValueError('Incomplete or duplicated worker charges')
+    costs = {r['owner']: (r['active'] + r['page']) * r['span_ms'] / births for r in rows}
+    if not all(math.isfinite(x) and x >= 0 for x in [*costs.values(), worker_ms]):
+        raise ValueError('Invalid worker demand')
+    all_ms = sum(costs.values())
+    pair = costs['semantic_links'] + costs['semantic_subject_page_publication']
+    complete = bool(arm['drained'] and arm['stable'])
+    return dict(births=births, complete=int(complete), sampled_ms=rows[0]['span_ms'],
+                grant_ms=round(all_ms, 3), subject_ms=round(costs['subject'], 3),
+                discovery_ms=round(costs['discovery'], 3), pair_ms=round(pair, 3),
+                worker_cpu_ms=round(worker_ms / births, 3),
+                grants_100=round(all_ms / 10, 3) if complete else '',
+                pair_100=round(pair / 10, 3) if complete else '')
+
+
+def budgets(series, path):
+    points = snapshots(path / 'publisher.ndjson')
+    arms = sorted((score(series, p.parent), p.parent) for p in path.glob('book-*/proof.json'))
+    if not arms:
+        raise ValueError('No native arms')
+    for number, ((start, arm), directory) in enumerate(arms):
+        if arm['profile'] != 'create-only':
+            continue
+        last = read(directory / 'samples.json')[-1]['time']
+        charges = list(occupied(points, start, last))
+        worker = publisher(points, start, last)
+        yield dict(series=series, arm=number, rate=arm['rate'], worker_sessions=arm['worker_sessions'],
+                   **grant_bill(arm, charges, worker['worker_cpu_ms']))
+
+
 def main(mode, inputs):
-    reduce = {'commands': command, 'relays': relay}[mode]
+    reduce = {'commands': command, 'relays': relay, 'budgets': budgets}[mode]
     writer = None
     for arg in inputs:
         series, path = arg.split('=', 1)

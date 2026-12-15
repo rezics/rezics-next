@@ -25,6 +25,22 @@ from unified_capacity import (
 
 
 class TestDemand(unittest.TestCase):
+    def test_only_complete_isolated_costs_can_size_active_grants(self):
+        arm = dict(profile='create-only', births=100, relation_sessions=0, drained=1, stable=1)
+        owners = ['subject', 'discovery', 'semantic_links', 'semantic_subject_page_publication', 'other']
+        rows = [dict(owner=k, active=1, page=.5, transport=4, ready=2, span_ms=1000) for k in owners]
+        bill = parallel_service.grant_bill(arm, rows, 800)
+        self.assertEqual((bill['grants_100'], bill['pair_100'], bill['worker_cpu_ms']), (7.5, 3, 8))
+        for change in (dict(drained=0), dict(stable=0)):
+            incomplete = parallel_service.grant_bill({**arm, **change}, rows, 800)
+            self.assertEqual((incomplete['grant_ms'], incomplete['grants_100'], incomplete['pair_100']), (75, '', ''))
+        for change in (dict(profile='book-journey'), dict(relation_sessions=7), dict(births=0)):
+            with self.assertRaises(ValueError):
+                parallel_service.grant_bill({**arm, **change}, rows, 800)
+        for invalid in (rows[1:], rows + rows[-1:], rows[:-1] + [{**rows[-1], 'span_ms': 950}]):
+            with self.assertRaises(ValueError):
+                parallel_service.grant_bill(arm, invalid, 800)
+
     def test_relay_occupancy_includes_unfinished_grants_and_excludes_parked_time(self):
         def sample(t, active, entered, ms):
             return dict(time=t, grants={
