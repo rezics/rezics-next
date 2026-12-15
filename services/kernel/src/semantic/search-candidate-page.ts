@@ -83,7 +83,7 @@ type BookIdentityHeader = CandidateHeader & {
   sourcePosition: string;
   epoch: number;
 };
-type CandidateSnapshot = SubjectSnapshot & { bookUnchangedSince?: bigint };
+type CandidateSnapshot = SubjectSnapshot & { bookUnchangedSince?: bigint; bookLocatorScheduledSince?: bigint };
 type BookBirth = { id: string; route: number; home: number; epoch: number; position: string };
 // An added work kind must be reviewed for effects on the Book predicate and anchors.
 const bookPageProgress = new Set(['bootstrap', 'subject', 'fanout', 'dependency', 'owner', 'delivery']);
@@ -147,21 +147,23 @@ function unrelatedBookBirth(
   return { id, route, home: partition, epoch, position: position.toString() };
 }
 
-async function bookAnchorsUnaffected(
+async function bookAnchorSuffix(
   client: AccessClient,
   advances: readonly ProjectionSuffix[],
   ids: readonly string[],
   bookHeaders: boolean,
-): Promise<boolean> {
+): Promise<boolean | 'scheduled'> {
   const protectedIds = new Set(ids);
   const openings = new Map(advances.map(({ partition, after }) => [partition, after]));
   const births: BookBirth[] = [];
   const scheduledLocators = new Set<string>();
+  let onlySchedules = true;
   const completedLocators = new Map<string, { home: number; epoch: number; source_position: string }>();
   const complete = await readUnaffectingProjectionSuffixes(client, advances, (envelopes) =>
     envelopes.every((envelope) => {
       const { partition, epoch, events } = envelope;
       const [event] = events;
+      if (event?.type !== SEMANTIC_LOCATOR_SCHEDULED) onlySchedules = false;
       if (bookHeaders && events.length === 1 && event?.type === REVIEW_DISCOVERY_PROGRESS) {
         // Content commits review changes separately from the progress of its work cursor.
         const { route, id, version } = event.data as ReviewDiscoveryProgress;
@@ -215,7 +217,9 @@ async function bookAnchorsUnaffected(
       return true;
     }),
   );
-  if (!complete || scheduledLocators.size) return false;
+  if (!complete) return false;
+  // A schedule can justify a fresh predicate read, never a terminal receipt.
+  if (scheduledLocators.size) return onlySchedules ? 'scheduled' : false;
   if (completedLocators.size) {
     // A completed locator cursor observes an earlier command. Its receipt must
     // belong to the original source in this home and epoch.
@@ -749,16 +753,18 @@ export function searchCandidatePage(
       if (!properties || !headers.length) {
         // Standalone cursor and generation receipts can leave the Book
         // anchors current. Changes to a protected Subject still retire them.
-        if (
-          advances.length &&
-          (await bookAnchorsUnaffected(
+        if (advances.length) {
+          const suffix = await bookAnchorSuffix(
             client,
             advances,
             ids,
             headers.length === ids.length && headers.every(({ type }) => type === 'schema:Book'),
-          ))
-        )
-          for (const { partition, after } of advances) snapshots.get(partition)!.bookUnchangedSince = after;
+          );
+          for (const { partition, after } of advances) {
+            if (suffix === true) snapshots.get(partition)!.bookUnchangedSince = after;
+            if (suffix === 'scheduled') snapshots.get(partition)!.bookLocatorScheduledSince = after;
+          }
+        }
         return { snapshots } as const;
       }
 
@@ -798,13 +804,14 @@ export function searchCandidatePage(
 
   function anchorsOnly(result: ReadonlyMap<number, CandidateSnapshot>) {
     return new Map(
-      [...result].map(([partition, { position, epoch, bookUnchangedSince, subjects }]) => [
+      [...result].map(([partition, { position, epoch, bookUnchangedSince, bookLocatorScheduledSince, subjects }]) => [
         partition,
         {
           partition,
           position,
           ...(epoch === undefined ? {} : { epoch }),
           ...(bookUnchangedSince === undefined ? {} : { bookUnchangedSince }),
+          ...(bookLocatorScheduledSince === undefined ? {} : { bookLocatorScheduledSince }),
           subjects: subjects.map(({ id, type, visibility, redirect, securityRevision }) => ({
             id,
             type,

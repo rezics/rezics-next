@@ -182,6 +182,8 @@ export type SubjectAnchorSnapshot = Readonly<{
   epoch?: number;
   /** A complete native event suffix proves the requested Book anchors stayed current since this position. */
   bookUnchangedSince?: bigint;
+  /** Only locator scheduling was observed. This is not a completed delivery or a continuity proof. */
+  bookLocatorScheduledSince?: bigint;
   subjects: readonly SubjectAnchor[];
 }>;
 
