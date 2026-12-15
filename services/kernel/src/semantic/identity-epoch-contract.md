@@ -1744,10 +1744,13 @@ consulting custody. Publication may then advance terminal, control group, contro
 completion checks the held pre-publication custody and the current command effect, not those new mapping control
 fields. The re-bind retires the binding again before commit.
 
-Foreign installation populates the terminal home and may leave the unclaimed birth gate on the Source home.
-The Source arm can rebind that gate from its matching creation revision to the current active foreign mapping.
-The same command must complete the foreign point withdrawal with its acquired native custody or roll back
-the gate change. An existing pending owner or a gate from any other transaction keeps the ordinary conflict rule.
+Installing a group at its terminal can leave the original's unclaimed birth gate on the Source home.
+Only the Source arm can rebind that gate. Its recorded transaction and creator XID must still match the
+creation revision. Require the admitted terminal and its active mapping. For an imported group on the
+same home, also require the published mapping at the gate epoch and the open group with the same owner,
+generation and closure incarnation reserved by this job and epoch. The same command must complete
+the local or foreign point withdrawal with native custody or roll back the gate change.
+An existing pending owner or a gate from any other transaction keeps the ordinary conflict rule.
 
 The existing mapping publication/source handoff must retire only that distinguishable same-job point binding
 and leave the Source withdrawn for existing output-closure enrollment. It does not manufacture an active ACK,

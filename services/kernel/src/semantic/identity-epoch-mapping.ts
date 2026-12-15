@@ -1755,14 +1755,16 @@ async function gate(
     ],
   );
   if (fenced.rowCount !== 1) throw unavailable('Another native mapping attempt fences this destination');
-  // A foreign installation leaves the source's unclaimed birth gate. Only the Source arm can
-  // rebind it: the following withdrawal in this command must prove current foreign custody.
+  // An imported group can leave the original's unclaimed birth gate even
+  // when its terminal is local. Only the Source arm can rebind it. The
+  // following withdrawal must prove the current custody in this command.
   const row = (
     await query(
       tx,
       measured,
       `WITH source AS MATERIALIZED (
-       SELECT m.terminal,m.epoch,m.origin,m.owner_epoch,m.closure_state,m.control_partition,m.control_group
+       SELECT m.terminal,m.epoch,m.origin,m.owner_epoch,m.closure_state,m.control_partition,m.control_group,
+              m.closure_generation,m.closure_incarnation
        FROM semantic.identity_epoch_mapping m
        JOIN core.partition p ON p.partition_no=$1/16 AND p.epoch=m.owner_epoch AND p.write_state='active'
        WHERE m.route=$1 AND m.original=$2
@@ -1781,8 +1783,17 @@ async function gate(
          SELECT 1 FROM source
          JOIN semantic.revision r ON (r.route,r.subject_id,r.revision)=(g.route,g.original,1)
           AND r.kind='create' AND r.recorded_transaction_id=g.recorded_transaction_id AND r.xmin=g.xmin
-         WHERE source.closure_state='active' AND source.control_partition<>$1/16
-          AND source.control_group=$4 AND source.terminal=$4
+         WHERE source.closure_state='active' AND source.control_group=$4 AND source.terminal=$4
+          AND (source.control_partition<>$1/16 OR (
+            source.control_partition=$1/16 AND source.origin='published' AND source.epoch=g.epoch
+            AND EXISTS (
+              SELECT 1 FROM semantic.identity_epoch_group h
+              WHERE h.partition_no=source.control_partition AND h.terminal=source.control_group
+                AND h.owner_epoch=source.owner_epoch AND h.generation=source.closure_generation
+                AND h.closure_incarnation=source.closure_incarnation AND h.closure_state='open'
+                AND h.pending_job=$5 AND h.pending_epoch=$6
+            )
+          ))
         )
        ))) OR (
         (g.recorded_transaction_id,g.xmin::text)=($9,$10)

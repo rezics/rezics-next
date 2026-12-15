@@ -432,6 +432,39 @@ test('native repoint preserves unchanged originals and withdraws the old canonic
   }
 }, 180_000);
 
+test('an imported local original cannot rebind a subsequently rewritten self gate', async () => {
+  const f = await createIdentityMappingFixture({ poolMax: 1 });
+  try {
+    const group = await nativeGroup(f, 2);
+    const original = group.originals[1]!;
+    const terminal = (await f.create('New requested terminal', route)).subject.id;
+    route += 16;
+    // A later row version can repeat every field, including the claimed
+    // transaction ID. It no longer shares the creator of revision one.
+    const replacement = await f.admin.query(
+      `UPDATE semantic.identity_epoch_home_gate g SET recorded_transaction_id=g.recorded_transaction_id
+       FROM semantic.revision r
+       WHERE (g.route,g.destination,g.original,g.terminal)=($1,$2,$2,$2) AND g.pending_job IS NULL
+         AND (r.route,r.subject_id,r.revision)=(g.route,g.original,1)
+         AND r.xmin=g.xmin AND g.recorded_transaction_id=r.recorded_transaction_id
+       RETURNING g.xmin::text AS creator`,
+      [routeOf(original), original],
+    );
+    expect(replacement.rowCount).toBe(1);
+    const job = await f.admit({ kind: 'repoint', original, terminal, release: release.digest });
+    await expect(f.drainMapping(job, 512)).rejects.toMatchObject({ code: 'identity_effect_stale' });
+    expect(await f.nativeDirectRedirect(original)).toBe(group.root);
+    const current = await f.admin.query(
+      `SELECT xmin::text AS creator,pending_job FROM semantic.identity_epoch_home_gate
+       WHERE (route,destination,original)=($1,$2,$2)`,
+      [routeOf(original), original],
+    );
+    expect(current.rows).toEqual([{ creator: replacement.rows[0]!.creator, pending_job: null }]);
+  } finally {
+    await f.close();
+  }
+}, 180_000);
+
 test('native merge of a real imported group preserves every original and writes direct redirects', async () => {
   const f = await createIdentityMappingFixture({ poolMax: 1 });
   try {
@@ -728,10 +761,14 @@ test('native mapping source function and local effects obey distinct-home RLS un
   try {
     const input = await begin(f);
     await f.admin.query(`CREATE ROLE ${role} NOLOGIN NOSUPERUSER NOBYPASSRLS`);
-    await f.admin.query(`GRANT USAGE ON SCHEMA semantic,core,editorial TO ${role}`);
+    await f.admin.query(`GRANT USAGE ON SCHEMA semantic,core,editorial,access,search TO ${role}`);
     await f.admin.query(`GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA semantic,core TO ${role}`);
     await f.admin.query(`GRANT USAGE ON ALL SEQUENCES IN SCHEMA semantic,core TO ${role}`);
     await f.admin.query(`GRANT SELECT,INSERT ON editorial.write_basis TO ${role}`);
+    // Native transaction triggers still verify the live domain and advance
+    // freshness on the actual command home under the restricted role.
+    await f.admin.query(`GRANT SELECT ON access.live_copy_domain TO ${role}`);
+    await f.admin.query(`GRANT SELECT,INSERT,UPDATE ON search.freshness_home,search.freshness_positions TO ${role}`);
     const tables = (
       await f.admin.query<{ table_name: string; key: string }>(`SELECT c.relname table_name,
       CASE WHEN EXISTS(SELECT 1 FROM pg_attribute a WHERE a.attrelid=c.oid AND a.attname='partition_no')
