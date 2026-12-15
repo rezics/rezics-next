@@ -357,10 +357,9 @@ async function globalPropertySlotViews(
   tx: CommandTransaction,
   groups: readonly PropertySlots[],
 ): Promise<PropertySlotViews[]> {
-  const display = await selectedSlotFactsBatch(
+  const display = await globalSlotViews(
     tx,
     groups.flatMap(({ subject, properties }) => properties.map((property) => ({ subject, property }))),
-    { kind: 'display' },
   );
   let index = 0;
   return groups.map(
@@ -563,6 +562,11 @@ export async function readListPagePacket<T extends import('pg').QueryResultRow>(
     seen.add(head.idx);
   }
   return { rows, prepared: { client: tx, slots, addresses, rows: marker.heads } };
+}
+
+/** Resolve explicit Global display addresses with the ordinary public selection and disclosure rules. */
+export async function globalSlotViews(tx: CommandTransaction, slots: readonly GlobalSlot[]): Promise<SlotView[]> {
+  return selectedSlotFactsBatch(tx, slots, { kind: 'display' });
 }
 
 /** Resolve addressed Global selections and their disclosure on the caller's single read snapshot. */

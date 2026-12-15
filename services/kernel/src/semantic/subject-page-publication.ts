@@ -123,7 +123,7 @@ export function createSubjectPagePublication({
               complete: !page.hasMore,
             });
           } else {
-            const readComponent = createSubjectPageComponentReader(tx, work.subject, routeKey);
+            const readComponents = createSubjectPageComponentReader(tx, work.subject, routeKey);
             const cp = { ...work.checkpoint };
             const components: (ComponentTransition & EvidenceTime)[] = [];
             const replayedChangeIds: string[] = [];
@@ -139,9 +139,13 @@ export function createSubjectPagePublication({
                 });
                 processed += page.changes.length;
                 remaining -= page.changes.length;
+                const measured = await readComponents(
+                  page.changes.flatMap(({ component }) => (component ? [{ component }] : [])),
+                );
+                let index = 0;
                 for (const change of page.changes) {
                   if (change.component) {
-                    const current = await readComponent(change.component);
+                    const current = measured[index++]!;
                     if (
                       change.time.effectiveAt &&
                       (!current.effectiveAt || Date.parse(change.time.effectiveAt) > Date.parse(current.effectiveAt))
@@ -171,7 +175,7 @@ export function createSubjectPagePublication({
               });
               processed += page.keys.length;
               remaining -= page.keys.length;
-              for (const key of page.keys) if (key.component.key) components.push(await readComponent(key.component));
+              components.push(...(await readComponents(page.keys.filter((key) => key.component.key))));
               cp.sourceKey = page.keys.at(-1)?.sourceKey ?? cp.sourceKey;
               if (!page.hasMore) {
                 cp.phase = phase === 'descriptive' ? 'relations' : phase === 'relations' ? 'evidence' : 'replay';

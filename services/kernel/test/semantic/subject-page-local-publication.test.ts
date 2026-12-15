@@ -632,6 +632,7 @@ test('a live native witness cannot expose a withdrawn imported label after a ter
     randomUUID(),
     bearer,
   );
+  const withdrawnAt = liveTime;
   // No relay or repair has run. The en head still depends on its original
   // support, even though the current fact and ja share a native edit.
   const visible = await store.readCurrent(subject);
@@ -663,6 +664,16 @@ test('a live native witness cannot expose a withdrawn imported label after a ter
     const withdrawn = await readSubjectPageLabel(client, subject, 'en', routeKey);
     expect(withdrawn?.state.shown).toBe(false);
     expect(withdrawn?.dependencies.map(({ kind }) => kind)).toEqual(['source-fence']);
+    // A takedown can precede the reverse edge. Charge its original time even
+    // when the repair has no delivery or prior generation to inherit.
+    const { createSubjectPageComponentReader } = await import('../../src/semantic/subject-page-publication-reader.ts');
+    const [observed] = await createSubjectPageComponentReader(
+      client,
+      subject,
+      routeKey,
+    )([{ component: { kind: 'label', key: 'en' } }]);
+    expect(observed).toMatchObject({ after: { shown: false }, evidence: 'known' });
+    expect(new Date(observed!.effectiveAt!).toISOString()).toBe(withdrawnAt);
     expect((await readSubjectPageLabel(client, subject, 'ja', routeKey))?.state.shown).toBe(true);
     // A missing or ambiguous revision cannot prove a native origin. Exercise
     // the actual recovery reader without committing damaged fixture state.

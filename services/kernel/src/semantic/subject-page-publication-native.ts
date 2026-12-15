@@ -4,7 +4,7 @@ import type { CommandEvent, CommandTransaction } from '../command/command.ts';
 import { routeOf } from '../route/route.ts';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-values.ts';
 import { isRelationProperty, type FactRow } from './item.ts';
-import { slotView } from './slots.ts';
+import { globalSlotViews, slotView } from './slots.ts';
 import { withPublicStatementReader } from './statement-disclosure.ts';
 import { loadRelatedIdentities } from './related-subject-read.ts';
 import { candidateSources, sourceTuple, fenceKey } from './fences.ts';
@@ -71,6 +71,49 @@ export async function subjectPageSlot(
     if (!original || original.visibility !== 'visible' || original.redirect) return new Map();
     const view = await slotView(tx, subject, property, GLOBAL_CONTEXT, {}, slot);
     return subjectPageFacts(tx, subject, view.facts, release, routeKey);
+  });
+}
+
+/** Resolve exactly the charged repair slots in a single command snapshot. */
+export async function readSubjectPageSlots(
+  tx: CommandTransaction,
+  subject: string,
+  slots: readonly { property: string; slot: string }[],
+  release: Release,
+  routeKey: Uint8Array,
+): Promise<PublicComponents[]> {
+  if (slots.length > 32) throw new RangeError('Native source budget exceeds 32');
+  const components: PublicComponents[] = slots.map(() => new Map());
+  if (!slots.length) return components;
+  return withPublicStatementReader(async () => {
+    const original = (await loadRelatedIdentities(tx, [subject])).get(subject);
+    if (!original || original.visibility !== 'visible' || original.redirect) return components;
+    const views = await globalSlotViews(
+      tx,
+      slots.map(({ property, slot }) => ({ subject, property, slot })),
+    );
+    // Share target and provenance lookups only while every candidate identifies
+    // one slot. An id that occurs in two slots must never borrow the other view.
+    const owners = new Map<string, number>();
+    const facts: FactRow[] = [];
+    const project = async () => {
+      if (!facts.length) return;
+      const found = await subjectPageFacts(tx, subject, facts, release, routeKey);
+      for (const [name, component] of found) components[owners.get(component.component.key)!]!.set(name, component);
+      owners.clear();
+      facts.length = 0;
+    };
+    for (const [index, view] of views.entries()) {
+      for (const fact of view.facts) {
+        const candidate = fact.statement_id;
+        if (!candidate) throw new Error('Unaddressed statement in a public slot');
+        if (facts.length === 512 || owners.has(candidate)) await project();
+        owners.set(candidate, index);
+        facts.push(fact);
+      }
+    }
+    await project();
+    return components;
   });
 }
 

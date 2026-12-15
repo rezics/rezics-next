@@ -36,7 +36,7 @@ import { globalReadEligibility, subjectReadEligibility } from './eligibility.ts'
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-values.ts';
 import { slotId, slotView } from './slots.ts';
 import { withPublicStatementReader } from './statement-disclosure.ts';
-import { readCandidateDisclosure } from './disclosure.ts';
+import { readCandidateDisclosure, readDisclosedCandidatePoint } from './disclosure.ts';
 import { candidateSources, fencedIds } from './fences.ts';
 import { loadRelatedIdentities } from './related-subject-read.ts';
 import { readSubjectPageLabels } from './subject-page-publication-labels.ts';
@@ -56,6 +56,7 @@ import lockPointStatement from './subject-page-publication-lock.sql';
 import publishPointStatement from './subject-page-publication-publish.sql';
 import insertChangeStatement from './subject-page-publication-change.sql';
 import installComponentStatement from './subject-page-publication-component.sql';
+import emptyRepair from './subject-page-publication-empty-repair.sql';
 import readDependenciesStatement from './subject-page-publication-dependencies.sql';
 import installDependencyStatement from './subject-page-publication-dependency.sql';
 import enqueueStatement from './subject-page-publication-enqueue.sql';
@@ -740,6 +741,40 @@ export async function enqueueSubjectPageRepair(
   });
 }
 
+/** Only a first absence has no predecessor, effective time or source version to preserve. */
+async function emptyRepairPositions(
+  tx: CommandTransaction,
+  subject: SubjectKey,
+  components: readonly (ComponentTransition & EvidenceTime)[],
+) {
+  const counts = new Map<string, number>();
+  for (const { component } of components) {
+    const key = encoded(component);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  const absences = components.flatMap((entry, idx) =>
+    counts.get(encoded(entry.component)) === 1 &&
+    !entry.before.shown &&
+    entry.before.digest === null &&
+    !entry.after.shown &&
+    entry.after.digest === null &&
+    entry.evidence === 'missing' &&
+    entry.effectiveAt === null &&
+    !entry.dependencies.length
+      ? [{ idx, kind: entry.component.kind, key: entry.component.key }]
+      : [],
+  );
+  if (!absences.length) return new Set<number>();
+  const rows = listed(
+    await emptyRepair.run(tx, {
+      route: subject.route,
+      subject_id: subject.id,
+      absences: jsonParameter(absences),
+    }),
+  );
+  return new Set(rows.map((row) => row.idx));
+}
+
 export async function commitSubjectPageRepairPage(
   tx: CommandTransaction,
   input: {
@@ -769,7 +804,11 @@ export async function commitSubjectPageRepairPage(
   if (!updated.length) return false;
   const point = (await lockPoint.run(tx, { route: input.subject.route, subject_id: input.subject.id }))[0]! as Point;
   let effectiveAt: string | null = null;
-  for (const component of input.components) {
+  // Charge every source key and advance the same checkpoint. An unseen
+  // absence without any dependency needs no materialized tombstone.
+  const empty = await emptyRepairPositions(tx, input.subject, input.components);
+  for (const [index, component] of input.components.entries()) {
+    if (empty.has(index)) continue;
     const installed = await installComponent.run(tx, {
       route: input.subject.route,
       subject_id: input.subject.id,
@@ -1309,21 +1348,24 @@ export function createSubjectPagePublicationStore({ pool, access, clock, routeKe
           const identities = witnesses(point.witnesses).slice(0, 8);
           for (const identity of identities) {
             if (routeOf(identity.key) !== subject.route) continue;
-            const located = await locateCandidate.run(client, {
-              route: subject.route,
-              subject_id: subject.id,
-              candidate_id: identity.key,
+            const disclosed = await readDisclosedCandidatePoint(client, {
+              subject: subject.id,
+              candidate: identity.key,
             });
+            if (!disclosed) continue;
+            const located =
+              disclosed.address ??
+              (await locateCandidate.run(client, {
+                route: subject.route,
+                subject_id: subject.id,
+                candidate_id: identity.key,
+              }));
             if (!located?.property) continue;
             const view = await slotView(client, subject.id, located.property, GLOBAL_CONTEXT, {}, located.slot_id);
             const fact = view.facts.find(
               (f) => f.statement_id === identity.key && (f.body as { rank?: string }).rank !== 'deprecated',
             );
-            if (
-              !fact ||
-              !(await readCandidateDisclosure(client, { subject: subject.id, candidate: identity.key }))?.disclosed
-            )
-              continue;
+            if (!fact) continue;
             const sources = await candidateSources(client, [
               { route: subject.route, subject_id: subject.id, candidate_id: identity.key },
             ]);

@@ -84,6 +84,15 @@ subject. D bounds relation/foreign witness attempts, independently of degree;
 each attempt has a fixed set of keyed selection/owner reads. No full-degree
 HTTP read, target-label traversal, historical scan or repair loop occurs in GET.
 
+A current disclosure read can supply a witness address from a unique proposal
+or a single compact assertion. Probe the two newest operations for the exact
+statement identity. The second operation rules out single-assertion reuse.
+The newest assertion is live in its own slot. A newest retraction eliminates
+only that slot, so test other slots with the ordinary newer-operation check.
+An ambiguous location still needs the independent live locator. Keep current
+Global selection, source and fence reads, target authorization and final
+disclosure in the original proof.
+
 Current public labels and repair use the active head’s original support
 transaction, including after correction or restoration. A transaction is not
 a revision key. Resolve at most three rows for the exact Subject transaction.
@@ -308,6 +317,25 @@ No scan runs in GET. Each phase consumes finite ordered input under quiescence;
 each source key advances even when invalid, private or missing evidence.
 Every repair page rechecks the original subject gate as well as its current
 component/owner keys; a rebuild request alone is not evidence of readability.
+
+Resolve each charged window on its own transaction snapshot. A unique
+proposal key supplies its slot address only for the native evidence window.
+Historical keys and replay use current locators. Read each distinct Global
+display slot in the window once, including all its operations in primary-key
+order. Partition owner work at repeated candidate identities and at 512
+input facts. Reapply the results to every charged occurrence in order.
+A label can lose its source before the reverse edge arrives. Read retained
+source-fence evidence for its original takedown time in the same repair.
+
+After the repair checkpoint succeeds and the publication point is locked,
+a first absence may have no state to install. Require one occurrence of the
+key, absent before and after values, no dependencies and no known time.
+Exclude any matching scalar or compact predecessor. Probe one primary-key
+prefix for forward memberships on the Subject, including tombstones. The
+presence of even one membership keeps the ordinary install path for this
+window. An eligible absence consumes its source key and checkpoint as usual,
+without creating a new tombstone or incrementing a fictitious source version.
+Real removals keep their state, time and source version.
 
 Readiness proves only that a finite projection pass completed, not current
 privacy. A witness found in a completed pass is rechecked now. If the cached
