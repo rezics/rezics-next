@@ -2,9 +2,7 @@ import { expect, spyOn } from 'bun:test';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
-import { migrate } from '../../../scripts/database.ts';
-import { dropTestDatabase } from '../../support/drop-test-database.ts';
-import { runCommand } from '../../../src/command/command.ts';
+import { noEffect, runCommand } from '../../../src/command/command.ts';
 import { bootstrapGovernance, PLATFORM_RESOURCE } from '../../../src/access/bootstrap-governance.ts';
 import {
   createAgentVerificationCommands,
@@ -28,65 +26,29 @@ import type {
   IdentityReceipt,
 } from '../../../src/semantic/identity-epoch-contract.ts';
 import { composeLibraryDomain, peekLibraryDomain } from '../../../src/composition/library.ts';
-import { digest, epochFixture, release, type EpochFixture } from './identity-epoch.ts';
+import { stepIdentityEpochAdmission } from '../../../src/semantic/identity-epoch-admission.ts';
+import { identityJobPartition } from '../../../src/semantic/identity-epoch-store.ts';
+import { digest, epochFixture, home, identityEpochDatabase, release, type EpochFixture } from './identity-epoch.ts';
 
 /** Own the database we perturb. Never fence, drop or stop a neighbour's resource. */
 export async function cutoverFixture() {
-  const source = process.env.DATABASE_URL;
-  if (!source) throw new Error('DATABASE_URL must name the migrated test database');
-  const admin = new pg.Pool({ connectionString: source, max: 1 });
-  const name = `identity_cutover_${process.pid}_${randomUUID().replaceAll('-', '')}`;
-  const url = new URL(source);
-  url.pathname = `/${name}`;
-  await admin.query(`CREATE DATABASE "${name}"`);
-  const ownedPools: pg.Pool[] = [];
+  const deployment = await identityEpochDatabase();
   try {
-    migrate(url.toString());
-    // epochFixture reads DATABASE_URL synchronously before its first await. Restore it immediately;
-    // only the returned real pools retain the owned URL. No owner result or readiness is substituted.
-    let pending: ReturnType<typeof epochFixture>;
-    const Pool = pg.Pool;
-    // The existing fixture allocates both real pools synchronously, but has no failure cleanup.
-    // Observe construction only while calling it; retain actual owned resources for rejection cleanup.
-    pg.Pool = new Proxy(Pool, {
-      construct(target, args, newTarget) {
-        const pool = Reflect.construct(target, args, newTarget) as pg.Pool;
-        if (args[0]?.connectionString === url.toString()) ownedPools.push(pool);
-        return pool;
-      },
-    });
-    process.env.DATABASE_URL = url.toString();
-    try {
-      pending = epochFixture();
-    } finally {
-      pg.Pool = Pool;
-      process.env.DATABASE_URL = source;
-    }
-    const fixture = await pending;
+    const fixture = await epochFixture(deployment.url, { pool: deployment.pool });
+    configureTestReceiptKeys(fixture.pool);
     return {
       ...fixture,
+      deployment,
       async close() {
         try {
           await fixture.close();
         } finally {
-          try {
-            await dropTestDatabase(admin, name);
-          } finally {
-            await admin.end();
-          }
+          await deployment.close();
         }
       },
     };
   } catch (error) {
-    const cleanup = await Promise.allSettled(ownedPools.map((pool) => pool.end()));
-    try {
-      await dropTestDatabase(admin, name);
-    } finally {
-      await admin.end();
-    }
-    const failures = cleanup.flatMap((result) => (result.status === 'rejected' ? [result.reason] : []));
-    if (failures.length)
-      throw new AggregateError([error, ...failures], 'Native epoch fixture setup and cleanup failed');
+    await deployment.close();
     throw error;
   }
 }
@@ -111,18 +73,42 @@ export async function ordinaryAdmission(f: EpochFixture, store: IdentityEpochSto
     kind: 'subject.merge',
     command: { actorAccountId: actor.accountId, kind: 'subject.merge', key, digest: digest(key) },
   };
+  async function authority() {
+    const current = await f.actor();
+    return {
+      basis: { actorAccountId: current.accountId, clientId: current.clientId, requestedBy: current.requestedBy },
+      authorization: await f.authorization('subject:merge'),
+    };
+  }
   return {
     receipt,
-    execute: async (next = intent) =>
-      runCommand(
-        f.pool,
-        {
-          partition: store.controlPartition,
-          basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
-          authorization: await f.authorization('subject:merge'),
-        },
-        (tx) => store.admit(tx, { intent: next, receipt }),
-      ),
+    async execute(next = intent) {
+      // The actor receipt and the first ordered group claim can have different homes.
+      // prepareAdmission commits their binding before returning the native job locator.
+      const job = await store.prepareAdmission(f.pool, await authority(), { intent: next, receipt });
+      const saved = await store.readJob(f.pool, job);
+      if (saved?.state === 'published' || saved?.state === 'pending') return { value: job };
+      expect(saved?.state).toBe('preparing');
+      for (let page = 0; page < 100; page++) {
+        const progress = await stepIdentityEpochAdmission(f.pool, job);
+        expect(progress.job).toEqual(job);
+        if (progress.state === 'pending') return { value: job };
+        expect(progress.state).toBe('preparing');
+      }
+      throw new Error('Native cutover preparation failed to acquire every ordered home');
+    },
+    async find(job: IdentityJobRef) {
+      const auth = await authority();
+      const binding = await store.bindReceipt(f.pool, auth, { intent, receipt });
+      expect(binding.partition).toBe(home(actor.accountId));
+      expect(binding.job).toEqual(job);
+      expect(binding.jobHome).toBe(identityJobPartition(job));
+      const found = await runCommand(f.pool, { ...auth, partition: binding.jobHome }, async (tx) =>
+        noEffect(await store.findJob(tx, receipt, binding)),
+      );
+      expect(found.value?.ref).toEqual(job);
+      return found.value;
+    },
   };
 }
 
@@ -178,19 +164,21 @@ export async function allChanges(f: EpochFixture, store: IdentityEpochStore, job
   throw new Error('Finite capped affected input failed to exhaust in 100 bounded pages');
 }
 
-/** Exact native owner perturbation on OUR database; this is a failure, never a readiness producer. */
+/** Live-copy lineage forbids deleting a registered owner. Exercise its real non-serving state instead. */
 export async function withoutOwner<T>(f: EpochFixture, partition: number, work: () => Promise<T>) {
-  const {
-    rows: [owner],
-  } = await f.admin.query('DELETE FROM core.partition WHERE partition_no=$1 RETURNING *', [partition]);
-  expect(owner).toBeDefined();
+  const moved = await f.admin.query(
+    "UPDATE core.partition SET write_state='moved',moved_to='cutover-test-node' WHERE partition_no=$1 AND write_state='active' AND moved_to IS NULL",
+    [partition],
+  );
+  expect(moved.rowCount).toBe(1);
   try {
     return await work();
   } finally {
-    await f.admin.query(
-      'INSERT INTO core.partition SELECT * FROM jsonb_populate_record(NULL::core.partition,$1::jsonb)',
-      [JSON.stringify(owner)],
+    const restored = await f.admin.query(
+      "UPDATE core.partition SET write_state='active',moved_to=NULL WHERE partition_no=$1 AND write_state='moved' AND moved_to='cutover-test-node'",
+      [partition],
     );
+    expect(restored.rowCount).toBe(1);
   }
 }
 
@@ -210,7 +198,6 @@ export async function afterSourceRelease<T>(
   let held = 0;
   const reached = Promise.withResolvers<void>();
   const proceed = Promise.withResolvers<void>();
-  const statements: string[] = [];
   const wrapped = new Map<pg.PoolClient, pg.PoolClient['query']>();
   const acquire = (client: pg.PoolClient) => {
     if (!context.getStore()) return;
@@ -223,7 +210,6 @@ export async function afterSourceRelease<T>(
         if (context.getStore()) {
           const input = args[0];
           const sql = typeof input === 'string' ? input : ((input as { text?: string })?.text ?? '');
-          statements.push(sql);
           if (/identity_epoch_mapping/i.test(sql)) sourceObserved = true;
         }
         return Reflect.apply(target, self, args);
@@ -265,7 +251,6 @@ export async function afterSourceRelease<T>(
     await between();
     proceed.resolve();
     const value = await result;
-    console.info('native released mapping SQL', JSON.stringify(statements));
     return value;
   } finally {
     proceed.resolve();
@@ -278,9 +263,14 @@ export async function afterSourceRelease<T>(
 }
 
 /** Real Access request, decision and pending command; no caller-created verification receipt. */
-export async function approvedVerification(f: EpochFixture, catalogue: string, options?: { registerActors: boolean }) {
+export async function approvedVerification(
+  f: EpochFixture,
+  catalogue: string,
+  options?: { registerActors: boolean; ownBook?: boolean },
+) {
   const accounts = { person: newId(0x9c10), staff: newId(0x9c20) };
   const actions = ['account:update', 'account:verify_agent'];
+  if (options?.ownBook) actions.push('subject:create');
   if (options?.registerActors) {
     const registrar = createIdentityRegistrar(f.pool, Buffer.from(workerTestEnv().KERNEL_ROUTE_KEY!, 'base64url'));
     await registrar.registerActor('reviewedperson', accounts.person);
@@ -315,7 +305,7 @@ export async function approvedVerification(f: EpochFixture, catalogue: string, o
   if (!saved?.decisionReceiptId) throw new Error('Actual Access decision did not retain its native receipt');
   const workflow = { ...saved, receiptId: saved.decisionReceiptId };
   await recordPendingAgentVerification(f.pool, workflow, clock);
-  return { account: accounts.person, workflow, commands, context, clock };
+  return { account: accounts.person, workflow, commands, context, clock, access, real };
 }
 
 /** Move the persisted control owner halfway through the receipt read, before either direction can publish. */
@@ -479,28 +469,36 @@ export async function libraryCutoverInput(f: EpochFixture, originals: readonly s
  * If work ends before the requested native statement, fail at that actual boundary and never await a fake gate.
  */
 export async function duringNativeSQL<T>(
-  f: EpochFixture,
+  f: Pick<EpochFixture, 'pool'>,
   pattern: RegExp,
   operation: () => Promise<T>,
   between: () => Promise<void>,
+  scope?: { worker?: boolean; values?: (values: unknown[]) => boolean },
 ): Promise<T> {
   const { AsyncLocalStorage } = await import('node:async_hooks');
   const context = new AsyncLocalStorage<boolean>();
+  // DBOS executes registered steps in its own async context on the dedicated worker pool.
+  const matches = () => scope?.worker || context.getStore();
   const reached = Promise.withResolvers<void>();
   const proceed = Promise.withResolvers<void>();
   const wrapped = new Map<pg.PoolClient, pg.PoolClient['query']>();
   let paused = false;
   const acquire = (client: pg.PoolClient) => {
-    if (!context.getStore() || wrapped.has(client)) return;
+    if (!matches() || wrapped.has(client)) return;
     const query = client.query;
     wrapped.set(client, query);
     client.query = new Proxy(query, {
       apply(target, self, args: unknown[]) {
         const input = args[0];
         const sql = typeof input === 'string' ? input : ((input as { text?: string })?.text ?? '');
-        if (context.getStore() && !paused && pattern.test(sql)) {
+        const values = args[1] ?? (input as { values?: unknown[] })?.values;
+        if (
+          matches() &&
+          !paused &&
+          pattern.test(sql) &&
+          (!scope?.values || scope.values(Array.isArray(values) ? values : []))
+        ) {
           paused = true;
-          console.info('native cutover interruption', sql);
           reached.resolve();
           return proceed.promise.then(() => Reflect.apply(target, self, args));
         }
@@ -557,7 +555,6 @@ export async function observeCutoverSQL<T>(f: EpochFixture, operation: () => Pro
   try {
     return { value: await context.run(true, operation), queries };
   } finally {
-    console.info('native cutover SQL observations', JSON.stringify(queries));
     f.pool.off('acquire', acquire);
     for (const [client, query] of wrapped) client.query = query;
   }
@@ -582,7 +579,6 @@ export async function interruptNativeStatement<T>(f: EpochFixture, pattern: RegE
         const sql = typeof input === 'string' ? input : ((input as { text?: string })?.text ?? '');
         if (context.getStore() && !reached && pattern.test(sql)) {
           reached = true;
-          console.info('native cutover delivery failure', sql);
           return Promise.reject(fault);
         }
         return Reflect.apply(target, self, args);
