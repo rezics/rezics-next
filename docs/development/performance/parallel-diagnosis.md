@@ -255,3 +255,69 @@ claiming a benefit. A busy relay, an idle lane with no choice, work admitted
 later and multiple nearby arrivals can all leave residual conflicts.
 Compare failed-attempt occupancy, completed writes, useful mix and both
 publication clocks. A change limited to the error location fails this test.
+
+### The dispatcher separated writers. Most conflicts remained.
+
+On A, repeat the 65 and 105 writes/s offers followed by 360, 600 and
+1,000 mixed starts/s, 60 seconds each. Keep two listeners, 240 writers,
+eight ordinary sessions, four Search and four write sessions, 18 worker
+sessions including seven for relations, 256 MiB of shared buffers and
+the listener observer. Neither run enabled statement profiling. Each
+began on a fresh database and carried its own history across arms.
+WakeA used FIFO. HomeA added the preference and decision counters.
+
+Across the last offer, [1,078 heads](models/admission_placement.csv)
+were close to an active writer. The selected job was distant on 804 of
+those occasions. This is a comparison at each dispatch decision. Choosing
+the head could itself change every subsequent decision. Of 274 nearby
+starts returning 201, 100 needed retries. Of 2,727 distant successes,
+512 did. The groups had different loads, times and waiting histories.
+The second group incurred 780 of 967 conflicts. Even total elimination
+of collisions among the remaining nearby starts would leave most of the
+observed work unexplained.
+
+The [listener accounts](models/listener_service.csv) include probes and
+complete requests that began in the interval. For a run with N responses
+of 201, let H be all writer checkout milliseconds divided by N. Split H
+into the mean for unretried successes, the fraction retried times their
+excess over that mean, and all other checkouts divided by N. The excess
+is a difference between cohorts. It includes their differing work and
+queue conditions. Slot precision can leave about 0.002 ms of rounding.
+For occupied slots U the rate satisfies `r = 1000 U / H`. Split a change
+in r symmetrically between ΔU at the mean reciprocal cost and the
+change in reciprocal cost at the mean occupancy. Each cost component
+receives `−1000 × mean(U) × Δcomponent / (H₀ × H₁)`.
+
+| 1,000/s mixed offer | HTTP 201/s | U | Clean ms | Retry excess ms | Other ms | H |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| WakeA | 42.85 | 3.12 | 54.86 | 14.14 | 3.83 | 72.82 |
+| HomeA | 50.02 | 3.17 | 48.47 | 12.17 | 2.82 | 63.46 |
+
+The [symmetric decomposition](models/writer_rate.csv) assigns +0.79/s
+to occupancy, +4.35/s to the clean mean, +1.34/s to the retry excess and
++0.69/s to the other work. Counts of conflicts per 201 fell only from
+0.330 to 0.322. Even at 360/s, where the preference skipped nobody,
+the clean mean fell from 40.28 to 30.74 ms. At 65 writes/s the listener
+lost 9.67 responses/s. A smaller clean mean alone cannot establish the
+effect of the dispatcher. Reproduce with
+`python3 -B models/writer_rate.py wakeA=homeA`.
+
+The [issuer](models/window_service.csv) recorded 722.62 timely Detail,
+141.08 complete Search journeys and 49.67 Create/s. There were 5,153
+failures, 45 late, no missed starts and no wrong successes. Both physical
+indexes covered 3,002 of 3,002 durable originals within 2.117 seconds,
+including 2,980 timely acknowledgements. Proportional capacity was
+496.67/s. The [rank roster](models/handoff_cost.csv) charged 16,477
+reuse checks and 2,326 singleton checks. Summing one over each observed
+group size gave 7,060.75 groups versus 7,061 measured warm payments.
+The model assuming constant service predicted only 6,140. A group can
+span the edge of the offer.
+
+At 63.46 ms per success, even six fully occupied write sessions would
+give only 94.55/s. At the clean price alone, 100/s still needs 4.85
+sessions. Transfer two ordinary sessions to writes while retaining all
+four Search sessions. Test whether occupied time rises, how often the
+dispatcher actually grants the third writer per listener and what each
+new attempt costs. Measure full queues at the decision itself. Waiting
+until an exception reaches the observer can attribute a later vacancy to
+an earlier refusal.

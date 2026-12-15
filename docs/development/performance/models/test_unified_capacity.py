@@ -21,6 +21,7 @@ import repair_routing
 import scheduled_service
 import shared_demand
 import window_service
+import writer_rate
 from book_schedule import recurring_peaks, replay
 from single_a_demand import COUNTERS, reduce_arm
 from unified_capacity import (
@@ -80,6 +81,21 @@ class TestDemand(unittest.TestCase):
         self.assertEqual((result[1]['pairs'], result[1]['observed']), (1, 0))
         with self.assertRaises(ValueError):
             birth_overlap.read(['Birth overlap ' + json.dumps(dict(observed, placement='near', gap=1000))])
+
+    def test_lower_retry_share_can_hide_slower_clean_service_and_failed_work(self):
+        a = dict(seconds=1, listener=1, created=20, clean=10, retried=10, visits=30,
+                 clean_ms=30, retried_ms=70, data_slots=1.1)
+        b = dict(a, clean=18, retried=2, clean_ms=50, retried_ms=80, data_slots=1.2)
+        before, after = writer_rate.measure([a]), writer_rate.measure([b])
+        self.assertEqual(before['other'], 5)
+        delta = writer_rate.changes(before, after)
+        self.assertAlmostEqual(sum(delta.values()), 0)
+        self.assertGreater(delta['retry'], 0)
+        self.assertLess(delta['clean'], 0)
+        self.assertLess(delta['other'], 0)
+        for bad in [dict(clean=11), dict(data_slots=.1), dict(clean_ms=math.nan)]:
+            with self.assertRaises(ValueError):
+                writer_rate.measure([dict(a, **bad)])
 
     def test_only_the_failing_admission_can_attribute_full_waiting_room(self):
         from listener_overlap import Visit
