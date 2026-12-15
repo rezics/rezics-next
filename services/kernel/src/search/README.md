@@ -1426,11 +1426,10 @@ the size bound. Freeze before sending. A request arriving during transport,
 including a post-bulk check, requires another read. Every writer compares
 the returned UUID and alias with its own admission before proceeding.
 
-On Discovery, up to four ready distinct homes may share the first part of the
-existing 100 ms refresh interval. Reserve the final 50 ms for physical work.
-Outside this interval keep the immediate ready turn. The leader releases its
-relay grant during the timed gather, seals the roster and resumes before
-any physical custody or intent. Every item retains its own winner check.
+On Discovery, up to eight ready distinct homes can share a dispatch.
+The [dispatch window](discovery-book-dispatch.ts) starts immediately from idle.
+While busy it seals at capacity or 50 ms after the last group sealed.
+The 100 ms refresh clock is independent. Every item retains its own winner check.
 
 Dispatch compares the writer token, transaction and admission cut, then retains the
 original external version and document digest. Settlement revalidates the compact
@@ -3141,20 +3140,49 @@ The writer checks the copy high water and retains the exact pending intent in on
 that custody. A refused statement returns the existing position, revision and deletion or settlement state
 for the normal replay decision. A settled replay still needs the identical visible winner.
 
-An ordinary scheduled Book birth can share a native dispatch with up to three other ready homes of
-that relay. Intake nominates a home. It can join only after source, listing and sort preparation finish
-and the single validated Book write fits in 64 KiB. The first ready home funds dispatch on the next
-immediate turn. Late or skipped nominees cannot hold it open. A repeat of the same home or a fifth write
-needs a separate dispatch. Lone nominees take ordinary custody. Peers can return a grant while waiting
-and must reacquire it before acting on their own result.
+The scheduled relay can nominate one original Book per home for a common physical dispatch.
+A maintenance position in the same captured batch does not require another Book. A second
+changed Subject, credit fanout, another owner, repair or a separate generation uses its own
+ordinary work. Each projection checks the scheduled pool, the dispatch owner and the nominated
+home. The single indexed Book must match the original ID. Only finished Source, listing, sort
+and analysis work can enter the dispatch. A skipped nominee never holds a place.
 
-The writer still takes every participating home lock before shared generation custody. A failed group
-try-lock releases the homes before individual admission. A valid partial reply settles only the exact
-confirmed winners after refresh and readback. An ambiguous reply leaves the original attempts and
-checkpoints pending. [Interruption and recovery](../../test/search/discovery-bulk-interruption.test.ts)
+The first ready Book on an idle relay starts the dispatch on the next immediate turn. Under
+continuous load, collect until 50 ms after the previous group sealed. Close early at eight
+distinct homes or 256 KiB of serialized bulk records, including alias metadata and newlines.
+A repeated home or a record that would overflow starts another group. A single record above
+64 KiB keeps ordinary admission. Even a lone eligible Book can use the first-intent statement.
+During a timed gather the leader and its peers return their active grants and keep their ordinary
+home admissions. The leader must resume before acquiring any PostgreSQL session or writer
+custody. Peers also resume before acting on their results. Only the subsequent visibility wait
+can borrow the existing additional home budget. A sealed group survives delayed readmission.
+
+The writer tries the exact home locks before taking shared generation custody. An unavailable
+home retains independent admission and contributes no intent or write to the group. A failed
+generation try-lock releases all acquired homes. One serving copy, a matching alias and an
+unchanged UUID and incarnation are required. A competing prior copy still needs its own
+high-water and replay proof. Each member retains its own attempt. A valid partial reply
+settles only confirmed winners after refresh and readback. An ambiguous reply leaves the
+original attempts and checkpoints pending. [Interruption and recovery](../../test/search/discovery-bulk-interruption.test.ts)
 exercise replacement replay with both Books live and with a withdrawal between apply and recovery.
 
-Two paired B diagnostics used the scheduled Discovery relay over four bursts of eight durable Books on
+The [scheduled dispatch case](../../test/search/discovery-book-birth-dispatch.test.ts) holds
+one of three home locks. The other two dispatch together, including a home whose birth is
+followed by a writer notice. The held home gets an independent send after release. All three
+must prove their exact checkpoints and visible versions.
+
+The same case then drains 32 durable Books on distinct homes through the real scheduled relay
+with eight transport and eight parked visibility admissions. The Books include a shared
+keyword, a word count of 100,000 and distinct English titles. B run `mxnye8q9-db37367a`
+sent groups of 8, 4, 4, 4, 3, 5, 3 and 1, or 0.25 bulk requests per Book. Six explicit
+refreshes and 439 metered SQL submissions included 16 intent statements counting individual
+fallbacks and six settlement statements. Each physical version, sequence and primary term
+matched the retained allocation and receipt. The test also checked the analyzed term evidence
+and original checkpoint in the same epoch. The fixed backlog starts from committed originals.
+A live mixed offer must separately count eligibility, dispatch widths, time to both checkpoints,
+and pending work after the offer stops.
+
+Earlier four-home B diagnostics used the scheduled Discovery relay over four bursts of eight durable Books on
 distinct homes per arm after warmup. Both arms had 32 eligible originals and all 32 preserved intent,
 bulk, settlement and checkpoint order, with matching physical IDs and versions. The first candidate
 always entered the collector. The reversed comparison included the lone nominee bypass. The reference
