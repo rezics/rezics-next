@@ -862,7 +862,7 @@ every physical original separately.
 | 4 | 778.10 / 149.63 / 70.85 | 0 / 3,050 / 35 | 4,264 / 4,264 | 73.43 | 2.53% |
 
 [Images](models/creation_cycles.csv) fell sharply. Between mixed offers 2
-and 3 an additional 64.10 KiB of image data per birth corresponded to just
+and 3 an additional 63.99 KiB of image data per birth corresponded to just
 0.53 ms more [held time](models/writer_admission.csv). The last offer
 had few image bytes and the highest permit cost. In the creation-only arm
 the [listener CPU](models/creation_coupling.csv) also fell to 6.76 ms per
