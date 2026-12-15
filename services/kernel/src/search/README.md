@@ -1580,8 +1580,10 @@ Book writes. Each home commits its own dispatch before joining the
 [window](subject-birth-window.ts). One alias, distinct homes and distinct IDs are
 required. Seal at 32 items, each at most 64 KiB including bulk metadata and newlines.
 The first page goes on the next event loop turn. A waiting page leaves on the
-preceding response, on reaching capacity, on a conflict or after 100 ms, whichever
-comes first. The default scheduler allows 32 homes parked for visibility. Active
+preceding response, on reaching capacity, on a conflict or two allocation intervals
+(48 ms) after the previous launch, whichever comes first. A page opened after that
+deadline goes on the next turn. Each group still waits for its own refresh reply
+and checks its own allocation. The default scheduler allows 32 homes parked for visibility. Active
 SQL grants remain bounded separately.
 
 For a dispatched initial Book, a positive bulk result and the subsequent

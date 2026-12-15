@@ -44,3 +44,16 @@ slotSplitA,2,S,391,353,semantic,outbound_link_source_rows,page,338,7,7,2
 slotSplitA,3,S,393,371,semantic,outbound_link_identity,page,24,0,0,1
 slotSplitA,3,S,393,371,semantic,outbound_link_source_rows,page,330,2,2,2
 slotSplitA,4,S,390,355,semantic,outbound_link_source_rows,page,343,5,5,2
+cadenceSB,0,S,432,192,semantic,outbound_link_erasure_key,page,2,0,0,1
+cadenceSB,0,S,432,192,semantic,outbound_link_maintenance,page,1,0,0,1
+cadenceSB,0,S,432,192,semantic,outbound_link_source_rows,page,39,0,0,1
+cadenceSB,1,S,406,375,semantic,outbound_link_source_rows,page,359,6,6,2
+cadenceSB,2,S,406,372,semantic,outbound_link_source_rows,page,373,3,3,2
+cadenceSB,3,S,407,380,semantic,outbound_link_source_rows,page,360,2,2,2
+cadenceSB,4,S,406,393,semantic,outbound_link_source_rows,page,370,4,4,2
+cadencePA,0,P,423,165,semantic,outbound_link_erasure_key,page,27,6,6,2
+cadencePA,0,P,423,165,semantic,outbound_link_maintenance,page,26,1,1,2
+cadencePA,1,P,375,348,semantic,outbound_link_source_rows,page,337,11,17,3
+cadencePA,2,P,373,348,semantic,outbound_link_source_rows,page,345,9,9,2
+cadencePA,3,P,377,348,semantic,outbound_link_source_rows,page,335,3,3,2
+cadencePA,4,P,379,349,semantic,outbound_link_source_rows,page,345,5,5,2

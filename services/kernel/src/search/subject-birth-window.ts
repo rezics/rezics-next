@@ -6,6 +6,7 @@ import { submitSubjectRelay } from './subject-relay-recovery.ts';
 // still bounds the total parked homes, including a transport already sent.
 export const SUBJECT_BIRTH_WINDOW = 32;
 const maxBytes = 64 * 1024;
+const allocationIntervalMs = 24;
 type Submission = Awaited<ReturnType<typeof submitSubjectRelay>>;
 type Entry = {
   action: Extract<IndexAction, { op: 'index' }>;
@@ -31,7 +32,7 @@ export function createSubjectAllocationReader<T>(observe: () => Promise<T>) {
     waiting = [];
     if (timer) clearTimeout(timer);
     timer = undefined;
-    nextStart = performance.now() + 24;
+    nextStart = performance.now() + allocationIntervalMs;
     try {
       const observation = await observe();
       for (const member of page) member.resolve(observation);
@@ -56,12 +57,13 @@ export function createSubjectAllocationReader<T>(observe: () => Promise<T>) {
 
 /** All entries have already committed their own native dispatch. Never put
  * a retry, a recovery readback or an unresolved pre-dispatch owner here.
- * The first page leaves immediately. A second collects behind the actual
- * visibility wait and seals at its reply, at capacity or after one interval.
+ * A later page can reach the same engine refresh as an earlier one. Bound
+ * gathering from the previous launch, even if its reply is still pending.
  */
 export function createSubjectBirthWindow(search: OpenSearch, index: string) {
   let open: Page | undefined;
   let submitted = 0;
+  let gatherUntil = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   async function send(page: Page) {
@@ -71,6 +73,7 @@ export function createSubjectBirthWindow(search: OpenSearch, index: string) {
     timer = undefined;
     const entries = [...page.members.values()];
     submitted++;
+    gatherUntil = performance.now() + 2 * allocationIntervalMs;
     try {
       const result = await submitSubjectRelay(
         search,
@@ -115,7 +118,8 @@ export function createSubjectBirthWindow(search: OpenSearch, index: string) {
     page.ids.add(action.id);
     if (page.members.size === SUBJECT_BIRTH_WINDOW) void send(page);
     else if (page.members.size === 1) {
-      if (submitted) timer = setTimeout(() => void send(page), 100);
+      const delay = Math.ceil(gatherUntil - performance.now());
+      if (submitted && delay > 0) timer = setTimeout(() => void send(page), delay);
       else setImmediate(() => void send(page));
     }
     return outcome.promise;

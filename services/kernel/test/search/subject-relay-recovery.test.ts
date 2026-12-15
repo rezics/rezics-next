@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, spyOn, test } from 'bun:test';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import type { SubjectDocument } from '../../src/search/document.ts';
@@ -357,36 +357,47 @@ test('an ordered item conflict keeps only the failed owner pending, while a swap
   }
 });
 
-test('a lost response never strands the next visibility window or borrows its acknowledgement', async () => {
-  const first = Promise.withResolvers<unknown>();
-  const began = Promise.withResolvers<void>();
-  const calls: number[] = [];
-  const send = createSubjectBirthWindow(
-    {
-      ...transport([]),
-      async bulk<T>(lines: readonly unknown[]) {
-        calls.push(lines.length);
-        if (calls.length === 1) {
-          began.resolve();
-          return (await first.promise) as T;
-        }
-        return {
-          errors: false,
-          items: [{ index: { ...confirmed, _id: 'second' } }, { index: { ...confirmed, _id: 'third' } }],
-        } as T;
+test.each(['before', 'after'])(
+  'a lost reply %s the next Subject group closes cannot borrow its receipt',
+  async (loss) => {
+    const first = Promise.withResolvers<unknown>();
+    const began = Promise.withResolvers<void>();
+    const calls: number[] = [];
+    const send = createSubjectBirthWindow(
+      {
+        ...transport([]),
+        async bulk<T>(lines: readonly unknown[]) {
+          calls.push(lines.length);
+          if (calls.length === 1) {
+            began.resolve();
+            return (await first.promise) as T;
+          }
+          return {
+            errors: false,
+            items: [{ index: { ...confirmed, _id: 'second' } }, { index: { ...confirmed, _id: 'third' } }],
+          } as T;
+        },
       },
-    },
-    index,
-  );
-  const lost = send(1, writeAlias, book('first'));
-  await began.promise;
-  const live = Promise.all([send(2, writeAlias, book('second')), send(3, writeAlias, book('third'))]);
-  expect(calls).toEqual([2]);
-  first.reject(new Error('lost'));
-  await expect(lost).rejects.toThrow('lost');
-  expect((await live).map((r) => r.items.length)).toEqual([1, 1]);
-  expect(calls).toEqual([2, 4]);
-});
+      index,
+    );
+    const lost = send(1, writeAlias, book('first'));
+    await began.promise;
+    const timers = spyOn(globalThis, 'setTimeout');
+    const live = Promise.all([send(2, writeAlias, book('second')), send(3, writeAlias, book('third'))]);
+    const delay = timers.mock.calls[0]?.[1] ?? 0;
+    timers.mockRestore();
+    try {
+      expect(calls).toEqual([2]);
+      expect(delay).toBeLessThanOrEqual(48);
+      if (loss === 'after') await live;
+    } finally {
+      first.reject(new Error('lost'));
+      await expect(lost).rejects.toThrow('lost');
+    }
+    expect((await live).map((r) => JSON.parse(r.items[0]!).bulk.items[0].index._id)).toEqual(['second', 'third']);
+    expect(calls).toEqual([2, 4]);
+  },
+);
 
 test('ordinary Subject transport keeps exact proof after the accepted bulk loses its response', async () => {
   const initial = { ...action, document: { ...action.document, names: ['Original Book'] } };

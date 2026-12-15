@@ -139,3 +139,50 @@ python3 -B publication_windows.py slotSplitA="$E/slotSplitA/data"
 python3 -B writer_admission.py --phases slotSplitA="$E/slotSplitA/data"
 python3 -B session_states.py slotSplitA="$E/slotSplitA/data"
 ```
+
+## When to release the next Subject page
+
+The first member waiting behind an outstanding transport previously armed
+a 100 ms timer. A response, duplicate home, repeated document, full page
+or alias change could seal the page earlier. This makes the next transport
+likely to miss a refresh that the outstanding one will reach. Try two
+24 ms allocation intervals from the previous launch instead. An expired
+interval introduces no new timer. Preserve the early releases, original
+allocation checks, independent item receipts and post-reply verification.
+
+Repeat the [same offer](#separating-two-constraints) with a disposable
+clock switch on the two serving isolates. A uses P at `aa5cc0380ae83`
+and B uses S at `99796346e2ad7`. Both acknowledge the schedule before
+the offer. Warm up with the original timer, then reverse the order of
+the two clocks across hosts. Compare schedules **within** each series.
+The [transport samples](models/publication_windows.csv) straddle a
+one-second observation boundary. They are not the exact set used for
+[deadline scoring](models/window_service.csv).
+
+| Arm | Clock | Subject sends × members | Mean dwell / send, ms per member | Detail / Search / Create per second | Failed / late | Both by 15 s / born | Last upper bound, s |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| cadenceSB S1 | launch | 1,180 × 5.10 | 22.15 / 90.39 | 776.88 / 150.40 / 100.03 | 1,339 / 22 | 6,014 / 6,014 | 2.084 |
+| S2 | member | 594 × 10.19 | 52.63 / 118.37 | 782.48 / 150.53 / 100.75 | 952 / 22 | 6,057 / 6,057 | 14.033 |
+| S3 | member | 567 × 10.25 | 52.72 / 118.20 | 783.28 / 153.10 / 96.67 | 997 / 20 | 5,811 / 5,811 | 13.637 |
+| S4 | launch | 1,160 × 4.79 | 23.32 / 83.08 | 785.30 / 155.45 / 92.42 | 975 / 35 | 5,559 / 5,559 | 2.080 |
+| cadencePA P1 | member | 541 × 6.18 | 57.01 / 127.64 | 743.65 / 119.58 / 55.50 | 7,822 / 54 | 3,346 / 3,346 | 3.086 |
+| P2 | launch | 956 × 3.25 | 22.84 / 97.18 | 762.43 / 137.83 / 51.60 | 5,808 / 80 | 3,110 / 3,110 | 2.116 |
+| P3 | launch | 978 × 3.31 | 22.29 / 96.18 | 764.22 / 137.15 / 53.68 | 5,657 / 40 | 3,235 / 3,235 | 2.155 |
+| P4 | member | 522 × 6.14 | 55.11 / 124.68 | 767.13 / 136.78 / 53.17 | 5,503 / 72 | 3,206 / 3,206 | 2.176 |
+
+Keep the launch clock to protect publication slack. On B the observed
+[ordinary Subject occupancy](models/serving_limits.csv) drops from
+151–155 to 93–100 ms per original. Fourteen ordinary homes can support
+100/s at 140 ms each. The earlier release approximately doubles requests
+and increases total time with a transport outstanding, even while
+reducing the time each member spends waiting. This is a deliberate
+trade for earlier independent verification. Neither machine showed
+a consistent increase in creation rate. On A the main worker needed
+14.92–16.25 ms per original running or waiting to run through drain.
+A single thread cannot sustain 100/s at that price. P4 also confirms
+that a short deadline tail can occur with the previous timer at low input.
+
+Every offer drained with no dropped arrivals or wrong results. Both
+managed checks failed. Unretried foreground work on A alone cost
+66.6–72.0 ms at four permits. Even a free publisher at unchanged
+[foreground prices](models/writer_admission.csv) would be insufficient.
