@@ -5,8 +5,8 @@ import { timelyOriginals, visibleBooks } from './book-publication-observer.mjs';
 const id = '019a1b2c-3d4e-7f00-8a00-ed170e000193';
 const index = 'test-index-1';
 const batch = [
-  { subjectId: id, partitionNo: 127, position: '13' },
-  { subjectId: '019a1b2c-3d4e-7f00-8a00-ed170e000194', partitionNo: 127, position: '14' },
+  { subjectId: id, partitionNo: 127, position: '13', subjectVersion: '13' },
+  { subjectId: '019a1b2c-3d4e-7f00-8a00-ed170e000194', partitionNo: 127, position: '14', subjectVersion: '14' },
 ];
 const hit = {
   _index: index,
@@ -68,6 +68,20 @@ test('a physical page covers only the originals actually visible in that family'
           response({ ...discovery, _source: { ...discovery._source, ...patch } }),
         ),
       /identity/,
+    );
+});
+
+test('a different valid Subject version remains pending until its own receipt matches', () => {
+  const next = { ...hit, _version: 14 };
+  const changed = [{ ...batch[0], subjectVersion: '14' }];
+  assert.deepEqual(visibleBooks('subject', index, batch, response(next)), new Set());
+  assert.deepEqual(visibleBooks('subject', index, changed, response(hit)), new Set());
+  assert.deepEqual(visibleBooks('subject', index, changed, response(next)), new Set([id]));
+  assert.throws(() => visibleBooks('subject', index, batch, response(next, next)), /identity/);
+  for (const subjectVersion of [undefined, null, '12', '013', 'wrong'])
+    assert.throws(
+      () => visibleBooks('subject', index, [{ ...batch[0], subjectVersion }], response(hit)),
+      /settlement version/,
     );
 });
 

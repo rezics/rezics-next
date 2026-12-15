@@ -1389,6 +1389,99 @@ $$;
 
 
 --
+-- Name: finish_subject_birth(integer, integer, bigint, uuid, jsonb, boolean); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.finish_subject_birth(home_no integer, home_epoch integer, home_position bigint, attempt_id uuid, payload jsonb, observe boolean) RETURNS void
+    LANGUAGE plpgsql
+    AS $_$
+DECLARE
+  target text := payload->>'target';
+  original uuid := (payload->>'original')::uuid;
+  token uuid := (payload->>'token')::uuid;
+  allocation text := payload->>'incarnation';
+  source_at bigint := (payload->>'sourcePosition')::bigint;
+  enrolled_at bigint := (payload->>'writerPosition')::bigint;
+  enrolled_by uuid := (payload->>'writerTransaction')::uuid;
+  intent text := payload->>'intent';
+  ack text := payload->>'receipt';
+  item jsonb := ack::jsonb;
+  revision xid8;
+BEGIN
+  -- The caller validates the complete native response and the exact
+  -- retained item again. Require its bytes and the original digest in
+  -- both ordered transitions; a sibling's acknowledgement cannot settle this row.
+  IF ((payload->>'writerEpoch')::integer=home_epoch AND enrolled_at<=source_at AND (source_at<home_position OR (observe AND source_at=home_position))
+      AND intent ~ '^[1-9][0-9]{0,15}:[0-9a-f]{64}$' AND split_part(intent,':',1)=source_at::text
+      AND item->>'op'='index' AND item->>'version'=source_at::text
+      AND item#>>'{bulk,items,0,index,_id}'=original::text
+      AND item#>>'{bulk,items,0,index,_index}'=target
+      AND item#>>'{bulk,items,0,index,_version}'=source_at::text
+      AND payload#>>'{rank,subjectType}'='schema:Book') IS NOT TRUE THEN
+    RAISE EXCEPTION 'Invalid initial Book settlement' USING ERRCODE='PBR01';
+  END IF;
+  IF observe THEN
+    revision := search.subject_birth_observation(home_no,home_epoch,home_position,payload);
+    PERFORM search.subject_birth_publication_lock(target);
+    IF EXISTS (SELECT FROM search.identity_writer_gate
+               WHERE partition_no=0 AND physical_target=target AND publication_fence IS NOT NULL) THEN
+      RAISE EXCEPTION 'Subject publication fenced before confirmation' USING ERRCODE='PBR01';
+    END IF;
+  END IF;
+  PERFORM 1 FROM search.identity_writer_gate g
+    WHERE (g.partition_no,g.physical_target,g.consumer,g.incarnation,g.owner_epoch,g.write_alias)=
+          (home_no,target,payload->>'consumer',allocation,home_epoch,payload->>'alias')
+      AND (NOT observe OR g.closed_token IS NULL)
+    FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Subject writer gate changed before settlement' USING ERRCODE='PBR01';
+  END IF;
+  -- A concurrent claim of this very same request cannot invalidate
+  -- its original exact positive acknowledgement.
+  UPDATE search.identity_writer w SET relay_receipt=ack,relay_rejected_action=NULL
+    WHERE (w.partition_no,w.physical_target,w.original_id,w.incarnation,w.owner_epoch)=
+          (home_no,target,original,allocation,home_epoch)
+      AND (w.writer_token,w.writer_transaction_id,w.writer_position)=(token,enrolled_by,enrolled_at)
+      AND (NOT observe OR (
+        (w.reservation_origin,w.reservation_position,w.reservation_revision)=
+          ((payload#>>'{observation,ids,0}')::uuid,(payload#>>'{observation,position}')::bigint,revision)
+        AND w.reserved_at IS NOT NULL AND w.closed_job IS NULL AND w.visible_transaction_id IS NULL
+        AND w.settled_transaction_id IS NULL AND w.catalogue_delete_token IS NULL
+        AND w.repair_action IS NULL AND w.repair_receipt IS NULL AND w.repair_account IS NULL))
+      AND w.dispatch_state='dispatched' AND w.relay_intent=intent AND w.relay_receipt IS NULL
+      AND w.source_position IS NULL AND w.repair_locator IS NULL
+      AND (w.relay_rejected_action IS NULL OR w.relay_rejected_action::jsonb->>'rejected'='http_request_retry');
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Subject writer lost its original bulk dispatch' USING ERRCODE='PBR01';
+  END IF;
+  UPDATE search.identity_writer w SET writer_token=NULL,relay_receipt=NULL,relay_intent=NULL,
+    settled_transaction_id=attempt_id,settled_position=home_position,
+    visible_transaction_id=attempt_id,visible_position=home_position,visible_as_observation=observe,
+    source_position=source_at,dispatch_state='settled'
+    WHERE (w.partition_no,w.physical_target,w.original_id,w.incarnation,w.owner_epoch)=
+          (home_no,target,original,allocation,home_epoch)
+      AND (w.writer_token,w.writer_transaction_id,w.writer_position)=(token,enrolled_by,enrolled_at)
+      AND w.dispatch_state='dispatched' AND w.relay_intent=intent AND w.relay_receipt=ack
+      AND w.relay_rejected_action IS NULL AND w.source_position IS NULL AND w.repair_locator IS NULL;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Subject writer lost its exact receipt' USING ERRCODE='PBR01';
+  END IF;
+  -- Registration and settlement must serialize even when no build exists yet.
+  IF NOT observe THEN PERFORM search.subject_birth_publication_lock(target); END IF;
+  IF EXISTS (SELECT FROM search.type_collection_rank_build b
+             WHERE (b.partition_no,b.physical_target,b.incarnation)=(0,target,allocation)
+               AND b.phase IN ('backfill','ready')) THEN
+    INSERT INTO search.type_collection_rank_dirty AS d
+      (partition_no,physical_target,incarnation,subject,owner_epoch,source_position,rank)
+    VALUES (home_no,target,allocation,original,home_epoch,source_at,payload->'rank')
+    ON CONFLICT (partition_no,physical_target,incarnation,subject) DO UPDATE SET
+      owner_epoch=excluded.owner_epoch,source_position=excluded.source_position,rank=excluded.rank
+    WHERE (d.owner_epoch,d.source_position)<(excluded.owner_epoch,excluded.source_position);
+  END IF;
+END $_$;
+
+
+--
 -- Name: group_freshness_checkpoint(); Type: FUNCTION; Schema: search; Owner: -
 --
 
@@ -3535,6 +3628,18 @@ END $$;
 
 
 --
+-- Name: subject_birth_confirm(integer, integer, bigint, uuid, jsonb); Type: FUNCTION; Schema: search; Owner: -
+--
+
+CREATE FUNCTION search.subject_birth_confirm(home_no integer, home_epoch integer, home_position bigint, attempt_id uuid, payload jsonb) RETURNS void
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  PERFORM search.finish_subject_birth(home_no,home_epoch,home_position,attempt_id,payload,true);
+END $$;
+
+
+--
 -- Name: subject_birth_dispatch(integer, integer, bigint, uuid, jsonb); Type: FUNCTION; Schema: search; Owner: -
 --
 
@@ -3772,75 +3877,10 @@ END $$;
 
 CREATE FUNCTION search.subject_birth_settle(home_no integer, home_epoch integer, home_position bigint, attempt_id uuid, payload jsonb) RETURNS void
     LANGUAGE plpgsql
-    AS $_$
-DECLARE
-  target text := payload->>'target';
-  original uuid := (payload->>'original')::uuid;
-  token uuid := (payload->>'token')::uuid;
-  allocation text := payload->>'incarnation';
-  source_at bigint := (payload->>'sourcePosition')::bigint;
-  enrolled_at bigint := (payload->>'writerPosition')::bigint;
-  enrolled_by uuid := (payload->>'writerTransaction')::uuid;
-  intent text := payload->>'intent';
-  ack text := payload->>'receipt';
-  item jsonb := ack::jsonb;
+    AS $$
 BEGIN
-  -- The caller validates the complete native response and the exact
-  -- retained item again. Require its bytes and the original digest in
-  -- both ordered transitions; a sibling's acknowledgement cannot settle this row.
-  IF ((payload->>'writerEpoch')::integer=home_epoch AND enrolled_at<=source_at AND source_at<home_position
-      AND intent ~ '^[1-9][0-9]{0,15}:[0-9a-f]{64}$' AND split_part(intent,':',1)=source_at::text
-      AND item->>'op'='index' AND item->>'version'=source_at::text
-      AND item#>>'{bulk,items,0,index,_id}'=original::text
-      AND item#>>'{bulk,items,0,index,_index}'=target
-      AND item#>>'{bulk,items,0,index,_version}'=source_at::text
-      AND payload#>>'{rank,subjectType}'='schema:Book') IS NOT TRUE THEN
-    RAISE EXCEPTION 'Invalid initial Book settlement' USING ERRCODE='PBR01';
-  END IF;
-  PERFORM 1 FROM search.identity_writer_gate g
-    WHERE (g.partition_no,g.physical_target,g.consumer,g.incarnation,g.owner_epoch,g.write_alias)=
-          (home_no,target,payload->>'consumer',allocation,home_epoch,payload->>'alias')
-    FOR UPDATE;
-  IF NOT FOUND THEN
-    RAISE EXCEPTION 'Subject writer gate changed before settlement' USING ERRCODE='PBR01';
-  END IF;
-  -- A concurrent claim of this very same request cannot invalidate
-  -- its original exact positive acknowledgement.
-  UPDATE search.identity_writer w SET relay_receipt=ack,relay_rejected_action=NULL
-    WHERE (w.partition_no,w.physical_target,w.original_id,w.incarnation,w.owner_epoch)=
-          (home_no,target,original,allocation,home_epoch)
-      AND (w.writer_token,w.writer_transaction_id,w.writer_position)=(token,enrolled_by,enrolled_at)
-      AND w.dispatch_state='dispatched' AND w.relay_intent=intent AND w.relay_receipt IS NULL
-      AND w.source_position IS NULL AND w.repair_locator IS NULL
-      AND (w.relay_rejected_action IS NULL OR w.relay_rejected_action::jsonb->>'rejected'='http_request_retry');
-  IF NOT FOUND THEN
-    RAISE EXCEPTION 'Subject writer lost its original bulk dispatch' USING ERRCODE='PBR01';
-  END IF;
-  UPDATE search.identity_writer w SET writer_token=NULL,relay_receipt=NULL,relay_intent=NULL,
-    settled_transaction_id=attempt_id,settled_position=home_position,
-    visible_transaction_id=attempt_id,visible_position=home_position,
-    source_position=source_at,dispatch_state='settled'
-    WHERE (w.partition_no,w.physical_target,w.original_id,w.incarnation,w.owner_epoch)=
-          (home_no,target,original,allocation,home_epoch)
-      AND (w.writer_token,w.writer_transaction_id,w.writer_position)=(token,enrolled_by,enrolled_at)
-      AND w.dispatch_state='dispatched' AND w.relay_intent=intent AND w.relay_receipt=ack
-      AND w.relay_rejected_action IS NULL AND w.source_position IS NULL AND w.repair_locator IS NULL;
-  IF NOT FOUND THEN
-    RAISE EXCEPTION 'Subject writer lost its exact receipt' USING ERRCODE='PBR01';
-  END IF;
-  -- Registration and settlement must serialize even when no build exists yet.
-  PERFORM search.subject_birth_publication_lock(target);
-  IF EXISTS (SELECT FROM search.type_collection_rank_build b
-             WHERE (b.partition_no,b.physical_target,b.incarnation)=(0,target,allocation)
-               AND b.phase IN ('backfill','ready')) THEN
-    INSERT INTO search.type_collection_rank_dirty AS d
-      (partition_no,physical_target,incarnation,subject,owner_epoch,source_position,rank)
-    VALUES (home_no,target,allocation,original,home_epoch,source_at,payload->'rank')
-    ON CONFLICT (partition_no,physical_target,incarnation,subject) DO UPDATE SET
-      owner_epoch=excluded.owner_epoch,source_position=excluded.source_position,rank=excluded.rank
-    WHERE (d.owner_epoch,d.source_position)<(excluded.owner_epoch,excluded.source_position);
-  END IF;
-END $_$;
+  PERFORM search.finish_subject_birth(home_no,home_epoch,home_position,attempt_id,payload,false);
+END $$;
 
 
 --
@@ -4809,6 +4849,7 @@ CREATE TABLE search.identity_writer (
     reservation_position bigint,
     reservation_revision xid8,
     reserved_at timestamp with time zone,
+    visible_as_observation boolean DEFAULT false NOT NULL,
     CONSTRAINT identity_writer_check CHECK (((writer_transaction_id IS NULL) = (writer_position IS NULL))),
     CONSTRAINT identity_writer_check1 CHECK (((writer_token IS NULL) OR (writer_transaction_id IS NOT NULL))),
     CONSTRAINT identity_writer_check2 CHECK (((settled_transaction_id IS NULL) = (settled_position IS NULL))),
@@ -4833,6 +4874,7 @@ CREATE TABLE search.identity_writer (
     CONSTRAINT identity_writer_reservation CHECK ((((reservation_origin IS NULL) AND (reservation_position IS NULL) AND (reservation_revision IS NULL) AND (reserved_at IS NULL)) OR ((reservation_origin IS NOT NULL) AND (reservation_position IS NOT NULL) AND (reservation_revision IS NOT NULL) AND (reserved_at IS NOT NULL) AND (writer_position IS NOT NULL) AND ((reservation_position >= 1) AND (reservation_position <= writer_position))))),
     CONSTRAINT identity_writer_settled_position_check CHECK ((settled_position > 0)),
     CONSTRAINT identity_writer_source_position_check CHECK ((source_position >= 0)),
+    CONSTRAINT identity_writer_visible_cut CHECK (((NOT visible_as_observation) OR ((visible_transaction_id IS NOT NULL) AND (source_position IS NOT NULL) AND (source_position <= visible_position)))),
     CONSTRAINT identity_writer_visible_position_check CHECK ((visible_position > 0)),
     CONSTRAINT identity_writer_writer_position_check CHECK ((writer_position > 0))
 );
@@ -7843,7 +7885,7 @@ CREATE TRIGGER public_filter_repair_writer_revision AFTER INSERT OR DELETE ON se
 -- Name: identity_writer public_filter_repair_writer_update_revision; Type: TRIGGER; Schema: search; Owner: -
 --
 
-CREATE TRIGGER public_filter_repair_writer_update_revision AFTER UPDATE ON search.identity_writer FOR EACH ROW WHEN (((old.writer_token IS NULL) OR (old.physical_target !~ 'subjects-g[1-9][0-9]*$'::text) OR ((((((old.partition_no IS DISTINCT FROM new.partition_no) OR (old.physical_target IS DISTINCT FROM new.physical_target)) OR (old.original_id IS DISTINCT FROM new.original_id)) OR (old.incarnation IS DISTINCT FROM new.incarnation)) OR (old.owner_epoch IS DISTINCT FROM new.owner_epoch)) OR (old.closed_job IS DISTINCT FROM new.closed_job)) OR ((new.writer_token IS NULL) AND (((old.dispatch_state = 'dispatched'::text) AND (old.relay_intent IS NOT NULL) AND (old.relay_receipt IS NOT NULL) AND (new.dispatch_state = 'settled'::text) AND (new.relay_intent IS NULL) AND (new.relay_receipt IS NULL) AND (ROW(old.repair_locator, old.repair_action, old.repair_receipt, old.repair_account) IS NULL) AND (ROW(new.repair_locator, new.repair_action, new.repair_receipt, new.repair_account) IS NULL) AND (NOT ((old.writer_transaction_id IS DISTINCT FROM new.writer_transaction_id) OR (old.writer_position IS DISTINCT FROM new.writer_position))) AND (new.source_position >= old.writer_position) AND (new.visible_transaction_id = new.settled_transaction_id) AND (new.visible_position = new.settled_position) AND (new.visible_position > new.source_position)) IS NOT TRUE)))) EXECUTE FUNCTION search.mark_public_filter_repair_writer();
+CREATE TRIGGER public_filter_repair_writer_update_revision AFTER UPDATE ON search.identity_writer FOR EACH ROW WHEN (((old.writer_token IS NULL) OR (old.physical_target !~ 'subjects-g[1-9][0-9]*$'::text) OR ((((((old.partition_no IS DISTINCT FROM new.partition_no) OR (old.physical_target IS DISTINCT FROM new.physical_target)) OR (old.original_id IS DISTINCT FROM new.original_id)) OR (old.incarnation IS DISTINCT FROM new.incarnation)) OR (old.owner_epoch IS DISTINCT FROM new.owner_epoch)) OR (old.closed_job IS DISTINCT FROM new.closed_job)) OR ((new.writer_token IS NULL) AND (((old.dispatch_state = 'dispatched'::text) AND (old.relay_intent IS NOT NULL) AND (old.relay_receipt IS NOT NULL) AND (new.dispatch_state = 'settled'::text) AND (new.relay_intent IS NULL) AND (new.relay_receipt IS NULL) AND (ROW(old.repair_locator, old.repair_action, old.repair_receipt, old.repair_account) IS NULL) AND (ROW(new.repair_locator, new.repair_action, new.repair_receipt, new.repair_account) IS NULL) AND (NOT ((old.writer_transaction_id IS DISTINCT FROM new.writer_transaction_id) OR (old.writer_position IS DISTINCT FROM new.writer_position))) AND (new.source_position >= old.writer_position) AND (new.visible_transaction_id = new.settled_transaction_id) AND (new.visible_position = new.settled_position) AND (((NOT new.visible_as_observation) AND (new.visible_position > new.source_position)) OR (new.visible_as_observation AND (new.visible_position >= new.source_position) AND (old.reservation_origin IS NOT NULL) AND (old.reserved_at IS NOT NULL) AND ((new.reservation_origin = old.reservation_origin) AND (new.reservation_position = old.reservation_position) AND (new.reservation_revision = old.reservation_revision) AND (new.reserved_at = old.reserved_at)) AND (old.source_position IS NULL) AND (old.visible_transaction_id IS NULL) AND (old.closed_job IS NULL)))) IS NOT TRUE)))) EXECUTE FUNCTION search.mark_public_filter_repair_writer();
 
 
 --

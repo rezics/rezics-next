@@ -12,6 +12,7 @@ const reservations = {
   semantic_initial_holder: 'semantic.install_initial_holder',
   search_subject_reserve: 'search.subject_birth_reserve',
   search_subject_launch: 'search.subject_birth_launch',
+  search_subject_confirm: 'search.subject_birth_confirm',
 } as const;
 export type ReservationInput = {
   partition: number;
@@ -20,6 +21,14 @@ export type ReservationInput = {
 };
 const notification = 'com.rezics.search.identity_writer.changed.v1';
 export type ProjectionReceipt = Readonly<{ transactionId: string; epoch: number; position: bigint }>;
+/** The writer's transaction observed this cut. It did not take that position. */
+export type ProjectionSettlement = Readonly<{
+  kind: 'settlement';
+  partition: number;
+  epoch: number;
+  through: bigint;
+  transactionId: string;
+}>;
 export type ProjectionInput = {
   partition: number;
   operation: keyof typeof routines;
@@ -89,6 +98,8 @@ function plan(operation: string, payload: object, routine: string, reservation: 
   }`;
   return {
     reservation,
+    confirms: reservation && operation === 'search_subject_confirm',
+    settlement: undefined as ProjectionSettlement | undefined,
     events: reservation ? [] : [{ type: notification, data: {} }],
     async run(client: PoolClient, partition: number, transactionId: string, id?: string) {
       try {

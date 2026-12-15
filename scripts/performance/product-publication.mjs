@@ -179,12 +179,14 @@ export async function publicationRows(db, prefix, { subject: s, discovery: d }, 
   const { rows } = await db.query(sql('product-publication'), [
     prefix,
     JSON.stringify(
-      originals.map(({ partitionNo, epoch, position, subjectId, route }) => ({
+      originals.map(({ partitionNo, epoch, position, subjectId, route, event, slot }) => ({
         home: partitionNo,
         epoch,
         birth: position,
         id: subjectId,
         route,
+        origin: event,
+        slot,
       })),
     ),
     s?.indexName,
@@ -271,7 +273,14 @@ export async function audit(db, before, report, { key, actorId, origin, prefix, 
     receipt: 'verified',
     receiptSha256: sha256(JSON.stringify(native)),
     subjectSha256: sha256(birth.subjectId),
-    ...(await observe(db, { origin, prefix, consumers }, write, request, native, receiptMs)),
+    ...(await observe(
+      db,
+      { origin, prefix, consumers },
+      write,
+      request,
+      { ...native, event: birth.eventId, slot: birth.eventSeq },
+      receiptMs,
+    )),
   };
 }
 

@@ -1,6 +1,11 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { isUnconfirmedCommandCommit, projectionCommandAttempt, runCommand } from '../../src/command/command.ts';
+import {
+  isUnconfirmedCommandCommit,
+  projectionCommandAttempt,
+  projectionSettlementAttempt,
+  runCommand,
+} from '../../src/command/command.ts';
 import { createPool, withQueryAccounting } from '../../src/database/pool.ts';
 import { createKernelCreditSearchSource } from '../../src/composition/runtime-defaults.ts';
 import type { RelayProjectionObservation, RelayScheduleObservation } from '../../src/events/relays.ts';
@@ -2880,7 +2885,7 @@ async function verifyPositionedReplacement(t: Awaited<ReturnType<typeof target>>
       expect(
         (
           await tx.query(
-            `SELECT reservation_origin,reservation_position,reservation_revision,reserved_at,writer_transaction_id
+            `SELECT reservation_origin,reservation_position,reservation_revision,reserved_at,writer_transaction_id,visible_as_observation
          FROM search.identity_writer WHERE (partition_no,physical_target,original_id)=($1,$2,$3)`,
             original,
           )
@@ -2892,6 +2897,7 @@ async function verifyPositionedReplacement(t: Awaited<ReturnType<typeof target>>
           reservation_revision: null,
           reserved_at: null,
           writer_transaction_id: context.transactionId,
+          visible_as_observation: true,
         },
       ]);
     }
@@ -2956,13 +2962,56 @@ test('an enrolled first writer revoked by the generation owner cannot launch aft
   expect(await checkpoint(t)).toBe(0n);
 }, 60_000);
 
+// Exercise the diagnostic's actual native witness with the independently
+// read placement and physical UUID. No diagnostic query advances a receiver.
+async function publicationProbe(
+  t: Awaited<ReturnType<typeof target>>,
+  held: { birth_id: string; owner_epoch: number },
+) {
+  const sql = await Bun.file(
+    new URL('../../../../scripts/performance/product-publication.sql', import.meta.url),
+  ).text();
+  const allocation = await discoveryIndexUuid(f.search, t.index);
+  const cohort = {
+    home: t.partition,
+    id: t.id,
+    route: routeOf(t.id),
+    birth: '1',
+    epoch: held.owner_epoch,
+    origin: held.birth_id,
+    slot: 0,
+  };
+  return async (change: object = {}, consumer = t.consumer, incarnation = allocation) => {
+    const result = await f.admin.query(sql, [
+      t.prefix,
+      JSON.stringify([{ ...cohort, ...change }]),
+      t.index,
+      incarnation,
+      consumer,
+      null,
+      null,
+      null,
+      null,
+    ]);
+    expect(result.rows).toHaveLength(2);
+    expect(result.rows.find((row) => row.lane === 'discovery')).toMatchObject({
+      covered: false,
+      settled: false,
+      subjectVersion: null,
+    });
+    return result.rows.find((row) => row.lane === 'subject');
+  };
+}
+
 test.each([
   'control',
   'combined',
   'reserved',
+  'advanced after launch',
   'reservation reply lost',
   'launch reply lost',
   'checkpoint reset',
+  'reset after bulk',
   'dispatch rolled back',
   'bulk reply lost',
   'allocation lost',
@@ -2975,7 +3024,13 @@ test.each([
     const t = await firstSubject();
     const reserved = mode !== 'control' && mode !== 'combined';
     const opened = reserved ? ['reserve', 'launch'] : ['enroll', 'dispatch'];
+    const terminal = reserved ? 'confirm' : 'settle';
     const dirty = await admitTypeCollectionRank(t);
+    const independent = { ...t, consumer: 'independent_birth_receiver' };
+    await f.admin.query('INSERT INTO core.consumer_checkpoint(partition_no,consumer) VALUES ($1,$2)', [
+      t.partition,
+      independent.consumer,
+    ]);
     const source = createRatedSubjectSource(
       f.pool,
       f.routeKey,
@@ -2991,6 +3046,7 @@ test.each([
       ).rows;
     let atBulk: Awaited<ReturnType<typeof authority>> | undefined;
     let sends = 0;
+    let independentAttempt: string | undefined;
     let changedAlias: string | undefined;
     const transitions: string[] = [];
     const transport: typeof f.search = {
@@ -3011,16 +3067,32 @@ test.each([
           expect(before.writer_token).toBeString();
           expect(before.relay_intent).toBeString();
         }
+        if (mode === 'advanced after launch') {
+          // The original engine version must survive a later active cut.
+          const other = await runCommand(f.pool, { partition: t.partition }, async () => ({
+            value: undefined,
+            events: searchIdentityWriterChanged(),
+          }));
+          expect(other.position).toBe(2n);
+          independentAttempt = other.transactionId;
+        }
         const result = await f.search.bulk<T>(...args);
         atBulk = await authority();
         sends++;
+        if (mode === 'reset after bulk') await rewind();
         if (mode === 'bulk reply lost') throw lost;
         return result;
       },
       async request<T>(...args: Parameters<typeof f.search.request>) {
         if (mode === 'allocation lost' && sends && args[0] === 'GET' && args[1] === `/${t.index}`) throw lost;
         const reply = await f.search.request<T>(...args);
-        if (mode === 'gate changed after GET' && sends && !changedAlias && args[0] === 'GET' && args[1] === `/${t.index}`) {
+        if (
+          mode === 'gate changed after GET' &&
+          sends &&
+          !changedAlias &&
+          args[0] === 'GET' &&
+          args[1] === `/${t.index}`
+        ) {
           // A positive physical observation must still lose to a new
           // native gate while waiting to reacquire its settlement grant.
           const result = await f.admin.query<{ alias: string }>(
@@ -3053,7 +3125,7 @@ test.each([
       (
         await f.admin.query(
           `SELECT writer_token,relay_receipt,relay_intent,dispatch_state,writer_position::text,source_position::text,
-                  reservation_origin,reserved_at,
+                  reservation_origin,reserved_at,writer_transaction_id,visible_as_observation,owner_epoch,
                   (SELECT id FROM core.outbox WHERE partition_no=$1 AND position=1 AND event_seq=0) AS birth_id,
                   (SELECT position::text FROM core.partition WHERE partition_no=$1) AS head,
                   settled_position::text,visible_position::text, settled_transaction_id,visible_transaction_id
@@ -3065,25 +3137,28 @@ test.each([
     let settling = false;
     let lostCommit = false;
     let reset = false;
+    async function rewind() {
+      reset = true;
+      await f.admin.query('DELETE FROM core.consumer_checkpoint WHERE partition_no=$1 AND consumer=$2', [
+        t.partition,
+        t.consumer,
+      ]);
+      await f.admin.query('INSERT INTO core.consumer_checkpoint(partition_no,consumer) VALUES ($1,$2)', [
+        t.partition,
+        t.consumer,
+      ]);
+    }
     const run = withQueryAccounting(
       {
         async query(sql, _args, dispatch) {
-          const stage = /search\.subject_birth_(reserve|launch|enroll|dispatch|settle)\(/.exec(sql)?.[1];
+          const stage = /search\.subject_birth_(reserve|launch|enroll|dispatch|settle|confirm)\(/.exec(sql)?.[1];
           if (stage) transitions.push(stage);
-          if (stage === 'settle') settling = true;
+          if (stage === terminal) settling = true;
           const result = await dispatch();
           if (mode === 'checkpoint reset' && !reset && sql === 'COMMIT' && transitions.at(-1) === 'reserve') {
             // Restore the same key and predecessor between native transactions.
             // The second transaction must notice the reset even without a serialization failure.
-            reset = true;
-            await f.admin.query('DELETE FROM core.consumer_checkpoint WHERE partition_no=$1 AND consumer=$2', [
-              t.partition,
-              t.consumer,
-            ]);
-            await f.admin.query('INSERT INTO core.consumer_checkpoint(partition_no,consumer) VALUES ($1,$2)', [
-              t.partition,
-              t.consumer,
-            ]);
+            await rewind();
           }
           if (
             sql === 'COMMIT' &&
@@ -3094,7 +3169,7 @@ test.each([
             lostCommit = true;
             throw lost;
           }
-          if (mode === 'settlement rolled back' && stage === 'settle') throw lost;
+          if (mode === 'settlement rolled back' && stage === terminal) throw lost;
           if (mode === 'dispatch rolled back' && stage === 'launch') throw lost;
           if (sql === 'COMMIT' && sends) {
             afterBulkCommits++;
@@ -3118,6 +3193,7 @@ test.each([
         expect(lostCommit).toBe(true);
         expect(isUnconfirmedCommandCommit(failure)).toBe(true);
         expect(projectionCommandAttempt(failure)).toBeUndefined();
+        expect(projectionSettlementAttempt(failure)).toBeUndefined();
       }
       expect(transitions).toEqual(mode === 'reservation reply lost' ? ['reserve'] : opened);
       expect(sends).toBe(0);
@@ -3157,7 +3233,7 @@ test.each([
       try {
         await expect(run).rejects.toThrow('Search publication repair lost its native writer gate');
         expect(changedAlias).toBeString();
-        expect(transitions).toEqual([...opened, 'settle']);
+        expect(transitions).toEqual([...opened, terminal]);
         const pending = await nativeRow();
         expect(pending).toMatchObject({ dispatch_state: 'dispatched', source_position: null, relay_receipt: null });
         expect(pending.writer_token).toBeString();
@@ -3175,8 +3251,12 @@ test.each([
         }
       }
       expect((await withScheduledRelay(f.pool, () => relay(f.search).run(t.partition))).status).toBe('read');
-    } else if (mode === 'allocation lost' || mode === 'settlement rolled back') {
-      await expect(run).rejects.toBe(lost);
+    } else if (mode === 'allocation lost' || mode === 'settlement rolled back' || mode === 'reset after bulk') {
+      if (mode === 'reset after bulk') {
+        await expect(run).rejects.toMatchObject({ code: 'PBR01' });
+        expect(reset).toBe(true);
+        expect(transitions).toEqual([...opened, terminal]);
+      } else await expect(run).rejects.toBe(lost);
       const pending = await nativeRow();
       expect(pending).toMatchObject({ dispatch_state: 'dispatched', source_position: null });
       expect(pending.writer_token).toBeString();
@@ -3187,7 +3267,7 @@ test.each([
       expect((await withScheduledRelay(f.pool, () => relay(f.search).run(t.partition))).status).toBe('read');
     } else {
       expect((await run).status).toBe('read');
-      expect(transitions).toEqual(mode === 'control' ? [] : [...opened, 'settle']);
+      expect(transitions).toEqual(mode === 'control' ? [] : [...opened, terminal]);
       expect(afterBulkCommits).toBe(mode === 'control' ? 2 : 1);
       expect(lostCommit).toBe(mode === 'commit reply lost');
       expect(await authority()).toEqual(atBulk!);
@@ -3201,10 +3281,20 @@ test.each([
     expect(settled).toMatchObject({ dispatch_state: 'settled', relay_receipt: null, relay_intent: null });
     expect(settled.visible_transaction_id).toBe(settled.settled_transaction_id);
     expect(BigInt(settled.source_position)).toBeGreaterThanOrEqual(BigInt(settled.writer_position));
-    expect(BigInt(settled.visible_position)).toBeGreaterThan(BigInt(settled.source_position));
+    expect(settled.visible_position).toBe(settled.settled_position);
+    expect(await checkpoint(independent)).toBe(0n);
     if (mode === 'reserved') await verifyPositionedReplacement(t, true);
     if (mode === 'reserved' || mode === 'commit reply lost') {
-      expect(settled).toMatchObject({ head: '2', writer_position: '1', source_position: '1', settled_position: '2' });
+      expect(settled).toMatchObject({
+        head: '1',
+        writer_position: '1',
+        source_position: '1',
+        settled_position: '1',
+        visible_as_observation: true,
+      });
+      expect(settled.settled_transaction_id).toBeString();
+      expect(settled.settled_transaction_id).not.toBe(settled.writer_transaction_id);
+      expect(await checkpoint(t)).toBe(1n);
       expect(
         (
           await f.admin.query(
@@ -3212,7 +3302,27 @@ test.each([
             [t.partition],
           )
         ).rows,
-      ).toEqual([{ position: '2', ...searchIdentityWriterChanged()[0]!, subject: null }]);
+      ).toEqual([]);
+    } else if (mode === 'advanced after launch') {
+      expect(settled).toMatchObject({
+        head: '2',
+        writer_position: '1',
+        source_position: '1',
+        settled_position: '2',
+        visible_as_observation: true,
+      });
+      expect(independentAttempt).toBeString();
+      expect(settled.settled_transaction_id).not.toBe(independentAttempt);
+      expect(
+        (
+          await f.admin.query('SELECT count(*)::int AS count FROM core.outbox WHERE partition_no=$1 AND position>1', [
+            t.partition,
+          ])
+        ).rows,
+      ).toEqual([{ count: 1 }]);
+    } else {
+      expect(settled.visible_as_observation).toBe(false);
+      expect(BigInt(settled.visible_position)).toBeGreaterThan(BigInt(settled.source_position));
     }
     if (mode === 'combined') {
       const events = await f.admin.query(
@@ -3242,6 +3352,32 @@ test.each([
     expect(fresh.body.hits.hits).toEqual([
       expect.objectContaining({ _id: t.id, _version: Number(settled.source_position) }),
     ]);
+    if (mode === 'reserved' || mode === 'combined' || mode === 'advanced after launch') {
+      const probe = await publicationProbe(t, settled);
+      expect(await probe()).toMatchObject({ covered: true, settled: true, subjectVersion: settled.source_position });
+      expect(await probe({}, t.consumer, 'unrelated')).toMatchObject({ covered: true, settled: false });
+      if (mode !== 'combined') {
+        for (const change of [{ origin: crypto.randomUUID() }, { slot: 1 }, { route: -1 }])
+          expect(await probe(change)).toMatchObject({ covered: true, settled: false });
+        expect(await probe({}, independent.consumer)).toMatchObject({ covered: false, settled: false });
+      }
+    }
+    if (mode === 'reserved') {
+      const owner = createSearchWriterGuard({ ...f.options(t.prefix), ...t, source });
+      const barrier = await owner.closeGeneration(t.partition);
+      expect(barrier.ordinary).toBe('drained');
+      const closed = await publicationProbe(t, settled);
+      expect(await closed()).toMatchObject({ covered: true, settled: false });
+      const copy = await owner.readRetainedCopy(barrier.locator, t.id, Date.now() + 5_000);
+      expect(copy?.visible).toEqual({
+        kind: 'settlement',
+        partition: t.partition,
+        epoch: barrier.native.epoch,
+        through: 1n,
+        transactionId: settled.settled_transaction_id,
+      });
+      expect((await owner.readRetainedCopies(barrier.locator, null)).copies).toEqual([copy!]);
+    }
   },
   60_000,
 );

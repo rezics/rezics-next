@@ -3,7 +3,7 @@ SELECT g.consumer,g.incarnation,g.owner_epoch,g.write_alias,
  w.writer_token::text,w.writer_transaction_id::text,w.writer_position::text,w.dispatch_state,
  w.closed_job::text,w.closed_epoch::text,w.closed_transaction_id::text,w.closed_position::text,
  w.settled_transaction_id::text,w.settled_position::text,w.visible_transaction_id::text,
- w.visible_position::text,w.source_position::text,
+ w.visible_position::text,w.visible_as_observation,w.source_position::text,
  (w.xmin=pg_current_xact_id_if_assigned()::xid) AS changed_in_command
 FROM search.identity_writer_gate g
 JOIN search.identity_writer w ON (w.partition_no,w.physical_target)=(g.partition_no,g.physical_target)

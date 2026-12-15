@@ -1421,11 +1421,21 @@ and first-absence check. A reservation compares the returned key, writer
 token and transaction to its attempt. A conflict rolls back the gate too.
 
 Each phase retains its own serializable transaction, active owner fence and
-explicit commit. The two operational reservations change only native custody.
-The original stays pending until a regular settlement advances the home and
-appends the writer notification. A successful uncontended path still uses
-three database submissions per phase, plus engine, Source, listing, intake
-and checkpoint calls. See [interruption and recovery](identity-epoch-participant.md#native-ordering-and-non-resurrection).
+explicit commit. A still-pending reserved Book can
+[confirm visibility](../../db/search/migrations/20261215045951_subject_birth_confirmation.sql)
+under the same reservation after the physical write. Confirmation reopens
+the complete original envelope, predecessor, reset revision, owner, writer
+and publication gates. It requires the same initial dispatch with no previous
+visibility, structural close or repair. The durable positive observation owns
+its own transaction. Its active cut may equal the original external version.
+Only the relay can advance its own checkpoint after this commit. No other
+consumer receives a new position.
+
+The normal path still uses three database submissions per phase, plus engine,
+Source, listing, intake and checkpoint calls. The saving is the partition
+update, outbox notification and its work across all consumers. There is no
+change to generation registration, the enrollment repair revision or the
+positive rank effect. See [interruption and recovery](identity-epoch-participant.md#native-ordering-and-non-resurrection).
 
 A physical Subject target has [16 repair revision rows](../../db/search/migrations/20261215011133_subject_writer_repair_lanes.sql).
 Every enrollment, ordinary update, fence and recovery that invalidates a possible winner
@@ -1473,10 +1483,10 @@ The 100 ms refresh clock is independent. Every item retains its own winner check
 Dispatch compares the writer token, transaction and admission cut, then retains the
 original external version and document digest. Settlement revalidates the compact
 native acknowledgement against that action. Store and consume those same bytes
-in two ordered updates inside one command so repair observers see the original
+in two ordered updates inside one transaction so repair observers see the original
 transitions. Register the corresponding Collection rank effect under its publication
-lock before the event fence. A lost settlement commit requires the exact committed
-transaction, position and visible version. On an uncertain transport the dispatcher
+lock before the final home fence. A lost settlement commit requires the exact committed
+transaction, kind, cut and visible version. On an uncertain transport the dispatcher
 retains custody until ordinary recovery proves the outcome. Only the existing
 checkpoint owner can acknowledge the batch.
 [Native custody tests](../../test/search/subject-guard-drain.test.ts) exercise the

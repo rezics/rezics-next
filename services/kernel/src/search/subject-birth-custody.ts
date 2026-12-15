@@ -92,11 +92,16 @@ export async function dispatchBookBirth(
       throw new SearchUnavailableError('Book receipt conflicts with the dispatched action');
     validateIndexWriteReceipt(response.bulk, admission.target, [action]);
     const { rank } = typeCollectionRankEffect(epoch, action);
+    const completion = { ...payload, receipt: item, rank };
+    if ('through' in receipt) {
+      await runProjectionReservation(pool, { partition, operation: 'search_subject_confirm', payload: completion });
+      return;
+    }
     await runProjectionCommand(pool, {
       partition,
       operation: 'search_subject_settle',
       events: changed(),
-      payload: { ...payload, receipt: item, rank },
+      payload: completion,
     });
   };
 }

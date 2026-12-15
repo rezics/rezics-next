@@ -50,6 +50,7 @@ export function visibleBooks(lane, index, batch, response) {
   );
   const wanted = new Map(batch.map(({ subjectId, ...rest }) => [wireId(lane, subjectId), { subjectId, ...rest }]));
   const seen = new Set();
+  const matching = new Set();
   for (const { _id, _source, _index, _version } of hits) {
     const original = wanted.get(_id);
     verify(
@@ -68,8 +69,20 @@ export function visibleBooks(lane, index, batch, response) {
       lane + ' exact born identity',
     );
     seen.add(original.subjectId);
+    if (lane === 'subject') {
+      // A writer can advance after the database cut. Only a later
+      // independently sampled receipt can qualify that newer version.
+      verify(
+        typeof original.subjectVersion === 'string' &&
+          /^[1-9][0-9]*$/.test(original.subjectVersion) &&
+          BigInt(original.subjectVersion) >= BigInt(original.position),
+        'Subject settlement version',
+      );
+      if (String(_version) !== original.subjectVersion) continue;
+    }
+    matching.add(original.subjectId);
   }
-  return seen;
+  return matching;
 }
 
 async function physical(search, index, lane, rows) {
@@ -163,7 +176,8 @@ export async function publicationObserver({ pool, search, prefix, consumers, bef
         verify(families.includes(row.lane) && pending.has(row.id) && !keys.has(key), 'distinct receipts');
         keys.add(key);
         const item = cohort.get(row.id);
-        if (row.covered && row.settled && !item[row.lane]) byLane[row.lane].push(item);
+        if (row.covered && row.settled && !item[row.lane])
+          byLane[row.lane].push(row.lane === 'subject' ? { ...item, subjectVersion: row.subjectVersion } : item);
       }
       verify(keys.size === 2 * page.length, 'both receipt rosters');
       const visible = await Promise.all(families.map((lane) => physical(search, indices[lane], lane, byLane[lane])));
