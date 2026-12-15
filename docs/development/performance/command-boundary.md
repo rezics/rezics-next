@@ -403,6 +403,141 @@ growing queue, lost coverage or a missed publication is insufficient.
 Only the [useful mixed journeys](models/window_service.csv) can establish
 the actual gain.
 
+## One installation call on a durable backend
+
+The [ordered operations](../../../services/kernel/src/command/subject-birth.ts)
+already overlap at the client. To test what remains, extend the signed home
+fixture on C at `4f46dec3ca891` in an isolated database. Keep one label,
+one shared keyword and one quantity on every measured Book. Use the four
+fixture actors, real Access and rate counters, the production pipeline and
+the durability settings above. No publisher, external HTTP socket or other
+workload participates.
+
+- Capture the seven native statements from grants through History copies
+  on a successful creation. Use `PREPARE` to resolve each parameter list
+  in order. Generate one temporary PL/pgSQL installation function with
+  those types and the exact statement bodies, renumbering parameters and
+  wrapping each result in an ordered JSON array. Do this once before timing.
+- In one arm invoke the original statements. In the other, require the same
+  texts, parameter counts and row modes, concatenate the arguments and issue
+  one prepared call on the same connection. Feed all seven result sets to
+  their original decoders and checks. Retain the opening, deadline, deferred
+  constraints, canonical coverage, authorization, rollback, receipt and
+  independent commit. Each transaction remains serializable.
+- Alternate ten warmups. Then use 64 creations per block, ordinary, grouped,
+  grouped, ordinary at width one and the reverse at width four. Force the
+  statistics flush outside each block. Compare all server top-level statement
+  deltas, session WAL sync, application and PostgreSQL CPU, total elapsed
+  time and the clean request phases separately. Do not add nested statement
+  counters to their parents.
+
+All 512 measured requests returned 201 with the expected revision, label,
+keyword and quantity. Each block had 64 distinct Subjects with their
+matching receipt, three events, sealed three-member Source set, original
+delivery and four History copies. Replaying one receipt per block returned
+the identical full response. The three cases passed with 116 assertions,
+including the original rollback and grant withdrawal checks on the ordinary path.
+
+| Width and installer | Clean calls | Clean / 128 | Retries | Clean body ms | Elapsed ms per success | PG CPU ms | Run CPU ms | Top SQL ms | WAL sync ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 ordinary | 24 | 128 | 0 | 10.01 | 20.59 | 10.30 | 16.52 | 8.65 | 6.84 |
+| 1 grouped | 18 | 128 | 0 | 8.94 | 19.50 | 9.14 | 15.76 | 8.04 | 6.92 |
+| 4 ordinary | 24 | 99 | 33 | 9.67 | 15.34 | 13.07 | 18.68 | 10.75 | 6.96 |
+| 4 grouped | 18 | 99 | 38 | 10.76 | 16.09 | 14.66 | 19.98 | 12.12 | 7.00 |
+
+Clean means exactly the indicated calls and no contention retries. Only
+the body mean uses that subset. Elapsed time divides the block duration
+by successes. Mean response times at width four were 41.01 and 42.38 ms.
+[Run CPU](../../../scripts/performance/native-capacity.mjs) includes the
+application and PostgreSQL. Top SQL includes planning and execution
+within the fixture database, including boundary probes.
+
+At width four, subtract ordinary costs from grouped costs in each
+adjacent pair. The differences were +2.53 and +0.06 CPU ms, +1.93 and
+−0.43 elapsed ms. Calls to `create_subject_and_revision` rose from 161
+to 166. Charging five extra openings at the ordinary
+mean CPU per opening would add 0.58 of the 1.29 ms per success. Actual
+failed attempts stop at different points. Of the 1.32 ms extra transaction
+body time per success, 0.85 came from the 99 clean cases in each arm.
+The extra attempts ran outside those clean cases. Contention with peers
+can affect even an unretried request.
+
+The intervals share one growing database. Setup, warmed connections, plan
+reuse, concurrent ordering and database age all vary. Top-level planning
+per success fell from 0.60 to 0.56 ms at width four, but the grouped
+statement includes internal planning in its execution time. No access
+plans or per-attempt scheduling traces were collected. These pairs cannot
+establish a planning, growth or scheduling penalty. They do establish that
+a quarter fewer client calls did not buy a repeatable saving at width four.
+
+### Physical cost of the same installation
+
+For the first ordinary and second grouped blocks at width one, bound
+`pg_get_wal_block_info` by the initial insert and final flushed WAL
+positions. Match transaction IDs to the 64 fresh Subject row versions
+in each block. Within the same database and main forks, join relation
+file numbers through the system catalog to base tables. Per table, count
+distinct record start positions for heap insert, update and delete
+variants, B-tree leaf insertion and split. Retain only aggregate counts.
+These are selected WAL records, excluding internal maintenance, the
+separate rate update and other transactions. They do not measure bytes
+or CPU, and a split need not mean an additional inserted key.
+
+| Records per original | Heap ordinary | B-tree ordinary | Heap grouped | B-tree grouped |
+| --- | ---: | ---: | ---: | ---: |
+| Grants | 10 | 24.02 | 10 | 24.02 |
+| Subject, revision, Facts and visibility | 16 | 45.94 | 16 | 45.36 |
+| Identity | 11 | 23.00 | 11 | 22.98 |
+| Source and erasure | 10 | 24.00 | 10 | 24.06 |
+| Page | 9 | 14.02 | 9 | 14.05 |
+| Selected Search inputs | 7 | 14.41 | 6.95 | 13.97 |
+| Command | 6 | 10.00 | 6 | 10.00 |
+| History | 10 | 27.00 | 10 | 27.00 |
+| Total | 79 | 182.38 | 78.95 | 181.44 |
+
+### What can wait for the first edit?
+
+The simplest local candidate is the [initial Page state](../../../services/kernel/src/semantic/subject-page-publication-initial-components.sql).
+Store its three change and component pairs under the publication lock.
+Preserve exact positions, change IDs, keys, before and after states, source
+versions, times and evidence. The owner dependency still needs its reverse
+index at creation. [Replay](../../../services/kernel/src/semantic/subject-page-publication-replay.sql)
+and witnesses must see either form. Before the first incompatible change or
+repair, expand once under the same lock, preserve uniqueness and check the
+generation. A missing row alone can never prove an untouched original.
+If a fraction *p* expand, at most `6 × (1 − p)` heap changes disappear
+over that lifetime before pricing the wider publication and expansion.
+Those six changes plus eleven B-tree records represent at most 6.5% of the
+ordinary footprint here. The entire earlier Page statement cost 0.344 ms.
+
+A larger redesign would let every reader and writer resolve the initial
+Facts, selected values with slots and selection state, and Page changes
+with components from one bounded, versioned base until first mutation.
+Those sets account for 14 heap and 45 B-tree records combined, only 22.6%
+before pricing any replacement.
+The [Semantic indexes](../../../services/kernel/db/semantic/schema.sql)
+still need independently keyed erasure and reverse lookup for every active
+relation value, including this keyword. The index named
+`search_selected_concept_broader` also covers other such values. An ISBN
+needs another reverse path. Preserve the ordinary path for general
+Subjects and all shapes outside the proven bound.
+
+Removing most records would require independent owners to share physical
+reverse access and lifecycle transitions too. [Source memberships](../../../services/kernel/src/semantic/record-source-set-page.sql)
+need ordered lookup by home and source hash. History needs each account
+and artifact's pending and minimization state. Identity closure needs the
+current mapping, terminal directory and independently mutable admission.
+A common payload alone cannot answer these queries within their bounds.
+
+Keep the current installer and storage. The serial gain was 4.6% of run
+CPU on C. Transferring 0.76 CPU ms to every A birth would save 1.5% of the
+52.20 ms marginal whole-system estimate and close 10% of the 7.66 ms
+sensitivity above. At the same occupancy, subtracting the serial 1.09 ms
+from Home's 63.905 ms gross hold would give 50.53/s.
+Neither transfer was observed. A new representation needs evidence of a
+larger effect on repeated receiver work or conflicts across the full
+mounted journey, including cold reads and first edits through drain.
+
 ## Reproduce the hosted cut
 
 Run from this directory with `E` pointing to the private directory of
