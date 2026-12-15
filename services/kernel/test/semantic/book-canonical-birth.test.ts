@@ -15,6 +15,7 @@ import sealSource from '../../src/semantic/record-source-set-seal.sql';
 import initializePoint from '../../src/semantic/subject-page-publication-initialize.sql';
 import readPageSources from '../../src/semantic/subject-page-publication-read-source.sql';
 import initializeComponents from '../../src/semantic/subject-page-publication-initial-components.sql';
+import insertChange from '../../src/semantic/subject-page-publication-change.sql';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { observeSql } from '../content/support/sql-observer.ts';
 import { createRealAccess } from './real-access.ts';
@@ -378,9 +379,7 @@ test('authored Book birth confirms one native name and captures its full erasure
         false,
       );
       expect(writes.filter((sql) => sql === initializeComponents['~standard'].query.text)).toHaveLength(1);
-      expect(writes.filter((sql) => sql.startsWith('INSERT INTO semantic.subject_page_change('))).toHaveLength(
-        batched ? 0 : 3,
-      );
+      expect(writes.filter((sql) => sql === insertChange['~standard'].query.text)).toHaveLength(batched ? 0 : 3);
 
       const page = async () =>
         (
