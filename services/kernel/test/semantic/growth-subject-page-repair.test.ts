@@ -1,4 +1,4 @@
-import { afterAll, expect, test } from 'bun:test';
+import { afterEach, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { createKernel } from '../../src/http/kernel.ts';
@@ -16,7 +16,7 @@ import {
 import { createRealAccess } from './real-access.ts';
 import type { PublicationStore, PublicationRunner } from './subject-page-local-publication.test.ts';
 
-let db: GrowthDatabase;
+let mounted: GrowthDatabase | undefined;
 let app: ReturnType<typeof createKernel>;
 let real: Awaited<ReturnType<typeof createRealAccess<{ editor: string }>>>;
 let access: Access;
@@ -28,8 +28,10 @@ let anchor: string;
 let editor: string;
 const routeKey = new Uint8Array(32).fill(85);
 const tokens = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(86)]]) };
-afterAll(async () => {
-  if (db) await db.close();
+afterEach(async () => {
+  const active = mounted;
+  mounted = undefined;
+  await active?.close();
 });
 async function post(path: string, body: unknown) {
   const key = randomUUID();
@@ -62,7 +64,8 @@ async function post(path: string, body: unknown) {
   expect([path, response.status, response.status === 200 ? null : value]).toEqual([path, 200, null]);
 }
 async function setup() {
-  db = await openGrowthDatabase();
+  const db = await openGrowthDatabase();
+  mounted = db;
   anchor = newId(0);
   editor = newId(0x185);
   await bootstrapRelease(db.pool, bundledRelease);
@@ -108,6 +111,7 @@ async function setup() {
     value = (await response.json()) as Record<string, any>;
   }
   expect([response.status, response.status === 200 ? null : value]).toEqual([200, null]);
+  return db;
 }
 
 async function drain(runner: PublicationRunner) {
@@ -127,9 +131,10 @@ async function drain(runner: PublicationRunner) {
   throw new Error('Finite focused growth repair did not settle');
 }
 
-test('repair store and current witness reads remain bounded as unrelated state grows', async () => {
-  for (const mode of ['local', 'current', 'repair'] as const) {
-    await setup();
+// Each mode owns a fresh database and drains every seeded home before closing.
+for (const mode of ['local', 'current', 'repair'] as const) {
+  test(`repair store and current witness reads remain bounded as unrelated state grows (${mode})`, async () => {
+    const db = await setup();
     const storePath = '../../src/semantic/subject-page-publication-store.ts';
     const stores = await import(storePath).catch(() => ({}));
     expect(
@@ -170,6 +175,7 @@ test('repair store and current witness reads remain bounded as unrelated state g
       const report = await checkGrowth(db, {
         name: `subject page publication ${mode}: ${axis}`,
         scales,
+        captureMode: 'cost-folded',
         warmups: 1,
         repetitions: 3,
         bounds: { rows: 'constant', blocks: 'logarithmic', statements: 'constant' },
@@ -230,8 +236,5 @@ test('repair store and current witness reads remain bounded as unrelated state g
         expect(await runner.step({ limit: 32 })).toEqual({ processed: 0, next: null, done: true });
       }
     }
-    await db.close();
-    // Avoid a second close if setup of the next owned database fails.
-    db = undefined as unknown as GrowthDatabase;
-  }
-}, 240_000);
+  }, 240_000);
+}
