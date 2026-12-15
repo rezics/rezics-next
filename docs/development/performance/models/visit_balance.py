@@ -26,6 +26,35 @@ def balance(starts, finishes, seats, until):
     return opened, closed, max(0, opened - closed - seats)
 
 
+def pressure(starts, finishes, lo, hi, places, horizon):
+    """Least extra completions needed by any cut, for a hypothetical empty start.
+
+    Count ALL successful replies in the interval even if issued before lo.
+    This favours the comparison. A start in bucket b must finish by the end
+    of b + horizon. Giving a full extra bucket avoids inventing sub-bin times.
+    The observational clocks include transport. These are design constraints,
+    not counts of waiting server requests or actual deadline violations.
+
+    >>> pressure({0: 5}, {0: 1, 1: 4}, 0, 2, 2, 20)
+    (2, 0)
+    >>> pressure({0: 5}, {0: 1, 2: 4}, 0, 3, 6, 1)
+    (0, 4)
+    >>> pressure({0: 5, 2: 2}, {2: 3}, 2, 4, 1, 1)
+    (0, 0)
+    """
+    if not 0 <= lo < hi or places < 1 or horizon < 1:
+        raise ValueError('Invalid observation interval or budget')
+    opened = closed = due = need_places = need_time = 0
+    for slot in range(lo, hi):
+        opened += starts.get(slot, 0)
+        closed += finishes.get(slot, 0)
+        if slot - horizon >= lo:
+            due += starts.get(slot - horizon, 0)
+        need_places = max(need_places, opened - closed - places)
+        need_time = max(need_time, due - closed)
+    return need_places, need_time
+
+
 def measure(label, path):
     start, arm = score(label, path)
     report = read(path / 'report.json')
@@ -33,6 +62,7 @@ def measure(label, path):
             or report['unfinished'] or report['clientFailureRetries'] or arm['seconds'] < 10):
         raise ValueError('Require settled, exact visits without retries')
     starts, finishes, failures, steps, valid = (Counter() for _ in range(5))
+    originals, replies, refused = (Counter() for _ in range(3))
     for key, value in read(path / 'steps.json').items():
         stage, status, _, correct = key.split('/')
         good = correct == 'true' and status == ('201' if stage == 'create' else '200')
@@ -47,6 +77,12 @@ def measure(label, path):
         if good:
             valid[stage] += value['count']
         for slot, v in bins.items():
+            if stage == 'create':
+                originals[int(slot)] += v['started']
+                if good:
+                    replies[int(slot)] += v['finished']
+                else:
+                    refused[int(slot)] += v['started']
             if stage in ('first', 'subject', 'create'):
                 starts[int(slot)] += v['started']
             if not good:
@@ -68,6 +104,13 @@ def measure(label, path):
     out['later_503'] = failures.total() - out['early_503']
     for stage in ('subject', 'first', 'second', 'detail', 'create'):
         out[stage + '_503'] = steps[stage] - valid[stage]
+    for phase, lo, hi in (('opening', 0, 50), ('remaining', 50, arm['seconds'] * 10)):
+        for name, counts in (('issued', originals), ('answered', replies), ('refused', refused)):
+            out[f'{phase}_{name}'] = sum(n for t, n in counts.items() if lo <= t < hi)
+        # Two entries, at most 32 outstanding command transfers apiece.
+        size, time = pressure(originals, replies, lo, hi, 64, 20)
+        out[f'{phase}_need_64'] = size
+        out[f'{phase}_need_2s'] = time
     return start, out
 
 

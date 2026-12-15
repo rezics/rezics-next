@@ -82,6 +82,79 @@ five places. B returned 779.12 / 150.77 / 103.85 and 784.82 / 156.33 /
 both indexes by 2.154 and 3.144 s respectively. Both offers failed. The host
 and topology changed from retainedGateA so this cannot establish a gain.
 
+### How much would a perfect opening buy?
+
+Measure new originals independently in the first five seconds and
+the remaining 55. Start each interval with no debt and credit **every**
+valid reply in it, including replies to earlier starts. At every 100 ms
+cut t, accumulate starts A and valid replies F from the beginning of the
+interval. For a hypothetical end-to-end limit of 64 outstanding creates
+and a two-second deadline, the greatest positive values of
+`A(t) − F(t) − 64` and `A(t − 2 s) − F(t)` give necessary extra
+completions independently. A late start within a bucket gets the entire
+bucket. Never add the two deficits. The issuer includes the network.
+Each entry caps its transfers at 32 and the work deadline starts at the
+service. Neither bound measures occupancy or expiration at the server.
+Use [the visit ledger](models/visit_balance.csv) alongside the actual
+refusals and [physical results](models/window_service.csv).
+
+| Offer | First five seconds, issued / answered / refused | Next 55 seconds, issued / answered / refused | Extra answers needed in second interval, 64 outstanding / two seconds |
+| --- | ---: | ---: | ---: |
+| retainedGateA mixed 1 | 525 / 341 / 174 | 5,775 / 4,357 / 1,418 | 1,354 / 1,208 |
+| retainedGateA mixed 2 | 525 / 360 / 156 | 5,775 / 4,834 / 941 | 878 / 732 |
+| twoOwnersA mixed 1 | 525 / 324 / 191 | 5,775 / 3,615 / 2,159 | 2,096 / 1,950 |
+| twoOwnersA mixed 2 | 525 / 332 / 183 | 5,775 / 4,633 / 1,143 | 1,078 / 932 |
+| twinCrossB writes | 525 / 301 / 217 | 5,775 / 5,780 / 0 | 0 / 0 |
+| pullChargeB mixed 1 | 525 / 493 / 0 | 5,775 / 5,803 / 0 | 0 / 0 |
+| pullChargeB mixed 4 | 525 / 432 / 42 | 5,775 / 5,154 / 618 | 558 / 412 |
+
+Refusals use the failed request's start time. A late successful reply
+counts where it finishes. The last issued bucket can fall beyond the
+offer. The published thresholds still use timely replies and count lost
+arrivals.
+
+At `8e46630818351` the five-listener split on A delivered 65.65 and
+82.75 timely creations/s, 119.35 and 147.60 complete ranked visits/s.
+All 8,932 mixed originals reached both destinations within 2.240 s.
+There were 7,534 and 2,508 failures. In twinCrossB rebuild the listeners
+before each offer, keeping the first reference and growing population.
+Use four, five, five and four listeners in successive mixed arms.
+At 91, 112, 100 and 289 missed starts discard this crossover as
+qualification. Both placements lost throughput later in the series.
+A second executor by itself has no demonstrated benefit on A.
+
+In pullChargeB keep four listeners alive throughout. Alternate between
+pulling up to five transfers before credentials on the writer and opening
+every arrival immediately. In the four mixed arms use pull, immediate,
+immediate, pull. The writer refused 0, 40, 162 and 0 creates respectively.
+The issuer recorded 0, 40, 162 and **660** failed creates. The last
+writer averaged 41.41 occupied place-ms per new original from native
+admission to release, including retries. At that price four fully
+occupied places buy at most 96.6/s. A full transfer queue moves the loss
+outward. The first mixed arm had 6,300 valid create replies, 6,296 on
+time, yet lost 496 Detail and 157 ranked visits. Price borrowed service
+against the cost to these same readers. Six occupied places at 105/s
+allow 57.14 ms per reply, provided the machine can pay for the extra
+work and both publications.
+
+The mounted pullGateA run at `c2a4dc792d69f` returned 99.67/s during the
+write offer and 77.45 / 74.72/s during the two mixed offers. The latter
+lost 3,311 / 2,635 visits and missed 0 / 2 starts. Removing the first
+five seconds still leaves a deficit of 1,409 / 1,564 answers against a
+64-place end-to-end design. Do not count pulling as a capacity win.
+
+In audienceFillB, let a delayed reader reselect after a public rank is
+sealed or the same Detail representation is encoded. Keep the current
+checks and wait charges. Compare enabled, disabled, disabled, enabled
+after the same opening. Only 33 and 22 delayed rank readers reselected
+in the enabled mixed arms. Only 29 and 19 Detail callers used a verified
+body after the notice. In the first arm the issuer needed 199 additional
+successful completions at two seconds. No rank reader reselected by
+then and only twelve Detail readers verified a delayed body. The next
+two arms had 114 and 282 primary Detail refusals in 27 and 42 distinct
+100 ms bins. They shared zero and one bins respectively with refused
+Firsts. Keep the serving code unchanged.
+
 ### Can fewer simultaneous deliveries free foreground service?
 
 In grantPriceA keep the same four listeners as retainedGateA, 18 worker
