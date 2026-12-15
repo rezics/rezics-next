@@ -334,12 +334,14 @@ never custody, participant or global completion. Applicability survives outside 
 The sole default WorkModule registers `registerSemanticErasureWork(context)`. The returned scheduler records the
 exact work ID in native progress before enqueueing with `return-existing`; enqueue failure remains retryable by
 the original effect. This is a pending shared-work locator, never custody. The stable ID binds the account and
-the unchanged native T. Each workflow step passes `continuation = 'workflow'`, examines one fixed routing home,
-releases it, and commits the account checkpoint before the next separately persisted step. Event-driven callers
-retain their native scheduled continuation. No workflow step contains another page or a held connection across
-steps. Empty intermediate homes need no payload transaction. The terminal home has a native committed receipt
-before the last account checkpoint, preserving replay after that commit. Queue configuration, partition ordering,
-step retry policy and the single WorkContext executor lifecycle remain unchanged.
+the unchanged native T. A step processes one original or locator page in one home. A protocol 1 workflow that
+finds no pending work can close a contiguous prefix of up to ten empty homes in that step. Each seal, local
+completion and any empty Source hold still commit under the actual home gate. Release its checkout before
+entering the next home. Stop before the first original, pending locator or unsettled late receipt. Under the
+locked account cursor verify T, protocol, version, starting partition, phase and the absence of late receipts
+across the prefix again. Only this command advances the account and retains the union of applicable homes.
+If it loses the race, replay starts from durable progress and verifies each retained seal. No seal can certify
+another home. Event callers and earlier protocols keep single-home scheduling.
 
 The migration creates source-home locators keyed `(partition_no, account_id, role, store, record_key)`. A partial
 work index leads with partition/account then `(priority, store, record_key, role)`; source transaction, exact
@@ -382,8 +384,10 @@ verification receipt text. An erased receipt is an observation, never an admissi
   All raw keys and their returned bytes count, including rejected and absent keys. The shared growth
   harness records SQL, pool, row, block, request and response costs.
   Total steps grow with owned roles plus fixed routing discovery.
-  Empty discovery uses one raw home key. Each durable step includes its native SQL and DBOS step receipt costs;
-  it does not hide a loop of pages. Indexed inbox, progress and late-item predicates stay bounded even before
+  A protocol 1 empty workflow step reserves twenty raw keys for entry and account checks, then eight for each
+  attempted home including a rejected probe. A fresh seal pays for two pending probes, seal, Source lookup,
+  optional hold, native commitment, local completion and event. Replay can check the old seal in place of the
+  Source lookup and hold. Count each native command and the DBOS receipt. Inbox and late-item seeks stay bounded even before
   fresh planner statistics.
 - Growth check: `growth-account-erasure-local.test.ts` measures the same account neighbourhood under unrelated
   64/512/4096 population, then separately increases native owned roles and payload bytes.

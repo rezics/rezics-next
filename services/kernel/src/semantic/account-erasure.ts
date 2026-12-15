@@ -751,7 +751,8 @@ export async function refreshSemanticErasureSourceRecord(
   });
 }
 
-/** One home. Expand one part of an original or process two locator keys and one inherited child, including rejected records.
+/** Expand one part of an original or process two locator keys and one inherited child, including rejected records.
+ * A workflow finding an empty Source prefix can settle several independent empty homes in order.
  * The owning mutation and local checkpoint commit together. No connection crosses a home or service call.
  */
 export async function stepSemanticErasure(
@@ -910,16 +911,36 @@ async function advanceLocalProgress(
   to: number,
   applied: boolean,
   continuation: 'event' | 'workflow',
+  sealed?: SemanticErasureProgress,
 ) {
   const { route, partition: accountHome } = home(accountId);
-  await runCommand(pool, { partition: accountHome, basis: platform }, async (tx) => {
+  const advanced = await runCommand(pool, { partition: accountHome, basis: platform }, async (tx) => {
     await tx.query('SET LOCAL enable_seqscan=off');
     await tx.query('SET LOCAL enable_bitmapscan=off');
     const current = await tx.query(
-      'SELECT partition_no,applied FROM semantic.erasure_progress WHERE route=$1 AND account_id=$2 FOR UPDATE',
+      'SELECT partition_no,applied,at::text,source_protocol,source_version,state FROM semantic.erasure_progress WHERE route=$1 AND account_id=$2 FOR UPDATE',
       [route, accountId],
     );
-    if (current.rows[0].partition_no !== from) return noEffect(null);
+    if (current.rows[0].partition_no !== from) return noEffect(false);
+    if (sealed) {
+      const basis = current.rows[0];
+      if (
+        basis.at !== sealed.at ||
+        basis.source_protocol !== 1 ||
+        basis.source_version !== sealed.sourceVersion ||
+        basis.state !== 'local'
+      )
+        return noEffect(false);
+      // A previously minimized payload can still owe its account-home receipt.
+      // Recheck while owning the cursor. Losing the race leaves every seal replayable.
+      const pending = await tx.query(
+        `SELECT 1 FROM semantic.erasure_inbox WHERE route=$1 AND account_id=$2
+         AND source_partition >= $3 AND source_partition < $4 AND late AND state<>'resolved'
+         ORDER BY source_partition,store,record_key,role,delivery_position LIMIT 1`,
+        [route, accountId, from, to],
+      );
+      if (pending.rowCount) return noEffect(false);
+    }
 
     await tx.query(
       `UPDATE semantic.erasure_progress SET applied=applied OR $3,
@@ -928,15 +949,79 @@ async function advanceLocalProgress(
       [route, accountId, applied, to - from],
     );
     return {
-      value: null,
+      value: true,
       events: to === 4096 || continuation === 'workflow' ? event(accountId) : wake(accountId),
     };
   });
+  return advanced.value;
 }
 
-/** One fixed routing home. Empty homes have no changed payload keys.
- * The indexed absence read releases its home before the account cursor commits the examined home.
- */
+/** Each seal and its optional EOF still commit in their actual Source home.
+ * The next transaction starts after that connection has been released. */
+async function sealEmptyHome(
+  pool: Pool,
+  accountId: string,
+  progress: SemanticErasureProgress,
+  partition: number,
+  applied: boolean,
+) {
+  // Every examined empty home closes actual late-role admission before the account cursor moves.
+  const sealed = await runCommand<boolean | null>(pool, { partition, basis: platform }, async (tx) => {
+    await tx.query('SET LOCAL enable_seqscan=off');
+    const pending = await tx.query(
+      `SELECT 1 WHERE EXISTS (SELECT FROM semantic.erasure_original WHERE partition_no=$1 AND account_id=$2)
+           OR EXISTS (SELECT 1 FROM semantic.erasure_locator WHERE partition_no=$1 AND account_id=$2 AND state='pending'
+             ORDER BY priority,store,record_key,role LIMIT 1 FOR UPDATE)`,
+      [partition, accountId],
+    );
+    if (pending.rowCount) return noEffect<boolean | null>(null);
+    if (progress.sourceProtocol === 1) {
+      const seal = await tx.query(
+        `INSERT INTO semantic.erasure_source_seal(partition_no,account_id,version,at)
+           VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING`,
+        [partition, accountId, progress.sourceVersion, progress.at],
+      );
+      // Retain EOF in the sealing command only for a genuinely empty role directory.
+      // Both Source cursors can resolve this hold independently in its owning home.
+      if (!seal.rowCount) {
+        const retained = await tx.query(
+          `SELECT 1 FROM semantic.erasure_source_seal
+             WHERE partition_no=$1 AND account_id=$2 AND version=$3 AND at=$4 FOR SHARE`,
+          [partition, accountId, progress.sourceVersion, progress.at],
+        );
+        if (!retained.rowCount) throw new TypeError('Semantic Source seal does not match the local barrier');
+      } else {
+        registerCommandCallback(tx, async (transactionId) => {
+          const held = await tx.query(
+            `INSERT INTO semantic.erasure_source_hold
+                 (partition_no,id,account_id,version,at,store,record_key,role,delivery_position,transaction_id,origin_key)
+               SELECT $1,$2,$2,$3,$4,'',0,'',0,$5,''
+               WHERE NOT EXISTS (SELECT 1 FROM semantic.erasure_source_record WHERE partition_no=$1 AND account_id=$2)
+               ON CONFLICT DO NOTHING`,
+            [partition, accountId, progress.sourceVersion, progress.at, transactionId],
+          );
+          if (held.rowCount) await recordSemanticSourceCommit(tx, transactionId);
+        });
+      }
+    }
+    const completed = await tx.query<{ applied: boolean }>(
+      `INSERT INTO semantic.erasure_home(partition_no,account_id,at,state,applied)
+          VALUES($1,$2,$3,'complete',$4) ON CONFLICT(partition_no,account_id)
+          DO UPDATE SET state='complete',applied=semantic.erasure_home.applied OR EXCLUDED.applied
+          WHERE semantic.erasure_home.at=EXCLUDED.at RETURNING applied`,
+      [partition, accountId, progress.at, applied],
+    );
+    if (!completed.rowCount) throw new TypeError('Semantic cleanup home does not match the local barrier');
+    return { value: completed.rows[0]!.applied, events: event(accountId) };
+  });
+  return sealed.value;
+}
+
+/** Reuse the durable cursor only for a contiguous, independently sealed prefix.
+ * The first positive probe, original or outstanding late receipt stays at the head.
+ * Each tried home charges the two admission probes, seal, Source record probe,
+ * optional EOF and native commit, home record and event. Reserve twenty keys for
+ * initial discovery and the final inbox check within the 100-key limit. */
 async function advanceEmptyHome(
   pool: Pool,
   accountId: string,
@@ -945,50 +1030,40 @@ async function advanceEmptyHome(
   continuation: 'event' | 'workflow',
 ): Promise<SemanticErasureStep> {
   const partition = progress.partition;
-  if (progress.sourceProtocol === 1 || partition === 4095) {
-    // Every examined empty home closes actual late-role admission before the account cursor moves.
-    const sealed = await runCommand(pool, { partition, basis: platform }, async (tx) => {
-      await tx.query('SET LOCAL enable_seqscan=off');
-      const pending = await tx.query(
-        `SELECT 1 WHERE EXISTS (SELECT FROM semantic.erasure_original WHERE partition_no=$1 AND account_id=$2)
-           OR EXISTS (SELECT 1 FROM semantic.erasure_locator WHERE partition_no=$1 AND account_id=$2 AND state='pending'
-             ORDER BY priority,store,record_key,role LIMIT 1 FOR UPDATE)`,
-        [partition, accountId],
-      );
-      if (pending.rowCount) return noEffect(false);
-      if (progress.sourceProtocol === 1) {
-        const seal = await tx.query(
-          `INSERT INTO semantic.erasure_source_seal(partition_no,account_id,version,at)
-           VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING`,
-          [partition, accountId, progress.sourceVersion, progress.at],
-        );
-        // Retain EOF in the sealing command only for a genuinely empty role directory.
-        // Both Source cursors can resolve this hold independently in its owning home.
-        if (seal.rowCount)
-          registerCommandCallback(tx, async (transactionId) => {
-            const held = await tx.query(
-              `INSERT INTO semantic.erasure_source_hold
-                 (partition_no,id,account_id,version,at,store,record_key,role,delivery_position,transaction_id,origin_key)
-               SELECT $1,$2,$2,$3,$4,'',0,'',0,$5,''
-               WHERE NOT EXISTS (SELECT 1 FROM semantic.erasure_source_record WHERE partition_no=$1 AND account_id=$2)
-               ON CONFLICT DO NOTHING`,
-              [partition, accountId, progress.sourceVersion, progress.at, transactionId],
-            );
-            if (held.rowCount) await recordSemanticSourceCommit(tx, transactionId);
-          });
-      }
-      await tx.query(
-        `INSERT INTO semantic.erasure_home(partition_no,account_id,at,state,applied)
-          VALUES($1,$2,$3,'complete',$4) ON CONFLICT(partition_no,account_id)
-          DO UPDATE SET state='complete',applied=semantic.erasure_home.applied OR EXCLUDED.applied`,
-        [partition, accountId, progress.at, applied],
-      );
-      return { value: true, events: event(accountId) };
-    });
-    if (!sealed.value) return { changed: false, localComplete: false, rawKeys: 2, bytes: 0 };
+  if (continuation === 'workflow' && progress.sourceProtocol === 1) {
+    const { route } = home(accountId);
+    const reserve = 20;
+    const perHome = 8;
+    const limit = Math.min(4096, partition + Math.floor((SEMANTIC_ERASURE_LIMITS.rawKeys - reserve) / perHome));
+    const late = await indexedRead(pool, (client) =>
+      client.query<{ source_partition: number }>(
+        `SELECT source_partition FROM semantic.erasure_inbox WHERE route=$1 AND account_id=$2
+         AND source_partition >= $3 AND source_partition < $4 AND late AND state<>'resolved'
+         ORDER BY source_partition,store,record_key,role,delivery_position LIMIT 1`,
+        [route, accountId, partition, limit],
+      ),
+    );
+    const stop = late.rows[0]?.source_partition ?? limit;
+    let to = partition;
+    let rawKeys = reserve;
+    while (to < stop) {
+      rawKeys += perHome;
+      const accepted = await sealEmptyHome(pool, accountId, progress, to, false);
+      if (accepted === null) break;
+      applied ||= accepted;
+      to++;
+    }
+    const changed =
+      to > partition && (await advanceLocalProgress(pool, accountId, partition, to, applied, continuation, progress));
+    return { changed, localComplete: changed && to === 4096, rawKeys, bytes: 0 };
   }
-  await advanceLocalProgress(pool, accountId, partition, partition + 1, applied, continuation);
-  return { changed: true, localComplete: partition === 4095, rawKeys: 1, bytes: 0 };
+  if (progress.sourceProtocol === 1 || partition === 4095) {
+    const accepted = await sealEmptyHome(pool, accountId, progress, partition, applied);
+    if (accepted === null) return { changed: false, localComplete: false, rawKeys: 2, bytes: 0 };
+    applied ||= accepted;
+  }
+  const changed = await advanceLocalProgress(pool, accountId, partition, partition + 1, applied, continuation);
+  return { changed, localComplete: changed && partition === 4095, rawKeys: 1, bytes: 0 };
 }
 
 function lateKey(partition: number, locator: Locator) {

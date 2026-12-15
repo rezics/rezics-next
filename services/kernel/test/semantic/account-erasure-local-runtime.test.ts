@@ -959,3 +959,48 @@ test('erasing a hidden label announces its native canonical generation without s
     ).rows,
   ).toHaveLength(1);
 }, 120_000);
+
+test('a lost empty-prefix checkpoint reuses every home seal and its native EOF', async () => {
+  const owner = await f.person();
+  const id = owner.accountId;
+  await f.tombstone(owner);
+  await beginSemanticErasure(f.db.pool, id);
+  const retained = async () =>
+    (
+      await f.db.admin.query(
+        `SELECT s.partition_no, c.transaction_id
+       FROM semantic.erasure_source_seal s
+       JOIN semantic.erasure_home h USING(partition_no,account_id,at)
+       JOIN semantic.erasure_source_hold e USING(partition_no,account_id,at,version)
+       JOIN semantic.erasure_source_commit c ON (c.partition_no,c.transaction_id)=(e.partition_no,e.transaction_id)
+       WHERE s.account_id=$1 AND h.state='complete' AND e.store='' AND e.delivery_position=0
+       ORDER BY s.partition_no`,
+        [id],
+      )
+    ).rows;
+  // Fail the one account-home update after the separate native commits.
+  await f.db.admin.query(`
+    CREATE FUNCTION public.abort_erasure_prefix() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN RAISE EXCEPTION 'interrupted prefix'; END $$;
+    CREATE TRIGGER abort_erasure_prefix BEFORE UPDATE ON semantic.erasure_progress
+      FOR EACH ROW WHEN (NEW.account_id='${id}' AND NEW.partition_no > OLD.partition_no)
+      EXECUTE FUNCTION public.abort_erasure_prefix()`);
+  try {
+    await expect(stepSemanticErasure(f.db.pool, id, 'workflow')).rejects.toThrow('interrupted prefix');
+  } finally {
+    await f.db.admin.query(`DROP TRIGGER abort_erasure_prefix ON semantic.erasure_progress;
+      DROP FUNCTION public.abort_erasure_prefix()`);
+  }
+  expect(await readSemanticErasure(f.db.pool, id)).toMatchObject({ partition: 0, state: 'local' });
+  const first = await retained();
+  expect(first.map((row) => row.partition_no)).toEqual(Array.from({ length: 10 }, (_, i) => i));
+  expect(new Set(first.map((row) => row.transaction_id)).size).toBe(10);
+  expect(await stepSemanticErasure(f.db.pool, id, 'workflow')).toEqual({
+    changed: true,
+    localComplete: false,
+    rawKeys: 100,
+    bytes: 0,
+  });
+  expect(await readSemanticErasure(f.db.pool, id)).toMatchObject({ partition: 10, state: 'local' });
+  expect(await retained()).toEqual(first);
+}, 60_000);
