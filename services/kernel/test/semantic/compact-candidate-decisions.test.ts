@@ -9,12 +9,10 @@ const statement = (property: string, content: unknown) => ({
   property: { id: property },
   value: { type: 'value', content },
 });
-async function listedCandidate(subject: string, property: string, candidate: string) {
-  const result = await driver.request(
-    'editor',
-    'GET',
-    `/v1/subjects/${subject}/candidates?property=${encodeURIComponent(property)}`,
-  );
+async function listedCandidate(subject: string, property: string, candidate: string, target?: string) {
+  const query = new URLSearchParams({ property });
+  if (target) query.set('target', target);
+  const result = await driver.request('editor', 'GET', `/v1/subjects/${subject}/candidates?${query}`);
   expect(result.status).toBe(200);
   return (result.body.candidates as { id: string }[]).find((row) => row.id === candidate);
 }
@@ -69,7 +67,8 @@ for (const property of ['schema:inLanguage', 'schema:author'] as const) {
     expect(subject.revision).toBe(1);
     const first = subject.statements['schema:datePublished']![0]!.id;
     const second = subject.statements[property]![0]!.id;
-    const compactOriginal = await listedCandidate(subject.id, property, second);
+    const target = property === 'schema:author' ? author.id : undefined;
+    const compactOriginal = await listedCandidate(subject.id, property, second, target);
     expect(compactOriginal).toMatchObject({
       id: second,
       revision: 1,
@@ -115,7 +114,7 @@ for (const property of ['schema:inLanguage', 'schema:author'] as const) {
       acceptance: { context, candidate: second, decision: 'reject', head: 1 },
       revision: 3,
     });
-    expect(await listedCandidate(subject.id, property, second)).toEqual(compactOriginal);
+    expect(await listedCandidate(subject.id, property, second, target)).toEqual(compactOriginal);
     const revisions = await driver.inspect.revisions(subject.id);
     expect(revisions.map((row) => row.revision)).toEqual([1, 2, 3]);
     expect(new Set(revisions.map((row) => row.transactionId)).size).toBe(3);
