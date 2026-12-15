@@ -43,6 +43,7 @@ export const CATALOGUE_ACTIVATED = 'com.rezics.definitions.catalogue.activated.v
 
 export const SUBJECT_MERGED = 'com.rezics.subject.merged.v1' as const;
 export const SUBJECT_REVISED = 'com.rezics.subject.revised.v1' as const;
+export const RELATION_FACET_CHANGED = 'com.rezics.subject.relation_facet_changed.v1' as const;
 export const SEMANTIC_ERASURE_PROGRESS = 'com.rezics.semantic.erasure.progress.v1' as const;
 export const CANONICAL_GENERATION_COMMITTED = 'com.rezics.semantic.canonical-generation.committed.v1' as const;
 export const CANONICAL_GENERATION_CONTINUATION = 'com.rezics.semantic.canonical-generation.continuation.v1' as const;
@@ -342,6 +343,13 @@ export const SEMANTIC_EVENTS = {
     { additionalProperties: false },
   ),
   [SUBJECT_MERGED]: Type.Object({ id: UUID, survivor: UUID }, { additionalProperties: false }),
+  [RELATION_FACET_CHANGED]: Type.Object(
+    {
+      phase: Type.Union([Type.Literal('requested'), Type.Literal('published')]),
+      generation: Type.String({ pattern: '^[1-9][0-9]{0,18}$' }),
+    },
+    { additionalProperties: false },
+  ),
   [SUBJECT_REVISED]: Type.Object(
     {
       id: UUID,

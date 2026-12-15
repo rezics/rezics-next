@@ -1,6 +1,7 @@
 import { afterAll, expect, test } from 'bun:test';
 import pg from 'pg';
 import { createPool } from '../../src/database/pool.ts';
+import { lookupEventType } from '../../src/events/catalogue.ts';
 import { createSubjectIndexer } from '../../src/search/indexer.ts';
 import { createSubjectIndex, subjectGenerations, subjectIndexName } from '../../src/search/indices.ts';
 import { createOpenSearch, type OpenSearch } from '../../src/search/opensearch.ts';
@@ -159,6 +160,21 @@ function observeEngine(index: string, consumer: string, partition: number) {
     },
   };
 }
+
+test('a facet generation notice conveys no witness, target or imported identity', () => {
+  const schema = lookupEventType(invalidation)!;
+  const published = { phase: 'published', generation: '12' };
+  expect(schema.Check(published)).toBe(true);
+  for (const mutation of [
+    { phase: 'publishing' },
+    { generation: '0' },
+    { generation: 12 },
+    { target: id(7, 1) },
+    { witness: id(7, 1) },
+    { external_id: 'identifier' },
+  ])
+    expect(schema.Check({ ...published, ...mutation })).toBe(false);
+});
 
 test('registered relation facet invalidations refresh only the anchor source and coalesce at sizes 1, 4 and 16', async () => {
   const { index, consumer } = await fixture();
