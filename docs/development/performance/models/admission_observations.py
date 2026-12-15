@@ -63,6 +63,47 @@ def placements(records):
                    total_ms=round(sum(v.data for v, _, _ in items), 3))
 
 
+def rooms(records):
+    """Price capacity decisions only. A displaced job did not encounter a full queue on arrival."""
+    keys = ('active', 'followers', 'waiting', 'continuing', 'other', 'returning')
+    categories = ('write', 'read', 'search', 'unknown')
+    groups = defaultdict(list)
+    for visit, room in records:
+        reason = visit.rejection or ''
+        if visit.status != 503 or not reason.endswith(('/lane_queue_full', '/shared_queue_full')):
+            if room is not None:
+                raise ValueError('Room sample without full terminal decision')
+            continue
+        role = ('search' if visit.kind in SEARCH else 'write' if visit.kind == 'birth' else 'read')
+        if room is None:
+            # A producer share can reject a writer before a scheduler call.
+            groups[role, reason, 'unsampled', 0, 0, 0].append({})
+            continue
+        source, width, cap, normal = (room[k] for k in ('source', 'permits', 'capacity', 'normalCapacity'))
+        if (room['reason'] != reason or source not in ('check', 'acquire', 'reserve') or
+                any(type(n) is not int or n < 0 for n in (width, cap, normal, *(room[k] for k in keys))) or
+                room['active'] > width or source != 'reserve' and reason.startswith('normal/') and room['active'] < width):
+            raise ValueError('Inconsistent admission sample')
+        used = sum(room[k] for k in ('followers', 'waiting', 'continuing', 'returning'))
+        if used > normal or used + room['other'] > cap or (used < normal and used + room['other'] < cap):
+            raise ValueError('Missing or excessive queue occupants')
+        totals = {k: room[k] for k in keys}
+        for bucket, total in (('held', 'active'), ('following', 'followers')):
+            parts = room[bucket]
+            if (any(k not in ('detail', 'linked', 'birth', 'other', *SEARCH) or type(v) is not int or v < 0
+                    for k, v in parts.items()) or sum(parts.values()) > room[total]):
+                raise ValueError('Charged an unobserved grant')
+            observed = (parts.get('birth', 0), parts.get('detail', 0) + parts.get('linked', 0),
+                        sum(parts.get(k, 0) for k in SEARCH))
+            for kind, n in zip(categories, (*observed, room[total] - sum(observed)), strict=True):
+                totals[bucket + '_' + kind] = n
+        groups[role, reason, source, width, cap, normal].append(totals)
+    for (role, reason, source, width, cap, normal), items in sorted(groups.items()):
+        columns = [*keys, *(b + '_' + k for b in ('held', 'following') for k in categories)]
+        yield dict(role=role, reason=reason, source=source, permits=width, capacity=cap, normal_capacity=normal,
+                   visits=len(items), **{k: sum(row[k] for row in items) if width else '' for k in columns})
+
+
 def aggregate(label, root, mode):
     trace = read(root / 'visits.json')
     rows = visits(trace, len(trace['listeners']))
@@ -70,21 +111,27 @@ def aggregate(label, root, mode):
         i = trace['fields'].index('placement')
         j = trace['fields'].index('retries')
         records = [(v, r[i], r[j]) for v, r in zip(rows, trace['rows'], strict=True)]
+    if mode == 'room':
+        i = trace['fields'].index('room')
+        records = [(v, r[i]) for v, r in zip(rows, trace['rows'], strict=True)]
     arms = sorted(score(label, p.parent) for p in root.glob('book-*/proof.json'))
     for n, (start, arm) in enumerate(arms):
         if arm['listeners'] != len(trace['listeners']):
             raise ValueError('Listener mismatch')
         end = start + arm['seconds'] * 1000
-        raw = (tails(v for v in rows if start <= v.at < end) if mode == 'tails'
-               else placements(r for r in records if start <= r[0].at < end))
+        if mode == 'tails':
+            raw = tails(v for v in rows if start <= v.at < end)
+        else:
+            reducer = placements if mode == 'placement' else rooms
+            raw = reducer(r for r in records if start <= r[0].at < end)
         for row in raw:
             yield dict(series=label, arm=n, rate=arm['rate'], seconds=arm['seconds'], **row)
 
 
 if __name__ == '__main__':
     mode = sys.argv[1]
-    if mode not in ('tails', 'placement'):
-        raise ValueError('Expected tails or placement')
+    if mode not in ('tails', 'placement', 'room'):
+        raise ValueError('Expected tails, placement or room')
     writer = None
     for pair in sys.argv[2:]:
         label, root = pair.split('=', 1)

@@ -81,6 +81,20 @@ class TestDemand(unittest.TestCase):
         with self.assertRaises(ValueError):
             birth_overlap.read(['Birth overlap ' + json.dumps(dict(observed, placement='near', gap=1000))])
 
+    def test_only_the_failing_admission_can_attribute_full_waiting_room(self):
+        from listener_overlap import Visit
+        reason = 'normal/entry/lane_queue_full'
+        v = Visit(1, 'detail', 10, 1, 0, 0, 0, 503, {}, {reason: 1}, reason, [])
+        sample = dict(reason=reason, source='acquire', permits=4, capacity=6, normalCapacity=5, active=4,
+                      held={'birth': 1, 'first': 1, 'linked': 1}, following={'birth': 2},
+                      followers=2, waiting=1, continuing=1, other=0, returning=1)
+        observed, unknown = list(admission_observations.rooms([(v, sample), (v._replace(kind='birth'), None)]))
+        self.assertEqual([observed[k] for k in ('held_unknown', 'following_write', 'held_search')], [1, 2, 1])
+        self.assertEqual((unknown['source'], unknown['followers']), ('unsampled', ''))
+        for invalid in (dict(reason='bad'), dict(returning=0), dict(following={'birth': 3}), dict(active=3)):
+            with self.assertRaises(ValueError):
+                list(admission_observations.rooms([(v, {**sample, **invalid})]))
+
     def test_writer_comparison_keeps_every_refusal_and_detects_a_third_pass(self):
         from listener_overlap import Visit
         visit = Visit(1, 'birth', 1, 30, 22, 19, 8, 201, {}, {}, None, [])
