@@ -354,7 +354,10 @@ BEGIN
   IF TG_OP = 'UPDATE' THEN
     IF current_setting('community.erasure_account', true) = OLD.author::text
        AND NEW.title = '' AND NEW.summary = ''
-       AND (to_jsonb(NEW) - 'title' - 'summary') = (to_jsonb(OLD) - 'title' - 'summary')
+       -- BEFORE UPDATE sees the stored context_key only on OLD. Its sole
+       -- input context_id must still match, along with every other base field.
+       AND (to_jsonb(NEW) - 'title' - 'summary' - 'context_key')
+           = (to_jsonb(OLD) - 'title' - 'summary' - 'context_key')
        AND EXISTS (SELECT 1 FROM community.realm
                    WHERE route = OLD.route AND realm_id = OLD.realm_id
                      AND head_revision_id <> OLD.revision_id) THEN
