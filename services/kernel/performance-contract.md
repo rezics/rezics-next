@@ -155,6 +155,12 @@ exceed 4096.
 the call, and passes `finish` a detached `{ from, to }` copy; row-value snapshots remain owned by
 `growth-seed-batches.ts`.
 
+Known gap in the general splitter. When an ordinal spans a batch boundary,
+`growth-seed-batches.ts` carries the transaction across batches to keep that ordinal atomic.
+`growth-seed-batches.test.ts` records 500 + 1 + 1 rows under one commit. The batch limit alone
+therefore cannot prove the transaction limit. The key re-emission fixture supplies bounded complete
+ordinals so both limits hold there.
+
 Decision: Keep seed's default ANALYZE, caller-deferred (`maintenance: false`) and relation-scoped maintenance; prove
 persisted seed rows and finish effects, observe fixed-neighborhood SQL/row/buffer evidence at 1/8/64 through the
 shared harness, and exercise queued `checkGrowth` shutdown at the real database boundary.
@@ -405,8 +411,13 @@ Excess requests fail as a `RangeError`; the harness never truncates requested sa
 has one active capture: measured captures reject same-database nesting before the child callback runs. Explicit
 `captureWarmup` captures record warm-up writes and permit nested captures within that warm-up, but cannot replace an
 active measured capture. Captures on different databases can still nest. `checkGrowth` holds ownership of its database
-across every scale and hook: another check on the same database rejects before its hooks run, while checks on
-independent databases can run concurrently. Each settle waits until no other connection in that database holds a
+across every scale and hook. Checks on the same database queue in admission order. Independent databases can run
+concurrently. `checkGrowthPair` admits two distinct cost-folded profiles with identical scales under one exclusive
+lifetime. The same 64-unit limit covers both sampling schedules together. At each scale the first profile completes
+its entire grow, settle, warm-up, measurement, verification and relation-size read before the second starts its
+grow. Charge shared setup to the hook that performs it. Keep separate repetitions, transaction and statement
+attribution, cold-backend decisions, bounds, failure diagnostics and verdicts for both. Neither profile can pass
+the pair on its own. Each settle waits until no other connection in that database holds a
 transaction ID or snapshot older than the starting horizon, then runs
 `VACUUM (INDEX_CLEANUP ON)` on target relations and verifies every nonempty relation page is all-visible. If pages remain
 not all-visible, it repeats the horizon wait and vacuums up to two more times; later rounds use `FREEZE` and

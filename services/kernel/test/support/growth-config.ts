@@ -60,6 +60,21 @@ function wrap(name: string, field: string, error: unknown): never {
   throw new TypeError(`${name}: ${field}: ${message}`);
 }
 
+export function assertGrowthSamplingWork(
+  name: string,
+  checks: readonly Pick<AdmittedGrowthCheck, 'scales' | 'warmups' | 'repetitions'>[],
+): void {
+  const samplingWork = checks.reduce(
+    (total, { scales, warmups, repetitions }) =>
+      total + scales.length * (1 + warmups + repetitions + COLD_BACKEND_DISCARD_LIMIT),
+    0,
+  );
+  if (samplingWork > MAX_GROWTH_SAMPLING_WORK)
+    throw new RangeError(
+      `${name}: sampling work (${samplingWork}) exceeds the aggregate limit of ${MAX_GROWTH_SAMPLING_WORK} units (scales × (1 grow + warmups + repetitions + ${COLD_BACKEND_DISCARD_LIMIT} cold-backend discards))`,
+    );
+}
+
 /** Snapshot a complete growth-check configuration before grow, warmup or operation. */
 export function admitGrowthCheck(check: GrowthCheckConfiguration): AdmittedGrowthCheck {
   const growthRule = process.env.GROWTH_RULE;
@@ -119,11 +134,7 @@ export function admitGrowthCheck(check: GrowthCheckConfiguration): AdmittedGrowt
     throw new RangeError(
       `${check.name}: warmups: Growth warmups must be a positive safe integer; use the warmup hook for consumable state`,
     );
-  const samplingWork = scales.length * (1 + warmups + repetitions + COLD_BACKEND_DISCARD_LIMIT);
-  if (samplingWork > MAX_GROWTH_SAMPLING_WORK)
-    throw new RangeError(
-      `${check.name}: sampling work (${samplingWork}) exceeds the aggregate limit of ${MAX_GROWTH_SAMPLING_WORK} units (scales × (1 grow + warmups + repetitions + ${COLD_BACKEND_DISCARD_LIMIT} cold-backend discards))`,
-    );
+  assertGrowthSamplingWork(check.name, [{ scales, warmups, repetitions }]);
 
   const bounds = {} as Record<Metric, Bound>;
   for (const metric of METRICS) {

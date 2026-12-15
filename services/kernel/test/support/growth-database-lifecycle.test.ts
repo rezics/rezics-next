@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { AsyncResource } from 'node:async_hooks';
 import { createGrowthDatabaseLifecycle } from './growth-capture.ts';
 import { checkGrowth, openGrowthDatabase } from './growth.ts';
 
@@ -55,7 +56,10 @@ test('close is repeatable, drains every pool after a failure, and rejects new ac
 
 test('close drains admitted checks in order before releasing pools', async () => {
   const lifecycle = createGrowthDatabaseLifecycle();
+  const other = createGrowthDatabaseLifecycle();
+  await other.close();
   const events: string[] = [];
+  let staleAssertion!: () => void;
   let poolClosed = false;
   lifecycle.acquire('admin pool', () => ({ end: async () => void (poolClosed = true) }));
 
@@ -64,6 +68,8 @@ test('close drains admitted checks in order before releasing pools', async () =>
   let releaseFirst!: () => void;
   const firstBlock = new Promise<void>((resolve) => (releaseFirst = resolve));
   const first = lifecycle.runExclusiveCheck(async () => {
+    staleAssertion = new AsyncResource('growth-lifecycle-test').bind(lifecycle.assertOpen);
+    expect(other.assertOpen).toThrow('Growth database is closed');
     events.push('first:start');
     startFirst();
     await firstBlock;
@@ -94,6 +100,7 @@ test('close drains admitted checks in order before releasing pools', async () =>
 
   releaseFirst();
   await secondStarted;
+  expect(staleAssertion).toThrow('Growth database is closed');
   expect(events).toEqual(['first:start', 'first:capture', 'first:end', 'second:start']);
   expect(poolClosed).toBe(false);
 
@@ -119,13 +126,28 @@ test('close waits for queued native checkGrowth measurements before shutting dow
   let second: Promise<unknown> | undefined;
   let third: Promise<unknown> | undefined;
   const measurementError = new Error('native measurement failed');
+  // Only measured operations own the gates and the intentional failure.
+  const warmup = async (db: typeof database, scale: number) => {
+    // Exercise both transaction attribution and plan notices on a reused connection.
+    const client = await db.pool.connect();
+    try {
+      await client.query('BEGIN');
+      try {
+        await client.query('SELECT $1::integer AS answer', [scale]);
+      } finally {
+        await client.query('ROLLBACK');
+      }
+    } finally {
+      client.release();
+    }
+  };
 
   const measuredCheck = (name: string, signal: () => void, gate: Promise<void>) =>
     checkGrowth(database, {
       name,
       scales,
       bounds,
-      warmups: 0,
+      warmup,
       repetitions: 1,
       seededRelations: [],
       grow: async () => {},
@@ -152,7 +174,7 @@ test('close waits for queued native checkGrowth measurements before shutting dow
       name: 'queued close failed native measurement',
       scales,
       bounds,
-      warmups: 0,
+      warmup,
       repetitions: 1,
       seededRelations: [],
       grow: async () => {},
@@ -165,6 +187,7 @@ test('close waits for queued native checkGrowth measurements before shutting dow
 
     let closeSettled = false;
     const closing = database.close();
+    expect(() => database.openPool()).toThrow('Growth database is closed');
     void closing.then(
       () => {
         closeSettled = true;
@@ -189,6 +212,7 @@ test('close waits for queued native checkGrowth measurements before shutting dow
       expect(report.samples.map(({ cost }) => cost.statements)).toEqual([1, 1, 1]);
     }
     expect(closeSettled).toBe(true);
+    expect(() => database.openPool()).toThrow('Growth database is closed');
   } finally {
     releaseFirst();
     releaseSecond();
