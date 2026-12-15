@@ -1481,6 +1481,47 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
             observation.rankGroupSize === 3,
         ),
     ).toHaveLength(3);
+    // Hold one real closing read after the database has answered. There are
+    // spare backends. The next two grants can share only a new snapshot.
+    // They must make independent progress while the first remains blocked.
+    sql.mockClear();
+    const handoff = {
+      reached: Promise.withResolvers<void>(),
+      released: Promise.withResolvers<void>(),
+      statement: sessionName,
+    };
+    pauseOpening = handoff;
+    const priorRead = send(1, undefined, 'distinct', receiver);
+    try {
+      await reach(handoff.reached.promise, 'No prior disclosure in progress', 2_000);
+      const afterGrant = observations.length;
+      const [otherNext, otherFirst] = await Promise.all([
+        send(1, joined[2]!.body.next!, 'distinct', receiver),
+        send(1, undefined, 'distinct', receiver),
+      ]);
+      for (const visit of [otherNext, otherFirst]) {
+        expect(visit.response.status, visit.detail).toBe(200);
+        expect(visit.body.bookDisclosureChecked).toBeTrue();
+        expect(visit.body.as_of).toBe(issued.body.as_of);
+      }
+      expect(otherNext.body.hits).toEqual(published.body.hits!);
+      expect(otherNext.body.next).toBeNull();
+      expect(otherFirst.body.hits).toEqual(firstIssued.hits);
+      expect(otherFirst.body.next).toEqual(expect.any(String));
+      const reuse = observations
+        .slice(afterGrant)
+        .map(({ observation }) => observation)
+        .filter((o) => o.result === 'session_reused' && o.rankGroupSize === 2);
+      expect(reuse.map((o) => o.rankRole).sort()).toEqual(['first', 'next']);
+      expect(queries(sharedOpeningRead)).toHaveLength(2);
+      expect(queries(sessionName)).toHaveLength(2);
+    } finally {
+      handoff.released.resolve();
+    }
+    const earlier = await priorRead;
+    expect(earlier.response.status, earlier.detail).toBe(200);
+    expect(earlier.body.hits).toEqual(firstIssued.hits);
+    expect(earlier.body.bookDisclosureChecked).toBeTrue();
     // A paid Next can reach the pool before an independent First. Share
     // the opening only before dispatch. The Next cannot lend freshness.
     for (const loseFresh of [false, true]) {
