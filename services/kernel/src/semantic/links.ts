@@ -8,14 +8,20 @@ import {
   mayHaveMinimizedRelationPublication,
   relationRelayFootprint,
 } from './link-projection-inputs.ts';
-import { initialLink, initialLinkPage, type InitialHolderCommit, type InitialTarget } from './initial-link-page.ts';
+import {
+  initialLink,
+  initialLinkPage,
+  receiveInitialHolder,
+  type InitialHolderCommit,
+  type InitialTarget,
+} from './initial-link-page.ts';
 import { createRelationDestinations, type RelationDestinations } from './relation-destinations.ts';
 import { applySubjectPageDependencyPage, type ReceivedDependency } from './subject-page-publication-store.ts';
 import type { Source } from '@rezics/definitions/bulk';
 import { statementAudience } from './statement-disclosure.ts';
 import currentRelations from './current-relations-read.sql';
 import { candidateSources, fencedIds, fenceKey, sourceTuple, readAnchoredFences } from './fences.ts';
-import { runSemanticCopyCommand } from './erasure-producer.ts';
+import { runSemanticCopyCommand, type SemanticCopyRole } from './erasure-producer.ts';
 import {
   inPublicStatementScope,
   privateLinks,
@@ -538,6 +544,7 @@ async function applyOutboundChanges(
   changes: StoredOutboundChange[],
   publication?: RelationProjectionClaim,
   ordinary?: OrdinaryLinkPages,
+  initial?: ReturnType<typeof initialLink>,
   join?: (holder: Promise<InitialHolderCommit>) => Promise<void>,
 ): Promise<void> {
   const routes = new Map<number, StoredOutboundChange[]>();
@@ -594,7 +601,7 @@ async function applyOutboundChanges(
           ),
         }),
       };
-      const writing = runSemanticCopyCommand(pool, options, async (tx, transactionId, roles) => {
+      const install = async (tx: CommandTransaction, transactionId: string, roles: SemanticCopyRole[][]) => {
         if (publication)
           await requireCurrentRelationReceiver(
             tx,
@@ -663,7 +670,10 @@ async function applyOutboundChanges(
           value: null,
           events: [{ type: LINKS_PROJECTED, data: { subjects: [...new Set(page.map((change) => change.subjectId))] } }],
         };
-      });
+      };
+      const receive = () => runSemanticCopyCommand(pool, options, install);
+      const target = initial && namedTargets.get(initial.target);
+      const writing = initial && target ? receiveInitialHolder(pool, initial, target, receive) : receive();
       if (join) await join(writing);
       else await writing;
       ordinary?.pages.add(pageKey);
@@ -1412,11 +1422,14 @@ async function applyOrderedLinkBatch(
       const outbound = newestOutboundChanges([link.origin]).get(link.origin.partition);
       if (outbound?.length === 1) {
         const invited = link.eventId === invitation;
-        const pages = invited ? { ...ordinaryLinkPages(link.origin), requireDirect: true } : undefined;
-        const joined: { status?: 'joined' | 'solo' | 'retry' } = {};
+        // A pre-commit refusal can race an earlier receiver or checkpoint.
+        // Keep its ordinary fallback behind the same page claim.
+        const pages = { ...ordinaryLinkPages(link.origin), requireDirect: invited };
+        const joined: { status?: 'joined' | 'solo' | 'retry'; private?: boolean } = {};
         try {
-          await applyOutboundChanges(pool, outbound, undefined, pages, async (holder) => {
+          await applyOutboundChanges(pool, outbound, undefined, pages, link, async (holder) => {
             joined.status = await initial.join(link, holder);
+            joined.private = 'through' in (await holder);
           });
           if (joined.status === 'joined') return envelopes.length;
           // Only an existing discovery invitation can split this grant.
@@ -1424,7 +1437,7 @@ async function applyOrderedLinkBatch(
           await destinations.run(partitionOf(routeOf(link.target)!), () =>
             applyChanges(pool, newestChanges([link.origin])),
           );
-          if (joined.status === 'retry') await reconcileInitialTarget(pool, link.origin);
+          if (joined.status === 'retry' || joined.private) await reconcileInitialTarget(pool, link.origin);
           return envelopes.length;
         } catch (error) {
           if (!invited || !(error instanceof RelationPublicationSourceUnavailableError)) throw error;
@@ -1441,7 +1454,19 @@ async function applyOrderedLinkBatch(
     const already = ordinaryLinkPages(envelope, receipt);
     if (!already.pages.has('complete')) {
       if (!relationRelayFootprint(envelope)?.ordinary) return index;
-      await applyRelationProjection(pool, [envelope], undefined, already);
+      const link = initial && index === 0 && initialLink(envelopes);
+      if (
+        link &&
+        link.origin === envelope &&
+        already.pages.size === 1 &&
+        already.pages.has(`in:${partitionOf(routeOf(link.target)!)}:0`)
+      ) {
+        // Inverse-first discovery installed just the other home. Recover
+        // the sole outstanding holder under this source's own grant.
+        const outbound = newestOutboundChanges([envelope]).get(envelope.partition);
+        if (outbound?.length !== 1) throw new RelationPublicationSourceUnavailableError();
+        await applyOutboundChanges(pool, outbound, undefined, already, link);
+      } else await applyRelationProjection(pool, [envelope], undefined, already);
       await reconcileInitialTarget(pool, envelope);
     }
     start = index + 1;

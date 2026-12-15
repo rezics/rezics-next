@@ -2,6 +2,13 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import pg from 'pg';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { settleChangePage, type ProjectionPage } from '../../src/events/change-page.ts';
+import {
+  isProjectionCommandDeclined,
+  isUnconfirmedCommandCommit,
+  runProjectionReservation,
+} from '../../src/command/command.ts';
+import { withQueryAccounting } from '../../src/database/pool.ts';
+import { readCommittedProjectionEnvelope } from '../../src/events/log.ts';
 import { startRelays } from '../../src/events/relays.ts';
 import { startRelationService } from '../../src/worker-relations.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
@@ -412,6 +419,157 @@ test('command-created community suppressions preserve forward and inverse page c
   );
 });
 
+test('a private holder binds the complete original, rejects late roles and survives a lost commit reply', async () => {
+  await relays.pause();
+  try {
+    await realAccess.renew('editor');
+    const labels = { en: 'Private holder target' };
+    const target = (await created({ type: 'skos:Concept', labels })).id as string;
+    let home: number | undefined;
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const book = await work('Private holder', {
+        'schema:keywords': [statement('schema:keywords', target)],
+        'schema:wordCount': [statement('schema:wordCount', { amount: '+19000', unit: '1' })],
+      });
+      const source = partitionOf(routeOf(book.id)!);
+      if (source === partitionOf(routeOf(target)!)) continue;
+      const cut = await admin.query('SELECT position::text FROM core.partition WHERE partition_no=$1', [source]);
+      if (cut.rows[0].position === '1') {
+        home = source;
+        break;
+      }
+    }
+    if (home === undefined) throw new Error('Expected an independent initial source');
+    const partition = home;
+    await admin.query(
+      'INSERT INTO core.consumer_checkpoint(partition_no,consumer) VALUES ($1,$2) ON CONFLICT DO NOTHING',
+      [partition, LINKS_CONSUMER],
+    );
+    const origin = await readCommittedProjectionEnvelope(pool, { partition, epoch: 1, position: 1n }, 3, 'projector');
+    const link = origin && initialLink([origin]);
+    if (!link) throw new Error('Missing real initial holder');
+    const payload = {
+      epoch: 1,
+      position: '1',
+      events: link.origin.events.map(({ id, type, data }) => ({ id, type, data })),
+      order: labelOrderKey(labels),
+      type: 'skos:Concept',
+    };
+    for (const change of ['epoch', 'event', 'data']) {
+      const stale = structuredClone(payload);
+      if (change === 'epoch') stale.epoch++;
+      if (change === 'event') stale.events[2]!.id = newId(link.route);
+      if (change === 'data') {
+        const data = stale.events[1]!.data as { changes: { order_key: string }[] };
+        data.changes[0]!.order_key += 'stale';
+      }
+      const error = await runProjectionReservation(pool, {
+        partition,
+        operation: 'semantic_initial_holder',
+        payload: stale,
+      }).catch((e) => e);
+      expect(isProjectionCommandDeclined(error)).toBe(true);
+    }
+
+    for (const refusal of ['role', 'seal']) {
+      const client = await admin.connect();
+      try {
+        await client.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
+        const tx = newId(link.route);
+        await client.query('SELECT semantic.install_initial_holder($1,1,1,$2,$3)', [partition, tx, payload]);
+        if (refusal === 'role') {
+          await client.query(
+            `INSERT INTO semantic.erasure_source_role(partition_no,transaction_id,account_id,role)
+             VALUES ($1,$2,$3,'operator')`,
+            [partition, tx, accounts.editor],
+          );
+        } else {
+          await client.query(
+            `INSERT INTO semantic.erasure_source_seal(partition_no,account_id,version,at)
+             VALUES($1,'00000000-0000-8000-8000-000000000001',1,now())`,
+            [partition],
+          );
+        }
+        await expect(client.query('SET CONSTRAINTS semantic.confirm_initial_holder IMMEDIATE')).rejects.toThrow(
+          refusal === 'role' ? 'Unproven private holder' : 'Semantic erased Source role admission is sealed',
+        );
+      } finally {
+        try {
+          await client.query('ROLLBACK');
+        } finally {
+          client.release();
+        }
+      }
+    }
+    const installed = async () =>
+      (
+        await admin.query(
+          `SELECT l.recorded_transaction_id AS tx, l.order_key, n.value::int AS members,
+        l.erasure_roles AS roles,
+        EXISTS (SELECT FROM semantic.erasure_locator a WHERE (a.partition_no,a.store,a.record_key)=($1,'outbound_link',l.erasure_key)) AS located,
+        EXISTS (SELECT FROM semantic.erasure_source_commit c WHERE (c.partition_no,c.transaction_id)=($1,l.recorded_transaction_id)) AS native,
+        EXISTS (SELECT FROM editorial.write_basis b WHERE (b.partition_no,b.transaction_id)=($1,l.recorded_transaction_id)) AS authored
+       FROM semantic.outbound_link l JOIN semantic.outbound_link_count n USING(route,subject_id,property,filter_value)
+       WHERE l.route=$2 AND l.subject_id=$3 AND l.present`,
+          [partition, link.route, link.subject],
+        )
+      ).rows;
+    expect(await installed()).toEqual([]);
+    let attempted = 0;
+    const error = await withQueryAccounting(
+      {
+        connection: (dispatch) => dispatch(),
+        async query(sql, _args, dispatch) {
+          const result = await dispatch();
+          if (sql.includes('semantic.install_initial_holder(')) attempted++;
+          if (attempted && sql === 'COMMIT') throw new Error('Lost initial holder commit response');
+          return result;
+        },
+      },
+      () => linkProjection(pool).run(partition),
+    ).catch((e) => e);
+    expect(attempted).toBe(1);
+    expect(isUnconfirmedCommandCommit(error)).toBe(true);
+    const rows = await installed();
+    expect(rows).toEqual([
+      {
+        tx: expect.any(String),
+        order_key: payload.order,
+        members: 1,
+        roles: [],
+        located: false,
+        native: false,
+        authored: false,
+      },
+    ]);
+    expect(await inbound(target)).toEqual([]);
+    const receipt = await admin.query(
+      `SELECT d.receiver_position, d.receiver_transaction_id AS tx, d.holder_through::int AS observed, h.position::int AS head, p.position::int AS checkpoint
+       FROM semantic.ordinary_link_delivery d JOIN core.partition h USING (partition_no)
+       JOIN core.consumer_checkpoint p USING (partition_no)
+       JOIN semantic.erasure_source_commit c ON (c.partition_no,c.epoch,c.position,c.transaction_id)=(d.partition_no,d.origin_epoch,d.origin_position,d.holder_original_v1)
+       WHERE d.partition_no=$1 AND d.envelope_id=$2 AND p.consumer=$3`,
+      [partition, link.eventId, LINKS_CONSUMER],
+    );
+    expect(receipt.rows).toEqual([{ receiver_position: null, tx: rows[0].tx, observed: 1, head: 1, checkpoint: 0 }]);
+    expect((await linkProjection(pool).run(partition)).status).toBe('read');
+    expect(await installed()).toEqual(rows);
+    expect(await inbound(target)).toHaveLength(1);
+    expect(
+      (await admin.query('SELECT FROM semantic.ordinary_link_delivery WHERE partition_no=$1', [partition])).rows,
+    ).toEqual([]);
+    const replay = await runProjectionReservation(pool, {
+      partition,
+      operation: 'semantic_initial_holder',
+      payload,
+    }).catch((e) => e);
+    expect(isProjectionCommandDeclined(replay)).toBe(true);
+    expect(await installed()).toEqual(rows);
+  } finally {
+    relays.resume();
+  }
+}, 60_000);
+
 test('an interrupted set of Book holders resumes under one target commit and retries only unacknowledged origins', async () => {
   await relays.pause();
   try {
@@ -470,6 +628,16 @@ test('an interrupted set of Book holders resumes under one target commit and ret
       ).rows;
     const original = await outward();
     expect(original).toHaveLength(14);
+    const privateHolders = await admin.query(
+      `SELECT count(*)::int AS copies FROM semantic.ordinary_link_delivery r
+       JOIN core.partition h ON (h.partition_no,h.epoch,h.position)=(r.partition_no,r.origin_epoch,r.origin_position)
+       JOIN semantic.outbound_link l ON (l.route/16,l.erasure_key,l.recorded_transaction_id)
+        =(r.partition_no,r.holder_key,r.receiver_transaction_id)
+       WHERE r.partition_no=ANY($1) AND r.receiver_position IS NULL AND r.holder_through=1
+         AND l.present AND l.target_subject_id=$2 AND r.holder_original_v1<>l.recorded_transaction_id`,
+      [homes, target],
+    );
+    expect(privateHolders.rows).toEqual([{ copies: 14 }]);
     expect(await inbound(target)).toEqual([]);
     const checkpoints = async () =>
       (
@@ -797,7 +965,16 @@ test('an ordered inverse page survives restart before any holder, without lendin
     expect(await offer(fresh().projectionPage!)).toBeUndefined();
     for (const home of homes) expect((await pages.run(home)).status).toBe('read');
     expect(await position()).toBe(before + 2);
+    const heads = async () =>
+      (
+        await admin.query(
+          'SELECT partition_no, position::text FROM core.partition WHERE partition_no=ANY($1) ORDER BY partition_no',
+          [homes],
+        )
+      ).rows;
+    const beforeFirst = await heads();
     expect((await fresh().run(homes[0]!)).status).toBe('read');
+    expect(await heads()).toEqual(beforeFirst);
     expect(await receipts()).toEqual({ n: 7, commands: 1, paired: 6 });
     const labels = { en: 'While holders are missing' };
     const renamed = await kernel.handle(
@@ -816,9 +993,13 @@ test('an ordered inverse page survives restart before any holder, without lendin
     const restarted = fresh();
     expect((await restarted.run(receiver)).status).toBe('read');
     const renamedPosition = await position();
+    // Rename propagation can advance the first holder independently. Compare
+    // only the work owed by the remaining seven initial holders.
+    const beforeRemaining = await heads();
     for (const home of homes.slice(1)) expect((await restarted.run(home)).status).toBe('read');
     expect((await receipts()).n).toBe(0);
     expect(await position()).toBe(renamedPosition);
+    expect(await heads()).toEqual(beforeRemaining);
     expect(
       (
         await admin.query(

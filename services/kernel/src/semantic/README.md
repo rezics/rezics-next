@@ -2999,16 +2999,35 @@ and every newly installed inverse with the target transaction ID. A missing
 proof rolls back the set. Only the target commits. Each ordinary `in:` receipt
 survives restart until its own Links checkpoint passes the original.
 
-Discovery acknowledges zero such sources. Each still owes its holder command
+Discovery acknowledges zero such sources. Each still owes its holder transaction
 and the check for a concurrent target rename. Ordered delivery recognizes the
 inverse receipt even when the Page checkpoint has already advanced. A withdrawn
 source or a newer version retains its existing copy gate and tombstone order.
 No projection result substitutes for current read authorization or disclosure.
 
 When holders run first, the first committed holder closes the set of started
-copy commands. Each command already owns a grant, has released its source read
-and has a bounded deadline. No grant waits for a future arrival. A failed
-holder cannot lend its proof. Isolated births pay the ordinary two commands.
+copies. Each already owns a grant, has released its source read and has a
+bounded deadline. No grant waits for a future arrival. A failed holder cannot
+lend its proof. Isolated births still pay separate holder and target commits.
+
+The [private initial holder](../../db/semantic/migrations/20261215050020_receive_private_initial_holder.sql)
+can install one new named Global edge and its first counter under the closed
+[reservation executor](../command/projection.ts). The ordered grant must be
+immediately before the three exact original events. Require the terminal
+original's native transaction, current direct identity and visible first
+revision, a matching compact assertion, no candidate and the usual copy gate.
+Read target labels and type from their owner. The unchanged copy triggers,
+system actor seal and deferred absence of a personal role, locator or basis
+protect this separate receiving transaction. Other shapes and a definite
+pre-commit refusal keep the ordinary command and its own provenance.
+
+The private outbound receipt binds the original, observed active cut,
+receiving transaction and copy key until the Links checkpoint advances.
+Its receiver position is null. It creates no feed slot or author rights.
+An uncertain commit stops the grant. Restart reopens the receipt against the
+original native commit and active placement. A renamed or withdrawn copy
+cannot lend a prior key to a new inverse group. See the [lost reply,
+late role and grouped recovery tests](../../test/semantic/links.test.ts).
 
 The receiver [reopens each holder](links-initial-holders.sql) at its active source
 epoch and ordered checkpoint, with the exact outbound transaction, native commit

@@ -1,9 +1,15 @@
 import type { Pool } from 'pg';
-import type { CommandOutcome, CommandTransaction } from '../command/command.ts';
+import {
+  isProjectionCommandDeclined,
+  runProjectionReservation,
+  type CommandOutcome,
+  type CommandTransaction,
+} from '../command/command.ts';
 import type { Envelope } from '../events/log.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { LINKS_CHANGED, SUBJECT_PAGE_DEPENDENCIES_CHANGED } from './events.ts';
 import { subjectBirthOriginal } from './subject-birth-original.ts';
+import { labelOrderKey } from './link-keys.ts';
 import {
   linksUnaffected,
   mayHaveMinimizedRelationPublication,
@@ -124,7 +130,40 @@ type Holder = {
   target_type: string | null;
   dependency_ready: boolean;
 };
-export type InitialHolderCommit = Pick<CommandOutcome<unknown>, 'transactionId' | 'position'>;
+export type InitialHolderCommit =
+  | Pick<CommandOutcome<unknown>, 'transactionId' | 'position'>
+  | Awaited<ReturnType<typeof runProjectionReservation>>;
+
+/** The target's owner provided the visible name and type for this attempt.
+ * A private holder has its own transaction, never the author's position.
+ * Only a definite pre-commit refusal can switch to the ordinary writer. */
+export async function receiveInitialHolder(
+  pool: Pool,
+  link: Initial,
+  target: { type: string; labels: Record<string, string> },
+  ordinary: () => Promise<InitialHolderCommit>,
+): Promise<InitialHolderCommit> {
+  const { origin, after } = link;
+  if (origin.position !== after + 1n || !initialLinkDependency(link)) return ordinary();
+  const payload = {
+    epoch: origin.epoch,
+    position: String(origin.position),
+    events: origin.events.map(({ id, type, data }) => ({ id, type, data })),
+    order: labelOrderKey(target.labels),
+    type: target.type,
+  };
+  if (Buffer.byteLength(JSON.stringify(payload)) > 256 * 1024) return ordinary();
+  try {
+    return await runProjectionReservation(pool, {
+      partition: origin.partition,
+      operation: 'semantic_initial_holder',
+      payload,
+    });
+  } catch (error) {
+    if (!isProjectionCommandDeclined(error)) throw error;
+    return ordinary();
+  }
+}
 type Candidate = Initial & { commit?: InitialHolderCommit };
 type Group = {
   writing: Map<number, { link: Initial; holder: Promise<InitialHolderCommit> }>;
@@ -144,7 +183,7 @@ export function initialLinkPage(
   async function deliver(cohort: Candidate[]) {
     const covered = new Set<number>();
     const { rows } = await pool.query<Holder>({
-      name: 'semantic_links_initial_holders_v3',
+      name: 'semantic_links_initial_holders_v4',
       text: readHolders.sql,
       values: [
         cohort.map((i) => i.origin.partition),
@@ -161,7 +200,7 @@ export function initialLinkPage(
         cohort.map((i) => i.edge.slot_id),
         cohort.map((i) => i.commit?.transactionId ?? null),
         cohort.map((i) => i.origin.events[2]!.id),
-        cohort.map((i) => (i.commit ? String(i.commit.position) : null)),
+        cohort.map((i) => (i.commit && 'position' in i.commit ? String(i.commit.position) : null)),
       ],
     });
     const states = new Map(rows.map((r) => [r.partition_no, r]));

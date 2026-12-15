@@ -38,6 +38,7 @@ export async function readOrdinaryLinkDeliveries(client: Pick<PoolClient, 'query
   });
   const deliveries = new Map<string, Delivery>();
   for (const row of rows) {
+    if (!row.envelope_id) throw new RelationPublicationSourceUnavailableError();
     const existing = deliveries.get(row.origin_position!);
     if (existing) existing.pages.add(row.page_key);
     else deliveries.set(row.origin_position!, { envelopeId: row.envelope_id!, pages: new Set([row.page_key]) });
